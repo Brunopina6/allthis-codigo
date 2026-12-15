@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -165,7 +166,7 @@ internal fun PetExtras(r: Rec, store: Store) {
         DateField("Día", day, { day = it }, allowClear = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Avisarme ese día", color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-            Switch(notify, { notify = it })
+            Switch(notify, { notify = it }, modifier = Modifier.spokenName("Avisarme ese día"))
         }
         PrimaryButton("Añadir cita", { store.addPetEvent(r.id, PetEvent("", kind, title, day, notify = notify)); title = "" },
             Modifier.fillMaxWidth().testTag("mascota-cita-anadir"), icon = AllThisIcons.Add)

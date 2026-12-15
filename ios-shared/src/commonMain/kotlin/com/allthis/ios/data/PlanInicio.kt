@@ -167,6 +167,7 @@ data class PermSnapshot(
     val calendar: PermState = PermState.UNKNOWN,
     val motion: PermState = PermState.UNKNOWN,
     val alarms: PermState = PermState.UNKNOWN,
+    val photos: PermState = PermState.UNKNOWN,
     /** «Face ID», «Touch ID», «el código del iPhone» o null si el iPhone no tiene código. */
     val biometrics: String? = null,
 )
@@ -182,6 +183,8 @@ expect object PermissionProbe {
     fun read(onResult: (PermSnapshot) -> Unit)
     fun requestLocation(onResult: (PermState) -> Unit)
     fun requestCamera(onResult: (PermState) -> Unit)
+    fun requestMicrophone(onResult: (PermState) -> Unit)
+    fun requestSpeech(onResult: (PermState) -> Unit)
 }
 
 /**
@@ -190,14 +193,15 @@ expect object PermissionProbe {
  * cerraría la app), y «Abrir Ajustes» si se denegó.
  */
 object Permissions {
-    /** Permisos que se pueden pedir desde aquí (los demás se piden al usar su función, con su explicación). */
-    internal val requestable = setOf("avisos", "ubicacion", "camara")
+    /** Permisos que se pueden pedir desde aquí y desde el asistente ([PermissionManager.request]). */
+    internal val requestable = PermissionManager.order.toSet()
 
     /** Clave de Info.plist de cada permiso (null = no necesita). */
     internal val infoKey = mapOf(
         "ubicacion" to "NSLocationWhenInUseUsageDescription", "camara" to "NSCameraUsageDescription", "microfono" to "NSMicrophoneUsageDescription",
         "voz" to "NSSpeechRecognitionUsageDescription", "recordatorios" to InstallModes.REMINDERS_KEY, "calendario" to "NSCalendarsFullAccessUsageDescription",
         "movimiento" to "NSMotionUsageDescription", "alarmas" to InstallModes.ALARMS_KEY, "faceid" to "NSFaceIDUsageDescription",
+        "fotos" to "NSPhotoLibraryUsageDescription",
     )
 
     fun fromCal(status: String): PermState = when (status) {
@@ -216,6 +220,14 @@ object Permissions {
         MotionAccess.UNAVAILABLE -> PermState.UNAVAILABLE
         MotionAccess.UNKNOWN -> PermState.NOT_ASKED
         else -> PermState.UNKNOWN
+    }
+
+    fun fromPhoto(a: PhotoAccess): PermState = when (a) {
+        PhotoAccess.FULL -> PermState.GRANTED
+        PhotoAccess.LIMITED -> PermState.LIMITED
+        PhotoAccess.DENIED -> PermState.DENIED
+        PhotoAccess.RESTRICTED -> PermState.RESTRICTED
+        PhotoAccess.NOT_ASKED -> PermState.NOT_ASKED
     }
 
     fun fromAlarm(a: AlarmAuth): PermState = when (a) {
@@ -271,7 +283,11 @@ object Permissions {
                 if (s.biometrics == null) "El iPhone no tiene código: no se puede bloquear AllThis."
                 else "Bloquear AllThis y las secciones protegidas con ${s.biometrics}. iOS no dice si se ha denegado hasta que se usa: si falla, revísalo en Ajustes del iPhone.",
                 PermAction.NONE),
-            PermRow("fotos", "Fotos", PermState.NOT_NEEDED, "AllThis usa el selector de fotos de iOS: solo recibe la foto que eliges y no necesita permiso para ver tu fototeca.", PermAction.NONE),
+            row("fotos", "Fotos", s.photos, "«Limpiar Fotos» y buscar capturas nuevas. Para elegir una foto suelta no hace falta.", h,
+                if (s.photos == PermState.LIMITED) "Solo ve las fotos que elegiste." else ""),
+            PermRow("contactos", "Contactos", PermState.NOT_NEEDED, "Se usa el selector de iOS: AllThis solo recibe el contacto que eliges.", PermAction.NONE),
+            PermRow("bluetooth", "Bluetooth", PermState.NOT_NEEDED, "AllThis no usa Bluetooth. Lo del coche lo hace Atajos.", PermAction.NONE),
+            PermRow("siri", "Siri y Atajos", PermState.NOT_NEEDED, "No hay permiso que dar: iOS pregunta en Atajos la primera vez que usas cada acción.", PermAction.NONE),
             PermRow("red-local", "Red local", PermState.UNKNOWN, "CyberLab y el asistente buscan equipos de tu red. iOS no deja consultar este permiso: lo pide la primera vez que buscas.", PermAction.NONE),
         )
     }
@@ -287,6 +303,7 @@ object Permissions {
                 calendar = runCatching { fromCal(AppleCalendar.status()) }.getOrDefault(PermState.UNKNOWN),
                 motion = runCatching { fromMotion(MotionActivity.status()) }.getOrDefault(PermState.UNKNOWN),
                 alarms = runCatching { fromAlarm(SystemAlarms.authorization()) }.getOrDefault(PermState.UNKNOWN),
+                photos = runCatching { fromPhoto(PhotoLibrary.status()) }.getOrDefault(PermState.UNKNOWN),
                 biometrics = runCatching { Biometrics.kind() }.getOrNull(),
             ))
         }
@@ -294,6 +311,7 @@ object Permissions {
 
     /** Avisos para LiveContainer (solo en el modo A) y sobre quitar permisos. */
     fun notes(h: HostInfo): List<String> = buildList {
+        add(PermissionManager.WHY_DIFFERENT)
         if (h.mode == InstallMode.LIVECONTAINER) {
             add("Dentro de LiveContainer, iOS da los permisos a LiveContainer, no a AllThis: se cambian en Ajustes del iPhone › LiveContainer y valen para todas sus apps.")
             add("Si quitas un permiso en Ajustes, iOS cierra LiveContainer (lo hace con cualquier app). Vuelve a abrir AllThis después.")
@@ -713,7 +731,7 @@ object BackgroundRefresh {
             if (finished) return
             finished = true
             parts += inboxes
-            runCatching { ReminderTick.run(store.data.value, now, null); parts += "avisos" }.onFailure { parts += "avisos!" }
+            runCatching { store.tickReminders(now); parts += "avisos" }.onFailure { parts += "avisos!" }
             parts += "widget=" + runCatching { WidgetFeed.refresh(store, now) }.getOrDefault("error")
             if (BackupReminder.due(store.data.value, Store.now()) && !AppTriggers.has("copia")) parts += "copia-pendiente"
             val result = parts.joinToString(" ")

@@ -40,11 +40,9 @@ import com.allthis.ios.data.HostEnv
 import com.allthis.ios.data.HostInfo
 import com.allthis.ios.data.InstallMode
 import com.allthis.ios.data.Links
-import com.allthis.ios.data.Notifier
 import com.allthis.ios.data.PermAction
 import com.allthis.ios.data.PermSnapshot
 import com.allthis.ios.data.PermState
-import com.allthis.ios.data.PermissionProbe
 import com.allthis.ios.data.Permissions
 import com.allthis.ios.data.PrivacyCoverLogic
 import com.allthis.ios.data.QuickAccesses
@@ -128,7 +126,7 @@ fun QuickAccessCard(store: Store) {
 
 /** Ajustes › Centro de permisos: el estado real de cada permiso, sin volver a pedir lo ya decidido. */
 @Composable
-fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit) {
+fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit, onGuide: () -> Unit = {}) {
     val info = remember { host() }
     var snap by remember { mutableStateOf<PermSnapshot?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
@@ -140,7 +138,7 @@ fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit) {
         onDispose { stop() }
     }
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar("Centro de permisos", onBack, icon = AllThisIcons.Lock)
+        ScreenTopBar("Permisos y diagnóstico", onBack, icon = AllThisIcons.Lock)
         LazyColumn(Modifier.testTag("permisos-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 AllThisCard(Modifier.fillMaxWidth().testTag("permisos-intro")) {
@@ -153,6 +151,13 @@ fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 }
             }
             val s = snap
+            val pending = s?.let { com.allthis.ios.data.PermissionManager.pending(it, info).size } ?: 0
+            if (pending > 0) item {
+                AllThisCard(Modifier.fillMaxWidth().testTag("permisos-pendientes")) {
+                    Text(if (pending == 1) "Falta 1 permiso por decidir" else "Faltan $pending permisos por decidir", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
+                    Row { SubtleButton("Repasarlos uno a uno", onGuide, Modifier.testTag("permisos-asistente"), icon = AllThisIcons.Check) }
+                }
+            }
             if (s == null) item { Small("Leyendo los permisos…", Modifier.testTag("permisos-leyendo")) }
             else Permissions.rows(s, info).let { rows -> items(rows.size) { i ->
                 val r = rows[i]
@@ -165,15 +170,7 @@ fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     Small(r.detail, Modifier.padding(top = 2.dp))
                     when (r.action) {
                         PermAction.REQUEST -> Row { SubtleButton("Pedir", {
-                            val after: (String?) -> Unit = { m -> msg = m; round++ }
-                            when (r.key) {
-                                "avisos" -> Notifier.requestPermissionDetailed { ok, err ->
-                                    store.checkNotifyPermission()
-                                    after(if (ok) "Avisos permitidos." else err?.let { com.allthis.ios.data.NotifyCheck.permissionError(it, info) } ?: "iOS no deja avisar.")
-                                }
-                                "ubicacion" -> PermissionProbe.requestLocation { st -> after("Ubicación: ${st.label.lowercase()}.") }
-                                "camara" -> PermissionProbe.requestCamera { st -> after("Cámara: ${st.label.lowercase()}.") }
-                            }
+                            com.allthis.ios.data.PermissionManager.request(r.key, store, info) { m -> msg = m; round++ }
                         }, Modifier.testTag("permiso-pedir-${r.key}"), icon = AllThisIcons.Check) }
                         PermAction.OPEN_SETTINGS -> Row { SubtleButton("Abrir Ajustes", { Links.open("app-settings:") }, Modifier.testTag("permiso-ajustes-${r.key}"), icon = AllThisIcons.Settings) }
                         PermAction.NONE -> Unit

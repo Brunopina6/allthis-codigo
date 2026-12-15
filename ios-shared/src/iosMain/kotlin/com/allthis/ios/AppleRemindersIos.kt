@@ -14,7 +14,9 @@ import platform.EventKit.EKReminder
 import platform.EventKit.EKEventStoreChangedNotification
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
+import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeIntervalSince1970
+import platform.Foundation.NSDate
 import platform.Foundation.NSDateComponentUndefined
 import platform.Foundation.NSDateComponents
 import platform.Foundation.NSError
@@ -154,11 +156,26 @@ actual object AppleReminders {
             ?: return onResult(emptyList(), "La lista ya no está en Recordatorios.")
         val pred = store.predicateForIncompleteRemindersWithDueDateStarting(null, ending = null, calendars = listOf(cal))
         store.fetchRemindersMatchingPredicate(pred) { list ->
-            val out = list.orEmpty().mapNotNull { it as? EKReminder }.filter { !it.completed }.take(200).map { r ->
+            val out = list.orEmpty().mapNotNull { it as? EKReminder }.filter { !it.completed }
+                // Si hay muchos sin poder tratar, que no tapen a los que acaban de llegar.
+                .sortedByDescending { it.creationDate?.timeIntervalSince1970 ?: 0.0 }.take(200).map { r ->
                 val created = r.creationDate?.let { (it.timeIntervalSince1970 * 1000.0).toLong() } ?: 0L
                 InboxItem(r.calendarItemIdentifier, r.title.orEmpty(), r.notes.orEmpty(), created, listId)
             }
             dispatch_async(dispatch_get_main_queue()) { onResult(out, null) }
+        }
+    }
+
+    actual fun completedSince(listId: String, since: Long, onResult: (List<InboxItem>, String?) -> Unit) {
+        if (status() != CalAccess.GRANTED) return onResult(emptyList(), RemindersText.explain(status()))
+        val cal = calendars().firstOrNull { it.calendarIdentifier == listId }
+            ?: return onResult(emptyList(), "La lista ya no está en Recordatorios.")
+        val pred = store.predicateForCompletedRemindersWithCompletionDateStarting(NSDate.dateWithTimeIntervalSince1970(since / 1000.0), ending = null, calendars = listOf(cal))
+        store.fetchRemindersMatchingPredicate(pred) { list ->
+            val out = list?.mapNotNull { it as? EKReminder }?.map { r ->
+                InboxItem(r.calendarItemIdentifier, r.title.orEmpty(), r.notes.orEmpty(), r.creationDate?.let { (it.timeIntervalSince1970 * 1000.0).toLong() } ?: 0L, listId)
+            }
+            dispatch_async(dispatch_get_main_queue()) { if (out == null) onResult(emptyList(), "Recordatorios no ha contestado. Vuelve a intentarlo.") else onResult(out, null) }
         }
     }
 

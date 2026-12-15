@@ -51,7 +51,7 @@ fun AllThisBrand(front: Color, back: Color, nameColor: Color, modifier: Modifier
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = "AllThis" }, verticalAlignment = Alignment.CenterVertically) {
         AllThisAMark(markSize, front, back)
         Spacer(Modifier.width(10.dp))
-        Text("AllThis", style = TextStyle(fontSize = fontSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp), color = nameColor)
+        com.allthis.core.designsystem.component.FitText("AllThis", TextStyle(fontSize = fontSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp), nameColor, oneLine = true)
     }
 }
 

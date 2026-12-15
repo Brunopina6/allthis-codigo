@@ -1,5 +1,48 @@
 # Changelog
 
+## 15-dic-2026 · Desarrollo
+
+- Documentadas las reglas de separación de módulos y pruebas de iOS en PowerShell. Claude Code reutiliza las mismas instrucciones del proyecto mediante `CLAUDE.md`.
+
+**iPhone 0.15.0 (compilación 15, versión de prueba)**
+- **Pagos que no llegaban a Finanzas.** Un importe con espacio duro («1,30 €», como puede escribirlo iOS) se leía como «sin importe»: se
+  descartaba y su recordatorio se completaba. Ahora se lee (`PlainSpaces.kt`).
+- **Nada se da por hecho sin estar guardado.** Un recordatorio de los buzones se completa, y un archivo de las acciones de gasto o de
+  coche se vacía, solo cuando el dato está escrito (`Store.flush`). Si no se puede escribir, o los datos no se pueden abrir con el iPhone
+  bloqueado, queda pendiente y se reintenta sin duplicar.
+- **En pausa, con la fuente apagada o sin importe**, el recordatorio se queda pendiente en vez de completarse.
+- **«Pagos que faltan»** (Captura automática de gastos): busca en la lista «AllThis · Gastos» los pagos completados del último año que no
+  están en Finanzas. La persona elige cuáles añadir (`ExpenseRecovery.kt`).
+- **Cápsula principal de Inicio.** Enseña sola lo pendiente del día más próximo con tareas, citas o cuentas atrás: una cosa, la cápsula
+  entera; varias, una barra por cada una, con su cuenta atrás y su progreso sobre 365 días. Cada barra abre lo suyo y desaparece al llegar
+  su hora (`NextDay.kt`, `NextDayCapsule.kt`). «Lo más importante» pasa a llamarse «Destacar en Inicio».
+- **Asistente de permisos.** Al abrir por primera vez (y una vez al actualizar) ofrece uno a uno los permisos que falten, con su motivo; iOS
+  pregunta solo al pulsar «Continuar». No viaja en la copia: en otro iPhone vuelve a salir (`PermissionManager.kt`, `PermissionGuide.kt`).
+- **Ajustes › Permisos y diagnóstico**: se pueden pedir todos desde ahí, y Fotos ya no dice «No hace falta» («Limpiar Fotos» sí lo usa).
+- **Los avisos ya no se borran con los datos ilegibles.** Si iOS arrancaba la app con el iPhone bloqueado, el plan salía vacío y se quitaban
+  los avisos pendientes hasta volver a abrirla. Ahora se conservan (`Store.tickReminders`).
+- **Programado no es entregado.** Ajustes › Avisos dice cuántos están programados, cuántos tienen la entrega comprobada y cuántos no, y qué
+  ajustes de iOS los silencian o retrasan (`DeliveryLog.kt`).
+- **Guía del atajo:** un toque en una captura mientras cargaba podía perderse.
+- **Ciclo menstrual.** Pruebas de embarazo y de ovulación, última relación, historial y protección (en «Íntimo», plegado al entrar),
+  anticonceptivo, orientación sobre cuándo hacerse una prueba (resumen del NHS, con su fuente) y, con ciclos irregulares, el margen entero en
+  vez de un solo día. «Borrar todo lo del ciclo» pide confirmación y Face ID. Nada de esto sale en el informe si no se elige, ni en los
+  avisos (`CycleIntimacy.kt`). Los registros de antes se leen igual.
+- **Versiones de AllThis** (Ajustes › Datos). Busca una vez al día, o cuando lo pidas, si hay una versión publicada más nueva y enseña sus
+  novedades. «Actualizar ahora» la descarga, comprueba su SHA-256 y abre la hoja de iOS para pasarla al instalador: iOS no deja que se
+  instale sola (`AppUpdates.kt`).
+- **Accesibilidad.** Los interruptores dicen su nombre con VoiceOver y las opciones dicen cuál está elegida. Antes solo se oía
+  «interruptor, activado».
+- **Letra grande.** En pantallas estrechas la marca, los títulos, las pestañas y la cápsula de Inicio ya no se cortan ni se parten a media
+  palabra (`FitText.kt`). Con la letra normal se ven igual.
+- **Mover a la Bóveda es todo o nada.** La copia cifrada se vuelve a leer y se compara antes de quitar el documento. Si no se puede guardar o
+  borrar el original, lo dice, el documento sigue en su sitio y repetirlo no duplica (`Vault.moveDoc`, `Store.commit`).
+- **Seguridad de los datos.** Los documentos no quitan el original hasta que lo nuevo está escrito; deshacer una restauración pide
+  Face ID; los avisos de lugares y presupuestos protegidos llevan un título neutro; los botones de los avisos no confirman si no se guardó.
+- **Licencias** (en «Versiones de AllThis»): librerías incluidas, con su texto, y de quién son los datos que se consultan.
+- **Guardar sin cambios ya no reescribe el archivo de datos.**
+- **Módulos** (`ios-shared/MODULOS.txt`): una prueba impide dependencias nuevas entre ellos sin declararlas.
+
 ## App de iPhone 0.14 (sin publicar, rama ios)
 
 **Arreglos de la 0.14 (11-dic): seguridad y textos veraces** (docs/IOS_HOJA_DE_RUTA.md, docs/IOS_ATAJO_GASTOS_LISTO.md).

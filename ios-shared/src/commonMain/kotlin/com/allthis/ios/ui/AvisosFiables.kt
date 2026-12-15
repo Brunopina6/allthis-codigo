@@ -30,6 +30,7 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.data.AlarmSupport
 import com.allthis.ios.data.AppData
 import com.allthis.ios.data.Clipboard
+import com.allthis.ios.data.DeliveryLog
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.HostEnv
 import com.allthis.ios.data.HostInfo
@@ -87,11 +88,12 @@ fun AvisosFiablesCard(data: AppData, store: Store) {
             Modifier.testTag("avisos-modo"))
         SubtleButton("Enviar un aviso de prueba", {
             result = null
-            Notifier.sendTest(NotifyCheck.SECONDS) { p -> result = NotifyCheck.message(p, info) }
+            Notifier.sendTest(NotifyCheck.SECONDS) { p -> result = NotifyCheck.message(p, info); if (result?.first == true) DeliveryLog.onTest(NotifyCheck.SECONDS) }
         }, Modifier.testTag("avisos-probar"), icon = AllThisIcons.Bell)
         result?.let { (ok, text) ->
             Note(text, Modifier.padding(top = 4.dp).testTag("avisos-prueba-resultado"), if (ok) AllThisColors.Ink else AllThisColors.Danger)
         }
+        DeliveryNote()
         Spacer(Modifier.height(8.dp))
         // Cupo: lo que de verdad se programó en la última vuelta (cifras, nada del contenido).
         if (tick.done) {
@@ -112,6 +114,24 @@ fun AvisosFiablesCard(data: AppData, store: Store) {
         Text(link, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 2.dp).testTag("avisos-enlace-reprogramar"))
         SubtleButton(if (copied) "Copiado" else "Copiar el enlace", { Clipboard.copy(link); copied = true }, Modifier.testTag("avisos-copiar-enlace"), icon = AllThisIcons.Copy)
     }
+}
+
+/** Programado, entregado y sin comprobar ([DeliveryLog]), y lo que en iOS silencia o retrasa los avisos. Se mira al entrar y al volver. */
+@Composable
+private fun DeliveryNote() {
+    val flow = remember { DeliveryLog.log }
+    val log by flow.collectAsState()
+    var env by remember { mutableStateOf<com.allthis.ios.data.NotifyEnvironment?>(null) }
+    var round by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(round) { DeliveryLog.check { env = it } }
+    androidx.compose.runtime.DisposableEffect(Unit) { val stop = com.allthis.ios.data.Biometrics.onForeground { round++ }; onDispose { stop() } }
+    val now = remember(log, round) { Store.now() }
+    Spacer(Modifier.height(6.dp))
+    DeliveryLog.testText(log, now)?.let { (ok, text) -> Note(text, Modifier.testTag("avisos-prueba-entrega"), if (ok) AllThisColors.Ink else AllThisColors.Danger) }
+    Note(DeliveryLog.summary(log, now), Modifier.padding(top = 2.dp).testTag("avisos-entrega"), AllThisColors.Ink)
+    env?.let { e -> DeliveryLog.warnings(e).forEachIndexed { i, w -> Note(w, Modifier.padding(top = 2.dp).testTag("avisos-ajuste-$i"), AllThisColors.Danger) } }
+    Note(DeliveryLog.FOCUS, Modifier.padding(top = 2.dp).testTag("avisos-concentracion"))
+    SubtleButton("Comprobar la entrega", { round++ }, Modifier.testTag("avisos-comprobar"), icon = AllThisIcons.Refresh)
 }
 
 /**

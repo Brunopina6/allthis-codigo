@@ -1,0 +1,42 @@
+# Módulos de la lógica de la app de iPhone (carpeta commonMain/.../ios/data). Lo comprueba ArquitecturaTest.
+# «módulo: archivos» dice de quién es cada archivo. «módulo -> otros» dice en quién puede apoyarse.
+# Un archivo nuevo se añade a su módulo. Un cruce nuevo hace fallar la prueba: se evita o se declara aquí a propósito.
+# Al quitar un cruce hay que borrarlo de aquí (la prueba también lo pide): la lista solo debería encoger.
+
+base: Store StoreMore Models Format Files LocalFiles AppDisk TechLog HostEnv DatosSeguros AndroidCrypto SecretStore Haptics PlainSpaces NodeLock AppLock Trash Prefs OwnNodes CaptureStore SensitiveClip
+agenda: Agenda AgendaMejoras AgendaReview Birthdays Ics OwnCalendar AppleCalendar RRule NextDay TaskPatterns
+avisos: Reminders MoreReminders NotificationActions DeliveryLog AvisosFallos AvisosFiables Digests WeakDigests DaySummary
+finanzas: Finance FinanceMejoras FinanceReview BankFiles ExpenseCapture ExpenseRecovery ExpectedCharges Forecast MoneyPlan MonthReport Receipts SpendAnomaly SpendCuts SubDetect ShotInbox AppleReminders ReminderInbox
+trabajo: Work WorkReview Payslips Cert10T
+ciclo: CycleDiary CycleInsights CycleIntimacy CycleReminders CycleReport CycleStats CycleStore
+documentos: Documents DocFields DocsPolish DocsReview PdfLock PdfSign PdfTools Vault VaultBackup
+registros: Records RecordLists RecordLogic RecordMore RecordSpecs Family Insurance
+garaje: Garage GarageFixes GarageKmPace GarageReview CarLog Fines FuelTicket Trips MotionTrips ParkingAddress LostPhonePlan
+movilidad: Mobility ChargeFilters FuelCache MapPins Electricity
+compras: HomeShop ShoppingReview
+automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch AutomationSync OwnAutomations OwnActions DoneLinks ClockLinks
+copias: Backup BackupStream AutoBackup DriveSync GoogleDrive AndroidImport
+herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
+seguridad: CyberDiag CyberFiles CyberLab CyberLan CyberLookups CyberNet CyberPasswords CyberTools CyberUrl PwnedCheck NetPath SafetyCheck
+asistente: Assistant LlmPrompts LocalLlm
+inicio: HomeReview PlanInicio Summary SummaryMore Recent WeekReview GoTo IncomingLinks SharedIntake ShowMode
+ajustes: PermissionManager AppUpdates Licenses
+
+base -> agenda, ajustes, asistente, automatizaciones, avisos, compras, copias, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad, trabajo
+agenda -> asistente, base, compras, finanzas, garaje, herramientas, movilidad, registros, trabajo
+avisos -> agenda, base, compras, copias, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad
+finanzas -> agenda, asistente, automatizaciones, avisos, base, documentos, garaje, herramientas, inicio, registros, trabajo
+trabajo -> asistente, base, documentos, finanzas, herramientas, registros
+ciclo -> agenda, avisos, base, documentos, finanzas, registros
+documentos -> agenda, asistente, avisos, base, copias, herramientas, inicio, registros, seguridad
+registros -> agenda, asistente, avisos, base, ciclo, compras, documentos, finanzas, garaje, trabajo
+garaje -> asistente, avisos, base, documentos, finanzas, herramientas, inicio, movilidad, registros
+movilidad -> agenda, avisos, base, finanzas, herramientas, registros
+compras -> asistente, base, finanzas, herramientas, registros
+automatizaciones -> agenda, asistente, avisos, base, compras, copias, finanzas, garaje, herramientas, inicio, movilidad, registros, trabajo
+copias -> agenda, automatizaciones, avisos, base, compras, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad, trabajo
+herramientas -> agenda, asistente, avisos, base, copias, documentos, finanzas, inicio, movilidad, registros, seguridad, trabajo
+seguridad -> asistente, avisos, base, copias, documentos, finanzas, herramientas, inicio, registros
+asistente -> avisos, base, documentos, herramientas, inicio, registros, seguridad
+inicio -> agenda, ajustes, asistente, automatizaciones, avisos, base, compras, copias, documentos, finanzas, garaje, herramientas, movilidad, registros
+ajustes -> agenda, avisos, base, finanzas, garaje, herramientas, inicio

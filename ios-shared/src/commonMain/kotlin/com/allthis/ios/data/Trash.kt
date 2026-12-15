@@ -264,7 +264,7 @@ fun Store.purgeTrashed(trashId: String) {
     val t = data.value.trash.firstOrNull { it.id == trashId } ?: return
     update { d -> d.copy(trash = d.trash.filterNot { it.id == trashId }) }
     DeletedItems.photoOf(t)?.let { p ->
-        if (p !in IPhoneBackup.filePaths(data.value)) runCatching { Device.delete(p) }
+        if (p !in IPhoneBackup.filePaths(data.value) && flush()) runCatching { Device.delete(p) }
     }
 }
 

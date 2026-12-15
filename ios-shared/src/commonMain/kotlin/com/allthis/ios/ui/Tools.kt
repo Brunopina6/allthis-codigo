@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -213,7 +214,7 @@ fun TripCalcScreen(data: AppData, onBack: () -> Unit) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Ida y vuelta", color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-                    Switch(round, { round = it }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("ida-vuelta"))
+                    Switch(round, { round = it }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("ida-vuelta").spokenName("Ida y vuelta"))
                 }
             }
             item {

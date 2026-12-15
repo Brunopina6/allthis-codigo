@@ -20,7 +20,7 @@ object GitHub {
         /** Para qué sistema parece el archivo. */
         val kind: String get() = FileKinds.of(name)
     }
-    data class Release(val tag: String, val name: String, val date: String, val prerelease: Boolean, val assets: List<Asset>, val url: String)
+    data class Release(val tag: String, val name: String, val date: String, val prerelease: Boolean, val assets: List<Asset>, val url: String, val notes: String = "")
 
     fun searchUrl(q: String, page: Int = 1) = "$API/search/repositories?q=${q.trim().encodeUrl()}&sort=stars&order=desc&per_page=20&page=$page"
     fun releasesUrl(fullName: String) = "$API/repos/$fullName/releases?per_page=10"
@@ -42,7 +42,7 @@ object GitHub {
         val arr = json.parseToJsonElement(text) as? JsonArray ?: return null
         arr.map { it.jsonObject }.filter { !it.b("draft") }.map { o ->
             val assets = (o["assets"] as? JsonArray).orEmpty().map { it.jsonObject }.map { a -> Asset(a.s("name"), a.l("size"), a.l("download_count"), a.s("browser_download_url"), a.s("digest")) }
-            Release(o.s("tag_name"), o.s("name").ifBlank { o.s("tag_name") }, o.s("published_at").take(10), o.b("prerelease"), assets, o.s("html_url"))
+            Release(o.s("tag_name"), o.s("name").ifBlank { o.s("tag_name") }, o.s("published_at").take(10), o.b("prerelease"), assets, o.s("html_url"), o.s("body"))
         }
     }.getOrNull()
 

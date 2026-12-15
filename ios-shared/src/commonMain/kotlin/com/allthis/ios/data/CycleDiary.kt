@@ -12,6 +12,13 @@ object CycleDiary {
     internal const val mucusKey = "mucus"
     /** «Sí» si ese día se tomó la pastilla. */
     internal const val pillKey = "pill"
+    /** Prueba de embarazo y de ovulación de ese día (una de [testOptions]). */
+    internal const val pregTestKey = "pregtest"
+    internal const val ovTestKey = "ovtest"
+    internal const val POSITIVE = "Positiva"
+    internal const val NEGATIVE = "Negativa"
+
+    val testOptions = listOf("Sin anotar", NEGATIVE, POSITIVE, "Dudosa")
 
     val mucusOptions = listOf("Sin anotar", "Seco", "Pegajoso", "Cremoso", "Acuoso", "Clara de huevo")
 
@@ -26,6 +33,8 @@ object CycleDiary {
         val sex: Boolean = false,
         val protection: String = CycleDays.protections.first(),
         val pill: Boolean = false,
+        val pregTest: String = testOptions.first(),
+        val ovTest: String = testOptions.first(),
     )
 
     /** Admite «36,5» y «36.45»; de 34 a 42 °C. Null si no es una temperatura razonable. */
@@ -60,13 +69,16 @@ object CycleDiary {
             sex = CycleDays.sex(r),
             protection = r.x(CycleDays.PROTECTION).ifBlank { CycleDays.protections.first() },
             pill = pill(r),
+            pregTest = r.x(pregTestKey).ifBlank { testOptions.first() },
+            ovTest = r.x(ovTestKey).ifBlank { testOptions.first() },
         )
     }
 
     fun isEmpty(e: Entry): Boolean = e.flow == CycleDays.flows.first() && e.symptoms.isEmpty() && e.mood == CycleDays.moods.first() &&
-        e.note.isBlank() && e.temp.isBlank() && e.mucus == mucusOptions.first() && !e.sex && !e.pill
+        e.note.isBlank() && e.temp.isBlank() && e.mucus == mucusOptions.first() && !e.sex && !e.pill &&
+        e.pregTest == testOptions.first() && e.ovTest == testOptions.first()
 
-    private val ownKeys = setOf(CycleDays.SYMPTOMS, CycleDays.MOOD, CycleDays.SEX, CycleDays.PROTECTION, tempKey, mucusKey, pillKey)
+    private val ownKeys = setOf(CycleDays.SYMPTOMS, CycleDays.MOOD, CycleDays.SEX, CycleDays.PROTECTION, tempKey, mucusKey, pillKey, pregTestKey, ovTestKey)
 
     /**
      * El registro «cycleday» del día [date] con lo anotado. Null si no hay nada que guardar y no existía. Si existía, conserva su id,
@@ -89,10 +101,12 @@ object CycleDiary {
         if (pt != null) extra[tempKey] = pt.toString() else if (e.temp.isNotBlank()) extra[tempKey] = e.temp.trim()
         if (e.mucus.isNotBlank() && e.mucus != mucusOptions.first()) extra[mucusKey] = e.mucus
         if (e.pill) extra[pillKey] = "Sí"
+        if (e.pregTest.isNotBlank() && e.pregTest != testOptions.first()) extra[pregTestKey] = e.pregTest
+        if (e.ovTest.isNotBlank() && e.ovTest != testOptions.first()) extra[ovTestKey] = e.ovTest
         return base.copy(kind = "cycleday", date = date, status = e.flow.ifBlank { CycleDays.flows.first() }, note = e.note.trim(), extra = extra)
     }
 
-    /** Resumen corto de lo anotado un día (para la tarjeta «Hoy»): sin relaciones ni notas. */
+    /** Resumen corto de lo anotado un día (para la tarjeta «Hoy»): sin relaciones, pruebas ni notas. */
     fun summary(r: Rec?): String {
         if (r == null) return ""
         val parts = mutableListOf<String>()

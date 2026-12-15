@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -163,7 +164,7 @@ internal fun PlaylistScreen(p: Playlist, store: Store, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     }
                     Switch(p.permission, { on -> if (on) askPermission = true else store.setPlaylistPermission(p.id, false) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("permiso-iptv"))
+                        colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("permiso-iptv").spokenName("Tengo permiso para comprobar esta lista"))
                 }
             }
             item {
@@ -172,7 +173,7 @@ internal fun PlaylistScreen(p: Playlist, store: Store, onBack: () -> Unit) {
                         Text("Es un equipo de mi red", color = AllThisColors.Ink)
                         Text("Permite comprobar enlaces a tu red local o a este teléfono. Si no, no se conecta con ellos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     }
-                    Switch(p.localNetwork, { store.setPlaylistLocal(p.id, it) }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("red-local"))
+                    Switch(p.localNetwork, { store.setPlaylistLocal(p.id, it) }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("red-local").spokenName("Es un equipo de mi red"))
                 }
             }
             // Claves únicas aunque una lista antigua tenga dos canales iguales (con claves repetidas la pantalla se cerraba).

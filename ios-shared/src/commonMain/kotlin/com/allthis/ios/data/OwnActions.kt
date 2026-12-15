@@ -564,8 +564,12 @@ object OwnActions {
         }
         val d = s.data.value
         val r = run(s, action, params, now, hidden = d.lockedNodes.toSet(), appLocked = d.lockOn)
+        if (r.ok && !s.flush()) {
+            runCatching { TechLog.event("acciones", code ?: "desconocida", "sin-guardar") }
+            return OwnActionReply(false, "AllThis no ha podido guardarlo (¿falta espacio en el iPhone?). Ábrela para comprobarlo.", "")
+        }
         runCatching { TechLog.event("acciones", code ?: "desconocida", if (r.ok) "hecha" else "no-hecha") }
-        if (r.ok && code in touchesReminders) runCatching { ReminderTick.run(s.data.value, now, null) }
+        if (r.ok && code in touchesReminders) runCatching { s.tickReminders(now) }
         r.openUrl?.let { runCatching { IncomingLinks.handle(it) } }
         return r
     }

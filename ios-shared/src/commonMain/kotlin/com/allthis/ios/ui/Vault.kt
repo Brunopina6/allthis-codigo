@@ -331,7 +331,7 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
         }
     }
     confirm?.let { item ->
-        ConfirmDelete("¿Borrar «${Vault.meta(item)?.title ?: "este elemento"}» de la bóveda? No se puede deshacer.", { Vault.delete(store, item.id); confirm = null; file = null }, { confirm = null })
+        ConfirmDelete("¿Borrar «${Vault.meta(item)?.title ?: "este elemento"}» de la bóveda? No se puede deshacer.", { confirm = null; if (Vault.delete(store, item.id)) file = null else msg = Vault.NOT_SAVED }, { confirm = null })
     }
 }
 
@@ -340,6 +340,7 @@ private fun VaultNoteScreen(id: String?, m: VaultMeta, store: Store, onToDocs: (
     var title by remember { mutableStateOf(m.title) }
     var body by remember { mutableStateOf(m.body) }
     var confirm by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (id == null) "Nota cifrada" else LongText.bar(title.ifBlank { "Nota" }), onBack)
         // 9-dic: se desplaza; con una nota larga «Guardar cifrado» quedaba fuera de la pantalla y no se podía guardar.
@@ -349,7 +350,8 @@ private fun VaultNoteScreen(id: String?, m: VaultMeta, store: Store, onToDocs: (
             PrimaryButton("Guardar cifrado", { Vault.saveNote(store, id, title, body); onBack() }, Modifier.fillMaxWidth().testTag("guardar-boveda"), enabled = title.isNotBlank() || body.isNotBlank())
             if (onToDocs != null) SubtleButton("Sacar a Documentos (sin cifrar)", onToDocs, Modifier.testTag("sacar-nota"), icon = AllThisIcons.LockOpen)
             if (id != null) SubtleButton("Borrar", { confirm = true }, color = AllThisColors.Danger, icon = AllThisIcons.Delete)
+            problem?.let { Text(it, color = AllThisColors.Danger, modifier = Modifier.testTag("nota-problema")) }
         }
     }
-    if (confirm && id != null) ConfirmDelete("¿Borrar esta nota de la bóveda? No se puede deshacer.", { confirm = false; Vault.delete(store, id); onBack() }, { confirm = false })
+    if (confirm && id != null) ConfirmDelete("¿Borrar esta nota de la bóveda? No se puede deshacer.", { confirm = false; if (Vault.delete(store, id)) onBack() else problem = Vault.NOT_SAVED }, { confirm = false })
 }

@@ -125,7 +125,7 @@ fun SettingsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen)
             item {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
                             Text("Avisar de tareas y cuentas atrás", style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
                             Text("Tareas: a su hora o a la hora general. Cuentas atrás y citas: los avisos que elijas en cada una.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                         }
@@ -241,13 +241,12 @@ fun SettingsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen)
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Text("Permisos", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                     Text(
-                        "AllThis pide cada permiso solo cuando usas la función que lo necesita (avisos, ubicación, cámara, micrófono, fotos, " +
-                            "calendario, movimiento y Face ID). Denegar uno no impide usar el resto. Para cambiarlos, en Ajustes del iPhone " +
+                        "AllThis te los ofrece uno a uno al empezar, o cuando usas la función que los necesita. Denegar uno no impide usar el resto. Para cambiarlos, en Ajustes del iPhone " +
                             "(con LiveContainer, en los de LiveContainer).",
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 4.dp),
                     )
                     // 10-dic (plan 3.6): estado real de cada permiso, sin volver a pedirlo, y guía de LiveContainer.
-                    NavLine(AllThisIcons.Lock, "Centro de permisos", "Qué permite iOS ahora, sin volver a pedir nada", Modifier.testTag("ir-permisos")) { go(Screen.Permissions) }
+                    NavLine(AllThisIcons.Lock, "Permisos y diagnóstico", "Qué permite iOS ahora y qué falta por decidir", Modifier.testTag("ir-permisos")) { go(Screen.Permissions) }
                     SubtleButton("Abrir Ajustes del iPhone", { Links.open("app-settings:") }, Modifier.testTag("abrir-ajustes-iphone"), icon = AllThisIcons.Settings)
                 }
             }
@@ -295,6 +294,8 @@ fun SettingsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen)
                         if (Demo.has(data)) SubtleButton("Eliminar ejemplos", { store.removeDemo(); message = "Datos de ejemplo eliminados. Lo tuyo sigue igual." },
                             Modifier.testTag("eliminar-ejemplos"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)
                     }
+                    NavLine(AllThisIcons.Download, "Versiones de AllThis", com.allthis.ios.data.AppUpdates.toShow(data)?.let { "Disponible la ${it.version}" } ?: "Busca versiones nuevas y mira sus novedades",
+                        Modifier.testTag("ir-versiones")) { go(Screen.AppUpdates) }
                     NavLine(AllThisIcons.Diagnostics, "Diagnóstico", "Avisos programados y estado, sin datos personales", Modifier.testTag("ir-diagnostico")) { go(Screen.Diagnostics) }
                     // 9-dic: lo borrado se puede recuperar (nunca se vacía sola).
                     NavLine(AllThisIcons.Restore, "Eliminados recientemente",

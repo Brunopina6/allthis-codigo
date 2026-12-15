@@ -10,6 +10,8 @@ import platform.Foundation.dataTaskWithRequest
 import platform.Foundation.HTTPMethod
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
+import platform.Foundation.isLowPowerModeEnabled
+import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.stringWithContentsOfURL
 import platform.Foundation.writeToURL
 import platform.UIKit.UIActivityViewController
@@ -88,6 +90,27 @@ actual object Notifier {
         }
     }
 
+    actual fun environment(onResult: (NotifyEnvironment) -> Unit) {
+        fun on(s: platform.UserNotifications.UNNotificationSetting?): Boolean? = when (s) {
+            platform.UserNotifications.UNNotificationSettingEnabled -> true
+            platform.UserNotifications.UNNotificationSettingDisabled -> false
+            else -> null
+        }
+        center.getNotificationSettingsWithCompletionHandler { s ->
+            val perm: Boolean? = when (s?.authorizationStatus) {
+                platform.UserNotifications.UNAuthorizationStatusNotDetermined, null -> null
+                platform.UserNotifications.UNAuthorizationStatusDenied -> false
+                else -> true
+            }
+            center.getDeliveredNotificationsWithCompletionHandler { l ->
+                val ids = l.orEmpty().mapNotNull { (it as? platform.UserNotifications.UNNotification)?.let(::occurrence) }.filter { it.first.startsWith(ReminderPlan.PREFIX) }.toMap()
+                val e = NotifyEnvironment(perm, on(s?.alertSetting), on(s?.soundSetting), on(s?.lockScreenSetting), on(s?.notificationCenterSetting),
+                    on(s?.scheduledDeliverySetting), platform.Foundation.NSProcessInfo.processInfo.isLowPowerModeEnabled(), ids)
+                dispatch_async(dispatch_get_main_queue()) { onResult(e) }
+            }
+        }
+    }
+
     actual fun removeDelivered(ids: List<String>) {
         if (ids.isNotEmpty()) center.removeDeliveredNotificationsWithIdentifiers(ids)
     }
@@ -158,6 +181,8 @@ actual object Notifier {
                     // Si ya suena como alarma de AlarmKit (confirmada), el aviso va en silencio: no suenan dos veces.
                     setSound(if (r.alarm) null else UNNotificationSound.defaultSound())
                     r.category?.let { setCategoryIdentifier(it) }
+                    // Para saber después qué programación se entregó ([DeliveryLog]). Los que se repiten no tienen una sola hora.
+                    if (r.place == null && r.repeat == null) setUserInfo(mapOf<Any?, Any?>(DeliveryLog.AT_KEY to Time.millis(r.at).toString()))
                     // «Alarma» de Android: aviso urgente de iOS (una sola vez, sin repetir el sonido). iOS solo lo trata como
                     // urgente si la app tiene ese permiso; si no, llega como un aviso normal.
                     if (r.urgent) setInterruptionLevel(platform.UserNotifications.UNNotificationInterruptionLevel.UNNotificationInterruptionLevelTimeSensitive)
@@ -343,8 +368,15 @@ fun installNotificationActions() {
     center.setNotificationCategories(setOf(task, nag))
 }
 
+/** Identificador del aviso y para cuándo se programó; si no lo lleva (se repite, o es de una versión anterior), cuándo llegó. */
+private fun occurrence(n: platform.UserNotifications.UNNotification): Pair<String, ShownNotice> = n.request.identifier to
+    ((n.request.content.userInfo[DeliveryLog.AT_KEY] as? String)?.toLongOrNull()?.let { ShownNotice(it, exact = true) }
+        ?: ShownNotice((n.date.timeIntervalSince1970 * 1000).toLong(), exact = false))
+
 private class Foreground : NSObject(), platform.UserNotifications.UNUserNotificationCenterDelegateProtocol {
     override fun userNotificationCenter(center: UNUserNotificationCenter, willPresentNotification: platform.UserNotifications.UNNotification, withCompletionHandler: (platform.UserNotifications.UNNotificationPresentationOptions) -> Unit) {
+        val shown = occurrence(willPresentNotification)
+        dispatch_async(dispatch_get_main_queue()) { runCatching { DeliveryLog.onDelivered(mapOf(shown)) } }
         withCompletionHandler(platform.UserNotifications.UNNotificationPresentationOptionBanner or platform.UserNotifications.UNNotificationPresentationOptionSound or platform.UserNotifications.UNNotificationPresentationOptionList)
     }
 
@@ -352,7 +384,9 @@ private class Foreground : NSObject(), platform.UserNotifications.UNUserNotifica
     override fun userNotificationCenter(center: UNUserNotificationCenter, didReceiveNotificationResponse: platform.UserNotifications.UNNotificationResponse, withCompletionHandler: () -> Unit) {
         val action = didReceiveNotificationResponse.actionIdentifier
         val id = didReceiveNotificationResponse.notification.request.identifier
+        val shown = occurrence(didReceiveNotificationResponse.notification)
         dispatch_async(dispatch_get_main_queue()) {
+            runCatching { DeliveryLog.onDelivered(mapOf(shown)) }
             runCatching { NotificationActions.handle(AppStore.shared, id, action) }
             // Tocar el aviso (no un botón): el del repaso semanal abre su pantalla con el mismo enlace allthis:// de siempre.
             if (action == platform.UserNotifications.UNNotificationDefaultActionIdentifier) NotificationActions.linkFor(id)?.let { link -> runCatching { IncomingLinks.handle(link) } }

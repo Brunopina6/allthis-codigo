@@ -236,7 +236,9 @@ class PlanInicioTest {
         assertEquals(PermAction.NONE, rows.getValue("microfono").action)
         assertEquals(PermAction.NONE, rows.getValue("voz").action)
         assertEquals(PermState.UNAVAILABLE, rows.getValue("alarmas").state)
-        assertEquals(PermState.NOT_NEEDED, rows.getValue("fotos").state)
+        // Fotos dice lo que hay: «Limpiar Fotos» sí necesita el permiso.
+        assertEquals(PermState.NOT_ASKED, Permissions.rows(s.copy(photos = PermState.NOT_ASKED), direct).first { it.key == "fotos" }.state)
+        for (k in listOf("contactos", "bluetooth", "siri")) assertEquals(PermState.NOT_NEEDED, rows.getValue(k).state)
         // Instalada directamente sí se puede pedir la cámara.
         assertEquals(PermAction.REQUEST, Permissions.rows(s, direct).first { it.key == "camara" }.action)
         assertTrue(Permissions.notes(lc).any { "cierra LiveContainer" in it })
@@ -249,6 +251,8 @@ class PlanInicioTest {
             microphone = PermState.NOT_ASKED, speech = PermState.NOT_ASKED)
         val store = Store()
         rule.setContent { AllThisIosApp(store, Screen.Permissions) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("permisos-lista").performScrollToNode(hasTestTag("permiso-ubicacion"))
         esperar("permiso-avisos")
         assertTrue(hay("permiso-ajustes-avisos"))
         assertFalse(hay("permiso-pedir-avisos"))

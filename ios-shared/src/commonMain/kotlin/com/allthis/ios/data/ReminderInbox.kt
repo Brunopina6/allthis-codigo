@@ -187,6 +187,10 @@ object Inboxes {
     internal const val MAX_SEEN = 500
     private const val MAX_LOG = 30
     internal const val NOT_READY = "Ningún buzón preparado todavía."
+    /** Los datos no se han podido abrir (o son de una versión más nueva): no se recoge nada, todo espera donde está. */
+    internal const val NO_DATA = "Tus datos no se pueden guardar ahora: lo que haya llegado sigue pendiente y no se pierde."
+    /** Código de lo que se leyó pero no se pudo escribir en el archivo: el recordatorio sigue pendiente y se reintenta. */
+    internal const val NOT_SAVED = "sin-guardar"
 
     /** Bandeja «Vaciar mi mente»: lo que se dicta a Siri o deja un atajo en «AllThis · Bandeja». */
     val bandeja = InboxSpec("bandeja", "AllThis · Bandeja", "Apuntes para «Vaciar mi mente» (Siri, Atajos)", setOf("captura", InboxParser.TEXT)) { store, m ->
@@ -334,6 +338,7 @@ object Inboxes {
         val d = store.data.value
         val targets = builtIn.filter { it.key in d.reminderListIds }
         val skip = when {
+            !store.canSave -> NO_DATA
             targets.isEmpty() -> NOT_READY
             AppleReminders.status() != CalAccess.GRANTED -> RemindersText.explain(AppleReminders.status())
             else -> null
@@ -401,6 +406,8 @@ object Inboxes {
             if (already != null) {
                 // Ya se trató (quizá no se pudo completar, o iCloud le cambió el id): se completa sin volver a guardar y, si la
                 // primera vez se pidió vaciar las notas, se vacían ahora.
+                // Antes, que esté en el archivo: la huella puede estar solo en memoria si la primera escritura falló.
+                if (!store.flush()) { kept++; log += InboxLogEntry(now, spec.key, "-", NOT_SAVED); continue }
                 val again = wantsClear(already)
                 AppleReminders.complete(item.id, clearNotes = again, title = if (again) scrubbedTitle(item) else null)?.let { TechLog.event("buzon", "completar-error", spec.key) }
                 noteHandled(item.id, "-")
@@ -422,6 +429,18 @@ object Inboxes {
                     }
                 }
             }
+            val clear = (outcome as? InboxOutcome.Saved)?.clearNotes == true || (outcome as? InboxOutcome.Discarded)?.clearNotes == true
+            if (outcome !is InboxOutcome.Keep) {
+                val fp = fingerprint(item) + if (clear) ":$CLEAR_MARK" else ""
+                store.update { d -> d.copy(inboxSeen = (d.inboxSeen + fp).takeLast(MAX_SEEN)) }
+                // Solo se completa lo que ya está en el archivo, con su huella. Si no se pudo escribir, el recordatorio sigue pendiente:
+                // en la próxima revisión la huella evita repetirlo y, si iOS cerró AllThis entretanto, se vuelve a leer entero.
+                if (!store.flush()) {
+                    kept++; log += InboxLogEntry(now, spec.key, tipo, NOT_SAVED); noteHandled(item.id, tipo)
+                    TechLog.event("buzon", NOT_SAVED, spec.key)
+                    continue
+                }
+            }
             val code = when (outcome) {
                 is InboxOutcome.Saved -> { saved++; outcome.code }
                 is InboxOutcome.Discarded -> { discarded++; outcome.code }
@@ -431,9 +450,6 @@ object Inboxes {
             log += InboxLogEntry(now, spec.key, tipo, code)
             noteHandled(item.id, tipo)
             if (outcome is InboxOutcome.Keep) continue
-            val clear = (outcome as? InboxOutcome.Saved)?.clearNotes == true || (outcome as? InboxOutcome.Discarded)?.clearNotes == true
-            val fp = fingerprint(item) + if (clear) ":$CLEAR_MARK" else ""
-            store.update { d -> d.copy(inboxSeen = (d.inboxSeen + fp).takeLast(MAX_SEEN)) }
             AppleReminders.complete(item.id, clearNotes = clear, title = if (clear) scrubbedTitle(item) else null)?.let { TechLog.event("buzon", "completar-error", spec.key) }
         }
         return InboxListReport(saved, repeated, discarded, kept)
@@ -507,6 +523,8 @@ object AppTriggers {
      */
     fun fire(store: Store, trigger: AppTrigger, onInboxes: ((InboxStatus) -> Unit)? = null) {
         if (trigger != AppTrigger.REMINDERS_CHANGED) TechLog.event("app", trigger.code, if (trigger == AppTrigger.FOREGROUND) hostDetail else "")
+        // Con el iPhone ya desbloqueado: leer los datos que no se pudieron abrir y escribir lo que se quedó solo en memoria.
+        runCatching { store.retryIfUnreadable(); store.flush() }
         runCatching { Inboxes.sync(store, trigger, onInboxes) }.onFailure {
             TechLog.event("app", "fallo", "buzones")
             onInboxes?.let { cb -> runCatching { cb(Inboxes.status.value) } }

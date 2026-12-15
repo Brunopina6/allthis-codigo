@@ -46,7 +46,8 @@ actual object ExpenseDrop {
         if (!fm.fileExistsAtPath(d)) return emptyList()
         val names = fm.contentsOfDirectoryAtPath(d, error = null)?.mapNotNull { it as? String } ?: return emptyList()
         val out = ArrayList<DropFile>()
-        for (n in names.filter { it.endsWith(".json") }.sorted().take(200)) {
+        // Sin cortar en los 200 primeros: los de una fuente apagada se conservan y tapaban los nuevos. El tope es solo por seguridad.
+        for (n in names.filter { it.endsWith(".json") }.sorted().takeLast(5_000)) {
             val p = "$d/$n"
             val text = NSString.stringWithContentsOfFile(p, NSUTF8StringEncoding, null) ?: continue
             val a = fm.attributesOfItemAtPath(p, error = null)

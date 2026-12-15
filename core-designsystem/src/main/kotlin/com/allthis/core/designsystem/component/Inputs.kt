@@ -39,6 +39,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -141,16 +144,19 @@ fun SubtleButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     }
 }
 
+/** Nombre que dicen VoiceOver y TalkBack en un control que no lleva su texto dentro (un interruptor al lado de su título). */
+fun Modifier.spokenName(name: String): Modifier = semantics { contentDescription = name }
+
 /** Fila de ajuste con interruptor. */
 @Composable
 fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, enabled: Boolean = true) {
     Row(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         }
         Switch(
-            checked = checked, onCheckedChange = onChange, enabled = enabled,
+            checked = checked, onCheckedChange = onChange, enabled = enabled, modifier = Modifier.spokenName(title),
             colors = SwitchDefaults.colors(checkedTrackColor = AllThisColors.Sage, checkedThumbColor = AllThisColors.OnAccent, uncheckedBorderColor = AllThisColors.OutlineStrong),
         )
     }
@@ -167,6 +173,8 @@ fun <T> ChoiceChips(options: List<T>, selected: T, label: (T) -> String, onSelec
                     .background(if (sel) AllThisColors.SageContainer else AllThisColors.Surface)
                     .border(1.dp, if (sel) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill))
                     .pressable { onSelect(o) }
+                    // No solo por el color: el lector de pantalla dice cuál está elegida.
+                    .semantics { this.selected = sel }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             ) { Text(label(o), style = MaterialTheme.typography.labelLarge, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft) }
         }
@@ -200,7 +208,7 @@ fun ScreenTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modi
             }
         }
         if (icon != null) { Icon(icon, null, tint = AllThisColors.SageDark, modifier = Modifier.size(28.dp)); Spacer(Modifier.width(10.dp)) }
-        Text(title, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+        FitText(title, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), AllThisColors.Ink, Modifier.weight(1f))
         actions()
     }
 }

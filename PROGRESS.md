@@ -1,5 +1,29 @@
 # Progreso
 
+## 15-dic-2026 · Operación Premium (iPhone, sin publicar)
+
+Cambios en `CHANGELOG.md`; entrega, compatibilidad y pruebas físicas en `docs/IOS_PREMIUM_ENTREGA.md`. **Nada probado en un iPhone.**
+
+| Pasada | Resultado |
+|---|---|
+| Suite completa con gastos, cápsula, permisos, avisos, ciclo, versiones y accesibilidad | 1674 pruebas, 0 fallos |
+| Con seguridad y rendimiento | 1685 pruebas, 1 fallo (`ToolsParityTest`): el archivo de datos no se creaba si el primer guardado no cambiaba nada. Corregido en `Store.kt` |
+| Con lo anterior, licencias y letra grande | 1689 pruebas, 3 fallos, los tres de `ArquitecturaTest`, recién añadida. Corregida; sola pasa (código 0) y falla si se añade un cruce |
+| Con todo lo anterior | 1689 pruebas, 0 fallos, código 0 |
+| 0.15.0, con la corrección de la Bóveda | **1694 pruebas, 0 fallos**, código 0 |
+| `:ios-shared:compileKotlinIosArm64` | Código 0 |
+
+- Android sin compilar: en este equipo falta su SDK, y se tocaron tres archivos de `core-designsystem`.
+- La IPA de la 0.15.0 se genera en GitHub Actions (rama `ios`).
+- `DeviceToolsTest.flujoDePantalla` ha fallado alguna vez por tiempos; sin causa demostrada.
+
+## 15-dic-2026 · Herramientas de desarrollo
+
+Se añadieron reglas para revisar módulos y validar iOS. Graphify localizó `OrganizerTest` en la línea 9, confirmado con `git grep`. Sin cambios funcionales ni validación física en iPhone.
+
+- En PowerShell, `.\gradlew.bat --offline --no-daemon --max-workers=2 '-Pallthis.iosOnly=true' :ios-shared:desktopTest --rerun --console=plain` terminó con código 1. Pasaron 1625 de 1626 pruebas. En la línea 107 de `AtajoGuiaTest.kt`, la prueba no encontró `guia-captura-grande`.
+- Al repetir con `--tests '*AtajoGuiaTest.capturaEnGrandeYCopiar*'` la prueba pasó (código 0). Queda investigar por qué el resultado varía.
+
 Leyenda: ✅ implementado y probado automáticamente · 🟡 implementado, verificado sólo en compilación/capturas · ⏳ pendiente · ⛔ bloqueado
 
 ## Fase 1

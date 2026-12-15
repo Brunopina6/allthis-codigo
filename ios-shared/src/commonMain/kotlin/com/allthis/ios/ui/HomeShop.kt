@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -190,11 +191,11 @@ private fun CycleReminderCard(data: AppData, store: Store) {
         Text("Aviso", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Avisarme el día antes de la próxima regla estimada", color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Switch(data.cycleReminder, { store.setCycleReminder(it, data.cycleReminderSay) }, modifier = Modifier.testTag("ciclo-aviso-on"))
+            androidx.compose.material3.Switch(data.cycleReminder, { store.setCycleReminder(it, data.cycleReminderSay) }, modifier = Modifier.testTag("ciclo-aviso-on").spokenName("Avisarme el día antes de la próxima regla estimada"))
         }
         if (data.cycleReminder) Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Decir de qué es el aviso", color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Switch(data.cycleReminderSay, { store.setCycleReminder(true, it) }, modifier = Modifier.testTag("ciclo-aviso-decir"))
+            androidx.compose.material3.Switch(data.cycleReminderSay, { store.setCycleReminder(true, it) }, modifier = Modifier.testTag("ciclo-aviso-decir").spokenName("Decir de qué es el aviso"))
         }
         Text(if (data.cycleReminder && data.cycleReminderSay) "El aviso dirá «Tu periodo podría empezar mañana»." else "El aviso solo dirá «Recordatorio de AllThis».",
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)

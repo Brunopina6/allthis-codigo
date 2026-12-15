@@ -164,6 +164,16 @@ actual object PermissionProbe {
         AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { _ -> onMain { onResult(cameraState()) } }
     }
 
+    actual fun requestMicrophone(onResult: (PermState) -> Unit) {
+        if (microphoneState() != PermState.NOT_ASKED) return onResult(microphoneState())
+        AVAudioApplication.requestRecordPermissionWithCompletionHandler { _ -> onMain { onResult(microphoneState()) } }
+    }
+
+    actual fun requestSpeech(onResult: (PermState) -> Unit) {
+        if (speechState() != PermState.NOT_ASKED) return onResult(speechState())
+        SFSpeechRecognizer.requestAuthorization { _ -> onMain { onResult(speechState()) } }
+    }
+
     private class LocDelegate(val done: (PermState) -> Unit) : NSObject(), CLLocationManagerDelegateProtocol {
         private var finished = false
         override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) {

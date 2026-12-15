@@ -46,6 +46,8 @@ import com.allthis.ios.data.PdfRender
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.setCyclePill
 import com.allthis.ios.data.setCycleReminders
+import com.allthis.ios.data.eraseCycleData
+import com.allthis.ios.data.setCycleMethod
 import com.allthis.ios.data.setCycleTypical
 import com.allthis.ios.data.setNodeLocked
 import com.allthis.ios.data.setPregnancy
@@ -59,6 +61,8 @@ import kotlinx.datetime.minus
 internal fun CycleSettingsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
     val today = Format.today()
     var confirmExit by remember { mutableStateOf(false) }
+    var confirmErase by remember { mutableStateOf(false) }
+    var eraseMsg by remember { mutableStateOf<String?>(null) }
     var customTime by remember { mutableStateOf(data.cyclePillTime) }
     fun reminders(before2: Boolean = data.cycleRemind2, dayBefore: Boolean = data.cycleReminder, onDay: Boolean = data.cycleRemindDay,
                   fertile: Boolean = data.cycleRemindFertile, say: Boolean = data.cycleReminderSay) = store.setCycleReminders(before2, dayBefore, onDay, fertile, say)
@@ -93,6 +97,14 @@ internal fun CycleSettingsScreen(data: AppData, store: Store, go: (Screen) -> Un
                         if (com.allthis.ios.data.HourMin.parse(customTime) != null) store.setCyclePill(true, customTime)
                     }, "Otra hora (HH:MM)", Modifier.testTag("ciclo-pastilla-hora"), isError = bad, supporting = if (bad) "Por ejemplo 07:30" else null)
                 }
+            }
+            FormSection("Anticonceptivo") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.allthis.ios.data.CycleMethod.options.forEachIndexed { n, m ->
+                        SoftChip(m, data.cycleMethod == m || n == 0 && data.cycleMethod.isBlank(), Modifier.testTag("ciclo-metodo-$n")) { store.setCycleMethod(m) }
+                    }
+                }
+                Hint("Solo para tu registro. Con un método hormonal, las fechas de ovulación y días fértiles no son fiables.", Modifier.padding(top = 6.dp))
             }
             FormSection("Duración típica") {
                 Hint("Solo se usa hasta tener 2 ciclos tuyos completos (y una regla terminada); después manda tu historial.")
@@ -134,10 +146,27 @@ internal fun CycleSettingsScreen(data: AppData, store: Store, go: (Screen) -> Un
                 PrimaryButton("Exportar para el ginecólogo", { go(Screen.CycleExport) }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("ciclo-ajustes-exportar"), icon = AllThisIcons.Share)
                 SubtleButton("Registros antiguos ›", { go(Screen.Records(cycleNode, 0)) }, Modifier.testTag("ciclo-ajustes-registros"))
             }
+            FormSection("Borrar los datos del ciclo") {
+                Hint("Borra para siempre las reglas, los días anotados y estos ajustes, también de la papelera y de las copias diarias internas. Las copias de seguridad, también las automáticas, pueden seguir teniéndolos.")
+                eraseMsg?.let { Text(it, color = AllThisColors.Ink, modifier = Modifier.padding(top = 6.dp).testTag("ciclo-borrado")) }
+                SubtleButton("Borrar todo lo del ciclo", { confirmErase = true }, Modifier.testTag("ciclo-borrar-todo"), color = AllThisColors.Danger)
+            }
             Hint(CycleInsights.disclaimer)
             Spacer(Modifier.height(12.dp))
         }
     }
+    if (confirmErase) AlertDialog(
+        onDismissRequest = { confirmErase = false },
+        containerColor = AllThisColors.Surface,
+        title = { Text("¿Borrar todo lo del ciclo?", color = AllThisColors.Ink) },
+        text = { Text("No se puede deshacer. Si quieres conservarlo, cancela y usa antes «Exportar».", color = AllThisColors.Ink) },
+        confirmButton = { TextButton({
+            confirmErase = false
+            // Con código en el iPhone, pide Face ID: que no lo borre quien lo tenga en la mano.
+            if (Biometrics.kind() == null) eraseMsg = store.eraseCycleData() else Biometrics.authenticate("Borrar los datos del ciclo") { ok -> if (ok) eraseMsg = store.eraseCycleData() }
+        }, Modifier.testTag("ciclo-borrar-todo-si")) { Text("Borrar", color = AllThisColors.Danger) } },
+        dismissButton = { TextButton({ confirmErase = false }) { Text("Cancelar", color = AllThisColors.Ink) } },
+    )
     if (confirmExit) AlertDialog(
         onDismissRequest = { confirmExit = false },
         containerColor = AllThisColors.Surface,
@@ -180,7 +209,7 @@ internal fun CycleExportScreen(data: AppData, onBack: () -> Unit) {
                 CycleSwitch("Ánimo", o.mood, { o = o.copy(mood = it) }, "ciclo-exp-animo")
                 CycleSwitch("Flujo cervical", o.mucus, { o = o.copy(mucus = it) }, "ciclo-exp-moco")
                 CycleSwitch("Notas", o.notes, { o = o.copy(notes = it) }, "ciclo-exp-notas")
-                CycleSwitch("Relaciones", o.intimacy, { o = o.copy(intimacy = it) }, "ciclo-exp-relaciones", subtitle = "Apagado por defecto.")
+                CycleSwitch("Relaciones", o.intimacy, { o = o.copy(intimacy = it) }, "ciclo-exp-relaciones", subtitle = "Con las pruebas de embarazo y ovulación. Apagado por defecto.")
             }
             PrimaryButton("Compartir PDF", {
                 val bytes = PdfRender.render(doc())

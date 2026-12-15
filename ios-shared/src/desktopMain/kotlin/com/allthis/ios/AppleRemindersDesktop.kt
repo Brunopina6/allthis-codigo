@@ -108,6 +108,12 @@ actual object AppleReminders {
         if (holdPending) held += answer else answer()
     }
 
+    actual fun completedSince(listId: String, since: Long, onResult: (List<InboxItem>, String?) -> Unit) {
+        if (access != CalAccess.GRANTED) return onResult(emptyList(), RemindersText.explain(access))
+        onResult(stored.filter { it.listId == listId && it.id in completed && (createdOf[it.id] ?: 0L) >= since }
+            .map { InboxItem(it.id, it.title, notesOf[it.id].orEmpty(), createdOf[it.id] ?: 0L, listId) }, null)
+    }
+
     actual fun complete(id: String, clearNotes: Boolean, title: String?): String? {
         completeFails?.let { return it }
         val err = complete(id)

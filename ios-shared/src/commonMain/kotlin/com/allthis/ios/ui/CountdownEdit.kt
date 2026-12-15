@@ -190,9 +190,8 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                     else "Para que suene como el despertador (también en silencio y a pantalla completa), activa «Alarmas de verdad» en Ajustes › Avisos (iOS 26 o posterior; dentro de LiveContainer, solo si LiveContainer lo permite).")
             }
             AllThisCard(Modifier.fillMaxWidth()) {
-                // 10-dic: la destacada más próxima sale en la cápsula grande del Inicio; las demás, primero en «Próximos eventos».
-                SwitchRow("Lo más importante (cápsula grande del Inicio)", pinned, { pinned = it }, Modifier.testTag("evento-importante"),
-                    subtitle = "Si es lo destacado más próximo, sale en la cápsula grande del Inicio; si no, primero en «Próximos eventos».")
+                SwitchRow("Destacar en Inicio", pinned, { pinned = it }, Modifier.testTag("evento-importante"),
+                    subtitle = "Sale primero en «Próximos eventos». La cápsula principal enseña sola lo del día más próximo de tu Agenda.")
                 AllThisTextField(note, { note = it }, "Descripción (opcional)", Modifier.fillMaxWidth(), singleLine = false, minLines = 2)
             }
             PrimaryButton("Guardar", {

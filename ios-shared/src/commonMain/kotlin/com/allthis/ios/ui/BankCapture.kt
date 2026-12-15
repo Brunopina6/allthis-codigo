@@ -54,6 +54,8 @@ import com.allthis.ios.data.Clipboard
 import com.allthis.ios.data.CutBar
 import com.allthis.ios.data.ExpenseCapture
 import com.allthis.ios.data.ExpenseDrop
+import com.allthis.ios.data.ExpenseRecovery
+import com.allthis.ios.data.LostPayment
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.HostEnv
 import com.allthis.ios.data.HostInfo
@@ -184,7 +186,7 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
                     else if (info.mode == InstallMode.DIRECT) "Instalada directamente, pero esta AllThis no trae los datos de sus acciones para Atajos: usa el buzón de Recordatorios, que funciona igual."
                     else "No se sabe cómo está instalada AllThis: usa el buzón de Recordatorios, que funciona en los dos modos.", Modifier.testTag("captura-via"))
                 SwitchRow("Captura automática", !data.capture.paused, { store.setCapturePaused(!it) }, Modifier.testTag("captura-activa"),
-                    subtitle = if (data.capture.paused) "En pausa: lo que llegue se marca como completado en Recordatorios y no se guarda." else "Activa: lo que llegue entra en Finanzas.")
+                    subtitle = if (data.capture.paused) "En pausa: lo que llegue se queda pendiente y entra en Finanzas cuando la actives." else "Activa: lo que llegue entra en Finanzas.")
                 val pending = ExpenseCapture.unconfirmed(data)
                 if (pending.isNotEmpty()) Text("${pending.size} pago${if (pending.size == 1) "" else "s"} detectado${if (pending.size == 1) "" else "s"} por «Transacción» sin confirmar (abajo).",
                     color = AllThisColors.InkSoft, modifier = Modifier.testTag("captura-sin-confirmar"))
@@ -233,7 +235,8 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
                         msg = "Revisando…$fromAction"
                         Inboxes.sync(store, AppTrigger.MANUAL) { st ->
                             val r = st.lists[ExpenseCapture.INBOX_KEY]
-                            msg = (st.skipped ?: r?.error ?: "Revisado: ${r?.saved ?: 0} nuevos, ${r?.repeated ?: 0} repetidos, ${r?.discarded ?: 0} descartados.") + fromAction
+                            msg = (st.skipped ?: r?.error ?: "Revisado: ${r?.saved ?: 0} nuevos, ${r?.repeated ?: 0} repetidos, ${r?.discarded ?: 0} descartados" +
+                                (r?.kept?.takeIf { it > 0 }?.let { ", $it pendientes" } ?: "") + ".") + fromAction
                         }
                     }, Modifier.testTag("captura-revisar"), icon = AllThisIcons.Refresh)
                 }
@@ -347,6 +350,29 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
                     if (problems.isNotEmpty()) Text(problems.joinToString(" "), color = AllThisColors.Danger, style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.testTag("captura-avisar-problema"))
                 }
+            }
+            // ── Pagos que se completaron en Recordatorios sin llegar a Finanzas ──
+            if (prepared) AllThisCard(Modifier.fillMaxWidth().testTag("captura-recuperar")) {
+                var lost by remember { mutableStateOf<List<LostPayment>?>(null) }
+                var note by remember { mutableStateOf<String?>(null) }
+                fun search(then: String? = null) = ExpenseRecovery.find(store) { l, err ->
+                    lost = if (err == null) l else null
+                    note = err ?: then ?: if (l.isEmpty()) "No falta ningún pago." else null
+                }
+                Title("Pagos que faltan")
+                Soft("Busca en «${ExpenseCapture.LIST_NAME}» los pagos del último año que ya están completados y no están en Finanzas. Tú eliges cuáles añadir.")
+                SubtleButton("Buscar", { search() }, Modifier.testTag("captura-recuperar-buscar"), icon = AllThisIcons.Refresh)
+                val found = lost.orEmpty()
+                found.take(50).forEach { l ->
+                    Row(Modifier.testTag("captura-recuperar-${l.id}"), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${Format.date(Format.dayOf(l.at))} · ${if (l.refund) "+" else ""}${Format.money(l.cents)}" + (if (l.currency != "EUR") " (${l.currency})" else "") +
+                            (if (l.merchant.isNotBlank()) " · ${Merchant.display(l.merchant)}" else ""), color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+                        SubtleButton("Añadir", { search(ExpenseRecovery.add(store, listOf(l))) }, Modifier.testTag("captura-recuperar-anadir-${l.id}"))
+                    }
+                }
+                if (found.size > 50) Soft("Y ${found.size - 50} más.")
+                if (found.size > 1) SubtleButton("Añadir los ${found.size}", { search(ExpenseRecovery.add(store, found)) }, Modifier.testTag("captura-recuperar-todos"), icon = AllThisIcons.Check)
+                note?.let { Text(it, color = AllThisColors.SageDeep, modifier = Modifier.testTag("captura-recuperar-nota")) }
             }
             msg?.let { Text(it, color = AllThisColors.SageDeep, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("captura-mensaje")) }
             // ── Detectados sin confirmar ──

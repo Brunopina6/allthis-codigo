@@ -195,7 +195,7 @@ fun Store.stripDocLocations(): Pair<Int, Int> {
         val mime = if (sameFormat) doc.mime else if (ext == "jpg" || ext == "jpeg") "image/jpeg" else doc.mime
         update { d -> d.copy(docs = d.docs.map { if (it.id == doc.id) it.copy(path = newPath, fileName = name, mime = mime, size = bytes.size.toLong(), sha256 = Docs.sha256(bytes), updatedAt = Store.now()) else it }) }
         val d = data.value
-        if (newPath != doc.path && d.docs.none { it.path == doc.path } && d.files.none { it.path == doc.path }) runCatching { Device.delete(doc.path) }
+        if (flush() && newPath != doc.path && d.docs.none { it.path == doc.path } && d.files.none { it.path == doc.path }) runCatching { Device.delete(doc.path) }
         fixed++
     }
     return fixed to failed

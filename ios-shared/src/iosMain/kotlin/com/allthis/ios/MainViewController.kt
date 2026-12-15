@@ -20,5 +20,5 @@ fun MainViewController(): UIViewController {
             // Gesto de iOS de deslizar desde el borde para volver.
             enableBackGesture = true
         },
-    ) { AllThisIosApp(remember { com.allthis.ios.data.AppStore.shared }) }
+    ) { AllThisIosApp(remember { com.allthis.ios.data.AppStore.shared }, guide = true) }
 }

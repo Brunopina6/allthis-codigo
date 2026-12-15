@@ -98,6 +98,11 @@ final class AllThisUITests: XCTestCase {
 
     func testUsoCompleto() {
         app.launch()
+        // La primera vez sale el asistente de permisos encima del Inicio: se deja para luego (no se concede nada).
+        wait(el("asistente-lista"), "el asistente de permisos", timeout: 60)
+        sleep(2)
+        shot("00 Asistente de permisos")
+        el("Volver").tap()
         wait(el("ir-notas"), "Inicio", timeout: 60)
         sleep(2)
         shot("01 Inicio vacío")

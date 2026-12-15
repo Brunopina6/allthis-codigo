@@ -270,13 +270,26 @@ fun Store.saveDoc(d: DocItem) = update { a -> a.copy(docs = a.docs.map { if (it.
 fun Store.toggleDocFav(id: String) = update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }) }
 fun Store.setDocOcr(id: String, text: String, state: String) = update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(ocr = text, ocrState = state) else it }) }
 
-/** Borra la copia de AllThis (el original de Archivos o Fotos sigue donde estaba). */
-fun Store.deleteDoc(id: String) {
+/**
+ * Borra la copia de AllThis (el original de Archivos o Fotos sigue donde estaba). False si no se ha podido guardar el cambio o quitar el
+ * archivo: entonces el documento sigue en la lista, para verlo y poder repetirlo.
+ */
+fun Store.deleteDoc(id: String): Boolean = removeDoc(id) { it } == DocRemoval.DONE
+
+internal enum class DocRemoval { DONE, NOT_SAVED, FILE_LEFT }
+
+/** Quita el documento y aplica [also] en la misma escritura; después borra su archivo y lo comprueba. */
+internal fun Store.removeDoc(id: String, also: (AppData) -> AppData): DocRemoval {
+    val index = data.value.docs.indexOfFirst { it.id == id }
+    val doc = data.value.docs.getOrNull(index)
+    if (!commit { a -> also(a.copy(docs = a.docs.filterNot { it.id == id })) }) return DocRemoval.NOT_SAVED
     // Un enlace no tiene archivo; y si «Escanear a PDF» (o una copia de Android) usa el mismo archivo, tampoco se borra.
-    data.value.docs.firstOrNull { it.id == id }?.let { d ->
-        if (d.path.isNotBlank() && data.value.docs.none { it.id != id && it.path == d.path } && data.value.files.none { it.path == d.path }) runCatching { Device.delete(d.path) }
-    }
-    update { a -> a.copy(docs = a.docs.filterNot { it.id == id }) }
+    val path = doc?.path.orEmpty()
+    if (doc == null || path.isBlank() || data.value.docs.any { it.path == path } || data.value.files.any { it.path == path }) return DocRemoval.DONE
+    if (runCatching { Device.delete(path) }.getOrDefault(false)) return DocRemoval.DONE
+    // El archivo sigue ahí: el documento vuelve a su sitio. Si no, quedaría una copia sin cifrar que nadie ve.
+    update { a -> a.copy(docs = a.docs.take(index) + doc + a.docs.drop(index)) }
+    return DocRemoval.FILE_LEFT
 }
 
 /**

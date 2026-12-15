@@ -135,9 +135,11 @@ class AgendaFlowTest {
         abrir(store, Screen.Home)
         rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("inicio-evento"))
         rule.onNodeWithText("Mi viaje").assertExists()
-        // Con una destacada, la tarjeta grande es solo esa; la otra va en la lista «Próximos eventos» (como Android, 9-dic).
+        // La destacada, en su tarjeta; la más próxima, en la cápsula principal y sin repetirse abajo.
         rule.onNode(hasText("Cercana") and hasAnyAncestor(hasTestTag("inicio-evento"))).assertDoesNotExist()
-        rule.onNode(hasText("Cercana") and hasAnyAncestor(hasTestTag("inicio-proximos"))).assertExists()
+        rule.onNode(hasText("Cercana") and hasAnyAncestor(hasTestTag("inicio-proximos"))).assertDoesNotExist()
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("inicio-importante"))
+        rule.onNode(hasText("Cercana") and hasTestTag("inicio-importante")).assertExists()
     }
 
     @Test fun calendarioImportaExportaYAbreLaCita() {

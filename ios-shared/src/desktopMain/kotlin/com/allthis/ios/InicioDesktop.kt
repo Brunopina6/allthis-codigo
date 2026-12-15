@@ -64,6 +64,8 @@ actual object PermissionProbe {
         asked++; snapshot = snapshot.copy(location = answer, precise = if (answer == PermState.GRANTED) true else null); onResult(answer)
     }
     actual fun requestCamera(onResult: (PermState) -> Unit) { asked++; snapshot = snapshot.copy(camera = answer); onResult(answer) }
+    actual fun requestMicrophone(onResult: (PermState) -> Unit) { asked++; snapshot = snapshot.copy(microphone = answer); onResult(answer) }
+    actual fun requestSpeech(onResult: (PermState) -> Unit) { asked++; snapshot = snapshot.copy(speech = answer); onResult(answer) }
 
     fun reset() {
         snapshot = PermSnapshot(notify = PermState.NOT_ASKED, location = PermState.NOT_ASKED, camera = PermState.NOT_ASKED,

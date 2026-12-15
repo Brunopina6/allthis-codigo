@@ -192,7 +192,13 @@ fun BackupCard(data: AppData, store: Store, onMessage: (String) -> Unit) {
             else {
                 Text("Vuelves a los datos de justo antes de restaurar. Lo que hayas cambiado después de restaurar también se pierde. La bóveda no cambia.",
                     color = AllThisColors.Danger, style = MaterialTheme.typography.bodySmall)
-                SubtleButton("Sí, deshacer", { askUndo = false; onMessage(store.undoRestore()) },
+                SubtleButton("Sí, deshacer", {
+                    askUndo = false
+                    // Cambia todos los datos de golpe: con algo protegido, Face ID antes.
+                    val protectedData = data.lockOn || data.lockedNodes.isNotEmpty()
+                    if (!protectedData || com.allthis.ios.data.Biometrics.kind() == null) onMessage(store.undoRestore())
+                    else com.allthis.ios.data.Biometrics.authenticate("Deshacer la última restauración") { ok -> if (ok) onMessage(store.undoRestore()) }
+                },
                     modifier = Modifier.fillMaxWidth().testTag("deshacer-si"), color = AllThisColors.Danger)
                 SubtleButton("Cancelar", { askUndo = false }, modifier = Modifier.fillMaxWidth())
             }

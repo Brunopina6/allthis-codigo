@@ -189,7 +189,8 @@ class PlanHerramientasTest {
         // La cola queda en Application Support (no en AppData ni en la copia).
         assertTrue(File(BgTransfer.folder(), BgQueueLogic.FILE).readText().contains("ia-prueba-config.json"))
         onMain { BgTransfer.complete("ia-prueba-config.json", config) }
-        until("primer archivo") { BgQueue.entries("ia").size == 1 }
+        // La cola y la fase cambian seguidas en el hilo principal: se esperan las dos (mirar solo la cola fallaba a veces).
+        until("primer archivo") { BgQueue.entries("ia").size == 1 && LocalAiModel.status.value.phase == LlmPhase.DOWNLOADING }
         assertEquals(LlmPhase.DOWNLOADING, LocalAiModel.status.value.phase)
         onMain { BgTransfer.complete("ia-prueba-model.safetensors", weights) }
         until("modelo listo") { LocalAiModel.status.value.installed && LocalAiModel.status.value.phase == LlmPhase.IDLE }

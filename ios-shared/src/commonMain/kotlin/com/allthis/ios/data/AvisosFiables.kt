@@ -182,7 +182,9 @@ object ReminderTick {
         Notifier.otherPending { others ->
             val b = build(d, now, others, alarmsAllowed(d))
             _status.value = b.status
+            DeliveryLog.check()
             val sent = if (sync != null) sync.apply(b.list, force) else { ReminderDelivery.send(b.list); true }
+            if (sent) runCatching { DeliveryLog.onPlanned(b.list, Time.millis(now)) }
             if (sent) TechLog.event("avisos", "programados", "n=${b.status.planned} rep=${b.status.repeating} ajenos=${others ?: "?"} fuera=${b.status.cut} alarmas=${b.status.alarms}")
         }
     }
@@ -192,6 +194,7 @@ object ReminderTick {
         Notifier.otherPending { others ->
             val b = build(d, now, others, alarmsAllowed(d))
             _status.value = b.status
+            runCatching { DeliveryLog.onPlanned(b.list, Time.millis(now)) }
             ReminderDelivery.sendChecked(b.list) { ok, bad -> onResult(b.list.size, ok, bad) }
         }
     }

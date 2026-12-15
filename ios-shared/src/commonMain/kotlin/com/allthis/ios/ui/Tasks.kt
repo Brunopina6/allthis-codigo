@@ -227,11 +227,10 @@ internal fun TaskEditScreen(task: TaskItem?, data: AppData, store: Store, onBack
                 Spacer(Modifier.height(6.dp))
                 ChoiceChips(Tasks.priorities.map { it.first }, priority, { p -> Tasks.priorities.first { it.first == p }.second }, { priority = it })
             }
-            // 10-dic: la tarea destacada más próxima (o la cuenta atrás destacada, si llega antes) sale en la cápsula grande del Inicio.
             AllThisCard(Modifier.fillMaxWidth()) {
-                SwitchRow("Lo más importante (cápsula grande del Inicio)", pinned, { pinned = it }, Modifier.testTag("tarea-importante"),
-                    subtitle = if (due != null) "Si es lo destacado más próximo, sale en la cápsula grande del Inicio con los días que faltan."
-                        else "Necesita fecha para tener cápsula: ponle una fecha arriba.")
+                SwitchRow("Destacar en Inicio", pinned, { pinned = it }, Modifier.testTag("tarea-importante"),
+                    subtitle = if (due != null) "Va delante de lo que tenga la misma hora en la cápsula principal y, si se pasa de fecha y no hay nada por delante, sigue ahí."
+                        else "Necesita fecha para salir en la cápsula principal: ponle una arriba.")
             }
             AllThisCard(Modifier.fillMaxWidth()) {
                 SwitchRow("Avisar", remind, { remind = it }, subtitle = if (time != null) "A las $time del día" else "A la hora general de los avisos (${data.reminderHour}:00)")

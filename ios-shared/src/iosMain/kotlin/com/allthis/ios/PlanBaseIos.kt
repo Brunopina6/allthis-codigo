@@ -97,6 +97,7 @@ actual object HostEnv {
             containerFolder = folder,
             iosVersion = UIDevice.currentDevice.systemVersion,
             declared = declared,
+            appVersion = (NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String).orEmpty(),
         )
     }
 }

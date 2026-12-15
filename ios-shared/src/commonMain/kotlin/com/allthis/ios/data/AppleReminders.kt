@@ -47,6 +47,8 @@ expect object AppleReminders {
     fun ensureList(name: String, knownId: String?, create: Boolean): Pair<ReminderListInfo?, String?>
     /** Recordatorios sin completar de la lista [listId], con sus notas y su fecha de creación (los callbacks, en el hilo principal). */
     fun pending(listId: String, onResult: (List<InboxItem>, String?) -> Unit)
+    /** Los ya completados desde [since] (ms) en [listId]. Solo lee; lo usa la búsqueda de pagos perdidos ([ExpenseRecovery]). */
+    fun completedSince(listId: String, since: Long, onResult: (List<InboxItem>, String?) -> Unit)
     /**
      * Marca como completado (nunca borra). Con [clearNotes] vacía antes sus notas (p. ej. si traían algo sensible) y, si se da
      * [title], cambia el título por ese (revisión del 10-dic: un título `AT|coche|fin|lat|lon` o un enlace también llevan datos).

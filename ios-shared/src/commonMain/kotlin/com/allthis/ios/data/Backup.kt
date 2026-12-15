@@ -215,6 +215,10 @@ internal object BackupMerge {
     val never = setOf("version", "vault", "vaultCheck", "failedUnlocks", "lastVaultOpenAt", "lcLaunchUrl",
         // Inicio y ajustes (10-dic, plan 3.6): el widget (marcador de una carpeta de este iPhone) y el estado del segundo plano.
         "widget", "bgRefresh",
+        // Asistente de permisos (15-dic): cada iPhone tiene los suyos; con la copia de otro, el asistente sale igualmente.
+        "permGuide",
+        // Versiones de AllThis (15-dic): describen la instalación de este iPhone.
+        "updateCheckedAt", "updateFound", "updateSkipped",
         // Herramientas (revisión 10-dic): el modelo de IA elegido depende de la memoria de ESTE iPhone (el selector avisa si no cabe) y
         // sus archivos no van en la copia; se elige otra vez en cada iPhone.
         "aiModelId")

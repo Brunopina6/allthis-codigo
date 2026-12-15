@@ -32,6 +32,9 @@ actual object Notifier {
         tests++
         onResult(NotifyProbe(permissionState, testError, testError == null && testKept && permissionState == true, scheduled.size, others))
     }
+    /** Pruebas: lo que «dice» iOS de los ajustes y del Centro de notificaciones. */
+    var env = NotifyEnvironment(permission = true)
+    actual fun environment(onResult: (NotifyEnvironment) -> Unit) = onResult(env)
     /** Avisos entregados que se han quitado. */
     val removed = mutableListOf<String>()
     actual fun removeDelivered(ids: List<String>) { removed += ids }
@@ -42,7 +45,7 @@ actual object Notifier {
     /** Pruebas: como si cambiara la hora del iPhone o la zona horaria. */
     fun fireTimeChange() = timeListeners.toList().forEach { it() }
     val timeChangeListeners: Int get() = timeListeners.size
-    fun resetReliable() { permissionError = null; others = 0; testError = null; testKept = true; tests = 0; removed.clear(); categoryRefreshes = 0 }
+    fun resetReliable() { env = NotifyEnvironment(permission = true); permissionError = null; others = 0; testError = null; testKept = true; tests = 0; removed.clear(); categoryRefreshes = 0 }
 }
 
 actual object BackupFiles {
@@ -155,7 +158,9 @@ actual object Device {
     actual fun share(path: String) { shared = path }
     var sharedMany: List<String> = emptyList()
     actual fun shareMany(paths: List<String>) { sharedMany = paths }
-    actual fun delete(path: String) { deleted += path }
+    /** Pruebas: iOS no deja borrar el archivo. */
+    var failDelete = false
+    actual fun delete(path: String): Boolean { if (failDelete) return false; deleted += path; return true }
     val written = mutableMapOf<String, ByteArray>()
     actual fun writeBytes(path: String, bytes: ByteArray): Boolean { written[path] = bytes; return true }
 }

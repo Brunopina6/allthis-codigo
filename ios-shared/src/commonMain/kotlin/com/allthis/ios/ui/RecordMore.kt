@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -231,7 +232,7 @@ internal fun InventoryMaintCard(r: Rec, store: Store) {
         DateField("Última vez (opcional)", last, { last = it }, allowClear = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Avisarme cuando toque", color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-            androidx.compose.material3.Switch(notify, { notify = it }, modifier = Modifier.testTag("mantenimiento-aviso"))
+            androidx.compose.material3.Switch(notify, { notify = it }, modifier = Modifier.testTag("mantenimiento-aviso").spokenName("Avisarme cuando toque"))
         }
         AllThisTextField(note, { note = it }, "Nota (empresa, teléfono…)", Modifier.fillMaxWidth().testTag("mantenimiento-nota"))
         val valid = (title.isNotBlank() || tpl != null) && !badEvery

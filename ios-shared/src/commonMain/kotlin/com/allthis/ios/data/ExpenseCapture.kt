@@ -183,7 +183,7 @@ object CaptureAmount {
     private val after = Regex("([+\\-−]?) ?($NUM) ?(€|eur(?:os)?\\b|usd\\b|\\$|gbp\\b|£)", RegexOption.IGNORE_CASE)
     private val before = Regex("([+\\-−]?) ?(€|eur\\b|usd\\b|\\$|gbp\\b|£) ?([+\\-−]?) ?($NUM)", RegexOption.IGNORE_CASE)
 
-    private fun spaces(s: String) = s.replace(' ', ' ').replace(' ', ' ').replace('\t', ' ')
+    private fun spaces(s: String) = s.plainSpaces()
 
     private fun cur(s: String) = when (s.lowercase().trim()) { "$", "usd" -> "USD"; "£", "gbp" -> "GBP"; else -> "EUR" }
 
@@ -493,11 +493,11 @@ object CaptureOutcome {
         DECLINED -> "Pago rechazado: no se guarda"
         DECLINED_HELD -> "Pago rechazado: el detectado pasa a «No cuentan»"
         REPEATED -> "Repetido: ya estaba"
-        PAUSED -> "Captura pausada: no se guarda"
-        SOURCE_OFF -> "Fuente apagada: no se guarda"
+        PAUSED -> "Captura pausada: queda pendiente"
+        SOURCE_OFF -> "Fuente apagada: queda pendiente"
         BROKEN -> "Mensaje ilegible (JSON roto)"
         "sensible" -> "Traía un código o clave: descartado sin guardar"
-        "sin-importe" -> "Sin importe: no se guarda"
+        "sin-importe" -> "Sin importe: no se puede guardar"
         "no-es-un-pago" -> "No es un pago (saldo, promoción…)"
         "no-es-un-gasto" -> "Es un ingreso, no un gasto"
         "vacio" -> "Vacío"
@@ -518,6 +518,7 @@ object ExpenseCapture {
     internal const val INBOX_KEY = "gastos"
     internal const val LIST_NAME = "AllThis · Gastos"
     internal const val MAX_LOG = 200
+    private val waitingCodes = setOf(CaptureOutcome.PAUSED, CaptureOutcome.SOURCE_OFF, "sin-importe")
 
     /** Buzón de Recordatorios «AllThis · Gastos» (lo engancha [Inboxes]). */
     val inbox = InboxSpec(INBOX_KEY, LIST_NAME, "Gastos al pagar con Apple Pay (Wallet, Transacción, Kutxabank)", setOf("gasto", "aviso", InboxParser.TEXT)) { store, m ->
@@ -562,11 +563,17 @@ object ExpenseCapture {
             CaptureOutcome.REPEATED -> InboxOutcome.Repeated
             in setOf(CaptureOutcome.SAVED, CaptureOutcome.DETECTED, CaptureOutcome.REVIEW, CaptureOutcome.REFUND, CaptureOutcome.MERGED,
                 CaptureOutcome.DOUBT, CaptureOutcome.DECLINED_HELD) -> InboxOutcome.Saved(r.code, clearNotes = false)
+            // Puede ser un pago de verdad que ahora no se apunta: no se da por hecho. Entra al reactivar la captura o la fuente.
+            CaptureOutcome.PAUSED, CaptureOutcome.SOURCE_OFF -> InboxOutcome.Keep(r.code)
+            // Un pago al que Atajos no puso el importe: se deja a la vista en Recordatorios para apuntarlo a mano.
+            "sin-importe" -> if (via == CaptureVia.REMINDER) InboxOutcome.Keep(r.code) else InboxOutcome.Discarded(r.code)
             else -> InboxOutcome.Discarded(r.code, clearNotes = r.sensitive)
         }
     }
 
     private fun log(store: Store, i: CaptureInput, code: String, movementId: String? = null) {
+        // Lo que se queda pendiente se vuelve a leer en cada revisión: se apunta una sola vez.
+        if (code in waitingCodes && store.data.value.captureLog.any { it.outcome == code && it.at == i.at && it.source == i.source && it.via == i.via }) return
         val e = CaptureEntry(newKey(), i.at, i.source, i.via, code, movementId.orEmpty(), i.fieldNames(), i.isDemo)
         store.update { d -> d.copy(captureLog = (d.captureLog + e).takeLast(MAX_LOG)) }
         // Registro técnico: solo códigos (nunca importe, comercio ni tarjeta).
@@ -575,13 +582,14 @@ object ExpenseCapture {
 
     /**
      * Guarda un gasto que llega. No pide permisos ni enseña pantallas. Devuelve qué ha pasado. Dos compras iguales (misma fuente,
-     * mismo importe) se guardan las dos: solo se juntan avisos de fuentes distintas.
+     * mismo importe) se guardan las dos: solo se juntan avisos de fuentes distintas. [byHand]: lo ha elegido la persona, así que no
+     * cuentan la pausa ni las fuentes apagadas y no se avisa.
      */
-    fun ingest(store: Store, i: CaptureInput): CaptureResult {
+    fun ingest(store: Store, i: CaptureInput, byHand: Boolean = false): CaptureResult {
         val d0 = store.data.value
         val s = d0.capture
-        if (s.paused && i.source != CaptureSource.TEST) return CaptureResult(CaptureOutcome.PAUSED).also { log(store, i, it.code) }
-        if (i.source in s.offSources) return CaptureResult(CaptureOutcome.SOURCE_OFF).also { log(store, i, it.code) }
+        if (!byHand && s.paused && i.source != CaptureSource.TEST) return CaptureResult(CaptureOutcome.PAUSED).also { log(store, i, it.code) }
+        if (!byHand && i.source in s.offSources) return CaptureResult(CaptureOutcome.SOURCE_OFF).also { log(store, i, it.code) }
         // Lo que la acción ya descartó llega sin texto: solo se apunta en el historial.
         val parsed = if (i.discarded.isNotBlank()) CaptureParse.Skip(i.discarded, sensitive = i.discarded == "sensible") else CaptureTemplates.parse(i)
         val p = when (val r = parsed) {
@@ -626,7 +634,7 @@ object ExpenseCapture {
         }
         log(store, i, code, m.id)
         // «Gasto anotado» (opcional). Por la acción ya avisa la propia acción al pagar; aquí, lo que entra al abrir AllThis.
-        if (s.notify && !i.isDemo && i.via != CaptureVia.ACTION && i.source != CaptureSource.TEST) {
+        if (s.notify && !byHand && !i.isDemo && i.via != CaptureVia.ACTION && i.source != CaptureSource.TEST) {
             val body = (if (p.refund) "Devolución: " else "") + Format.money(m.cents) + (if (m.merchant.isNotBlank()) " en ${Merchant.display(m.merchant)}" else "") + " · ${m.category}"
             store.update { d -> d.copy(financeNotices = (d.financeNotices + FinanceNotice("captura|${m.id}", "Gasto anotado", body, Store.now() + 2_000)).takeLast(100)) }
         }
@@ -659,6 +667,8 @@ object ExpenseCapture {
      * También pone al día la marca del aviso de la acción ([syncNotifyFlag]): tras restaurar una copia, el ajuste vuelve pero la marca no.
      */
     fun syncDrop(store: Store): Int {
+        // Sin los datos abiertos no se toca nada: ni los archivos ni la marca del aviso (saldría de unos ajustes vacíos).
+        if (!store.canSave) return 0
         syncNotifyFlag(store)
         val files = runCatching { ExpenseDrop.pending() }.getOrElse { TechLog.event("gastos", "accion-error", "leer"); return 0 }
         var n = 0
@@ -676,11 +686,13 @@ object ExpenseCapture {
                     log(store, CaptureInput("desconocida", CaptureVia.ACTION, at = f.createdAt, msgId = f.name), code)
                     ok = false
                 } else {
-                    handleInbox(store, msg, CaptureVia.ACTION)
+                    if (handleInbox(store, msg, CaptureVia.ACTION) is InboxOutcome.Keep) continue
                     store.update { d -> d.copy(inboxSeen = (d.inboxSeen + Inboxes.fingerprint(item)).takeLast(Inboxes.MAX_SEEN)) }
                     ok = true
                 }
             }
+            // El archivo es el único original del pago: no se vacía hasta que el gasto y su huella están escritos.
+            if (!store.flush()) { TechLog.event("gastos", Inboxes.NOT_SAVED, "accion"); break }
             ExpenseDrop.finish(f.name, ok, scrub = ok)?.let { TechLog.event("gastos", "accion-error", "marcar") }
             n++
         }

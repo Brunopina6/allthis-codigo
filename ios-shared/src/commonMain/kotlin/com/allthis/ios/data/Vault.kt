@@ -232,26 +232,54 @@ object Vault {
         return VaultCrypto.open(kk, blob, "file:" + item.id)
     }
 
-    fun delete(store: Store, id: String) {
-        store.data.value.vault.firstOrNull { it.id == id }?.path?.let { runCatching { Device.delete(it) } }
-        store.update { d -> d.copy(vault = d.vault.filterNot { it.id == id }).changed() }
+    /** False si no se ha podido guardar el cambio: el elemento sigue en la bóveda. */
+    fun delete(store: Store, id: String): Boolean {
+        val path = store.data.value.vault.firstOrNull { it.id == id }?.path
+        // Primero los datos y después el archivo: al revés, si no se podía guardar quedaba apuntado un archivo que ya no estaba.
+        if (!store.commit { d -> d.copy(vault = d.vault.filterNot { it.id == id }).changed() }) return false
+        // Si el archivo cifrado no se deja borrar, se queda sin nada que lo señale: no se puede leer sin la clave.
+        if (path != null && !runCatching { Device.delete(path) }.getOrDefault(false)) TechLog.event("boveda", "archivo-sin-borrar", "cifrado")
+        return true
     }
 
-    /** Pasa un documento a la bóveda: se cifra su copia y se borra la copia sin cifrar de AllThis (el original de Archivos no se toca). */
+    internal const val NOT_SAVED = "AllThis no puede guardar cambios ahora mismo (mira el aviso de Ajustes). No se ha borrado nada."
+
+    internal const val ORIGINAL_LEFT = "Ya está cifrado en la bóveda, pero no se ha podido borrar la copia sin cifrar: sigue en Documentos. Vuelve a moverlo; no se duplicará."
+
+    /**
+     * Pasa un documento a la bóveda: se cifra su copia y se borra la copia sin cifrar de AllThis (el original de Archivos no se toca).
+     * La copia cifrada se vuelve a leer, se descifra y se compara antes de quitar nada. Entrar en la bóveda y salir de Documentos es una
+     * sola escritura. El identificador sale del documento: repetirlo tras un fallo sustituye lo anterior en vez de añadir otro.
+     */
     fun moveDoc(store: Store, doc: DocItem): String? {
         if (key == null) return "Abre primero la bóveda."
+        if (!store.canSave) return NOT_SAVED
+        if (store.data.value.docs.none { it.id == doc.id }) return "Ese documento ya no está en Documentos."
         // Como en Android, va todo: título, categoría, etiquetas, referencia, nota, caducidad, texto leído y enlace (cifrados).
         val info = docInfo(doc)
+        val own = "d-" + doc.id
+        val before = store.data.value.vault.firstOrNull { it.id == own }
+        val item: VaultItem
         if (Docs.isLink(doc)) {
-            addNote(store, info(VaultMeta(VaultMeta.NOTE, doc.title, body = listOf(doc.url, doc.note).filter { it.isNotBlank() }.joinToString("\n"))),
-                remindOn = Docs.renewDay(doc))
+            val m = info(VaultMeta(VaultMeta.NOTE, doc.title, body = listOf(doc.url, doc.note).filter { it.isNotBlank() }.joinToString("\n"))).copy(kind = VaultMeta.NOTE)
+            item = VaultItem(own, sealMeta(own, m), at = Store.now(), remindOn = Docs.renewDay(doc))
+            if (meta(item) != m) return NOT_CHECKED
         } else {
             val bytes = FileIo.readBytes(doc.path) ?: return "No se pudo leer el documento."
-            addFile(store, bytes, doc.fileName, info = info, remindOn = Docs.renewDay(doc)) ?: return "No se pudo guardar en la bóveda. Comprueba el espacio libre."
+            // Nunca se escribe encima de un cifrado que ya está en la bóveda y guarda otra cosa.
+            val id = if (before == null || fileBytes(before)?.contentEquals(bytes) == true) own else newId()
+            item = (prepareFile(bytes, doc.fileName, id, info = info, remindOn = Docs.renewDay(doc)) ?: return "No se pudo guardar en la bóveda. Comprueba el espacio libre.").item
+            if (meta(item) == null || fileBytes(item)?.contentEquals(bytes) != true) return NOT_CHECKED
         }
-        store.deleteDoc(doc.id)
-        return null
+        return when (store.removeDoc(doc.id) { d -> d.copy(vault = listOf(item) + d.vault.filterNot { it.id == item.id }).changed() }) {
+            DocRemoval.DONE -> null
+            DocRemoval.NOT_SAVED -> NOT_SAVED
+            DocRemoval.FILE_LEFT -> ORIGINAL_LEFT
+        }
     }
+
+    internal const val NOT_CHECKED = "No se pudo comprobar la copia cifrada. El documento sigue en Documentos; no se ha borrado nada."
+    internal const val STILL_IN_VAULT = "Ya está en Documentos, pero no se ha podido quitar de la bóveda: está en los dos sitios. Vuelve a intentarlo; no se duplicará."
 
     /** Resultado de sacar un elemento a Documentos: [docId] del documento (null si no se pudo; entonces sigue en la bóveda). */
     data class OutResult(val docId: String?, val message: String)
@@ -263,6 +291,7 @@ object Vault {
      */
     suspend fun toDocuments(store: Store, itemId: String): OutResult {
         if (key == null) return OutResult(null, "Abre primero la bóveda.")
+        if (!store.canSave) return OutResult(null, NOT_SAVED)
         val item = store.data.value.vault.firstOrNull { it.id == itemId } ?: return OutResult(null, "Ese elemento ya no está en la bóveda.")
         val m = meta(item) ?: return OutResult(null, "Este elemento no se puede abrir con la clave actual. Sigue en la bóveda.")
         fun restore(doc: DocItem) = doc.copy(title = m.title.ifBlank { doc.title }, category = m.category.ifBlank { doc.category }, tags = m.tags.ifEmpty { doc.tags },
@@ -272,7 +301,8 @@ object Vault {
         if (m.kind == VaultMeta.NOTE && m.url.isNotBlank()) {
             val id = store.saveLinkDoc(m.url, m.title) ?: return OutResult(null, "La dirección guardada no es válida. Sigue en la bóveda.")
             store.data.value.docs.firstOrNull { it.id == id }?.let { store.saveDoc(restore(it)) }
-            delete(store, item.id)
+            if (!store.flush()) return OutResult(null, NOT_SAVED)
+            if (!delete(store, item.id)) return OutResult(null, STILL_IN_VAULT)
             return OutResult(id, "«${m.title}» está ahora en Documentos, sin cifrar. Se ha quitado de la bóveda.")
         }
         val isNote = m.kind == VaultMeta.NOTE
@@ -297,7 +327,8 @@ object Vault {
             // El texto ya leído vuelve con él (no hace falta leerlo otra vez).
             else if (m.ocr.isNotBlank()) store.setDocOcr(doc.id, m.ocr, OcrState.DONE)
         }
-        delete(store, item.id)
+        if (!store.flush()) return OutResult(null, NOT_SAVED)
+        if (!delete(store, item.id)) return OutResult(null, STILL_IN_VAULT)
         return OutResult(doc.id,
             if (added) "«${m.title}» está ahora en Documentos, sin cifrar. Se ha quitado de la bóveda."
             else "Ya estaba en Documentos como «${doc.title}» (archivo idéntico). Se ha quitado de la bóveda.")

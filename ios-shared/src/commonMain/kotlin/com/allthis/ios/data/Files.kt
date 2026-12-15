@@ -82,7 +82,8 @@ expect object Device {
     fun share(path: String)
     /** Comparte varios archivos a la vez (rutas absolutas); desde la hoja de iOS se pueden guardar en Fotos. */
     fun shareMany(paths: List<String>)
-    fun delete(path: String)
+    /** True si el archivo ya no está (también si no existía). */
+    fun delete(path: String): Boolean
     /** Guarda bytes en [path] (relativo a la carpeta de la app), creando las carpetas. Escritura atómica y protegida por iOS. */
     fun writeBytes(path: String, bytes: ByteArray): Boolean
 }

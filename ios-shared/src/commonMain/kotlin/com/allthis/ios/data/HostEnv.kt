@@ -24,6 +24,8 @@ data class HostInfo(
     val iosVersion: String = "",
     /** Claves de permiso (`NS…UsageDescription`) que declara la app que se ejecuta, de entre [InstallModes.keysOfInterest]. */
     val declared: Set<String> = emptySet(),
+    /** Versión de AllThis instalada («0.14.0»); vacía si no se sabe. */
+    val appVersion: String = "",
 )
 
 /** Detección del modo de instalación (iOS: `LC_HOME_PATH` y la ruta de la app; escritorio: fijada en las pruebas). */

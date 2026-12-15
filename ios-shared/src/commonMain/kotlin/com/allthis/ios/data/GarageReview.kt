@@ -290,7 +290,7 @@ fun Store.setParkingPhoto(id: String, tempPath: String, now: Long = Store.now())
     if (!Device.writeBytes(rel, bytes)) return "No se pudo guardar la foto."
     val old = ParkingPhoto.of(r)
     saveRec(r.copy(extra = r.extra + (ParkingPhoto.KEY to rel)))
-    if (old.isNotBlank() && old != rel) runCatching { Device.delete(old) }
+    if (old.isNotBlank() && old != rel && flush()) runCatching { Device.delete(old) }
     return null
 }
 

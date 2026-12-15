@@ -304,9 +304,9 @@ class CapsulaImportanteTest {
         rule.onNodeWithText("Editar tarea").assertExists()
     }
 
-    @Test fun sinDestacadasElInicioSigueConLaCapsulaDeHoy() {
+    @Test fun sinNadaPorDelanteElInicioSigueConLaCapsulaDeHoy() {
         val store = Store()
-        store.saveTask(TaskItem("", "Comprar pan", Format.today().toString(), createdAt = 0))
+        store.saveTask(TaskItem("", "Comprar pan", null, createdAt = 0))
         abrir(store, Screen.Home)
         rule.onNodeWithTag("inicio-hoy-capsula").assertExists()
         rule.onNodeWithTag("inicio-importante").assertDoesNotExist()
@@ -316,7 +316,7 @@ class CapsulaImportanteTest {
         val store = Store()
         val id = store.saveTask(TaskItem("", "Renovar el DNI", null, createdAt = 0))
         abrir(store, Screen.TaskEdit(id))
-        rule.onNodeWithText("Necesita fecha para tener cápsula: ponle una fecha arriba.").performScrollTo().assertExists()
+        rule.onNodeWithText("Necesita fecha para salir en la cápsula principal: ponle una arriba.").performScrollTo().assertExists()
         rule.onNodeWithTag("tarea-importante").performScrollTo()
         rule.onNode(isToggleable() and hasAnyAncestor(hasTestTag("tarea-importante"))).performClick()
         rule.onNodeWithTag("guardar-tarea").performScrollTo().performClick()
@@ -328,7 +328,7 @@ class CapsulaImportanteTest {
         val store = Store()
         val id = store.saveCountdown(CountdownEvent("", "Boda", "", Format.today().plus(30, DateTimeUnit.DAY).toString()))
         abrir(store, Screen.CountdownEdit(id))
-        rule.onNodeWithText("Lo más importante (cápsula grande del Inicio)").performScrollTo().assertExists()
+        rule.onNodeWithText("Destacar en Inicio").performScrollTo().assertExists()
     }
 
     @Test fun verTodosEnsenaLasTareasConFechaConSuCapsula() {

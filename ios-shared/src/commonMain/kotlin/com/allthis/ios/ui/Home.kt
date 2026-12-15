@@ -42,6 +42,8 @@ import com.allthis.core.common.modules.HomeTile
 import com.allthis.core.common.modules.HomeTiles
 import com.allthis.ios.data.HomeSections
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import com.allthis.core.designsystem.component.FitText
+import com.allthis.core.designsystem.component.LARGE_FONT
 import com.allthis.core.designsystem.capsule.HorizontalCapsule
 import com.allthis.core.designsystem.capsule.PillLook
 import com.allthis.core.designsystem.component.AllThisBrand
@@ -62,9 +64,12 @@ import com.allthis.ios.IosAvailability
 import com.allthis.ios.Screen
 import com.allthis.ios.data.AppData
 import com.allthis.ios.data.Birthdays
+import com.allthis.ios.data.CalKind
 import com.allthis.ios.data.Countdowns
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.HomeLogic
+import com.allthis.ios.data.NextDay
+import com.allthis.ios.data.NextEvent
 import com.allthis.ios.data.TaskItem
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -108,6 +113,7 @@ fun HomeScreen(
     val empty = HomeLogic.isEmpty(data, lockedNodes)
     var showAttention by remember { mutableStateOf(false) }
     val sections = HomeSections.visible(data)
+    val (next, nextNow) = rememberNextDay(data, HomeSections.HERO in sections)
 
     Column(Modifier.fillMaxSize()) {
     LazyColumn(
@@ -129,14 +135,21 @@ fun HomeScreen(
         // Inicio vacío: bienvenida (en el sitio de la cápsula; si la cápsula está oculta, aquí arriba).
         if (empty && HomeSections.HERO !in sections) item(key = "bienvenida") { WelcomeCard(go, onDemo) }
         val pinned = data.notes.sortedWith(compareByDescending<com.allthis.ios.data.Note> { it.pinned }.thenByDescending { it.updatedAt }).take(2)
-        // Cápsula grande (10-dic): lo más importante (la cuenta atrás o la tarea destacada más próxima). Solo si la cápsula se ve:
-        // con ella oculta en Personalizar inicio, la destacada sigue en «Próximos eventos».
-        val important = if (HomeSections.HERO in sections && !empty) HomeLogic.important(data.events, data.tasks, now) else null
-        val heroEventId = important?.eventId
+        // Cápsula principal: lo pendiente del día más próximo con algo en la Agenda ([NextDay]). Sin nada por delante, una tarea destacada
+        // que se haya pasado de fecha o, si no, las tareas de hoy. Solo si la cápsula se ve: oculta, todo sigue en «Próximos eventos».
+        val important = if (HomeSections.HERO in sections && !empty && next.isEmpty()) HomeLogic.important(data.events, data.tasks, now) else null
+        val heroEvents = next.filter { it.kind == CalKind.EVENT }.map { it.id }.toSet()
+        val heroEventId = heroEvents.firstOrNull() ?: important?.eventId
+        val otherEvents = data.events.filterNot { it.id in heroEvents }
         // Tarjetas en el orden y con las ocultas de Ajustes › Personalizar inicio.
         for (section in sections) when (section) {
         HomeSections.HERO -> item(key = "hero") {
             when {
+                next.size == 1 -> NextPill(next.single(), nextNow) { go(screenOf(next.single())) }
+                next.size > 1 -> {
+                    val h = heroLook()
+                    NextDayBars(next, nextNow, BarInk(h.look, h.textColor, h.titleColor, h.iconTint, h.softAlpha)) { go(screenOf(it)) }
+                }
                 empty -> WelcomeCard(go, onDemo)
                 // Lava solo si lo más importante es la cuenta atrás de un cumpleaños (0.14).
                 important != null -> ImportantPill(important, lava = heroEventId?.let { id -> data.events.firstOrNull { it.id == id } }?.let(Birthdays::isBirthday) == true) { go(important.taskId?.let { Screen.TaskEdit(it) } ?: Screen.CountdownEdit(important.eventId)) }
@@ -147,7 +160,7 @@ fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 HomeSectionTitle("Próximos eventos", "Ver todos", "Ver todas las cuentas atrás") { go(Screen.Countdown) }
                 // Las destacadas (hasta 2) o, si no hay, la más próxima (las que se repiten cuentan su siguiente fecha), sin la de la cápsula grande.
-                val featured = HomeLogic.featured(data.events, now, heroEventId)
+                val featured = HomeLogic.featured(otherEvents, now, heroEventId)
                 Column(Modifier.testTag("inicio-evento"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (featured.isEmpty() && heroEventId == null) AllThisCard(Modifier.fillMaxWidth(), onClick = { go(Screen.CountdownEdit(null)) }) {
                         Text("Sin acontecimientos próximos.", color = AllThisColors.InkSoft, style = MaterialTheme.typography.bodyLarge)
@@ -157,7 +170,7 @@ fun HomeScreen(
                     featured.forEach { e -> EventCard(e, now) { go(Screen.CountdownEdit(e.id)) } }
                 }
                 // Lista de Android (`UpcomingCard`): las 4 siguientes con lo que falta; sin repetir las de arriba.
-                val rows = HomeLogic.upcomingRows(data.events, now, heroEventId = heroEventId)
+                val rows = HomeLogic.upcomingRows(otherEvents, now, heroEventId = heroEventId)
                 if (rows.isNotEmpty()) AllThisCard(Modifier.fillMaxWidth().testTag("inicio-proximos"), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                     rows.forEachIndexed { i, e ->
                         if (i > 0) androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 62.dp), color = AllThisColors.Outline)
@@ -312,7 +325,7 @@ private fun Header(avatarPath: String, hasAttention: Boolean, onBell: () -> Unit
                     Icon(AllThisIcons.Check, null, tint = AllThisColors.OnAccent, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("AllThis", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp), color = AllThisColors.Heading, maxLines = 1, overflow = TextOverflow.Clip)
+                FitText("AllThis", TextStyle(fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp), AllThisColors.Heading, oneLine = true)
             }
         } else {
             AllThisBrand(AllThisColors.Sage, AllThisColors.AccentTop.copy(alpha = 0.75f), AllThisColors.Heading, Modifier.weight(1f))
@@ -362,7 +375,7 @@ private fun Greeting(name: String, summary: String) {
             modifier = Modifier.testTag("saludo"),
             style = if (theme.layout == HomeLayout.SAGE) TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp)
                 else TextStyle(fontSize = 35.sp, lineHeight = 41.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp),
-            color = AllThisColors.Heading, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = AllThisColors.Heading, maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 2 else 1, overflow = TextOverflow.Ellipsis,
         )
         Text(theme.tagline ?: Format.longDate(Format.today()), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
             color = if (AllThisColors.isDark) AllThisColors.InkSoft else AllThisColors.Ink.copy(alpha = 0.82f))
@@ -447,7 +460,7 @@ private fun HeroPill(progress: Float, h: HeroLook, modifier: Modifier, onClick: 
         progress = progress, liquidTop = theme.liquidTop, liquidBottom = theme.liquidBottom, look = h.look,
         rim = if (h.look == PillLook.NEON) AllThisColors.Sage else Color.White,
         glow = if (h.look == PillLook.GLASS) Color.White else theme.liquidGlow,
-        modifier = modifier.fillMaxWidth().height(150.dp).pressable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().height(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 190.dp else 150.dp).pressable(onClick = onClick),
         contentAlignment = Alignment.TopCenter,
     ) { content() }
 }
@@ -471,29 +484,45 @@ private fun TodayPill(left: Int, done: Int, onClick: () -> Unit) {
     }
 }
 
+/** Una sola cosa ese día: la cápsula entera, con lo que falta, la fecha y el progreso del último año. */
+@Composable
+private fun NextPill(e: NextEvent, now: Long, onClick: () -> Unit) {
+    val progress = NextDay.progress(e, now)
+    val (big, caption) = NextDay.big(e, now)
+    PillContent(iconOf(e), "Lo próximo · ${NextDay.percent(progress)}", e.title, NextDay.detail(e, now), big, caption, progress.toFloat(), e.birthday, onClick)
+}
+
 /**
  * Cápsula grande con lo más importante (10-dic): la cuenta atrás o la tarea destacada más próxima, con su icono, lo que falta, la
  * fecha y el número grande de días. El líquido sube conforme se acerca. Tocarla abre su editor.
  */
 @Composable
 private fun ImportantPill(i: HomeLogic.Important, lava: Boolean = false, onClick: () -> Unit) {
-    val h = heroLook()
     val (big, caption) = HomeLogic.importantDays(i)
-    HeroPill(i.progress, h, Modifier.testTag("inicio-importante").semantics(mergeDescendants = true) { role = Role.Button }, onClick, lava) {
+    PillContent(if (i.isTask) AllThisIcons.Reminders else EventIcons.byKey(i.icon), "Lo más importante", i.title, "${i.remaining} · ${i.whenText}", big, caption, i.progress, lava, onClick)
+}
+
+@Composable
+private fun PillContent(icon: ImageVector, label: String, title: String, detail: String, big: String, caption: String, progress: Float, lava: Boolean, onClick: () -> Unit) {
+    val h = heroLook()
+    // Con la letra grande el número crece menos y el título usa dos líneas: lo que hay que leer es el título.
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    val big2 = scale >= LARGE_FONT
+    val number = if (big2) LARGE_FONT / scale * 0.85f else 1f
+    HeroPill(progress, h, Modifier.testTag("inicio-importante").semantics(mergeDescendants = true) { role = Role.Button }, onClick, lava) {
         Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (i.isTask) AllThisIcons.Reminders else EventIcons.byKey(i.icon), null, tint = h.iconTint, modifier = Modifier.size(36.dp))
+            Icon(icon, null, tint = h.iconTint, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Lo más importante", style = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
-                    color = h.textColor.copy(alpha = h.softAlpha), maxLines = 1)
-                Text(i.title, style = TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold), color = h.titleColor,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("importante-titulo"))
-                Text("${i.remaining} · ${i.whenText}", style = TextStyle(fontSize = 14.sp, lineHeight = 18.sp), color = h.textColor.copy(alpha = h.softAlpha),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                FitText(label, TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp), h.textColor.copy(alpha = h.softAlpha), oneLine = true)
+                Text(title, style = TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold), color = h.titleColor,
+                    maxLines = if (big2) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("importante-titulo"))
+                Text(detail, style = TextStyle(fontSize = 14.sp, lineHeight = 18.sp), color = h.textColor.copy(alpha = h.softAlpha),
+                    maxLines = if (big2) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(big, style = TextStyle(fontSize = if (big.length > 3) 34.sp else 44.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp),
+                Text(big, style = TextStyle(fontSize = (if (big.length > 3) 34.sp else 44.sp) * number, lineHeight = 46.sp * number, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp),
                     color = h.textColor, maxLines = 1, modifier = Modifier.testTag("importante-dias"))
                 if (caption.isNotEmpty()) Text(caption, style = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold), color = h.textColor.copy(alpha = h.softAlpha), maxLines = 1)
             }

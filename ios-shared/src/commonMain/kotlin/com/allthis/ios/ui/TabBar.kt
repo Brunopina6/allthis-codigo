@@ -87,8 +87,7 @@ internal fun ThemedTabBar(layout: HomeLayout, current: String?, onTab: (String) 
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(tabIcon(key, isSelected), null, tint = fg, modifier = Modifier.size(24.dp))
-                        Text(HomeLogic.tabLabel(key), style = TextStyle(fontSize = if (HomeLogic.tabLabel(key).length > 9) 10.sp else 11.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
-                            color = fg, maxLines = 1, softWrap = false)
+                        com.allthis.core.designsystem.component.FitText(HomeLogic.tabLabel(key), TextStyle(fontSize = (if (HomeLogic.tabLabel(key).length > 9) 10.sp else 11.sp) * minOf(1f, 1.1f / androidx.compose.ui.platform.LocalDensity.current.fontScale), fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal), fg, oneLine = true)
                     }
                 }
             }

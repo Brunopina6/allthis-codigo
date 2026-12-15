@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -291,7 +292,7 @@ fun RecordEditScreen(
             if (spec.doneLabel != null && existing != null) AllThisCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(spec.doneLabel, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-                    Switch(existing.done, { onToggleDone() }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("hecho"))
+                    Switch(existing.done, { onToggleDone() }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("hecho").spokenName(spec.doneLabel))
                 }
             }
             if (spec.action != null && r.history.isNotEmpty()) AllThisCard(Modifier.fillMaxWidth()) {

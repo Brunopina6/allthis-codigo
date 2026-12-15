@@ -330,7 +330,7 @@ object BankCsv {
 
     /** «-1.234,56», «1,234.56», «12,5 €», «(3,00)», «−7» → céntimos con signo; null si no es un importe. */
     fun amount(raw: String): Long? {
-        var t = raw.trim().replace(" ", "").replace(" ", "").replace("€", "").replace("EUR", "", ignoreCase = true).replace('−', '-')
+        var t = raw.plainSpaces().replace(" ", "").replace("€", "").replace("EUR", "", ignoreCase = true).replace('−', '-')
         if (t.isEmpty()) return null
         var neg = false
         if (t.startsWith("(") && t.endsWith(")")) { neg = true; t = t.substring(1, t.length - 1) }

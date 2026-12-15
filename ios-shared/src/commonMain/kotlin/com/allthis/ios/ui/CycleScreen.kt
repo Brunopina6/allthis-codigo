@@ -315,7 +315,10 @@ private fun TodayTab(data: AppData, store: Store, recs: List<Rec>, today: LocalD
         PeriodButtons(store, recs, today, pal, data.cyclePeriodTypical)
     }
     TodayCard(data, store, recs, today, go, pal)
+    if (pregnancy == null && insight != null && (insight.forecast.lateDays > 0)) com.allthis.ios.data.CycleTestAdvice.of(recs, today, insight, false)
+        ?.let { CycleAdviceCard(it, com.allthis.ios.data.CycleTestAdvice.doctor(insight)) }
     if (pregnancy == null && insight != null) PredictionCard(insight, data, pal)
+    CycleIntimacyCard(recs, today, insight, pregnancy != null, data.cycleMethod) { go(Screen.CycleDay(it)) }
     Row(Modifier.fillMaxWidth().testTag("ciclo-aviso-legal"), verticalAlignment = Alignment.Top) {
         Icon(AllThisIcons.Info, null, tint = AllThisColors.InkMuted, modifier = Modifier.size(16.dp).padding(top = 2.dp))
         Spacer(Modifier.width(6.dp))
@@ -513,6 +516,9 @@ private fun PredictionCard(i: CycleInsight, data: AppData, pal: CyclePalette) {
         Text("Ciclo medio de ${i.forecast.cycleLength} días · regla de unos ${i.forecast.periodLength} días", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
         if (i.forecast.lateDays == 0 && i.rangeStart != i.rangeEnd)
             Hint("La próxima regla podría llegar entre el ${cycleShort(i.rangeStart)} y el ${cycleShort(i.rangeEnd)}.")
+        if (i.forecast.lateDays == 0) com.allthis.ios.data.CycleIrregular.of(i)?.let {
+            Text(com.allthis.ios.data.CycleIrregular.text(it), style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 8.dp).testTag("ciclo-margen-irregular"))
+        }
         CycleInsights.irregularText(i)?.let {
             Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(AllThisColors.YellowContainer).padding(12.dp).testTag("ciclo-irregular")) {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink)

@@ -419,7 +419,7 @@ actual object Device {
         BackupFiles.top()?.presentViewController(UIActivityViewController(activityItems = urls, applicationActivities = null), animated = true, completion = null)
     }
 
-    actual fun delete(path: String) { fm.removeItemAtPath(abs(path), error = null) }
+    actual fun delete(path: String): Boolean { val p = abs(path); fm.removeItemAtPath(p, error = null); return !fm.fileExistsAtPath(p) }
 
     actual fun writeBytes(path: String, bytes: ByteArray): Boolean =
         bytes.toNSData().writeToURL(url(path), options = platform.Foundation.NSDataWritingAtomic or platform.Foundation.NSDataWritingFileProtectionComplete, error = null)

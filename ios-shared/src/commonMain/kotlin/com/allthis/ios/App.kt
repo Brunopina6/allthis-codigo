@@ -44,6 +44,7 @@ import com.allthis.core.designsystem.theme.AppThemes
 import com.allthis.core.designsystem.theme.ThemeState
 import com.allthis.feature.dashboard.nodeStyle
 import com.allthis.ios.data.Store
+import com.allthis.ios.data.tickReminders
 import com.allthis.ios.data.toggleHabitDay
 import com.allthis.ios.data.addRefund
 import com.allthis.ios.data.addTransfer
@@ -223,6 +224,10 @@ sealed interface Screen {
     data object Received : Screen
     /** Ajustes › Centro de permisos (10-dic, plan 3.6): estado real de cada permiso, sin volver a pedirlo. */
     data object Permissions : Screen
+    /** Asistente de permisos: al empezar y desde «Permisos y diagnóstico». */
+    data object PermissionGuide : Screen
+    data object AppUpdates : Screen
+    data object Licenses : Screen
     /** Ajustes › Widget en la pantalla de inicio con Scriptable (10-dic, plan 3.6). */
     data object Widget : Screen
     /** Centro de automatizaciones (10-dic): catálogo de atajos, recetas y atajos propios de AllThis ([com.allthis.ios.data.OwnNodes.SHORTCUTS]). */
@@ -367,7 +372,7 @@ internal fun screenNode(s: Screen): String? = when (s) {
     is Screen.Incoming -> when (s.item) {
         is com.allthis.ios.data.Incoming.Clock -> "work.clock"
         // Un evento del coche cambia el aparcamiento y los trayectos: con Aparcamiento protegido, Face ID antes.
-        is com.allthis.ios.data.Incoming.Car -> "garage.parking"
+        is com.allthis.ios.data.Incoming.Car, is com.allthis.ios.data.Incoming.Park -> "garage.parking"
         // Acciones propias (10-dic): con su sección protegida, Face ID antes de enseñar la vista previa o la respuesta.
         is com.allthis.ios.data.Incoming.Action -> com.allthis.ios.data.OwnActions.nodeOf(s.item.code)
         else -> null
@@ -411,7 +416,7 @@ internal fun OverrideBack(enabled: Boolean = true, onBack: () -> Unit) {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun AllThisIosApp(store: Store, start: Screen = Screen.Home) {
+fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = false) {
     // Bloqueo con Face ID (0.14): antes de leer nada, se vuelve a intentar leer los datos (si iOS arrancó la app en segundo plano
     // con el iPhone bloqueado no se pudieron leer) y la puerta empieza cerrada ([com.allthis.ios.data.AppLockGate]).
     val lockGate = remember {
@@ -447,6 +452,14 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home) {
     val lockAsks by lockGate.foregroundEntries.collectAsState()
     val locked = lockGate.locked(data, store.readable, Biometrics.kind() != null, lockOpen)
     LaunchedEffect(data.lockOn) { lockGate.settle(store.data.value, store.readable) }
+    // Asistente de permisos: una vez por iPhone, con la app delante, desbloqueada y en el Inicio (no tapa un enlace que se acaba de abrir).
+    if (guide) LaunchedEffect(locked, lockAsks) {
+        if (locked || !store.readable || store.data.value.permGuide >= com.allthis.ios.data.PermissionManager.GUIDE_VERSION || !Biometrics.inForeground()) return@LaunchedEffect
+        com.allthis.ios.data.Permissions.snapshot { s ->
+            val h = runCatching { com.allthis.ios.data.HostEnv.info() }.getOrNull() ?: return@snapshot
+            if (stack.size == 1 && stack.last() == Screen.Home && com.allthis.ios.data.PermissionManager.shouldGuide(store.data.value, store.readable, s, h)) stack.add(Screen.PermissionGuide)
+        }
+    }
     androidx.compose.runtime.DisposableEffect(Unit) {
         val stopBg = Biometrics.onBackground {
             com.allthis.ios.data.Vault.lock(); com.allthis.ios.data.NodeLock.lockAll()
@@ -503,7 +516,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home) {
     val light by com.allthis.ios.data.Electricity.status.collectAsState()
     // Desde el 10-dic con el cupo real de iOS (64 menos los avisos de otras apps), el aviso de seguridad y las alarmas ([ReminderTick]).
     LaunchedEffect(data, light.version) {
-        runCatching { com.allthis.ios.data.ReminderTick.run(data, Format.nowLocal(), reminderSync) }
+        runCatching { store.tickReminders(Format.nowLocal(), reminderSync) }
     }
     // Avisos fiables (plan 3.2 b y c): al volver a primer plano se recalcula (lo pasado sale, entra lo siguiente) y se vuelven a
     // registrar los botones de los avisos (en LiveContainer otras apps invitadas comparten el registro); al cambiar la hora o la zona
@@ -512,13 +525,13 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home) {
         val stopHook = com.allthis.ios.data.AppTriggers.add("avisos") { s, t ->
             if (t == com.allthis.ios.data.AppTrigger.FOREGROUND) {
                 runCatching { com.allthis.ios.data.Notifier.refreshCategories() }
-                com.allthis.ios.data.ReminderTick.run(s.data.value, Format.nowLocal(), reminderSync)
+                s.tickReminders(Format.nowLocal(), reminderSync)
             }
         }
         val stopTime = runCatching {
             com.allthis.ios.data.Notifier.onTimeChange {
                 com.allthis.ios.data.TechLog.event("avisos", "cambio-hora")
-                runCatching { com.allthis.ios.data.ReminderTick.run(store.data.value, Format.nowLocal(), reminderSync, force = true) }
+                runCatching { store.tickReminders(Format.nowLocal(), reminderSync, force = true) }
             }
         }.getOrDefault({})
         onDispose { stopHook(); stopTime() }
@@ -541,7 +554,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home) {
     LaunchedEffect(Unit) { store.retryIfUnreadable(); store.checkNotifyPermission() }
     LaunchedEffect(notifyPermission) {
         val p = notifyPermission ?: return@LaunchedEffect
-        if (reminderSync.permission(p.allowed)) runCatching { com.allthis.ios.data.ReminderTick.run(store.data.value, Format.nowLocal(), reminderSync, force = true) }
+        if (reminderSync.permission(p.allowed)) runCatching { store.tickReminders(Format.nowLocal(), reminderSync, force = true) }
     }
     // Presupuestos: al cruzar el 50, 80 o 100 % del mes se guarda el aviso (y ReminderPlan lo lanza enseguida).
     LaunchedEffect(data.movements, data.records) {
@@ -552,6 +565,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home) {
     }
     // File Finder: versiones nuevas de los favoritos al abrir la app (solo si la persona lo activó; como mucho cada 6 h).
     LaunchedEffect(Unit) { runCatching { com.allthis.ios.data.FinderUpdates.check(store) } }
+    // Versiones de AllThis (15-dic): solo en la app de verdad ([guide]), nunca en las pruebas de pantalla.
+    if (guide) LaunchedEffect(Unit) { runCatching { com.allthis.ios.data.AppUpdates.check(store) } }
     // Calendario «AllThis» en el Calendario de Apple: se pone al día al abrir la app (solo si la persona lo activó).
     LaunchedEffect(Unit) { if (store.data.value.ownCalOn) runCatching { com.allthis.ios.data.OwnCalendarSync.run(store) } }
     // Enlaces allthis:// (Atajos, otras apps): se abre la vista previa; nada se guarda sin confirmar.
@@ -724,11 +739,11 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home) {
                         Screen.Countdown -> CountdownsScreen(data, store, { go(Screen.CountdownEdit(it)) }, back, familyLocked = "family.people" in lockedNodes,
                             onOpenTask = { go(Screen.TaskEdit(it)) }, tasksLocked = "agenda.reminders" in lockedNodes)
                         Screen.Shopping -> com.allthis.ios.ui.ShoppingListScreen(data, store, back, store::deleteShopping)
-                        Screen.Calendar -> CalendarScreen(data, store, go, back)
+                        Screen.Calendar -> CalendarScreen(visible, store, go, back)
                         Screen.Clock -> com.allthis.ios.ui.ClockScreen(data, store, back)
                         Screen.Timers -> com.allthis.ios.ui.TimersScreen(data, store, back)
                         // Revisión del garaje (8-dic): calculadora de trayecto y de carga completa (`ui/CarCalc.kt`).
-                        Screen.TripCalc -> com.allthis.ios.ui.CarCalcScreen(data, back)
+                        Screen.TripCalc -> com.allthis.ios.ui.CarCalcScreen(visible, back)
                         Screen.Calc -> com.allthis.ios.ui.CalcScreen(data, store, back)
                         Screen.Daily -> com.allthis.ios.ui.DailyScreen(visible, store, back)
                         Screen.Fuel -> com.allthis.ios.ui.FuelScreen(data, store, back)
@@ -806,7 +821,10 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home) {
                         Screen.Electricity -> com.allthis.ios.ui.ElectricityScreen(data, store, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)
                         Screen.Received -> com.allthis.ios.ui.ReceivedListScreen(data, store, go, back)
-                        Screen.Permissions -> com.allthis.ios.ui.PermissionsScreen(data, store, back)
+                        Screen.Permissions -> com.allthis.ios.ui.PermissionsScreen(data, store, back) { go(Screen.PermissionGuide) }
+                        Screen.Licenses -> com.allthis.ios.ui.LicensesScreen(back)
+                        Screen.AppUpdates -> com.allthis.ios.ui.AppUpdatesScreen(data, store, back, go = { go(it) })
+                        Screen.PermissionGuide -> com.allthis.ios.ui.PermissionGuideScreen(store, back)
                         Screen.Widget -> com.allthis.ios.ui.WidgetScreen(data, store, back)
                         Screen.Automations -> com.allthis.ios.ui.AutomationsScreen(data, store, back, go)
                         Screen.Cycle -> com.allthis.ios.ui.CycleScreen(data, store, go, back)

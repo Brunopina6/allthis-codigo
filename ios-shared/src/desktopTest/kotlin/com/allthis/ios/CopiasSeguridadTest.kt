@@ -117,7 +117,9 @@ class CopiasSeguridadTest {
      */
     private fun expected(d: AppData) = d.copy(vault = emptyList(), vaultCheck = "", version = AppData().version, failedUnlocks = 0, lastVaultOpenAt = 0, lcLaunchUrl = "",
         // Inicio y ajustes (10-dic): el widget (marcador de una carpeta de este iPhone) y el estado del segundo plano.
-        widget = com.allthis.ios.data.WidgetSettings(), bgRefresh = com.allthis.ios.data.BgRefreshState(),
+        widget = com.allthis.ios.data.WidgetSettings(), bgRefresh = com.allthis.ios.data.BgRefreshState(), permGuide = 0,
+        // Versiones de AllThis (15-dic): cuándo se buscó y qué se encontró es de este iPhone.
+        updateCheckedAt = 0, updateFound = null, updateSkipped = "",
         // Herramientas (revisión 10-dic): el modelo de IA depende de la memoria de cada iPhone; va en la copia pero no se aplica.
         aiModelId = "")
 

@@ -176,6 +176,11 @@ data class AppData(
     val finderSeen: Map<String, String> = emptyMap(),
     val finderLatest: Map<String, String> = emptyMap(),
     val finderCheckedAt: Long = 0,
+    /** Versiones nuevas de AllThis (15-dic, [AppUpdates]): buscar sola, cuándo se buscó, la última publicada y la que se dejó pasar. */
+    val updateAuto: Boolean = true,
+    val updateCheckedAt: Long = 0,
+    val updateFound: AppRelease? = null,
+    val updateSkipped: String = "",
     /** File Finder: archivos favoritos (como `FinderData.favorites` de Android), los últimos marcados primero. */
     val finderFileFavs: List<FinderFileFav> = emptyList(),
     /** File Finder: búsquedas de archivos guardadas con su modo, filtros y orden (como `FinderData.saved` de Android). */
@@ -397,6 +402,8 @@ data class AppData(
     val widget: WidgetSettings = WidgetSettings(),
     /** Última vez que iOS dio un rato en segundo plano ([BackgroundRefresh]). De este iPhone: no se restaura. */
     val bgRefresh: BgRefreshState = BgRefreshState(),
+    /** Versión del asistente de permisos ya vista ([PermissionManager.GUIDE_VERSION]). De este iPhone: no se restaura. */
+    val permGuide: Int = 0,
     // ── Herramientas (10-dic, plan 3.7) ──
     /** Modelo de IA local elegido ([LlmCatalog]); vacío = el ligero (Qwen3 0,6B), como antes. */
     val aiModelId: String = "",
@@ -449,6 +456,8 @@ data class AppData(
     val cyclePillTime: String = "21:00",
     /** Modo embarazo: fecha de la última regla (AAAA-MM-DD); vacía = apagado. Con él no hay avisos de la regla. */
     val cyclePregnancyLmp: String = "",
+    /** Anticonceptivo que usa ([CycleMethod.options]); vacío = sin indicar. No cambia las estimaciones. */
+    val cycleMethod: String = "",
     /** Tarjeta «Protege esta sección» del ciclo descartada («Ahora no»). */
     val cycleLockTipHidden: Boolean = false,
 )

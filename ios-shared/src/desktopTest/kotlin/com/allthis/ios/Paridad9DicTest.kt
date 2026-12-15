@@ -97,13 +97,14 @@ class Paridad9DicTest {
         store.saveCountdown(CountdownEvent("", "Dentista", "", Format.today().plus(9, DateTimeUnit.DAY).toString()))
         abrir(store, Screen.Home)
         rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag("inicio-proximos"))
-        rule.onNode(hasText("Cumple de Ana") and hasAnyAncestor(hasTestTag("inicio-proximos"))).assertExists()
+        // Lo más próximo sale en la cápsula principal y no se repite abajo.
+        rule.onNode(hasText("Cumple de Ana") and hasAnyAncestor(hasTestTag("inicio-proximos"))).assertDoesNotExist()
         rule.onNode(hasText("Dentista") and hasAnyAncestor(hasTestTag("inicio-proximos"))).assertExists()
         rule.onNode(hasText("Viaje a Roma") and hasAnyAncestor(hasTestTag("inicio-proximos"))).assertDoesNotExist()
-        rule.onNode(hasText("Cumple de Ana") and hasAnyAncestor(hasTestTag("inicio-proximos"))).performClick()
+        rule.onNode(hasText("Dentista") and hasAnyAncestor(hasTestTag("inicio-proximos"))).performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Editar cuenta atrás").assertExists()
-        rule.onNodeWithTag("evento-titulo").assertTextEquals("Nombre del acontecimiento", "Cumple de Ana")
+        rule.onNodeWithTag("evento-titulo").assertTextEquals("Nombre del acontecimiento", "Dentista")
     }
 
     @Test fun laDestacadaDelInicioAbreSuDetalle() {

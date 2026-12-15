@@ -70,7 +70,11 @@ object CycleReport {
             if (o.temp) CycleDiary.tempText(r).takeIf { it.isNotEmpty() }?.let { parts += it }
             if (o.mucus) r.x(CycleDiary.mucusKey).takeIf { it.isNotBlank() && it != CycleDiary.mucusOptions.first() }?.let { parts += "flujo cervical: ${it.lowercase()}" }
             if (o.pill && CycleDiary.pill(r)) parts += "pastilla"
-            if (o.intimacy) CycleDays.sexText(r).takeIf { it.isNotEmpty() }?.let { parts += it }
+            if (o.intimacy) {
+                CycleDays.sexText(r).takeIf { it.isNotEmpty() }?.let { parts += it }
+                r.x(CycleDiary.pregTestKey).takeIf { it.isNotBlank() }?.let { parts += "prueba de embarazo: ${it.lowercase()}" }
+                r.x(CycleDiary.ovTestKey).takeIf { it.isNotBlank() }?.let { parts += "prueba de ovulación: ${it.lowercase()}" }
+            }
             val note = if (o.notes) r.note.trim() else ""
             if (parts.isEmpty() && note.isEmpty()) null
             else listOfNotNull(PdfLine(Format.date(r.date!!), parts.joinToString(" · ")), note.takeIf { it.isNotEmpty() }?.let { PdfLine("Nota: $it", style = PdfStyle.NOTE) })

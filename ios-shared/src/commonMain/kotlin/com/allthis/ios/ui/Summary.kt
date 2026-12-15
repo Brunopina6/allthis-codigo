@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -138,7 +139,7 @@ private fun SummarySwitch(title: String, subtitle: String, checked: Boolean, tag
             Text(title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         }
-        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag(tag))
+        Switch(checked, onChange, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag(tag).spokenName(title))
     }
 }
 

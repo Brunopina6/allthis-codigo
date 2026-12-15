@@ -260,7 +260,8 @@ class InicioRevisionTest {
         abrir(store)
         scrollTo("inicio-hoy")
         rule.onNodeWithContentDescription("Marcar como hecha: Vencida").assertExists()
-        assertTrue(rule.onAllNodesWithText("Futura").fetchSemanticsNodes().isEmpty())
+        // Sale en la cápsula principal, pero no en «Hoy».
+        rule.onNode(androidx.compose.ui.test.hasText("Futura") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("inicio-hoy"))).assertDoesNotExist()
         rule.onNodeWithTag("hoy-anadir").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("tarea-editar-titulo").assertExists()

@@ -71,7 +71,7 @@ internal fun CycleDayScreen(date: String, data: AppData, store: Store, go: (Scre
     val original = remember(day, existing) { CycleDiary.entryOf(existing) }
     var e by remember(day) { mutableStateOf(CycleDiary.entryOf(existing)) }
     var showMore by remember(day) { mutableStateOf(e.temp.isNotBlank() || e.mucus != CycleDiary.mucusOptions.first()) }
-    var showIntimate by remember(day) { mutableStateOf(e.sex) }
+    var showIntimate by remember(day) { mutableStateOf(e.sex || e.pregTest != CycleDiary.testOptions.first() || e.ovTest != CycleDiary.testOptions.first()) }
     var ask by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val tempBad = e.temp.isNotBlank() && CycleDiary.parseTemp(e.temp) == null
@@ -152,6 +152,11 @@ internal fun CycleDayScreen(date: String, data: AppData, store: Store, go: (Scre
                     if (e.sex) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CycleDays.protections.forEachIndexed { i, p -> SoftChip(p, e.protection == p, Modifier.testTag("ciclo-proteccion-$i")) { e = e.copy(protection = p) } }
                     }
+                    Spacer(Modifier.height(10.dp))
+                    TestPicker("Prueba de embarazo", e.pregTest, "ciclo-prueba-embarazo") { e = e.copy(pregTest = it) }
+                    Spacer(Modifier.height(10.dp))
+                    TestPicker("Prueba de ovulación", e.ovTest, "ciclo-prueba-ovulacion") { e = e.copy(ovTest = it) }
+                    Spacer(Modifier.height(6.dp))
                     Hint("Solo se guarda en este iPhone y en tus copias cifradas; no sale en el buscador, el Asistente, los resúmenes ni, si no lo eliges, en el resumen para el médico.")
                 }
                 if (data.cyclePill || e.pill || original.pill) AllThisCard(Modifier.fillMaxWidth()) {
@@ -189,6 +194,16 @@ internal fun CycleDayScreen(date: String, data: AppData, store: Store, go: (Scre
         },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancelar", color = AllThisColors.Ink) } },
     )
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun TestPicker(title: String, value: String, tag: String, onPick: (String) -> Unit) {
+    Text(title, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
+    Spacer(Modifier.height(6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        (CycleDiary.testOptions + listOf(value).filter { it !in CycleDiary.testOptions }).forEachIndexed { i, o -> SoftChip(o, value == o, Modifier.testTag("$tag-$i")) { onPick(o) } }
+    }
 }
 
 /** Cabecera plegable discreta. */

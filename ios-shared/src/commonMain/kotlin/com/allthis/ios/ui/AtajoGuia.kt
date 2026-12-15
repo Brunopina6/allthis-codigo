@@ -414,9 +414,10 @@ private fun Captura(res: DrawableResource, desc: String, modifier: Modifier) {
     val imagen by produceState<ImageBitmap?>(null, res) {
         value = runCatching { withContext(Dispatchers.Default) { getDrawableResourceBytes(entorno, res).decodeToImageBitmap() } }.getOrNull()
     }
-    val img = imagen
-    if (img != null) Image(img, desc, modifier, contentScale = ContentScale.Fit)
-    else Box(modifier.semantics { contentDescription = desc })
+    // El hueco es siempre el mismo elemento: si al terminar de cargar se cambiara por la imagen, se perdería un toque a medias.
+    Box(modifier.semantics { contentDescription = desc }) {
+        imagen?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+    }
 }
 
 /** Captura a pantalla completa (se puede ampliar con dos dedos) con botón de cerrar. */

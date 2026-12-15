@@ -44,6 +44,9 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     /** Día (AAAA-MM-DD) de la última copia diaria hecha o comprobada en esta sesión ([DailyCopies]). */
     private var dailyDay: String? = null
 
+    /** El archivo de datos existe y se ha leído o escrito bien en esta sesión. */
+    private var onDisk = false
+
     private val _data = MutableStateFlow(load())
     val data: StateFlow<AppData> = _data
 
@@ -79,7 +82,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
                 ?: DataRescue.salvage(text)?.data?.let { migrate(it) } ?: AppData()
         }
         return try {
-            migrate(json.decodeFromString(AppData.serializer(), text)).also { takeDailyCopy(text) }
+            migrate(json.decodeFromString(AppData.serializer(), text)).also { onDisk = true; takeDailyCopy(text) }
         } catch (e: Exception) {
             val copy = DataRescue.unreadableName(fileName, now())
             val copied = runCatching { LocalFiles.keepCopy(fileName, copy) }.isSuccess
@@ -130,6 +133,8 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         savingBlocked = false
         _problem.value = null
         runCatching { TechLog.event("datos", "version-nueva-aceptada") }
+        // Se guarda aunque no cambie nada: el archivo pasa a ser de esta versión.
+        unsaved = true
         update { it }
         return "Hecho. Se ha guardado aparte una copia de tus datos tal como los dejó la versión nueva, por si vuelves a ella " +
             "(está en «Recuperar datos»). Desde ahora AllThis guarda tus cambios con normalidad."
@@ -149,22 +154,61 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         val fresh = load()
         if (unreadable) return false
         _data.value = fresh
+        unsaved = false
         return true
     }
 
     fun update(change: (AppData) -> AppData) {
         val next = change(_data.value)
+        // Nada ha cambiado y todo está ya en el archivo: no se vuelve a escribir entero.
+        if (onDisk && !unsaved && next == _data.value) return
         _data.value = next
-        if (savingBlocked) return
+        unsaved = true
+        write(next)
+    }
+
+    /**
+     * Todo o nada: aplica el cambio solo si queda escrito en el archivo. Si no se puede, la memoria se queda como estaba y devuelve false.
+     * Para lo que no se puede dar por hecho a medias (mover algo a la bóveda, borrar un documento).
+     */
+    fun commit(change: (AppData) -> AppData): Boolean {
+        if (savingBlocked) return false
+        val next = change(_data.value)
+        if (write(next)) { _data.value = next; return true }
+        // iOS puede fallar al final de la escritura: lo de memoria se vuelve a escribir en la próxima ocasión.
+        unsaved = true
+        return false
+    }
+
+    /** Hay cambios en memoria que todavía no están en el archivo. */
+    private var unsaved = false
+
+    /**
+     * ¿Está en el archivo todo lo que hay en memoria? Si la última escritura falló (iPhone bloqueado, sin espacio), lo reintenta.
+     * Quien vaya a deshacerse del original de un dato (completar un recordatorio del buzón, vaciar un archivo de una acción) tiene que
+     * preguntarlo antes: [update] cambia la memoria aunque no se pueda escribir. False también si ahora no se puede guardar.
+     */
+    fun flush(): Boolean {
+        if (savingBlocked) return false
+        if (unsaved) write(_data.value)
+        return !unsaved
+    }
+
+    private fun write(next: AppData): Boolean {
+        if (savingBlocked) return false
         try {
             // Con la compilación delante ([DataVersion]): así una versión más vieja sabe que no debe guardar encima.
             val text = DataVersion.stamp(json.encodeToString(AppData.serializer(), next), appBuild)
             LocalFiles.write(fileName, text)
+            unsaved = false
+            onDisk = true
             if (_problem.value?.startsWith(SAVE_ERROR) == true) _problem.value = null
-            takeDailyCopy(text)
+            runCatching { takeDailyCopy(text) }.onFailure { TechLog.event("datos", "copia-diaria", "fallo") }
+            return true
         } catch (e: Exception) {
-            // Sin cerrar la app: el cambio queda en pantalla y se reintenta en el próximo cambio.
+            // Sin cerrar la app: el cambio queda en pantalla y se reintenta en el próximo cambio o en [flush].
             _problem.value = "$SAVE_ERROR Comprueba que el iPhone tiene espacio libre."
+            return false
         }
     }
 
@@ -488,8 +532,9 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     fun setFileText(id: String, text: String) = update { d -> d.copy(files = d.files.map { if (it.id == id) it.copy(text = text) else it }) }
     fun deleteFile(id: String) {
         // Si un documento (traído de Android) usa el mismo archivo, el archivo se queda: solo se quita de esta lista.
-        data.value.files.firstOrNull { it.id == id }?.let { f -> if (data.value.docs.none { it.path == f.path } && data.value.files.none { it.id != id && it.path == f.path }) runCatching { Device.delete(f.path) } }
+        val path = data.value.files.firstOrNull { it.id == id }?.path
         update { d -> d.copy(files = d.files.filterNot { it.id == id }) }
+        if (path != null && data.value.docs.none { it.path == path } && data.value.files.none { it.path == path } && flush()) runCatching { Device.delete(path) }
     }
     fun newFileName(prefix: String, ext: String) = "$prefix/${newId()}.$ext"
 
@@ -575,6 +620,22 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             (if (_data.value != before && !undo) " (No se pudo guardar el estado anterior para deshacer.)" else "")
     }
 
+    /**
+     * Aplica [clean] a las copias internas que hace la propia app (diarias y la de deshacer una restauración). Devuelve cuántas quedan
+     * sin limpiar: ilegibles o de una versión más nueva, que no se tocan.
+     */
+    internal fun scrubCopies(clean: (AppData) -> AppData): Int {
+        var left = LocalFiles.names("$fileName.").count { DataRescue.unreadableTag in it || DataRescue.newerTag in it }
+        for (name in (1..DailyCopies.keep).map { DailyCopies.copyName(fileName, it) } + undoFile) {
+            val text = try { LocalFiles.read(name) } catch (e: Exception) { left++; continue }
+            if (text.isNullOrBlank()) continue
+            val h = DataVersion.header(text)
+            val old = if (DataVersion.newer(h, appBuild)) null else runCatching { json.decodeFromString(AppData.serializer(), text) }.getOrNull()
+            if (old == null || runCatching { LocalFiles.write(name, DataVersion.stamp(json.encodeToString(AppData.serializer(), clean(old)), h.build)) }.isFailure) left++
+        }
+        return left
+    }
+
     /** Estado de antes de la última restauración (para deshacerla). */
     private val undoFile get() = "$fileName.antes-de-restaurar"
 
@@ -590,7 +651,10 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         if (text.isNullOrBlank()) return "No hay ninguna restauración que deshacer."
         val old = runCatching { json.decodeFromString(AppData.serializer(), text) }.getOrNull() ?: return "No se pudo leer el estado anterior. No se ha cambiado nada."
         // Lo de este iPhone (bóveda y datos del chequeo de seguridad) no viene de ninguna copia: se queda como está.
-        update { cur -> old.copy(vault = cur.vault, vaultCheck = cur.vaultCheck, failedUnlocks = cur.failedUnlocks, lastVaultOpenAt = cur.lastVaultOpenAt, lcLaunchUrl = cur.lcLaunchUrl) }
+        update { cur -> old.copy(vault = cur.vault, vaultCheck = cur.vaultCheck, failedUnlocks = cur.failedUnlocks, lastVaultOpenAt = cur.lastVaultOpenAt, lcLaunchUrl = cur.lcLaunchUrl,
+            // Deshacer no quita protecciones: el bloqueo y los módulos con Face ID siguen como están ahora.
+            lockOn = cur.lockOn, lockAfterSeconds = cur.lockAfterSeconds, lockedNodes = (cur.lockedNodes + old.lockedNodes).distinct()) }
+        if (!flush()) return "AllThis no ha podido guardar el cambio. La copia para deshacer sigue ahí: vuelve a intentarlo."
         runCatching { LocalFiles.write(undoFile, "") }
         return "Restauración deshecha: has vuelto a los datos de antes."
     }

@@ -492,7 +492,7 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
         }
     }
     if (confirm) ConfirmDelete(if (isLink) "¿Borrar el enlace «${d.title}» de AllThis?" else "¿Borrar «${d.title}» de AllThis? Se borra la copia guardada aquí; el original (en Archivos, Fotos…) no se toca.",
-        { confirm = false; store.deleteDoc(d.id); onBack() }, { confirm = false })
+        { confirm = false; if (store.deleteDoc(d.id)) onBack() else msg = "No se ha podido borrar: sigue en Documentos. Vuelve a intentarlo." }, { confirm = false })
     if (confirmUrl) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirmUrl = false },
         containerColor = AllThisColors.Surface,

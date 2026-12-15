@@ -133,9 +133,13 @@ object Trash {
     private fun dir() = AppDisk.documents() + "/" + CleanThis.TRASH
     private fun indexPath() = dir() + "/" + INDEX
 
-    fun entries(): List<TrashEntry> = AppDisk.readText(indexPath())?.let { t ->
-        runCatching { json.decodeFromString(ListSerializer(TrashEntry.serializer()), t) }.getOrNull()
-    }.orEmpty()
+    fun entries(): List<TrashEntry> = known().orEmpty()
+
+    /** null si el índice existe pero no se puede leer: entonces no se escribe encima (lo que hay en la papelera dejaría de verse). */
+    private fun known(): List<TrashEntry>? {
+        val t = AppDisk.readText(indexPath()) ?: return if (AppDisk.exists(indexPath())) null else emptyList()
+        return runCatching { json.decodeFromString(ListSerializer(TrashEntry.serializer()), t) }.getOrNull()
+    }
 
     private fun save(list: List<TrashEntry>): Boolean = AppDisk.writeText(indexPath(), json.encodeToString(ListSerializer(TrashEntry.serializer()), list))
 
@@ -152,7 +156,7 @@ object Trash {
 
     /** Mueve a la papelera. Rechaza lo protegido y lo que está fuera de la carpeta de la app. */
     fun move(paths: Collection<String>, inUse: Set<String> = emptySet()): Moved {
-        val list = entries().toMutableList()
+        val list = (known() ?: return Moved(0, 0, paths.size)).toMutableList()
         val batch = ArrayList<Pair<String, TrashEntry>>()
         var refused = 0; var failed = 0
         for (p in paths) {
@@ -193,7 +197,7 @@ object Trash {
 
     /** Borra de verdad (sin vuelta atrás). Solo se llama tras la confirmación de la persona. */
     fun purge(ids: Collection<String>): Int {
-        val list = entries().toMutableList()
+        val list = (known() ?: return 0).toMutableList()
         var n = 0
         list.filter { it.id in ids }.forEach { e ->
             val p = dir() + "/" + e.stored

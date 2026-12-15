@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -138,7 +139,8 @@ class DocumentosRevisionNueveDicTest {
         rule.waitForIdle()
         assertEquals(0L, store.data.value.vaultBackupAt); assertEquals(2, store.data.value.vaultChangesSinceBackup)
         assertTrue(VaultBackup.due(store.data.value, Store.now()))
-        scrollTo("mensaje-boveda"); rule.onNodeWithText("No se ha guardado la copia", substring = true).assertExists()
+        // El aviso se escribe después de cerrar la hoja: se espera a que salga.
+        scrollTo("mensaje-boveda"); rule.waitUntil(15_000) { rule.onAllNodesWithText("No se ha guardado la copia", substring = true).fetchSemanticsNodes().isNotEmpty() }
         // Ahora sí se guarda.
         FileIo.shareCompletes = true; FileIo.sharedBytes = null
         scrollTo("clave-copia-boveda"); rule.onNodeWithTag("clave-copia-boveda").performTextInput(pw)

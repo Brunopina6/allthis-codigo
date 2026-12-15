@@ -186,7 +186,7 @@ object CarLog {
 
     /** «43,2630», «43.2630», «-2,935 º» → grados; null si no se entiende o se sale de [-limit, limit]. */
     fun coord(raw: String, limit: Double): Double? {
-        val t = raw.trim().replace('−', '-').replace("º", "").replace("°", "").replace(" ", "").replace(' ', ' ').trim()
+        val t = raw.plainSpaces().replace('−', '-').replace("º", "").replace("°", "").replace(" ", "")
         if (t.isEmpty() || t.length > 20) return null
         if (!Regex("^-?\\d{1,3}([.,]\\d{1,12})?$").matches(t)) return null
         val v = t.replace(',', '.').toDoubleOrNull() ?: return null
@@ -358,6 +358,7 @@ object CarLog {
      * ubicación ya está en el aparcamiento o el trayecto). Lo llama [AppTriggers] al abrir AllThis y al volver a ella.
      */
     fun syncDrop(store: Store): Int {
+        if (!store.canSave) return 0
         val files = runCatching { CarDrop.pending() }.getOrElse { TechLog.event("coche", "accion-error", "leer"); return 0 }
         var n = 0
         for (f in files.sortedBy { it.createdAt }) {
@@ -375,6 +376,8 @@ object CarLog {
                     ok = true
                 }
             }
+            // Como en los gastos: no se vacía hasta que el evento y su huella están escritos.
+            if (!store.flush()) { TechLog.event("coche", Inboxes.NOT_SAVED, "accion"); break }
             CarDrop.finish(f.name, ok, scrub = ok)?.let { TechLog.event("coche", "accion-error", "marcar") }
             n++
         }

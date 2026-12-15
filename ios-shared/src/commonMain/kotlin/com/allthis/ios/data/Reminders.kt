@@ -50,6 +50,10 @@ object ReminderPlan {
         val hidden = d.lockedNodes.toSet()
         fun body(nodeId: String?, text: String) = if (nodeId != null && nodeId in hidden) NodeLock.hiddenBody(nodeId) else text
         fun placeBody(b: String) = when { "auto.places" in hidden -> NodeLock.hiddenBody("auto.places"); "shopping.list" in hidden -> NodeLock.hiddenBody("shopping.list"); else -> b }
+        // El nombre de un lugar («Clínica X», «Casa de Ana») también es contenido.
+        fun placeTitle(text: String) = if ("auto.places" in hidden) "Lugar" else text
+        // Con Recordatorios protegido, sin botones: cambiarían una tarea sin pasar por su Face ID.
+        fun taskCat(c: String) = c.takeIf { "agenda.reminders" !in hidden }
         val summaryData = NodeLock.mask(d, hidden)
         // Temporizadores en marcha: avisan siempre (la persona los acaba de poner).
         d.timers.filter { it.endsAt != null }.forEach { t ->
@@ -60,15 +64,15 @@ object ReminderPlan {
         // Lugares: no tienen hora; van siempre (iOS los vigila). Se cuentan dentro del máximo.
         val places = d.places.filter { it.enabled }.flatMap { p ->
             listOfNotNull(
-                if (p.onArrive) Places.body(p, d, false).let { b -> PlannedReminder("${PREFIX}place.${p.id}.in", "Has llegado: ${p.name}", placeBody(b ?: "Has llegado a ${p.name}"), now, PlaceTrigger(p.lat, p.lon, p.radius, true)) } else null,
-                if (p.onLeave) Places.body(p, d, true)?.let { b -> PlannedReminder("${PREFIX}place.${p.id}.out", "Al salir de ${p.name}", placeBody(b), now, PlaceTrigger(p.lat, p.lon, p.radius, false)) } else null,
+                if (p.onArrive) Places.body(p, d, false).let { b -> PlannedReminder("${PREFIX}place.${p.id}.in", placeTitle("Has llegado: ${p.name}"), placeBody(b ?: "Has llegado a ${p.name}"), now, PlaceTrigger(p.lat, p.lon, p.radius, true)) } else null,
+                if (p.onLeave) Places.body(p, d, true)?.let { b -> PlannedReminder("${PREFIX}place.${p.id}.out", placeTitle("Al salir de ${p.name}"), placeBody(b), now, PlaceTrigger(p.lat, p.lon, p.radius, false)) } else null,
             )
         }.plus(
             // Tareas con aviso por ubicación (como en Android: «Al llegar» o «Al salir» de un lugar guardado), mientras estén pendientes.
             if (!d.remindersOn) emptyList() else d.tasks.filter { !it.done && it.placeId != null }.mapNotNull { t ->
                 val p = d.places.firstOrNull { it.id == t.placeId } ?: return@mapNotNull null
-                PlannedReminder("${PREFIX}task.${t.id}.place", (if (t.placeLeave) "Al salir de " else "Has llegado a ") + p.name,
-                    body("agenda.reminders", t.title), now, PlaceTrigger(p.lat, p.lon, p.radius, !t.placeLeave), NotificationActions.taskCategory)
+                PlannedReminder("${PREFIX}task.${t.id}.place", placeTitle((if (t.placeLeave) "Al salir de " else "Has llegado a ") + p.name),
+                    body("agenda.reminders", t.title), now, PlaceTrigger(p.lat, p.lon, p.radius, !t.placeLeave), taskCat(NotificationActions.taskCategory))
             },
         ).let(PlaceGroups::fit)
         // Lo demás respeta las horas de descanso; [group] junta los avisos de una misma cosa (p. ej. las insistencias de una tarea).
@@ -133,7 +137,7 @@ object ReminderPlan {
                 else -> "Tarea para hoy"
             }
             // Con insistencia, la categoría con el cuarto botón «Dejar de insistir» (plan 3.2 c). El aviso por lugar no cambia.
-            val cat = if (Tasks.nags(t)) NotificationActions.taskNagCategory else NotificationActions.taskCategory
+            val cat = taskCat(if (Tasks.nags(t)) NotificationActions.taskNagCategory else NotificationActions.taskCategory)
             val taskText = body("agenda.reminders", t.title)
             timed += group to PlannedReminder("$PREFIX$group", title, taskText, at, category = cat)
             // Insistir hasta completarla, con límite (iOS no deja repetir sin fin y se pierde el resto de avisos). Pausada, no insiste.
@@ -204,9 +208,9 @@ object ReminderPlan {
         KmDue.reminders(d, now).forEach { r -> timed += r.id.removePrefix(PREFIX) to r.copy(body = body("garage.vehicles", r.body)) }
         MoreReminders.plan(d, now).forEach { r ->
             val key = r.id.removePrefix(PREFIX)
-            val node = when { key.startsWith("budget.") -> "finance.subscriptions"; key.startsWith("warranty.") -> "shopping.orders"; key.startsWith("garage.") -> "garage.vehicles"; key.startsWith("fin.") -> "finance.main"; else -> null }
+            val node = when { key.startsWith("budget.") -> if ("finance.main" in hidden) "finance.main" else "finance.subscriptions"; key.startsWith("warranty.") -> "shopping.orders"; key.startsWith("garage.") -> "garage.vehicles"; key.startsWith("fin.") -> "finance.main"; else -> null }
             // Los avisos de Finanzas llevan el comercio en el título («Mañana se cargará Clínica X»): con la sección protegida, título neutro.
-            val title = if (key.startsWith("fin.") && node in hidden) "Finanzas" else r.title
+            val title = if ((key.startsWith("fin.") || key.startsWith("budget.")) && node in hidden) "Finanzas" else r.title
             timed += key to r.copy(title = title, body = body(node, r.body))
         }
         return done()
@@ -279,6 +283,8 @@ expect object Notifier {
     fun otherPending(onResult: (Int?) -> Unit)
     /** Programa el aviso de prueba [NotifyCheck.TEST_ID] a +[seconds] s y mira si iOS lo tiene pendiente. [onResult] en el hilo principal. */
     fun sendTest(seconds: Int, onResult: (NotifyProbe) -> Unit)
+    /** Ajustes de iOS que afectan a los avisos y cuáles de AllThis siguen en el Centro de notificaciones. [onResult] en el hilo principal. */
+    fun environment(onResult: (NotifyEnvironment) -> Unit)
     /** Quita del centro de notificaciones los avisos ya entregados con esos identificadores (no toca los pendientes). */
     fun removeDelivered(ids: List<String>)
     /** Vuelve a registrar los botones de los avisos (al volver a primer plano: en LiveContainer otras apps comparten el registro). */

@@ -77,13 +77,17 @@ object NotificationActions {
      * Devuelve true si cambió algo.
      */
     fun handle(store: Store, requestId: String, action: String, now: LocalDateTime = Format.nowLocal(), nowMs: Long = Store.now()): Boolean {
+        // El botón pide desbloquear: si la app arrancó bloqueada, ahora ya se pueden leer los datos.
+        store.retryIfUnreadable()
         if (apply(store.data.value, requestId, action, now, nowMs) == null) return false
         store.update { d -> apply(d, requestId, action, now, nowMs) ?: d }
+        // Si no se ha podido escribir, los avisos siguen como estaban: quitarlos dejaría la tarea sin hacer y sin aviso.
+        if (!store.flush()) { TechLog.event("avisos", "boton-sin-guardar"); return false }
         // Tras «Dejar de insistir» se quitan también las insistencias que ya estaban en la pantalla bloqueada.
         if (action == stopNag) taskId(requestId)?.let { runCatching { Notifier.removeDelivered(nagDeliveredIds(it)) } }
         TechLog.event("avisos", "boton", action.removePrefix(ReminderPlan.PREFIX))
         // Por la misma función que la app: cupo real, aviso de seguridad y alarmas (plan 3.2 b).
-        runCatching { ReminderTick.run(store.data.value, now, null) }
+        runCatching { store.tickReminders(now) }
         return true
     }
 }

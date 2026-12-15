@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -161,14 +162,14 @@ fun QrGenScreen(store: Store, onBack: () -> Unit, initial: String? = null) {
                         ChoiceChips(QrMake.SECURITIES.map { it.first }, security, { k -> QrMake.SECURITIES.first { it.first == k }.second }, { security = it; saved = false })
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Red oculta", color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-                            Switch(hidden, { hidden = it }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent))
+                            Switch(hidden, { hidden = it }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.spokenName("Red oculta"))
                         }
                     }
                     if (type == "Evento") {
                         DateField("Día", day, { day = it })
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Todo el día", color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-                            Switch(allDay, { allDay = it }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("qr-todo-el-dia"))
+                            Switch(allDay, { allDay = it }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("qr-todo-el-dia").spokenName("Todo el día"))
                         }
                         if (!allDay) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AllThisTextField(start, { start = it }, "Empieza (HH:MM)", Modifier.weight(1f).testTag("qr-inicio"), isError = parseTime(start) == null)
@@ -257,7 +258,7 @@ fun QrReadScreen(data: AppData, store: Store, onBack: () -> Unit) {
                             Text("Guardar los códigos que leo", color = AllThisColors.Ink)
                             Text("Se guardan solo en este iPhone. Los que creas se guardan solo si tú lo pides.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                         }
-                        Switch(data.qrHistory, { store.setQrHistory(it) }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("guardar-leidos"))
+                        Switch(data.qrHistory, { store.setQrHistory(it) }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("guardar-leidos").spokenName("Guardar los códigos que leo"))
                     }
                 }
             }
