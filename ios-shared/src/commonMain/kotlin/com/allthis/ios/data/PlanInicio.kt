@@ -269,7 +269,7 @@ object Permissions {
         val precise = when (s.precise) { true -> "Ubicación exacta."; false -> "Ubicación aproximada: el aparcamiento y los lugares pueden fallar por cientos de metros."; null -> "" }
         val alarmsState = if (lc && !declared("alarmas", h) && s.alarms == PermState.NOT_ASKED) PermState.UNAVAILABLE else s.alarms
         return listOf(
-            row("avisos", "Avisos", s.notify, "Tareas, cuentas atrás, medicación y copias." + (if (lc) " Dentro de LiveContainer llegan a su nombre y solo con «Fix File Picker & Local Notification»." else ""), h, ts),
+            row("avisos", "Avisos", s.notify, "Tareas, cuentas atrás, medicación y copias." + (if (lc) " Dentro de LiveContainer llegan a su nombre y solo con ${NotifyCheck.FIX} activado en los ajustes de AllThis." + (if (h.notifyFix == false) " Ahora está apagado: no llegará ninguno." else "") else ""), h, ts),
             row("ubicacion", "Ubicación", s.location, "«Cerca de mí», aparcar y los avisos por lugar. Solo mientras usas la app.", h, precise),
             row("camara", "Cámara", s.camera, "Leer códigos QR y escanear documentos.", h),
             row("microfono", "Micrófono", s.microphone, "Grabar notas de voz.", h),
@@ -321,9 +321,9 @@ object Permissions {
     /** Guía de LiveContainer para que funcionen avisos y archivos (modo A). */
     fun liveContainerGuide(): List<String> = listOf(
         "En LiveContainer, mantén pulsada AllThis › «Settings» (ajustes de la app).",
-        "Activa «Fix File Picker & Local Notification» (en versiones antiguas son dos: «Fix File Picker» y «Fix Local Notifications»). Sin esto no llegan los avisos y algunos selectores de archivos no devuelven nada.",
+        "Activa «Corregir selector de archivos» («Fix File Picker») y ${NotifyCheck.FIX}. Sin el segundo no se puede dar el permiso de avisos ni llega ninguno; sin el primero, algunos selectores de archivos no devuelven nada.",
         "Deja apagado «(Legacy) Fix File Picker»: copia cada archivo elegido a una carpeta de AllThis y no deja usar una carpeta tuya (copias, widget).",
-        "Vuelve a AllThis y pulsa «Volver a mirar».",
+        "Cierra AllThis del todo y vuelve a abrirla: los cambios solo se aplican al abrirla. Después, aquí, «Pedir» en Avisos.",
     )
 }
 

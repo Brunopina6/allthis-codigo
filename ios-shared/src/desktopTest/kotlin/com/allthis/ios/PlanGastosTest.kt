@@ -117,6 +117,14 @@ class PlanGastosTest {
         assertEquals(480, CaptureAmount.find("4,80€")!!.cents)
         assertEquals(123_456, CaptureAmount.find("1 234,56 €")!!.cents)
         assertEquals(1_200, CaptureAmount.find("12 €")!!.cents)
+        // 16-dic: con el iPhone en inglés, los miles van con coma. Antes: 1,23 € y 234,56 €.
+        assertEquals(123_456, CaptureAmount.find("€1,234.56 at Ikea")!!.cents)
+        assertEquals(123_456, CaptureAmount.find("You paid 1,234.56 €")!!.cents)
+        assertEquals(123_456, CaptureAmount.field("$1,234.56")!!.cents)
+        assertEquals(1_234_567, CaptureAmount.find("12.345,67 €")!!.cents)
+        // El número de la tarjeta no se pega al importe. Antes: 321 100,00 €.
+        assertEquals(10_000, CaptureAmount.find("Tarjeta 4321 100 €")!!.cents)
+        assertEquals(480, CaptureAmount.find("Total: €4.80, gracias.")!!.cents)
         assertEquals("USD", CaptureAmount.find("$9.99")!!.currency)
         assertTrue(CaptureAmount.find("+12,34 €")!!.plus)
         assertTrue(CaptureAmount.find("-12,34 €")!!.minus)

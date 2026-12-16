@@ -179,7 +179,11 @@ object CaptureAmount {
         }
     }
 
-    private const val NUM = "\\d{1,3}(?:[. ]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?"
+    /**
+     * Importe entero, nunca un trozo: con miles a la europea («1.234,56»), con espacio («1 234,56») o a la inglesa («1,234.56»), y sin
+     * cifras pegadas. Revisión del 16-dic: con el iPhone en inglés, «€1,234.56» se leía 1,23 € y «1,234.56 €», 234,56 €.
+     */
+    private const val NUM = "(?<!\\d)(?<!\\d[.,])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?: \\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?![.,]?\\d)"
     private val after = Regex("([+\\-−]?) ?($NUM) ?(€|eur(?:os)?\\b|usd\\b|\\$|gbp\\b|£)", RegexOption.IGNORE_CASE)
     private val before = Regex("([+\\-−]?) ?(€|eur\\b|usd\\b|\\$|gbp\\b|£) ?([+\\-−]?) ?($NUM)", RegexOption.IGNORE_CASE)
 
@@ -303,6 +307,13 @@ object CaptureTemplates {
         refund -> null
         transferWords.containsMatchIn(norm) || incomeWords.containsMatchIn(norm) -> "no-es-un-gasto"
         else -> null
+    }
+
+    /** Un aviso sin importe que es un saldo, una promoción o un ingreso (mismas reglas que con importe). Null = puede ser un pago. */
+    internal fun notExpenseWithoutAmount(i: CaptureInput): String? {
+        if (i.source == CaptureSource.TRANSACTION || i.source == CaptureSource.MANUAL) return null
+        val norm = Norm.text(if (i.source == CaptureSource.WALLET) listOf(i.title, i.body).joinToString("\n") else all(i))
+        return notExpense(norm, refundWords.containsMatchIn(norm))
     }
 
     private fun flags(norm: String) = Triple(refundWords.containsMatchIn(norm), declinedWords.containsMatchIn(norm), pendingWords.containsMatchIn(norm))
@@ -480,6 +491,9 @@ object CaptureOutcome {
     internal const val BROKEN = "json-roto"
     internal const val NO_MERCHANT_NOTE = "Pago con tarjeta (sin comercio)"
     internal const val DISCARDED = "descartado"
+    /** Un pago sin importe: del buzón de Recordatorios, sigue allí; de la acción, pasa a [PendingExpenses] ([HELD]). */
+    internal const val NO_AMOUNT = "sin-importe"
+    internal const val HELD = "sin-importe-pendiente"
     /** Códigos que la acción puede dejar en «descartado» (los del lector); otro valor se apunta como [DISCARDED]. */
     internal val skipCodes = setOf("sensible", "sin-importe", "no-es-un-pago", "no-es-un-gasto", "vacio")
 
@@ -497,7 +511,8 @@ object CaptureOutcome {
         SOURCE_OFF -> "Fuente apagada: queda pendiente"
         BROKEN -> "Mensaje ilegible (JSON roto)"
         "sensible" -> "Traía un código o clave: descartado sin guardar"
-        "sin-importe" -> "Sin importe: no se puede guardar"
+        NO_AMOUNT -> "Sin importe: no se puede guardar"
+        HELD -> "Sin importe: guardado para que lo revises"
         "no-es-un-pago" -> "No es un pago (saldo, promoción…)"
         "no-es-un-gasto" -> "Es un ingreso, no un gasto"
         "vacio" -> "Vacío"
@@ -562,7 +577,7 @@ object ExpenseCapture {
         return when (r.code) {
             CaptureOutcome.REPEATED -> InboxOutcome.Repeated
             in setOf(CaptureOutcome.SAVED, CaptureOutcome.DETECTED, CaptureOutcome.REVIEW, CaptureOutcome.REFUND, CaptureOutcome.MERGED,
-                CaptureOutcome.DOUBT, CaptureOutcome.DECLINED_HELD) -> InboxOutcome.Saved(r.code, clearNotes = false)
+                CaptureOutcome.DOUBT, CaptureOutcome.DECLINED_HELD, CaptureOutcome.HELD) -> InboxOutcome.Saved(r.code, clearNotes = false)
             // Puede ser un pago de verdad que ahora no se apunta: no se da por hecho. Entra al reactivar la captura o la fuente.
             CaptureOutcome.PAUSED, CaptureOutcome.SOURCE_OFF -> InboxOutcome.Keep(r.code)
             // Un pago al que Atajos no puso el importe: se deja a la vista en Recordatorios para apuntarlo a mano.
@@ -593,7 +608,11 @@ object ExpenseCapture {
         // Lo que la acción ya descartó llega sin texto: solo se apunta en el historial.
         val parsed = if (i.discarded.isNotBlank()) CaptureParse.Skip(i.discarded, sensitive = i.discarded == "sensible") else CaptureTemplates.parse(i)
         val p = when (val r = parsed) {
-            is CaptureParse.Skip -> return CaptureResult(r.code, sensitive = r.sensitive).also { log(store, i, r.code) }
+            is CaptureParse.Skip -> {
+                // Un pago de la acción de Atajos al que le falta el importe no se pierde ni se cuenta: espera a que la persona lo escriba.
+                if (PendingExpenses.keeps(i, r.code)) { PendingExpenses.add(store, i); return CaptureResult(CaptureOutcome.HELD).also { log(store, i, it.code) } }
+                return CaptureResult(r.code, sensitive = r.sensitive).also { log(store, i, r.code) }
+            }
             is CaptureParse.Payment -> r
         }
         val key = "${CaptureMatch.PREFIX}${i.source}:" + hash("${i.via}|${i.msgId}|${i.at / 1000}|${p.cents}")
@@ -709,13 +728,21 @@ object ExpenseCapture {
 
     /**
      * La acción lo pregunta antes de escribir el archivo: null = parece un pago y se guarda entero; si no, el código del lector
-     * («sensible», «no-es-un-pago», «no-es-un-gasto», «sin-importe», «vacio») y la acción deja solo ese código, sin el texto.
-     * Así los códigos, OTP, saldos e ingresos nunca llegan al disco. Un pago rechazado sí se guarda (anula lo «detectado»).
+     * («sensible», «no-es-un-pago», «no-es-un-gasto», «vacio») y la acción deja solo ese código, sin el texto.
+     * Así los códigos, OTP, saldos e ingresos nunca llegan al disco. Un pago rechazado sí se guarda (anula lo «detectado»), y uno sin
+     * importe también: espera en [PendingExpenses] a que la persona lo complete (16-dic).
      */
-    fun actionCheck(fields: Map<String, String>): String? = when (val r = CaptureTemplates.parse(actionInput(fields))) {
-        is CaptureParse.Skip -> r.code
-        is CaptureParse.Payment -> null
+    fun actionCheck(fields: Map<String, String>): String? {
+        val i = actionInput(fields)
+        return when (val r = CaptureTemplates.parse(i)) {
+            is CaptureParse.Skip -> if (r.code == CaptureOutcome.NO_AMOUNT) CaptureTemplates.notExpenseWithoutAmount(i) else r.code
+            is CaptureParse.Payment -> null
+        }
     }
+
+    /** ¿Le falta el importe? La acción lo dice al terminar, en vez de «Gasto enviado». */
+    fun actionNeedsAmount(fields: Map<String, String>): Boolean =
+        (CaptureTemplates.parse(actionInput(fields)) as? CaptureParse.Skip)?.code == CaptureOutcome.NO_AMOUNT
 
     /**
      * Contenido de la marca «avisar-gasto» que lee la acción: null = sin aviso (se quita la marca). Lleva lo que la acción necesita

@@ -376,6 +376,8 @@ data class AppData(
     val capture: CaptureSettings = CaptureSettings(),
     /** Historial de importaciones (los últimos 200): fuente, vía, qué pasó y el movimiento enlazado; sin importes ni comercios. */
     val captureLog: List<CaptureEntry> = emptyList(),
+    /** Gastos de la acción de Atajos sin importe, a la espera de la persona ([PendingExpenses]). No cuentan en ningún total. */
+    val pendingExpenses: List<PendingExpense> = emptyList(),
     // ── Agenda: avisos fiables (10-dic) ──
     /**
      * «Alarmas de verdad» (AlarmKit, iOS 26+): las cuentas atrás con «Alarma» y los temporizadores suenan como el despertador. Apagado
@@ -404,6 +406,8 @@ data class AppData(
     val bgRefresh: BgRefreshState = BgRefreshState(),
     /** Versión del asistente de permisos ya vista ([PermissionManager.GUIDE_VERSION]). De este iPhone: no se restaura. */
     val permGuide: Int = 0,
+    /** Funciones que la persona ha apagado o rechazado a propósito ([PermissionFeatures]): el asistente no insiste. De este iPhone. */
+    val featuresOff: List<String> = emptyList(),
     // ── Herramientas (10-dic, plan 3.7) ──
     /** Modelo de IA local elegido ([LlmCatalog]); vacío = el ligero (Qwen3 0,6B), como antes. */
     val aiModelId: String = "",

@@ -199,7 +199,7 @@ private fun CycleReminderCard(data: AppData, store: Store) {
         }
         Text(if (data.cycleReminder && data.cycleReminderSay) "El aviso dirá «Tu periodo podría empezar mañana»." else "El aviso solo dirá «Recordatorio de AllThis».",
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
-        if (data.cycleReminder && !data.remindersOn) Text("Activa los avisos en Ajustes para recibirlo.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger)
+        if (data.cycleReminder) RemindersOffNote(data, store)
     }
 }
 

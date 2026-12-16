@@ -10,7 +10,7 @@ class OrganizerTest {
     @Test fun progressAndLeapDay() {
         val e = CountdownEvent("one", "Evento", "2028-02-28", "2028-03-01")
         assertEquals(1, remaining(e.date, LocalDate.parse("2028-02-29")))
-        assertEquals(0.5f, eventProgress(e, LocalDate.parse("2028-02-29")))
+        assertEquals(1f - 1f / 365, eventProgress(e, LocalDate.parse("2028-02-29")), 0.0001f)
         assertEquals(1f, eventProgress(e, LocalDate.parse("2028-03-01")))
     }
     @Test fun persistence() {

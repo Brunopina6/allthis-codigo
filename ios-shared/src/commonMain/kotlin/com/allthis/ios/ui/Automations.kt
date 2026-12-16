@@ -81,7 +81,7 @@ import com.allthis.ios.data.InstallMode
 import com.allthis.ios.data.InstallModes
 import com.allthis.ios.data.InstallState
 import com.allthis.ios.data.LocalAiModel
-import com.allthis.ios.data.Notifier
+import com.allthis.ios.data.askNotify
 import com.allthis.ios.data.ServicesKind
 import com.allthis.ios.data.OwnAutomation
 import com.allthis.ios.data.OwnAutomations
@@ -377,7 +377,7 @@ private fun AutoList(
                 SwitchRow("Avisar de versiones nuevas de mis favoritos", st.notifyFavorites, { on ->
                     store.setAutoNotify(on)
                     notifyMsg = null
-                    if (on) runCatching { Notifier.requestPermission { ok -> if (!ok) notifyMsg = "iOS no deja a AllThis enviar avisos: actívalos en Ajustes del iPhone › Notificaciones (dentro de LiveContainer, en los de LiveContainer). Mientras tanto, las versiones nuevas se ven aquí con un punto." } }
+                    if (on) runCatching { store.askNotify { ok -> if (!ok) notifyMsg = "iOS no deja a AllThis enviar avisos: actívalos en Ajustes del iPhone › Notificaciones (dentro de LiveContainer, en los de LiveContainer). Mientras tanto, las versiones nuevas se ven aquí con un punto." } }
                 }, Modifier.testTag("auto_avisos"),
                     subtitle = "Como mucho una revisión al día: al abrir AllThis y, si está instalada directamente, también en segundo plano. Usa los avisos de AllThis. Para revisarlos se pide a RoutineHub la versión de cada favorito por su número (ve qué atajos se consultan, no quién eres).")
                 notifyMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.testTag("auto_avisos_permiso")) }

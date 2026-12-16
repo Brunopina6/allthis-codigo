@@ -296,7 +296,7 @@ class PlanAvisosTest {
         rule.onNodeWithTag("avisos-probar").performClick()
         rule.waitForIdle()
         assertEquals(1, Notifier.tests)
-        assertTrue(textOf("avisos-prueba-resultado").contains("activa «Fix Local Notification»"))
+        assertTrue(textOf("avisos-prueba-resultado").contains("activa «Corregir notificaciones locales» («Fix Local Notifications»)"))
         // Con la opción activada, iOS lo guarda.
         Notifier.testKept = true
         rule.onNodeWithTag("avisos-probar").performClick()

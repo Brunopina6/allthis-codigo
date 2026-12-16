@@ -147,7 +147,15 @@ data class TickStatus(
      * llevan aviso de seguridad, porque abrir la app no los programa. Revisión del 10-dic.
      */
     val cutFixed: Int = 0,
-)
+    /** Hora (ms) de cada aviso programado; null en los que siguen pendientes siempre (por lugar o que se repiten solos). */
+    val times: List<Long?> = emptyList(),
+) {
+    /** Los que faltan por llegar a la hora [now]: el único número de «Programados», que baja al pasar la hora de cada uno. */
+    fun pending(now: Long): Int = times.count { it == null || it > now }
+
+    /** Cuándo cambia ese número. */
+    fun nextChange(now: Long): Long? = times.filterNotNull().filter { it > now }.minOrNull()
+}
 
 /**
  * Recálculo de los avisos (`planTick` del plan 3.2 b): al cambiar los datos, al volver a primer plano, al cambiar la hora o la zona
@@ -165,7 +173,8 @@ object ReminderTick {
         val r = ReminderPlan.planFull(d, now, slots)
         val wd = Watchdog.reminder(r, d, now)
         val list = AlarmPlan.mark(r.list + listOfNotNull(wd), now, alarmsAllowed)
-        return Built(list, TickStatus(others, slots, r.list.size, r.list.count { it.repeat != null }, r.cut, wd?.at, list.count { it.alarm }, true, r.cutFixed))
+        return Built(list, TickStatus(others, slots, r.list.size, r.list.count { it.repeat != null }, r.cut, wd?.at, list.count { it.alarm }, true, r.cutFixed,
+            r.list.map { if (it.repeat != null || it.place != null) null else Time.millis(it.at) }))
     }
 
     /** ¿Pueden ir alarmas de AlarmKit ahora? Ajuste encendido, el modo lo permite y el permiso ya está dado. */
@@ -200,10 +209,10 @@ object ReminderTick {
     }
 
     /** Texto del cupo para la tarjeta «Que los avisos lleguen» (solo cifras). */
-    fun quotaText(t: TickStatus): String {
+    fun quotaText(t: TickStatus, now: Long = Store.now()): String {
         val others = t.others?.let { "$it de otras apps" } ?: "iOS no dijo cuántos hay de otras apps: se deja margen"
         val loose = t.cut - t.cutFixed
-        return "Programados ${t.planned} de ${t.slots} posibles (iOS guarda ${ReminderQuota.TOTAL} por app; $others; uno se reserva para el aviso de seguridad). " +
+        return "Programados ${t.pending(now)} de ${t.slots} posibles (iOS guarda ${ReminderQuota.TOTAL} por app; $others; uno se reserva para el aviso de seguridad). " +
             "${t.repeating} se repiten solos (tomas sin fecha de fin y rutinas)" +
             (if (loose > 0) "; $loose no caben ahora y entrarán al abrir AllThis cuando pasen los primeros." else ".") +
             (if (t.alarms > 0) " ${t.alarms} van también como alarma." else "")
@@ -420,7 +429,7 @@ object AlarmSupport {
 }
 
 /** Enciende o apaga «Alarmas de verdad». Al apagarlas, el siguiente recálculo quita las que había (se sincroniza con la lista vacía). */
-fun Store.setRealAlarms(on: Boolean) = update { it.copy(realAlarmsOn = on) }
+fun Store.setRealAlarms(on: Boolean) = update { it.copy(realAlarmsOn = on).chose("alarmas", on) }
 
 // ───────────── «Fix Local Notification»: aviso de prueba ─────────────
 
@@ -433,9 +442,15 @@ data class NotifyProbe(val permission: Boolean?, val error: String? = null, val 
  * rechaza o no los guarda.
  */
 object NotifyCheck {
+    /** Cómo se llama el ajuste en LiveContainer 3.8.0, en español y en inglés. */
+    const val FIX = "«Corregir notificaciones locales» («Fix Local Notifications»)"
+    const val FIX_STEPS = "En LiveContainer, mantén pulsada AllThis, entra en sus ajustes y activa $FIX. Después cierra AllThis del todo y vuelve a abrirla: solo se aplica al abrirla."
+
     /** Id del aviso de prueba: empieza por «allthis.» pero no lo gestiona el plan (no se borra al reprogramar). */
     internal const val TEST_ID = "allthis.prueba"
     internal const val SECONDS = 10
+    /** Prueba de un minuto: se programa por hora de calendario, igual que una cuenta atrás. */
+    internal const val MINUTE = 60
 
     /**
      * Identificadores propios de AllThis que gestiona el plan (se quitan y se vuelven a poner al reprogramar). Los demás avisos de
@@ -444,27 +459,27 @@ object NotifyCheck {
     fun managed(id: String): Boolean = id.startsWith(ReminderPlan.PREFIX) && id != TEST_ID
 
     /** (todo bien, mensaje para la persona). */
-    fun message(p: NotifyProbe, h: HostInfo): Pair<Boolean, String> {
+    fun message(p: NotifyProbe, h: HostInfo, seconds: Int = SECONDS): Pair<Boolean, String> {
         val lc = h.mode == InstallMode.LIVECONTAINER
-        val fix = "En LiveContainer, mantén pulsada AllThis, entra en sus ajustes y activa «Fix Local Notification». Después vuelve aquí y pruébalo otra vez."
+        val fix = FIX_STEPS
         return when {
             p.permission == false -> false to ("iOS no deja avisar a " + (if (lc) "LiveContainer" else "AllThis") + ": no te llegará ningún aviso. " +
                 "Actívalo en Ajustes del iPhone › Notificaciones › " + (if (lc) "LiveContainer." else "AllThis."))
-            p.permission == null -> false to "Todavía no has dado permiso para avisar. Activa «Avisar de tareas y cuentas atrás» arriba."
+            p.permission == null -> false to "Todavía no has dado permiso para avisar. Activa «Avisos de AllThis» arriba."
             p.error != null && lc -> false to "iOS ha rechazado el aviso de prueba (${p.error}). $fix"
             p.error != null -> false to "iOS ha rechazado el aviso de prueba (${p.error}). Revisa el permiso en Ajustes del iPhone › Notificaciones › AllThis."
             !p.pending && lc -> false to "iOS no ha guardado el aviso de prueba. $fix"
             !p.pending -> false to "iOS no ha guardado el aviso de prueba. Revisa el permiso en Ajustes del iPhone › Notificaciones › AllThis."
-            else -> true to ("iOS ha guardado el aviso de prueba: llegará en $SECONDS s (sal de AllThis o bloquea el iPhone para verlo). " +
+            else -> true to ("iOS ha guardado el aviso de prueba: llegará en ${if (seconds == MINUTE) "un minuto" else "$seconds s"} (sal de AllThis o bloquea el iPhone para verlo). " +
                 "Avisos de AllThis pendientes: ${p.ours}" + (p.others?.let { "; de otras apps: $it" } ?: "") + "." +
-                (if (lc) " Si no llega, activa «Fix Local Notification» en los ajustes de AllThis dentro de LiveContainer." else ""))
+                (if (lc) " Si no llega, activa «Corregir notificaciones locales» («Fix Local Notifications») en los ajustes de AllThis dentro de LiveContainer." else ""))
         }
     }
 
     /** Texto del error de [Notifier.requestPermissionDetailed] para el interruptor de Ajustes. */
     fun permissionError(error: String, h: HostInfo): String =
         "iOS ha respondido con un error ($error) al pedir el permiso de avisos." +
-            if (h.mode == InstallMode.LIVECONTAINER) " Dentro de LiveContainer suele ser porque falta «Fix Local Notification»: actívalo en los ajustes de AllThis en LiveContainer y vuelve a intentarlo."
+            if (h.mode == InstallMode.LIVECONTAINER) " Dentro de LiveContainer suele ser porque está apagado ${FIX}. ${FIX_STEPS}"
             else " Vuelve a intentarlo o revisa Ajustes del iPhone › Notificaciones › AllThis."
 }
 

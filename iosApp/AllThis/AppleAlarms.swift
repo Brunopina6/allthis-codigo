@@ -8,7 +8,7 @@ import AppIntents
 #endif
 
 /// Alarmas de verdad con AlarmKit (iOS 26 o posterior): suenan con el iPhone en silencio y a pantalla completa, con el botón
-/// «Parar» del sistema. La parte Kotlin (AvisosFiables.kt y AlarmsIos.kt) decide qué alarmas tocan y comprueba antes que la app que
+/// «Parar» del sistema. La parte Kotlin (AvisosFiables.kt, AlarmLedger.kt y AlarmsIos.kt) decide qué alarmas tocan y cuáles se quitan, y comprueba antes que la app que
 /// se ejecuta declara `NSAlarmKitUsageDescription` (dentro de LiveContainer, la de LiveContainer); aquí solo se ponen y se quitan.
 /// Solo alarmas de fecha fija (`.fixed`): sin cuenta atrás ni botones propios, que necesitan una extensión o intents.
 /// Los avisos a Kotlin pueden ir desde cualquier hilo (Kotlin los pasa al principal).
@@ -61,8 +61,6 @@ final class AppleAlarms: NSObject, NativeAlarms {
     func sync(alarms: [AlarmSpec], done: @escaping ([String]) -> Void) {
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
-            // Se copian a valores de Swift antes de salir del hilo de Kotlin.
-            let wanted = alarms.map { WantedAlarm(key: $0.key, title: $0.title, at: $0.epochSeconds) }
             // Una tras otra (revisión del 10-dic): cada una espera a que acabe la anterior. Si dos corrieran a la vez, las dos verían
             // la misma alarma como nueva y la pondrían dos veces, y solo una quedaría en el registro (la otra no se cancelaría nunca).
             // Kotlin ya las pone en cola (ReminderDelivery); esto lo asegura también aquí.
@@ -70,7 +68,9 @@ final class AppleAlarms: NSObject, NativeAlarms {
             let previous = lastSync
             lastSync = Task {
                 _ = await previous?.value
-                let keys = await AlarmSync.run(wanted)
+                let keys = await withCheckedContinuation { (c: CheckedContinuation<[String], Never>) in
+                    AlarmLedger.shared.sync(door: AlarmKitDoor(), wanted: alarms, done: { c.resume(returning: $0) })
+                }
                 done(keys)
             }
             syncLock.unlock()
@@ -81,72 +81,59 @@ final class AppleAlarms: NSObject, NativeAlarms {
     }
 }
 
-/// Una alarma pedida desde Kotlin: clave del aviso, título y hora (segundos desde 1970).
-struct WantedAlarm {
-    let key: String
-    let title: String
-    let at: Int64
-}
-
 #if canImport(AlarmKit)
 /// Metadatos de las alarmas de AllThis: no hacen falta datos (AlarmKit los exige como tipo).
 @available(iOS 26.0, *)
 struct AllThisAlarmData: AlarmMetadata {}
 
+/// Las llamadas a iOS que pide `AlarmLedger` (Kotlin), que es quien decide: aquí no se quita ni se pone nada por cuenta propia.
 @available(iOS 26.0, *)
-enum AlarmSync {
-    /// Deja puestas exactamente `wanted`: conserva las que no han cambiado, cancela las que sobran y pone las nuevas.
-    /// Devuelve las claves que quedaron puestas (las demás, Kotlin las deja como aviso normal con sonido).
-    static func run(_ wanted: [WantedAlarm]) async -> [String] {
-        let manager = AlarmManager.shared
-        let defaults = UserDefaults.standard
-        let registry = defaults.dictionary(forKey: AppleAlarms.registryKey) as? [String: String] ?? [:]
-        let wantedKeys = Set(wanted.map { $0.key })
-        // Las de AllThis que ya no tocan (o todas, si se apagó el ajuste): se cancelan.
-        for (key, value) in registry where !wantedKeys.contains(key) {
-            if let id = uuid(of: value) { try? manager.cancel(id: id) }
-        }
-        guard manager.authorizationState == .authorized else {
-            defaults.set([String: String](), forKey: AppleAlarms.registryKey)
-            return []
-        }
-        let existing = Set(((try? manager.alarms) ?? []).map { $0.id })
-        var next: [String: String] = [:]
-        var confirmed: [String] = []
-        for w in wanted {
-            let stamp = "\(w.at)|\(w.title)"
-            if let old = registry[w.key], let id = uuid(of: old) {
-                if old.hasSuffix("|" + stamp), existing.contains(id) {
-                    next[w.key] = old
-                    confirmed.append(w.key)
-                    continue
-                }
-                try? manager.cancel(id: id)
-            }
-            let date = Date(timeIntervalSince1970: TimeInterval(w.at))
-            if date <= Date() { continue }
-            let id = UUID()
+final class AlarmKitDoor: NSObject, AlarmDoor {
+    /// nil = iOS no lo dice ahora. Nunca una lista vacía en su lugar: parecería que no hay ninguna sonando.
+    func current() -> [LiveAlarm]? {
+        guard let list = try? AlarmManager.shared.alarms else { return nil }
+        return list.map { LiveAlarm(id: $0.id.uuidString, ringing: $0.state == .alerting) }
+    }
+
+    func allowed() -> Bool { AlarmManager.shared.authorizationState == .authorized }
+
+    func cancel(id: String) -> Bool {
+        guard let uuid = UUID(uuidString: id) else { return true }
+        do { try AlarmManager.shared.cancel(id: uuid); return true } catch { return false }
+    }
+
+    func freshId() -> String { UUID().uuidString }
+
+    func now() -> Int64 { Int64(Date().timeIntervalSince1970) }
+
+    func readRegistry() -> [String: String] {
+        UserDefaults.standard.dictionary(forKey: AppleAlarms.registryKey) as? [String: String] ?? [:]
+    }
+
+    func writeRegistry(registry: [String: String]) {
+        UserDefaults.standard.set(registry, forKey: AppleAlarms.registryKey)
+    }
+
+    func schedule(id: String, title: String, epochSeconds: Int64, done: @escaping (String?) -> Void) {
+        guard let uuid = UUID(uuidString: id) else { done("id"); return }
+        let attributes = AlarmAttributes<AllThisAlarmData>(
+            presentation: AlarmPresentation(alert: Self.makeAlert(title), countdown: nil, paused: nil),
+            metadata: AllThisAlarmData(),
+            tintColor: Color.orange)
+        let configuration = AlarmManager.AlarmConfiguration<AllThisAlarmData>.alarm(
+            schedule: .fixed(Date(timeIntervalSince1970: TimeInterval(epochSeconds))),
+            attributes: attributes,
+            stopIntent: nil,
+            secondaryIntent: nil,
+            sound: .default)
+        Task {
             do {
-                let alert = makeAlert(w.title)
-                let attributes = AlarmAttributes<AllThisAlarmData>(
-                    presentation: AlarmPresentation(alert: alert, countdown: nil, paused: nil),
-                    metadata: AllThisAlarmData(),
-                    tintColor: Color.orange)
-                let configuration = AlarmManager.AlarmConfiguration<AllThisAlarmData>.alarm(
-                    schedule: .fixed(date),
-                    attributes: attributes,
-                    stopIntent: nil,
-                    secondaryIntent: nil,
-                    sound: .default)
-                _ = try await manager.schedule(id: id, configuration: configuration)
-                next[w.key] = "\(id.uuidString)|\(stamp)"
-                confirmed.append(w.key)
+                _ = try await AlarmManager.shared.schedule(id: uuid, configuration: configuration)
+                done(nil)
             } catch {
-                // No se pudo: Kotlin la deja como aviso normal (con sonido).
+                done("\(error)")
             }
         }
-        defaults.set(next, forKey: AppleAlarms.registryKey)
-        return confirmed
     }
 
     /// La alerta de la alarma (revisión del 10-dic). `init(title:secondaryButton:secondaryButtonBehavior:)`, con el botón de parar
@@ -164,11 +151,6 @@ enum AlarmSync {
             stopButton: AlarmButton(text: "Parar", textColor: .white, systemImageName: "stop.circle"),
             secondaryButton: nil,
             secondaryButtonBehavior: nil)
-    }
-
-    private static func uuid(of value: String) -> UUID? {
-        guard let first = value.split(separator: "|", maxSplits: 1).first else { return nil }
-        return UUID(uuidString: String(first))
     }
 }
 #endif

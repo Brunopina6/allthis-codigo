@@ -167,7 +167,7 @@ object MotionTrips {
 }
 
 /** Detectar trayectos con Movimiento (apagado por defecto). */
-fun Store.setMotionTrips(on: Boolean) = update { it.copy(motionTripsOn = on) }
+fun Store.setMotionTrips(on: Boolean) = update { it.copy(motionTripsOn = on).chose("movimiento", on) }
 
 /** «No era yo»: el tramo no se vuelve a proponer. Se guarda; no se borra nada. */
 fun Store.dismissMotionTrip(t: DetectedTrip) = update { if (t.key in it.motionDismissed) it else it.copy(motionDismissed = it.motionDismissed + t.key) }

@@ -40,7 +40,7 @@ import com.allthis.ios.data.DailySummary
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.HourMin
 import com.allthis.ios.data.NodeLock
-import com.allthis.ios.data.Notifier
+import com.allthis.ios.data.askNotify
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.SummaryApple
 import com.allthis.ios.data.SummaryExtras
@@ -80,7 +80,7 @@ fun DailyScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val health = remember(data) { SummaryHealth.read() }
     val extras = SummaryExtras(appleNow, money, financeHidden = financeClosed, health = health)
     // Activar pide permiso de avisos; si iOS no lo da, se queda apagado y se explica.
-    fun turnOn(set: (Boolean) -> Unit) = Notifier.requestPermission { ok ->
+    fun turnOn(set: (Boolean) -> Unit) = store.askNotify { ok ->
         if (ok) { set(true); warn = null } else warn = "El iPhone no deja avisar. Actívalo en Ajustes › Notificaciones."
     }
     Column(Modifier.fillMaxSize()) {

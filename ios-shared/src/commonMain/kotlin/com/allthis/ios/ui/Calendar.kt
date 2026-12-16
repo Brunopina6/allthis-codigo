@@ -358,7 +358,7 @@ internal fun EntryEditScreen(entry: CalendarEntry?, initialDate: String?, data: 
                 Text("Avisos", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                 Spacer(Modifier.height(6.dp))
                 ToggleChips(listOf("0", "30min", "1h", "1d", "2d", "1w"), alerts, { Alerts.label(it) }, { c -> alerts = if (c in alerts) alerts - c else alerts + c })
-                if (!data.remindersOn) Text("Los avisos están apagados: actívalos en Ajustes › Avisos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger)
+                RemindersOffNote(data, store)
                 Hint(iosNotice)
             }
             PrimaryButton("Guardar", {

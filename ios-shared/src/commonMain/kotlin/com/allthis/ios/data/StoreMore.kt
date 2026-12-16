@@ -4,6 +4,9 @@ import kotlin.random.Random
 
 // Cambios de Finanzas, Trabajo, Garaje, Compras y Hogar. Nunca se borra nada que la persona no haya pedido borrar.
 
+/** Deja dicho que la persona encendió o apagó a propósito la función de un permiso ([PermissionFeatures]): apagada, no se vuelve a ofrecer sola. */
+internal fun AppData.chose(key: String, on: Boolean): AppData = copy(featuresOff = if (on) featuresOff - key else (featuresOff + key).distinct())
+
 internal fun newKey(): String = Store.now().toString(36) + Random.nextLong(0, Long.MAX_VALUE).toString(36).take(6)
 
 // ---------------- Finanzas ----------------

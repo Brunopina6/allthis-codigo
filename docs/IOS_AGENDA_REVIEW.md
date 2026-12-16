@@ -65,7 +65,7 @@ Los datos nuevos son campos con valor por defecto: los archivos antiguos se sigu
 | «Desactivar repetición (mantener solo esta fecha)» | 🆕 `Countdowns.keepOnlyCurrent` (`quitar-repeticion`) |
 | Inicio de la cuenta atrás (`startAt`) | 🆕 editable; antes se fijaba al crearla |
 | Mostrar segundos | ✅ global en Ajustes (en Android es por cuenta atrás); ya estaba |
-| Cápsula con escala de 365 días | Diferencia deliberada: el iPhone llena la cápsula desde el inicio del ciclo hasta la fecha (lo comprueba una prueba antigua y así se ve en todas las cuentas atrás). Las fases y el porcentaje usan ese progreso |
+| Cápsula con escala de 365 días | 🆕 16-dic: igual que Android y que el Inicio (`NextDay.progress`), también en las fases y el porcentaje. Los cumpleaños conservan la suya, desde el inicio del ciclo |
 | Widget de Inicio con la cuenta atrás y las tareas de hoy | ⚠️ WidgetKit necesita una extensión de widget dentro de la app firmada; LiveContainer no carga extensiones. El Inicio de la app tiene las cuentas atrás fijadas |
 
 ## Notas (`mind.notes`)

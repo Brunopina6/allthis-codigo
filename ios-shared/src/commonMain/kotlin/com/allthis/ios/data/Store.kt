@@ -58,8 +58,8 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     private val _notifyPermission = MutableStateFlow<NotifyPermission?>(null)
     val notifyPermission: StateFlow<NotifyPermission?> = _notifyPermission
 
-    /** Pregunta a iOS qué permite ahora (sin pedir nada). */
-    fun checkNotifyPermission() = Notifier.permission { _notifyPermission.value = NotifyPermission(it) }
+    /** Pregunta a iOS qué permite ahora (sin pedir nada). Si deja avisar, los avisos se encienden solos ([autoReminders]). */
+    fun checkNotifyPermission() = Notifier.permission { _notifyPermission.value = NotifyPermission(it); if (it == true) autoReminders() }
 
     private fun load(): AppData {
         val text = try {
@@ -554,7 +554,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     }
 
     fun setTheme(key: String) = update { it.copy(themeKey = key) }
-    fun setReminders(on: Boolean) = update { it.copy(remindersOn = on) }
+    fun setReminders(on: Boolean) = update { it.copy(remindersOn = on).chose("avisos", on) }
     fun setReminderHour(hour: Int) = update { it.copy(reminderHour = hour.coerceIn(0, 23)) }
 
     // Copia de seguridad

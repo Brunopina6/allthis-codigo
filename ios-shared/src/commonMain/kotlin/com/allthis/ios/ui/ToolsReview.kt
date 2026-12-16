@@ -47,7 +47,7 @@ import com.allthis.ios.data.EcbRates
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.Money
 import com.allthis.ios.data.Net
-import com.allthis.ios.data.Notifier
+import com.allthis.ios.data.askNotify
 import com.allthis.ios.data.Pomodoro
 import com.allthis.ios.data.SplitBill
 import com.allthis.ios.data.Store
@@ -99,7 +99,7 @@ fun TimersScreen(data: AppData, store: Store, onBack: () -> Unit) {
     var triedInvalid by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TimerItem?>(null) }
     var deleting by remember { mutableStateOf<TimerItem?>(null) }
-    fun ask() = Notifier.requestPermission { ok -> if (!ok) warn = "Sin permiso de avisos: el temporizador funciona, pero no sonará con la app cerrada." }
+    fun ask() = store.askNotify { ok -> if (!ok) warn = "Sin permiso de avisos: el temporizador funciona, pero no sonará con la app cerrada." }
     fun add(name: String, seconds: Int, start: Boolean = true) { ask(); store.addTimer(name, seconds, start) }
     editing?.let { t -> TimerEditScreen(t, { l, s, w, b, lg, r -> store.editTimer(t.id, l, s, w, b, lg, r); editing = null }, { editing = null }); return }
     Column(Modifier.fillMaxSize()) {

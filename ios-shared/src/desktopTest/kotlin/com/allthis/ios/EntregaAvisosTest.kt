@@ -25,6 +25,16 @@ import kotlin.test.assertTrue
 
 /** Fase 5: los avisos no se pierden si los datos no se pueden leer, y programado no se confunde con entregado. */
 class EntregaAvisosTest {
+    /** Visto en el iPhone (16-dic): tras llegar un aviso, una línea decía 4 y la otra seguía en 5. */
+    @Test fun todaLaTarjetaDiceElMismoNumeroDeProgramados() {
+        val t = com.allthis.ios.data.TickStatus(slots = 63, planned = 4, repeating = 1, done = true, times = listOf(1_000L, 2_000L, null, 9_000L))
+        fun dos(now: Long) = DeliveryLog.summary(com.allthis.ios.data.DeliveryJournal(), now, t.pending(now)).substringBefore(".") to com.allthis.ios.data.ReminderTick.quotaText(t, now).substringBefore(" de")
+        assertEquals("Programados: 4" to "Programados 4", dos(0))
+        assertEquals("Programados: 3" to "Programados 3", dos(1_000))
+        assertEquals("Programados: 1" to "Programados 1", dos(10_000))
+        assertEquals(listOf(1_000L, 2_000L, 9_000L, null), listOf(t.nextChange(0), t.nextChange(1_000), t.nextChange(2_000), t.nextChange(9_000)))
+    }
+
     private val now = LocalDateTime(2026, 12, 15, 10, 0)
 
     private fun limpiar(): Unit { Notifier.resetReliable(); Notifier.permissionState = true; Notifier.schedule(emptyList()); DeliveryLog.reset(); ReminderTick.reset() }

@@ -5,8 +5,8 @@
 
 base: Store StoreMore Models Format Files LocalFiles AppDisk TechLog HostEnv DatosSeguros AndroidCrypto SecretStore Haptics PlainSpaces NodeLock AppLock Trash Prefs OwnNodes CaptureStore SensitiveClip
 agenda: Agenda AgendaMejoras AgendaReview Birthdays Ics OwnCalendar AppleCalendar RRule NextDay TaskPatterns
-avisos: Reminders MoreReminders NotificationActions DeliveryLog AvisosFallos AvisosFiables Digests WeakDigests DaySummary
-finanzas: Finance FinanceMejoras FinanceReview BankFiles ExpenseCapture ExpenseRecovery ExpectedCharges Forecast MoneyPlan MonthReport Receipts SpendAnomaly SpendCuts SubDetect ShotInbox AppleReminders ReminderInbox
+avisos: Reminders MoreReminders NotificationActions DeliveryLog AlarmLedger AvisosAuto AvisosFallos AvisosFiables Digests WeakDigests DaySummary
+finanzas: Finance FinanceMejoras FinanceReview BankFiles ExpenseCapture ExpenseRecovery PendingExpense ExpectedCharges Forecast MoneyPlan MonthReport Receipts SpendAnomaly SpendCuts SubDetect ShotInbox AppleReminders ReminderInbox
 trabajo: Work WorkReview Payslips Cert10T
 ciclo: CycleDiary CycleInsights CycleIntimacy CycleReminders CycleReport CycleStats CycleStore
 documentos: Documents DocFields DocsPolish DocsReview PdfLock PdfSign PdfTools Vault VaultBackup
@@ -20,7 +20,7 @@ herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots CleanDupe
 seguridad: CyberDiag CyberFiles CyberLab CyberLan CyberLookups CyberNet CyberPasswords CyberTools CyberUrl PwnedCheck NetPath SafetyCheck
 asistente: Assistant LlmPrompts LocalLlm
 inicio: HomeReview PlanInicio Summary SummaryMore Recent WeekReview GoTo IncomingLinks SharedIntake ShowMode
-ajustes: PermissionManager AppUpdates Licenses
+ajustes: PermissionManager PermissionFeatures PermissionAsk AppUpdates Licenses
 
 base -> agenda, ajustes, asistente, automatizaciones, avisos, compras, copias, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad, trabajo
 agenda -> asistente, base, compras, finanzas, garaje, herramientas, movilidad, registros, trabajo

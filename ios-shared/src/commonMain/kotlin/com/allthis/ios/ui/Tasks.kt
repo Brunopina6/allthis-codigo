@@ -244,7 +244,7 @@ internal fun TaskEditScreen(task: TaskItem?, data: AppData, store: Store, onBack
                         Hint("Repite el aviso como mucho $nagMax ${if (nagMax == 1) "vez" else "veces"}, cada uno con un solo sonido; al marcarla como hecha se cancela el resto.")
                         if (task != null) SwitchRow("Dejar de insistir por ahora", nagPaused, { nagPaused = it }, Modifier.testTag("pausar-insistir"), subtitle = "Sigue avisando a su hora, pero sin repetir")
                     }
-                    if (!data.remindersOn) Text("Los avisos están apagados: actívalos en Ajustes › Avisos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger)
+                    RemindersOffNote(data, store)
                     if (data.quietOn) Hint("Horas de descanso: ${com.allthis.ios.data.Quiet.label(data.quietFrom, data.quietTo)}. Lo que caiga dentro avisa al terminar.")
                     Hint(iosNotice)
                 }

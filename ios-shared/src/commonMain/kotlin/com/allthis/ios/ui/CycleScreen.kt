@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -196,9 +198,7 @@ private fun CycleSetup(store: Store, today: LocalDate, step: Int, setStep: (Int)
                 Text("Tu ciclo, a tu ritmo", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
                 Text("Tres preguntas para empezar. Todo se queda en este iPhone y en tus copias cifradas.", style = MaterialTheme.typography.bodyMedium,
                     color = AllThisColors.InkSoft, textAlign = TextAlign.Center)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(3) { i -> Box(Modifier.size(if (i == step) 22.dp else 8.dp, 8.dp).clip(CircleShape).background(if (i <= step) pal.period else AllThisColors.Outline)) }
-                }
+                SetupProgress(step + 1, 3, pal.period)
             }
         }
         when (step) {
@@ -236,6 +236,20 @@ private fun CycleSetup(store: Store, today: LocalDate, step: Int, setStep: (Int)
         }
         SubtleButton("Ahora no", { store.skipCycleSetup() }, Modifier.testTag("ciclo-asistente-saltar"), color = AllThisColors.InkSoft)
         Hint(CycleInsights.disclaimer)
+    }
+}
+
+/** «Paso 1 de 3» con su barra. VoiceOver lo lee una vez, como un solo avance. */
+@Composable
+private fun SetupProgress(step: Int, of: Int, color: Color) {
+    Column(Modifier.fillMaxWidth().testTag("ciclo-asistente-progreso").clearAndSetSemantics {
+        contentDescription = "Paso $step de $of"
+        progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(step.toFloat(), 0f..of.toFloat())
+    }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Paso $step de $of", style = MaterialTheme.typography.labelLarge, color = AllThisColors.Ink)
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(AllThisColors.Outline)) {
+            Box(Modifier.fillMaxWidth(step.toFloat() / of).height(8.dp).clip(CircleShape).background(color))
+        }
     }
 }
 

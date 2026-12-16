@@ -4,7 +4,7 @@ package com.allthis.ios.data
 actual object Notifier {
     var granted = true
     var scheduled: List<PlannedReminder> = emptyList()
-    actual fun requestPermission(onResult: (Boolean) -> Unit) = onResult(granted)
+    actual fun requestPermission(onResult: (Boolean) -> Unit) = requestPermissionDetailed { ok, _ -> onResult(ok) }
     actual fun schedule(list: List<PlannedReminder>) { scheduled = list; schedules++ }
     /** Veces que se ha programado (para comprobar que no se reprograma sin motivo). */
     var schedules = 0
@@ -20,16 +20,28 @@ actual object Notifier {
     // ── Avisos fiables (10-dic): dobles deterministas ──
     /** Error que «devuelve» iOS al pedir permiso (null = ninguno). */
     var permissionError: String? = null
-    actual fun requestPermissionDetailed(onResult: (granted: Boolean, error: String?) -> Unit) = onResult(granted && permissionError == null, permissionError)
+    actual fun requestPermissionDetailed(onResult: (granted: Boolean, error: String?) -> Unit) {
+        asked++
+        if (silent) pendingReply = { onResult(granted && permissionError == null, permissionError) } else onResult(granted && permissionError == null, permissionError)
+    }
+    /** Pruebas: iOS no contesta a la petición (como cuando la pregunta no llega a salir) hasta [reply]. */
+    var silent = false
+    var asked = 0
+    private var pendingReply: (() -> Unit)? = null
+    fun reply() { pendingReply?.invoke(); pendingReply = null }
     /** Avisos de otras apps que «tiene» iOS (null = iOS no contesta). */
     var others: Int? = 0
     actual fun otherPending(onResult: (Int?) -> Unit) = onResult(others)
     /** Cómo responde iOS al aviso de prueba: error al añadirlo y si lo guarda (como dentro de LiveContainer sin «Fix Local Notification»). */
     var testError: String? = null
+    /** Pruebas: iOS «pierde» lo programado. */
+    var lost = false
+    actual fun pendingIds(onResult: (Set<String>?) -> Unit) = onResult(if (permissionState != true || lost) emptySet() else scheduled.map { it.id }.toSet())
+    var lastTest = 0
     var testKept = true
     var tests = 0
     actual fun sendTest(seconds: Int, onResult: (NotifyProbe) -> Unit) {
-        tests++
+        tests++; lastTest = seconds
         onResult(NotifyProbe(permissionState, testError, testError == null && testKept && permissionState == true, scheduled.size, others))
     }
     /** Pruebas: lo que «dice» iOS de los ajustes y del Centro de notificaciones. */
@@ -45,7 +57,7 @@ actual object Notifier {
     /** Pruebas: como si cambiara la hora del iPhone o la zona horaria. */
     fun fireTimeChange() = timeListeners.toList().forEach { it() }
     val timeChangeListeners: Int get() = timeListeners.size
-    fun resetReliable() { env = NotifyEnvironment(permission = true); permissionError = null; others = 0; testError = null; testKept = true; tests = 0; removed.clear(); categoryRefreshes = 0 }
+    fun resetReliable() { env = NotifyEnvironment(permission = true); permissionError = null; others = 0; testError = null; testKept = true; tests = 0; removed.clear(); categoryRefreshes = 0; silent = false; lost = false; asked = 0; pendingReply = null }
 }
 
 actual object BackupFiles {

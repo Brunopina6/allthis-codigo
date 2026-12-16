@@ -50,6 +50,8 @@ object DeliveryLog {
     private val _log = MutableStateFlow(DeliveryJournal())
     val log: StateFlow<DeliveryJournal> get() { ensureLoaded(); return _log }
     private var loaded = false
+    /** ¿Se ha podido leer lo guardado? Si no (iPhone bloqueado), que esté vacío no significa nada. */
+    internal val ready: Boolean get() { ensureLoaded(); return loaded }
 
     /** El plan nuevo sustituye a lo que aún no ha llegado; lo pasado se conserva. Los avisos por lugar no tienen hora y no entran. */
     internal fun planned(j: DeliveryJournal, list: List<DeliveryEntry>, now: Long): DeliveryJournal {
@@ -122,9 +124,10 @@ object DeliveryLog {
 
     private fun whenText(ms: Long) = "${Format.date(Format.dayOf(ms))} a las ${Time.hhmm(ms)}"
 
-    fun summary(j: DeliveryJournal, now: Long): String {
+    /** [scheduled]: los que faltan según el plan ([TickStatus.pending]), para que toda la tarjeta diga el mismo número. */
+    fun summary(j: DeliveryJournal, now: Long, scheduled: Int? = null): String {
         val c = counts(j, now)
-        return "Programados: ${c.scheduled}. Entrega comprobada: ${c.confirmed}" +
+        return "Programados: ${scheduled ?: c.scheduled}. Entrega comprobada: ${c.confirmed}" +
             (if (c.lastConfirmedAt > 0) " (la última, el ${whenText(c.lastConfirmedAt)})" else "") + ". Sin comprobar: ${c.unknown}." +
             (if (c.unknown > 0) " Sin comprobar no significa perdido: si quitaste el aviso de la pantalla, iOS ya no se lo dice a AllThis." else "")
     }

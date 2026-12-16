@@ -268,8 +268,14 @@ internal object Countdowns {
         return if (n > 0) s.date(n - 1) else isoDate(e.start) ?: s.anchor
     }
 
-    /** Cápsula: vacía lejos, llena al acercarse (por días; el día del acontecimiento, llena). */
-    fun progress(e: CountdownEvent, now: LocalDateTime): Float {
+    /**
+     * Cápsula: la misma regla que la principal del Inicio ([NextDay.progress]), vacía a 365 días o más y llena al llegar. Los
+     * cumpleaños conservan la suya (encargo del 15-dic): se llenan desde la ocurrencia anterior o, en el primero, desde su inicio.
+     */
+    @OptIn(ExperimentalTime::class)
+    fun progress(e: CountdownEvent, now: LocalDateTime, tz: TimeZone = TimeZone.currentSystemDefault()): Float {
+        val s = series(e) ?: return 0f
+        if (!Birthdays.isBirthday(e)) return NextDay.fill(s.at(index(e, now)).toInstant(tz).toEpochMilliseconds(), now.toInstant(tz).toEpochMilliseconds())
         val target = next(e, now) ?: return 0f
         val start = cycleStart(e, now) ?: return 0f
         val total = start.daysUntil(target)

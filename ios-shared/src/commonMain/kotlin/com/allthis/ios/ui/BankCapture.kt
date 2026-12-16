@@ -65,6 +65,7 @@ import com.allthis.ios.data.InstallModes
 import com.allthis.ios.data.Links
 import com.allthis.ios.data.Merchant
 import com.allthis.ios.data.Notifier
+import com.allthis.ios.data.askNotify
 import com.allthis.ios.data.ShortcutChoice
 import com.allthis.ios.data.SpendCuts
 import com.allthis.ios.data.Store
@@ -190,6 +191,9 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
                 val pending = ExpenseCapture.unconfirmed(data)
                 if (pending.isNotEmpty()) Text("${pending.size} pago${if (pending.size == 1) "" else "s"} detectado${if (pending.size == 1) "" else "s"} por «Transacción» sin confirmar (abajo).",
                     color = AllThisColors.InkSoft, modifier = Modifier.testTag("captura-sin-confirmar"))
+                val noAmount = data.pendingExpenses.count { !it.isDemo }
+                if (noAmount > 0) Text(if (noAmount == 1) "1 gasto sin importe por revisar (abajo)." else "$noAmount gastos sin importe por revisar (abajo).",
+                    color = AllThisColors.InkSoft, modifier = Modifier.testTag("captura-sin-importe-aviso"))
                 Soft("Todo se calcula en este iPhone: AllThis no se conecta a tu banco ni envía nada a Internet. Funciona solo con lo que te avisa el iPhone; si un aviso no llega (iOS a veces los pierde), importa el extracto en CSV.")
             }
             // ── Fuentes ──
@@ -337,7 +341,7 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
                 SwitchRow("Aviso «Gasto anotado»", data.capture.notify, { on ->
                     store.setCaptureNotify(on)
                     // Sin el permiso de avisos de iOS no sale nada: se pide al activarlo (no hace falta ninguna clave de Info).
-                    if (on) Notifier.requestPermission { ok -> notifyPermission = ok }
+                    if (on) store.askNotify { ok -> notifyPermission = ok }
                 }, Modifier.testTag("captura-avisar"),
                     subtitle = "Opcional. Enseña el importe y el comercio en la pantalla bloqueada (con Finanzas protegida, no). " +
                         (if (action) "Con la acción, avisa al pagar si es un pago (no con códigos, saldos ni ingresos, ni con la captura en pausa); con el buzón, al entrar en AllThis."
@@ -375,6 +379,8 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
                 note?.let { Text(it, color = AllThisColors.SageDeep, modifier = Modifier.testTag("captura-recuperar-nota")) }
             }
             msg?.let { Text(it, color = AllThisColors.SageDeep, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("captura-mensaje")) }
+            // ── Sin importe (acción de Atajos) ──
+            PendingExpensesCard(data, store) { msg = it }
             // ── Detectados sin confirmar ──
             val unconfirmed = ExpenseCapture.unconfirmed(data)
             if (unconfirmed.isNotEmpty()) AllThisCard(Modifier.fillMaxWidth().testTag("captura-detectados")) {
@@ -419,7 +425,7 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
                     !prepared && !action ->"Falta preparar el buzón: sin él no entra nada."
                     last == null -> "Si has pagado y no llega nada: comprueba que la automatización está activada, que tiene «Ejecutar inmediatamente» y que el aviso del banco o de Wallet está en «Entrega inmediata». " +
                         "Si añadiste el atajo, ábrelo y elige la lista «${ExpenseCapture.LIST_NAME}»."
-                    last.outcome == "sin-importe" -> "El último no traía importe: en «Transacción», pasa la variable «Importe» (si llega a 0, sácala con «Obtener valor del diccionario»)."
+                    last.outcome == CaptureOutcome.NO_AMOUNT || last.outcome == CaptureOutcome.HELD -> "El último no traía importe: en «Transacción», pasa la variable «Importe» (si llega a 0, sácala con «Obtener valor del diccionario»)."
                     last.outcome == CaptureOutcome.BROKEN -> "El último no se pudo leer: usa la acción «Diccionario» de Atajos (escapa las comas y comillas)."
                     else -> "Sin datos del pago en el diagnóstico: solo qué campos llegaron y qué se hizo."
                 }, Modifier.testTag("captura-diagnostico-consejo"))

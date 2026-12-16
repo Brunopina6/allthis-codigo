@@ -1,5 +1,48 @@
 # Progreso
 
+## 16-dic-2026 · 0.16.0 en preparación (solo PC, sin publicar)
+
+**Revisión independiente, primera vuelta (16-dic, tarde).** Batería completa: 1.747 pruebas, 0 fallos, en dos mitades; Kotlin de iPhone compila.
+- Alarmas: `AlarmLedger.kt` decide y `AppleAlarms.swift` obedece. `AlarmasRegistroTest`, también con 10.000 sincronizaciones con fallos al azar. Swift sin compilar.
+- Gastos sin importe de la acción: cola `AppData.pendingExpenses`. `GastosSinImporteTest`. Los de Recordatorios siguen en su lista, como antes.
+- Bóveda: fallos reproducidos con el código anterior (8 de 60 copias incompletas sin aviso; 6 de 1.900 cambios perdidos) y corregidos. `BovedaCierreTest`.
+- Pruebas de pantalla intermitentes, causa demostrada: en las pruebas, Compose deja en el hilo de fondo lo que sigue a `withContext(Dispatchers.Default)` y, 1 vez de
+  cada 200-400 con el equipo cargado, la pantalla no se redibuja aunque el trabajo haya terminado. La librería no deja cambiarlo todavía (JetBrains 2960). En
+  el iPhone esa continuación vuelve al hilo principal. Puede volver a fallar alguna prueba suelta por esto; no se ha tapado con reintentos.
+
+
+| Pasada | Resultado |
+|---|---|
+| Clases de la A a la H | 883 pruebas. Primera vez, 2 fallos en las propias pruebas (`DeviceToolsTest`, `GarajeViajesTest`); corregidas, dos pasadas seguidas con código 0 |
+| Clases de la I a la Z | 838 pruebas, 0 fallos, código 0 |
+| `:ios-shared:compileKotlinIosArm64` | Código 0 |
+| Dependencias en OSV.dev (86 de Kotlin y 3 de Swift) | Sin avisos conocidos. No incluye las dependencias indirectas de Swift |
+
+- **Prueba de la Bóveda que fallaba a veces:** no se ha podido reproducir sola (más de 320 repeticiones), así que **la causa no está demostrada**. Lo que se sabe: cuando
+  fallaba, la tarjeta del mensaje sí estaba, y en las pruebas el resultado se escribe desde un hilo de fondo, cosa que en el iPhone no pasa. Ahora esa
+  prueba cifra en su mismo hilo y, si vuelve a fallar, dice qué se veía.
+- **Sin compilar:** `AppleAlarms.swift` y la inclusión de `PrivacyInfo.xcprivacy` (hace falta un Mac o GitHub Actions). Android, por falta de su SDK.
+- **Pendiente en el iPhone:** sonido; avisos con la app cerrada o el iPhone bloqueado; alarma que suena con AllThis abierta; contador tras una entrega; cápsulas en
+  Cuentas atrás; pagos reales; Agenda, coche, copias y Siri; y los cambios de avisos y permisos hechos después de la 0.15.0.
+
+## 16-dic-2026 · Prueba en el iPhone real (0.15.0 publicada, iPhone 13 Pro Max, iOS 27.0, LiveContainer 3.8.15)
+
+Manejado desde Windows con `pymobiledevice3`, siempre dentro de AllThis y con la app delante.
+
+| Comprobado | Resultado |
+|---|---|
+| Interruptor general de avisos | Estaba apagado. Encendido, iOS aceptó 4 avisos sin preguntar |
+| Aviso de prueba de 10 s | Banner visible, entrega registrada |
+| Cuenta atrás para las 10:05 | Banner a las 10:05 |
+| Cuenta atrás de un minuto (guardada 10:18:56, para las 10:20) | Banner a las 10:20 |
+| Permisos | Todos los que se pueden consultar, concedidos, también Alarmas |
+| Diagnóstico | Archivos cifrados (comprobado), 1 copia diaria, ningún fallo de avisos |
+| Módulos, Estadísticas, Hogar, Herramientas, Automatizaciones, IA, Versiones | Abren sin cierres |
+
+- Causa más probable de que la cuenta atrás de Bruno no avisara: el interruptor apagado. No se puede demostrar cómo estaba a las 08:24.
+- Sin comprobar: sonido, avisos con la app cerrada o el iPhone bloqueado, alarmas, Agenda (puede enseñar citas), pagos, coche, copias, y todo lo posterior a la 0.15.0.
+- Sin tocar: en Inicio «papeleo» sale al 88,6 % y en Cuentas atrás su cápsula está casi vacía; «prueba claude» decía «Ahora» con la cápsula a media altura.
+
 ## 15-dic-2026 · Operación Premium (iPhone, sin publicar)
 
 Cambios en `CHANGELOG.md`; entrega, compatibilidad y pruebas físicas en `docs/IOS_PREMIUM_ENTREGA.md`. **Nada probado en un iPhone.**
@@ -285,6 +328,7 @@ Leyenda: ✅ implementado y probado automáticamente · 🟡 implementado, verif
 | iPhone 0.14 (sin publicar): guía del atajo de gastos dentro de la app (11-dic) | 🟡 | La guía del atajo de gastos (docs/guia-atajo-gastos: 17 pasos con capturas del iPhone, avisos «Ojo», «Si algo no va» y su PDF) va dentro de la app como tarjeta plegable en Captura automática de gastos (`AtajoGuia.kt`, 6 pruebas en `AtajoGuiaTest`); tras la revisión, una parte abierta cada vez y capturas sin caché global (memoria), aviso de «Detectado» y «Copiado». **Sin probar en el iPhone real** |
 | iPhone 0.14 (sin publicar): lámpara de lava en los cumpleaños e integración de la 0.14 (11-dic) | 🟡 | Cápsulas de cumpleaños (`Birthdays.isBirthday`) con gotas de lava por dentro (`LavaCapsules.kt`, `LavaLamp.kt`, `LavaCumpleTest`): en Cuentas atrás (`LavaOrLiquidPill`), en la tarjeta y la fila de «Próximos eventos» (`HorizontalLavaCapsule`, 28 y 24 dp) y en la cápsula grande cuando «Lo más importante» es un cumpleaños. La guía del atajo, enlazada en Captura automática de gastos debajo de «Añadir el atajo». Las nueve tandas de la 0.14 juntas en `integracion-014`: 1577 pruebas en Windows (116 clases, 0 fallos en la última pasada completa) y compila para iPhone y simulador. Tras la revisión de la integración, el saldo final del registro 33 de una Norma 43 de una sola cuenta también se propone en la Previsión (1578 pruebas, 0 fallos). **Pendiente:** la cápsula fina de lava no sigue al tema en la pista (clara en Amatista y Neón) y su relleno tiene como mínimo su altura. **Sin probar en el iPhone real** |
 | iPhone 0.14 (sin publicar): ciclo menstrual nuevo (11-dic) | 🟡 | Pantalla propia para «Ciclo menstrual» (la lista de siempre sigue en «Registros antiguos»): anillo del ciclo con Canvas, botón «Ha empezado / Ha terminado» con deshacer, asistente de primer uso, calendario con regla, prevista, fértil y ovulación, anotar un día (flujo, síntomas, ánimo, nota, temperatura basal, flujo cervical, lo íntimo plegado y pastilla), historial con gráfico y estadísticas, confianza de la predicción y aviso de ciclos irregulares, avisos (2 días antes, día antes, día previsto, ventana fértil y pastilla diaria), protección con Face ID, modo embarazo y resumen para la consulta en PDF o texto. Mismos registros «period» y «cycleday» (sin migrar ni borrar nada); todo local y marcado como estimación. Revisión del 11-dic (cálculos, privacidad e interfaz) con los fallos confirmados arreglados: regla «en curso» solo lo que suele durar, avisos neutros con la sección protegida, pastilla con aviso de seguridad, embarazo con el mismo criterio en todo, temperatura que no se borra, vista antigua con la duración típica y anillo, botones y calendario que no se cortan. CicloNuevoTest (26) y CicloPantallaTest (22); 1467 pruebas en Windows (107 clases, 0 fallos, 11-dic) y compila para iPhone y simulador. **Sin probar en el iPhone real** |
+| iPhone, después de la 0.15 (sin publicar): avisos automáticos y permisos (16-dic) | 🟡 | El permiso de iOS enciende los avisos de AllThis, resultado de cada permiso junto a su botón, causa en LiveContainer, comprobación de cada cuenta atrás en iOS y prueba de 1 minuto (`AvisosAutomaticosTest`, `AsistentePermisosTest`). Falta comprobarlo en el iPhone: una cuenta atrás de 1 minuto con la app abierta, cerrada y con el iPhone bloqueado. |
 
 ## iOS — ampliación en validación
 - Cuentas atrás, agenda por fecha y compra manual: código y pruebas añadidos, pendientes de ejecutar; no equivalen aún a los módulos completos de Android.

@@ -281,6 +281,8 @@ expect object Notifier {
      * de otras apps invitadas. Null si iOS no contesta. [onResult] llega en el hilo principal.
      */
     fun otherPending(onResult: (Int?) -> Unit)
+    /** Identificadores de los avisos de AllThis que iOS tiene pendientes ahora; null si no contesta. [onResult] en el hilo principal. */
+    fun pendingIds(onResult: (Set<String>?) -> Unit)
     /** Programa el aviso de prueba [NotifyCheck.TEST_ID] a +[seconds] s y mira si iOS lo tiene pendiente. [onResult] en el hilo principal. */
     fun sendTest(seconds: Int, onResult: (NotifyProbe) -> Unit)
     /** Ajustes de iOS que afectan a los avisos y cuáles de AllThis siguen en el Centro de notificaciones. [onResult] en el hilo principal. */

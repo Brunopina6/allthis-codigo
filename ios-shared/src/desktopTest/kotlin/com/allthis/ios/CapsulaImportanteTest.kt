@@ -143,49 +143,22 @@ class CapsulaImportanteTest {
 
     // ───────────── Progreso de una tarea ─────────────
 
-    @Test fun progresoDeUnaTareaDesdeQueSeCreoHastaSuFecha() {
-        // Sin hora, por días: creada el 1-dic, vence el 20-dic; el 10-dic lleva 9 de 19 días.
+    @Test fun progresoDeUnaTareaSobre365Dias() {
+        fun sobre(dias: Double) = (1 - dias / 365).toFloat()
+        // Sin hora cuenta hasta que empieza su día (ahora son las 12:00): no importa cuándo se creó.
         val t = task("p", "2026-12-20", created = ms(LocalDateTime(2026, 12, 1, 22, 0)))
-        assertEquals(9f / 19f, HomeLogic.taskProgress(t, now, tz), 0.0001f)
+        assertEquals(sobre(9.5), HomeLogic.taskProgress(t, now, tz), 0.0001f)
+        assertEquals(sobre(9.5), HomeLogic.taskProgress(t.copy(createdAt = ms(now)), now, tz), 0.0001f)
         assertEquals(1f, HomeLogic.taskProgress(t.copy(due = d(0)), now, tz), "el mismo día, llena")
         assertEquals(1f, HomeLogic.taskProgress(t.copy(due = d(-1)), now, tz), "vencida, llena")
         assertEquals(0f, HomeLogic.taskProgress(t.copy(due = null), now, tz), "sin fecha, vacía")
-        assertEquals(0f, HomeLogic.taskProgress(task("h", d(4), created = ms(now)), now, tz), "creada hoy, vacía")
-        // La fecha de creación cuenta en hora local: las 23:30 UTC del 30-nov ya son el 1-dic en Madrid.
-        val madrid = TimeZone.of("Europe/Madrid")
-        val tarde = task("m", "2026-12-20", created = ms(LocalDateTime(2026, 11, 30, 23, 30)))
-        assertEquals(9f / 19f, HomeLogic.taskProgress(tarde, now, madrid), 0.0001f)
-        assertEquals(10f / 20f, HomeLogic.taskProgress(tarde, now, tz), 0.0001f)
-        // Con hora, por minutos: creada hoy a las 8:00 para hoy a las 16:00; a mediodía, la mitad.
+        assertEquals(0f, HomeLogic.taskProgress(t.copy(due = d(400)), now, tz), "a más de un año, vacía")
+        // Con hora, hasta esa hora; no se llena antes de tiempo.
         val conHora = task("c", d(0), time = "16:00", created = ms(LocalDateTime(today, LocalTime(8, 0))))
-        assertEquals(0.5f, HomeLogic.taskProgress(conHora, now, tz), 0.0001f)
         assertTrue(HomeLogic.taskProgress(conHora, LocalDateTime(today, LocalTime(15, 59)), tz) < 1f, "no se llena antes de tiempo")
         assertEquals(1f, HomeLogic.taskProgress(conHora, LocalDateTime(today, LocalTime(16, 0)), tz))
-        // La cápsula grande usa ese progreso.
-        assertEquals(0.5f, HomeLogic.important(emptyList(), listOf(conHora.copy(pinned = true)), now, tz)!!.progress, 0.0001f)
-    }
-
-    @Test fun unaTareaQueSeRepiteMideElCicloActualYNoDesdeQueSeCreo() {
-        // Semanal destacada creada hace 70 días: al completarla hoy, la cápsula empieza vacía (antes salía llena al 91 %).
-        val vieja = LocalDateTime(today.plus(-70, DateTimeUnit.DAY), LocalTime(9, 0))
-        val semanal = task("s", d(0), pinned = true, created = ms(vieja)).copy(repeat = Repeat.WEEKLY)
-        val siguiente = Tasks.toggle(semanal, today, ms(now)).single { !it.done }
-        assertEquals(d(7), siguiente.due)
-        assertEquals(0f, HomeLogic.taskProgress(siguiente, now, tz), 0.0001f)
-        assertEquals(0f, HomeLogic.important(emptyList(), listOf(siguiente), now, tz)!!.progress, 0.0001f)
-        // A los tres días del ciclo, 3 de 7; y en el ciclo siguiente vuelve a empezar.
-        assertEquals(3f / 7f, HomeLogic.taskProgress(siguiente, LocalDateTime(today.plus(3, DateTimeUnit.DAY), LocalTime(12, 0)), tz), 0.0001f)
-        val otra = Tasks.toggle(siguiente, today.plus(7, DateTimeUnit.DAY), ms(now)).single { !it.done }
-        assertEquals(d(14), otra.due)
-        assertEquals(0f, HomeLogic.taskProgress(otra, LocalDateTime(today.plus(7, DateTimeUnit.DAY), LocalTime(12, 0)), tz), 0.0001f)
-        // Con hora: el ciclo empieza a la hora de la ocurrencia anterior (hoy a las 9:00); a mediodía lleva 3 h de 7 días.
-        val conHora = Tasks.toggle(semanal.copy(time = "09:00"), today, ms(now)).single { !it.done }
-        assertEquals(3f / (7 * 24), HomeLogic.taskProgress(conHora, now, tz), 0.0001f)
-        // En el primer ciclo sigue contando desde que se creó; y si se creó después de la ocurrencia anterior, también.
-        assertEquals(9f / 19f, HomeLogic.taskProgress(task("p", "2026-12-20", created = ms(LocalDateTime(2026, 12, 1, 22, 0))).copy(repeat = Repeat.WEEKLY), now, tz), 0.0001f)
-        val importada = task("i", d(4), created = ms(LocalDateTime(today.plus(-2, DateTimeUnit.DAY), LocalTime(9, 0))))
-            .copy(repeat = Repeat.WEEKLY, anchor = d(-10))
-        assertEquals(2f / 6f, HomeLogic.taskProgress(importada, now, tz), 0.0001f)
+        // Una que se repite mide lo que falta para la próxima, igual que las demás.
+        assertEquals(sobre(6.5), HomeLogic.taskProgress(task("s", d(7), created = ms(now)).copy(repeat = Repeat.WEEKLY), now, tz), 0.0001f)
     }
 
     @Test fun aIgualFechaGanaLaQueLlegaAntes() {

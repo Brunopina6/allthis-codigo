@@ -45,7 +45,7 @@ import com.allthis.ios.data.Geo
 import com.allthis.ios.data.LatLon
 import com.allthis.ios.data.Links
 import com.allthis.ios.data.Location
-import com.allthis.ios.data.Notifier
+import com.allthis.ios.data.askNotify
 import com.allthis.ios.data.MapPins
 import com.allthis.ios.data.Place
 import com.allthis.ios.data.Places
@@ -64,7 +64,7 @@ fun PlacesScreen(data: AppData, store: Store, onBack: () -> Unit) {
     var editing by remember { mutableStateOf<Place?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<Place?>(null) }
-    editing?.let { p -> PlaceEdit(p, { store.savePlace(it); editing = null; Notifier.requestPermission { ok -> if (!ok) msg = "Sin permiso de avisos: el lugar se guarda, pero no avisará." } }, { editing = null }); return }
+    editing?.let { p -> PlaceEdit(p, { store.savePlace(it); editing = null; store.askNotify { ok -> if (!ok) msg = "Sin permiso de avisos: el lugar se guarda, pero no avisará." } }, { editing = null }); return }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Lugares", onBack, icon = nodeStyle("auto.places").icon)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

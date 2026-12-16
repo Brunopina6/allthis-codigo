@@ -78,8 +78,7 @@ internal fun CycleSettingsScreen(data: AppData, store: Store, go: (Screen) -> Un
                 CycleSwitch("Decir de qué es el aviso", data.cycleReminderSay, { reminders(say = it) }, "ciclo-aviso-decir",
                     subtitle = if (data.cycleReminderSay) "Dirá, por ejemplo, «Tu periodo podría empezar mañana». Con la sección protegida, solo dirán «Recordatorio de AllThis»." else "Solo dirá «Recordatorio de AllThis».")
                 Hint("A las ${data.reminderHour.toString().padStart(2, '0')}:00 (la hora de los avisos de Ajustes). Con retraso o en modo embarazo no hay avisos de la regla.")
-                if (!data.remindersOn) Text("Los avisos están apagados en Ajustes: actívalos para recibirlos.", style = MaterialTheme.typography.bodySmall,
-                    color = AllThisColors.Danger, modifier = Modifier.testTag("ciclo-avisos-apagados"))
+                RemindersOffNote(data, store, Modifier.testTag("ciclo-avisos-apagados"))
             }
             FormSection("Pastilla diaria") {
                 CycleSwitch("Recordar la pastilla cada día", data.cyclePill, { store.setCyclePill(it, data.cyclePillTime) }, "ciclo-pastilla-on",

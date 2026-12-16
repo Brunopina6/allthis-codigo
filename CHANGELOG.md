@@ -4,6 +4,45 @@
 
 - Documentadas las reglas de separación de módulos y pruebas de iOS en PowerShell. Claude Code reutiliza las mismas instrucciones del proyecto mediante `CLAUDE.md`.
 
+**iPhone 0.16.0 (compilación 16, en preparación, sin publicar)**
+- **Una sola regla para las cápsulas.** Cuentas atrás y tareas miden lo que falta sobre 365 días, como el Inicio. Antes la misma cuenta atrás salía
+  al 88,6 % en el Inicio y casi vacía en su lista. Los cumpleaños conservan la suya. El «Inicio de la cuenta atrás» se conserva y sale en la ficha, pero ya no
+  cambia la cápsula. Con cristal, el líquido llega como mucho al 43 % del alto para no tapar el texto: es el diseño, también al 100 %.
+- **Avisos programados: un solo número** en toda la tarjeta, que baja al llegar la hora de cada aviso (`TickStatus.pending`).
+- **Alarmas.** Recalcular los avisos ya no calla una alarma que está sonando, y ninguna queda puesta sin apuntar si iOS cierra AllThis a mitad
+  (`AppleAlarms.swift`). **Sin compilar todavía:** Swift solo se compila en GitHub.
+- **Alarmas, revisión independiente.** Si iOS no decía qué alarmas sonaban, se tomaba por «ninguna» y se podía cancelar la activa; y cambiar de hora
+  un aviso mientras sonaba lo callaba. Ninguna de las dos cosas pasa ya, ni quedan dos alarmas del mismo aviso a la misma hora. Las decisiones están en
+  Kotlin, con pruebas (`AlarmLedger.kt`); Swift solo hace las llamadas a iOS.
+- **Gastos automáticos.** Los importes en formato inglés se leían mal («€1,234.56» como 1,23 €), y el número de la tarjeta podía pegarse al importe.
+- **Gastos de Atajos sin importe.** La acción los descartaba. Ahora esperan en Captura automática de gastos, cifrados como el resto de los datos, hasta
+  que la persona escribe el importe o los quita. No cuentan en ningún total. Los códigos, claves, saldos e ingresos siguen sin guardarse (`PendingExpense.kt`).
+- **Bóveda: carreras corregidas.** Si se cerraba mientras se preparaba una copia, la copia podía salir incompleta sin decirlo; y un cambio hecho
+  mientras se recuperaba otra se podía perder. Cada trabajo de fondo lleva ahora su propia clave, para si la bóveda se cierra, y lo recuperado se
+  anota de una sola vez, o nada (`Vault.Session`, `prepareImport`, `commitImport`).
+- **Bóveda.** El resultado de exportar, recuperar o comprobar una copia sale también junto al botón.
+- **Manifiesto de privacidad** de Apple (`PrivacyInfo.xcprivacy`).
+- **Avisos automáticos.** Al dar el permiso de iOS, desde cualquier pantalla, el interruptor general se enciende solo y se programa lo pendiente.
+  También en instalaciones que ya tenían el permiso y nunca lo encendieron. Si se apagó a propósito o iOS los deniega, se respeta, y una copia
+  restaurada no lo enciende. Cada tarea, cuenta atrás o módulo conserva sus avisos (`AvisosAuto.kt`).
+- **Temporizador creado mientras iOS pide el permiso:** iOS lo rechazaba y, al aceptar, no se volvía a programar. Ahora sí, en todos los módulos.
+- **Cuenta atrás:** el editor dice cuándo será el próximo aviso y avisa si la hora ha pasado antes de guardar. La ficha comprueba si iOS tiene guardado
+  el aviso y deja volver a programarlo (`CountdownNotice`).
+- **Prueba de 1 minuto** en Ajustes › Avisos, por el mismo camino que una cuenta atrás. El botón no se ha probado en un iPhone real.
+- **Al volver atrás, cada lista sigue donde estaba** (`KeepScroll.kt`). Antes Ajustes y las demás empezaban desde arriba.
+- **Ajustes** dice la versión instalada de verdad (ponía 0.14 en la 0.15.0), y el cupo de avisos aclara que es el de la última programación.
+- **Inicio:** «Próximos eventos» ya no se queda sin nada debajo cuando todo está en la cápsula.
+- **«Pedir» avisos no hacía nada dentro de LiveContainer.** Sin «Corregir notificaciones locales» («Fix Local Notifications», apagado de fábrica en
+  LiveContainer), los avisos se piden a nombre de una app que iOS no tiene instalada: la pregunta no sale y sigue «Sin pedir». AllThis lee ahora si
+  ese ajuste está activado y dice cómo arreglarlo (`PermissionAsk.kt`, `HostInfo.notifyFix`). La guía usaba un nombre que LiveContainer 3.8.0 no tiene.
+- **El resultado de pedir un permiso sale junto a su botón**, con espera, explicación si iOS tarda más de 8 segundos y «Volver a intentarlo». Vale
+  para todos los permisos, también en el asistente, que ya no pasa al siguiente si la pregunta no ha salido.
+- **Permiso concedido y función apagada.** El asistente y el Centro de permisos ofrecen encender alarmas, calendario, Recordatorios, capturas
+  y trayectos cuando iOS ya los permite. Al actualizar sale una vez, solo con eso. Lo que se apaga o rechaza a propósito no se vuelve a ofrecer solo
+  (`PermissionFeatures.kt`).
+- **Activar los avisos desde donde se usan:** cuenta atrás, tarea, cita, ciclo y garaje llevan un botón, sin salir ni perder lo escrito.
+- **Asistente del ciclo:** barra de progreso con «Paso 1 de 3» en lugar de puntos.
+
 **iPhone 0.15.0 (compilación 15, versión de prueba)**
 - **Pagos que no llegaban a Finanzas.** Un importe con espacio duro («1,30 €», como puede escribirlo iOS) se leía como «sin importe»: se
   descartaba y su recordatorio se completaba. Ahora se lee (`PlainSpaces.kt`).

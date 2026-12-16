@@ -3,6 +3,7 @@ package com.allthis.ios
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -335,8 +336,8 @@ class GarajeViajesTest {
         rule.onNodeWithTag("sacar-boveda").performClick()
         rule.onNodeWithTag("confirmar-sacar").performClick()
         rule.waitUntil(5_000) { store.data.value.vault.isEmpty() }
-        rule.waitForIdle()
-        rule.onNodeWithText("está ahora en Documentos", substring = true).assertExists()
+        // El aviso llega un instante después de que cambien los datos.
+        rule.waitUntil(15_000) { rule.onAllNodesWithText("está ahora en Documentos", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals("pasaporte", store.data.value.docs.single().title)
         // Una nota, desde su pantalla.
         rule.onNodeWithTag("boveda-nota").performClick()

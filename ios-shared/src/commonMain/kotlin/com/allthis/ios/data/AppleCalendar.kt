@@ -101,5 +101,5 @@ object AppleMerge {
     fun draft(c: CalendarEntry): AppleDraft = AppleDraft(c.title, c.date, c.time, c.endDate, c.endTime, c.place, c.note)
 }
 
-fun Store.setAppleCalendar(on: Boolean) = update { it.copy(appleCalendarOn = on) }
+fun Store.setAppleCalendar(on: Boolean) = update { it.copy(appleCalendarOn = on).chose("calendario", on) }
 fun Store.linkApple(entryId: String, appleId: String) = update { it.copy(appleLinks = it.appleLinks + (entryId to appleId)) }

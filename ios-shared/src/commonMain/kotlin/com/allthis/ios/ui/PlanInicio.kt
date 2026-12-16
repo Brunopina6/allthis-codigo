@@ -129,7 +129,10 @@ fun QuickAccessCard(store: Store) {
 fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit, onGuide: () -> Unit = {}) {
     val info = remember { host() }
     var snap by remember { mutableStateOf<PermSnapshot?>(null) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    // Cada respuesta, junto a su permiso: al final de la lista no se veía.
+    var answers by remember { mutableStateOf(emptyMap<String, com.allthis.ios.data.PermAnswer>()) }
+    var asking by remember { mutableStateOf<String?>(null) }
+    var slow by remember { mutableStateOf(false) }
     var round by remember { mutableStateOf(0) }
     LaunchedEffect(round) { Permissions.snapshot { snap = it } }
     // Al volver de Ajustes del iPhone se vuelve a mirar (sin preguntar nada).
@@ -158,6 +161,13 @@ fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit, onGuide: 
                     Row { SubtleButton("Repasarlos uno a uno", onGuide, Modifier.testTag("permisos-asistente"), icon = AllThisIcons.Check) }
                 }
             }
+            val off = s?.let { com.allthis.ios.data.PermissionFeatures.off(data, it, info, insist = true).size } ?: 0
+            if (off > 0) item {
+                AllThisCard(Modifier.fillMaxWidth().testTag("permisos-apagadas")) {
+                    Text(if (off == 1) "1 función apagada con el permiso ya dado" else "$off funciones apagadas con el permiso ya dado", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
+                    Small("iOS las permite, pero en AllThis están apagadas. Enciende abajo las que quieras.")
+                }
+            }
             if (s == null) item { Small("Leyendo los permisos…", Modifier.testTag("permisos-leyendo")) }
             else Permissions.rows(s, info).let { rows -> items(rows.size) { i ->
                 val r = rows[i]
@@ -168,13 +178,22 @@ fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit, onGuide: 
                             color = when (r.state) { PermState.GRANTED, PermState.NOT_NEEDED -> AllThisColors.SageDeep; PermState.DENIED, PermState.RESTRICTED -> AllThisColors.Danger; else -> AllThisColors.InkSoft })
                     }
                     Small(r.detail, Modifier.padding(top = 2.dp))
+                    FeatureLine(r, data, store, info) { m -> answers = if (m == null) answers - r.key else answers + (r.key to com.allthis.ios.data.PermAnswer(PermState.UNKNOWN, m)); round++ }
+                    val waiting = asking == r.key
                     when (r.action) {
-                        PermAction.REQUEST -> Row { SubtleButton("Pedir", {
-                            com.allthis.ios.data.PermissionManager.request(r.key, store, info) { m -> msg = m; round++ }
+                        // Con otra petición en marcha no se pide: iOS solo enseña una pregunta cada vez. Si tarda, se puede repetir.
+                        PermAction.REQUEST -> if (asking == null || slow) Row { SubtleButton(if (waiting || r.key in answers) "Volver a intentarlo" else "Pedir", {
+                            slow = false; asking = r.key; answers = answers - r.key
+                            com.allthis.ios.data.PermissionAsk.ask(r.key, store, info) { a, fresh ->
+                                snap = fresh; answers = answers + (r.key to a)
+                                if (asking == r.key) { asking = null; slow = false }
+                            }
                         }, Modifier.testTag("permiso-pedir-${r.key}"), icon = AllThisIcons.Check) }
                         PermAction.OPEN_SETTINGS -> Row { SubtleButton("Abrir Ajustes", { Links.open("app-settings:") }, Modifier.testTag("permiso-ajustes-${r.key}"), icon = AllThisIcons.Settings) }
                         PermAction.NONE -> Unit
                     }
+                    if (waiting) PermWaiting(r.key, info, slow) { slow = true }
+                    answers[r.key]?.let { PermResult(r.key, it) }
                 }
             } }
             if (info.mode == InstallMode.LIVECONTAINER) item {
@@ -183,7 +202,6 @@ fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit, onGuide: 
                     Numbered(Permissions.liveContainerGuide())
                 }
             }
-            msg?.let { m -> item { Text(m, style = MaterialTheme.typography.bodySmall, color = AllThisColors.SageDeep, modifier = Modifier.testTag("permisos-mensaje")) } }
         }
     }
 }
@@ -240,7 +258,7 @@ fun WidgetScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         if (w.on && w.folderBookmark.isNotBlank()) SubtleButton("Actualizar ahora", { msg = writeText(WidgetFeed.refresh(store, force = true)) }, Modifier.testTag("widget-actualizar"), icon = AllThisIcons.Refresh)
                     }
                     if (w.folderBookmark.isNotBlank()) Row { SubtleButton("Olvidar la carpeta", { msg = "Carpeta olvidada." + oldFolderText(WidgetFeed.changeFolder(store, null)) + " AllThis no borra el archivo." }, Modifier.testTag("widget-olvidar"), color = AllThisColors.Danger) }
-                    if (info.mode == InstallMode.LIVECONTAINER) Small("En LiveContainer: si el selector no deja elegir la carpeta o no se escribe, activa «Fix File Picker & Local Notification» en los ajustes de AllThis y deja apagado «(Legacy) Fix File Picker».", Modifier.padding(top = 4.dp))
+                    if (info.mode == InstallMode.LIVECONTAINER) Small("En LiveContainer: si el selector no deja elegir la carpeta o no se escribe, activa «Corregir selector de archivos» («Fix File Picker») en los ajustes de AllThis y deja apagado «(Legacy) Fix File Picker».", Modifier.padding(top = 4.dp))
                 }
             }
             item {

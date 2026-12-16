@@ -49,8 +49,9 @@ actual object AppleReminders {
 
     actual fun requestAccess(onResult: (Boolean, String?) -> Unit) {
         blocked()?.let { return onResult(false, it) }
-        val done: (Boolean, NSError?) -> Unit = { granted, _ ->
+        val done: (Boolean, NSError?) -> Unit = { granted, error ->
             dispatch_async(dispatch_get_main_queue()) {
+                if (error != null) runCatching { TechLog.event("recordatorios", "permiso-error", "${error.domain} ${error.code}") }
                 if (granted) store = EKEventStore()
                 onResult(granted, if (granted) null else RemindersText.explain(status()))
             }

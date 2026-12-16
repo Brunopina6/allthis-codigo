@@ -242,7 +242,7 @@ class PlanInicioTest {
         // Instalada directamente sí se puede pedir la cámara.
         assertEquals(PermAction.REQUEST, Permissions.rows(s, direct).first { it.key == "camara" }.action)
         assertTrue(Permissions.notes(lc).any { "cierra LiveContainer" in it })
-        assertTrue(Permissions.liveContainerGuide().any { "Fix File Picker & Local Notification" in it })
+        assertTrue(Permissions.liveContainerGuide().any { "Corregir notificaciones locales" in it && "Fix Local Notifications" in it })
     }
 
     @Test fun centroDePermisosNoVuelveAPedir() {

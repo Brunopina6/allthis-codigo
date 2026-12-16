@@ -177,6 +177,9 @@ fun HomeScreen(
                         UpcomingRow(e, now) { go(Screen.CountdownEdit(e.id)) }
                     }
                 }
+                // Todo está ya en la cápsula de arriba: se dice, en vez de dejar el título sin nada debajo (visto en el iPhone).
+                if (featured.isEmpty() && rows.isEmpty() && heroEventId != null) Text("Nada más por ahora: lo más próximo está arriba.",
+                    color = AllThisColors.InkSoft, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("inicio-eventos-arriba"))
             }
         }
         HomeSections.STATS -> item(key = "stats") {

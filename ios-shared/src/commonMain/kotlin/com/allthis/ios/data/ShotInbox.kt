@@ -72,7 +72,7 @@ object ShotInbox {
 
 /** Activa o desactiva «Buscar capturas nuevas al abrir». Al activarlo, solo cuentan las capturas hechas desde ahora. */
 fun Store.setShotsAuto(on: Boolean, now: Long = Store.now()) =
-    update { d -> d.copy(shotsAutoCheck = on, shotsSince = if (on && !d.shotsAutoCheck) now else d.shotsSince) }
+    update { d -> d.copy(shotsAutoCheck = on, shotsSince = if (on && !d.shotsAutoCheck) now else d.shotsSince).chose("fotos", on) }
 
 /** Apunta capturas como vistas (no se vuelven a proponer). No toca Fotos. */
 fun Store.markShotsSeen(ids: Collection<String>) {

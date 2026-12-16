@@ -85,11 +85,32 @@ object Vault {
     const val DIR = "Boveda"
 
     private var key: ByteArray? = null
+    /** Cambia cada vez que se cierra la bóveda: así el trabajo de fondo sabe que tiene que parar. */
+    @kotlin.concurrent.Volatile private var turn = 0
     private val _unlocked = MutableStateFlow(false)
     val unlocked: StateFlow<Boolean> = _unlocked
 
     /** Cierra la bóveda: la clave se borra de la memoria. */
-    fun lock() { key?.fill(0); key = null; _unlocked.value = false }
+    fun lock() { turn++; key?.fill(0); key = null; _unlocked.value = false }
+
+    /**
+     * Clave propia para un trabajo fuera del hilo principal (16-dic). Se pide en el hilo principal ANTES de empezar. Antes, el trabajo de
+     * fondo usaba la clave compartida, y [lock] la borraba a la vez: una copia podía salir incompleta sin decirlo, y lo que se cifraba en
+     * ese momento podía quedar con una clave a medio borrar. Ahora cada trabajo lleva la suya, comprueba que la bóveda sigue abierta y,
+     * si se ha cerrado, para con [Closed] sin dejar nada a medias. Al terminar hay que llamar a [end], que la borra de la memoria.
+     */
+    class Session internal constructor(internal val key: ByteArray, private val mine: Int) {
+        val open: Boolean get() = mine == turn
+        internal fun check() { if (!open) throw Closed() }
+        fun end() { key.fill(0) }
+    }
+
+    /** La bóveda se cerró a mitad de un trabajo de fondo. */
+    class Closed : IllegalStateException(CLOSED)
+    internal const val CLOSED = "La bóveda se ha cerrado antes de terminar. No se ha cambiado nada: ábrela y vuelve a intentarlo."
+
+    /** En el hilo principal y con la bóveda abierta. */
+    fun session(): Session = Session(k().copyOf(), turn)
 
     /** ¿Está creada (hay una clave anotada en los datos)? */
     fun isSetUp(d: AppData) = d.vaultCheck.isNotBlank()
@@ -139,22 +160,20 @@ object Vault {
      */
     fun startOver(store: Store) = store.update { it.copy(vaultCheck = "") }
 
-    /** Mientras se recupera una copia no se cuenta cada paso: al final se suma una vez por elemento recuperado. */
-    private var quiet = false
-
     /** Un cambio más desde la última copia de la bóveda (solo el número: nunca qué cambió). */
-    private fun AppData.changed(n: Int = 1) = if (quiet || n <= 0) this else copy(vaultChangesSinceBackup = vaultChangesSinceBackup + n)
+    private fun AppData.changed(n: Int = 1) = if (n <= 0) this else copy(vaultChangesSinceBackup = vaultChangesSinceBackup + n)
 
     private fun k(): ByteArray = key ?: throw IllegalStateException("La bóveda está cerrada.")
     private fun newId() = "v" + Store.now().toString(36) + SecureBytes.next(4).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
-    fun meta(item: VaultItem): VaultMeta? {
-        val kk = key ?: return null
+    fun meta(item: VaultItem): VaultMeta? = key?.let { meta(item, it) }
+
+    private fun meta(item: VaultItem, kk: ByteArray): VaultMeta? {
         val plain = VaultCrypto.unb64(item.meta)?.let { VaultCrypto.open(kk, it, "meta:" + item.id) } ?: return null
         return runCatching { json.decodeFromString(VaultMeta.serializer(), plain.decodeToString()) }.getOrNull()
     }
 
-    private fun sealMeta(id: String, m: VaultMeta) = VaultCrypto.b64(VaultCrypto.seal(k(), json.encodeToString(VaultMeta.serializer(), m).encodeToByteArray(), "meta:$id"))
+    private fun sealMeta(id: String, m: VaultMeta, kk: ByteArray = k()) = VaultCrypto.b64(VaultCrypto.seal(kk, json.encodeToString(VaultMeta.serializer(), m).encodeToByteArray(), "meta:$id"))
 
     fun saveNote(store: Store, id: String?, title: String, body: String): String {
         val itemId = id ?: newId()
@@ -176,16 +195,31 @@ object Vault {
 
     /**
      * Cifra y escribe el archivo (se puede hacer fuera del hilo principal). null si no se pudo escribir. [info] completa lo que se
-     * guarda cifrado (título, categoría, caducidad…) y [remindOn] es el día del aviso neutro para renovarlo.
+     * guarda cifrado (título, categoría, caducidad…) y [remindOn] es el día del aviso neutro para renovarlo. Fuera del hilo principal,
+     * siempre con [s].
      */
     fun prepareFile(bytes: ByteArray, fileName: String, id: String? = null, at: Long = Store.now(),
-                    info: (VaultMeta) -> VaultMeta = { it }, remindOn: String? = null): Prepared? {
+                    info: (VaultMeta) -> VaultMeta = { it }, remindOn: String? = null, s: Session? = null, path: String? = null): Prepared? {
         val itemId = id ?: newId()
         val name = Docs.safeName(fileName)
-        val path = "$DIR/$itemId.bin"
-        if (!Device.writeBytes(path, VaultCrypto.seal(k(), bytes, "file:$itemId"))) return null
+        val to = path ?: "$DIR/$itemId.bin"
+        val kk = s?.key ?: k()
+        s?.check()
+        if (!Device.writeBytes(to, VaultCrypto.seal(kk, bytes, "file:$itemId"))) return null
         val m = info(VaultMeta(VaultMeta.FILE, Docs.titleFrom(name), fileName = name, mime = Docs.mime(name), size = bytes.size.toLong()))
-        return Prepared(VaultItem(itemId, sealMeta(itemId, m), path, at, remindOn))
+        val ready = Prepared(VaultItem(itemId, sealMeta(itemId, m, kk), to, at, remindOn))
+        // Si se cerró mientras tanto, nadie va a anotarlo: no se deja el cifrado suelto.
+        if (s?.open == false) { runCatching { Device.delete(to) }; throw Closed() }
+        return ready
+    }
+
+    /** Varios archivos (ruta y nombre) de una vez, fuera del hilo principal. Si la bóveda se cierra a mitad, no deja ninguno suelto. */
+    fun prepareFiles(paths: List<Pair<String, String>>, s: Session): List<Prepared> {
+        val done = ArrayList<Prepared>()
+        try {
+            for ((p, name) in paths) FileIo.readBytes(p)?.let { b -> prepareFile(b, name, s = s) }?.let { done += it }
+            return done
+        } catch (e: Throwable) { drop(done.map { it.item }); throw e }
     }
 
     /** Nota cifrada con todos sus datos (documento sin archivo: enlace o ficha de Android). */
@@ -226,8 +260,12 @@ object Vault {
     }
 
     /** El archivo descifrado, o null si falta, la clave no vale o alguien lo ha cambiado. */
-    fun fileBytes(item: VaultItem): ByteArray? {
-        val kk = key ?: return null
+    fun fileBytes(item: VaultItem): ByteArray? = key?.let { fileBytes(item, it) }
+
+    /** Igual, fuera del hilo principal. */
+    fun fileBytes(item: VaultItem, s: Session): ByteArray? = fileBytes(item, s.key)
+
+    private fun fileBytes(item: VaultItem, kk: ByteArray): ByteArray? {
         val blob = item.path?.let(FileIo::readBytes) ?: return null
         return VaultCrypto.open(kk, blob, "file:" + item.id)
     }
@@ -307,7 +345,7 @@ object Vault {
         }
         val isNote = m.kind == VaultMeta.NOTE
         val bytes = if (isNote) m.body.ifBlank { m.title }.encodeToByteArray()
-        else withContext(Dispatchers.Default) { fileBytes(item) } ?: return OutResult(null, "El archivo falta o se ha modificado: no se puede descifrar. Sigue en la bóveda.")
+        else session().let { s -> try { withContext(Dispatchers.Default) { fileBytes(item, s) } } finally { s.end() } } ?: return OutResult(null, "El archivo falta o se ha modificado: no se puede descifrar. Sigue en la bóveda.")
         val name = if (isNote) m.title.ifBlank { "Nota" } + ".txt" else m.fileName.ifBlank { m.title }
         val expected = withContext(Dispatchers.Default) { Docs.sha256(bytes) }
         val (doc, added) = when (val r = Docs.import(store, bytes, name, DocSource.APP)) {
@@ -355,21 +393,24 @@ object Vault {
     /**
      * Prepara la copia **sin anotar nada** (9-dic, revisión): se llama fuera del hilo principal y no escribe en los datos. Que la
      * copia existe se anota con [markSaved] solo cuando la persona la ha guardado (la hoja de compartir dice que terminó); si cancela,
-     * el contador de cambios y los avisos siguen como estaban.
+     * el contador de cambios y los avisos siguen como estaban. Con la clave de [s] (pedida en el hilo principal; aquí se borra al
+     * acabar): si la bóveda se cierra a mitad, lanza [Closed] en vez de dar una copia a la que le faltan cosas.
      */
-    fun exportCopy(store: Store, password: String, iterations: Int = 600_000): VaultCopy {
+    fun exportCopy(store: Store, password: String, iterations: Int = 600_000, s: Session = session()): VaultCopy = try {
         require(password.length >= MIN_PASSWORD) { "La contraseña debe tener al menos $MIN_PASSWORD caracteres." }
         // Los cambios que hay ahora quedan dentro de esta copia; los que lleguen mientras se cifra siguen contando.
         val snapshot = store.data.value
         val changesNow = snapshot.vaultChangesSinceBackup
         // Lo que ya no se puede descifrar (clave perdida) no puede ir en la copia.
         val items = snapshot.vault.mapNotNull { item ->
-            val m = meta(item) ?: return@mapNotNull null
-            ExportItem(item.id, item.at, m, item.path?.let { fileBytes(item) ?: throw IllegalStateException("Falta o está dañado el archivo «${m.title}».") }?.let(VaultCrypto::b64))
+            s.check()
+            val m = meta(item, s.key) ?: return@mapNotNull null
+            ExportItem(item.id, item.at, m, item.path?.let { fileBytes(item, s.key) ?: throw IllegalStateException("Falta o está dañado el archivo «${m.title}».") }?.let(VaultCrypto::b64))
         }
         val plain = json.encodeToString(Export.serializer(), Export(items = items)).encodeToByteArray()
-        return VaultCopy(SecureStreamWriter.encrypt(plain, password, SecureBytes::next, iterations), changesNow)
-    }
+        s.check()
+        VaultCopy(SecureStreamWriter.encrypt(plain, password, SecureBytes::next, iterations), changesNow)
+    } finally { s.end() }
 
     /** La copia [copy] se ha guardado: se anota la fecha y se descuentan los cambios que lleva dentro. En el hilo principal. */
     fun markSaved(store: Store, copy: VaultCopy, at: Long = Store.now()) =
@@ -429,37 +470,62 @@ object Vault {
         store.update { d -> d.copy(vault = d.vault.map { if (it.id == itemId) updated else it }).changed() }
     }
 
-    /** Recupera una copia con contraseña: añade lo que falte (por identificador), cifrado con la clave de este iPhone. Devuelve el mensaje. */
-    fun importBytes(store: Store, bytes: ByteArray, password: String): String {
-        if (key == null) return "Abre primero la bóveda."
-        val plain = try { SecureStreamReader.decrypt(bytes, password) } catch (e: AndroidImportException) {
-            return if (SecureStreamReader.isAllThis(bytes)) "Contraseña incorrecta o copia dañada. No se ha cambiado nada." else "Ese archivo no es una copia de la bóveda."
-        }
-        val export = runCatching { json.decodeFromString(Export.serializer(), plain.decodeToString()) }.getOrNull()
-            ?.takeIf { it.format == FORMAT } ?: return "Ese archivo no es una copia de la bóveda."
-        // Los que ya se pueden abrir se dejan; los que no (cifrados con una clave perdida) se sustituyen por los de la copia.
-        val have = store.data.value.vault.filter { meta(it) != null }.map { it.id }.toSet()
-        var added = 0; var failed = 0
-        // Cada elemento recuperado cuenta como un cambio (una vez, no por cada paso de guardarlo).
-        quiet = true
-        try { for (e in export.items.filter { it.id !in have }) {
-            // Si ya había uno ilegible con ese identificador, solo se sustituye cuando el nuevo se ha guardado bien.
-            val old = store.data.value.vault.firstOrNull { it.id == e.id }
-            if (e.data != null) {
-                val b = VaultCrypto.unb64(e.data)
-                if (old != null) store.update { d -> d.copy(vault = d.vault.filterNot { it.id == e.id }) }
-                val id = b?.let { addFile(store, it, e.meta.fileName.ifBlank { e.meta.title }, e.id, e.at,
-                    info = { m -> e.meta.copy(kind = m.kind, fileName = m.fileName, mime = m.mime, size = m.size) }, remindOn = remindDay(e.meta)) }
-                if (id == null) { failed++; if (old != null) store.update { d -> d.copy(vault = d.vault + old) }; continue }
-                store.data.value.vault.firstOrNull { it.id == id }?.let { rename(store, it, e.meta.title) }
-            } else {
-                val item = VaultItem(e.id, sealMeta(e.id, e.meta), at = e.at, remindOn = remindDay(e.meta))
-                store.update { d -> d.copy(vault = d.vault.filterNot { it.id == e.id } + item) }
+    /** Lo de una copia, ya cifrado con la clave de este iPhone y pendiente de anotar ([commitImport]). [error]: no se pudo leer. */
+    class ImportReady internal constructor(internal val items: List<VaultItem>, internal val failed: Int, internal val error: String? = null)
+
+    /**
+     * Primera mitad de «Recuperar una copia», fuera del hilo principal: la abre y cifra lo que falta. **No escribe en los datos** (16-dic:
+     * antes lo hacía desde el hilo de fondo, y un cambio hecho a la vez en cualquier parte de AllThis se podía perder). Lo que ya se puede
+     * abrir se deja; lo que no (cifrado con una clave perdida) se sustituye, pero su archivo nuevo va con otro nombre hasta que se anota.
+     */
+    fun prepareImport(store: Store, bytes: ByteArray, password: String, s: Session): ImportReady {
+        val done = ArrayList<VaultItem>()
+        try {
+            val plain = try { SecureStreamReader.decrypt(bytes, password) } catch (e: AndroidImportException) {
+                return ImportReady(emptyList(), 0, if (SecureStreamReader.isAllThis(bytes)) "Contraseña incorrecta o copia dañada. No se ha cambiado nada." else "Ese archivo no es una copia de la bóveda.")
             }
-            added++
-        } } finally { quiet = false }
-        if (added > 0) store.update { it.changed(added) }
-        return (if (added == 0) "La copia no tenía nada nuevo: ya estaba todo en la bóveda." else "Recuperado: $added elemento${if (added == 1) "" else "s"}. No se ha borrado nada.") +
-            if (failed > 0) " $failed no se pudo guardar." else ""
+            val export = runCatching { json.decodeFromString(Export.serializer(), plain.decodeToString()) }.getOrNull()
+                ?.takeIf { it.format == FORMAT } ?: return ImportReady(emptyList(), 0, "Ese archivo no es una copia de la bóveda.")
+            val have = store.data.value.vault.associateBy { it.id }
+            var failed = 0
+            for (e in export.items) {
+                s.check()
+                val old = have[e.id]
+                if (old != null && meta(old, s.key) != null) continue
+                if (e.data == null) { done += VaultItem(e.id, sealMeta(e.id, e.meta, s.key), at = e.at, remindOn = remindDay(e.meta)); continue }
+                val path = if (old?.path == null) null else "$DIR/${e.id}-${newId()}.bin"
+                val ready = VaultCrypto.unb64(e.data)?.let { b -> prepareFile(b, e.meta.fileName.ifBlank { e.meta.title }, e.id, e.at,
+                    info = { m -> e.meta.copy(kind = m.kind, title = e.meta.title.ifBlank { m.title }, fileName = m.fileName, mime = m.mime, size = m.size) },
+                    remindOn = remindDay(e.meta), s = s, path = path) }
+                if (ready == null) failed++ else done += ready.item
+            }
+            s.check()
+            return ImportReady(done, failed)
+        } catch (e: Throwable) { drop(done); throw e } finally { s.end() }
     }
+
+    private fun drop(items: List<VaultItem>) { for (i in items) i.path?.let { p -> runCatching { Device.delete(p) } } }
+
+    /** Segunda mitad, en el hilo principal: lo anota todo de una vez, o nada. Devuelve el mensaje para la persona. */
+    fun commitImport(store: Store, r: ImportReady): String {
+        r.error?.let { return it }
+        if (key == null) { drop(r.items); return CLOSED }
+        // Algo pudo entrar mientras se cifraba: lo que ya se puede abrir se queda como está.
+        val now = store.data.value.vault.associateBy { it.id }
+        val (skip, fresh) = r.items.partition { i -> now[i.id]?.let(::meta) != null }
+        drop(skip.filter { i -> now[i.id]?.path != i.path })
+        if (fresh.isNotEmpty()) {
+            val ids = fresh.map { it.id }.toSet()
+            if (!store.commit { d -> d.copy(vault = d.vault.filterNot { it.id in ids } + fresh).changed(fresh.size) }) { drop(fresh); return NOT_SAVED }
+            // El cifrado con la clave perdida, ya sustituido.
+            for (i in fresh) now[i.id]?.path?.takeIf { it != i.path }?.let { p -> runCatching { Device.delete(p) } }
+        }
+        val added = fresh.size
+        return (if (added == 0) "La copia no tenía nada nuevo: ya estaba todo en la bóveda." else "Recuperado: $added elemento${if (added == 1) "" else "s"}. No se ha borrado nada.") +
+            if (r.failed > 0) " ${r.failed} no se pudo guardar." else ""
+    }
+
+    /** Las dos mitades seguidas, en el mismo hilo. */
+    fun importBytes(store: Store, bytes: ByteArray, password: String): String =
+        if (key == null) "Abre primero la bóveda." else commitImport(store, prepareImport(store, bytes, password, session()))
 }

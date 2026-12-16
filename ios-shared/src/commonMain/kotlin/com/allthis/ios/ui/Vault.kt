@@ -57,6 +57,7 @@ import com.allthis.ios.data.VaultMeta
 import com.allthis.ios.data.LongText
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -120,6 +121,22 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
         scope.launch { outResult.value = Vault.toDocuments(store, item.id) }
     }
 
+    // Lo que sigue a un trabajo de fondo (copiar, recuperar, añadir) pasa por un flujo y se hace en el hilo de Compose, como «Sacar».
+    val afterFlow = remember { MutableStateFlow<(() -> Unit)?>(null) }
+    val after by afterFlow.collectAsState()
+    LaunchedEffect(after) { after?.let { afterFlow.value = null; it() } }
+
+    /** [work] fuera del hilo principal y con su propia clave (pedida aquí, en el principal); [then], de vuelta en él. */
+    fun <T> background(work: (Vault.Session) -> T, then: (Result<T>) -> Unit) {
+        val s = try { Vault.session() } catch (e: IllegalStateException) { msg = e.message; return }
+        busy = true
+        scope.launch {
+            val r = try { Result.success(withContext(Dispatchers.Default) { work(s) }) }
+                catch (e: CancellationException) { throw e } catch (e: Throwable) { Result.failure(e) } finally { s.end() }
+            afterFlow.value = { busy = false; then(r) }
+        }
+    }
+
     // 9-dic: «Comprobar copia» (descifra fuera del hilo principal; el resultado llega por un flujo).
     val verifyResult = remember { MutableStateFlow<Vault.Verified?>(null) }
     val verified by verifyResult.collectAsState()
@@ -152,18 +169,16 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
 
     fun addFiles(paths: List<Pair<String, String>>) {
         if (paths.isEmpty()) return
-        busy = true
-        scope.launch {
-            var ok = 0
-            for ((p, name) in paths) {
-                // Leer y cifrar fuera del hilo principal; anotarlo en los datos, en el principal.
-                val prepared = withContext(Dispatchers.Default) { FileIo.readBytes(p)?.let { Vault.prepareFile(it, name) } }
-                if (prepared != null) { Vault.commitFile(store, prepared); ok++ }
-                // La copia temporal sin cifrar se borra (el original de Archivos o Fotos no se toca).
-                runCatching { Device.delete(p) }
-            }
-            busy = false
-            msg = if (ok == paths.size) "Guardado cifrado en la bóveda." else "${paths.size - ok} archivo(s) no se pudieron guardar."
+        // Leer y cifrar fuera del hilo principal; anotarlo en los datos, en el principal.
+        background({ s ->
+            try { Vault.prepareFiles(paths, s) }
+            // Las copias temporales sin cifrar se borran siempre, también si se cierra la bóveda (los originales de Archivos o Fotos no se tocan).
+            finally { paths.forEach { (p, _) -> runCatching { Device.delete(p) } } }
+        }) { r ->
+            r.onSuccess { list ->
+                list.forEach { Vault.commitFile(store, it) }
+                msg = if (list.size == paths.size) "Guardado cifrado en la bóveda." else "${paths.size - list.size} archivo(s) no se pudieron guardar."
+            }.onFailure { msg = it.message ?: "No se pudo guardar en la bóveda." }
         }
     }
 
@@ -209,7 +224,8 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
                             { Vault.setExpiry(store, item, m.expires, if (it == 0) m.remindDays else it, it == 0) })
                     }
                     fun withPlain(use: (ByteArray) -> Unit) = scope.launch {
-                        val b = withContext(Dispatchers.Default) { Vault.fileBytes(item) }
+                        val s = Vault.session()
+                        val b = try { withContext(Dispatchers.Default) { Vault.fileBytes(item, s) } } finally { s.end() }
                         if (b != null) use(b) else msg = "El archivo falta o se ha modificado: no se puede descifrar."
                     }
                     if (file?.id == item.id && m != null) Row {
@@ -284,12 +300,9 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         if (busy) return@PrimaryButton
                         if (password.length < Vault.MIN_PASSWORD) { msg = "La contraseña debe tener al menos ${Vault.MIN_PASSWORD} caracteres."; return@PrimaryButton }
                         val pw = password
-                        busy = true
-                        scope.launch {
-                            // Se cifra fuera del hilo principal sin tocar los datos; la copia solo se anota (y se pone a cero el
-                            // contador de cambios) cuando la hoja de compartir dice que se guardó. Si se cancela, no cuenta.
-                            val r = runCatching { withContext(Dispatchers.Default) { Vault.exportCopy(store, pw) } }
-                            busy = false
+                        // Se cifra fuera del hilo principal sin tocar los datos; la copia solo se anota (y se pone a cero el
+                        // contador de cambios) cuando la hoja de compartir dice que se guardó. Si se cancela, no cuenta.
+                        background({ s -> Vault.exportCopy(store, pw, s = s) }) { r ->
                             r.onSuccess { copy ->
                                 password = ""
                                 msg = "Copia de la bóveda preparada. Guárdala en Archivos o iCloud Drive y recuerda la contraseña."
@@ -300,16 +313,17 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
                             }.onFailure { msg = it.message ?: "No se pudo preparar la copia." }
                         }
                     }, Modifier.fillMaxWidth().testTag("exportar-boveda"), icon = AllThisIcons.Backup)
+                    // El resultado, también aquí: la tarjeta de arriba puede quedar fuera de la vista al pulsar este botón (16-dic).
+                    msg?.let { Text(it, color = AllThisColors.Ink, modifier = Modifier.padding(top = 8.dp).testTag("boveda-copia-resultado")) }
                     SubtleButton("Recuperar una copia", {
                         if (busy) return@SubtleButton
                         if (password.isEmpty()) { msg = "Escribe primero la contraseña de la copia."; return@SubtleButton }
                         val pw = password
                         BackupFiles.pickBytes { bytes ->
                             if (bytes == null) return@pickBytes
-                            busy = true
-                            scope.launch {
-                                val r = withContext(Dispatchers.Default) { Vault.importBytes(store, bytes, pw) }
-                                busy = false; password = ""; msg = r
+                            background({ s -> Vault.prepareImport(store, bytes, pw, s) }) { r ->
+                                password = ""
+                                msg = r.fold({ Vault.commitImport(store, it) }, { it.message ?: "No se pudo recuperar la copia. No se ha cambiado nada." })
                             }
                         }
                     }, Modifier.testTag("recuperar-boveda"), icon = AllThisIcons.Restore)

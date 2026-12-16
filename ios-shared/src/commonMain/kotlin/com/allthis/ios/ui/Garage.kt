@@ -132,7 +132,7 @@ fun GarageScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -
                                 color = if (on) ThemeState.current.accent else AllThisColors.InkMuted)
                         }
                     }
-                    if (!data.remindersOn) Text("Activa los avisos en Ajustes para recibirlos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                    RemindersOffNote(data, store)
                 }
             }
             item {

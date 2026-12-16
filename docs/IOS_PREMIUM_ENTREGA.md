@@ -19,12 +19,13 @@ Los resultados de cada pasada están en `PROGRESS.md` («15-dic-2026 · Operaci�
 | Media | En pantalla estrecha con letra grande, la marca y algunos títulos se partían a media palabra y la cápsula cortaba el texto |
 
 ## 3. Incidencias pendientes
-- `DeviceToolsTest.flujoDePantalla` ha fallado alguna vez por tiempos; sin causa demostrada.
+- `DeviceToolsTest.flujoDePantalla` fallaba alguna vez por tiempos. El 16-dic se corrigió su espera (no se desplazaba hasta lo que buscaba); dos pasadas seguidas bien.
 - La miniatura del selector de apps no se tapa de fábrica: es una opción, y el chequeo de seguridad lo avisa.
 - Compatibilidad con «VariStore» sin confirmar: no se ha encontrado documentación.
-- Vulnerabilidades conocidas de las dependencias: sin revisar con una herramienta.
+- Vulnerabilidades: el 16-dic, 89 dependencias consultadas en OSV.dev, sin avisos. Faltan las indirectas de Swift.
 - Android: se tocaron tres archivos del diseño compartido (`FitText.kt`, `Inputs.kt`, `Brand.kt`) y no se ha podido compilar Android: falta su SDK en este equipo.
-- La app no lleva manifiesto de privacidad (`PrivacyInfo.xcprivacy`). Hace falta para publicar en la App Store, no para instalarla como ahora.
+- Manifiesto de privacidad (`PrivacyInfo.xcprivacy`) añadido en la 0.16.0; falta comprobar en GitHub que entra en la app. Antes de publicar en la App Store hay que revisar
+  sus respuestas, sobre todo «ningún dato recogido».
 
 ## 4. Seguridad
 - Copias y Bóveda: PBKDF2 (600 000 vueltas) y AES-256-GCM. Claves en el Llavero, solo en este dispositivo.

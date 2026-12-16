@@ -1,12 +1,17 @@
 package com.allthis.ios
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import com.allthis.ios.data.AlarmAuth
 import com.allthis.ios.data.AppData
 import com.allthis.ios.data.AppleCalendar
@@ -21,11 +26,19 @@ import com.allthis.ios.data.MotionActivity
 import com.allthis.ios.data.Notifier
 import com.allthis.ios.data.PermSnapshot
 import com.allthis.ios.data.PermState
+import com.allthis.ios.data.PermissionAsk
+import com.allthis.ios.data.PermissionFeatures
 import com.allthis.ios.data.PermissionManager
 import com.allthis.ios.data.PermissionProbe
 import com.allthis.ios.data.PhotoAccess
 import com.allthis.ios.data.PhotoLibrary
+import com.allthis.ios.data.Links
 import com.allthis.ios.data.Store
+import com.allthis.ios.data.disableAppleReminders
+import com.allthis.ios.data.setAppleCalendar
+import com.allthis.ios.data.setMotionTrips
+import com.allthis.ios.data.setRealAlarms
+import com.allthis.ios.data.setShotsAuto
 import com.allthis.ios.data.SystemAlarms
 import org.junit.After
 import org.junit.Before
@@ -57,6 +70,13 @@ class AsistentePermisosTest {
 
     private fun hay(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
+    private val lc = HostInfo(InstallMode.LIVECONTAINER, "LiveContainer", "3.8.0", iosVersion = "27.0", declared = InstallModes.keysOfInterest.toSet() - InstallModes.ALARMS_KEY, notifyFix = false)
+
+    /** iOS como en el iPhone de Bruno: contesta con un error, sin enseñar la pregunta, y el permiso sigue sin decidir. */
+    private fun sinPregunta() { HostEnv.current = lc; Notifier.permissionState = null; Notifier.permissionError = "UNErrorDomain 1" }
+
+    private fun texto(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString(" ") { it.text }
+
     private fun abrir(store: Store) { rule.setContent { AllThisIosApp(store, guide = true) }; rule.waitForIdle() }
 
     @Test fun ordenYSoloLoQueFalta() {
@@ -71,7 +91,7 @@ class AsistentePermisosTest {
         // Con datos que no se han podido leer no se decide nada.
         assertFalse(PermissionManager.shouldGuide(AppData(), false, nada, direct))
         assertFalse(PermissionManager.shouldGuide(AppData(permGuide = PermissionManager.GUIDE_VERSION), true, nada, direct))
-        assertFalse(PermissionManager.shouldGuide(AppData(), true, PermSnapshot(notify = PermState.GRANTED), direct))
+        assertFalse(PermissionManager.shouldGuide(AppData(remindersOn = true), true, PermSnapshot(notify = PermState.GRANTED), direct))
     }
 
     @Test fun pideDeUnoEnUnoYEnsenaElEstadoReal() {
@@ -87,8 +107,19 @@ class AsistentePermisosTest {
             assertTrue(hay("asistente-$k"), "falta $k")
             rule.onNodeWithTag("asistente-lista").performScrollToNode(hasTestTag("asistente-$k"))
             rule.onNodeWithTag("asistente-continuar").performClick(); rule.waitForIdle()
+            // Concedido con la función apagada: se ofrece en el mismo paso, sin encenderla por su cuenta.
+            if (hay("asistente-activar")) {
+                assertFalse(PermissionFeatures.of(k)!!.isOn(store.data.value))
+                rule.onNodeWithTag("asistente-activar").performClick(); rule.waitForIdle()
+                assertTrue(PermissionFeatures.of(k)!!.isOn(store.data.value), k)
+            }
         }
         assertTrue(hay("asistente-final"))
+        store.data.value.let { d ->
+            assertTrue(d.realAlarmsOn && d.appleCalendarOn && d.motionTripsOn)
+            // Recordatorios se denegó y Fotos quedó limitado: no se ofrecen.
+            assertFalse(d.appleRemindersOn || d.shotsAutoCheck)
+        }
         assertEquals(CalAccess.GRANTED, AppleCalendar.access)
         assertEquals(CalAccess.DENIED, AppleReminders.access)
         assertEquals(PhotoAccess.LIMITED, PhotoLibrary.access)
@@ -104,6 +135,7 @@ class AsistentePermisosTest {
     }
 
     @Test fun ahoraNoNoPreguntaYNoVuelveASalir() {
+        Notifier.permissionState = null
         val store = Store()
         abrir(store)
         repeat(PermissionManager.order.size) { rule.onNodeWithTag("asistente-saltar").performClick(); rule.waitForIdle() }
@@ -119,5 +151,163 @@ class AsistentePermisosTest {
         val store = Store().apply { update { it.copy(permGuide = PermissionManager.GUIDE_VERSION) } }
         abrir(store)
         assertFalse(hay("asistente-lista"))
+    }
+
+    // ───────────── Permiso concedido y función apagada (16-dic) ─────────────
+
+    @Test fun alActualizarOfreceSoloLoApagadoConPermiso() {
+        val d = AppData(permGuide = 1)
+        val s = nada.copy(notify = PermState.GRANTED, calendar = PermState.GRANTED)
+        // Ya contestó a los demás en la versión anterior: no se le repiten.
+        // Los avisos se encienden solos con el permiso: no hay nada que ofrecer.
+        assertEquals(listOf("calendario"), PermissionManager.steps(d, s, direct, auto = true))
+        assertTrue(PermissionManager.shouldGuide(d, true, s, direct))
+        assertFalse(PermissionManager.shouldGuide(d, true, nada, direct))
+        // Lo que apagó o rechazó no se ofrece solo; si abre el asistente a propósito, sí.
+        val no = d.copy(featuresOff = listOf("avisos", "calendario"))
+        assertFalse(PermissionManager.shouldGuide(no, true, s, direct))
+        assertTrue("avisos" in PermissionManager.steps(no, s, direct, auto = false))
+    }
+
+    @Test fun lasFuncionesApagadasSeOfrecenYSeEncienden() {
+        val store = Store().apply { update { it.copy(permGuide = 1) } }
+        PermissionProbe.snapshot = PermSnapshot(notify = PermState.GRANTED, calendar = PermState.GRANTED)
+        AppleCalendar.access = CalAccess.GRANTED
+        abrir(store)
+        // Los avisos ya están encendidos sin tocar nada; el calendario se ofrece.
+        assertTrue(Store().data.value.remindersOn)
+        assertTrue(hay("asistente-calendario") && hay("asistente-apagada"))
+        rule.onNodeWithTag("asistente-activar").performClick(); rule.waitForIdle()
+        assertTrue(Store().data.value.appleCalendarOn)
+        assertTrue(hay("asistente-final"))
+        assertTrue("encendido" in texto("funcion-estado-avisos"))
+    }
+
+    @Test fun ahoraNoAUnaFuncionSeRespeta() {
+        val store = Store().apply { update { it.copy(permGuide = 1) } }
+        PermissionProbe.snapshot = PermSnapshot(notify = PermState.GRANTED, calendar = PermState.GRANTED)
+        AppleCalendar.access = CalAccess.GRANTED
+        abrir(store)
+        rule.onNodeWithTag("asistente-saltar").performClick(); rule.waitForIdle()
+        assertFalse(store.data.value.appleCalendarOn)
+        assertEquals(listOf("calendario"), Store().data.value.featuresOff)
+        // El resumen no lo esconde: dice que está apagado y deja cambiar de idea.
+        assertTrue("apagado" in texto("funcion-estado-calendario"))
+        rule.onNodeWithTag("asistente-lista").performScrollToNode(hasTestTag("funcion-activar-calendario"))
+        rule.onNodeWithTag("funcion-activar-calendario").performClick(); rule.waitForIdle()
+        assertTrue(store.data.value.appleCalendarOn)
+        assertTrue(store.data.value.featuresOff.isEmpty())
+    }
+
+    @Test fun apagarAPropositoSeRecuerda() {
+        val store = Store()
+        store.setReminders(true); store.setReminders(false)
+        store.setAppleCalendar(true); store.setAppleCalendar(false)
+        store.setMotionTrips(false); store.setRealAlarms(false); store.setShotsAuto(false); store.disableAppleReminders()
+        assertEquals(PermissionFeatures.all.map { it.key }.toSet(), Store().data.value.featuresOff.toSet())
+        assertTrue("featuresOff" in com.allthis.ios.data.BackupMerge.never)
+    }
+
+    // ───────────── La pregunta de iOS no llega a salir (16-dic) ─────────────
+
+    @Test fun diceLaCausaSegunLaInstalacion() {
+        val off = PermissionAsk.notAsked("avisos", lc, "iOS ha respondido con un error (UNErrorDomain 1).")
+        assertTrue("Corregir notificaciones locales" in off && "vuelve a abrirla" in off && "UNErrorDomain 1" in off)
+        assertTrue("está activado" in PermissionAsk.notAsked("avisos", lc.copy(notifyFix = true)))
+        assertTrue("Suele ser" in PermissionAsk.notAsked("avisos", lc.copy(notifyFix = null)))
+        // En los demás permisos, y fuera de LiveContainer, no se culpa a ese ajuste.
+        assertFalse("Corregir notificaciones" in PermissionAsk.notAsked("recordatorios", lc))
+        assertFalse("LiveContainer" in PermissionAsk.notAsked("avisos", direct))
+    }
+
+    @Test fun pedirAvisosSinPreguntaLoExplicaJuntoAlBoton() {
+        sinPregunta()
+        val store = Store()
+        rule.setContent { AllThisIosApp(store, Screen.Permissions) }; rule.waitForIdle()
+        rule.onNodeWithTag("permisos-lista").performScrollToNode(hasTestTag("permiso-pedir-avisos"))
+        rule.onNodeWithTag("permiso-pedir-avisos").performClick(); rule.waitForIdle()
+        assertEquals("Sin pedir", texto("permiso-estado-avisos"))
+        assertTrue("Corregir notificaciones locales" in texto("permiso-resultado-avisos"))
+        // Dentro de la tarjeta de Avisos, no al final de la lista.
+        rule.onNode(hasTestTag("permiso-resultado-avisos") and hasAnyAncestor(hasTestTag("permiso-avisos"))).assertExists()
+        assertFalse(store.data.value.remindersOn)
+        // Arreglado en LiveContainer, «Volver a intentarlo» funciona.
+        HostEnv.current = lc.copy(notifyFix = true); Notifier.permissionError = null; Notifier.permissionState = true
+        PermissionProbe.snapshot = PermissionProbe.snapshot.copy(notify = PermState.GRANTED)
+        rule.onNodeWithTag("permiso-pedir-avisos").performClick(); rule.waitForIdle()
+        assertEquals("Concedido", texto("permiso-estado-avisos"))
+    }
+
+    @Test fun asistenteNoPasaDeLargoSiNoSaleLaPregunta() {
+        sinPregunta()
+        val store = Store()
+        abrir(store)
+        rule.onNodeWithTag("asistente-continuar").performClick(); rule.waitForIdle()
+        assertTrue(hay("asistente-avisos"))
+        assertTrue("Corregir notificaciones locales" in texto("permiso-resultado-avisos"))
+        assertFalse(store.data.value.remindersOn)
+        // Se puede seguir; no cuenta como haber rechazado los avisos, y el resumen sigue diciendo el porqué.
+        while (!hay("asistente-final")) { rule.onNodeWithTag("asistente-saltar").performClick(); rule.waitForIdle() }
+        assertTrue(hay("permiso-resultado-avisos"))
+        assertFalse("avisos" in store.data.value.featuresOff)
+    }
+
+    @Test fun mientrasIosNoContestaSeVeYSePuedeRepetir() {
+        Notifier.silent = true; Notifier.permissionState = null
+        val store = Store()
+        abrir(store)
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("asistente-continuar").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        assertTrue(hay("permiso-esperando-avisos"))
+        assertFalse(hay("permiso-tarda-avisos"))
+        rule.mainClock.advanceTimeBy(PermissionAsk.SLOW_MS + 500)
+        assertTrue(hay("permiso-tarda-avisos"))
+        rule.onNodeWithTag("asistente-lista").performScrollToNode(hasTestTag("asistente-continuar"))
+        rule.onNodeWithTag("asistente-continuar").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(2, Notifier.asked)
+        // La respuesta, aunque llegue tarde, vale.
+        PermissionProbe.snapshot = PermissionProbe.snapshot.copy(notify = PermState.GRANTED)
+        Notifier.permissionState = true
+        rule.runOnUiThread { Notifier.reply() }
+        rule.mainClock.advanceTimeBy(500)
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertTrue(store.data.value.remindersOn)
+        assertFalse(hay("permiso-esperando-avisos"))
+    }
+
+    @Test fun todosLosPermisosExplicanSiNoSaleLaPregunta() {
+        HostEnv.current = direct
+        // iOS contesta, pero sigue sin decidir.
+        PermissionProbe.answer = PermState.NOT_ASKED
+        val got = mutableMapOf<String, String>()
+        for (k in listOf("ubicacion", "camara", "microfono", "voz")) PermissionAsk.ask(k, Store(), direct) { a, _ -> assertFalse(a.ok); got[k] = a.text }
+        assertEquals(4, got.size)
+        assertTrue(got.values.all { "sigue «Sin pedir»" in it })
+        for (k in PermissionManager.order) assertTrue("Sin pedir" in PermissionAsk.answer(k, PermState.NOT_ASKED, null, direct).text, k)
+    }
+
+    // ───────────── Arreglarlo desde el editor ─────────────
+
+    @Test fun elEditorActivaLosAvisosSinPerderLoEscrito() {
+        // Apagados a propósito: el editor lo dice y deja encenderlos.
+        val store = Store().apply { setReminders(false) }
+        rule.setContent { AllThisIosApp(store, Screen.CountdownEdit(null)) }; rule.waitForIdle()
+        rule.onNodeWithTag("evento-titulo").performTextInput("Viaje")
+        rule.onNodeWithTag("avisos-activar-aqui").performScrollTo().performClick(); rule.waitForIdle()
+        assertTrue(store.data.value.remindersOn)
+        assertFalse(hay("avisos-apagados"))
+        rule.onNodeWithText("Viaje").assertExists()
+    }
+
+    @Test fun elEditorMandaAAjustesSiIosLosDeniega() {
+        Notifier.granted = false; Notifier.permissionState = false
+        val store = Store().apply { setReminders(true) }
+        rule.setContent { AllThisIosApp(store, Screen.CountdownEdit(null)) }; rule.waitForIdle()
+        rule.onNodeWithTag("avisos-ajustes-aqui").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals("app-settings:", Links.opened)
+        assertFalse(hay("avisos-activar-aqui"))
     }
 }

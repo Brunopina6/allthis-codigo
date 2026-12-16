@@ -225,7 +225,7 @@ sealed interface Screen {
     /** Ajustes › Centro de permisos (10-dic, plan 3.6): estado real de cada permiso, sin volver a pedirlo. */
     data object Permissions : Screen
     /** Asistente de permisos: al empezar y desde «Permisos y diagnóstico». */
-    data object PermissionGuide : Screen
+    data class PermissionGuide(val auto: Boolean = false) : Screen
     data object AppUpdates : Screen
     data object Licenses : Screen
     /** Ajustes › Widget en la pantalla de inicio con Scriptable (10-dic, plan 3.6). */
@@ -457,7 +457,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         if (locked || !store.readable || store.data.value.permGuide >= com.allthis.ios.data.PermissionManager.GUIDE_VERSION || !Biometrics.inForeground()) return@LaunchedEffect
         com.allthis.ios.data.Permissions.snapshot { s ->
             val h = runCatching { com.allthis.ios.data.HostEnv.info() }.getOrNull() ?: return@snapshot
-            if (stack.size == 1 && stack.last() == Screen.Home && com.allthis.ios.data.PermissionManager.shouldGuide(store.data.value, store.readable, s, h)) stack.add(Screen.PermissionGuide)
+            if (stack.size == 1 && stack.last() == Screen.Home && com.allthis.ios.data.PermissionManager.shouldGuide(store.data.value, store.readable, s, h)) stack.add(Screen.PermissionGuide(auto = true))
         }
     }
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -646,6 +646,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         ) {
             if (locked) LockScreen(Biometrics.kind() ?: "el código", askKey = lockAsks, canAsk = { lockGate.inForeground },
                 onFail = { store.countFailedUnlock() }) { lockGate.authenticated() } else
+            com.allthis.ios.ui.KeepScroll(stack.mapIndexed { i, s -> com.allthis.ios.ui.screenKey(i + 1, s) }) { keep ->
             AnimatedContent(
                 targetState = stack.toList(),
                 transitionSpec = {
@@ -658,11 +659,12 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                     if (forward) (slideInHorizontally(spec) { it } + fadeIn(tween(200))) togetherWith (slideOutHorizontally(spec) { -it / 4 } + fadeOut(tween(200)))
                     else (slideInHorizontally(spec) { -it / 4 } + fadeIn(tween(200))) togetherWith (slideOutHorizontally(spec) { it } + fadeOut(tween(200)))
                 },
-                contentKey = { it.size.toString() + it.last().toString() },
+                contentKey = { com.allthis.ios.ui.screenKey(it.size, it.last()) },
                 label = "pantallas",
             ) { st ->
                 // El margen de la barra se calcula con la pantalla de esta pila ([st]), no con la de arriba: así no salta al animar.
                 val barHere = barOn(st.last())
+                keep(com.allthis.ios.ui.screenKey(st.size, st.last())) {
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                     .padding(bottom = if (barHere) com.allthis.ios.ui.tabBarHeight(layout) else 0.dp)) {
                     val top = st.last()
@@ -821,10 +823,10 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.Electricity -> com.allthis.ios.ui.ElectricityScreen(data, store, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)
                         Screen.Received -> com.allthis.ios.ui.ReceivedListScreen(data, store, go, back)
-                        Screen.Permissions -> com.allthis.ios.ui.PermissionsScreen(data, store, back) { go(Screen.PermissionGuide) }
+                        Screen.Permissions -> com.allthis.ios.ui.PermissionsScreen(data, store, back) { go(Screen.PermissionGuide()) }
                         Screen.Licenses -> com.allthis.ios.ui.LicensesScreen(back)
                         Screen.AppUpdates -> com.allthis.ios.ui.AppUpdatesScreen(data, store, back, go = { go(it) })
-                        Screen.PermissionGuide -> com.allthis.ios.ui.PermissionGuideScreen(store, back)
+                        is Screen.PermissionGuide -> com.allthis.ios.ui.PermissionGuideScreen(store, s.auto, back)
                         Screen.Widget -> com.allthis.ios.ui.WidgetScreen(data, store, back)
                         Screen.Automations -> com.allthis.ios.ui.AutomationsScreen(data, store, back, go)
                         Screen.Cycle -> com.allthis.ios.ui.CycleScreen(data, store, go, back)
@@ -833,6 +835,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.CycleExport -> com.allthis.ios.ui.CycleExportScreen(data, back)
                     }
                 }
+                }
+            }
             }
             // Barra de pestañas del tema (plan 3.6). «Inicio» vacía la pila; las demás dejan el Inicio debajo (como Android).
             if (!locked) {

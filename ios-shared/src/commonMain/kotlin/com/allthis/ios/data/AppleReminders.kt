@@ -124,14 +124,14 @@ internal object AppleRemindersFeed {
 internal fun Store.enableAppleReminders(onResult: (String?) -> Unit) {
     AppleReminders.blocked()?.let { return onResult(it) }
     val st = AppleReminders.status()
-    if (st == CalAccess.GRANTED) { update { it.copy(appleRemindersOn = true) }; AppleRemindersFeed.refresh(data.value); return onResult(null) }
+    if (st == CalAccess.GRANTED) { update { it.copy(appleRemindersOn = true).chose("recordatorios", true) }; AppleRemindersFeed.refresh(data.value); return onResult(null) }
     if (st != CalAccess.UNKNOWN) return onResult(RemindersText.explain(st))
     AppleReminders.requestAccess { ok, why ->
-        if (ok) { update { it.copy(appleRemindersOn = true) }; AppleRemindersFeed.refresh(data.value); onResult(null) } else onResult(why ?: RemindersText.explain(AppleReminders.status()))
+        if (ok) { update { it.copy(appleRemindersOn = true).chose("recordatorios", true) }; AppleRemindersFeed.refresh(data.value); onResult(null) } else onResult(why ?: RemindersText.explain(AppleReminders.status()))
     }
 }
 
-fun Store.disableAppleReminders() { update { it.copy(appleRemindersOn = false) }; AppleRemindersFeed.clear() }
+fun Store.disableAppleReminders() { update { it.copy(appleRemindersOn = false).chose("recordatorios", false) }; AppleRemindersFeed.clear() }
 
 /**
  * Enciende o apaga una lista. Vacía = todas; al quitar una con «todas» activas, se guardan las demás. La última no se puede quitar

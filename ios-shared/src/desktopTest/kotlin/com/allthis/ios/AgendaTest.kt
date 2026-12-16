@@ -175,9 +175,9 @@ class AgendaTest {
     // ---------- Cuentas atrás ----------
 
     @Test fun progresoDesdeElInicioDelCiclo() {
-        // Una sola vez: desde el día en que se creó.
+        // Una sola vez: lo que falta sobre 365 días, sin depender de cuándo se creó.
         val e = CountdownEvent("v", "Viaje", "2026-12-01", "2026-12-11")
-        assertEquals(0.7f, eventProgress(e, d("2026-12-08")), 0.0001f)
+        assertEquals(1f - 3f / 365, eventProgress(e, d("2026-12-08")), 0.0001f)
         // Anual: el ciclo empieza en la ocurrencia anterior (no en la creación), así un cumpleaños cercano se ve casi lleno.
         val cumple = CountdownEvent("c", "Cumple", "2026-12-01", "1990-12-18", repeat = Repeat.YEARLY)
         val now = dt("2026-12-08T10:00")

@@ -62,9 +62,9 @@ import com.allthis.ios.data.Device
 import com.allthis.ios.data.FileIo
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.Links
-import com.allthis.ios.data.Notifier
 import com.allthis.ios.data.Prefs
 import com.allthis.ios.data.Store
+import com.allthis.ios.data.enableReminders
 import com.allthis.ios.data.addDemo
 import com.allthis.ios.data.removeDemo
 import com.allthis.ios.data.setAnimations
@@ -126,24 +126,19 @@ fun SettingsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen)
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Avisar de tareas y cuentas atrás", style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
-                            Text("Tareas: a su hora o a la hora general. Cuentas atrás y citas: los avisos que elijas en cada una.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                            Text("Avisos de AllThis", style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
+                            Text("El interruptor general: tareas, cuentas atrás, citas, medicación, ciclo, garaje y copias. Se enciende solo al dar el permiso. Cada cosa conserva sus avisos; los temporizadores y lo que tiene su propio interruptor (resumen diario, repaso, luz) van aparte.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                         }
                         Switch(
                             checked = data.remindersOn,
                             onCheckedChange = { on ->
                                 if (!on) { store.setReminders(false); message = null }
                                 // 10-dic: con el error de iOS, si lo hay (dentro de LiveContainer, sin «Fix Local Notification»).
-                                else Notifier.requestPermissionDetailed { ok, error ->
-                                    store.checkNotifyPermission()
-                                    if (ok) { store.setReminders(true); message = null }
-                                    else message = error?.let { com.allthis.ios.data.NotifyCheck.permissionError(it, runCatching { com.allthis.ios.data.HostEnv.info() }.getOrElse { com.allthis.ios.data.HostInfo(com.allthis.ios.data.InstallMode.UNKNOWN) }) }
-                                        ?: "El iPhone no deja avisar. Actívalo en Ajustes del iPhone › Notificaciones (si usas LiveContainer, en LiveContainer)."
-                                }
+                                else store.enableReminders(runCatching { com.allthis.ios.data.HostEnv.info() }.getOrElse { com.allthis.ios.data.HostInfo(com.allthis.ios.data.InstallMode.UNKNOWN) }) { message = it }
                             },
                             colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent),
                             // El texto va en otra columna: sin esto VoiceOver solo decía «interruptor, activado», sin saber de qué.
-                            modifier = Modifier.testTag("avisos").semantics { contentDescription = "Avisar de tareas y cuentas atrás" },
+                            modifier = Modifier.testTag("avisos").semantics { contentDescription = "Avisos de AllThis" },
                         )
                     }
                     // El interruptor puede estar encendido y iOS no dejar avisar (se quitó el permiso en Ajustes del iPhone después):
@@ -322,7 +317,7 @@ fun SettingsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen)
                     )
                 }
             }
-            item { Text("AllThis para iPhone · versión de prueba 0.14", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted) }
+            item { Text(remember { com.allthis.ios.data.AppUpdates.footer() }, modifier = Modifier.testTag("ajustes-version"), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted) }
         }
     }
 }

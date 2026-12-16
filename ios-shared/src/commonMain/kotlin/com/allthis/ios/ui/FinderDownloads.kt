@@ -30,7 +30,7 @@ import com.allthis.ios.data.DownloadJob
 import com.allthis.ios.data.DownloadQueue
 import com.allthis.ios.data.FinderDownload
 import com.allthis.ios.data.GitHub
-import com.allthis.ios.data.Notifier
+import com.allthis.ios.data.askNotify
 import com.allthis.ios.data.SafeName
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.Sums
@@ -47,7 +47,7 @@ private fun mb(n: Int) = if (n >= 1024) "${n / 1024} GB" else "$n MB"
 internal fun FinderSettings(data: AppData, store: Store) {
     AllThisCard(Modifier.fillMaxWidth().testTag("ajustes-finder")) {
         SwitchRow("Avisarme de versiones nuevas", data.finderNotify, { on ->
-            if (on) Notifier.requestPermission { } // el aviso necesita permiso; si no lo hay, la novedad se ve aquí igualmente
+            if (on) store.askNotify() // el aviso necesita permiso; si no lo hay, la novedad se ve aquí igualmente
             store.update { it.copy(finderNotify = on) }
         }, Modifier.testTag("avisos-version"), subtitle = "De tus favoritos. Al abrir AllThis (como mucho cada 6 h) consulta GitHub y avisa; también sale en el resumen diario.")
         Text("Límite por descarga", style = MaterialTheme.typography.labelMedium, color = AllThisColors.InkSoft)

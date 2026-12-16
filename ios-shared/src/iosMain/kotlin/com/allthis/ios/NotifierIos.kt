@@ -50,6 +50,13 @@ actual object Notifier {
         }
     }
 
+    actual fun pendingIds(onResult: (Set<String>?) -> Unit) {
+        center.getPendingNotificationRequestsWithCompletionHandler { p ->
+            val ids = p?.mapNotNull { (it as? UNNotificationRequest)?.identifier }?.filter(NotifyCheck::managed)?.toSet()
+            dispatch_async(dispatch_get_main_queue()) { onResult(ids) }
+        }
+    }
+
     actual fun otherPending(onResult: (Int?) -> Unit) {
         center.getPendingNotificationRequestsWithCompletionHandler { p ->
             val n = p?.count { (it as? UNNotificationRequest)?.identifier?.startsWith(ReminderPlan.PREFIX) == false }
@@ -74,7 +81,14 @@ actual object Notifier {
                 setBody("Si ves esto, los avisos de AllThis llegan.")
                 setSound(UNNotificationSound.defaultSound())
             }
-            val trigger = platform.UserNotifications.UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(seconds.coerceAtLeast(1).toDouble(), false)
+            // La de un minuto va por hora de calendario, como las cuentas atrás y las tareas ([scheduleAll]).
+            val trigger = if (seconds >= NotifyCheck.MINUTE) {
+                val at = Time.local(Store.now() + seconds * 1000L)
+                UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(NSDateComponents().apply {
+                    year = at.year.toLong(); month = at.month.ordinal.toLong() + 1; day = at.day.toLong()
+                    hour = at.hour.toLong(); minute = at.minute.toLong(); second = at.second.toLong()
+                }, repeats = false)
+            } else platform.UserNotifications.UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(seconds.coerceAtLeast(1).toDouble(), false)
             val request = UNNotificationRequest.requestWithIdentifier(NotifyCheck.TEST_ID, content, trigger)
             center.addNotificationRequest(request, withCompletionHandler = { err: platform.Foundation.NSError? ->
                 val e = err?.let { "${it.domain} ${it.code}" }
@@ -351,7 +365,8 @@ private var actionsMinutes: Int? = null
 @Suppress("unused")
 fun installNotificationActions() {
     val center = UNUserNotificationCenter.currentNotificationCenter()
-    if (center.delegate == null) center.delegate = foreground
+    // Siempre el nuestro: sin él, iOS no enseña ni hace sonar los avisos con la app abierta. Nadie más lo pone en este proceso.
+    if (center.delegate !== foreground) center.delegate = foreground
     // 10-dic: se llama en AllThisApp.init, también cuando iOS arranca la app en segundo plano con el iPhone bloqueado. No se crea
     // el almacén aquí (quedaría vacío): si aún no existe, se usan 10 min y se vuelve a registrar al programar avisos desde la app.
     val store = AppStore.peek()

@@ -11,7 +11,7 @@ import AllThisShared
 // «Application Support/BuzonGastos», con el mismo formato que el buzón de Recordatorios ({"v":1,"tipo":"gasto","fuente":…}).
 // AllThis lo lee al abrirse o al volver a ella (ExpenseCapture.syncDrop), lo vacía y lo marca como tratado.
 // Revisión del 10-dic: antes de escribir, pregunta al lector de AllThis (Kotlin, funciones puras que no leen datos) si es un pago:
-//   - si no lo es (un código, OTP, saldo, promoción, ingreso o sin importe), el archivo lleva solo ese código, nunca el texto;
+//   - si no lo es (un código, OTP, saldo, promoción o ingreso), el archivo lleva solo ese código, nunca el texto;
 //   - el aviso «Gasto recibido» sale solo si es un pago que se va a guardar (no en pausa, ni con la fuente apagada, ni rechazado)
 //     y, con Finanzas protegida, sin importe ni comercio.
 // No se compila en Windows: se comprueba en la CI (macos-26, Xcode 26).
@@ -110,6 +110,10 @@ struct RegistrarGastoIntent: AppIntent {
             return .result(value: "No parece un pago: AllThis no guarda el texto del aviso.")
         }
         try BuzonGastos.guardar(campos)
+        // Sin importe no se pierde ni se cuenta: espera en AllThis a que la persona lo escriba (16-dic).
+        if ExpenseCapture.shared.actionNeedsAmount(fields: campos) {
+            return .result(value: "Ha llegado sin importe: AllThis lo guarda aparte, en Captura automática de gastos, para que lo completes.")
+        }
         await BuzonGastos.avisarSiToca(campos)
         return .result(value: "Gasto enviado a AllThis. Entrará en Finanzas al abrir la app.")
     }

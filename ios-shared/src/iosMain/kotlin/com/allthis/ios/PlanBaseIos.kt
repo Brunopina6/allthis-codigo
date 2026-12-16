@@ -98,6 +98,9 @@ actual object HostEnv {
             iosVersion = UIDevice.currentDevice.systemVersion,
             declared = declared,
             appVersion = (NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String).orEmpty(),
+            // LiveContainer guarda los ajustes de cada app junto a ella; si la clave no está, es que no se ha tocado: apagado. Solo se lee.
+            notifyFix = if (mode != InstallMode.LIVECONTAINER) null
+                else NSDictionary.dictionaryWithContentsOfFile("${own.trimEnd('/')}/LCAppInfo.plist")?.let { (it["fixLocalNotification"] as? Boolean) ?: false },
         )
     }
 }

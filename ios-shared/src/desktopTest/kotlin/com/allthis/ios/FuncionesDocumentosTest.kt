@@ -243,12 +243,14 @@ class FuncionesDocumentosTest {
         scrollTo("boveda-copia-estado"); rule.onNodeWithTag("boveda-copia-estado").assertTextContains("Aún no has comprobado", substring = true)
         // Sin contraseña no se elige archivo.
         scrollTo("comprobar-boveda"); rule.onNodeWithTag("comprobar-boveda").performClick()
-        scrollTo("mensaje-boveda"); rule.onNodeWithText("Escribe primero la contraseña", substring = true).assertExists()
+        // Se ve junto al botón, sin tener que subir (16-dic).
+        rule.onNodeWithTag("boveda-copia-resultado").assertTextContains("Escribe primero la contraseña", substring = true)
+        scrollTo("mensaje-boveda")
         scrollTo("clave-copia-boveda"); rule.onNodeWithTag("clave-copia-boveda").performTextInput(pw)
         scrollTo("comprobar-boveda"); rule.onNodeWithTag("comprobar-boveda").performClick()
         rule.waitUntil(30_000) { store.data.value.vaultVerifiedAt > 0 }
         rule.waitForIdle()
-        scrollTo("mensaje-boveda"); rule.onNodeWithText("Copia comprobada: 1 elemento", substring = true).assertExists()
+        scrollTo("boveda-copia-resultado"); rule.onNodeWithTag("boveda-copia-resultado").assertTextContains("Copia comprobada: 1 elemento", substring = true)
         scrollTo("boveda-copia-estado"); rule.onNodeWithTag("boveda-copia-estado").assertTextContains("Comprobada el", substring = true)
         assertEquals(1, store.data.value.vault.size)
     }

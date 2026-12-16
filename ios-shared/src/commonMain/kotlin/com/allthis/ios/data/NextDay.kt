@@ -70,7 +70,13 @@ internal object NextDay {
     }
 
     /** Vacía a un año o más y llena al llegar. */
-    fun progress(e: NextEvent, now: Long): Double = (1.0 - (e.at - now).toDouble() / YEAR).coerceIn(0.0, 1.0)
+    fun progress(e: NextEvent, now: Long): Double = progress(e.at, now)
+
+    /** La única regla del progreso temporal, para el Inicio, las cuentas atrás y las tareas: lo que falta hasta [at] sobre 365 días. */
+    fun progress(at: Long, now: Long): Double = (1.0 - (at - now).toDouble() / YEAR).coerceIn(0.0, 1.0)
+
+    /** Como [progress], para dibujar: nunca llena antes de llegar. */
+    fun fill(at: Long, now: Long): Float = if (at <= now) 1f else progress(at, now).toFloat().coerceAtMost(0.999f)
 
     /** «98,1 %». Sin llegar a 100 antes de tiempo. */
     fun percent(progress: Double): String {

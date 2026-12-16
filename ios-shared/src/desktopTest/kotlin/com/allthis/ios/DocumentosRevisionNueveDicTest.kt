@@ -140,7 +140,13 @@ class DocumentosRevisionNueveDicTest {
         assertEquals(0L, store.data.value.vaultBackupAt); assertEquals(2, store.data.value.vaultChangesSinceBackup)
         assertTrue(VaultBackup.due(store.data.value, Store.now()))
         // El aviso se escribe después de cerrar la hoja: se espera a que salga.
-        scrollTo("mensaje-boveda"); rule.waitUntil(15_000) { rule.onAllNodesWithText("No se ha guardado la copia", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        scrollTo("mensaje-boveda")
+        // Ha fallado alguna vez dentro de la batería larga, sin causa demostrada: si vuelve a pasar, que diga qué se veía.
+        try { rule.waitUntil(15_000) { rule.onAllNodesWithText("No se ha guardado la copia", substring = true).fetchSemanticsNodes().isNotEmpty() } }
+        catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            val visto = rule.onAllNodesWithTag("mensaje-boveda").fetchSemanticsNodes().map { n -> n.config.toString() + n.children.map { it.config.toString() } }
+            throw AssertionError("No sale el aviso de copia sin guardar. Abierta: ${Vault.unlocked.value}; termina: ${FileIo.shareCompletes}; se ve: $visto", e)
+        }
         // Ahora sí se guarda.
         FileIo.shareCompletes = true; FileIo.sharedBytes = null
         scrollTo("clave-copia-boveda"); rule.onNodeWithTag("clave-copia-boveda").performTextInput(pw)

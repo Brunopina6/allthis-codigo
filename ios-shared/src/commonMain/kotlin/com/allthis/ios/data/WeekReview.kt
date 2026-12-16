@@ -150,7 +150,7 @@ fun Store.setWeekReview(on: Boolean) = update { it.copy(weekReviewOn = on) }
  * Enciende el repaso pidiendo antes el permiso de avisos (como el resumen diario): sin él, iOS rechazaría el aviso del domingo sin
  * decir nada. Si no lo da, se queda apagado y [onResult] recibe por qué; null si se ha encendido.
  */
-internal fun Store.enableWeekReview(onResult: (String?) -> Unit) = Notifier.requestPermission { ok ->
+internal fun Store.enableWeekReview(onResult: (String?) -> Unit) = askNotify { ok ->
     if (ok) { setWeekReview(true); onResult(null) }
     else onResult("El iPhone no deja avisar a AllThis, así que el repaso del domingo no se enciende. Actívalo en Ajustes del iPhone › Notificaciones › AllThis. Puedes abrir el repaso aquí cuando quieras.")
 }

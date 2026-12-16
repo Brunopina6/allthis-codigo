@@ -78,26 +78,37 @@ fun AvisosFiablesCard(data: AppData, store: Store) {
     val info = remember { host() }
     val lc = info.mode == InstallMode.LIVECONTAINER
     val tick by ReminderTick.status.collectAsState()
+    // El número de programados baja solo al llegar la hora de cada aviso.
+    var now by remember(tick) { mutableStateOf(Store.now()) }
+    androidx.compose.runtime.LaunchedEffect(tick, now) {
+        val next = tick.nextChange(now) ?: return@LaunchedEffect
+        kotlinx.coroutines.delay((next - Store.now()).coerceAtLeast(0) + 500); now = Store.now()
+    }
     var result by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var copied by remember { mutableStateOf(false) }
     AllThisCard(Modifier.fillMaxWidth().testTag("avisos-fiables")) {
         CardTitle("Que los avisos lleguen")
         Note(if (lc)
-            "Dentro de LiveContainer los avisos llegan a nombre de LiveContainer y solo si AllThis tiene activado «Fix Local Notification» en sus ajustes de LiveContainer (no viene activado). Tocar un aviso abre LiveContainer."
+            "Dentro de LiveContainer los avisos llegan a nombre de LiveContainer y solo si AllThis tiene activado «Corregir notificaciones locales» («Fix Local Notifications») en sus ajustes de LiveContainer (no viene activado). Tocar un aviso abre LiveContainer."
             else "Los avisos llegan a nombre de AllThis. Pruébalo una vez para estar seguro.",
             Modifier.testTag("avisos-modo"))
         SubtleButton("Enviar un aviso de prueba", {
             result = null
             Notifier.sendTest(NotifyCheck.SECONDS) { p -> result = NotifyCheck.message(p, info); if (result?.first == true) DeliveryLog.onTest(NotifyCheck.SECONDS) }
         }, Modifier.testTag("avisos-probar"), icon = AllThisIcons.Bell)
+        // Por el mismo camino que una cuenta atrás (hora de calendario): la de 10 s usa otro disparador y podía llegar una y la otra no.
+        SubtleButton("Probar como una cuenta atrás de 1 minuto", {
+            result = null
+            Notifier.sendTest(NotifyCheck.MINUTE) { p -> result = NotifyCheck.message(p, info, NotifyCheck.MINUTE); if (result?.first == true) DeliveryLog.onTest(NotifyCheck.MINUTE) }
+        }, Modifier.testTag("avisos-probar-minuto"), icon = AllThisIcons.Bell)
         result?.let { (ok, text) ->
             Note(text, Modifier.padding(top = 4.dp).testTag("avisos-prueba-resultado"), if (ok) AllThisColors.Ink else AllThisColors.Danger)
         }
-        DeliveryNote()
+        DeliveryNote(if (tick.done) tick.pending(now) else null)
         Spacer(Modifier.height(8.dp))
         // Cupo: lo que de verdad se programó en la última vuelta (cifras, nada del contenido).
         if (tick.done) {
-            Note(ReminderTick.quotaText(tick), Modifier.testTag("avisos-cupo"), AllThisColors.Ink)
+            Note(ReminderTick.quotaText(tick, now), Modifier.testTag("avisos-cupo"), AllThisColors.Ink)
             // Lo que no cabe aunque se abra AllThis (lugares o repetitivos): se dice aparte, en rojo, con qué hacer (revisión del 10-dic).
             ReminderTick.fixedCutText(tick, lc)?.let { Note(it, Modifier.padding(top = 4.dp).testTag("avisos-no-caben"), AllThisColors.Danger) }
         }
@@ -118,17 +129,17 @@ fun AvisosFiablesCard(data: AppData, store: Store) {
 
 /** Programado, entregado y sin comprobar ([DeliveryLog]), y lo que en iOS silencia o retrasa los avisos. Se mira al entrar y al volver. */
 @Composable
-private fun DeliveryNote() {
+private fun DeliveryNote(scheduled: Int?) {
     val flow = remember { DeliveryLog.log }
     val log by flow.collectAsState()
     var env by remember { mutableStateOf<com.allthis.ios.data.NotifyEnvironment?>(null) }
     var round by remember { mutableStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(round) { DeliveryLog.check { env = it } }
     androidx.compose.runtime.DisposableEffect(Unit) { val stop = com.allthis.ios.data.Biometrics.onForeground { round++ }; onDispose { stop() } }
-    val now = remember(log, round) { Store.now() }
+    val now = remember(log, round, scheduled) { Store.now() }
     Spacer(Modifier.height(6.dp))
     DeliveryLog.testText(log, now)?.let { (ok, text) -> Note(text, Modifier.testTag("avisos-prueba-entrega"), if (ok) AllThisColors.Ink else AllThisColors.Danger) }
-    Note(DeliveryLog.summary(log, now), Modifier.padding(top = 2.dp).testTag("avisos-entrega"), AllThisColors.Ink)
+    Note(DeliveryLog.summary(log, now, scheduled), Modifier.padding(top = 2.dp).testTag("avisos-entrega"), AllThisColors.Ink)
     env?.let { e -> DeliveryLog.warnings(e).forEachIndexed { i, w -> Note(w, Modifier.padding(top = 2.dp).testTag("avisos-ajuste-$i"), AllThisColors.Danger) } }
     Note(DeliveryLog.FOCUS, Modifier.padding(top = 2.dp).testTag("avisos-concentracion"))
     SubtleButton("Comprobar la entrega", { round++ }, Modifier.testTag("avisos-comprobar"), icon = AllThisIcons.Refresh)

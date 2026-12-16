@@ -307,7 +307,7 @@ class MejorasInicioTest {
         val store = Store()
         rule.setContent { AllThisIosApp(store, Screen.Settings) }
         scrollTo("avisos")
-        rule.onNodeWithTag("avisos").assert(hasContentDescription("Avisar de tareas y cuentas atrás"))
+        rule.onNodeWithTag("avisos").assert(hasContentDescription("Avisos de AllThis"))
         scrollTo("bloquear")
         rule.onNodeWithTag("bloquear").assert(hasContentDescription("Bloquear AllThis"))
         scrollTo("tema-amethyst")

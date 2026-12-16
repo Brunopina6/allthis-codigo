@@ -58,6 +58,9 @@ object AppUpdates {
 
     fun current(): String = runCatching { HostEnv.info().appVersion }.getOrDefault("")
 
+    /** Pie de Ajustes: la versión instalada de verdad (antes era un texto fijo que se quedó en 0.14). */
+    fun footer(version: String = current()): String = "AllThis para iPhone" + if (version.isBlank()) "" else " · versión $version"
+
     /** Por números: 0.14.0 es posterior a 0.9.22; «1.0» y «1.0.0» son iguales. */
     fun compare(a: String, b: String): Int {
         val x = a.split('.').map { it.toIntOrNull() ?: 0 }; val y = b.split('.').map { it.toIntOrNull() ?: 0 }

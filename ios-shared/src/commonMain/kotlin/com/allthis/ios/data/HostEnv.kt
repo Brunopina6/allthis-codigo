@@ -26,6 +26,11 @@ data class HostInfo(
     val declared: Set<String> = emptySet(),
     /** Versión de AllThis instalada («0.14.0»); vacía si no se sabe. */
     val appVersion: String = "",
+    /**
+     * Dentro de LiveContainer, si AllThis tiene activado «Corregir notificaciones locales» (`fixLocalNotification`). Apagado, los avisos
+     * se piden a nombre de una app que iOS no tiene instalada: ni sale la pregunta ni llega ninguno. Null si no se sabe o no hace falta.
+     */
+    val notifyFix: Boolean? = null,
 )
 
 /** Detección del modo de instalación (iOS: `LC_HOME_PATH` y la ruta de la app; escritorio: fijada en las pruebas). */
@@ -89,7 +94,7 @@ object InstallModes {
         else InstallFeature("recordatorios", "Buzón de Recordatorios (Atajos → AllThis)", FeatureState.NO,
             "Esta versión de LiveContainer no declara el permiso de Recordatorios: pedirlo cerraría la app. Actualiza LiveContainer.")
         out += if (lc) InstallFeature("avisos", "Avisos", FeatureState.PARTIAL,
-            "Llegan a nombre de LiveContainer y solo con «Fix Local Notification» activado en los ajustes de AllThis en LiveContainer. Tocar un aviso abre LiveContainer, no AllThis.")
+            "Llegan a nombre de LiveContainer y solo con «Corregir notificaciones locales» («Fix Local Notifications») activado en los ajustes de AllThis en LiveContainer. Tocar un aviso abre LiveContainer, no AllThis.")
         else InstallFeature("avisos", "Avisos", FeatureState.YES, "Llegan a nombre de AllThis y tocarlos abre AllThis en su pantalla.")
         out += if (lc) InstallFeature("enlaces", "Enlaces allthis:// desde Atajos", FeatureState.PARTIAL,
             "iOS no conoce allthis:// mientras AllThis vive en LiveContainer. Usa el enlace de lanzamiento de LiveContainer (abajo): abre AllThis aunque esté cerrada.")

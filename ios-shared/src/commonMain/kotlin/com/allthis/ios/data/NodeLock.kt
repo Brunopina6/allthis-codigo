@@ -56,6 +56,7 @@ object NodeLock {
             splitGroups = if (has("finance.main")) emptyList() else d.splitGroups,
             prices = if (has("finance.main")) emptyList() else d.prices,
             heldMovements = if (has("finance.main")) emptyList() else d.heldMovements,
+            pendingExpenses = if (has("finance.main")) emptyList() else d.pendingExpenses,
             clock = if (has("work.clock")) emptyList() else d.clock,
             jobs = if (has("work.main")) emptyList() else d.jobs,
             workShifts = if (has("work.main")) emptyList() else d.workShifts,

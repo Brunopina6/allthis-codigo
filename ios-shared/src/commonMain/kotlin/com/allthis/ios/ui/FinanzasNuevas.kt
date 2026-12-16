@@ -73,6 +73,7 @@ import com.allthis.ios.data.dismissSpendFlag
 import com.allthis.ios.data.saveMonthReportPdf
 import com.allthis.ios.data.setExpectedMuted
 import com.allthis.ios.data.setForecastBalance
+import com.allthis.ios.data.askNotify
 import com.allthis.ios.data.setMonthReportNotice
 import com.allthis.ios.data.undoClockLink
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -345,8 +346,9 @@ fun FinanceReportScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 Soft("Sin salud, sin la bóveda, sin las secciones protegidas con Face ID y sin datos de ejemplo.", Modifier.padding(top = 6.dp))
             }
             AllThisCard(Modifier.fillMaxWidth()) {
-                SwitchRow("Avisarme el día 1 para ver el informe", data.monthReportNotice, { store.setMonthReportNotice(it) }, Modifier.testTag("informe-aviso"),
-                    subtitle = "«Tu noviembre en AllThis». Necesita los avisos activados en Ajustes.")
+                SwitchRow("Avisarme el día 1 para ver el informe", data.monthReportNotice, { store.setMonthReportNotice(it); if (it) store.askNotify() }, Modifier.testTag("informe-aviso"),
+                    subtitle = "«Tu noviembre en AllThis».")
+                if (data.monthReportNotice) RemindersOffNote(data, store)
             }
             msg?.let { Text(it, color = AllThisColors.SageDeep, modifier = Modifier.testTag("informe-mensaje")) }
         }

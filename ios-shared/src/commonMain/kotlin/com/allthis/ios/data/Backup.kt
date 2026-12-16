@@ -216,7 +216,7 @@ internal object BackupMerge {
         // Inicio y ajustes (10-dic, plan 3.6): el widget (marcador de una carpeta de este iPhone) y el estado del segundo plano.
         "widget", "bgRefresh",
         // Asistente de permisos (15-dic): cada iPhone tiene los suyos; con la copia de otro, el asistente sale igualmente.
-        "permGuide",
+        "permGuide", "featuresOff",
         // Versiones de AllThis (15-dic): describen la instalación de este iPhone.
         "updateCheckedAt", "updateFound", "updateSkipped",
         // Herramientas (revisión 10-dic): el modelo de IA elegido depende de la memoria de ESTE iPhone (el selector avisa si no cabe) y
@@ -228,6 +228,10 @@ internal object BackupMerge {
      * los buzones ([Inboxes.MAX_SEEN]). Lo que falta de la copia va delante y lo de aquí, detrás.
      */
     private val localLast = setOf("inboxSeen", "shotsSeen")
+
+    /** Interruptores ligados a un permiso: los que se apagaron a propósito en este iPhone ([AppData.featuresOff]) no los enciende una copia. */
+    private val switches = mapOf("remindersOn" to "avisos", "realAlarmsOn" to "alarmas", "appleCalendarOn" to "calendario",
+        "appleRemindersOn" to "recordatorios", "shotsAutoCheck" to "fotos", "motionTripsOn" to "movimiento")
 
     /** Listas que se juntan pero no cuentan como «elementos nuevos» (no salen en ninguna lista de la app): lo último abierto. */
     private val quiet = setOf("recent", "captureLog", "carLog")
@@ -247,7 +251,7 @@ internal object BackupMerge {
         fun added(name: String, n: Int) { when (name) { TRASH -> trashed += n; in quiet -> Unit; else -> items += n } }
         for (i in 0 until desc.elementsCount) {
             val name = desc.getElementName(i)
-            if (name in typed || name in never) continue
+            if (name in typed || name in never || switches[name] in local.featuresOff) continue
             val b = theirs[name] ?: continue
             val m = mine[name]
             if (b == def[name] || b == m) continue

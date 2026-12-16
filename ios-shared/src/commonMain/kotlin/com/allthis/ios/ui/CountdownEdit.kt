@@ -91,6 +91,19 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
         onDispose { picked.filter { it != kept && it != event?.photo }.forEach { p -> runCatching { Device.delete(p) } } }
     }
     val now = Format.nowLocal()
+    /** Lo que se guardaría ahora mismo; null sin fecha. */
+    fun draft(): CountdownEvent? {
+        val d = date ?: return null
+        val codes = alerts.sortedBy(Alerts::order).map { c -> Alerts.withTime(c, HourMin.parse(fixed[c])) }
+        return (event ?: CountdownEvent("", "", "", d)).copy(
+            title = title, date = d, time = time, icon = icon, color = color, pinned = pinned, repeat = repeat, every = every, note = note,
+            alerts = codes, category = category.trim(), photo = photo, alertsOn = alertsOn,
+            alarmAlerts = urgent.filter { it in alerts }.sortedBy(Alerts::order),
+            start = start?.takeIf { s -> s < d || Repeat.isOn(repeat) } ?: event?.start.orEmpty(),
+        )
+    }
+    // Se avisó de que su hora ya ha pasado: si se pulsa otra vez, se guarda igual.
+    var late by remember(date, time) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (event == null) "Nueva cuenta atrás" else "Editar cuenta atrás", onBack) {
             // 9-dic: se borra al momento (con «Deshacer»); la foto se conserva hasta borrarla definitivamente.
@@ -98,7 +111,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // «Desactivar repetición» cambia también lo que hay en el editor: antes, al pulsar luego «Guardar», volvía la repetición.
-            if (event != null) CountdownDetail(event, now) { e ->
+            if (event != null) CountdownDetail(event, now, data, store) { e ->
                 val k = Countdowns.keepOnlyCurrent(e, now)
                 store.saveCountdown(k)
                 date = k.date; repeat = k.repeat; every = k.every; start = k.start
@@ -114,7 +127,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                 Hint(if (time == null) "Sin hora cuenta por días; los avisos llegan a las ${data.reminderHour}:00." else "Hora local del iPhone; si cambia la hora (verano/invierno) se mantiene a las $time.")
                 Spacer(Modifier.height(8.dp))
                 DateField("Inicio de la cuenta atrás", start, { start = it }, allowClear = true)
-                Hint("La cápsula se llena desde este día hasta el acontecimiento. Vacío: desde hoy.")
+                Hint("El día desde el que cuentas; sale en su ficha. Vacío: desde hoy. La cápsula mide siempre un año: vacía a 365 días o más y llena al llegar.")
                 Spacer(Modifier.height(8.dp))
                 Text("Repetir", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                 Spacer(Modifier.height(6.dp))
@@ -183,7 +196,11 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                     SwitchRow("Urgente", c in urgent, { on -> urgent = if (on) urgent + c else urgent - c }, Modifier.testTag("urgente-$c"),
                         subtitle = "Suena como una alarma, hasta donde iOS deja: ver abajo")
                 }
-                if (!data.remindersOn) Text("Los avisos están apagados: actívalos en Ajustes › Avisos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger)
+                RemindersOffNote(data, store)
+                draft()?.let { d ->
+                    val (ok, text) = com.allthis.ios.data.CountdownNotice.preview(data, d, Format.nowLocal())
+                    Text(text, style = MaterialTheme.typography.bodySmall, color = if (ok) AllThisColors.SageDeep else AllThisColors.Danger, modifier = Modifier.padding(top = 4.dp).testTag("evento-proximo-aviso"))
+                }
                 Hint(iosNotice)
                 Hint("«Urgente» usa los avisos urgentes de iOS: no esperan al resumen programado y pasan las concentraciones que los permitan. Suenan una vez. " +
                     if (data.realAlarmsOn) "Con «Alarmas de verdad» activado en Ajustes, además suena como el despertador (también en silencio y a pantalla completa, con «Parar»), si iOS lo deja en este iPhone."
@@ -194,18 +211,17 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                     subtitle = "Sale primero en «Próximos eventos». La cápsula principal enseña sola lo del día más próximo de tu Agenda.")
                 AllThisTextField(note, { note = it }, "Descripción (opcional)", Modifier.fillMaxWidth(), singleLine = false, minLines = 2)
             }
+            if (late) Text("Esa hora ya ha pasado y no avisará. Cámbiala, o pulsa «Guardar» otra vez para dejarla así.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Danger,
+                modifier = Modifier.testTag("evento-hora-pasada"))
             PrimaryButton("Guardar", {
                 val d = date ?: return@PrimaryButton
-                val codes = alerts.sortedBy(Alerts::order).map { c -> Alerts.withTime(c, HourMin.parse(fixed[c])) }
                 val old = event?.photo.orEmpty()
-                store.saveCountdown(
-                    (event ?: CountdownEvent("", "", "", d)).copy(
-                        title = title, date = d, time = time, icon = icon, color = color, pinned = pinned, repeat = repeat, every = every, note = note,
-                        alerts = codes, category = category.trim(), photo = photo, alertsOn = alertsOn,
-                        alarmAlerts = urgent.filter { it in alerts }.sortedBy(Alerts::order),
-                        start = start?.takeIf { s -> s < d || Repeat.isOn(repeat) } ?: event?.start.orEmpty(),
-                    ),
-                )
+                val e = draft() ?: return@PrimaryButton
+                // Al poner una hora muy próxima, el minuto puede pasar mientras se escribe lo demás: no avisaría y no se sabría por qué.
+                if (event == null && !late && e.alertsOn && e.time != null && d == Format.today().toString() && !com.allthis.ios.data.CountdownNotice.preview(data, e, Format.nowLocal()).first) {
+                    late = true; return@PrimaryButton
+                }
+                store.saveCountdown(e)
                 // La foto anterior se borra solo si se cambió (como en Android).
                 if (old.isNotBlank() && old != photo) runCatching { Device.delete(old) }
                 kept = photo
@@ -218,7 +234,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
 
 /** Detalle de Android: días, horas y minutos que faltan, porcentaje, fase, ciclo e historial de ciclos; y quitar la repetición. */
 @Composable
-private fun CountdownDetail(e: CountdownEvent, now: kotlinx.datetime.LocalDateTime, onKeepOnly: (CountdownEvent) -> Unit) {
+private fun CountdownDetail(e: CountdownEvent, now: kotlinx.datetime.LocalDateTime, data: AppData, store: Store, onKeepOnly: (CountdownEvent) -> Unit) {
     val p = Countdowns.progress(e, now)
     AllThisCard(Modifier.fillMaxWidth().testTag("detalle-cuenta")) {
         val parts = Countdowns.parts(e, now)
@@ -234,6 +250,7 @@ private fun CountdownDetail(e: CountdownEvent, now: kotlinx.datetime.LocalDateTi
         Spacer(Modifier.height(6.dp))
         Text("${Countdowns.percent(p)} % · Fase: ${Countdowns.stage(p)}", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("fase-cuenta"))
         Countdowns.cycleStart(e, now)?.let { Text("Ciclo desde ${Format.date(it.toString())} · ${Countdowns.whenText(e, now)}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted) }
+        CountdownNoticeLine(e, data, store)
         val img = rememberAvatar(e.photo)
         if (img != null) Image(img, "Foto de ${e.title}", Modifier.padding(top = 8.dp).fillMaxWidth().height(160.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
         // Guardados (de Android o congelados al cambiar la regla) y calculados con la regla actual (hueco 22, 10-dic).

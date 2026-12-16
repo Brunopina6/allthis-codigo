@@ -47,7 +47,7 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.data.AppData
 import com.allthis.ios.data.Electricity
 import com.allthis.ios.data.Format
-import com.allthis.ios.data.Notifier
+import com.allthis.ios.data.askNotify
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.setLightNotify
 import com.allthis.ios.data.setLightOn
@@ -170,7 +170,7 @@ fun ElectricityScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     // 9-dic: el aviso ya no depende de la tarjeta (antes, al quitarla del Inicio, se apagaba también el aviso sin decirlo).
                     SwitchRow("Avisarme de la hora más barata", data.lightNotify, { on ->
                         if (!on) store.setLightNotify(false)
-                        else Notifier.requestPermission { ok ->
+                        else store.askNotify { ok ->
                             if (ok) { store.setLightNotify(true); permissionMsg = null; Electricity.refresh(Format.nowLocal()) }
                             else permissionMsg = "iOS no deja avisar a AllThis: actívalo en Ajustes del iPhone."
                         }

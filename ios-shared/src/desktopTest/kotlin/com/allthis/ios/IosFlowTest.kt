@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
@@ -192,7 +193,9 @@ class IosFlowTest {
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Volver").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Nueva nota").assertExists()
+        // El Inicio sigue donde estaba, sin saltar arriba (16-dic).
+        rule.onNodeWithText("Mis espacios").assertExists()
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasContentDescription("Nueva nota"))
     }
 
     @Test fun deslizarDesdeElBordeVuelveYGuardaLaNota() {

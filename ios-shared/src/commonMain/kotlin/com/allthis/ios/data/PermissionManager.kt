@@ -5,8 +5,8 @@ package com.allthis.ios.data
  * que declara la app que se ejecuta ([Permissions.rows] lo decide); el resultado que se enseña sale siempre de volver a leer a iOS.
  */
 object PermissionManager {
-    /** Sube al añadir un permiso nuevo: el asistente vuelve a salir una vez, solo con lo que falte. */
-    const val GUIDE_VERSION = 1
+    /** Sube al añadir algo nuevo: el asistente vuelve a salir una vez, solo con eso. La 2 ofrece las funciones apagadas con el permiso ya dado. */
+    const val GUIDE_VERSION = 2
 
     /** Orden del asistente: primero lo que más se usa. */
     val order = listOf("avisos", "alarmas", "calendario", "recordatorios", "ubicacion", "camara", "fotos", "microfono", "voz", "movimiento")
@@ -19,24 +19,28 @@ object PermissionManager {
     fun denied(s: PermSnapshot, h: HostInfo): List<PermRow> =
         Permissions.rows(s, h).filter { it.state == PermState.DENIED }
 
+    /** Los permisos por los que pasa el asistente, en orden: los que faltan por pedir y los concedidos con su función apagada. */
+    fun steps(d: AppData, s: PermSnapshot, h: HostInfo, auto: Boolean): List<String> {
+        // Quien ya vio el asistente anterior contestó entonces a los permisos: al actualizar no se le repiten.
+        val ask = if (auto && d.permGuide > 0) emptySet() else pending(s, h).map { it.key }.toSet()
+        val off = PermissionFeatures.off(d, s, h, insist = !auto)
+        return order.filter { it in ask || it in off }
+    }
+
     /**
      * ¿Toca el asistente? También a quien actualiza desde una versión anterior. Nunca si los datos no se han podido leer (no se sabe si
      * ya se vio) ni si no queda nada por decidir.
      */
     fun shouldGuide(d: AppData, readable: Boolean, s: PermSnapshot, h: HostInfo): Boolean =
-        readable && d.permGuide < GUIDE_VERSION && pending(s, h).isNotEmpty()
+        readable && d.permGuide < GUIDE_VERSION && steps(d, s, h, auto = true).isNotEmpty()
 
     /**
-     * Pide [key]. [onResult] llega en el hilo principal, con una frase si hay algo que contar. [turnOn] (asistente): al conceder los
-     * avisos se enciende también el interruptor de AllThis, apagado de fábrica; con el permiso de iOS solo no llegaría ninguno.
+     * Pide [key]. [onResult] llega en el hilo principal, con una frase si hay algo que contar. Al conceder los avisos
+     * se encienden también en AllThis: no hace falta tocar nada más.
      */
-    fun request(key: String, store: Store, h: HostInfo, turnOn: Boolean = false, onResult: (String?) -> Unit) {
+    fun request(key: String, store: Store, h: HostInfo, onResult: (String?) -> Unit) {
         when (key) {
-            "avisos" -> Notifier.requestPermissionDetailed { ok, err ->
-                store.checkNotifyPermission()
-                if (ok && turnOn) store.setReminders(true)
-                onResult(if (ok) "Avisos permitidos." else err?.let { NotifyCheck.permissionError(it, h) } ?: "iOS no deja avisar.")
-            }
+            "avisos" -> store.enableReminders(h) { onResult(it ?: "Avisos permitidos y encendidos.") }
             "alarmas" -> SystemAlarms.requestPermission { err -> onResult(err ?: "Alarmas permitidas.") }
             "calendario" -> AppleCalendar.requestAccess { ok, why -> onResult(if (ok) "Calendarios permitidos." else why) }
             "recordatorios" -> AppleReminders.requestAccess { ok, why -> onResult(if (ok) "Recordatorios permitidos." else why) }

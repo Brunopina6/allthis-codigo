@@ -74,11 +74,17 @@ class CicloPantallaTest {
         val store = Store()
         rule.setContent { AllThisIosApp(store, Screen.Cycle) }
         rule.onNodeWithTag("ciclo-asistente").assertExists()
+        fun paso() = rule.onNodeWithTag("ciclo-asistente-progreso").fetchSemanticsNode().config.let {
+            it[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single() to it[androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo].current
+        }
+        assertEquals("Paso 1 de 3" to 1f, paso())
         click("ciclo-asistente-ayer")
         click("ciclo-asistente-siguiente")
+        assertEquals("Paso 2 de 3" to 2f, paso())
         click("ciclo-asistente-ciclo-mas")
         rule.onNodeWithTag("ciclo-asistente-ciclo-valor").assertExists()
         click("ciclo-asistente-siguiente-2")
+        assertEquals("Paso 3 de 3" to 3f, paso())
         click("ciclo-asistente-empezar")
         val d = Store().data.value
         assertEquals(listOf("period" to ago(1)), d.records.map { it.kind to it.date })

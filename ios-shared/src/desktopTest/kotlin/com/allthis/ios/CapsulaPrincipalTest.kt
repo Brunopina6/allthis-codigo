@@ -92,6 +92,29 @@ class CapsulaPrincipalTest {
         }
     }
 
+    /** Visto en el iPhone (16-dic): la misma cuenta atrás al 88,6 % en el Inicio y casi vacía en «Cuentas atrás». */
+    @Test fun elInicioYCuentasAtrasDicenLoMismo() {
+        val local = kotlinx.datetime.LocalDateTime.parse("2026-12-10T12:00")
+        for ((date, time) in listOf("2027-01-27" to null, "2026-12-10" to "12:01", "2026-12-11" to "09:30", "2027-06-01" to null, "2028-06-01" to null)) {
+            // Recién creada: antes, eso la dejaba vacía en la lista.
+            val e = event("e", date, time).copy(start = "2026-12-10")
+            val inicio = NextDay.progress(NextDay.of(AppData(events = listOf(e)), now, madrid).single(), now)
+            assertEquals(inicio, com.allthis.ios.data.Countdowns.progress(e, local, madrid).toDouble(), 0.0011, "$date $time")
+            val t = task("t", date, time)
+            assertEquals(inicio, com.allthis.ios.data.HomeLogic.taskProgress(t, local, madrid).toDouble(), 0.0011, "tarea $date $time")
+        }
+        // Llena solo al llegar.
+        assertEquals(1f, com.allthis.ios.data.Countdowns.progress(event("e", "2026-12-10", "12:00"), local, madrid))
+        assertTrue(com.allthis.ios.data.Countdowns.progress(event("e", "2026-12-10", "12:01"), local, madrid) < 1f)
+    }
+
+    /** Las cápsulas pequeñas de cumpleaños conservan su funcionamiento (encargo del 15-dic). */
+    @Test fun losCumpleanosNoCambian() {
+        val c = event("c", "2026-12-20").copy(title = "Cumpleaños de Ana", start = "2026-12-01")
+        assertTrue(com.allthis.ios.data.Birthdays.isBirthday(c))
+        assertEquals(9f / 19f, com.allthis.ios.data.Countdowns.progress(c, kotlinx.datetime.LocalDateTime.parse("2026-12-10T12:00"), madrid), 0.0001f)
+    }
+
     @Test fun cuentaAtrasRealTambienAMasDeUnAnoYConCambioDeHora() {
         fun falta(date: String, time: String?, at: Long) =
             NextDay.of(AppData(tasks = listOf(task("a", date, time))), at, madrid).single().let { NextDay.remaining(it, at, madrid) }

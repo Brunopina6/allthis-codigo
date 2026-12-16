@@ -164,7 +164,7 @@ object ScheduleFailures {
         if (log.lastOkAt > last.at) return null
         return when (last.kind) {
             ScheduleFailureKind.PERMISSION.name, ScheduleFailureKind.NONE_KEPT.name ->
-                if (liveContainer) "Dentro de LiveContainer, activa «Fix Local Notification» en los ajustes de AllThis en LiveContainer y da permiso de avisos."
+                if (liveContainer) "Dentro de LiveContainer, activa «Corregir notificaciones locales» («Fix Local Notifications») en los ajustes de AllThis en LiveContainer y da permiso de avisos."
                 else "Da permiso de avisos en Ajustes del iPhone › Notificaciones › AllThis."
             ScheduleFailureKind.MISSING.name -> "Puede que no quepan todos: iOS guarda como mucho 64 avisos por app" +
                 (if (liveContainer) ", y dentro de LiveContainer se comparten con las otras apps." else ".")

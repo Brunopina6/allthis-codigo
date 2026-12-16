@@ -51,8 +51,9 @@ actual object AppleCalendar {
     }
 
     actual fun requestAccess(onResult: (Boolean, String?) -> Unit) {
-        val done: (Boolean, NSError?) -> Unit = { granted, _ ->
+        val done: (Boolean, NSError?) -> Unit = { granted, error ->
             dispatch_async(dispatch_get_main_queue()) {
+                if (error != null) runCatching { TechLog.event("calendario", "permiso-error", "${error.domain} ${error.code}") }
                 if (granted) store = EKEventStore()
                 onResult(granted, if (granted) null else CalAccess.explain(status()))
             }

@@ -375,7 +375,19 @@ class DeviceToolsTest {
 
     private fun scrollTo(tag: String) = rule.onNodeWithTag("devtools-lista").performScrollToNode(hasTestTag(tag))
 
-    private fun waitTag(tag: String) = rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    /**
+     * Espera a que acabe la operación y busca [tag] en la lista. Con desplazamiento: es una lista perezosa, y lo que queda fuera de la
+     * vista no existe hasta llegar a él (lo que se ve al cambiar de pestaña depende de lo que tardó la operación anterior).
+     */
+    private fun waitTag(tag: String) {
+        waitIdleAdb()
+        fun there() = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        try { rule.waitUntil(15_000) { there() || runCatching { scrollTo(tag) }.isSuccess && there() } }
+        catch (e: androidx.compose.ui.test.ComposeTimeoutException) {
+            val s = com.allthis.ios.adb.DeviceToolsController.lastCreated?.state?.value
+            throw AssertionError("No aparece «$tag»: pestaña ${s?.tab}, enlace ${s?.link}, ocupado ${s?.busy}, apps ${s?.apps?.size}, inventario ${s?.inventory?.size}, consola ${s?.console != null}", e)
+        }
+    }
 
     /**
      * Espera a que termine la operación ADB mirando el estado del controlador, que es la verdad.
