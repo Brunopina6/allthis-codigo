@@ -62,7 +62,11 @@ final class AllThisUITests: XCTestCase {
         tries = 0
         while !onScreen(el(id)) && tries < 25 { app.swipeDown(velocity: .slow); tries += 1 }
         XCTAssertTrue(onScreen(el(id)), "No se llega a: \(id)")
+        settle()
     }
+
+    /// Espera a que la lista se pare: mientras desliza o rebota, en iOS el primer toque solo la frena y no pulsa el botón.
+    private func settle() { sleep(2) }
 
     /// El Inicio es largo (resumen del día, barra inferior…): desliza hacia arriba hasta que se pueda tocar el texto.
     private func scrollToText(_ text: String) {
@@ -87,6 +91,7 @@ final class AllThisUITests: XCTestCase {
     private func scrollUpTo(_ id: String) {
         var tries = 0
         while !onScreen(el(id)) && tries < 12 { app.swipeDown(velocity: .slow); tries += 1 }
+        settle()
     }
 
     private func swipeBackFromEdge() {
