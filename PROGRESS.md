@@ -2,6 +2,11 @@
 
 ## 16-dic-2026 · 0.16.0 en preparación (solo PC, sin publicar)
 
+**Revisión de Codex sobre c87b5d6, corregida.** Batería completa: 1.790 pruebas, 0 fallos, 1 omitida (A-H 928, I-Z 862); Kotlin de iPhone compila. `redReal` pasó aparte.
+- Buscar archivos: «Reintentar» borraba el aviso al pulsar, con los resultados viejos todavía en pantalla. Ahora aviso y resultados cambian a la vez, cuando el sitio contesta.
+- Cancelar un reintento o «Cargar más» perdía los sitios que no habían contestado. Ahora conservan su página (`FinderRound.answered`).
+- Tres regresiones en `BuscadorArchivosTest`, que fallaban con el código anterior igual que `pantallaBuscaCompruebaReintentaYCargaMas`. La clase, 8 veces seguidas sin fallos.
+
 **Revisión de Codex sobre 5b36f65, corregida.** Batería completa: 1.787 pruebas, 0 fallos, 1 omitida (A-H 925, I-Z 862); Kotlin de iPhone compila.
 - Una consulta fallida del TV se tomaba por lista vacía: una app ya desactivada podía pasar por activa y acabar en «Restaurar». `AdbParsers.packagesOrNull`
   distingue las dos cosas, y `DebloatRunner` comprueba cada app justo antes de tocarla. Con el código antiguo fallan 3 pruebas nuevas.

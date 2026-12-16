@@ -65,7 +65,9 @@ class FileSearchState {
     var searching by mutableStateOf(false)
     var searched by mutableStateOf(false)
     var cancelled by mutableStateOf(false)
-    var errors by mutableStateOf<List<String>>(emptyList())
+    /** Lo que ha fallado en cada sitio. Solo cambia cuando ese sitio contesta, a la vez que sus resultados. */
+    private var problems by mutableStateOf<Map<FinderSource, List<String>>>(emptyMap())
+    val errors: List<String> get() = problems.values.flatten()
     var msg by mutableStateOf<String?>(null)
     /** 16-dic: página siguiente de cada sitio que tiene más, la que no se pudo leer de los que han fallado, y enlaces ya comprobados. */
     var next by mutableStateOf<Map<FinderSource, Int>>(emptyMap())
@@ -82,24 +84,25 @@ class FileSearchState {
         val q = query.trim()
         if (q.isBlank()) return
         job?.cancel()
-        asked = q; raw = emptyList(); errors = emptyList(); failed = emptyMap(); next = emptyMap(); links.clear(); searched = true; cancelled = false; searching = false; msg = null
+        asked = q; raw = emptyList(); problems = emptyMap(); failed = emptyMap(); next = emptyMap(); links.clear(); searched = true; cancelled = false; searching = false; msg = null
         val targets = FinderFileSearch.targets(q, filter.chosenSources)
         if (targets.isEmpty()) { msg = "Ninguno de los sitios elegidos tiene archivos de ese tipo. Cámbialos en Filtros."; return }
         ask(scope, targets.associateWith { 1 }) { store.addFinderSearch(q) }
     }
 
-    /** Vuelve a preguntar solo a los sitios que han fallado, por la página que les tocaba. */
-    fun retry(scope: CoroutineScope) { if (failed.isNotEmpty()) { errors = emptyList(); ask(scope, failed) } }
+    /** Vuelve a preguntar solo a los sitios que han fallado, por la página que les tocaba. Su aviso sigue a la vista hasta que contestan. */
+    fun retry(scope: CoroutineScope) { if (failed.isNotEmpty()) ask(scope, failed, again = true) }
 
-    private fun ask(scope: CoroutineScope, pages: Map<FinderSource, Int>, after: () -> Unit = {}) {
+    private fun ask(scope: CoroutineScope, pages: Map<FinderSource, Int>, again: Boolean = false, after: () -> Unit = {}) {
         job?.cancel()
         val base = raw
         stop = false; searching = true; cancelled = false; msg = null
         job = scope.launch {
             val r = FinderFileSearch.federated(asked, pages, cancelled = { stop }) { raw = FinderDedupe.merge(base + it) }
-            raw = FinderDedupe.merge(base + r.files); errors = errors + r.errors; cancelled = r.cancelled
-            // Cada sitio lleva su propia página: reintentar uno no salta ni repite las de los demás.
-            next = next - pages.keys + r.next; failed = failed - pages.keys + r.failed
+            raw = FinderDedupe.merge(base + r.files); cancelled = r.cancelled
+            problems = problems + r.problems.mapValues { (s, p) -> if (again) p else problems[s].orEmpty() + p }
+            // Cada sitio lleva su propia página: reintentar uno no salta ni repite las de los demás, y quien no contestó por «Cancelar» conserva la suya.
+            next = next - r.answered + r.next; failed = failed - r.answered + r.failed
             searching = false
             after()
         }

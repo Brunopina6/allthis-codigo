@@ -19,7 +19,8 @@
   se exigía dentro del nombre sin extensión. Además solo miraba GitHub, ordenado por fama. Ahora entiende nombre y tipo («manual.pdf», «ubuntu iso»), y
   pregunta a la vez a GitHub, GitLab, F-Droid, Internet Archive (solo con licencia declarada), Wikimedia Commons y Zenodo: API oficiales, gratis y sin claves.
   Filtros por sitio y por documento, audio, vídeo e imagen; el mismo archivo sale una vez; cada sitio lleva sus páginas; si uno falla, los demás siguen,
-  se dice por qué y se reintenta solo ese. «Comprobar enlaces» mira si siguen disponibles sin descargarlos. Se abre en «Archivos» (`FinderSources.kt`).
+  se dice por qué y se reintenta solo ese. «Comprobar enlaces» mira si siguen disponibles sin descargarlos.
+  Al reintentar, el aviso sigue hasta que el sitio contesta, y cancelar no pierde los sitios que faltaban. Se abre en «Archivos» (`FinderSources.kt`).
 - **Device Tools: más cosas que hacer con tu televisor.** Archivos del TV y USB (ver, traer, enviar, crear, renombrar, borrar), permisos de las
   aplicaciones, desactivarlas y activarlas, copiar su APK, filtros y tamaños, grabar la pantalla, mando con números, canales y reproducción, tocar el TV
   sobre la captura, aplicaciones favoritas, velocidad de red. Equipos favoritos y editables; si el TV cambia de puerto se encuentra solo, y si cambia

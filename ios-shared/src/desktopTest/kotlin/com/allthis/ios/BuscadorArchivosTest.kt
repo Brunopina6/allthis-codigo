@@ -32,6 +32,7 @@ import com.allthis.ios.data.Links
 import com.allthis.ios.data.Net
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.VersionDetector
+import com.allthis.ios.ui.FileSearchState
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assume
@@ -294,6 +295,46 @@ class BuscadorArchivosTest {
         rule.waitUntil(10_000) { Http.log.any { "gsroffset=20" in it.second } && Http.log.any { "zenodo" in it.second && "page=2" in it.second } }
         rule.waitForIdle()
         to("total-archivos"); rule.onNodeWithTag("total-archivos").assertTextContains("5 archivos") // la página 2 trae lo mismo: sin repetir
+    }
+
+    /** El aviso y su resultado cambian a la vez: mientras se reintenta, el fallo sigue a la vista (antes se borraba al pulsar, con los resultados viejos). */
+    @Test fun alReintentarElErrorSigueHastaQueElSitioContesta() {
+        val s = FileSearchState(); val store = Store(); var down = true
+        val seen = mutableListOf<Triple<Boolean, List<String>, Int>>()
+        serve { url -> if (!url.startsWith("https://zenodo.org")) null else if (down) HttpReply(500, null) else { seen += Triple(s.searching, s.errors, s.raw.size); null } }
+        s.query = "chopin"; runBlocking { s.run(store, this) }
+        val before = s.errors
+        assertEquals(1, before.size); assertEquals(mapOf(FinderSource.ZENODO to 1), s.failed)
+        val size = s.raw.size
+        // Si vuelve a fallar, se dice una vez, no dos.
+        runBlocking { s.retry(this) }
+        assertEquals(before, s.errors); assertEquals(size, s.raw.size)
+        down = false
+        runBlocking { s.retry(this) }
+        assertEquals(listOf(Triple(true, before, size)), seen)
+        assertTrue(s.errors.isEmpty()); assertTrue(s.failed.isEmpty()); assertEquals(size + 1, s.raw.size); assertEquals(2, s.next[FinderSource.ZENODO])
+    }
+
+    @Test fun cancelarUnReintentoNoPierdeElSitio() {
+        val s = FileSearchState(); val store = Store(); var cancel = false
+        serve { url -> if (url.startsWith("https://zenodo.org")) { if (cancel) { FinderHttp.retryMs = 60_000; s.cancel() }; HttpReply(500, null) } else null }
+        s.query = "chopin"; runBlocking { s.run(store, this) }
+        val before = s.errors
+        cancel = true
+        runBlocking { s.retry(this) }
+        assertTrue(s.cancelled); assertFalse(s.searching)
+        assertEquals(before, s.errors); assertEquals(mapOf(FinderSource.ZENODO to 1), s.failed, "se puede volver a reintentar")
+    }
+
+    @Test fun cancelarCargarMasNoSaltaLaPaginaDeQuienNoContesto() {
+        val s = FileSearchState(); val store = Store(); var cancel = false
+        serve { url -> if (cancel && url.startsWith("https://zenodo.org")) { FinderHttp.retryMs = 60_000; s.cancel(); HttpReply(500, null) } else null }
+        s.query = "chopin"; runBlocking { s.run(store, this) }
+        assertEquals(2, s.next[FinderSource.ZENODO])
+        val size = s.raw.size
+        cancel = true
+        runBlocking { s.run(store, this, more = true) }
+        assertTrue(s.cancelled); assertEquals(2, s.next[FinderSource.ZENODO], "«Cargar más» vuelve a pedir la misma página"); assertEquals(size, s.raw.size)
     }
 
     /** Con Internet de verdad. Solo si se pide (ALLTHIS_RED=1): la batería normal no depende de la red. */

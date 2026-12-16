@@ -252,8 +252,12 @@ object FinderGrouping {
 /** Una página de resultados: lo que llegó, si hay más y los errores por repositorio (resultados parciales). */
 data class FinderPage(val files: List<FoundFile>, val page: Int, val hasMore: Boolean, val errors: List<String> = emptyList(), val cancelled: Boolean = false)
 
-/** Lo que dan varios sitios a la vez. [next]: la página siguiente de cada sitio que tiene más; [failed]: la que no se pudo leer (para reintentar). */
-data class FinderRound(val files: List<FoundFile>, val next: Map<FinderSource, Int>, val failed: Map<FinderSource, Int>, val errors: List<String>, val cancelled: Boolean)
+/** Lo que dan varios sitios a la vez. [next]: la página siguiente de cada sitio que tiene más; [failed]: la que no se pudo leer (para reintentar);
+ * [problems]: lo que ha contestado cada sitio que respondió (vacío si fue bien). Los que no llegaron a contestar por «Cancelar» no están. */
+data class FinderRound(val files: List<FoundFile>, val next: Map<FinderSource, Int>, val failed: Map<FinderSource, Int>, val problems: Map<FinderSource, List<String>>, val cancelled: Boolean) {
+    val errors: List<String> get() = problems.values.flatten()
+    val answered: Set<FinderSource> get() = problems.keys
+}
 
 /**
  * Buscador de archivos (Android: `FederatedSearch`). [federated] pregunta a todos los sitios a la vez; [search] es la parte de
@@ -329,7 +333,7 @@ object FinderFileSearch {
         suspend fun show(s: FinderSource, files: List<FoundFile>) = lock.withLock { got[s] = files; if (!cancelled()) onPartial(FinderSource.entries.flatMap { got[it].orEmpty() }) }
         val jobs = pages.entries.sortedBy { it.key.ordinal }.map { (s, page) ->
             async {
-                val p = if (s == FinderSource.GITHUB) search(query, page, cancelled).let { SourcePage(it.files, it.hasMore, it.errors) } else s.ask(terms, page)
+                val p = if (s == FinderSource.GITHUB) search(query, page, cancelled).let { SourcePage(it.files, it.hasMore, it.errors, cut = it.cancelled) } else s.ask(terms, page)
                 show(s, p.files)
                 s to p
             }
@@ -339,8 +343,9 @@ object FinderFileSearch {
         val stopped = cancelled()
         if (stopped) jobs.forEach { it.cancel() }
         val done = if (stopped) jobs.filter { it.isCompleted && !it.isCancelled }.map { it.await() } else jobs.awaitAll()
-        FinderRound(done.flatMap { it.second.files }, done.filter { it.second.hasMore }.associate { it.first to pages.getValue(it.first) + 1 },
-            done.filter { it.second.failed }.associate { it.first to pages.getValue(it.first) }, done.flatMap { it.second.problems }, stopped)
+        // Una página cortada a medias por «Cancelar» se vuelve a pedir entera: lo repetido se junta.
+        FinderRound(done.flatMap { it.second.files }, done.filter { it.second.hasMore || it.second.cut }.associate { (s, p) -> s to pages.getValue(s) + if (p.cut) 0 else 1 },
+            done.filter { it.second.failed && !it.second.cut }.associate { it.first to pages.getValue(it.first) }, done.associate { it.first to it.second.problems }, stopped)
     }
 }
 

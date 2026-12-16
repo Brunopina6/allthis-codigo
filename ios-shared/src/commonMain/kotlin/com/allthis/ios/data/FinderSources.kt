@@ -81,7 +81,7 @@ internal object FinderHttp {
 }
 
 /** Resultado de un sitio en una página. */
-internal data class SourcePage(val files: List<FoundFile>, val hasMore: Boolean, val problems: List<String> = emptyList()) {
+internal data class SourcePage(val files: List<FoundFile>, val hasMore: Boolean, val problems: List<String> = emptyList(), val cut: Boolean = false) {
     /** No ha dado nada por un fallo: se puede reintentar. */
     val failed: Boolean get() = files.isEmpty() && problems.isNotEmpty()
 }
