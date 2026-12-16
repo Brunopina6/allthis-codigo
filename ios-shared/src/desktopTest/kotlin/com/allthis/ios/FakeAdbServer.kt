@@ -73,9 +73,11 @@ class FakeAdbServer(
     @Volatile var breaksHome: String? = null
     /** false = el TV no responde a las consultas de `cmd package`. */
     @Volatile var answersQueries = true
-    /** Corta la conexión al recibir una orden que empiece así (una sola vez). */
+    /** Corta la conexión tras ejecutar una orden que empiece así, sin contestar (una sola vez). */
     @Volatile var dropOn: String? = null
     @Volatile var recordFails = false
+    /** Órdenes exactas que fallan, con lo que contesta el TV. */
+    val failing = ConcurrentHashMap<String, Pair<String, Int>>()
     @Volatile var props = ""
     @Volatile var netReads = 0
 
@@ -176,7 +178,7 @@ class FakeAdbServer(
                 val remote = nextId++
                 when {
                     service.startsWith("shell,v2,raw:") -> {
-                        dropOn?.let { if (service.removePrefix("shell,v2,raw:").startsWith(it)) { dropOn = null; s.close(); return } }
+                        dropOn?.let { if (service.removePrefix("shell,v2,raw:").startsWith(it)) { dropOn = null; shell(service.removePrefix("shell,v2,raw:")); s.close(); return } }
                         val (text, code) = shell(service.removePrefix("shell,v2,raw:"))
                         send(OKAY, remote, local)
                         val packets = ByteArrayOutputStream()
@@ -314,6 +316,7 @@ class FakeAdbServer(
     @Synchronized
     fun shell(cmd: String): Pair<String, Int> {
         commands += cmd
+        failing[cmd]?.let { return it }
         val a = tokens(cmd)
         fun pmList(filter: (String, Boolean) -> Boolean, needle: String?) =
             system.filter { (p, e) -> filter(p, e) && (needle == null || needle in p) }.keys.joinToString("") { "package:$it\n" }

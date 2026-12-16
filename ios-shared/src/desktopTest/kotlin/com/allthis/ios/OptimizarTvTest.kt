@@ -201,16 +201,78 @@ class OptimizarTvTest {
 
     @Test fun corteAMitadQuedaApuntadoParaRestaurar() {
         conectar(); inventario(); planear("com.android.egg"); vm.toggleAccepted("com.android.egg"); vm.askApplyPlan()
-        srv.dropOn = "pm list packages -d com.android.egg"
+        srv.dropOn = "pm disable-user" // el TV lo hace, pero la respuesta no llega
         vm.confirm()
         until("apuntarlo") { store.data.value.tvHistory.any { it.note == DebloatRunner.LOST } }
         // Vuelve a conectar solo, una vez, y sin repetir la orden.
-        until("volver") { vm.state.value.connected && vm.job?.isActive != true }
+        until("volver") { srv.events.count { it == "firma-aceptada" } == 1 && vm.state.value.inventory != null && vm.job?.isActive != true }
+        assertTrue(vm.state.value.connected)
+        assertTrue(vm.state.value.message!!.startsWith("com.android.egg: Conexión perdida"), vm.state.value.message) // se sigue viendo qué pasó
         assertEquals(1, srv.commands.count { it.startsWith("pm disable-user") })
         assertEquals(listOf("com.android.egg"), vm.pendingRestore("tv1"))
         assertEquals(DevTab.Optimize, vm.state.value.tab)
         assertNotNull(vm.state.value.inventory) // y vuelve a leer lo que se estaba viendo
         assertTrue(store.data.value.tvHistory.none { it.note == DebloatRunner.STARTED })
+    }
+
+    /** Las formas en que un TV puede no contestar bien a una lista. Ninguna es «no hay ninguna». */
+    private val fallos = listOf("" to 1, "Error: Could not access the Package Manager\n" to 0, "cmd: Can't find service: package\n" to 0, "Failure calling service package: Broken pipe (32)\n" to 0)
+
+    @Test fun unaConsultaFallidaNoEsUnaListaVacia() {
+        // Ya estaba desactivada antes de AllThis: si la consulta falla, no puede pasar por activa ni acabar en «Restaurar».
+        srv.system["com.android.egg"] = false
+        conectar()
+        for (orden in listOf("pm list packages -d", "pm list packages -s")) for (f in fallos) {
+            srv.failing[orden] = f
+            vm.loadInventory(); idle()
+            assertNull(vm.state.value.inventory, "$orden $f"); assertNull(vm.state.value.plan)
+            assertTrue(vm.state.value.message!!.startsWith("El TV no ha dado la lista"))
+            srv.failing.clear()
+        }
+        vm.loadInventory(); idle()
+        assertFalse(vm.state.value.inventory!!.single { it.pkg == "com.android.egg" }.enabled)
+        vm.toggleSelected("com.android.egg"); assertTrue(vm.state.value.selected.isEmpty())
+        assertTrue(cambios.isEmpty()); assertTrue(vm.pendingRestore("tv1").isEmpty())
+    }
+
+    @Test fun siFallaLaConsultaAlAplicarNoSeTocaNada() {
+        conectar()
+        for (orden in listOf("pm list packages -d", "pm list packages -s", "pm list packages -d com.android.egg")) for (f in fallos) {
+            srv.system["com.android.egg"] = true
+            vm.loadInventory(); idle(); planear("com.android.egg"); vm.toggleAccepted("com.android.egg"); vm.askApplyPlan()
+            srv.system["com.android.egg"] = false // alguien la desactiva con el mando mientras se lee el plan
+            // La del ejecutor es la última barrera: se prueba con la lista general dando un estado viejo.
+            if (orden.endsWith("egg")) srv.failing["pm list packages -d"] = "" to 0
+            srv.failing[orden] = f
+            confirmar()
+            assertTrue(vm.state.value.message!!.startsWith("No se ha"), "$orden $f: ${vm.state.value.message}")
+            assertTrue(cambios.isEmpty(), "$orden $f"); assertTrue(store.data.value.tvHistory.isEmpty())
+            srv.failing.clear()
+        }
+    }
+
+    @Test fun loYaDesactivadoNoSeApuntaComoDeAllThis() {
+        conectar(); vm.setTab(DevTab.Apps); until("apps") { vm.state.value.apps != null }; idle()
+        srv.userDisabled += "org.videolan.vlc"
+        vm.extras.askDisable("org.videolan.vlc"); confirmar()
+        assertTrue(vm.state.value.message!!.contains("ya estaba desactivada"), vm.state.value.message)
+        assertTrue(cambios.isEmpty()); assertTrue(vm.pendingRestore("tv1").isEmpty())
+        // Y el filtro «Desactivadas» no finge una lista vacía.
+        srv.failing["pm list packages -d"] = "" to 1
+        vm.extras.setFilter(AppFilter.Disabled); idle()
+        assertEquals(AppFilter.All, vm.extras.state.value.filter); assertTrue(vm.state.value.message!!.contains("no ha dado esa lista"))
+    }
+
+    @Test fun corteEnCadaConsultaPreviaNoCambiaNada() {
+        for (orden in listOf("cmd package resolve-activity", "pm list packages -s", "pm list packages -d", "pm list packages -d com.android.egg")) {
+            conectar(); inventario(); planear("com.android.egg"); vm.toggleAccepted("com.android.egg"); vm.askApplyPlan()
+            val antes = srv.events.size
+            srv.dropOn = orden
+            vm.confirm()
+            until("reconectar tras $orden") { srv.dropOn == null && srv.events.size > antes && vm.state.value.inventory != null && vm.job?.isActive != true }
+            assertTrue(cambios.isEmpty(), orden); assertTrue(store.data.value.tvHistory.isEmpty(), orden)
+            assertNull(vm.state.value.plan) // hay que volver a aceptar: el plan no se reintenta solo
+        }
     }
 
     @Test fun siNoSePuedeApuntarNoSeTocaElTv() = kotlinx.coroutines.runBlocking {

@@ -34,6 +34,14 @@ internal object AdbParsers {
         if (!PackageName.isValid(raw) && raw != "android") null else PackageLine(raw, m.groupValues[2].toLongOrNull())
     }.distinctBy { it.name }.toList()
 
+    /**
+     * La lista, o null si no se puede dar por buena: la orden falló, la respuesta llegó recortada o trae algo que no es una lista.
+     * Una consulta fallida no es una lista vacía: confundirlas haría pasar por activa una app que ya estaba desactivada.
+     */
+    fun packagesOrNull(r: ShellResult): List<PackageLine>? =
+        if (!r.ok || r.output.length >= AdbClient.maxOutput || r.output.lineSequence().any { l -> l.isNotBlank() && !l.trim().let { it.startsWith("package:") || it.startsWith("WARNING") } }) null
+        else packages(r.output)
+
     /** ¿Aparece exactamente este paquete en la salida de `pm list packages …`? (el filtro de pm es por subcadena). */
     fun containsPackage(output: String, name: String): Boolean = packages(output).any { it.name == name }
 

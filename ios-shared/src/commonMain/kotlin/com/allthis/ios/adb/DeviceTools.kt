@@ -237,7 +237,7 @@ internal class DeviceToolsController(
         val ep = LanAddress.fromDiscovered(d.host, d.port) ?: return say("La dirección guardada no es válida")
         disconnect()
         _state.update {
-            DevState(activeId = d.id, link = LinkState.Connecting, discovered = it.discovered, tab = if (again) it.tab else DevTab.Remote, linkMessage = if (again) "Se ha cortado. Volviendo a conectar…" else null)
+            DevState(activeId = d.id, link = LinkState.Connecting, discovered = it.discovered, tab = if (again) it.tab else DevTab.Remote, linkMessage = if (again) "Se ha cortado. Volviendo a conectar…" else null, message = if (again) it.message else null)
         }
         job = scope.launch {
             var answered = false
@@ -449,16 +449,29 @@ internal class DeviceToolsController(
 
     fun loadInventory() = withAdb("Comprobando qué usa el TV") { c -> readInventory(c) }
 
-    private suspend fun readInventory(c: AdbClient) {
+    /** Las del sistema y cuáles están desactivadas, o null si alguna de las dos listas no se ha podido leer bien. */
+    private suspend fun systemState(c: AdbClient): Map<String, Boolean>? {
+        val all = AdbParsers.packagesOrNull(c.shell(AdbCommands.listPackages(PackageScope.System, withVersions = false)))?.takeIf { it.isNotEmpty() } ?: return null
+        val off = AdbParsers.packagesOrNull(c.shell(DiagCommand.PmDisabled.command))?.map { it.name }?.toSet() ?: return null
+        return all.associate { it.name to (it.name !in off) }
+    }
+
+    /** Sin inventario fiable no queda nada que elegir ni plan que aplicar. @return si se ha podido leer. */
+    private suspend fun readInventory(c: AdbClient): Boolean {
         val facts = TvFactsReader.read(c)
         val compat = TvCompat.of(_state.value.info, AdbParsers.getprop(c.shell(AdbCommands.getprop()).output), c.shell(TvCommands.features()).takeIf { it.ok }?.output,
             c.shell(TvCommands.currentUser()).takeIf { it.ok }?.output, facts)
         val classifier = DebloatClassifier(catalog, facts)
-        val system = AdbParsers.packages(c.shell(AdbCommands.listPackages(PackageScope.System, withVersions = false)).output)
-        val disabled = AdbParsers.packages(c.shell(DiagCommand.PmDisabled.command).output).map { it.name }.toSet()
-        val rows = system.map { InvRow(it.name, it.name !in disabled, classifier.classify(it.name)) }
+        val system = systemState(c)
+        if (system == null) {
+            _state.update { it.copy(inventory = null, selected = emptySet(), plan = null, accepted = emptySet(), facts = facts, compat = compat) }
+            say("El TV no ha dado la lista de aplicaciones. Pulsa «Volver a comprobar».")
+            return false
+        }
+        val rows = system.map { (name, on) -> InvRow(name, on, classifier.classify(name)) }
             .sortedWith(compareBy<InvRow>({ if (it.c.klass.selectable) it.c.klass.ordinal - 100 else it.c.klass.ordinal }, { it.pkg }))
         _state.update { it.copy(inventory = rows, selected = emptySet(), plan = null, accepted = emptySet(), facts = facts, compat = compat) }
+        return true
     }
 
     fun toggleSelected(pkg: String) {
@@ -488,24 +501,26 @@ internal class DeviceToolsController(
     private suspend fun applyPlan(a: AdbClient, plan: DebloatPlan) {
         val id = _state.value.activeId ?: return
         val facts = TvFactsReader.read(a)
-        val off = AdbParsers.packages(a.shell(DiagCommand.PmDisabled.command).output).map { it.name }.toSet()
-        val all = AdbParsers.packages(a.shell(AdbCommands.listPackages(PackageScope.System, withVersions = false)).output).map { it.name }
-        val now = DebloatPlanner.plan(plan.steps.map { it.pkg }, DebloatClassifier(catalog, facts), all.associateWith { it !in off })
+        val system = systemState(a) ?: return say("No se ha cambiado nada: el TV no ha dicho qué aplicaciones están activas. Vuelve a intentarlo.")
+        val now = DebloatPlanner.plan(plan.steps.map { it.pkg }, DebloatClassifier(catalog, facts), system)
         if (now.rejected.isNotEmpty()) {
-            readInventory(a)
+            if (!readInventory(a)) return
             return say("No se ha cambiado nada: el TV ha cambiado desde que lo revisaste. " + now.rejected.joinToString(" ") { (p, why) -> "$p: $why." })
         }
         val report = DebloatRunner(a, id, clock, facts.home, ::remember, ::intend).apply(plan)
         _state.update { it.copy(plan = null, selected = emptySet(), accepted = emptySet()) }
         say(report.error ?: "Hecho: ${report.done} desactivadas. Se pueden restaurar desde el historial.")
-        refreshInventoryQuietly(a)
+        afterRun(a, report)
     }
     fun askRestore(packages: List<String>) { if (packages.isNotEmpty()) _state.update { it.copy(confirm = Confirm.Restore(packages)) } }
 
-    private suspend fun refreshInventoryQuietly(c: AdbClient) {
+    /** Tras un cambio: si se cortó, se trata como cualquier otro corte; si no, se vuelve a mirar qué está activo. */
+    internal suspend fun afterRun(c: AdbClient, report: RunReport) {
+        if (report.lost) throw AdbUnavailableException("Se ha perdido la conexión con el TV")
         if (_state.value.inventory == null) return
-        val disabled = runCatching { AdbParsers.packages(c.shell(DiagCommand.PmDisabled.command).output).map { it.name }.toSet() }.getOrNull() ?: return
-        _state.update { st -> st.copy(inventory = st.inventory?.map { r -> r.copy(enabled = r.pkg !in disabled) }) }
+        // Si ahora no se puede saber, mejor sin lista que con una que ya no es verdad.
+        val now = systemState(c)
+        _state.update { st -> st.copy(inventory = if (now == null) null else st.inventory?.map { r -> r.copy(enabled = now[r.pkg] ?: r.enabled) }) }
     }
 
     // ---------- Monitor (solo lectura) ----------
@@ -641,7 +656,7 @@ internal class DeviceToolsController(
                 val id = _state.value.activeId ?: return@withAdb
                 val report = DebloatRunner(a, id, clock, record = ::remember).restore(c.packages)
                 say(report.error ?: "Restauradas ${report.done}")
-                refreshInventoryQuietly(a)
+                afterRun(a, report)
             }
         }
     }

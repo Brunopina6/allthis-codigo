@@ -2,10 +2,16 @@
 
 ## 16-dic-2026 · 0.16.0 en preparación (solo PC, sin publicar)
 
+**Revisión de Codex sobre 5b36f65, corregida.** Batería completa: 1.787 pruebas, 0 fallos, 1 omitida (A-H 925, I-Z 862); Kotlin de iPhone compila.
+- Una consulta fallida del TV se tomaba por lista vacía: una app ya desactivada podía pasar por activa y acabar en «Restaurar». `AdbParsers.packagesOrNull`
+  distingue las dos cosas, y `DebloatRunner` comprueba cada app justo antes de tocarla. Con el código antiguo fallan 3 pruebas nuevas.
+- Un corte al terminar un cambio no se trataba como corte. Ahora reconecta y el mensaje de lo ocurrido se conserva.
+- `BuscadorArchivosTest.redReal` ya no necesita `ALLTHIS_RED_SALIDA` y comprueba resultados, no solo los escribe.
+
 **File Finder, Device Tools y «Optimizar mi TV» (16-dic, tarde).** Batería completa: 1.783 pruebas, 0 fallos, 1 omitida (A-H 925, I-Z 858); Kotlin de iPhone compila.
 La omitida es `BuscadorArchivosTest.redReal`, que pregunta a los sitios de verdad: se lanza con `ALLTHIS_RED=1` y pasó aparte ese mismo día.
 - File Finder: `FinderSources.kt`, `FinderTerms.kt`, `BuscadorArchivosTest`.
-- Device Tools: `TvExtras.kt`, `TvCommands.kt`, `TvParsers.kt`, `TvTune.kt`, `OptimizarTvTest` (20 pruebas contra un TV simulado). Cobertura, lo que no
+- Device Tools: `TvExtras.kt`, `TvCommands.kt`, `TvParsers.kt`, `TvTune.kt`, `OptimizarTvTest` (24 pruebas contra un TV simulado). Cobertura, lo que no
   se ha hecho y las pruebas con un TV propio: `docs/herramientas/device-tools-cobertura.md`. **Ningún televisor real probado.**
 
 **Revisión independiente, primera vuelta (16-dic, tarde).** Batería completa: 1.747 pruebas, 0 fallos, en dos mitades; Kotlin de iPhone compila.

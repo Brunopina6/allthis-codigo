@@ -310,12 +310,21 @@ class BuscadorArchivosTest {
             }.getOrElse { HttpReply(0, null) }
         }
         val out = StringBuilder()
-        listOf("vlc apk", "smarttube", "chopin pdf", "ubuntu iso", "gato jpg", "notepad++ exe").forEach { q ->
+        val checked = mutableListOf<LinkReport>()
+        // Qué tiene que salir, sin depender de números que cambian cada día: algo del tipo pedido y con el nombre buscado.
+        listOf("vlc apk" to "apk", "smarttube" to null, "chopin pdf" to "pdf", "ubuntu iso" to "iso", "gato jpg" to "jpg", "notepad++ exe" to "exe").forEach { (q, ext) ->
             val r = ask(q)
             val shown = FinderSorter.apply(q, FinderMatch.ALL_WORDS, FinderFilter(), FinderSortKey.RELEVANCE, false, FinderDedupe.merge(r.files)).map { it.file }
             out.append("== $q: ${r.files.size} leídos, ${shown.size} coinciden; ${shown.groupingBy { it.source.label }.eachCount()}; errores ${r.errors}\n")
-            shown.take(4).forEach { f -> out.append("   ${f.source.label} | ${f.releaseName.take(40)} | ${f.name.take(60)} | ${runBlocking { LinkCheck.check(f) }.text}\n") }
+            shown.take(4).forEach { f -> out.append("   ${f.source.label} | ${f.releaseName.take(40)} | ${f.name.take(60)} | ${runBlocking { LinkCheck.check(f) }.also { checked += it }.text}\n") }
+            assertTrue(shown.isNotEmpty(), "«$q» no encuentra nada. $out")
+            assertTrue(shown.all { it.url.startsWith("https://") }, "«$q» da un enlace sin cifrar. $out")
+            if (ext != null) assertTrue(shown.all { it.name.lowercase().substringAfterLast('.') in setOf(ext, if (ext == "jpg") "jpeg" else ext) }, "«$q» da otros tipos. $out")
+            if (q == "vlc apk") assertTrue(shown.any { it.source == FinderSource.FDROID && "vlc" in (it.name + it.releaseName + it.url).lowercase() }, "VLC no sale en F-Droid. $out")
         }
-        java.io.File(System.getenv("ALLTHIS_RED_SALIDA")).writeText(out.toString())
+        assertTrue(checked.count { it.state == LinkReport.State.OK } * 2 > checked.size, "Más de la mitad de los enlaces no responde. $out")
+        val file = System.getenv("ALLTHIS_RED_SALIDA")?.takeIf { it.isNotBlank() }?.let { java.io.File(it) } ?: java.io.File.createTempFile("allthis-red-", ".txt")
+        file.writeText(out.toString())
+        println("Resultado de la red: ${file.path}")
     }
 }

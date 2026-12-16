@@ -45,7 +45,7 @@ que habla el protocolo ADB de verdad. Cada fabricante puede rechazar alguna orde
    que está en uso y lo desconocido no se puede elegir.
 3. **Vista previa** con efecto, riesgo, orden exacta y cómo se deshace.
 4. **Un permiso por cambio**, apagado de entrada, y una confirmación final.
-5. **Antes de aplicar se vuelve a mirar el TV.** Si algo ha empezado a usarse, no se cambia nada.
+5. **Antes de aplicar se vuelve a mirar el TV.** Si algo ha empezado a usarse, o el TV no contesta bien a una consulta, no se cambia nada. Lo que ya estaba desactivado no se apunta como cambio de AllThis.
 6. **Cada cambio se guarda en el iPhone antes de hacerlo.** Si no se puede guardar, no se hace. Si se corta a mitad, se ofrece restaurarlo.
 7. **Después de cada uno** se comprueba el resultado y que la pantalla de inicio sigue ahí; si no, se deshace y se para.
 8. **Animaciones:** tres ajustes de Android. Se guarda el valor original y «Dejarlo como estaba» lo devuelve, también si no tenía ninguno.

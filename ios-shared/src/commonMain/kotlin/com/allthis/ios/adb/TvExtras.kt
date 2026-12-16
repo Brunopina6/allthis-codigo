@@ -140,9 +140,12 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
     /** Cuáles están en marcha o desactivadas y lo que ocupa cada una. */
     fun loadAppFacts() = c.withAdb("Mirando las aplicaciones") { a ->
         val ps = TvParsers.running(a.shell(TvCommands.processes()).output)
-        val off = AdbParsers.packages(a.shell(DiagCommand.PmDisabled.command).output).map { it.name }.toSet()
+        val off = AdbParsers.packagesOrNull(a.shell(DiagCommand.PmDisabled.command))?.map { it.name }?.toSet()
         val sizes = TvParsers.appSizes(a.shell(TvCommands.diskStats()).output)
-        _state.update { it.copy(running = ps, disabled = off, sizes = sizes) }
+        // Sin una de las listas, el filtro saldría vacío y parecería que no hay ninguna: se vuelve a «Todas» y se dice.
+        val missing = _state.value.filter.let { it == AppFilter.Running && ps.isEmpty() || it == AppFilter.Disabled && off == null }
+        _state.update { it.copy(running = ps, disabled = off.orEmpty(), sizes = sizes, filter = if (missing) AppFilter.All else it.filter) }
+        if (missing) c.say("El TV no ha dado esa lista. Se muestran todas.")
     }
 
     fun visible(apps: List<AppRow>): List<AppRow> = _state.value.let { s ->
@@ -154,7 +157,7 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
     }
 
     fun openDetail(pkg: String) = c.withAdb("Leyendo los permisos") { a ->
-        val out = a.shell(AdbCommands.dumpsysPackage(pkg)).output
+        val out = a.shell(AdbCommands.dumpsysPackage(pkg)).takeIf { it.exitCode == 0 }?.output ?: return@withAdb c.say("El TV no deja leer los permisos de esa aplicación")
         _state.update { it.copy(detail = AppDetail(pkg, TvParsers.runtimePermissions(out))) }
     }
 
@@ -191,6 +194,7 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
                 val report = DebloatRunner(a, id, clock, facts.home, c::remember, c::intend).disable(pkg)
                 c.say(report.error ?: "Desactivada. Está en Optimizar, para restaurarla.")
                 _state.update { if (report.error == null) it.copy(disabled = it.disabled + pkg) else it }
+                c.afterRun(a, report)
             }
         }
     }

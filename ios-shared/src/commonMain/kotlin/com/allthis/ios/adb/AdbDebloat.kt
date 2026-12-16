@@ -205,7 +205,8 @@ internal object DebloatPlanner {
     }
 }
 
-internal data class RunReport(val entries: List<TvHistory>, val error: String?) {
+/** [lost]: se paró porque se cortó la conexión. */
+internal data class RunReport(val entries: List<TvHistory>, val error: String?, val lost: Boolean = false) {
     val done: Int get() = entries.count { it.ok }
 }
 
@@ -234,10 +235,22 @@ internal class DebloatRunner(private val adb: AdbExecutor, private val deviceId:
         for (pkg in packages) {
             currentCoroutineContext().ensureActive()
             // «Cancelar» espera a que acabe el cambio en curso: nunca queda uno a medias sin apuntar.
-            withContext(NonCancellable) { step(pkg, disable, out) }?.let { return RunReport(out, it) }
+            withContext(NonCancellable) { step(pkg, disable, out) }?.let { return RunReport(out, it, lost) }
         }
         return RunReport(out, null)
     }
+
+    private var lost = false
+
+    /** Lo último antes de tocar nada: solo se desactiva lo que se ha comprobado que está activo. @return por qué no se sigue, o null. */
+    private suspend fun notEnabled(pkg: String): String? = try {
+        val off = AdbParsers.packagesOrNull(adb.shell(AdbCommands.disabledFilter(pkg)))
+        when {
+            off == null -> "No se ha tocado $pkg: el TV no dice si ya estaba desactivada."
+            off.any { it.name == pkg } -> "No se ha tocado $pkg: ya estaba desactivada, y no por AllThis."
+            else -> null
+        }
+    } catch (e: AdbUnavailableException) { lost = true; "Conexión perdida antes de tocar $pkg." }
 
     private fun add(out: MutableList<TvHistory>, h: TvHistory) { out += h; record(h) }
 
@@ -247,6 +260,7 @@ internal class DebloatRunner(private val adb: AdbExecutor, private val deviceId:
             add(out, TvHistory(deviceId, clock(), pkg.take(80).filter { it.isLetterOrDigit() || it == '.' || it == '_' }.ifEmpty { "x.x" }, disable, false, "Rechazado"))
             return "Paquete rechazado por seguridad"
         }
+        if (disable) notEnabled(pkg)?.let { return it }
         if (disable && !intend(TvHistory(deviceId, clock(), pkg, true, false, STARTED))) {
             add(out, TvHistory(deviceId, clock(), pkg, true, false, "No se pudo guardar en el iPhone"))
             return "No se ha desactivado $pkg: el iPhone no ha podido guardar cómo deshacerlo. Desbloquéalo o libera espacio."
@@ -263,6 +277,7 @@ internal class DebloatRunner(private val adb: AdbExecutor, private val deviceId:
                 }
             }
         } catch (e: AdbUnavailableException) {
+            lost = true
             LOST
         }
         add(out, TvHistory(deviceId, clock(), pkg, disable, error == null, error ?: ""))
@@ -275,9 +290,9 @@ internal class DebloatRunner(private val adb: AdbExecutor, private val deviceId:
         if (TvFactsReader.home(adb) == home) null
         else if (adb.shell(AdbCommands.enable(pkg)).ok && AdbParsers.containsPackage(adb.shell(AdbCommands.enabledFilter(pkg)).output, pkg)) {
             add(out, TvHistory(deviceId, clock(), pkg, false, true, "Deshecho: el TV perdía su pantalla de inicio"))
-            "$pkg se ha vuelto a activar: sin ella el TV perdía su pantalla de inicio. Se ha parado aquí."
+            "$pkg se ha vuelto a activar: sin ella el TV perdía su pantalla de inicio, o no dejaba comprobarla. Se ha parado aquí."
         } else "El TV ha perdido su pantalla de inicio y no se ha podido volver a activar $pkg. Pulsa «Restaurar» ahora, sin apagar el TV."
-    } catch (e: AdbUnavailableException) { "Conexión perdida al comprobar la pantalla de inicio. Vuelve a conectar y mira el TV: si algo falla, pulsa «Restaurar»." }
+    } catch (e: AdbUnavailableException) { lost = true; "Conexión perdida al comprobar la pantalla de inicio. Vuelve a conectar y mira el TV: si algo falla, pulsa «Restaurar»." }
 
     companion object {
         /** No se sabe si el cambio llegó a hacerse: se ofrece restaurarlo (activar algo ya activado no hace nada). */
