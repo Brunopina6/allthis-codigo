@@ -69,7 +69,8 @@ fun FinderScreen(data: AppData, store: Store, onBack: () -> Unit) {
     var favMsg by remember { mutableStateOf<String?>(null) }
     val favScope = rememberCoroutineScope()
     // 9-dic: buscar también ARCHIVOS dentro de las publicaciones, como Android (por defecto, proyectos como antes).
-    var what by remember { mutableStateOf("Proyectos") }
+    // 16-dic: se abre en «Archivos», que es lo que se viene a buscar y donde están todos los sitios. «Proyectos» es solo GitHub.
+    var what by remember { mutableStateOf("Archivos") }
     val files = remember { FileSearchState() }
     fun search(text: String) {
         val t = text.trim()
@@ -84,13 +85,13 @@ fun FinderScreen(data: AppData, store: Store, onBack: () -> Unit) {
         }
     }
     // Un enlace de GitHub compartido desde otra app (10-dic, plan 3.4): se abre como si se hubiera pegado aquí.
-    androidx.compose.runtime.LaunchedEffect(Unit) { com.allthis.ios.data.SharedHandoff.takeGithub()?.let { q = it; search(it) } }
+    androidx.compose.runtime.LaunchedEffect(Unit) { com.allthis.ios.data.SharedHandoff.takeGithub()?.let { what = "Proyectos"; q = it; search(it) } }
     open?.let { repo -> RepoScreen(repo, repo in data.finderFavs, { store.toggleFinderFav(repo) }, { open = null }, store, data.finderFileFavs); return }
     val pending = com.allthis.ios.data.FinderUpdates.pending(data).toMap()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("File Finder", onBack, icon = nodeStyle("tools.finder").icon)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { ChoiceChips(listOf("Proyectos", "Archivos"), what, { it }, { what = it }, Modifier.testTag("buscar-que")) }
+            item { ChoiceChips(listOf("Archivos", "Proyectos"), what, { it }, { what = it }, Modifier.testTag("buscar-que")) }
             if (what == "Archivos") fileSearchItems(files, data, store, favScope) { open = it } else item {
                 AllThisTextField(q, { q = it }, "Programa, proyecto o enlace de GitHub", Modifier.fillMaxWidth().testTag("buscar-github"), leading = AllThisIcons.Search)
                 Spacer(Modifier.height(8.dp))
@@ -111,8 +112,8 @@ fun FinderScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 items(data.finderFileFavs, key = { "favfile-" + it.url }) { f ->
                     AllThisCard(Modifier.fillMaxWidth().testTag("archivo-favorito")) {
                         Text(f.name, color = AllThisColors.Ink, style = MaterialTheme.typography.titleSmall)
-                        Text(listOfNotNull(f.repo, f.tag.ifBlank { null }, if (f.size > 0) GitHub.size(f.size) else null).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.pressable { open = f.repo })
+                        Text(listOfNotNull(f.from.label, f.repo.takeIf { it != f.from.label }, f.tag.ifBlank { null }, if (f.size > 0) GitHub.size(f.size) else null).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.pressable { if (f.from == com.allthis.ios.data.FinderSource.GITHUB) open = f.repo else Links.open(f.page) })
                         Row {
                             SubtleButton("Descargar", { favScope.launch { favMsg = startDownload(store, f.repo, f.release(), f.asset()) } }, Modifier.testTag("descargar-favorito-${f.name}"), icon = AllThisIcons.Download)
                             SubtleButton("Quitar", { store.removeFinderFileFav(f.url) }, Modifier.testTag("quitar-favorito-${f.name}"))

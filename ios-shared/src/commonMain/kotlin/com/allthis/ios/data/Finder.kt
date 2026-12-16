@@ -22,7 +22,8 @@ object GitHub {
     }
     data class Release(val tag: String, val name: String, val date: String, val prerelease: Boolean, val assets: List<Asset>, val url: String, val notes: String = "")
 
-    fun searchUrl(q: String, page: Int = 1) = "$API/search/repositories?q=${q.trim().encodeUrl()}&sort=stars&order=desc&per_page=20&page=$page"
+    /** Por relevancia de GitHub (antes por estrellas: «vlc» enseñaba proyectos famosos que solo lo mencionan) y sin la extensión escrita. */
+    fun searchUrl(q: String, page: Int = 1) = "$API/search/repositories?q=${FinderTerms.parse(q).text.encodeUrl()}&per_page=20&page=$page"
     fun releasesUrl(fullName: String) = "$API/repos/$fullName/releases?per_page=10"
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -67,8 +68,26 @@ object GitHub {
 }
 
 object FileKinds {
+    /** Los que son programas: solo en ellos se deduce una versión del nombre. */
+    val software = setOf("iPhone", "Android", "Windows", "Mac", "Linux", "Comprimido", "Firma", "Disco", "Otro")
+    private val documents = setOf("pdf", "epub", "mobi", "djvu", "doc", "docx", "odt", "xls", "xlsx", "ods", "ppt", "pptx", "odp", "txt", "csv", "md", "rtf")
+    private val audio = setOf("mp3", "flac", "ogg", "oga", "opus", "wav", "m4a", "mid", "midi")
+    private val video = setOf("mp4", "mkv", "webm", "ogv", "avi", "mov", "srt")
+    private val images = setOf("jpg", "jpeg", "png", "gif", "svg", "webp", "tif", "tiff", "bmp")
+    val all = listOf("iPhone", "Android", "Windows", "Mac", "Linux", "Disco", "Documento", "Audio", "Vídeo", "Imagen", "Comprimido", "Firma", "Otro")
+
     fun of(name: String): String {
         val n = name.lowercase()
+        val ext = n.substringAfterLast('.', "")
+        // Antes que los sistemas: «pharmacy.pdf» contiene «mac» y no es un programa de Mac.
+        when {
+            n.contains("checksum") || n.contains("sha256sums") -> return "Firma"
+            ext in documents -> return "Documento"
+            ext in audio -> return "Audio"
+            ext in video -> return "Vídeo"
+            ext in images -> return "Imagen"
+            ext == "iso" || ext == "img" -> return "Disco"
+        }
         return when {
             n.endsWith(".ipa") -> "iPhone"
             n.endsWith(".apk") || n.endsWith(".aab") -> "Android"

@@ -16,7 +16,7 @@ movilidad: Mobility ChargeFilters FuelCache MapPins Electricity
 compras: HomeShop ShoppingReview
 automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch AutomationSync OwnAutomations OwnActions DoneLinks ClockLinks
 copias: Backup BackupStream AutoBackup DriveSync GoogleDrive AndroidImport
-herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
+herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderSources FinderTerms FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
 seguridad: CyberDiag CyberFiles CyberLab CyberLan CyberLookups CyberNet CyberPasswords CyberTools CyberUrl PwnedCheck NetPath SafetyCheck
 asistente: Assistant LlmPrompts LocalLlm
 inicio: HomeReview PlanInicio Summary SummaryMore Recent WeekReview GoTo IncomingLinks SharedIntake ShowMode

@@ -55,6 +55,7 @@ class OnlineTest {
         Net.fake = { url -> when { url.startsWith(GitHub.API + "/search") -> search; url == GitHub.releasesUrl("localsend/localsend") -> releases; else -> null } }
         val store = Store()
         rule.setContent { AllThisIosApp(store, Screen.Finder) }
+        rule.onNodeWithText("Proyectos").performClick()
         rule.onNodeWithTag("buscar-github").performTextInput("localsend")
         rule.onNodeWithTag("buscar").performClick()
         rule.waitForIdle()
@@ -75,6 +76,7 @@ class OnlineTest {
     @Test fun limiteDeGitHubSeExplica() {
         Net.fake = { """{"message":"API rate limit exceeded"}""" }
         rule.setContent { AllThisIosApp(Store(), Screen.Finder) }
+        rule.onNodeWithText("Proyectos").performClick()
         rule.onNodeWithTag("buscar-github").performTextInput("algo")
         rule.onNodeWithTag("buscar").performClick()
         rule.waitForIdle()

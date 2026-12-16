@@ -1,5 +1,11 @@
 package com.allthis.ios.data
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.minus
 import kotlinx.serialization.Serializable
@@ -10,8 +16,8 @@ import kotlinx.serialization.json.longOrNull
 import kotlin.math.ln
 
 /**
- * File Finder (9-dic): buscar ARCHIVOS dentro de las publicaciones de GitHub, como `core-finder/Search.kt` de Android:
- * modos de coincidencia, filtros, orden, páginas y búsquedas guardadas. Solo la API pública de GitHub, sin cuenta.
+ * File Finder: buscar ARCHIVOS, como `core-finder/Search.kt` de Android: modos de coincidencia, filtros, orden, páginas y
+ * búsquedas guardadas. Desde el 16-dic, en varios sitios públicos a la vez ([FinderSource]); antes solo en GitHub.
  * Los enlaces manuales de Android no existen en el iPhone (no hay extensión de compartir en LiveContainer).
  */
 data class FoundFile(
@@ -30,6 +36,10 @@ data class FoundFile(
     val url: String,
     val downloads: Long,
     val digest: String = "",
+    /** 16-dic: de qué sitio viene, con qué licencia y en qué otros sitios está el mismo archivo. */
+    val source: FinderSource = FinderSource.GITHUB,
+    val license: String = "",
+    val alsoIn: List<String> = emptyList(),
 ) {
     fun asset(): GitHub.Asset = GitHub.Asset(name, size, downloads, url, digest)
     fun release(): GitHub.Release = GitHub.Release(tag, releaseName, published, prerelease, listOf(asset()), pageUrl)
@@ -53,11 +63,15 @@ data class FinderFilter(
     val minVersion: String = "",
     val maxVersion: String = "",
     val includePrerelease: Boolean = true,
+    /** 16-dic: sitios donde buscar ([FinderSource.name]). Vacío = todos. */
+    val sources: List<String> = emptyList(),
 ) {
-    val active: Boolean get() = kinds.isNotEmpty() || from.isNotBlank() || to.isNotBlank() || minVersion.isNotBlank() || maxVersion.isNotBlank() || !includePrerelease
+    val chosenSources: Set<FinderSource> get() = sources.mapNotNull(FinderSource::of).toSet().ifEmpty { FinderSource.entries.toSet() }
+    val active: Boolean get() = sources.isNotEmpty() || kinds.isNotEmpty() || from.isNotBlank() || to.isNotBlank() || minVersion.isNotBlank() || maxVersion.isNotBlank() || !includePrerelease
 
     fun accepts(f: FoundFile): Boolean {
         if (kinds.isNotEmpty() && f.kind !in kinds) return false
+        if (f.source !in chosenSources) return false
         if (!includePrerelease && (f.prerelease || f.version.isPrerelease)) return false
         if (from.isNotBlank() || to.isNotBlank()) {
             if (f.published.length < 10) return false
@@ -101,9 +115,14 @@ object FinderQuery {
     private fun words(s: String) = TextNorm.words(s)
 
     /** Puntuación (mayor = más relevante) o null si no coincide. Una consulta vacía coincide con todo (0). */
-    fun score(query: String, mode: FinderMatch, f: FoundFile): Double? {
-        val q = words(query)
+    fun score(query: String, mode: FinderMatch, f: FoundFile): Double? = score(FinderTerms.parse(query), query, mode, f)
+
+    internal fun score(t: FinderTerms, query: String, mode: FinderMatch, f: FoundFile): Double? {
+        if (!t.acceptsExt(f.name)) return null
+        // Sin extensión escrita también se mira tal cual («vlc.desktop» no acaba en una extensión conocida).
+        val q = t.words
         if (q.isEmpty()) return 0.0
+        if (TextNorm.normalize(query) == TextNorm.normalize(f.name)) return 130.0
         val name = words(VersionDetector.stripExtension(f.name))
         val project = words(f.project.replace('/', ' '))
         val extra = words(listOf(f.releaseName, f.tag).joinToString(" "))
@@ -129,7 +148,11 @@ object FinderQuery {
 
     private fun allWords(q: List<String>, name: List<String>, project: List<String>, extra: List<String>): Double? {
         val all = name + project + extra
-        if (!q.all { w -> all.any { it.startsWith(w) } }) return null
+        // «smart tube» = «SmartTube» y «smarttube» = «smart-tube»: sin separadores, con menos puntos que la coincidencia por palabras.
+        if (!q.all { w -> all.any { it.startsWith(w) } }) {
+            val glued = q.joinToString("")
+            return if (glued.length >= 4 && listOf(name, project, extra).any { glued in it.joinToString("") }) 40.0 else null
+        }
         val inName = q.count { w -> name.any { it.startsWith(w) } }
         return 50.0 + inName * 10 + (if (containsPhrase(name, q)) 15 else 0)
     }
@@ -193,7 +216,11 @@ object FinderSorter {
     }
 
     fun apply(query: String, mode: FinderMatch, filter: FinderFilter, key: FinderSortKey, ascending: Boolean, files: List<FoundFile>): List<FinderScored> =
-        sort(files.filter(filter::accepts).mapNotNull { f -> FinderQuery.score(query, mode, f)?.let { FinderScored(f, it) } }, key, ascending)
+        FinderTerms.parse(query).let { t ->
+            // Un enlace o «usuario/repo» ya dice de dónde: se enseñan todos sus archivos (el enlace entero no está en ningún nombre).
+            val direct = GitHub.repoFromLink(query) != null
+            sort(files.filter(filter::accepts).mapNotNull { f -> (if (direct) 0.0 else FinderQuery.score(t, query, mode, f))?.let { FinderScored(f, it) } }, key, ascending)
+        }
 }
 
 /** Variantes de un mismo archivo (misma versión de un proyecto en distintas arquitecturas), como `FileGroup` de Android. */
@@ -205,6 +232,8 @@ data class FinderFileGroup(val key: String, val files: List<FoundFile>) {
 object FinderGrouping {
     /** Clave de variante (Android: `Grouping.variantKey`): proyecto + versión + nombre sin arquitectura ni versión + tipo. */
     fun variantKey(f: FoundFile): String {
+        // Solo los programas tienen variantes: «01.mp3» y «02.mp3» son dos canciones, no dos versiones de la misma.
+        if (f.kind !in FileKinds.software || f.source !in setOf(FinderSource.GITHUB, FinderSource.GITLAB)) return f.url
         val base = VersionDetector.stripExtension(Arch.strip(f.name)).lowercase()
             .replace(f.tag.lowercase().removePrefix("v"), "")
             .replace(f.version.normalized.lowercase(), "")
@@ -223,9 +252,12 @@ object FinderGrouping {
 /** Una página de resultados: lo que llegó, si hay más y los errores por repositorio (resultados parciales). */
 data class FinderPage(val files: List<FoundFile>, val page: Int, val hasMore: Boolean, val errors: List<String> = emptyList(), val cancelled: Boolean = false)
 
+/** Lo que dan varios sitios a la vez. [next]: la página siguiente de cada sitio que tiene más; [failed]: la que no se pudo leer (para reintentar). */
+data class FinderRound(val files: List<FoundFile>, val next: Map<FinderSource, Int>, val failed: Map<FinderSource, Int>, val errors: List<String>, val cancelled: Boolean)
+
 /**
- * Buscador de archivos (Android: `FederatedSearch`, solo la parte de GitHub). Busca repositorios de 4 en 4 y lee las 10
- * últimas publicaciones de cada uno; un «usuario/repo» o un enlace de github.com va directo a sus publicaciones (y entonces
+ * Buscador de archivos (Android: `FederatedSearch`). [federated] pregunta a todos los sitios a la vez; [search] es la parte de
+ * GitHub: busca repositorios de 4 en 4 (sin cuenta son 60 lecturas por hora: cada búsqueda gasta hasta 4) y lee las 10 últimas publicaciones de cada uno; un «usuario/repo» o un enlace de github.com va directo a sus publicaciones (y entonces
  * las páginas son de publicaciones). Los repositorios archivados se saltan salvo que sea el único resultado.
  */
 object FinderFileSearch {
@@ -233,7 +265,7 @@ object FinderFileSearch {
     const val releasesPerRepo = 10
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun reposUrl(q: String, page: Int) = "${GitHub.API}/search/repositories?q=${q.trim().encodeUrl()}&sort=stars&order=desc&per_page=$reposPerPage&page=$page"
+    fun reposUrl(q: String, page: Int) = "${GitHub.API}/search/repositories?q=${FinderTerms.parse(q).text.encodeUrl()}&per_page=$reposPerPage&page=$page"
     fun releasesUrl(repo: String, page: Int) = "${GitHub.API}/repos/$repo/releases?per_page=$releasesPerRepo&page=$page"
 
     /** `total_count` de la búsqueda de repositorios (0 si no viene). */
@@ -254,10 +286,11 @@ object FinderFileSearch {
         val direct = GitHub.repoFromLink(q)
         var hasMore = false
         val repos: List<String> = if (direct != null) listOf(direct) else {
-            val body = Net.fetch(reposUrl(q, page))
+            val reply = FinderHttp.get("GitHub", reposUrl(q, page))
+            val body = reply.text
             val list = body?.let(GitHub::repos)
             if (list == null) {
-                errors += "GitHub no responde o se ha llegado al límite de búsquedas (10 por minuto sin cuenta)."
+                errors += reply.problem ?: "GitHub ha respondido algo que no se entiende."
                 emptyList()
             } else {
                 hasMore = page.toLong() * reposPerPage < minOf(total(body), 1000L)
@@ -266,13 +299,48 @@ object FinderFileSearch {
         }
         for (repo in repos) {
             if (cancelled()) return FinderPage(files, page, hasMore, errors, cancelled = true)
-            val rel = Net.fetch(releasesUrl(repo, if (direct != null) page else 1))?.let(GitHub::releases)
-            if (rel == null) { errors += "$repo: no se pudieron leer sus publicaciones"; continue }
+            val reply = FinderHttp.get("GitHub", releasesUrl(repo, if (direct != null) page else 1))
+            val rel = reply.text?.let(GitHub::releases)
+            if (rel == null) {
+                // Con el límite agotado, las siguientes fallarían igual: se dice una vez y se deja de preguntar.
+                if (reply.problem?.contains("límite") == true) { errors += reply.problem; break }
+                errors += "$repo: no se pudieron leer sus publicaciones"; continue
+            }
             if (direct != null) hasMore = rel.size >= releasesPerRepo
             files += toFiles(repo, rel)
             onPartial(files.toList())
         }
         return FinderPage(files, page, hasMore, errors, cancelled = cancelled())
+    }
+
+    /** Sitios a los que se preguntará: los elegidos que puedan tener esa extensión. Un enlace o «usuario/repo» va solo a GitHub. */
+    fun targets(query: String, chosen: Set<FinderSource>): Set<FinderSource> =
+        if (GitHub.repoFromLink(query) != null) setOf(FinderSource.GITHUB)
+        else FinderTerms.parse(query).let { t -> if (t.text.isBlank()) emptySet() else chosen.filter { it.serves(t.exts) }.toSet() }
+
+    /**
+     * Pregunta a la vez a cada sitio de [pages] por su página. Cada sitio enseña lo suyo en cuanto llega y, si uno falla, los demás siguen: su error queda
+     * en [FinderRound.errors] y el sitio en [FinderRound.failed]. Nunca descarga archivos.
+     */
+    suspend fun federated(query: String, pages: Map<FinderSource, Int>, cancelled: () -> Boolean = { false }, onPartial: (List<FoundFile>) -> Unit = {}): FinderRound = coroutineScope {
+        val terms = FinderTerms.parse(query)
+        val lock = Mutex()
+        val got = LinkedHashMap<FinderSource, List<FoundFile>>()
+        suspend fun show(s: FinderSource, files: List<FoundFile>) = lock.withLock { got[s] = files; if (!cancelled()) onPartial(FinderSource.entries.flatMap { got[it].orEmpty() }) }
+        val jobs = pages.entries.sortedBy { it.key.ordinal }.map { (s, page) ->
+            async {
+                val p = if (s == FinderSource.GITHUB) search(query, page, cancelled).let { SourcePage(it.files, it.hasMore, it.errors) } else s.ask(terms, page)
+                show(s, p.files)
+                s to p
+            }
+        }
+        // «Cancelar» no espera al sitio más lento: se queda lo que ya había llegado.
+        while (jobs.any { it.isActive } && !cancelled()) delay(50)
+        val stopped = cancelled()
+        if (stopped) jobs.forEach { it.cancel() }
+        val done = if (stopped) jobs.filter { it.isCompleted && !it.isCancelled }.map { it.await() } else jobs.awaitAll()
+        FinderRound(done.flatMap { it.second.files }, done.filter { it.second.hasMore }.associate { it.first to pages.getValue(it.first) + 1 },
+            done.filter { it.second.failed }.associate { it.first to pages.getValue(it.first) }, done.flatMap { it.second.problems }, stopped)
     }
 }
 

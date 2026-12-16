@@ -71,6 +71,7 @@ class HuecosFinalesTest {
     @Before fun limpio() {
         dir = kotlin.io.path.createTempDirectory("allthis-ios-huecos").toFile()
         System.setProperty("allthis.ios.dir", dir.path)
+        com.allthis.ios.data.Http.handler = null
         Net.fake = null; Downloader.fake = null; Downloader.hold = false; DownloadQueue.reset(); AppDisk.fakeSpace = null
         Device.playing = null; Device.progress = 0f; Device.volume = 1f
     }
@@ -149,15 +150,16 @@ class HuecosFinalesTest {
 
     private fun fakeGitHub(broken: String? = null): MutableList<String> {
         val asked = mutableListOf<String>()
-        Net.fake = { url ->
+        com.allthis.ios.data.Http.handler = { _, url, _, _ ->
             asked += url
-            when {
+            val body = when {
                 url.startsWith(FinderFileSearch.reposUrl("player", 1).substringBefore("&page=")) -> repos
                 url == FinderFileSearch.releasesUrl("a/player", 1) -> releasesJson("a/player", "player-1.0.apk", "player-1.0.exe")
                 url == FinderFileSearch.releasesUrl("c/player", 1) -> if (broken == "c/player") null else releasesJson("c/player", "player-mac.dmg")
                 url == FinderFileSearch.releasesUrl("u/app", 2) -> releasesJson("u/app", "app.zip")
                 else -> null
             }
+            if (body == null) 404 to null else 200 to body.encodeToByteArray()
         }
         return asked
     }
@@ -185,7 +187,7 @@ class HuecosFinalesTest {
         val c = FinderFileSearch.search("player", 1, cancelled = { n++ > 0 })
         assertTrue(c.cancelled); assertEquals(2, c.files.size)
         // Sin conexión: error y nada inventado.
-        Net.fake = { null }
+        com.allthis.ios.data.Http.handler = null
         val off = FinderFileSearch.search("player", 1)
         assertTrue(off.files.isEmpty() && off.errors.single().contains("GitHub no responde"))
     }

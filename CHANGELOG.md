@@ -15,6 +15,11 @@
   un aviso mientras sonaba lo callaba. Ninguna de las dos cosas pasa ya, ni quedan dos alarmas del mismo aviso a la misma hora. Las decisiones están en
   Kotlin, con pruebas (`AlarmLedger.kt`); Swift solo hace las llamadas a iOS.
 - **Gastos automáticos.** Los importes en formato inglés se leían mal («€1,234.56» como 1,23 €), y el número de la tarjeta podía pegarse al importe.
+- **File Finder: el buscador de archivos.** Escribir la extensión («vlc apk») lo dejaba casi siempre vacío: se mandaba a GitHub como una palabra más y luego
+  se exigía dentro del nombre sin extensión. Además solo miraba GitHub, ordenado por fama. Ahora entiende nombre y tipo («manual.pdf», «ubuntu iso»), y
+  pregunta a la vez a GitHub, GitLab, F-Droid, Internet Archive (solo con licencia declarada), Wikimedia Commons y Zenodo: API oficiales, gratis y sin claves.
+  Filtros por sitio y por documento, audio, vídeo e imagen; el mismo archivo sale una vez; cada sitio lleva sus páginas; si uno falla, los demás siguen,
+  se dice por qué y se reintenta solo ese. «Comprobar enlaces» mira si siguen disponibles sin descargarlos. Se abre en «Archivos» (`FinderSources.kt`).
 - **Gastos de Atajos sin importe.** La acción los descartaba. Ahora esperan en Captura automática de gastos, cifrados como el resto de los datos, hasta
   que la persona escribe el importe o los quita. No cuentan en ningún total. Los códigos, claves, saldos e ingresos siguen sin guardarse (`PendingExpense.kt`).
 - **Bóveda: carreras corregidas.** Si se cerraba mientras se preparaba una copia, la copia podía salir incompleta sin decirlo; y un cambio hecho
