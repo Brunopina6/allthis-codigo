@@ -54,6 +54,10 @@ internal sealed interface Confirm {
     data class Restore(val packages: List<String>) : Confirm
     data class Forget(val device: TvDevice) : Confirm
     data class Revoke(val device: TvDevice) : Confirm
+    /** El equipo se anuncia ahora en otra IP: se pregunta antes de conectar a una dirección distinta de la guardada. */
+    data class Moved(val device: TvDevice, val endpoint: LanEndpoint) : Confirm
+    /** Cualquier otra acción que pida permiso (16-dic): qué se va a hacer, el botón y lo que hace. */
+    data class Ask(val text: String, val action: String, val run: () -> Unit) : Confirm
 }
 
 internal data class DevState(
@@ -80,6 +84,10 @@ internal data class DevState(
     val inventory: List<InvRow>? = null,
     val selected: Set<String> = emptySet(),
     val plan: DebloatPlan? = null,
+    /** Cambios del plan aceptados uno a uno. Ninguno lo está de entrada. */
+    val accepted: Set<String> = emptySet(),
+    val facts: TvFacts = TvFacts(),
+    val compat: TvCompat? = null,
     // Monitor
     val monitor: MonitorSnapshot? = null,
     /** Refresco automático mientras la pestaña Monitor está abierta (nada sigue midiendo al salir). */
@@ -110,6 +118,9 @@ internal class DeviceToolsController(
     private val ops = SupervisorJob()
     private var stopBrowse: (() -> Unit)? = null
     private val catalog: DebloatCatalog = DebloatCatalog.builtIn
+    val extras = TvExtras(this, store, clock)
+    /** Ya se ha intentado volver solo desde la última vez que la persona pulsó conectar o que algo funcionó. */
+    private var retried = false
 
     val devices: List<TvDevice> get() = store.data.value.tvDevices
     private val history: List<TvHistory> get() = store.data.value.tvHistory
@@ -118,7 +129,7 @@ internal class DeviceToolsController(
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
     fun dismissConfirm() = _state.update { it.copy(confirm = null) }
-    private fun say(m: String) = _state.update { it.copy(message = m) }
+    internal fun say(m: String) = _state.update { it.copy(message = m) }
 
     fun setTab(t: DevTab) {
         _state.update { it.copy(tab = t) }
@@ -127,6 +138,7 @@ internal class DeviceToolsController(
             DevTab.Apps -> if (_state.value.apps == null) loadApps()
             DevTab.Optimize -> if (_state.value.inventory == null) loadInventory()
             DevTab.Monitor -> if (_state.value.monitor == null) refreshMonitor()
+            DevTab.Files -> if (extras.state.value.files == null) extras.openDir(TvPath.home)
             else -> Unit
         }
     }
@@ -134,7 +146,7 @@ internal class DeviceToolsController(
     // ---------- Equipos ----------
 
     /** @return el problema o null si se guardó. */
-    fun addDevice(alias: String, address: String): String? {
+    fun addDevice(alias: String, address: String, service: String = ""): String? {
         val ep = when (val r = LanAddress.parse(address)) {
             is LanAddress.Result.Error -> return r.reason
             is LanAddress.Result.Ok -> r.endpoint
@@ -142,9 +154,34 @@ internal class DeviceToolsController(
         if (devices.any { it.host == ep.host && it.port == ep.port }) return "Ese equipo ya está guardado"
         val id = (1..16).map { "abcdefghijklmnopqrstuvwxyz0123456789"[Random.nextInt(36)] }.joinToString("")
         val clean = alias.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().take(40).ifBlank { "TV" }
-        store.update { d -> d.copy(tvDevices = d.tvDevices + TvDevice(id, clean, ep.host, ep.port)) }
+        store.update { d -> d.copy(tvDevices = d.tvDevices + TvDevice(id, clean, ep.host, ep.port, service = service)) }
         return null
     }
+
+    private fun change(id: String, f: (TvDevice) -> TvDevice) = store.update { data -> data.copy(tvDevices = data.tvDevices.map { if (it.id == id) f(it) else it }) }
+
+    fun toggleFavorite(d: TvDevice) = change(d.id) { it.copy(favorite = !it.favorite) }
+
+    /** Cambia el nombre o la dirección sin perder la autorización ni el historial. @return el problema o null. */
+    fun editDevice(d: TvDevice, alias: String, address: String): String? {
+        val ep = when (val r = LanAddress.parse(address)) { is LanAddress.Result.Error -> return r.reason; is LanAddress.Result.Ok -> r.endpoint }
+        if (devices.any { it.id != d.id && it.host == ep.host && it.port == ep.port }) return "Ya hay otro equipo con esa dirección"
+        val clean = alias.filterNot { it.isISOControl() }.trim().take(40).ifBlank { d.alias }
+        change(d.id) { it.copy(alias = clean, host = ep.host, port = ep.port) }
+        return null
+    }
+
+    internal fun ask(text: String, action: String, run: () -> Unit) = _state.update { it.copy(confirm = Confirm.Ask(text, action, run)) }
+    internal fun remember(h: TvHistory) = store.update { d ->
+        d.copy(tvHistory = d.tvHistory.filterNot { it.deviceId == h.deviceId && it.pkg == h.pkg && it.note == DebloatRunner.STARTED } + h)
+    }
+    internal fun intend(h: TvHistory): Boolean { remember(h); return store.flush() }
+    internal fun transfer(t: Transfer?) = _state.update { it.copy(transfer = t) }
+    internal fun transferProgress(n: Long) = _state.update { st -> st.copy(transfer = st.transfer?.copy(sent = n)) }
+    internal fun transferEnd(error: String?) = _state.update { st -> st.copy(transfer = st.transfer?.copy(done = error == null, error = error)) }
+
+    /** Cambios hechos por AllThis en ese TV que siguen sin deshacer. */
+    fun unrestored(id: String): Int = pendingRestore(id).size + (if (extras.savedSettings(id).isEmpty()) 0 else 1)
 
     fun askForget(d: TvDevice) = _state.update { it.copy(confirm = Confirm.Forget(d)) }
     fun askRevoke(d: TvDevice) = _state.update { it.copy(confirm = Confirm.Revoke(d)) }
@@ -171,12 +208,17 @@ internal class DeviceToolsController(
         stopBrowse = NetProbe.browse(discoveryTypes, onFound = { svc ->
             val pairing = svc.type.contains("pairing")
             val tls = svc.type.contains("tls")
-            val host = svc.host ?: return@browse
-            NetProbe.resolve(host) { ips, _ ->
-                val ep = ips.orEmpty().firstNotNullOfOrNull { ip -> LanAddress.fromDiscovered(ip, svc.port ?: LanAddress.defaultPort) }
+            fun show(ips: List<String>) {
+                val ep = ips.firstNotNullOfOrNull { ip -> LanAddress.fromDiscovered(ip, svc.port ?: LanAddress.defaultPort) }
+                // El nombre del anuncio se guarda para encontrarlo si un día cambia de IP.
+                if (ep != null && !pairing) devices.firstOrNull { it.host == ep.host && it.service.isBlank() }?.let { d -> change(d.id) { it.copy(service = svc.name) } }
                 val item = Discovered(svc.name.take(60), ep, tls, pairing)
                 _state.update { st -> st.copy(discovered = (st.discovered.filterNot { it.name == item.name && it.tls == tls && it.pairing == pairing } + item).take(20)) }
             }
+            // La IP ya viene en el anuncio; si no, se pregunta por el nombre del equipo.
+            val ip = svc.ip
+            val host = svc.host
+            if (ip != null) show(listOf(ip)) else if (host != null) NetProbe.resolve(host) { ips, _ -> show(ips.orEmpty()) }
         }, onError = { e -> _state.update { it.copy(discoverError = e, discovering = false) } })
         scope.launch { kotlinx.coroutines.delay(20_000); if (_state.value.discovering) stopDiscovery() }
     }
@@ -188,13 +230,17 @@ internal class DeviceToolsController(
 
     // ---------- Conexión ----------
 
-    fun connect(d: TvDevice) {
+    fun connect(d: TvDevice) { retried = false; open(d) }
+
+    /** [again]: se vuelve solo tras un corte, a la misma pestaña. [search]: si no contesta, buscarlo una vez en la red. */
+    private fun open(d: TvDevice, again: Boolean = false, search: Boolean = true) {
         val ep = LanAddress.fromDiscovered(d.host, d.port) ?: return say("La dirección guardada no es válida")
         disconnect()
         _state.update {
-            DevState(activeId = d.id, link = LinkState.Connecting, discovered = it.discovered)
+            DevState(activeId = d.id, link = LinkState.Connecting, discovered = it.discovered, tab = if (again) it.tab else DevTab.Remote, linkMessage = if (again) "Se ha cortado. Volviendo a conectar…" else null)
         }
         job = scope.launch {
+            var answered = false
             try {
                 val pub = withContext(Dispatchers.Default) { AdbKeyStore.publicKey(d.id, create = true) }
                     ?: throw AdbUnavailableException("No se pudo crear la clave en el Llavero del iPhone")
@@ -205,7 +251,8 @@ internal class DeviceToolsController(
                         ?: throw AdbUnavailableException("No se pudo preparar el certificado en el Llavero del iPhone")
                     AdbTls.upgrade(plain, identity, tlsTimeoutMs)
                 }
-                val c = AdbClient.connect(ep.host, ep.port, KeychainSigner(d.id), tlsUpgrade = upgrade) { _state.update { it.copy(link = LinkState.WaitingApproval) } }
+                val c = AdbClient.connect(ep.host, ep.port, KeychainSigner(d.id), tlsUpgrade = upgrade) { answered = true; _state.update { it.copy(link = LinkState.WaitingApproval) } }
+                answered = true
                 client = c
                 val props = AdbParsers.getprop(c.shell(AdbCommands.getprop()).output)
                 val info = DeviceInfo.fromProps(props.ifEmpty { c.props })
@@ -215,15 +262,40 @@ internal class DeviceToolsController(
                     })
                 }
                 _state.update { it.copy(link = LinkState.Connected, info = info, linkMessage = null) }
+                if (again) setTab(_state.value.tab) // vuelve a leer lo que se estaba viendo
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AdbUnavailableException) {
                 client?.close(); client = null
-                _state.update { it.copy(link = LinkState.Error, linkMessage = e.message) }
+                // Solo si ya se conectó alguna vez y ahora no contesta nadie: puede haber cambiado de puerto o de IP.
+                val found = if (search && !answered && (d.authorized || d.paired)) {
+                    _state.update { it.copy(linkMessage = "No contesta donde estaba. Buscándolo en tu red…") }
+                    TvLocator.find(d, scope)
+                } else null
+                when {
+                    found == null -> _state.update { it.copy(link = LinkState.Error, linkMessage = e.message) }
+                    found.endpoint.host == d.host -> {
+                        change(d.id) { it.copy(port = found.endpoint.port, service = found.service) }
+                        devices.firstOrNull { it.id == d.id }?.let { now -> scope.launch { open(now, again, search = false) } }
+                    }
+                    else -> _state.update { it.copy(link = LinkState.Error, linkMessage = e.message, confirm = Confirm.Moved(d, found.endpoint)) }
+                }
             } catch (e: Exception) {
                 client?.close(); client = null
                 _state.update { it.copy(link = LinkState.Error, linkMessage = "No se pudo conectar") }
             }
+        }
+    }
+
+    /** Un solo intento automático tras un corte. No repite la orden que falló: puede que sí llegara. */
+    private fun comeBack() {
+        val id = _state.value.activeId ?: return
+        if (retried) return
+        retried = true
+        scope.launch {
+            kotlinx.coroutines.delay(comeBackMs)
+            val d = devices.firstOrNull { it.id == id } ?: return@launch
+            if (_state.value.activeId == id && _state.value.link == LinkState.Error) open(d, again = true)
         }
     }
 
@@ -283,11 +355,12 @@ internal class DeviceToolsController(
         job?.cancel(); job = null
         ops.cancelChildren()
         client?.close(); client = null
+        extras.reset()
         _state.update { it.copy(link = LinkState.Disconnected, activeId = null, busy = null, linkMessage = null, monitor = null) }
     }
 
     /** Ejecuta algo con la conexión; si cae, lo dice y ofrece reconectar. */
-    private fun withAdb(busy: String?, block: suspend (AdbClient) -> Unit) {
+    internal fun withAdb(busy: String?, block: suspend (AdbClient) -> Unit) {
         val c = client ?: return say("Conecta primero un equipo")
         if (job?.isActive == true && !_state.value.connected) return say("Espera a que termine la conexión")
         // Las órdenes van en fila (p. ej. varias pulsaciones seguidas del mando): cada una espera a la anterior.
@@ -297,9 +370,9 @@ internal class DeviceToolsController(
             previous?.join()
             if (client !== c) return@launch
             if (busy != null) _state.update { it.copy(busy = busy) }
-            try { block(c) }
+            try { block(c); retried = false }
             catch (e: CancellationException) { throw e }
-            catch (e: AdbUnavailableException) { client = null; _state.update { it.copy(link = LinkState.Error, linkMessage = e.message) } }
+            catch (e: AdbUnavailableException) { client = null; _state.update { it.copy(link = LinkState.Error, linkMessage = e.message) }; comeBack() }
             catch (e: IllegalArgumentException) { say(e.message ?: "Dato no válido") }
             finally { if (busy != null) _state.update { it.copy(busy = null) } }
         }
@@ -358,7 +431,9 @@ internal class DeviceToolsController(
 
     // ---------- Captura ----------
 
-    fun capture() = withAdb("Capturando la pantalla del TV") { c ->
+    fun capture() = withAdb("Capturando la pantalla del TV") { c -> captureWith(c) }
+
+    internal suspend fun captureWith(c: AdbClient) {
         val png = c.exec(AdbCommands.screencap())
         if (!ScreenCheck.isPng(png)) say("El TV no devolvió una imagen") else _state.update { it.copy(screenshot = png) }
     }
@@ -372,28 +447,59 @@ internal class DeviceToolsController(
 
     // ---------- Optimización reversible ----------
 
-    fun loadInventory() = withAdb("Leyendo paquetes del sistema") { c ->
-        val classifier = DebloatClassifier(catalog)
+    fun loadInventory() = withAdb("Comprobando qué usa el TV") { c -> readInventory(c) }
+
+    private suspend fun readInventory(c: AdbClient) {
+        val facts = TvFactsReader.read(c)
+        val compat = TvCompat.of(_state.value.info, AdbParsers.getprop(c.shell(AdbCommands.getprop()).output), c.shell(TvCommands.features()).takeIf { it.ok }?.output,
+            c.shell(TvCommands.currentUser()).takeIf { it.ok }?.output, facts)
+        val classifier = DebloatClassifier(catalog, facts)
         val system = AdbParsers.packages(c.shell(AdbCommands.listPackages(PackageScope.System, withVersions = false)).output)
         val disabled = AdbParsers.packages(c.shell(DiagCommand.PmDisabled.command).output).map { it.name }.toSet()
         val rows = system.map { InvRow(it.name, it.name !in disabled, classifier.classify(it.name)) }
-            .sortedWith(compareBy<InvRow>({ if (it.c.klass == DebloatClass.Candidate) -1 else it.c.klass.ordinal }, { it.pkg }))
-        _state.update { it.copy(inventory = rows, selected = emptySet(), plan = null) }
+            .sortedWith(compareBy<InvRow>({ if (it.c.klass.selectable) it.c.klass.ordinal - 100 else it.c.klass.ordinal }, { it.pkg }))
+        _state.update { it.copy(inventory = rows, selected = emptySet(), plan = null, accepted = emptySet(), facts = facts, compat = compat) }
     }
 
     fun toggleSelected(pkg: String) {
         val row = _state.value.inventory?.firstOrNull { it.pkg == pkg } ?: return
-        if (row.c.klass != DebloatClass.Candidate || !row.enabled) return // desconocido/protegido: nunca seleccionable
-        _state.update { it.copy(selected = if (pkg in it.selected) it.selected - pkg else it.selected + pkg, plan = null) }
+        if (!row.c.klass.selectable || !row.enabled || _state.value.compat?.level == TvCompat.Level.None) return // desconocido/protegido/en uso: nunca seleccionable
+        _state.update { it.copy(selected = if (pkg in it.selected) it.selected - pkg else it.selected + pkg, plan = null, accepted = emptySet()) }
     }
 
     fun makePlan() {
         val s = _state.value
         val inv = s.inventory ?: return
-        _state.update { it.copy(plan = DebloatPlanner.plan(s.selected, DebloatClassifier(catalog), inv.associate { r -> r.pkg to r.enabled })) }
+        _state.update { it.copy(plan = DebloatPlanner.plan(s.selected, DebloatClassifier(catalog, s.facts), inv.associate { r -> r.pkg to r.enabled }), accepted = emptySet()) }
     }
 
-    fun askApplyPlan() { _state.value.plan?.takeIf { it.steps.isNotEmpty() }?.let { p -> _state.update { it.copy(confirm = Confirm.ApplyPlan(p)) } } }
+    /** Aceptar (o no) un cambio concreto del plan. Solo se aplican los aceptados. */
+    fun toggleAccepted(pkg: String) = _state.update { st ->
+        if (st.plan?.steps.orEmpty().none { it.pkg == pkg }) st else st.copy(accepted = if (pkg in st.accepted) st.accepted - pkg else st.accepted + pkg)
+    }
+
+    fun askApplyPlan() {
+        val s = _state.value
+        val steps = s.plan?.steps.orEmpty().filter { it.pkg in s.accepted }
+        if (steps.isNotEmpty()) _state.update { it.copy(confirm = Confirm.ApplyPlan(DebloatPlan(steps, emptyList()))) }
+    }
+
+    /** Vuelve a mirar el TV justo antes de cambiar nada: si algo ha empezado a usarse, no se toca. */
+    private suspend fun applyPlan(a: AdbClient, plan: DebloatPlan) {
+        val id = _state.value.activeId ?: return
+        val facts = TvFactsReader.read(a)
+        val off = AdbParsers.packages(a.shell(DiagCommand.PmDisabled.command).output).map { it.name }.toSet()
+        val all = AdbParsers.packages(a.shell(AdbCommands.listPackages(PackageScope.System, withVersions = false)).output).map { it.name }
+        val now = DebloatPlanner.plan(plan.steps.map { it.pkg }, DebloatClassifier(catalog, facts), all.associateWith { it !in off })
+        if (now.rejected.isNotEmpty()) {
+            readInventory(a)
+            return say("No se ha cambiado nada: el TV ha cambiado desde que lo revisaste. " + now.rejected.joinToString(" ") { (p, why) -> "$p: $why." })
+        }
+        val report = DebloatRunner(a, id, clock, facts.home, ::remember, ::intend).apply(plan)
+        _state.update { it.copy(plan = null, selected = emptySet(), accepted = emptySet()) }
+        say(report.error ?: "Hecho: ${report.done} desactivadas. Se pueden restaurar desde el historial.")
+        refreshInventoryQuietly(a)
+    }
     fun askRestore(packages: List<String>) { if (packages.isNotEmpty()) _state.update { it.copy(confirm = Confirm.Restore(packages)) } }
 
     private suspend fun refreshInventoryQuietly(c: AdbClient) {
@@ -413,16 +519,22 @@ internal class DeviceToolsController(
         suspend fun out(cmd: ShellCommand): String? = try {
             c.shell(cmd).takeIf { it.exitCode == 0 }?.output
         } catch (e: CancellationException) { throw e } catch (e: AdbUnavailableException) { throw e } catch (e: Exception) { null }
+        val netA = out(TvCommands.netDev())?.let(TvParsers::net)
+        val mark = kotlin.time.TimeSource.Monotonic.markNow()
         val a = out(AdbCommands.cpuStat())?.let(MonitorParsers::cpuSample)
         kotlinx.coroutines.delay(cpuGapMs)
         val b = out(AdbCommands.cpuStat())?.let(MonitorParsers::cpuSample)
+        val netB = out(TvCommands.netDev())?.let(TvParsers::net)
+        val ms = mark.elapsedNow().inWholeMilliseconds.coerceAtLeast(1)
+        // Si el contador baja (el TV ha cambiado de red), no hay dato: nunca una velocidad negativa.
+        val net = if (netA != null && netB != null && netB.rx >= netA.rx && netB.tx >= netA.tx) NetSample((netB.rx - netA.rx) * 1000 / ms, (netB.tx - netA.tx) * 1000 / ms) else null
         val cpu = if (a != null && b != null) MonitorParsers.cpuUsage(a, b) else null
         val mem = out(AdbCommands.memInfo())?.let(MonitorParsers::memInfo)
         val disk = out(AdbCommands.storage())?.let(MonitorParsers::df)
         val temp = MonitorParsers.temperature(out(AdbCommands.thermalService()), out(AdbCommands.thermalZone0()))
         val bat = out(AdbCommands.battery())
         val up = out(AdbCommands.uptime())?.trim()?.take(120)
-        val snap = MonitorSnapshot(cpu, mem, disk, temp, bat?.let(MonitorParsers::battery), bat != null && MonitorParsers.batteryAbsent(bat), up, clock())
+        val snap = MonitorSnapshot(cpu, mem, disk, temp, bat?.let(MonitorParsers::battery), bat != null && MonitorParsers.batteryAbsent(bat), up, clock(), net)
         _state.update { it.copy(monitor = snap) }
     }
 
@@ -459,15 +571,18 @@ internal class DeviceToolsController(
 
     // ---------- Archivos e instalación ----------
 
-    /** Envía a /sdcard/Download del TV un archivo elegido en Archivos del iPhone. */
+    /** Envía un archivo del iPhone a la carpeta abierta del TV (Download si no se ha abierto ninguna). Nunca escribe encima de otro. */
     fun sendFile(path: String) {
         val bytes = FileIo.readBytes(path) ?: return say("No se pudo leer el archivo")
         if (bytes.size > maxTransfer) return say("Archivo demasiado grande (máximo ${maxTransfer / (1024 * 1024)} MB)")
-        val target = RemotePath.downloadTarget(path.substringAfterLast('/'))
+        val dir = extras.state.value.let { if (it.files == null || it.dir == TvPath.home) RemotePath.downloadDir else it.dir }
+        val name = RemotePath.downloadTarget(path.substringAfterLast('/')).substringAfterLast('/')
         withAdb("Enviando al TV") { c ->
+            val target = TvPath.child(dir, RemotePath.free(name, c.list(dir).map { it.name }))
             _state.update { it.copy(transfer = Transfer(target.substringAfterLast('/'), bytes.size.toLong(), 0)) }
             val err = c.push(bytes, target, (clock() / 1000).toInt()) { n -> _state.update { st -> st.copy(transfer = st.transfer?.copy(sent = n)) } }
             _state.update { st -> st.copy(transfer = st.transfer?.copy(done = err == null, error = err)) }
+            if (err == null) { say("Guardado en $target"); if (extras.state.value.files != null) extras.openDir(dir) }
         }
     }
 
@@ -486,6 +601,11 @@ internal class DeviceToolsController(
         val c = _state.value.confirm ?: return
         _state.update { it.copy(confirm = null) }
         when (c) {
+            is Confirm.Ask -> c.run()
+            is Confirm.Moved -> {
+                change(c.device.id) { it.copy(host = c.endpoint.host, port = c.endpoint.port) }
+                devices.firstOrNull { it.id == c.device.id }?.let(::connect)
+            }
             is Confirm.Forget -> forget(c.device)
             is Confirm.Revoke -> revoke(c.device)
             is Confirm.ForceStop -> withAdb("Deteniendo") { a ->
@@ -516,18 +636,10 @@ internal class DeviceToolsController(
                 a.close(); client = null
                 _state.update { it.copy(link = LinkState.Error, linkMessage = "El TV se está reiniciando. Vuelve a conectar en un minuto.") }
             }
-            is Confirm.ApplyPlan -> withAdb("Aplicando el plan") { a ->
-                val id = _state.value.activeId ?: return@withAdb
-                val report = DebloatRunner(a, id, clock).apply(c.plan)
-                store.update { it.copy(tvHistory = it.tvHistory + report.entries) }
-                _state.update { it.copy(plan = null, selected = emptySet()) }
-                say(report.error ?: "Hecho: ${report.done} desactivadas. Se pueden restaurar desde el historial.")
-                refreshInventoryQuietly(a)
-            }
+            is Confirm.ApplyPlan -> withAdb("Aplicando el plan") { a -> applyPlan(a, c.plan) }
             is Confirm.Restore -> withAdb("Restaurando") { a ->
                 val id = _state.value.activeId ?: return@withAdb
-                val report = DebloatRunner(a, id, clock).restore(c.packages)
-                store.update { it.copy(tvHistory = it.tvHistory + report.entries) }
+                val report = DebloatRunner(a, id, clock, record = ::remember).restore(c.packages)
                 say(report.error ?: "Restauradas ${report.done}")
                 refreshInventoryQuietly(a)
             }
@@ -544,6 +656,8 @@ internal class DeviceToolsController(
         internal var lastCreated: DeviceToolsController? = null
         const val maxTransfer = 300 * 1024 * 1024
         const val tlsTimeoutMs = 10_000
+        /** Espera antes de volver a conectar solo tras un corte (las pruebas la acortan). */
+        internal var comeBackMs = 1_500L
         /** Espera entre las dos lecturas de /proc/stat (las pruebas la acortan). */
         internal var cpuGapMs = 1_000L
         /** Cada cuánto se refresca el Monitor en automático (las pruebas lo acortan). */

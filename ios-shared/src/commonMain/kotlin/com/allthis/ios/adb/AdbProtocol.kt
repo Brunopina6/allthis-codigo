@@ -260,12 +260,15 @@ internal class AdbClient private constructor(private var socket: AdbSocket) : Ad
 
     // ---------- Operaciones ----------
 
-    override suspend fun shell(command: ShellCommand): ShellResult = op {
-        if ("shell_v2" in features) shellV2(command) else shellV1(command)
+    override suspend fun shell(command: ShellCommand): ShellResult = shell(command, shellTimeoutMs)
+
+    /** Con más espera para lo que tarda callado (una grabación de pantalla no dice nada hasta que acaba). */
+    suspend fun shell(command: ShellCommand, waitMs: Long): ShellResult = op {
+        if ("shell_v2" in features) shellV2(command, waitMs) else shellV1(command, waitMs)
     }
 
     /** Protocolo shell v2: paquetes [id][longitud LE][datos]; 1 = salida, 2 = errores, 3 = código de salida. */
-    private suspend fun shellV2(command: ShellCommand): ShellResult {
+    private suspend fun shellV2(command: ShellCommand, waitMs: Long): ShellResult {
         val s = open("shell,v2,raw:" + command.text)
         val parts = ArrayList<ByteArray>()
         var size = 0
@@ -273,7 +276,7 @@ internal class AdbClient private constructor(private var socket: AdbSocket) : Ad
         var buf = ByteArray(0)
         try {
             while (true) {
-                val chunk = s.next(shellTimeoutMs) ?: break
+                val chunk = s.next(waitMs) ?: break
                 buf += chunk
                 var p = 0
                 while (buf.size - p >= 5) {
@@ -298,9 +301,9 @@ internal class AdbClient private constructor(private var socket: AdbSocket) : Ad
     }
 
     /** Android antiguo sin shell v2: el código de salida se lee de un marcador que se añade al final. */
-    private suspend fun shellV1(command: ShellCommand): ShellResult {
+    private suspend fun shellV1(command: ShellCommand, waitMs: Long): ShellResult {
         val s = open("shell:" + command.text + " ; echo " + exitMarker + "\$?")
-        val bytes = readAll(s, maxOutput.toLong() + 64)
+        val bytes = readAll(s, maxOutput.toLong() + 64, waitMs)
         val text = bytes.decodeToString().replace("\r\n", "\n")
         val i = text.lastIndexOf(exitMarker)
         if (i < 0) return ShellResult(-1, text.take(maxOutput))
@@ -308,12 +311,12 @@ internal class AdbClient private constructor(private var socket: AdbSocket) : Ad
         return ShellResult(code, text.substring(0, i).take(maxOutput))
     }
 
-    private suspend fun readAll(s: Stream, limit: Long): ByteArray {
+    private suspend fun readAll(s: Stream, limit: Long, waitMs: Long = shellTimeoutMs): ByteArray {
         val parts = ArrayList<ByteArray>()
         var total = 0L
         try {
             while (true) {
-                val c = s.next(shellTimeoutMs) ?: break
+                val c = s.next(waitMs) ?: break
                 total += c.size
                 if (total > limit) throw AdbUnavailableException("La respuesta del equipo es demasiado grande")
                 parts += c
@@ -362,6 +365,65 @@ internal class AdbClient private constructor(private var socket: AdbSocket) : Ad
             }
             runCatching { s.write(req("QUIT", 0)) }
             result
+        } finally { s.close() }
+    }
+
+    private fun syncRequest(id: String, path: String = ""): ByteArray {
+        val p = path.encodeToByteArray()
+        val b = ByteArray(8 + p.size)
+        id.encodeToByteArray().copyInto(b)
+        AdbWire.putLe(b, 4, p.size)
+        p.copyInto(b, 8)
+        return b
+    }
+
+    /** Contenido de una carpeta con el protocolo de sincronización (LIST). Una que no existe o no se deja leer sale vacía. */
+    suspend fun list(dir: String): List<TvFile> = op {
+        val s = open("sync:")
+        try {
+            s.write(syncRequest("LIST", dir.trimEnd('/') + "/"))
+            val out = ArrayList<TvFile>()
+            while (true) {
+                val h = s.readExact(20, shellTimeoutMs)
+                val id = h.copyOfRange(0, 4).decodeToString()
+                if (id == "DONE") break
+                val length = AdbWire.getLe(h, 16)
+                if (id != "DENT" || length !in 0..4096) throw AdbUnavailableException("Respuesta no válida del equipo")
+                val name = s.readExact(length, shellTimeoutMs).decodeToString()
+                val dirBit = AdbWire.getLe(h, 4) and 0xF000 == 0x4000
+                if (name != "." && name != ".." && out.size < 5_000) out += TvFile(name, dirBit, AdbWire.getLe(h, 8).toLong() and 0xFFFFFFFFL, AdbWire.getLe(h, 12).toLong() and 0xFFFFFFFFL)
+            }
+            runCatching { s.write(syncRequest("QUIT")) }
+            out
+        } finally { s.close() }
+    }
+
+    /** Trae un archivo del TV (RECV): los bytes, o null y el motivo. Se para si pasa de [maxBytes]. */
+    suspend fun pull(path: String, maxBytes: Int, progress: (Long) -> Unit = {}): Pair<ByteArray?, String?> = op {
+        val s = open("sync:")
+        try {
+            s.write(syncRequest("RECV", path))
+            val parts = ArrayList<ByteArray>()
+            var total = 0L
+            var problem: String? = null
+            while (problem == null) {
+                val h = s.readExact(8, shellTimeoutMs)
+                val n = AdbWire.getLe(h, 4)
+                val id = h.copyOfRange(0, 4).decodeToString()
+                if (id == "DONE") break
+                if (id == "FAIL") { problem = s.readExact(n.coerceIn(0, 4096), shellTimeoutMs).decodeToString().ifBlank { "El equipo no deja leerlo" }; break }
+                if (id != "DATA" || n !in 0..64 * 1024) throw AdbUnavailableException("Respuesta no válida del equipo")
+                total += n
+                if (total > maxBytes) problem = "Es demasiado grande (máximo ${maxBytes / (1024 * 1024)} MB)"
+                else { parts += s.readExact(n, shellTimeoutMs); progress(total) }
+            }
+            if (problem == null) {
+                runCatching { s.write(syncRequest("QUIT")) }
+                val out = ByteArray(total.toInt())
+                var o = 0
+                parts.forEach { it.copyInto(out, o); o += it.size }
+                out to null
+            } else null to problem
         } finally { s.close() }
     }
 

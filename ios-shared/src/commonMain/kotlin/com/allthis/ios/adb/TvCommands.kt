@@ -1,0 +1,128 @@
+package com.allthis.ios.adb
+
+// Device Tools (16-dic, 0.16.0): órdenes nuevas para archivos, permisos, grabación y «Optimizar mi TV».
+// Siguen la misma regla: lista cerrada, argumentos validados y entrecomillados. No existe una orden libre.
+
+/** Rutas del almacenamiento del TV que se pueden ver y tocar: /sdcard y las memorias USB (/storage/XXXX-XXXX). */
+internal object TvPath {
+    const val home = "/sdcard"
+    private val usb = Regex("^/storage/[A-Za-z0-9-]{4,40}$")
+    /** Carpetas que Android espera encontrar: se miran, pero no se borran ni se renombran. */
+    private val standard = setOf("Android", "DCIM", "Download", "Movies", "Music", "Pictures", "Documents", "Alarms", "Notifications", "Ringtones", "Podcasts")
+
+    fun root(path: String): String? = when {
+        path == home || path.startsWith("$home/") -> home
+        else -> path.split('/').take(3).joinToString("/").takeIf { usb.matches(it) && it !in setOf("/storage/emulated", "/storage/self") }
+    }
+
+    fun isValid(path: String): Boolean = path.length in 2..1000 && root(path) != null && path.none { it.isISOControl() } &&
+        path.split('/').drop(1).none { it.isEmpty() || it == "." || it == ".." }
+    fun require(path: String): String = path.also { require(isValid(it)) { "Esa ruta del TV no se puede usar" } }
+
+    /** Nombre escrito por la persona para una carpeta o un archivo: null si vale, o el problema. */
+    fun nameProblem(name: String): String? = when {
+        name.isBlank() || name != name.trim() -> "Escribe un nombre, sin espacios al principio ni al final"
+        name.length > 120 -> "El nombre es demasiado largo"
+        name == "." || name == ".." || name.any { it.isISOControl() || it in "/\\:*?\"<>|" } -> "El nombre no puede llevar / \\ : * ? \" < > |"
+        else -> null
+    }
+
+    /** ¿Se puede renombrar o borrar? Ni la raíz, ni las carpetas de Android, ni lo que guardan las aplicaciones en /Android. */
+    fun canChange(path: String): Boolean {
+        val r = root(path)?.takeIf { isValid(path) } ?: return false
+        val inside = path.removePrefix(r).trim('/').split('/')
+        return inside[0].isNotEmpty() && inside[0] != "Android" && !(inside.size == 1 && inside[0] in standard)
+    }
+
+    fun child(dir: String, name: String) = "${dir.trimEnd('/')}/$name"
+    fun parent(path: String): String? = if (path == root(path)) null else path.substringBeforeLast('/')
+}
+
+/** Un ajuste de Android que «Optimizar mi TV» puede cambiar. Solo estos, y solo con valores numéricos. */
+internal enum class TvSetting(val key: String) {
+    WindowAnimation("window_animation_scale"), TransitionAnimation("transition_animation_scale"), AnimatorDuration("animator_duration_scale");
+
+    companion object {
+        private val value = Regex("^[0-9]{1,2}(\\.[0-9]{1,4})?$")
+        /** Un valor que se pueda volver a escribir tal cual. Lo raro no se acepta: no se podría restaurar. */
+        fun validValue(v: String) = value.matches(v)
+        fun of(key: String) = entries.firstOrNull { it.key == key }
+    }
+}
+
+internal object TvCommands {
+    private fun cmd(op: String, vararg argv: String) = ShellCommand(op, argv.toList())
+    private fun pkg(name: String) = PackageName.require(name)
+
+    // Mando
+    fun longPress(key: TvKey) = cmd("keyevent-long", "input", "keyevent", "--longpress", key.code.toString())
+    fun tap(x: Int, y: Int): ShellCommand {
+        require(x in 0..10_000 && y in 0..10_000) { "Punto fuera de la pantalla" }
+        return cmd("tap", "input", "tap", "$x", "$y")
+    }
+
+    // Aplicaciones
+    fun processes() = cmd("ps", "ps", "-A", "-o", "NAME")
+    fun diskStats() = cmd("diskstats", "dumpsys", "diskstats")
+    fun clearData(name: String) = cmd("pm-clear", "pm", "clear", pkg(name))
+    fun apkPath(name: String) = cmd("pm-path", "pm", "path", pkg(name))
+    private val permission = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
+    fun permission(name: String, perm: String, grant: Boolean): ShellCommand {
+        require(permission.matches(perm) && perm.length < 200) { "Permiso no válido" }
+        return cmd("pm-permission", "pm", if (grant) "grant" else "revoke", pkg(name), perm)
+    }
+    /** Pide a Android que vacíe las cachés hasta tener ese espacio libre. Solo borra temporales. */
+    fun trimCaches() = cmd("trim-caches", "pm", "trim-caches", "999999999999")
+
+    // Archivos: nunca con -r, para que una carpeta con cosas dentro no se pueda borrar de golpe.
+    fun mkdir(path: String) = cmd("mkdir", "mkdir", TvPath.require(path))
+    fun move(from: String, to: String) = cmd("mv", "mv", "-n", TvPath.require(from), TvPath.require(to))
+    fun removeFile(path: String) = cmd("rm", "rm", "-f", TvPath.require(path))
+    fun removeEmptyDir(path: String) = cmd("rmdir", "rmdir", TvPath.require(path))
+    fun storages() = cmd("ls-storage", "ls", "/storage")
+
+    // Grabación: a una ruta fija temporal, que se borra después.
+    const val recordTemp = "/data/local/tmp/allthis-grabacion.mp4"
+    fun record(seconds: Int): ShellCommand {
+        require(seconds in 1..180) { "Duración no válida" }
+        return cmd("screenrecord", "screenrecord", "--time-limit", "$seconds", "--bit-rate", "4000000", recordTemp)
+    }
+    fun removeRecord() = cmd("rm-record", "rm", "-f", recordTemp)
+
+    // Monitor
+    fun netDev() = cmd("net-dev", "cat", "/proc/net/dev")
+
+    // Diagnóstico de «Optimizar mi TV» (solo lectura)
+    private fun query(op: String, what: String, vararg filter: String) = ShellCommand(op, listOf("cmd", "package", what, "--brief") + filter)
+    private const val main = "android.intent.action.MAIN"
+    fun features() = cmd("features", "pm", "list", "features")
+    fun currentUser() = cmd("current-user", "am", "get-current-user")
+    fun currentHome() = query("home", "resolve-activity", "-a", main, "-c", "android.intent.category.HOME")
+    fun homes() = query("homes", "query-activities", "-a", main, "-c", "android.intent.category.HOME")
+    fun icons() = query("icons", "query-activities", "-a", main, "-c", "android.intent.category.LEANBACK_LAUNCHER")
+    fun tvInputs() = query("tv-inputs", "query-services", "-a", "android.media.tv.TvInputService")
+    fun keyboards() = query("keyboards", "query-services", "-a", "android.view.InputMethod")
+    fun settingsScreens() = query("settings-screens", "query-activities", "-a", "android.settings.SETTINGS")
+    fun channelViewers() = query("channels", "query-activities", "-a", "android.intent.action.VIEW", "-t", "vnd.android.cursor.item/channel")
+    /** Ajustes que dicen qué servicios están en uso ahora mismo. */
+    val inUseSettings = mapOf(
+        "default_input_method" to "Es el teclado que usa el TV",
+        "enabled_accessibility_services" to "Es un servicio de accesibilidad activo",
+        "screensaver_components" to "Es el salvapantallas activo",
+        "enabled_notification_listeners" to "Gestiona las notificaciones",
+        "voice_interaction_service" to "Es el asistente de voz activo",
+    )
+    fun secure(key: String): ShellCommand {
+        require(key in inUseSettings) { "Ajuste no permitido" }
+        return cmd("settings-secure", "settings", "get", "secure", key)
+    }
+
+    // Ajustes reversibles
+    fun getSetting(s: TvSetting) = cmd("settings-get", "settings", "get", "global", s.key)
+    fun putSetting(s: TvSetting, value: String): ShellCommand {
+        require(TvSetting.validValue(value)) { "Valor no válido" }
+        return cmd("settings-put", "settings", "put", "global", s.key, value)
+    }
+    /** Para dejar sin valor un ajuste que no lo tenía. */
+    fun deleteSetting(s: TvSetting) = cmd("settings-delete", "settings", "delete", "global", s.key)
+}

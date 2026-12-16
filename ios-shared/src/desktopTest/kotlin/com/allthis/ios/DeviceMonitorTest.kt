@@ -169,7 +169,7 @@ class DeviceMonitorTest {
         assertEquals(DevTab.Console, DeviceToolsController.lastCreated!!.state.value.tab)
 
         // Solo órdenes de lectura.
-        val lectura = listOf("getprop", "cat /proc/stat", "cat /proc/meminfo", "df -k /data", "dumpsys thermalservice", "cat /sys/class/thermal/thermal_zone0/temp", "dumpsys battery", "uptime")
+        val lectura = listOf("getprop", "cat /proc/net/dev", "cat /proc/stat", "cat /proc/meminfo", "df -k /data", "dumpsys thermalservice", "cat /sys/class/thermal/thermal_zone0/temp", "dumpsys battery", "uptime")
         srv.commands.forEach { c -> assertTrue(lectura.any { c.startsWith(it) }, c) }
         assertEquals(0, srv.badChecksums)
     }

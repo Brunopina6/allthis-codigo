@@ -1,7 +1,9 @@
 package com.allthis.ios.adb
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -25,6 +27,12 @@ data class TvDevice(
     val authorized: Boolean = false,
     /** Emparejado con código (Depuración inalámbrica de Android 11+): conecta por TLS con su certificado. */
     val paired: Boolean = false,
+    /** 16-dic: sale el primero de la lista. */
+    val favorite: Boolean = false,
+    /** Nombre con el que se anuncia en la red: sirve para encontrarlo si cambia de puerto o de IP. */
+    val service: String = "",
+    /** Aplicaciones con botón en el mando. */
+    val favApps: List<String> = emptyList(),
 ) {
     val subtitle: String get() = listOfNotNull(
         listOfNotNull(manufacturer, model).joinToString(" ").ifBlank { null },
@@ -43,9 +51,14 @@ data class TvHistory(val deviceId: String, val time: Long, val pkg: String, val 
  */
 internal enum class DebloatClass(val label: String, val description: String) {
     Protected("Protegido", "Nunca se toca: el equipo lo necesita (lanzador, ajustes, teclado, red, permisos, DRM, actualizaciones…)"),
+    Preinstalled("Preinstalada con icono", "Tiene su propio icono en el TV y nada del sistema la está usando. Desactívala solo si no la usas"),
+    InUse("En uso por el TV", "El TV la está usando ahora mismo: no se ofrece"),
     Essential("Imprescindible", "El catálogo lo marca como necesario"),
     Candidate("Candidato a desactivar", "El catálogo dice que se puede desactivar y volver a activar"),
     Unknown("Desconocido", "No está en el catálogo: no se ofrece desactivarlo"),
+    ;
+    /** Lo único que se puede elegir. */
+    val selectable: Boolean get() = this == Candidate || this == Preinstalled
 }
 
 internal enum class Risk(val label: String) { Low("Bajo"), Medium("Medio"), High("Alto") }
@@ -126,12 +139,28 @@ internal object ProtectedPackages {
 
 internal data class Classification(val pkg: String, val klass: DebloatClass, val entry: CatalogEntry?, val reason: String)
 
-internal class DebloatClassifier(private val catalog: DebloatCatalog) {
+internal object KnownApps {
+    /** Nombres conocidos, solo para que se lean mejor (no deciden nada). */
+    val names = mapOf(
+        "com.netflix.ninja" to "Netflix", "com.google.android.youtube.tv" to "YouTube", "com.google.android.youtube.tvmusic" to "YouTube Music",
+        "com.amazon.amazonvideo.livingroom" to "Prime Video", "com.disney.disneyplus" to "Disney+", "com.spotify.tv.android" to "Spotify",
+        "com.google.android.videos" to "Google TV (películas)", "com.google.android.play.games" to "Google Play Juegos", "com.plexapp.android" to "Plex",
+    )
+}
+
+internal class DebloatClassifier(private val catalog: DebloatCatalog, private val facts: TvFacts = TvFacts()) {
     fun classify(pkg: String): Classification {
         ProtectedPackages.reason(pkg)?.let { return Classification(pkg, DebloatClass.Protected, catalog.entries[pkg], it) }
+        facts.inUse[pkg]?.let { return Classification(pkg, DebloatClass.InUse, catalog.entries[pkg], it) }
         if (!PackageName.isValid(pkg)) return Classification(pkg, DebloatClass.Unknown, null, "Nombre no válido")
-        val e = catalog.entries[pkg] ?: return Classification(pkg, DebloatClass.Unknown, null, "No está en el catálogo")
+        val e = catalog.entries[pkg]
+            ?: return if (facts.checked && pkg in facts.icons) preinstalled(pkg) else Classification(pkg, DebloatClass.Unknown, null, "No está en el catálogo")
         return Classification(pkg, e.klass, e, e.effect)
+    }
+
+    private fun preinstalled(pkg: String): Classification {
+        val effect = "Desaparece del TV hasta que la restaures. Se conservan sus datos. Puede volver sola si el TV se actualiza."
+        return Classification(pkg, DebloatClass.Preinstalled, CatalogEntry(pkg, DebloatClass.Preinstalled, KnownApps.names[pkg] ?: pkg, effect, Risk.Medium, "comprobado ahora en este TV", ""), effect)
     }
 }
 
@@ -155,6 +184,7 @@ internal object DebloatPlanner {
             when {
                 c.klass == DebloatClass.Protected -> rejected += pkg to "Protegido: ${c.reason}"
                 c.klass == DebloatClass.Unknown -> rejected += pkg to "Desconocido: no se desactiva nada que no esté catalogado"
+                c.klass == DebloatClass.InUse -> rejected += pkg to "En uso: ${c.reason}"
                 c.klass == DebloatClass.Essential -> rejected += pkg to "Imprescindible según el catálogo"
                 enabled[pkg] == null -> rejected += pkg to "No está instalado en este equipo"
                 enabled[pkg] == false -> rejected += pkg to "Ya está desactivado"
@@ -170,7 +200,7 @@ internal object DebloatPlanner {
     /** Paquetes que AllThis desactivó en ese equipo y siguen sin reactivar (lo que «Restaurar» deshace), del más reciente al más antiguo. */
     fun pendingRestore(entries: List<TvHistory>): List<String> {
         val last = LinkedHashMap<String, Boolean>()
-        entries.filter { it.ok }.sortedBy { it.time }.forEach { last.remove(it.pkg); last[it.pkg] = it.disable }
+        entries.filter { it.ok || it.disable && it.note in DebloatRunner.unsure }.sortedBy { it.time }.forEach { last.remove(it.pkg); last[it.pkg] = it.disable }
         return last.filterValues { it }.keys.reversed()
     }
 }
@@ -182,34 +212,79 @@ internal data class RunReport(val entries: List<TvHistory>, val error: String?) 
 /**
  * Ejecuta un plan o una restauración paso a paso: tras cada cambio VERIFICA el estado con `pm list packages -d|-e`
  * y se detiene en el primer error (los pasos siguientes no se ejecutan).
+ *
+ * [home]: la pantalla de inicio que tenía el TV. Si se da, tras desactivar cada una se comprueba que sigue siendo la misma; si no,
+ * se vuelve a activar lo último y se para: sin pantalla de inicio el TV no se podría manejar con su mando.
  */
-internal class DebloatRunner(private val adb: AdbExecutor, private val deviceId: String, private val clock: () -> Long) {
+internal class DebloatRunner(private val adb: AdbExecutor, private val deviceId: String, private val clock: () -> Long, private val home: String? = null,
+                             /** Recibe cada cambio en cuanto ocurre: si se corta a mitad, lo hecho ya está apuntado y se puede restaurar. */
+                             private val record: (TvHistory) -> Unit = {},
+                             /** Apunta en el disco lo que se va a desactivar, antes de hacerlo. false = no se pudo guardar, y no se toca nada. */
+                             private val intend: (TvHistory) -> Boolean = { true }) {
 
     suspend fun apply(plan: DebloatPlan): RunReport = run(plan.steps.map { it.pkg }, disable = true)
 
     suspend fun restore(packages: List<String>): RunReport = run(packages, disable = false)
 
+    /** Una app instalada por la persona (quien llama comprueba que no esté en uso). */
+    suspend fun disable(pkg: String): RunReport = run(listOf(pkg), disable = true)
+
     private suspend fun run(packages: List<String>, disable: Boolean): RunReport {
         val out = mutableListOf<TvHistory>()
         for (pkg in packages) {
             currentCoroutineContext().ensureActive()
-            if (!PackageName.isValid(pkg) || (disable && ProtectedPackages.isProtected(pkg))) {
-                out += TvHistory(deviceId, clock(), pkg.take(80).filter { it.isLetterOrDigit() || it == '.' || it == '_' }.ifEmpty { "x.x" }, disable, false, "Rechazado")
-                return RunReport(out, "Paquete rechazado por seguridad")
-            }
-            val error = try {
-                val r = adb.shell(if (disable) AdbCommands.disableUser(pkg) else AdbCommands.enable(pkg))
-                if (!r.ok) "El equipo rechazó el cambio"
-                else {
-                    val check = adb.shell(if (disable) AdbCommands.disabledFilter(pkg) else AdbCommands.enabledFilter(pkg))
-                    if (check.exitCode == 0 && AdbParsers.containsPackage(check.output, pkg)) null else "El estado no cambió al comprobarlo"
-                }
-            } catch (e: AdbUnavailableException) {
-                "Conexión perdida"
-            }
-            out += TvHistory(deviceId, clock(), pkg, disable, error == null, error ?: "")
-            if (error != null) return RunReport(out, "$pkg: $error. Se ha parado aquí; lo anterior queda en el historial.")
+            // «Cancelar» espera a que acabe el cambio en curso: nunca queda uno a medias sin apuntar.
+            withContext(NonCancellable) { step(pkg, disable, out) }?.let { return RunReport(out, it) }
         }
         return RunReport(out, null)
+    }
+
+    private fun add(out: MutableList<TvHistory>, h: TvHistory) { out += h; record(h) }
+
+    /** Un cambio comprobado. @return null si fue bien, o por qué hay que parar. */
+    private suspend fun step(pkg: String, disable: Boolean, out: MutableList<TvHistory>): String? {
+        if (!PackageName.isValid(pkg) || (disable && ProtectedPackages.isProtected(pkg))) {
+            add(out, TvHistory(deviceId, clock(), pkg.take(80).filter { it.isLetterOrDigit() || it == '.' || it == '_' }.ifEmpty { "x.x" }, disable, false, "Rechazado"))
+            return "Paquete rechazado por seguridad"
+        }
+        if (disable && !intend(TvHistory(deviceId, clock(), pkg, true, false, STARTED))) {
+            add(out, TvHistory(deviceId, clock(), pkg, true, false, "No se pudo guardar en el iPhone"))
+            return "No se ha desactivado $pkg: el iPhone no ha podido guardar cómo deshacerlo. Desbloquéalo o libera espacio."
+        }
+        val error = try {
+            val r = adb.shell(if (disable) AdbCommands.disableUser(pkg) else AdbCommands.enable(pkg))
+            if (!r.ok) "El equipo rechazó el cambio"
+            else {
+                val check = adb.shell(if (disable) AdbCommands.disabledFilter(pkg) else AdbCommands.enabledFilter(pkg))
+                when {
+                    check.exitCode != 0 -> UNCHECKED
+                    AdbParsers.containsPackage(check.output, pkg) -> null
+                    else -> "El estado no cambió al comprobarlo"
+                }
+            }
+        } catch (e: AdbUnavailableException) {
+            LOST
+        }
+        add(out, TvHistory(deviceId, clock(), pkg, disable, error == null, error ?: ""))
+        if (error != null) return "$pkg: $error. Se ha parado aquí; lo anterior queda en el historial."
+        return if (disable && home != null) homeProblem(pkg, out) else null
+    }
+
+    /** null = la pantalla de inicio sigue en su sitio. Si no, vuelve a activar [pkg], lo apunta y dice qué ha pasado. */
+    private suspend fun homeProblem(pkg: String, out: MutableList<TvHistory>): String? = try {
+        if (TvFactsReader.home(adb) == home) null
+        else if (adb.shell(AdbCommands.enable(pkg)).ok && AdbParsers.containsPackage(adb.shell(AdbCommands.enabledFilter(pkg)).output, pkg)) {
+            add(out, TvHistory(deviceId, clock(), pkg, false, true, "Deshecho: el TV perdía su pantalla de inicio"))
+            "$pkg se ha vuelto a activar: sin ella el TV perdía su pantalla de inicio. Se ha parado aquí."
+        } else "El TV ha perdido su pantalla de inicio y no se ha podido volver a activar $pkg. Pulsa «Restaurar» ahora, sin apagar el TV."
+    } catch (e: AdbUnavailableException) { "Conexión perdida al comprobar la pantalla de inicio. Vuelve a conectar y mira el TV: si algo falla, pulsa «Restaurar»." }
+
+    companion object {
+        /** No se sabe si el cambio llegó a hacerse: se ofrece restaurarlo (activar algo ya activado no hace nada). */
+        const val LOST = "Conexión perdida"
+        const val UNCHECKED = "No se pudo comprobar el cambio"
+        /** Se iba a hacer y no hay respuesta: AllThis se cerró a mitad. */
+        const val STARTED = "Sin terminar"
+        val unsure = setOf(LOST, UNCHECKED, STARTED)
     }
 }

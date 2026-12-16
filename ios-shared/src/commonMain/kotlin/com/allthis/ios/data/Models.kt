@@ -191,6 +191,8 @@ data class AppData(
     val tvDevices: List<com.allthis.ios.adb.TvDevice> = emptyList(),
     /** Device Tools: historial de la optimización reversible de cada equipo (para poder restaurar). */
     val tvHistory: List<com.allthis.ios.adb.TvHistory> = emptyList(),
+    /** Device Tools: cómo estaban los ajustes del TV antes de «Optimizar mi TV». Se quitan al restaurarlos. */
+    val tvSettings: List<com.allthis.ios.adb.TvSettingBackup> = emptyList(),
     // ── Revisión de Herramientas (8-dic) ──
     /** Monedas: últimos tipos del BCE descargados (XML tal cual) y cuándo, para usarlos sin conexión como Android. */
     val ecbCache: String = "",

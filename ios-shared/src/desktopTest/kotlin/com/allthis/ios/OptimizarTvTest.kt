@@ -1,0 +1,376 @@
+package com.allthis.ios
+
+import com.allthis.ios.adb.AdbClient
+import com.allthis.ios.adb.AdbKeyStore
+import com.allthis.ios.adb.AdbNet
+import com.allthis.ios.adb.AdbParsers
+import com.allthis.ios.adb.AppFilter
+import com.allthis.ios.adb.Confirm
+import com.allthis.ios.adb.DebloatCatalog
+import com.allthis.ios.adb.DebloatClass
+import com.allthis.ios.adb.DebloatClassifier
+import com.allthis.ios.adb.DebloatPlanner
+import com.allthis.ios.adb.DebloatRunner
+import com.allthis.ios.adb.DevTab
+import com.allthis.ios.adb.DeviceInfo
+import com.allthis.ios.adb.DeviceToolsController
+import com.allthis.ios.adb.LinkState
+import com.allthis.ios.adb.RemotePath
+import com.allthis.ios.adb.TvCommands
+import com.allthis.ios.adb.TvCompat
+import com.allthis.ios.adb.TvDevice
+import com.allthis.ios.adb.TvExtras
+import com.allthis.ios.adb.TvFacts
+import com.allthis.ios.adb.TvHistory
+import com.allthis.ios.adb.TvLocator
+import com.allthis.ios.adb.TvParsers
+import com.allthis.ios.adb.TvPath
+import com.allthis.ios.adb.TvSetting
+import com.allthis.ios.adb.TvSettingBackup
+import com.allthis.ios.adb.TvTweak
+import com.allthis.ios.data.BonjourService
+import com.allthis.ios.data.FileIo
+import com.allthis.ios.data.NetProbe
+import com.allthis.ios.data.Store
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Device Tools ampliado y «Optimizar mi TV» contra un TV simulado (ningún TV real): archivos, permisos, grabación, reconexión,
+ * consentimiento por cambio, copia previa de los ajustes y marcha atrás si el TV pierde su pantalla de inicio.
+ */
+class OptimizarTvTest {
+    private lateinit var srv: FakeAdbServer
+    private lateinit var store: Store
+    private lateinit var vm: DeviceToolsController
+    private val scope = CoroutineScope(Job() + Dispatchers.Default)
+    private val tv = TvDevice("tv1", "Salón", "192.168.1.50")
+
+    @Before fun montar() {
+        System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-tv").toFile().path)
+        AdbKeyStore.keys.clear(); AdbKeyStore.refuse = false
+        NetProbe.fakeBrowse = null
+        FileIo.sharedBytes = null
+        TvExtras.tapGapMs = 1; TvLocator.waitMs = 400; DeviceToolsController.comeBackMs = 20
+        srv = FakeAdbServer()
+        AdbNet.redirect = { _, _ -> "127.0.0.1" to srv.port }
+        store = Store()
+        store.update { it.copy(tvDevices = listOf(tv)) }
+        vm = DeviceToolsController(store, scope) { 1_700_000_000_000 }
+    }
+
+    @After fun cerrar() {
+        vm.disconnect(); scope.cancel(); srv.close()
+        AdbNet.redirect = null; NetProbe.fakeBrowse = null
+        TvExtras.tapGapMs = 700; TvLocator.waitMs = 6_000; DeviceToolsController.comeBackMs = 1_500
+    }
+
+    private fun until(what: String, ok: () -> Boolean) {
+        val end = System.currentTimeMillis() + 15_000
+        while (!ok()) { if (System.currentTimeMillis() > end) throw AssertionError("No ocurre: $what. Estado: ${vm.state.value.copy(apps = null, inventory = null)}; órdenes: ${srv.commands.takeLast(6)}"); Thread.sleep(10) }
+    }
+    private fun idle() = until("terminar") { vm.state.value.busy == null && vm.job?.isActive != true }
+    private fun conectar() { vm.connect(store.data.value.tvDevices.first()); until("conectar") { vm.state.value.connected }; idle() }
+    private fun inventario() { vm.setTab(DevTab.Optimize); until("inventario") { vm.state.value.inventory != null }; idle() }
+    private fun planear(vararg pkgs: String) { pkgs.forEach(vm::toggleSelected); vm.makePlan() }
+    private fun confirmar() { assertNotNull(vm.state.value.confirm); vm.confirm(); idle() }
+    private val cambios get() = srv.commands.filter { c -> listOf("pm disable-user", "pm enable", "settings put", "settings delete", "pm grant", "pm revoke", "pm clear", "pm trim", "rm ", "rmdir", "mv", "mkdir").any { c.startsWith(it) } }
+
+    // ---------- Reglas ----------
+
+    @Test fun rutasNombresYOrdenesCerradas() {
+        for (ok in listOf("/sdcard", "/sdcard/Download/a b.txt", "/storage/1A2B-3C4D/Cine")) assertTrue(TvPath.isValid(ok), ok)
+        for (mal in listOf("/", "/data", "/sdcard/../data", "/sdcard//a", "/sdcard/./a", "/sdcardx", "/storage/emulated/0", "/storage/self/primary", "/system/app", "/sdcard/a\nb", "sdcard")) assertFalse(TvPath.isValid(mal), mal)
+        for (no in listOf("/sdcard", "/sdcard/Download", "/sdcard/Android/data/x", "/storage/1A2B-3C4D", "/data/x")) assertFalse(TvPath.canChange(no), no)
+        for (si in listOf("/sdcard/Download/a.txt", "/sdcard/Mis cosas", "/storage/1A2B-3C4D/peli.mkv")) assertTrue(TvPath.canChange(si), si)
+        assertNull(TvPath.nameProblem("Fotos 2026"))
+        for (mal in listOf("", " a", "..", "a/b", "a*b")) assertNotNull(TvPath.nameProblem(mal), mal)
+        assertEquals("rm -f '/sdcard/it'\\''s; reboot'", TvCommands.removeFile("/sdcard/it's; reboot").text)
+        assertFailsWith<IllegalArgumentException> { TvCommands.removeFile("/data/local/tmp/x") }
+        assertFailsWith<IllegalArgumentException> { TvCommands.permission("com.x.y", "a; reboot", true) }
+        assertFailsWith<IllegalArgumentException> { TvCommands.putSetting(TvSetting.WindowAnimation, "1; reboot") }
+        assertFailsWith<IllegalArgumentException> { TvCommands.secure("adb_enabled") }
+        assertFailsWith<IllegalArgumentException> { TvCommands.record(999) }
+        assertEquals("foto-3.jpg", RemotePath.free("foto.jpg", listOf("FOTO.jpg", "foto-2.jpg")))
+        assertEquals("nuevo.txt", RemotePath.free("nuevo.txt", emptyList()))
+    }
+
+    @Test fun lectoresDeSalidasReales() {
+        assertEquals(listOf("com.a.b", "com.c.d"), TvParsers.components("2 activities found:\n  priority=0 match=0x0\n  com.a.b/.Main\n  priority=0\n  com.c.d/com.c.d.X\ncom.a.b/.Otra"))
+        assertEquals(emptyList(), TvParsers.components("android/com.android.internal.app.ResolverActivity"))
+        assertEquals(emptyMap(), TvParsers.appSizes("Package Names: [\"a.b\",\"c.d\"]\nApp Sizes: [1]\nApp Data Sizes: [1,2]\nCache Sizes: [1,2]"))
+        assertEquals(listOf("/data/app/~~x==/a.b-1/base.apk"), TvParsers.apkPaths("package:/data/app/~~x==/a.b-1/base.apk\npackage:/data/data/a.b/x.apk\npackage:/data/app/../x.apk"))
+        assertEquals(listOf("/storage/1A2B-3C4D"), TvParsers.usb("1A2B-3C4D\nemulated\nself\n"))
+        assertNull(TvParsers.net("basura"))
+    }
+
+    @Test fun compatibilidadPorModelo() {
+        val ok = TvFacts("a.b", checked = true)
+        fun of(sdk: Int?, marca: String = "Sony", user: String? = "0", facts: TvFacts = ok, features: String? = "feature:android.software.leanback", props: Map<String, String> = emptyMap()) =
+            TvCompat.of(DeviceInfo(marca, "X", "11", sdk, "x"), props, features, user, facts)
+        assertEquals(TvCompat.Level.Full, of(30).level)
+        assertTrue(TvCompat.untested in of(30).notes)
+        assertEquals(TvCompat.Level.None, of(null).level)
+        assertEquals(TvCompat.Level.None, of(19).level)
+        assertEquals(TvCompat.Level.None, of(30, user = "10").level)
+        assertEquals(TvCompat.Level.Limited, of(30, marca = "Amazon").level)
+        assertEquals(TvCompat.Level.Limited, of(30, facts = TvFacts()).level)
+        assertEquals(TvCompat.Level.Limited, of(30, features = null).level)
+        assertTrue(of(30, props = mapOf("ro.adb.secure" to "0")).notes.any { it.startsWith("Seguridad") })
+    }
+
+    @Test fun loQueElTvUsaNuncaSeOfrece() {
+        val facts = TvFacts("a.home", mapOf("com.android.egg" to "Es el salvapantallas activo"), setOf("com.netflix.ninja", "com.android.systemui"), checked = true)
+        val c = DebloatClassifier(DebloatCatalog.builtIn, facts)
+        assertEquals(DebloatClass.InUse, c.classify("com.android.egg").klass)
+        assertEquals(DebloatClass.Preinstalled, c.classify("com.netflix.ninja").klass)
+        assertEquals(DebloatClass.Protected, c.classify("com.android.systemui").klass)
+        assertEquals(DebloatClass.Unknown, c.classify("com.vendor.raro").klass)
+        // Sin poder comprobarlo todo, lo preinstalado deja de ofrecerse.
+        assertEquals(DebloatClass.Unknown, DebloatClassifier(DebloatCatalog.builtIn, facts.copy(checked = false)).classify("com.netflix.ninja").klass)
+        val plan = DebloatPlanner.plan(listOf("com.android.egg", "com.netflix.ninja"), c, mapOf("com.android.egg" to true, "com.netflix.ninja" to true))
+        assertEquals(listOf("com.netflix.ninja"), plan.steps.map { it.pkg })
+    }
+
+    // ---------- Optimizar ----------
+
+    @Test fun consentimientoPorCambioYRestauracion() {
+        srv.system["com.disney.disneyplus"] = true; srv.system["com.marca.tele"] = true
+        srv.icons = listOf("com.disney.disneyplus", "com.marca.tele"); srv.inputs = listOf("com.marca.tele")
+        conectar(); inventario()
+        val clases = vm.state.value.inventory!!.associate { it.pkg to it.c.klass }
+        assertEquals(DebloatClass.Preinstalled, clases["com.disney.disneyplus"])
+        assertEquals(DebloatClass.InUse, clases["com.marca.tele"])
+        assertEquals(TvCompat.Level.Full, vm.state.value.compat!!.level)
+        planear("com.disney.disneyplus", "com.android.egg", "com.marca.tele")
+        assertEquals(2, vm.state.value.plan!!.steps.size)
+        // Nada aceptado: no hay nada que confirmar.
+        vm.askApplyPlan(); assertNull(vm.state.value.confirm)
+        vm.toggleAccepted("com.disney.disneyplus"); vm.toggleAccepted("com.vendor.raro")
+        vm.askApplyPlan(); assertTrue(cambios.isEmpty())
+        confirmar()
+        assertEquals(false, srv.system["com.disney.disneyplus"])
+        assertEquals(true, srv.system["com.android.egg"]) // en el plan, pero sin aceptar
+        assertEquals(1, vm.unrestored("tv1"))
+        vm.askRestore(listOf("com.disney.disneyplus")); confirmar()
+        assertEquals(true, srv.system["com.disney.disneyplus"])
+        assertEquals(0, vm.unrestored("tv1"))
+    }
+
+    @Test fun siSePierdeLaPantallaDeInicioSeDeshaceYSePara() {
+        srv.breaksHome = "com.android.egg"
+        conectar(); inventario()
+        planear("com.android.egg", "com.android.traceur")
+        val orden = vm.state.value.plan!!.steps.map { it.pkg }
+        orden.forEach(vm::toggleAccepted); vm.askApplyPlan(); confirmar()
+        assertEquals(true, srv.system["com.android.egg"])
+        // Lo que iba detrás de la que falló no se toca.
+        orden.drop(orden.indexOf("com.android.egg") + 1).forEach { assertEquals(true, srv.system[it], it) }
+        assertTrue(vm.state.value.message!!.contains("pantalla de inicio"), vm.state.value.message)
+        assertTrue(store.data.value.tvHistory.any { it.pkg == "com.android.egg" && !it.disable && it.ok })
+    }
+
+    @Test fun siElTvCambiaEntreElPlanYAplicarNoSeTocaNada() {
+        conectar(); inventario(); planear("com.android.egg"); vm.toggleAccepted("com.android.egg"); vm.askApplyPlan()
+        srv.secure["screensaver_components"] = "com.android.egg/.Sueño".replace("ñ", "n")
+        confirmar()
+        assertTrue(cambios.isEmpty())
+        assertTrue(vm.state.value.message!!.startsWith("No se ha cambiado nada"), vm.state.value.message)
+    }
+
+    @Test fun sinComprobacionesSoloQuedaElCatalogo() {
+        srv.answersQueries = false
+        srv.system["com.disney.disneyplus"] = true; srv.icons = listOf("com.disney.disneyplus")
+        conectar(); inventario()
+        assertEquals(TvCompat.Level.Limited, vm.state.value.compat!!.level)
+        assertEquals(DebloatClass.Unknown, vm.state.value.inventory!!.first { it.pkg == "com.disney.disneyplus" }.c.klass)
+    }
+
+    @Test fun corteAMitadQuedaApuntadoParaRestaurar() {
+        conectar(); inventario(); planear("com.android.egg"); vm.toggleAccepted("com.android.egg"); vm.askApplyPlan()
+        srv.dropOn = "pm list packages -d com.android.egg"
+        vm.confirm()
+        until("apuntarlo") { store.data.value.tvHistory.any { it.note == DebloatRunner.LOST } }
+        // Vuelve a conectar solo, una vez, y sin repetir la orden.
+        until("volver") { vm.state.value.connected && vm.job?.isActive != true }
+        assertEquals(1, srv.commands.count { it.startsWith("pm disable-user") })
+        assertEquals(listOf("com.android.egg"), vm.pendingRestore("tv1"))
+        assertEquals(DevTab.Optimize, vm.state.value.tab)
+        assertNotNull(vm.state.value.inventory) // y vuelve a leer lo que se estaba viendo
+        assertTrue(store.data.value.tvHistory.none { it.note == DebloatRunner.STARTED })
+    }
+
+    @Test fun siNoSePuedeApuntarNoSeTocaElTv() = kotlinx.coroutines.runBlocking {
+        val c = AdbClient.connect("192.168.1.50", 5555, com.allthis.ios.adb.KeychainSigner("tv1")) {}
+        val visto = mutableListOf<TvHistory>()
+        val r = DebloatRunner(c, "tv1", { 1 }, null, {}, { visto += it; false }).disable("com.android.egg")
+        assertNotNull(r.error); assertEquals(DebloatRunner.STARTED, visto.single().note); assertTrue(cambios.isEmpty())
+        // Si AllThis se cerró justo después de apuntarlo, se ofrece restaurar.
+        assertEquals(listOf("com.android.egg"), DebloatPlanner.pendingRestore(visto))
+        val e = com.allthis.ios.adb.TvTuner(c, "tv1") { 1 }.apply(TvTweak.NoAnimations, emptyList()) { false }
+        assertTrue(e!!.startsWith("No se ha cambiado nada")); assertTrue(cambios.isEmpty())
+        c.close()
+    }
+
+    @Test fun ajustesConCopiaPreviaYVueltaExacta() {
+        srv.global["window_animation_scale"] = "1.0"; srv.global["animator_duration_scale"] = "0.75"
+        conectar(); inventario()
+        vm.extras.askTweak(TvTweak.FastAnimations); assertTrue(cambios.isEmpty()); confirmar()
+        assertEquals(setOf("0.5"), srv.global.values.toSet()); assertEquals(3, srv.global.size)
+        // Un segundo cambio no pisa la copia del original.
+        vm.extras.askTweak(TvTweak.NoAnimations); confirmar()
+        assertEquals(listOf("1.0", null, "0.75"), listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale").map { k -> store.data.value.tvSettings.single { it.key == k }.before })
+        // La copia está en el disco: sobrevive a cerrar la app.
+        assertEquals(3, Store().data.value.tvSettings.size)
+        vm.extras.restoreSettings(); idle()
+        assertEquals(mapOf("window_animation_scale" to "1.0", "animator_duration_scale" to "0.75"), srv.global.toMap())
+        assertTrue(store.data.value.tvSettings.isEmpty())
+    }
+
+    @Test fun ajusteRaroNoSeTocaYLaCopiaVaAntesDelCambio() {
+        srv.global["window_animation_scale"] = "raro"
+        conectar()
+        vm.extras.askTweak(TvTweak.NoAnimations); confirmar()
+        assertTrue(cambios.isEmpty()); assertTrue(store.data.value.tvSettings.isEmpty())
+        srv.global.clear(); srv.dropOn = "settings put"
+        vm.extras.askTweak(TvTweak.NoAnimations); vm.confirm()
+        until("guardar la copia") { store.data.value.tvSettings.size == 3 }
+    }
+
+    // ---------- Archivos ----------
+
+    @Test fun archivosVerTraerCrearRenombrarYBorrar() {
+        srv.files["/sdcard/Download/foto.jpg"] = ByteArray(150_000) { (it % 251).toByte() }
+        srv.files["/sdcard/Download/otra.jpg"] = ByteArray(3)
+        conectar(); vm.setTab(DevTab.Files); until("leer") { vm.extras.state.value.files != null }; idle()
+        assertEquals(listOf("/sdcard", "/storage/1A2B-3C4D"), vm.extras.state.value.roots)
+        assertEquals(listOf("Android", "Download"), vm.extras.state.value.files!!.map { it.name })
+        vm.extras.openDir("/sdcard/Download"); idle()
+        val foto = vm.extras.state.value.files!!.single { it.name == "foto.jpg" }
+        assertEquals(150_000L, foto.size)
+        vm.extras.download(foto); until("traer") { FileIo.sharedBytes != null }
+        assertContentEquals(srv.files["/sdcard/Download/foto.jpg"], FileIo.sharedBytes!!.second); idle()
+
+        assertNotNull(vm.extras.rename(foto, "a/b"))
+        assertNull(vm.extras.rename(foto, "OTRA.jpg")); idle()
+        assertEquals(3, srv.files["/sdcard/Download/otra.jpg"]!!.size) // no se pisa
+        assertTrue("/sdcard/Download/foto.jpg" in srv.files.keys)
+        assertNull(vm.extras.rename(foto, "playa.jpg")); idle()
+        assertTrue("/sdcard/Download/playa.jpg" in srv.files.keys)
+
+        assertNotNull(vm.extras.makeDir("playa.jpg"))
+        assertNull(vm.extras.makeDir("Cine")); idle()
+        assertTrue("/sdcard/Download/Cine" in srv.dirs)
+        srv.files["/sdcard/Download/Cine/peli.mkv"] = ByteArray(1)
+        vm.extras.askDelete(vm.extras.state.value.files!!.single { it.name == "Cine" }); confirmar()
+        assertTrue("/sdcard/Download/Cine" in srv.dirs); assertTrue(vm.state.value.message!!.contains("cosas dentro"))
+        vm.extras.askDelete(vm.extras.state.value.files!!.single { it.name == "otra.jpg" })
+        assertTrue("/sdcard/Download/otra.jpg" in srv.files.keys) // hasta confirmar, nada
+        confirmar(); assertFalse("/sdcard/Download/otra.jpg" in srv.files.keys)
+        assertTrue(srv.commands.none { it.startsWith("rm -r") })
+    }
+
+    @Test fun enviarNoPisaLoQueHabia() {
+        val f = File(kotlin.io.path.createTempDirectory("envio").toFile(), "nota.txt").apply { writeText("nueva") }
+        srv.files["/sdcard/Download/nota.txt"] = "vieja".toByteArray()
+        conectar(); vm.sendFile(f.path); until("enviar") { vm.state.value.transfer?.done == true }; idle()
+        assertEquals("vieja", String(srv.files["/sdcard/Download/nota.txt"]!!))
+        assertEquals("nueva", String(srv.files["/sdcard/Download/nota-2.txt"]!!))
+    }
+
+    // ---------- Apps, permisos, grabación, mando ----------
+
+    @Test fun aplicacionesPermisosYApk() {
+        conectar(); vm.setTab(DevTab.Apps); until("apps") { vm.state.value.apps != null }; idle()
+        vm.extras.setFilter(AppFilter.Running); idle()
+        assertEquals(listOf("com.netflix.ninja"), vm.extras.visible(vm.state.value.visibleApps).map { it.pkg })
+        assertEquals(3L * 1024 * 1024, vm.extras.state.value.sizes["com.netflix.ninja"]!!.total)
+        vm.extras.openDetail("org.videolan.vlc"); idle()
+        val cam = vm.extras.state.value.detail!!.permissions.single { it.short == "CAMERA" }
+        assertFalse(cam.granted); assertEquals(2, vm.extras.state.value.detail!!.permissions.size)
+        vm.extras.askPermission("org.videolan.vlc", cam); assertTrue(cambios.isEmpty()); confirmar()
+        assertTrue(vm.extras.state.value.detail!!.permissions.single { it.short == "CAMERA" }.granted)
+
+        vm.extras.askDisable("org.videolan.vlc"); confirmar()
+        assertTrue("org.videolan.vlc" in srv.userDisabled); assertEquals(listOf("org.videolan.vlc"), vm.pendingRestore("tv1"))
+        vm.askRestore(listOf("org.videolan.vlc")); confirmar(); assertTrue(srv.userDisabled.isEmpty())
+        // Las del sistema no se pueden vaciar ni desactivar desde aquí.
+        vm.extras.askClearData("com.android.systemui"); assertNull(vm.state.value.confirm)
+        vm.extras.askDisable("com.android.systemui"); assertNull(vm.state.value.confirm)
+
+        srv.files["/data/app/org.videolan.vlc-1/base.apk"] = byteArrayOf(1, 2, 3)
+        vm.extras.extractApk("org.videolan.vlc"); until("apk") { FileIo.sharedBytes != null }; idle()
+        assertEquals("org.videolan.vlc.apk", FileIo.sharedBytes!!.first)
+        FileIo.sharedBytes = null
+        srv.files["/data/app/org.videolan.vlc-1/split_config.es.apk"] = byteArrayOf(4)
+        vm.extras.extractApk("org.videolan.vlc"); idle()
+        assertNull(FileIo.sharedBytes); assertTrue(vm.state.value.message!!.contains("2 partes"))
+    }
+
+    @Test fun grabacionSeTraeYNoDejaRestos() {
+        conectar()
+        vm.extras.record(10); idle()
+        assertEquals(5000, vm.extras.state.value.video!!.size)
+        assertFalse(TvCommands.recordTemp in srv.files.keys)
+        vm.extras.dropVideo(); srv.recordFails = true
+        vm.extras.record(10); idle()
+        assertNull(vm.extras.state.value.video); assertTrue(vm.state.value.message!!.contains("no permite grabar"))
+    }
+
+    // ---------- Equipos y reconexión ----------
+
+    @Test fun editarFavoritoYOlvidarConCambiosPendientes() {
+        vm.toggleFavorite(tv); assertTrue(store.data.value.tvDevices.single().favorite)
+        assertNotNull(vm.editDevice(tv, "X", "8.8.8.8"))
+        assertNull(vm.editDevice(tv, "Cocina", "192.168.1.51:5556"))
+        assertEquals(Triple("Cocina", "192.168.1.51", 5556), store.data.value.tvDevices.single().let { Triple(it.alias, it.host, it.port) })
+        store.update { it.copy(tvHistory = listOf(TvHistory("tv1", 1, "a.b", true, true)), tvSettings = listOf(TvSettingBackup("tv1", "window_animation_scale", "1"))) }
+        assertEquals(2, vm.unrestored("tv1"))
+    }
+
+    /** El TV guardado ya no escucha en su puerto: hay que encontrarlo por su anuncio. */
+    private fun elTvSeHaMovido(host: String, port: Int) {
+        val cerrado = java.net.ServerSocket(0).use { it.localPort }
+        AdbNet.redirect = { h, p -> "127.0.0.1" to (if (h == host && p == port) srv.port else cerrado) }
+        store.update { it.copy(tvDevices = listOf(tv.copy(authorized = true, service = "adb-salon"))) }
+    }
+
+    @Test fun cambioDePuertoSeArreglaSolo() {
+        elTvSeHaMovido("192.168.1.50", 41999)
+        NetProbe.fakeBrowse = listOf(BonjourService("adb-salon", "_adb-tls-connect._tcp.", null, 41999, "192.168.1.50"))
+        vm.connect(store.data.value.tvDevices.first()); until("reconectar") { vm.state.value.connected }
+        assertEquals(41999, store.data.value.tvDevices.single().port)
+    }
+
+    @Test fun cambioDeIpSePregunta() {
+        elTvSeHaMovido("192.168.1.77", 5555)
+        NetProbe.fakeBrowse = listOf(BonjourService("adb-vecino", "_adb._tcp.", null, 5555, "192.168.1.80"), BonjourService("adb-salon", "_adb._tcp.", null, 5555, "192.168.1.77"))
+        vm.connect(store.data.value.tvDevices.first()); until("preguntar") { vm.state.value.confirm is Confirm.Moved }
+        assertEquals("192.168.1.50", store.data.value.tvDevices.single().host)
+        assertEquals(LinkState.Error, vm.state.value.link); assertTrue(srv.events.isEmpty())
+        vm.confirm(); until("conectar") { vm.state.value.connected }
+        assertEquals("192.168.1.77", store.data.value.tvDevices.single().host)
+    }
+
+    @Test fun redMedidaYCopiasAntiguasCompatibles() {
+        conectar(); vm.setTab(DevTab.Monitor); until("medir") { vm.state.value.monitor != null }; idle()
+        val net = vm.state.value.monitor!!.net!!
+        assertTrue(net.rx > 0 && net.tx > 0 && net.rx >= net.tx)
+        // Un equipo guardado por la 0.15.0 (sin los campos nuevos) se sigue leyendo.
+        val d = kotlinx.serialization.json.Json.decodeFromString(TvDevice.serializer(), """{"id":"x","alias":"A","host":"192.168.1.2"}""")
+        assertFalse(d.favorite); assertEquals("", d.service); assertTrue(d.favApps.isEmpty())
+    }
+}

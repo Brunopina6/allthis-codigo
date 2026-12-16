@@ -1,0 +1,285 @@
+package com.allthis.ios.adb
+
+import com.allthis.ios.data.FileIo
+import com.allthis.ios.data.GitHub
+import com.allthis.ios.data.NetProbe
+import com.allthis.ios.data.Store
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+internal enum class AppFilter(val label: String) { All("Todas"), Running("En marcha"), Disabled("Desactivadas") }
+
+/** Una app abierta en detalle: sus permisos y lo que ocupa. */
+internal data class AppDetail(val pkg: String, val permissions: List<AppPermission>)
+
+internal data class TvExtrasState(
+    // Archivos
+    val dir: String = TvPath.home,
+    val roots: List<String> = listOf(TvPath.home),
+    /** null = todavía no se ha leído. */
+    val files: List<TvFile>? = null,
+    // Aplicaciones
+    val filter: AppFilter = AppFilter.All,
+    val sizes: Map<String, AppSize> = emptyMap(),
+    val running: Set<String> = emptySet(),
+    val disabled: Set<String> = emptySet(),
+    val detail: AppDetail? = null,
+    // Grabación: bytes del último vídeo, hasta que se comparte o se descarta
+    val video: ByteArray? = null,
+)
+
+/**
+ * Device Tools (16-dic, 0.16.0): archivos del TV, permisos y datos de las aplicaciones, grabación de pantalla y ajustes reversibles.
+ * Usa la conexión, la fila de órdenes y las confirmaciones de [DeviceToolsController].
+ */
+internal class TvExtras(private val c: DeviceToolsController, private val store: Store, private val clock: () -> Long) {
+    private val _state = MutableStateFlow(TvExtrasState())
+    val state: StateFlow<TvExtrasState> = _state.asStateFlow()
+
+    fun reset() { _state.value = TvExtrasState() }
+
+    // ---------- Mando ----------
+
+    fun longPress(k: TvKey) = c.withAdb(null) { a -> a.shell(TvCommands.longPress(k)) }
+
+    /** Toca el TV en un punto de la última captura ([x], [y] en píxeles de esa imagen) y hace otra para ver el resultado. */
+    fun tap(x: Int, y: Int) = c.withAdb("Tocando en el TV") { a ->
+        if (!a.shell(TvCommands.tap(x, y)).ok) return@withAdb c.say("El TV no acepta toques en la pantalla. Usa el mando.")
+        kotlinx.coroutines.delay(tapGapMs)
+        c.captureWith(a)
+    }
+
+    // ---------- Archivos ----------
+
+    fun openDir(path: String) {
+        if (!TvPath.isValid(path)) return c.say("Esa carpeta no se puede abrir")
+        c.withAdb("Abriendo la carpeta") { a ->
+            if (_state.value.files == null) {
+                val usb = TvParsers.usb(a.shell(TvCommands.storages()).output)
+                _state.update { it.copy(roots = listOf(TvPath.home) + usb) }
+            }
+            show(a, path)
+        }
+    }
+
+    private suspend fun show(a: AdbClient, path: String) {
+        val list = a.list(path).sortedWith(compareBy<TvFile> { !it.dir }.thenBy { it.name.lowercase() })
+        _state.update { it.copy(dir = path, files = list) }
+    }
+
+    fun up() { TvPath.parent(_state.value.dir)?.let(::openDir) }
+
+    /** Trae un archivo del TV y abre la hoja de compartir para guardarlo donde la persona quiera. */
+    fun download(f: TvFile) {
+        if (f.dir) return
+        if (f.size > maxPull) return c.say("Es demasiado grande para traerlo (máximo ${maxPull / (1024 * 1024)} MB)")
+        val path = TvPath.child(_state.value.dir, f.name)
+        c.withAdb("Trayendo ${f.name}") { a ->
+            c.transfer(Transfer(f.name, f.size, 0))
+            val (bytes, problem) = a.pull(path, maxPull) { n -> c.transferProgress(n) }
+            if (bytes == null) { c.transferEnd(problem); return@withAdb c.say("No se ha podido traer: $problem") }
+            c.transferEnd(null)
+            com.allthis.ios.data.MainThread.post { FileIo.shareBytes(bytes, com.allthis.ios.data.SafeName.sanitize(f.name)) }
+        }
+    }
+
+    /** @return el problema del nombre, o null si se ha pedido. */
+    fun makeDir(name: String): String? {
+        TvPath.nameProblem(name)?.let { return it }
+        val dir = _state.value.dir
+        if (_state.value.files.orEmpty().any { it.name.equals(name, true) }) return "Ya hay algo con ese nombre"
+        c.withAdb("Creando la carpeta") { a ->
+            val r = a.shell(TvCommands.mkdir(TvPath.child(dir, name)))
+            show(a, dir)
+            if (!r.ok || _state.value.files.orEmpty().none { it.name == name && it.dir }) c.say("El TV no ha creado la carpeta")
+        }
+        return null
+    }
+
+    fun rename(f: TvFile, name: String): String? {
+        TvPath.nameProblem(name)?.let { return it }
+        val dir = _state.value.dir
+        val from = TvPath.child(dir, f.name)
+        if (!TvPath.canChange(from)) return "Esa carpeta la usa Android: no se puede cambiar"
+        if (name == f.name) return null
+        c.withAdb("Cambiando el nombre") { a ->
+            // Se mira en el momento: nunca se escribe encima de otro archivo.
+            if (a.list(dir).any { it.name.equals(name, true) && it.name != f.name }) { show(a, dir); return@withAdb c.say("Ya hay algo con ese nombre. No se ha cambiado nada.") }
+            val r = a.shell(TvCommands.move(from, TvPath.child(dir, name)))
+            show(a, dir)
+            val now = _state.value.files.orEmpty().map { it.name }
+            c.say(if (r.ok && name in now && f.name !in now) "Nombre cambiado" else "El TV no ha cambiado el nombre")
+        }
+        return null
+    }
+
+    fun askDelete(f: TvFile) {
+        val path = TvPath.child(_state.value.dir, f.name)
+        if (!TvPath.canChange(path)) return c.say("Esa carpeta la usa Android: no se puede borrar")
+        val text = if (f.dir) "¿Borrar la carpeta «${f.name}» del TV? Solo se borra si está vacía." else "¿Borrar «${f.name}» del TV? No hay papelera: no se puede deshacer."
+        c.ask(text, "Borrar") {
+            c.withAdb("Borrando") { a ->
+                a.shell(if (f.dir) TvCommands.removeEmptyDir(path) else TvCommands.removeFile(path))
+                val dir = path.substringBeforeLast('/')
+                show(a, dir)
+                c.say(if (_state.value.files.orEmpty().none { it.name == f.name }) "Borrado" else if (f.dir) "No se ha borrado: la carpeta tiene cosas dentro" else "El TV no ha dejado borrarlo")
+            }
+        }
+    }
+
+    // ---------- Aplicaciones ----------
+
+    fun setFilter(f: AppFilter) { _state.update { it.copy(filter = f) }; if (f != AppFilter.All) loadAppFacts() }
+
+    /** Cuáles están en marcha o desactivadas y lo que ocupa cada una. */
+    fun loadAppFacts() = c.withAdb("Mirando las aplicaciones") { a ->
+        val ps = TvParsers.running(a.shell(TvCommands.processes()).output)
+        val off = AdbParsers.packages(a.shell(DiagCommand.PmDisabled.command).output).map { it.name }.toSet()
+        val sizes = TvParsers.appSizes(a.shell(TvCommands.diskStats()).output)
+        _state.update { it.copy(running = ps, disabled = off, sizes = sizes) }
+    }
+
+    fun visible(apps: List<AppRow>): List<AppRow> = _state.value.let { s ->
+        when (s.filter) { AppFilter.All -> apps; AppFilter.Running -> apps.filter { it.pkg in s.running }; AppFilter.Disabled -> apps.filter { it.pkg in s.disabled } }
+    }
+
+    fun toggleFavApp(d: TvDevice, pkg: String) = store.update { data ->
+        data.copy(tvDevices = data.tvDevices.map { if (it.id != d.id) it else it.copy(favApps = if (pkg in it.favApps) it.favApps - pkg else (it.favApps + pkg).takeLast(12)) })
+    }
+
+    fun openDetail(pkg: String) = c.withAdb("Leyendo los permisos") { a ->
+        val out = a.shell(AdbCommands.dumpsysPackage(pkg)).output
+        _state.update { it.copy(detail = AppDetail(pkg, TvParsers.runtimePermissions(out))) }
+    }
+
+    fun closeDetail() = _state.update { it.copy(detail = null) }
+
+    fun askPermission(pkg: String, p: AppPermission) = c.ask(
+        if (p.granted) "¿Quitar a $pkg el permiso ${p.short}? Puede dejar de funcionar alguna parte. Se puede volver a dar desde aquí." else "¿Dar a $pkg el permiso ${p.short}? Se puede quitar desde aquí.",
+        if (p.granted) "Quitar" else "Dar",
+    ) {
+        c.withAdb("Cambiando el permiso") { a ->
+            val r = a.shell(TvCommands.permission(pkg, p.name, !p.granted))
+            val now = TvParsers.runtimePermissions(a.shell(AdbCommands.dumpsysPackage(pkg)).output)
+            _state.update { it.copy(detail = AppDetail(pkg, now)) }
+            c.say(if (r.ok && now.firstOrNull { it.name == p.name }?.granted == !p.granted) "Permiso cambiado" else "El TV no deja cambiar ese permiso")
+        }
+    }
+
+    fun askClearData(pkg: String) {
+        if (!UserAppGuard.canUninstall(pkg, c.state.value.userPackages)) return c.say("Solo en aplicaciones que hayas instalado tú")
+        c.ask("¿Borrar todos los datos de $pkg en el TV? Se cierran las sesiones y se pierde lo que tuviera guardado. No se puede deshacer.", "Borrar datos") {
+            c.withAdb("Borrando los datos") { a -> c.say(if (a.shell(TvCommands.clearData(pkg)).output.contains("Success")) "Datos borrados" else "El TV no los ha borrado") }
+        }
+    }
+
+    /** Desactivar una app instalada por la persona, con las mismas comprobaciones que «Optimizar». */
+    fun askDisable(pkg: String) {
+        if (!UserAppGuard.canUninstall(pkg, c.state.value.userPackages)) return c.say("Las del sistema se desactivan desde Optimizar")
+        c.ask("¿Desactivar $pkg? Desaparece del TV, pero conserva sus datos. Se vuelve a activar desde Optimizar › Restaurar.", "Desactivar") {
+            c.withAdb("Desactivando") { a ->
+                val id = c.state.value.activeId ?: return@withAdb
+                val facts = TvFactsReader.read(a)
+                facts.inUse[pkg]?.let { return@withAdb c.say("No se ha desactivado: $it.") }
+                if (!facts.checked) return@withAdb c.say("No se ha desactivado: el TV no deja comprobar si la está usando.")
+                val report = DebloatRunner(a, id, clock, facts.home, c::remember, c::intend).disable(pkg)
+                c.say(report.error ?: "Desactivada. Está en Optimizar, para restaurarla.")
+                _state.update { if (report.error == null) it.copy(disabled = it.disabled + pkg) else it }
+            }
+        }
+    }
+
+    /** Copia el APK de una app al iPhone. Las que vienen en varias partes no sirven sueltas, y se dice. */
+    fun extractApk(pkg: String) = c.withAdb("Copiando el APK") { a ->
+        val paths = TvParsers.apkPaths(a.shell(TvCommands.apkPath(pkg)).output)
+        if (paths.isEmpty()) return@withAdb c.say("El TV no dice dónde está esa aplicación")
+        if (paths.size > 1) return@withAdb c.say("Esta aplicación viene en ${paths.size} partes: una copia suelta no se podría instalar.")
+        c.transfer(Transfer("$pkg.apk", 0, 0))
+        val (bytes, problem) = a.pull(paths.single(), maxPull) { n -> c.transferProgress(n) }
+        c.transferEnd(problem)
+        if (bytes == null) c.say("No se ha podido copiar: $problem") else com.allthis.ios.data.MainThread.post { FileIo.shareBytes(bytes, "$pkg.apk") }
+    }
+
+    fun askTrimCaches() = c.ask("¿Vaciar los archivos temporales de todas las aplicaciones del TV? No borra sesiones ni datos. Las aplicaciones pueden tardar más la primera vez. No se puede deshacer, pero se vuelven a crear solos.", "Vaciar") {
+        c.withAdb("Vaciando temporales") { a ->
+            suspend fun free() = MonitorParsers.df(a.shell(AdbCommands.storage()).output)?.availableKb
+            val before = free()
+            // Devuelve error si no llega a liberar todo lo pedido, aunque haya limpiado: lo que cuenta es el espacio.
+            a.shell(TvCommands.trimCaches(), longMs)
+            val gained = free()?.let { now -> before?.let { now - it } }
+            c.say(when { gained == null -> "Hecho. El TV no dice cuánto espacio ha quedado libre."; gained < 1024 -> "Apenas había temporales que vaciar."; else -> "Liberados ${GitHub.size(gained * 1024)}." })
+        }
+    }
+
+    // ---------- Grabación ----------
+
+    fun record(seconds: Int) = c.withAdb("Grabando $seconds s (el mando espera)") { a ->
+        try {
+            val r = a.shell(TvCommands.record(seconds), seconds * 1000L + AdbClient.shellTimeoutMs)
+            if (!r.ok) return@withAdb c.say("Este TV no permite grabar la pantalla.")
+            val (bytes, problem) = a.pull(TvCommands.recordTemp, maxPull)
+            if (bytes == null || bytes.size < 100) c.say("La grabación ha salido vacía" + (problem?.let { ": $it" } ?: ". El contenido protegido (Netflix, TV de pago…) no se puede grabar.")) else _state.update { it.copy(video = bytes) }
+        } finally {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { runCatching { a.shell(TvCommands.removeRecord()) } }
+        }
+    }
+
+    fun shareVideo() { _state.value.video?.let { FileIo.shareBytes(it, "Grabacion-TV-${clock()}.mp4") } }
+    fun dropVideo() = _state.update { it.copy(video = null) }
+
+    // ---------- Ajustes reversibles ----------
+
+    fun savedSettings(id: String): List<TvSettingBackup> = store.data.value.tvSettings.filter { it.deviceId == id }
+
+    fun askTweak(t: TvTweak) = c.ask("${t.label}. ${t.effect}\n\nSe cambian: ${t.settings.joinToString(", ") { it.key }} = ${t.value}. Antes se guarda cómo están ahora, y «Dejarlo como estaba» los devuelve.", "Cambiar") {
+        c.withAdb("Cambiando las animaciones") { a ->
+            val id = c.state.value.activeId ?: return@withAdb
+            val error = TvTuner(a, id, clock).apply(t, store.data.value.tvSettings) { b -> store.update { it.copy(tvSettings = it.tvSettings + b) }; store.flush() }
+            c.say(error ?: "Cambiado y comprobado. Si no te gusta, pulsa «Dejarlo como estaba».")
+        }
+    }
+
+    fun restoreSettings() = c.withAdb("Dejándolo como estaba") { a ->
+        val id = c.state.value.activeId ?: return@withAdb
+        val r = TvTuner(a, id, clock).restore(store.data.value.tvSettings)
+        store.update { d -> d.copy(tvSettings = d.tvSettings.filterNot { b -> r.restored.any { it.deviceId == b.deviceId && it.key == b.key } }) }
+        c.say(r.error ?: "Los ajustes están como antes.")
+    }
+
+    companion object {
+        /** Todo pasa por la memoria del iPhone antes de guardarse: más grande, iOS podría cerrar la app. */
+        const val maxPull = 100 * 1024 * 1024
+        const val longMs = 120_000L
+        /** Lo que se espera tras un toque antes de mirar la pantalla (las pruebas lo acortan). */
+        internal var tapGapMs = 700L
+    }
+}
+
+/** Busca un equipo guardado en la red, por si ha cambiado de puerto (la «Depuración inalámbrica» lo cambia cada vez) o de IP. */
+internal object TvLocator {
+    /** Cuánto se busca (las pruebas lo acortan). */
+    internal var waitMs = 6_000L
+    data class Found(val endpoint: LanEndpoint, val service: String)
+
+    suspend fun find(d: TvDevice, scope: CoroutineScope): Found? {
+        val result = CompletableDeferred<Found?>()
+        val stop = NetProbe.browse(DeviceToolsController.discoveryTypes.filterNot { "pairing" in it }, onFound = { svc ->
+            fun check(ip: String) {
+                val ep = LanAddress.fromDiscovered(ip, svc.port ?: LanAddress.defaultPort) ?: return
+                val same = ep.host == d.host && ep.port != d.port
+                val moved = d.service.isNotBlank() && svc.name == d.service && ep.host != d.host
+                if (same || moved) result.complete(Found(ep, svc.name))
+            }
+            val ip = svc.ip
+            val host = svc.host
+            if (ip != null) check(ip) else if (host != null) NetProbe.resolve(host) { ips, _ -> scope.launch { ips.orEmpty().forEach(::check) } }
+        }, onError = { result.complete(null) })
+        return try { withTimeoutOrNull(waitMs) { result.await() } } finally { stop() }
+    }
+}

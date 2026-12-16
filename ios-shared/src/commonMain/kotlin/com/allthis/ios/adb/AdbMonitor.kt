@@ -25,6 +25,8 @@ internal data class MonitorSnapshot(
     val noBattery: Boolean,
     val uptime: String?,
     val at: Long,
+    /** Bytes por segundo recibidos y enviados entre las dos lecturas. */
+    val net: NetSample? = null,
 )
 
 internal object MonitorParsers {

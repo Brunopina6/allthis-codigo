@@ -2,6 +2,12 @@
 
 ## 16-dic-2026 · 0.16.0 en preparación (solo PC, sin publicar)
 
+**File Finder, Device Tools y «Optimizar mi TV» (16-dic, tarde).** Batería completa: 1.783 pruebas, 0 fallos, 1 omitida (A-H 925, I-Z 858); Kotlin de iPhone compila.
+La omitida es `BuscadorArchivosTest.redReal`, que pregunta a los sitios de verdad: se lanza con `ALLTHIS_RED=1` y pasó aparte ese mismo día.
+- File Finder: `FinderSources.kt`, `FinderTerms.kt`, `BuscadorArchivosTest`.
+- Device Tools: `TvExtras.kt`, `TvCommands.kt`, `TvParsers.kt`, `TvTune.kt`, `OptimizarTvTest` (20 pruebas contra un TV simulado). Cobertura, lo que no
+  se ha hecho y las pruebas con un TV propio: `docs/herramientas/device-tools-cobertura.md`. **Ningún televisor real probado.**
+
 **Revisión independiente, primera vuelta (16-dic, tarde).** Batería completa: 1.747 pruebas, 0 fallos, en dos mitades; Kotlin de iPhone compila.
 - Alarmas: `AlarmLedger.kt` decide y `AppleAlarms.swift` obedece. `AlarmasRegistroTest`, también con 10.000 sincronizaciones con fallos al azar. Swift sin compilar.
 - Gastos sin importe de la acción: cola `AppData.pendingExpenses`. `GastosSinImporteTest`. Los de Recordatorios siguen en su lista, como antes.

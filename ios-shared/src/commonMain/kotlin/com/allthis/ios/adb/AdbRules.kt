@@ -38,6 +38,11 @@ internal enum class TvKey(val label: String, val code: Int) {
     Up("Arriba", 19), Down("Abajo", 20), Left("Izquierda", 21), Right("Derecha", 22), Ok("OK", 23),
     Home("Inicio", 3), Back("Atrás", 4), Menu("Menú", 82), PlayPause("Reproducir/pausa", 85),
     VolumeUp("Volumen +", 24), VolumeDown("Volumen −", 25), Mute("Silencio", 164),
+    // 16-dic: mando completo.
+    Num1("1", 8), Num2("2", 9), Num3("3", 10), Num4("4", 11), Num5("5", 12), Num6("6", 13), Num7("7", 14), Num8("8", 15), Num9("9", 16), Num0("0", 7),
+    ChannelUp("Canal +", 166), ChannelDown("Canal −", 167), Source("Fuente", 178), Guide("Guía", 172), Info("Info", 165), Settings("Ajustes", 176), Search("Buscar", 84),
+    Previous("Anterior", 88), Rewind("Retroceder", 89), Stop("Parar", 86), Forward("Avanzar", 90), Next("Siguiente", 87),
+    Enter("Intro", 66), Delete("Borrar letra", 67), Sleep("Apagar pantalla", 223), Wake("Encender pantalla", 224),
 }
 
 internal enum class PackageScope(val flag: String?, val label: String) {
@@ -61,6 +66,14 @@ internal object RemotePath {
     const val downloadDir = "/sdcard/Download"
     /** Ruta fija para instalar un APK (se borra después). */
     const val installTemp = "/data/local/tmp/allthis-instalar.apk"
+
+    /** «foto.jpg» → «foto-2.jpg» si ya hay una en el TV: nunca se escribe encima. */
+    fun free(name: String, taken: Collection<String>): String {
+        val used = taken.map { it.lowercase() }.toSet()
+        if (name.lowercase() !in used) return name
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        return generateSequence(2) { it + 1 }.map { name.substring(0, dot) + "-$it" + name.substring(dot) }.first { it.lowercase() !in used }
+    }
 
     fun downloadTarget(fileName: String): String {
         val cleaned = fileName.substringAfterLast('/').substringAfterLast('\\')

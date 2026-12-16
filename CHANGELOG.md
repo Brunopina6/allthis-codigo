@@ -20,6 +20,13 @@
   pregunta a la vez a GitHub, GitLab, F-Droid, Internet Archive (solo con licencia declarada), Wikimedia Commons y Zenodo: API oficiales, gratis y sin claves.
   Filtros por sitio y por documento, audio, vídeo e imagen; el mismo archivo sale una vez; cada sitio lleva sus páginas; si uno falla, los demás siguen,
   se dice por qué y se reintenta solo ese. «Comprobar enlaces» mira si siguen disponibles sin descargarlos. Se abre en «Archivos» (`FinderSources.kt`).
+- **Device Tools: más cosas que hacer con tu televisor.** Archivos del TV y USB (ver, traer, enviar, crear, renombrar, borrar), permisos de las
+  aplicaciones, desactivarlas y activarlas, copiar su APK, filtros y tamaños, grabar la pantalla, mando con números, canales y reproducción, tocar el TV
+  sobre la captura, aplicaciones favoritas, velocidad de red. Equipos favoritos y editables; si el TV cambia de puerto se encuentra solo, y si cambia
+  de IP se pregunta. Enviar un archivo ya no escribe encima de otro igual (`TvExtras.kt`). **Sin probar en un televisor real.**
+- **Optimizar mi TV.** Mira qué está usando el televisor, dice si es compatible y ofrece solo lo demás. Cada cambio se acepta por separado, se guarda en
+  el iPhone antes de hacerlo y se comprueba después: si el TV pierde su pantalla de inicio, se deshace y se para. También acelera las animaciones y las
+  devuelve a su valor original (`TvTune.kt`). Cobertura y límites: `docs/herramientas/device-tools-cobertura.md`.
 - **Gastos de Atajos sin importe.** La acción los descartaba. Ahora esperan en Captura automática de gastos, cifrados como el resto de los datos, hasta
   que la persona escribe el importe o los quita. No cuentan en ningún total. Los códigos, claves, saldos e ingresos siguen sin guardarse (`PendingExpense.kt`).
 - **Bóveda: carreras corregidas.** Si se cerraba mientras se preparaba una copia, la copia podía salir incompleta sin decirlo; y un cambio hecho

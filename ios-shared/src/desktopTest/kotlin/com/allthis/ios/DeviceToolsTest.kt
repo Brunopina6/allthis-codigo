@@ -2,7 +2,9 @@ package com.allthis.ios
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -481,6 +483,12 @@ class DeviceToolsTest {
         rule.onNodeWithTag("sel-com.android.egg").performClick()
         scrollTo("devtools-crear-plan")
         rule.onNodeWithTag("devtools-crear-plan").performClick()
+        // Cada cambio se acepta por separado: sin aceptar, no hay nada que aplicar.
+        scrollTo("devtools-aplicar")
+        rule.onNodeWithTag("devtools-aplicar").performClick()
+        assertTrue(rule.onAllNodesWithTag("devtools-confirmacion").fetchSemanticsNodes().isEmpty())
+        scrollTo("aceptar-com.android.egg")
+        rule.onNode(isToggleable() and (hasTestTag("aceptar-com.android.egg") or hasAnyAncestor(hasTestTag("aceptar-com.android.egg")))).performClick()
         scrollTo("devtools-aplicar")
         rule.onNodeWithTag("devtools-aplicar").performClick()
         assertTrue(textOf("devtools-confirmacion").contains("com.android.egg"))
@@ -532,7 +540,7 @@ class DeviceToolsTest {
         assertTrue("reboot" !in srv.commands)
 
         // Nunca se ejecutó nada fuera de la lista blanca.
-        val permitidos = listOf("getprop", "input ", "pm list packages", "dumpsys package", "pm uninstall", "uptime", "pm disable-user", "pm enable", "pm install -r /data/local/tmp/allthis-instalar.apk", "rm -f /data/local/tmp/allthis-instalar.apk", "exec:screencap -p")
+        val permitidos = listOf("cmd package resolve-activity --brief", "cmd package query-", "pm list features", "am get-current-user", "settings get ", "ls /storage", "getprop", "input ", "pm list packages", "dumpsys package", "pm uninstall", "uptime", "pm disable-user", "pm enable", "pm install -r /data/local/tmp/allthis-instalar.apk", "rm -f /data/local/tmp/allthis-instalar.apk", "exec:screencap -p")
         srv.commands.forEach { c -> assertTrue(permitidos.any { c.startsWith(it) }, c) }
         assertEquals(0, srv.badChecksums)
     }

@@ -7,6 +7,8 @@ import java.math.BigInteger
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.KeyFactory
 import java.security.SecureRandom
 import java.security.Signature
@@ -56,6 +58,26 @@ class FakeAdbServer(
         "android" to true, "com.android.systemui" to true, "com.google.android.tvlauncher" to true,
         "com.android.egg" to true, "com.android.traceur" to true, "com.android.printspooler" to true, "com.vendor.raro" to true,
     )
+
+    // 16-dic: archivos, permisos, grabación y «Optimizar mi TV».
+    val dirs: MutableSet<String> = ConcurrentHashMap.newKeySet<String>().apply { addAll(listOf("/sdcard", "/sdcard/Download", "/sdcard/Android")) }
+    val userDisabled: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    val global = ConcurrentHashMap<String, String>()
+    val secure = ConcurrentHashMap<String, String>()
+    val granted: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** Aplicaciones con icono en la pantalla de inicio, y las que llevan canales o entradas. */
+    @Volatile var icons = listOf<String>()
+    @Volatile var inputs = listOf<String>()
+    @Volatile var home = "com.google.android.tvlauncher"
+    /** Al desactivar este paquete, el TV se queda sin pantalla de inicio. */
+    @Volatile var breaksHome: String? = null
+    /** false = el TV no responde a las consultas de `cmd package`. */
+    @Volatile var answersQueries = true
+    /** Corta la conexión al recibir una orden que empiece así (una sola vez). */
+    @Volatile var dropOn: String? = null
+    @Volatile var recordFails = false
+    @Volatile var props = ""
+    @Volatile var netReads = 0
 
     init {
         thread(isDaemon = true, name = "adb-simulado") {
@@ -154,6 +176,7 @@ class FakeAdbServer(
                 val remote = nextId++
                 when {
                     service.startsWith("shell,v2,raw:") -> {
+                        dropOn?.let { if (service.removePrefix("shell,v2,raw:").startsWith(it)) { dropOn = null; s.close(); return } }
                         val (text, code) = shell(service.removePrefix("shell,v2,raw:"))
                         send(OKAY, remote, local)
                         val packets = ByteArrayOutputStream()
@@ -223,6 +246,27 @@ class FakeAdbServer(
                         writeChunks(remote, local, "OKAY".toByteArray() + ByteArray(4))
                         content.reset()
                     }
+                    "LIST" -> {
+                        val dir = String(need(n)).trimEnd('/')
+                        fun dent(id: String, mode: Int, size: Int, name: String) = ByteBuffer.allocate(20 + name.toByteArray().size).order(ByteOrder.LITTLE_ENDIAN)
+                            .put(id.toByteArray()).putInt(mode).putInt(size).putInt(1_700_000_000).putInt(name.toByteArray().size).put(name.toByteArray()).array()
+                        val o = ByteArrayOutputStream()
+                        if (dir in dirs) {
+                            o.write(dent("DENT", 0x41ED, 0, ".")); o.write(dent("DENT", 0x41ED, 0, ".."))
+                            dirs.filter { it.substringBeforeLast('/') == dir }.forEach { o.write(dent("DENT", 0x41ED, 4096, it.substringAfterLast('/'))) }
+                            files.filterKeys { it.substringBeforeLast('/') == dir }.forEach { (k, v) -> o.write(dent("DENT", 0x81A4, v.size, k.substringAfterLast('/'))) }
+                        }
+                        o.write(dent("DONE", 0, 0, ""))
+                        writeChunks(remote, local, o.toByteArray())
+                    }
+                    "RECV" -> {
+                        val f = files[String(need(n))]
+                        val o = ByteArrayOutputStream()
+                        fun head(id: String, size: Int) = o.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).put(id.toByteArray()).putInt(size).array())
+                        if (f == null) { val e = "No such file".toByteArray(); head("FAIL", e.size); o.write(e) }
+                        else { f.asIterable().chunked(64 * 1024).forEach { c -> head("DATA", c.size); o.write(c.toByteArray()) }; head("DONE", 0) }
+                        writeChunks(remote, local, o.toByteArray())
+                    }
                     "QUIT" -> { send(CLSE, remote, local); return }
                     else -> error("orden de sync desconocida $id")
                 }
@@ -274,22 +318,43 @@ class FakeAdbServer(
         fun pmList(filter: (String, Boolean) -> Boolean, needle: String?) =
             system.filter { (p, e) -> filter(p, e) && (needle == null || needle in p) }.keys.joinToString("") { "package:$it\n" }
         return when {
-            a == listOf("getprop") -> "[ro.product.manufacturer]: [Ugoos]\n[ro.product.model]: [SK1]\n[ro.build.version.release]: [11]\n[ro.build.version.sdk]: [30]\n[ro.product.device]: [sk1]\n" to 0
+            a == listOf("getprop") -> props + "[ro.product.manufacturer]: [Ugoos]\n[ro.product.model]: [SK1]\n[ro.build.version.release]: [11]\n[ro.build.version.sdk]: [30]\n[ro.product.device]: [sk1]\n" to 0
             a == listOf("echo", "ok") -> "ok\n" to 0
             a.take(2) == listOf("input", "keyevent") -> "" to 0
             a.take(2) == listOf("input", "text") -> "" to 0
             a.take(4) == listOf("pm", "list", "packages", "-3") -> userApps.joinToString("") { "package:$it versionCode:${it.length}\n" } to 0
             a.take(4) == listOf("pm", "list", "packages", "-s") -> pmList({ _, _ -> true }, null) to 0
-            a.take(4) == listOf("pm", "list", "packages", "-d") -> pmList({ _, e -> !e }, a.getOrNull(4)) to 0
+            a.take(4) == listOf("pm", "list", "packages", "-d") -> pmList({ _, e -> !e }, a.getOrNull(4)) + userDisabled.filter { a.getOrNull(4).orEmpty() in it }.joinToString("") { "package:$it\n" } to 0
             a.take(4) == listOf("pm", "list", "packages", "-e") -> pmList({ _, e -> e }, a.getOrNull(4)) to 0
             a.take(2) == listOf("pm", "disable-user") -> change(a.last(), false)
             a.take(2) == listOf("pm", "enable") -> change(a.last(), true)
             a.take(2) == listOf("pm", "uninstall") -> if (userApps.remove(a.last())) "Success\n" to 0 else "Failure [DELETE_FAILED_INTERNAL_ERROR]\n" to 1
             a.take(3) == listOf("pm", "install", "-r") -> if (files.containsKey(a.last())) { userApps += "com.ejemplo.instalada"; "Success\n" to 0 } else "Failure [INSTALL_FAILED_INVALID_URI]\n" to 1
+            a == listOf("pm", "list", "features") -> "feature:android.software.leanback\nfeature:android.hardware.type.television\n" to 0
+            a == listOf("am", "get-current-user") -> "0\n" to 0
+            a.take(2) == listOf("cmd", "package") && answersQueries -> query(a)
+            a.take(3) == listOf("settings", "get", "secure") -> (secure[a[3]] ?: "null") + "\n" to 0
+            a.take(3) == listOf("settings", "get", "global") -> (global[a[3]] ?: "null") + "\n" to 0
+            a.take(3) == listOf("settings", "put", "global") -> { global[a[3]] = a[4]; "" to 0 }
+            a.take(3) == listOf("settings", "delete", "global") -> { global.remove(a[3]); "Deleted 1 rows\n" to 0 }
+            a.take(2) == listOf("pm", "grant") -> { granted += a[3]; "" to 0 }
+            a.take(2) == listOf("pm", "revoke") -> { granted -= a[3]; "" to 0 }
+            a.take(2) == listOf("pm", "clear") -> "Success\n" to 0
+            a.take(2) == listOf("pm", "trim-caches") -> "" to 0
+            a.take(2) == listOf("pm", "path") -> files.keys.filter { it.startsWith("/data/app/${a[2]}") }.joinToString("") { "package:$it\n" } to 0
+            a == listOf("ps", "-A", "-o", "NAME") -> "NAME\ninit\ncom.netflix.ninja:remote\n" to 0
+            a == listOf("dumpsys", "diskstats") -> "Package Names: [\"com.netflix.ninja\",\"org.videolan.vlc\"]\nApp Sizes: [1048576,2097152]\nApp Data Sizes: [1048576,0]\nCache Sizes: [1048576,0]\n" to 0
+            a == listOf("ls", "/storage") -> "1A2B-3C4D\nemulated\nself\n" to 0
+            a.firstOrNull() == "mkdir" -> if (dirs.add(a[1])) "" to 0 else "mkdir: exists\n" to 1
+            a.take(2) == listOf("mv", "-n") -> { files.remove(a[2])?.let { files[a[3]] = it }; "" to 0 }
+            a.firstOrNull() == "rmdir" -> if (files.keys.any { it.startsWith(a[1] + "/") }) "rmdir: not empty\n" to 1 else { dirs -= a[1]; "" to 0 }
+            a.take(2) == listOf("input", "tap") -> "" to 0
+            a.firstOrNull() == "screenrecord" -> if (recordFails) "not supported\n" to 1 else { files[a.last()] = ByteArray(5000) { 7 }; "" to 0 }
+            a == listOf("cat", "/proc/net/dev") -> { val n = ++netReads; "Inter-| Receive | Transmit\n face |bytes\n    lo: 999999 0 0 0 0 0 0 0 999999 0\n wlan0: ${n * 100000} 1 0 0 0 0 0 0 ${n * 50000} 1 0 0\n" to 0 }
             a.take(2) == listOf("rm", "-f") -> { files.remove(a.last()); "" to 0 }
             a.firstOrNull() == "monkey" -> "Events injected: 1\n" to 0
             a.take(2) == listOf("am", "force-stop") -> "" to 0
-            a.take(2) == listOf("dumpsys", "package") -> "Packages:\n  Package [${a.last()}]\n    versionCode=123 minSdk=21 targetSdk=30\n    versionName=8.1.0\n    User 0: ceDataInode=1 installed=true hidden=false suspended=false stopped=false notLaunched=false enabled=0\n" to 0
+            a.take(2) == listOf("dumpsys", "package") -> "Packages:\n  Package [${a.last()}]\n    versionCode=123 minSdk=21 targetSdk=30\n    versionName=8.1.0\n    User 0: ceDataInode=1 installed=true hidden=false suspended=false stopped=false notLaunched=false enabled=0\n      runtime permissions:\n        android.permission.CAMERA: granted=${"android.permission.CAMERA" in granted}, flags=[ USER_SET ]\n        android.permission.RECORD_AUDIO: granted=false, flags=[ ]\n\nQueries:\n" to 0
             a == listOf("uptime") -> " 10:00:00 up 3 days,  2:01,  0 users,  load average: 0.10, 0.20, 0.30\n" to 0
             a == listOf("df", "-h") -> "Filesystem Size Used Avail Use% Mounted on\n/dev/block/dm-5 25G 9.1G 16G 37% /data\n" to 0
             a == listOf("reboot") -> "" to 0
@@ -304,7 +369,20 @@ class FakeAdbServer(
         }
     }
 
+    private fun query(a: List<String>): Pair<String, Int> {
+        fun comp(l: List<String>) = l.joinToString("") { "  priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false\n  $it/.Main\n" }.ifEmpty { "No activities found\n" }
+        val broken = breaksHome?.let { system[it] == false } == true
+        return when {
+            "resolve-activity" in a -> (if (broken) "No activity found\n" else comp(listOf(home))) to 0
+            "android.intent.category.HOME" in a -> comp(listOf(home)) to 0
+            "android.intent.category.LEANBACK_LAUNCHER" in a -> comp(icons.filter { system[it] != false }) to 0
+            "android.media.tv.TvInputService" in a -> comp(inputs) to 0
+            else -> comp(emptyList()) to 0
+        }
+    }
+
     private fun change(pkg: String, to: Boolean): Pair<String, Int> {
+        if (pkg in userApps) { if (to) userDisabled -= pkg else userDisabled += pkg; return "Package $pkg new state\n" to 0 }
         if (pkg !in system) return "Error: Unknown package: $pkg\n" to 0
         system[pkg] = to
         return "Package $pkg new state: ${if (to) "enabled" else "disabled-user"}\n" to 0
