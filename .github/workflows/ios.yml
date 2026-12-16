@@ -36,6 +36,20 @@ jobs:
           fi
           sed -i '' "s/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx${HEAP}g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/" gradle.properties
           grep '^org.gradle.jvmargs' gradle.properties
+      # 16-dic: la IA local (mlx-swift) compila Metal, y esta imagen llegó sin ese componente de Xcode: falló después de 82 min de enlace.
+      # Se comprueba aquí, al principio, compilando un archivo de verdad para iPhone.
+      - name: Componente Metal de Xcode
+        timeout-minutes: 25
+        run: |
+          xcodebuild -version
+          printf '#include <metal_stdlib>\nusing namespace metal;\nkernel void prueba(device float *a [[buffer(0)]], uint i [[thread_position_in_grid]]) { a[i] += 1; }\n' > "$RUNNER_TEMP/prueba.metal"
+          listo() { xcrun -sdk iphoneos metal -c -target air64-apple-ios17.0 "$RUNNER_TEMP/prueba.metal" -o "$RUNNER_TEMP/prueba.air"; }
+          for intento in 1 2 3; do
+            if listo; then echo "Metal listo"; exit 0; fi
+            echo "Falta Metal: descarga $intento"
+            xcodebuild -downloadComponent MetalToolchain || sleep 20
+          done
+          listo || { echo "::error::No se ha podido instalar el componente Metal de Xcode"; exit 1; }
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -52,11 +66,30 @@ jobs:
         run: |
           brew install xcodegen
           cd iosApp && xcodegen
+      # 16-dic: el enlace tarda más de una hora. Si después falla otro paso, la siguiente ejecución con el mismo código lo recupera.
+      # Gradle vuelve a comparar todas las entradas: si algo ha cambiado, enlaza de nuevo.
+      - name: Recuperar el enlace de Kotlin de este mismo código
+        id: enlace
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .gradle
+            ios-shared/build
+          key: enlace-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ios-shared/src/**', 'ios-shared/build.gradle.kts', 'core-designsystem/src/**', 'core-common/src/**', 'feature-dashboard/src/**', 'gradle/**', 'gradle.properties', '*.gradle.kts') }}
       # 10-dic: con todo el plan completo, enlazar el framework de Kotlin DENTRO de xcodebuild agotó la memoria (Java heap space
       # en linkReleaseFrameworkIosArm64) porque Xcode compila Swift a la vez. Se enlaza antes, solo, con el compilador dentro del
       # proceso de Gradle (sin un segundo demonio que reserve otros 2 GB); luego el paso de Xcode lo encuentra hecho.
       - name: Enlazar el framework de Kotlin antes de Xcode
         run: ./gradlew --no-daemon -Pallthis.iosOnly=true -Pkotlin.compiler.execution.strategy=in-process --max-workers=1 :ios-shared:linkReleaseFrameworkIosArm64
+      - name: Guardar el enlace de Kotlin
+        if: steps.enlace.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .gradle
+            ios-shared/build
+          key: ${{ steps.enlace.outputs.cache-primary-key }}
       - name: Compilar (sin firmar)
         run: |
           cd iosApp
