@@ -15,19 +15,27 @@ concurrency:
 
 jobs:
   ipa:
-    # 10-dic: va DESPUÉS del simulador, que en ~35 min detecta si la app se cierra al arrancar (el enlace Release tarda ~55 min).
-    # Se compila igualmente aunque falle la prueba del simulador (!cancelled), pero no antes.
-    needs: simulador
-    if: ${{ !cancelled() }}
-    # macos-26 (Xcode 26): mlx-swift-lm 3.x necesita Swift 6.2 (swift-tools-version 6.2).
-    runs-on: macos-26
-    # 10-dic: con el plan completo, enlazar el framework Release de Kotlin tarda unos 55 min en esta máquina (antes, 25).
-    # El repositorio es público: los minutos de macOS no se pagan.
-    timeout-minutes: 180
+    # 16-dic: en macos-26 (7 GB) el enlace Release de Kotlin agotó los 6 GB de Gradle («Java heap space»); en la 0.15.0 pasó, pero en 83 min.
+    # macos-26-intel tiene 14 GB y 4 procesadores, el mismo Xcode 26, y es de las máquinas normales: gratis en un repositorio público
+    # (las «-large» y «-xlarge» se pagan: no usarlas). La IPA sigue siendo arm64: se compila para iPhone, no para esta máquina.
+    # Ya no espera al simulador: son máquinas distintas y no se quitan sitio. Publicar exige que pasen los dos trabajos.
+    # macOS 26 (Xcode 26): mlx-swift-lm 3.x necesita Swift 6.2 (swift-tools-version 6.2).
+    runs-on: macos-26-intel
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
-      - name: Más memoria para Kotlin/Native (solo en esta máquina de CI)
-        run: sed -i '' 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' gradle.properties
+      - name: Memoria para Kotlin/Native según la de esta máquina
+        run: |
+          GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+          # Quedan 4 GB para macOS y la parte de LLVM, que va fuera de este límite.
+          HEAP=$(( GB - 4 ))
+          echo "Máquina: $(uname -m), ${GB} GB, $(sysctl -n hw.ncpu) procesadores. Gradle: ${HEAP} GB"
+          if [ "$HEAP" -lt 9 ]; then
+            echo "::error::Esta máquina tiene ${GB} GB: el enlace Release no cabe (con 6 GB para Gradle se agotó el 16-dic)"
+            exit 1
+          fi
+          sed -i '' "s/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx${HEAP}g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/" gradle.properties
+          grep '^org.gradle.jvmargs' gradle.properties
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -37,7 +45,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Pruebas de agenda y compra
         run: ./gradlew --no-daemon -Pallthis.iosOnly=true :ios-shared:desktopTest --tests com.allthis.ios.OrganizerTest
       - name: Generar el proyecto de Xcode
@@ -48,7 +56,7 @@ jobs:
       # en linkReleaseFrameworkIosArm64) porque Xcode compila Swift a la vez. Se enlaza antes, solo, con el compilador dentro del
       # proceso de Gradle (sin un segundo demonio que reserve otros 2 GB); luego el paso de Xcode lo encuentra hecho.
       - name: Enlazar el framework de Kotlin antes de Xcode
-        run: ./gradlew --no-daemon -Pallthis.iosOnly=true -Pkotlin.compiler.execution.strategy=in-process :ios-shared:linkReleaseFrameworkIosArm64
+        run: ./gradlew --no-daemon -Pallthis.iosOnly=true -Pkotlin.compiler.execution.strategy=in-process --max-workers=1 :ios-shared:linkReleaseFrameworkIosArm64
       - name: Compilar (sin firmar)
         run: |
           cd iosApp
@@ -104,7 +112,7 @@ jobs:
 
   # Prueba de uso en un iPhone simulado: notas, tareas, finanzas, tema, gesto de volver y datos tras reabrir.
   simulador:
-    # Va ANTES de la IPA: con dos trabajos macOS 26 a la vez, uno se quedaba sin máquina y se cancelaba a los 15 min.
+    # En arm64, como el iPhone. Si GitHub no tiene máquinas libres se cancela a los 15 min sin empezar: se relanza solo este trabajo.
     # macos-26 (Xcode 26): mlx-swift-lm 3.x necesita Swift 6.2 (swift-tools-version 6.2).
     runs-on: macos-26
     timeout-minutes: 120
@@ -121,7 +129,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Generar el proyecto de Xcode
         run: |
           brew install xcodegen
