@@ -322,17 +322,9 @@ internal fun SpacesGrid(tiles: List<HomeTile>, go: (Screen) -> Unit) {
 @Composable
 private fun Header(avatarPath: String, hasAttention: Boolean, onBell: () -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (ThemeState.current.layout == HomeLayout.SAGE || ThemeState.current.layout == HomeLayout.CLASSIC) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(AllThisColors.AccentTop, AllThisColors.Sage))), contentAlignment = Alignment.Center) {
-                    Icon(AllThisIcons.Check, null, tint = AllThisColors.OnAccent, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(8.dp))
-                FitText("AllThis", TextStyle(fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp), AllThisColors.Heading, oneLine = true)
-            }
-        } else {
-            AllThisBrand(AllThisColors.Sage, AllThisColors.AccentTop.copy(alpha = 0.75f), AllThisColors.Heading, Modifier.weight(1f))
-        }
+        // La «A» suministrada por Bruno (17-dic) en todos los temas, antiguos y nuevos; el logo 1 o el 2 según Ajustes.
+        val compact = ThemeState.current.layout == HomeLayout.SAGE || ThemeState.current.layout == HomeLayout.CLASSIC
+        LogoBrand(Modifier.weight(1f), markSize = if (compact) 34.dp else 38.dp, fontSize = if (compact) 26.sp else 30.sp)
         RoundButton(AllThisIcons.Search, "Buscar en todo", filled = false, onClick = onSearch)
         Spacer(Modifier.width(6.dp))
         // Campana de Android: el punto dice que hay algo que mirar; al tocarla se abre «Necesita tu atención».
@@ -436,7 +428,9 @@ private class HeroLook(val look: PillLook, val textColor: Color, val softAlpha: 
 @Composable
 private fun heroLook(): HeroLook {
     val theme = ThemeState.current
-    val look = when (theme.layout) {
+    // Temas de cristal: el cristal claro u oscuro de siempre; el borde irisado y las facetas van encima ([glassPillOverlay]).
+    val glass = LocalGlass.current
+    val look = if (glass != null) (if (theme.isDark) PillLook.DARK_GLASS else PillLook.GLASS) else when (theme.layout) {
         HomeLayout.EMERALD -> PillLook.EMERALD_GOLD
         HomeLayout.AMETHYST -> PillLook.DARK_GLASS
         HomeLayout.NEON -> PillLook.NEON
@@ -463,7 +457,8 @@ private fun HeroPill(progress: Float, h: HeroLook, modifier: Modifier, onClick: 
         progress = progress, liquidTop = theme.liquidTop, liquidBottom = theme.liquidBottom, look = h.look,
         rim = if (h.look == PillLook.NEON) AllThisColors.Sage else Color.White,
         glow = if (h.look == PillLook.GLASS) Color.White else theme.liquidGlow,
-        modifier = modifier.fillMaxWidth().height(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 190.dp else 150.dp).pressable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().height(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 190.dp else 150.dp)
+            .then(LocalGlass.current?.let { Modifier.glassPillOverlay(it, progress) } ?: Modifier).pressable(onClick = onClick),
         contentAlignment = Alignment.TopCenter,
     ) { content() }
 }
@@ -615,12 +610,17 @@ private fun FinanceGlanceCard(g: HomeLogic.FinanceGlance, onOpen: () -> Unit) {
 
 @Composable
 private fun Stat(value: String, label: String, icon: ImageVector, container: Color, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+    // Con un tema de cristal, cada ficha lleva el cristal teñido de su color (como en las referencias).
+    val glass = LocalGlass.current
+    val decor = glass?.let { cardDecorOf(it, tint, 22.dp) } ?: com.allthis.core.designsystem.component.LocalCardDecor.current
+    androidx.compose.runtime.CompositionLocalProvider(com.allthis.core.designsystem.component.LocalCardDecor provides decor) {
     AllThisCard(modifier, onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)) {
         Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(container), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
         }
         Text(value, style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp), color = AllThisColors.Ink, maxLines = 1, modifier = Modifier.padding(top = 10.dp))
         Text(label, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 1)
+    }
     }
 }
 

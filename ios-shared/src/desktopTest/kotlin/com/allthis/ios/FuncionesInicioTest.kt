@@ -300,7 +300,7 @@ class FuncionesInicioTest {
         rule.onNodeWithTag("ir-a").assertExists()
         rule.onNodeWithTag("ir-a-ajuste:tema").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("tema-${com.allthis.core.designsystem.theme.AppThemes.all.first().key}").assertIsDisplayed()
+        rule.onNodeWithTag("carrusel-temas").assertIsDisplayed()
         assertNull(SettingsAnchor.target)
     }
 

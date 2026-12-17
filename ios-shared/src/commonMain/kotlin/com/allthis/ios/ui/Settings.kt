@@ -51,7 +51,6 @@ import com.allthis.core.designsystem.component.SwitchRow
 import com.allthis.core.designsystem.component.pressable
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
-import com.allthis.core.designsystem.theme.AppThemes
 import com.allthis.core.designsystem.theme.ThemeState
 import com.allthis.core.designsystem.theme.ThemeTints
 import com.allthis.ios.Screen
@@ -258,26 +257,21 @@ fun SettingsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen)
             item { DriveCard(store) { message = it } }
             item { AndroidImportCard(store) { message = it } }
             item(key = SettingsAnchor.THEME) { Section("Tema") }
-            items(AppThemes.all, key = { it.key }) { t ->
-                // VoiceOver: los temas son una elección única y dice cuál está elegido.
-                AllThisCard(Modifier.fillMaxWidth().testTag("tema-${t.key}").semantics { role = Role.RadioButton; selected = t.key == data.themeKey }, onClick = { store.setTheme(t.key) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(t.name + if (t.isDark) " (oscuro)" else "", style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-                        if (t.key == data.themeKey) Icon(AllThisIcons.Check, "Elegido", tint = ThemeState.current.accent)
-                    }
-                }
-            }
+            // Carrusel (17-dic): los ocho de cristal y los de siempre; nada cambia hasta «Aplicar». VoiceOver: cada vista previa es
+            // una elección única y dice cuál está en uso; las flechas pasan de un tema a otro.
+            item(key = "temas") { ThemeCarousel(data.themeKey) { store.setTheme(it) } }
             // Tonos del tema elegido (los mismos que en Android; el Clásico no tiene).
             val tints = ThemeTints.forTheme(data.themeKey)
             if (tints.isNotEmpty()) item(key = "tonos") {
                 AllThisCard(Modifier.fillMaxWidth()) {
-                    Text("Tono de ${AppThemes.byKey(data.themeKey).name}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
+                    Text("Tono de ${com.allthis.ios.ui.IosThemes.byKey(data.themeKey).name}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                     Text("Cambia el color del acento y del líquido de las cápsulas.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     Spacer(Modifier.height(6.dp))
                     val current = ThemeTints.parse(data.themeTints)[data.themeKey] ?: "orig"
                     ChoiceChips(tints.map { it.key }, current, { k -> tints.first { it.key == k }.name }, { k -> store.setThemeTint(data.themeKey, k) }, Modifier.testTag("tonos"))
                 }
             }
+            item(key = "logo") { LogoSettings(data.logo) { store.setLogo(it) } }
             item(key = SettingsAnchor.DATA) { Section("Datos") }
             item {
                 AllThisCard(Modifier.fillMaxWidth()) {

@@ -554,6 +554,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     }
 
     fun setTheme(key: String) = update { it.copy(themeKey = key) }
+    fun setLogo(logo: Int) = update { it.copy(logo = AppLogo.normalized(logo)) }
     fun setReminders(on: Boolean) = update { it.copy(remindersOn = on).chose("avisos", on) }
     fun setReminderHour(hour: Int) = update { it.copy(reminderHour = hour.coerceIn(0, 23)) }
 

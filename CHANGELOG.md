@@ -1,5 +1,14 @@
 # Changelog
 
+## 18-dic-2026 · iPhone, rama `codex-claude/temas-logo` (sin subir)
+
+- **Logos y 8 temas de cristal (pedidos por Bruno el 17-dic).** La A del logo 1 en la cabecera de todos los temas; el logo 2 se
+  elige en Ajustes › Logo y se puede volver al 1. El icono del iPhone cambia aparte con la API de iconos alternativos de iOS
+  (`setAlternateIconName`, `AppIconLogo2`); si iOS no lo permite, se dice. Ocho temas nuevos (Aurora, Perla, Prisma, Diamante,
+  Ónix, Océano, Nébula y Pastel) con cristal, reflejos, facetas y ondas, además de los siete de siempre, que no cambian. Ajustes
+  elige el tema en un carrusel con vista previa, «Aplicar» y «Cancelar». Los temas oscuros nuevos (y la referencia 3) los pidió
+  Bruno expresamente. **Sin compilar para iOS ni probar en el iPhone.**
+
 ## 17-dic-2026 · iPhone, sin publicar
 
 - **Compilación de la IPA más corta.** En la 0.16.0, Xcode volvía a enlazar el framework de Kotlin que GitHub acababa de enlazar

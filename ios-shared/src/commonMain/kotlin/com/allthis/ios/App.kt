@@ -44,6 +44,7 @@ import com.allthis.core.designsystem.theme.AppThemes
 import com.allthis.core.designsystem.theme.ThemeState
 import com.allthis.feature.dashboard.nodeStyle
 import com.allthis.ios.data.Store
+import com.allthis.ios.ui.glassBackground
 import com.allthis.ios.data.tickReminders
 import com.allthis.ios.data.toggleHabitDay
 import com.allthis.ios.data.addRefund
@@ -425,7 +426,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     }
     val data by store.data.collectAsState()
     val problem by store.problem.collectAsState()
-    ThemeState.current = com.allthis.core.designsystem.theme.ThemeTints.apply(AppThemes.byKey(data.themeKey), data.themeTints)
+    ThemeState.current = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
     // Una pila nueva empieza sin pregunta pendiente del Asistente (la memoria es del proceso y podía sobrevivir a la pila).
     val stack = remember { com.allthis.ios.ui.AssistantMemory.forget(); mutableStateListOf<Screen>(Screen.Home).apply { if (start != Screen.Home) add(start) } }
     val focus = LocalFocusManager.current
@@ -610,7 +611,15 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     }
     // Teclado abierto: la barra de pestañas se oculta (plan 3.6).
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    androidx.compose.runtime.CompositionLocalProvider(LocalBackOverrides provides overrides) { AllThisTheme(visualPrefs = visual) {
+    // Temas de cristal (17-dic): el fondo, las tarjetas, la cápsula y la barra los leen. El logo no depende del tema.
+    val glass = com.allthis.ios.ui.GlassThemes.spec(data.themeKey)
+    val cardDecor = remember(glass) { glass?.let { com.allthis.ios.ui.cardDecorOf(it) } }
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalBackOverrides provides overrides,
+        com.allthis.ios.ui.LocalGlass provides glass,
+        com.allthis.core.designsystem.component.LocalCardDecor provides cardDecor,
+        com.allthis.ios.ui.LocalLogo provides com.allthis.ios.data.AppLogo.normalized(data.logo),
+    ) { AllThisTheme(visualPrefs = visual) {
         val theme = ThemeState.current
         val layout = theme.layout
         // Barra de pestañas del tema (plan 3.6): en la raíz de cada pestaña, fuera de las pantallas para que no se mueva al cambiar.
@@ -618,7 +627,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         val showBar = stack.isNotEmpty() && barOn(stack.last())
         Box(
             Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(theme.background, theme.backgroundAlt)))
+                .then(glass?.let { Modifier.glassBackground(it) } ?: Modifier.background(Brush.verticalGradient(listOf(theme.background, theme.backgroundAlt))))
                 // Tocar fuera de un campo cierra el teclado (el numérico de iPhone no tiene tecla para cerrarlo).
                 .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }
                 // Deslizar desde el borde izquierdo para volver (también si iOS no entrega su propio gesto).

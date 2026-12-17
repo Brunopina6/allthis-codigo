@@ -249,6 +249,8 @@ data class AppData(
     val avatarPath: String = "",
     /** Tono elegido para cada tema («tema=tono;…», el mismo formato que Android: ThemeTints del sistema de diseño). */
     val themeTints: String = "",
+    /** Logo de la cabecera (17-dic): 1 el principal, 2 el de cristal irisado. Independiente del tema ([AppLogo]). */
+    val logo: Int = 1,
     /** Animaciones (líquido, brillos y transiciones); apagadas reducen el movimiento. */
     val animationsOn: Boolean = true,
     /** Burbujas dentro de las cápsulas (solo con las animaciones encendidas). */

@@ -1,5 +1,17 @@
 # Progreso
 
+## 18-dic-2026 · Logos, temas de cristal, A mi alrededor y comparador (rama `codex-claude/temas-logo`, sin subir)
+
+- **Logos y temas (commit propio).** Datos: `Models.logo` (por defecto 1; los datos antiguos sin el campo se leen igual), tema y logo
+  independientes. Diseño: `ui/GlassThemes.kt` (8 temas, copias de Neón o Azul con `HomeLayout.EMERALD`), `ui/GlassDecor.kt` (fondo y
+  cápsula, estáticos, sin animación), `CardDecor` opcional en `Cards.kt` (Android no lo usa: sin él no cambia nada). Pruebas:
+  `TemasCristalTest` 8/8 (contraste WCAG de texto ≥ 4,5 y acento ≥ 3 en los 15 temas, persistencia, carrusel, logos, 23 capturas
+  fuera del repositorio). Suite de escritorio completa: 1798 pruebas, solo fallaba `ArquitecturaTest` por `GlassThemes` en `data/`
+  (usa colores de Compose); movido a `ui/` y `ArquitecturaTest` pasa 3/3 sin tocar la prueba.
+- **Pendiente del bloque visual (revisión de Codex del 18-dic):** la A tiene huecos transparentes; un destello de Prisma y las facetas
+  de Diamante pasan por encima del texto; barras de progreso verdes y bordes de tarjeta casi iguales en los 8 temas. Sin compilar
+  para iOS; el cambio de icono no se ha probado en un iPhone.
+
 ## 17-dic-2026 · Compilación: doble enlace de Kotlin y Codemagic de respaldo (sin subir)
 
 - **Doble enlace:** en la 0.16.0 (ejecución 49898732427, máquina Intel de 4 núcleos, Xcode 26.6) el paso de Xcode tardó 87 min, de

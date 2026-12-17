@@ -53,12 +53,15 @@ internal fun tabBarHeight(layout: HomeLayout): Dp =
 @Composable
 internal fun ThemedTabBar(layout: HomeLayout, current: String?, onTab: (String) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val tabs = HomeLogic.tabs(layout)
-    val filled = layout == HomeLayout.TERRACOTTA || layout == HomeLayout.EMERALD
+    val glass = LocalGlass.current
+    val filled = glass == null && (layout == HomeLayout.TERRACOTTA || layout == HomeLayout.EMERALD)
     val flat = layout == HomeLayout.SAGE || layout == HomeLayout.CLASSIC
     val shape = RoundedCornerShape(30.dp)
     val bar = if (flat) Modifier.fillMaxWidth().background(AllThisColors.Surface)
         else Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().clip(shape).then(
-            if (filled) Modifier.background(Brush.verticalGradient(listOf(AllThisColors.AccentTop, AllThisColors.Sage, AllThisColors.SageDark)))
+            if (glass != null) Modifier.background(Brush.verticalGradient(listOf(AllThisColors.Surface.copy(alpha = 0.9f), AllThisColors.Surface.copy(alpha = 0.82f))))
+                .border(1.2.dp, Brush.linearGradient(glass.rim), shape)
+            else if (filled) Modifier.background(Brush.verticalGradient(listOf(AllThisColors.AccentTop, AllThisColors.Sage, AllThisColors.SageDark)))
             else Modifier.background(AllThisColors.Surface).border(1.dp, if (layout == HomeLayout.NEON) AllThisColors.Sage.copy(alpha = 0.35f) else AllThisColors.OutlineStrong, shape))
     Column(modifier.fillMaxWidth().testTag("barra-inferior")) {
         if (flat) Box(Modifier.fillMaxWidth().height(1.dp).background(AllThisColors.Outline))
