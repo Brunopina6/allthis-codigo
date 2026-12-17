@@ -20,6 +20,16 @@
   Actions). Medidas en `ios.yml` (sin subir): solo a mano, pruebas de Kotlin antes en Linux, simulador opcional, límites de 150
   y 60 min. Estimación por IPA sin el doble enlace: ~110 min de macOS ≈ 6,8 $ (sin medir); con el simulador, ~140 min ≈ 8,7 $.
   El consumo real no se puede leer sin el permiso `user` del token. `android.yml` sigue lanzándose al subir a `main` (Linux).
+- **Compilar a mano sin tocar main:** «Run workflow» exige `ios.yml` en la rama predeterminada (main) y no está. En `ios.yml` (commit
+  local f87da8e) un push a `ios` solo compila si el último commit lleva `[ios-ipa]` o `[ios-ipa+simulador]`; si no, todo se salta
+  y no gasta. Un push sin marca no cancela una compilación en marcha (grupo de concurrencia propio). Simulado en 5 casos.
+- **Memoria del enlace (para Codemagic, 8 GB):** no se puede medir en Windows (el enlace de iOS necesita macOS). Opciones:
+  (1) Para IPAs de prueba, compilar en Debug: el enlace Debug no hace la optimización de todo el programa y gasta mucha menos
+  memoria y tiempo, pero la app va más lenta, también la IA local (MLX sin optimizar). El plugin elige Debug o Release solo por
+  `CONFIGURATION` (`KOTLIN_FRAMEWORK_BUILD_TYPE` solo cuenta si `CONFIGURATION` no es Debug ni Release; visto en sus clases), así
+  que sería toda la app en Debug. (2) `enableReleaseBinaryCache` (Release sin optimizar todo junto) existe desde Kotlin 2.4.20,
+  en pruebas; AllThis usa 2.2.21: habría que actualizar Kotlin y comprobar Compose. (3) Compilar fuera del proceso de Gradle
+  (`kotlin.native.disableCompilerDaemon`) no baja el total. Ninguna medida sin una compilación de verdad.
 - **Por decidir (Bruno):** comprobar en GitHub › Settings › Billing que no hay método de pago o crear un presupuesto de Actions
   con «Stop usage when budget limit is reached»; o compilar en un repositorio público (gratis, pero el código queda a la vista).
 
