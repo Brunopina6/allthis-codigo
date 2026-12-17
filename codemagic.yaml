@@ -1,0 +1,92 @@
+# Codemagic: compilación de RESPALDO de la IPA de iPhone sin firmar (17-dic-2026). La principal sigue siendo GitHub Actions
+# (.github/workflows/ios.yml); este archivo no la sustituye ni la cambia.
+#
+# Estado: PREPARADO, SIN CONECTAR. Codemagic no hace nada hasta que alguien conecte el repositorio en codemagic.io y lance
+# la compilación a mano. No hay «triggering»: ningún push la arranca sola, para no gastar minutos.
+#
+# Coste (codemagic.io/pricing, leído el 17-dic-2026): el plan Free da 250 minutos al mes de Mac mini M2, una compilación a la vez
+# y como mucho 120 minutos por compilación. Después «se aplican las tarifas normales» (0,095 $/min): NO añadir una tarjeta ni
+# activar la facturación. La página no dice qué pasa al acabarse los minutos sin tarjeta: comprobarlo antes de usarlo.
+# La memoria del Mac mini M2 no aparece en la documentación; el primer paso la mide y para enseguida si no llega.
+#
+# Sin firma, sin claves, sin secretos y sin publicar: el único resultado es la IPA como artefacto (se borra a los 30 días).
+workflows:
+  ios-ipa-sin-firmar:
+    name: iPhone · IPA sin firmar (respaldo)
+    instance_type: mac_mini_m2
+    # Límite del plan Free. En GitHub (Intel, 4 núcleos) tarda ~1 h 50 min sin el doble enlace; en un M2 debería ser menos,
+    # pero está SIN MEDIR.
+    max_build_duration: 120
+    environment:
+      xcode: 26.6   # el mismo que GitHub Actions (macos-26, Xcode 26.6, 17F113)
+      java: 17
+    cache:
+      cache_paths:
+        - $HOME/.konan   # Kotlin/Native y sus dependencias (el Free admite 3 GB por compilación)
+    scripts:
+      - name: Memoria para Kotlin/Native
+        script: |
+          set -euo pipefail
+          GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+          HEAP=$(( GB - 4 ))
+          echo "Máquina: $(uname -m), ${GB} GB, $(sysctl -n hw.ncpu) procesadores. Gradle: ${HEAP} GB"
+          # En GitHub, con 6 GB para Gradle el enlace Release se quedó sin memoria (16-dic). Si no llega, se para aquí (1 minuto).
+          if [ "$HEAP" -lt 9 ]; then
+            echo "Esta máquina tiene ${GB} GB: el enlace Release de Kotlin no cabe. Se para para no gastar minutos."
+            exit 1
+          fi
+          sed -i '' "s/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx${HEAP}g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/" gradle.properties
+      - name: Componente Metal de Xcode (IA local con MLX)
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          printf '#include <metal_stdlib>\nusing namespace metal;\nkernel void prueba(device float *a [[buffer(0)]], uint i [[thread_position_in_grid]]) { a[i] += 1; }\n' > "$TMPDIR/prueba.metal"
+          listo() { xcrun -sdk iphoneos metal -c -target air64-apple-ios17.0 "$TMPDIR/prueba.metal" -o "$TMPDIR/prueba.air"; }
+          for intento in 1 2 3; do
+            if listo; then echo "Metal listo"; exit 0; fi
+            echo "Falta Metal: descarga $intento"
+            xcodebuild -downloadComponent MetalToolchain || sleep 20
+          done
+          listo
+      - name: Generar el proyecto de Xcode
+        script: |
+          set -euo pipefail
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          cd iosApp && xcodegen
+      - name: Enlazar el framework de Kotlin antes de Xcode
+        script: |
+          set -euo pipefail
+          ./gradlew --no-daemon -Pallthis.iosOnly=true -Pkotlin.compiler.execution.strategy=in-process --max-workers=1 :ios-shared:linkReleaseFrameworkIosArm64
+      - name: Compilar (sin firmar)
+        script: |
+          set -euo pipefail
+          cd iosApp
+          xcodebuild -project AllThis.xcodeproj -scheme AllThis -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            -skipMacroValidation -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ALLTHIS_KOTLIN_PRELINKED=1 build | tee xcodebuild-ipa.log
+          grep -q "AllThis: se reutiliza el framework de Kotlin ya enlazado" xcodebuild-ipa.log
+      - name: Comprobar las acciones de Atajos y la privacidad
+        script: |
+          set -euo pipefail
+          META=iosApp/build/Build/Products/Release-iphoneos/AllThis.app/Metadata.appintents
+          test -d "$META"
+          for I in RegistrarGastoIntent EventoCocheIntent ApuntarMovimientoIntent ConsultarSaldoIntent AnadirRecordatorioIntent \
+                   CrearCuentaAtrasIntent ApuntarHorasExtraIntent GuardarAparcamientoIntent AnadirCompraIntent VerCompraIntent \
+                   MarcarCompradoIntent QuitarCompradoIntent CrearNotaIntent ProximasAlarmasIntent ExportarCopiaIntent; do
+            grep -rq "$I" "$META" || { echo "Falta $I en Metadata.appintents"; exit 1; }
+          done
+          python3 tools/check_ios_actions.py "$META"
+      - name: Empaquetar la IPA
+        script: |
+          set -euo pipefail
+          cd iosApp
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/AllThis.app Payload/
+          zip -qry AllThis-ios.ipa Payload
+          shasum -a 256 AllThis-ios.ipa | tee AllThis-ios.ipa.sha256
+          python3 ../tools/check_ios_privacy.py AllThis-ios.ipa
+    artifacts:
+      - iosApp/AllThis-ios.ipa
+      - iosApp/AllThis-ios.ipa.sha256
+      - iosApp/xcodebuild-ipa.log

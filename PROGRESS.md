@@ -1,5 +1,22 @@
 # Progreso
 
+## 17-dic-2026 · Compilación: doble enlace de Kotlin y Codemagic de respaldo (sin subir)
+
+- **Doble enlace:** en la 0.16.0 (ejecución 49898732427, máquina Intel de 4 núcleos, Xcode 26.6) el paso de Xcode tardó 87 min, de
+  ellos ~70 en `linkReleaseFrameworkIosArm64`, aunque `compileKotlinIosArm64` salió UP-TO-DATE y el enlace se acababa de hacer.
+  El plugin de Kotlin 2.2.21 no cambia la configuración del enlace desde Xcode (revisado en sus clases); la causa exacta solo la
+  daría `--info` en GitHub y no se ha visto. Corrección sin depender de la causa: `iosApp/project.yml` salta el enlace con
+  `-x :ios-shared:linkReleaseFrameworkIosArm64` solo con `ALLTHIS_KOTLIN_PRELINKED=1`, Release, iphoneos y el binario presente.
+  Probado en local: la lógica con un gradlew falso en 5 casos (solo reutiliza en el caso de la CI) y Gradle acepta el nombre de la
+  tarea (un nombre erróneo falla). Estimación: de ~3 h a ~1 h 50 min por IPA en GitHub. **Sin medir.**
+- **Codemagic (codemagic.io/pricing, 17-dic):** Free = 250 min/mes de Mac mini M2, 1 compilación a la vez, 120 min como máximo,
+  3 GB de caché, artefactos 30 días; luego «tarifas normales» (0,095 $/min). No dice qué pasa sin tarjeta al acabarse, ni la RAM
+  del M2 (el enlace Release necesita >6 GB de Gradle: el primer paso mide y para si no llega). Xcode 26.6 disponible. Por eso
+  queda **preparado y sin conectar**; con ~2 compilaciones al mes es solo un respaldo. GitHub sigue siendo la principal (gratis
+  en un repositorio público con máquinas normales).
+- **Por comprobar antes de usar Codemagic:** que la cuenta Free sin tarjeta no cobra al acabarse los minutos, y la RAM del M2.
+  Conectar el repositorio exige que Bruno inicie sesión en codemagic.io con GitHub.
+
 ## 17-dic-2026 · Prueba real de la 0.16.0 y corrección en Atajos (sin publicar)
 
 - **Superado en el iPhone real (instalada directamente, iOS 27), según Bruno:** la alarma sonó con el iPhone bloqueado.

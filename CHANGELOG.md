@@ -2,6 +2,13 @@
 
 ## 17-dic-2026 · iPhone, sin publicar
 
+- **Compilación de la IPA más corta.** En la 0.16.0, Xcode volvía a enlazar el framework de Kotlin que GitHub acababa de enlazar
+  (70 minutos de más). En la CI (`ALLTHIS_KOTLIN_PRELINKED=1`, Release para iPhone, framework presente) se reutiliza; en un Mac
+  normal y en el simulador no cambia nada. Si no se reutiliza, la CI falla en vez de tardar en silencio. xcodegen se instala sin
+  actualizar Homebrew (6 minutos en la 0.16.0). **Sin probar en GitHub todavía.**
+- **Codemagic como respaldo, sin conectar** (`codemagic.yaml`): la misma IPA sin firmar en un Mac mini M2 del plan Free, solo a mano,
+  sin firma, claves ni publicación. Ver PROGRESS.md para cuotas y riesgos.
+
 - **Atajos: «Registrar gasto en AllThis» (prueba real con iOS 27).** Al desplegar la flecha de la acción no salía ningún campo, así que con la
   automatización «Transacción» no se podían conectar Importe ni Comercio. Ahora van en la frase principal, que se ve siempre:
   «Registrar gasto de [Importe] en [Comercio] desde [Fuente] en AllThis»; el resto (Cuerpo, Moneda, Tarjeta, Fecha, Título, Subtítulo) sigue

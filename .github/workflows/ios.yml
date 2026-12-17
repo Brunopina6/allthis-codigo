@@ -64,7 +64,7 @@ jobs:
         run: ./gradlew --no-daemon -Pallthis.iosOnly=true :ios-shared:desktopTest --tests com.allthis.ios.OrganizerTest
       - name: Generar el proyecto de Xcode
         run: |
-          brew install xcodegen
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
           cd iosApp && xcodegen
       # 16-dic: el enlace tarda más de una hora. Si después falla otro paso, la siguiente ejecución con el mismo código lo recupera.
       # Gradle vuelve a comparar todas las entradas: si algo ha cambiado, enlaza de nuevo.
@@ -92,11 +92,15 @@ jobs:
           key: ${{ steps.enlace.outputs.cache-primary-key }}
       - name: Compilar (sin firmar)
         run: |
+          set -o pipefail
           cd iosApp
           xcodebuild -project AllThis.xcodeproj -scheme AllThis -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             -skipMacroValidation -skipPackagePluginValidation \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ALLTHIS_KOTLIN_PRELINKED=1 build | tee xcodebuild-ipa.log
+          # 17-dic: el enlace de Kotlin ya se hizo en el paso anterior; Xcode tiene que reutilizarlo (iosApp/project.yml).
+          grep -q "AllThis: se reutiliza el framework de Kotlin ya enlazado" xcodebuild-ipa.log \
+            || { echo "::error::Xcode no ha reutilizado el enlace de Kotlin"; exit 1; }
       # Captura de gastos (10-dic, plan 3.1): sin Metadata.appintents dentro del .app, la acción «Registrar gasto en AllThis» no
       # sale en Atajos. Xcode lo genera en el paso «Extract App Intents Metadata». Revisión del 10-dic: si falta, la IPA NO se
       # empaqueta (antes solo avisaba). La app además lo mira al ejecutarse (ExpenseDrop.actionMetadata) y no da la acción por
@@ -168,7 +172,7 @@ jobs:
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Generar el proyecto de Xcode
         run: |
-          brew install xcodegen
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
           cd iosApp && xcodegen
       - name: Elegir el iPhone simulado
         id: sim
