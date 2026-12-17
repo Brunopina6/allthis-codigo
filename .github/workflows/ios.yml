@@ -128,6 +128,9 @@ jobs:
               exit 1
             fi
           done
+          # 17-dic (iPhone real, iOS 27): la flecha de «Registrar gasto» se desplegaba vacía. Importe y Comercio tienen que ir en
+          # la frase principal de la acción; si no, la IPA no se empaqueta.
+          python3 tools/check_ios_actions.py "$META"
       - name: Empaquetar el IPA
         run: |
           cd iosApp

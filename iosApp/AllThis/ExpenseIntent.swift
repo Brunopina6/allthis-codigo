@@ -72,16 +72,17 @@ struct RegistrarGastoIntent: AppIntent {
     @Parameter(title: "Fecha del pago")
     var fecha: Date?
 
+    // 17-dic (iPhone real, iOS 27): al desplegar la flecha de la acción no salía ningún campo, así que con «Transacción» no se
+    // podían conectar Importe ni Comercio. Van en la frase principal, que se ve siempre; el resto sigue tras la flecha.
+    // tools/check_ios_actions.py lo exige en la CI. Los nombres de los parámetros no cambian: los atajos ya creados siguen valiendo.
     static var parameterSummary: some ParameterSummary {
-        Summary("Registrar gasto de \(\.$fuente) en AllThis") {
-            \.$importe
+        Summary("Registrar gasto de \(\.$importe) en \(\.$comercio) desde \(\.$fuente) en AllThis") {
+            \.$cuerpo
             \.$moneda
-            \.$comercio
             \.$tarjeta
             \.$fecha
             \.$titulo
             \.$subtitulo
-            \.$cuerpo
         }
     }
 

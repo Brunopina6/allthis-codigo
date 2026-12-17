@@ -1,5 +1,13 @@
 # Changelog
 
+## 17-dic-2026 · iPhone, sin publicar
+
+- **Atajos: «Registrar gasto en AllThis» (prueba real con iOS 27).** Al desplegar la flecha de la acción no salía ningún campo, así que con la
+  automatización «Transacción» no se podían conectar Importe ni Comercio. Ahora van en la frase principal, que se ve siempre:
+  «Registrar gasto de [Importe] en [Comercio] desde [Fuente] en AllThis»; el resto (Cuerpo, Moneda, Tarjeta, Fecha, Título, Subtítulo) sigue
+  tras la flecha. Los parámetros no cambian de nombre. La CI comprueba la frase en los metadatos (`tools/check_ios_actions.py`).
+  **Sin compilar todavía** (Swift solo se compila en GitHub) **ni probar en el iPhone.**
+
 ## 15-dic-2026 · Desarrollo
 
 - Documentadas las reglas de separación de módulos y pruebas de iOS en PowerShell. Claude Code reutiliza las mismas instrucciones del proyecto mediante `CLAUDE.md`.

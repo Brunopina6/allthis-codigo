@@ -1,5 +1,15 @@
 # Progreso
 
+## 17-dic-2026 · Prueba real de la 0.16.0 y corrección en Atajos (sin publicar)
+
+- **Superado en el iPhone real (instalada directamente, iOS 27), según Bruno:** la alarma sonó con el iPhone bloqueado.
+- **Fallo encontrado:** en «Registrar gasto en AllThis», con Fuente «Transacción», la flecha se desplegaba sin ningún campo. Los metadatos de la IPA
+  0.16.0 sí traen los 8 campos tras la flecha (igual que la 0.15.0), así que no es un fallo de compilación; no hay documentación de Apple ni informes
+  que lo expliquen. Corrección: Importe y Comercio pasan a la frase principal. `tools/check_ios_actions.py` falla con la IPA 0.16.0 (código 1) y
+  pasa con unos metadatos con la frase nueva (código 0).
+- **Por comprobar:** que compile en GitHub; en el iPhone, que Importe y Comercio se puedan conectar y que el gasto llegue a Finanzas. También si la
+  flecha se despliega vacía en otras acciones (por ejemplo «Apuntar horas extra»): ahí solo quedan campos opcionales.
+
 ## 17-dic-2026 · 0.16.0 publicada como versión de prueba (`ios-v0.16.0`, commit `cba9e3f`)
 
 | Comprobación | Resultado |
