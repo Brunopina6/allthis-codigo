@@ -235,6 +235,8 @@ sealed interface Screen {
     data object Widget : Screen
     /** Centro de automatizaciones (10-dic): catálogo de atajos, recetas y atajos propios de AllThis ([com.allthis.ios.data.OwnNodes.SHORTCUTS]). */
     data object Automations : Screen
+    /** Compras › Comparar precios (17-dic). */
+    data object PriceCompare : Screen
     /** Ciclo menstrual (11-dic): anillo del ciclo, registro de hoy, calendario e historial. Los registros siguen en [Records] («Registros antiguos»). */
     data object Cycle : Screen
     /** Anotar un día del ciclo (AAAA-MM-DD). */
@@ -308,6 +310,8 @@ object IosAvailability {
             "health.cycle" to Screen.Cycle,
             // Centro de automatizaciones (10-dic): nodo solo del iPhone ([com.allthis.ios.data.OwnNodes]).
             com.allthis.ios.data.OwnNodes.SHORTCUTS to Screen.Automations,
+            // Comparador inteligente (17-dic): nodo solo del iPhone en Compras.
+            com.allthis.ios.data.OwnNodes.COMPARE to Screen.PriceCompare,
             // «Gastos desde avisos del banco» (0.14): en el iPhone es la captura automática con Apple Pay y Atajos (antes decía «No en iOS»).
             "finance.bank" to Screen.BankCapture)
 
@@ -833,6 +837,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.SafetyCheck -> com.allthis.ios.ui.SafetyCheckScreen(data, store, go, back)
                         Screen.Electricity -> com.allthis.ios.ui.ElectricityScreen(data, store, back)
                         Screen.Nearby -> com.allthis.ios.ui.NearbyScreen(back)
+                        Screen.PriceCompare -> com.allthis.ios.ui.PriceCompareScreen(store, go, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)
                         Screen.Received -> com.allthis.ios.ui.ReceivedListScreen(data, store, go, back)
                         Screen.Permissions -> com.allthis.ios.ui.PermissionsScreen(data, store, back) { go(Screen.PermissionGuide()) }

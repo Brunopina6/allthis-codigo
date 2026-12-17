@@ -14,6 +14,8 @@ import com.allthis.core.common.modules.NodeTree
 object OwnNodes {
     /** Centro de automatizaciones (10-dic): catálogo de atajos, recetas y atajos propios de AllThis. */
     internal const val SHORTCUTS = "auto.shortcuts"
+    /** Comparador inteligente (17-dic): código de barras o nombre → precios de fuentes abiertas. Va justo detrás de la lista de la compra. */
+    internal const val COMPARE = "shopping.compare"
 
     val all: List<NodeEntry> = listOf(
         NodeEntry(
@@ -21,13 +23,28 @@ object OwnNodes {
             functions = listOf("Catálogo de atajos con autor y procedencia", "Buscador en español", "Recetas y atajos propios de AllThis"),
             target = NodeTarget("automations"), version = "iPhone 0.13",
         ),
+        NodeEntry(
+            COMPARE, "NODE-CMP", "Comparar precios", NodeKind.SUBNODE, NodeIds.AREA_SHOPPING, ModuleStatus.IMPLEMENTED,
+            functions = listOf("Escanear código o foto", "Buscar por nombre", "Mínimo, media y máximo con su tienda"),
+            target = NodeTarget("shopping"), version = "iPhone 0.15",
+        ),
     )
+
+    /** Dónde va cada nodo del iPhone dentro de su área (detrás de cuál); los demás, al final. */
+    private val placeAfter = mapOf(COMPARE to "shopping.list")
 
     /** El nodo, sea del árbol de Android o de los del iPhone. */
     fun byId(id: String): NodeEntry? = NodeTree.byId(id) ?: all.firstOrNull { it.id == id }
 
     /** Hijos de un área: los del árbol y, detrás, los del iPhone. */
-    fun children(parentId: String): List<NodeEntry> = NodeTree.children(parentId) + all.filter { it.parent == parentId }
+    fun children(parentId: String): List<NodeEntry> {
+        val out = NodeTree.children(parentId).toMutableList()
+        all.filter { it.parent == parentId }.forEach { n ->
+            val i = placeAfter[n.id]?.let { a -> out.indexOfFirst { it.id == a } } ?: -1
+            if (i >= 0) out.add(i + 1, n) else out.add(n)
+        }
+        return out
+    }
 
     /** Todos los nodos (árbol de Android + los del iPhone). */
     val everything: List<NodeEntry> get() = NodeTree.all + all

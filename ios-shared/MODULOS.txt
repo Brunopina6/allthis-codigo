@@ -13,7 +13,7 @@ documentos: Documents DocFields DocsPolish DocsReview PdfLock PdfSign PdfTools V
 registros: Records RecordLists RecordLogic RecordMore RecordSpecs Family Insurance
 garaje: Garage GarageFixes GarageKmPace GarageReview CarLog Fines FuelTicket Trips MotionTrips ParkingAddress LostPhonePlan
 movilidad: Mobility ChargeFilters FuelCache MapPins Electricity Nearby
-compras: HomeShop ShoppingReview
+compras: HomeShop ShoppingReview PriceCompare
 automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch AutomationSync OwnAutomations OwnActions DoneLinks ClockLinks
 copias: Backup BackupStream AutoBackup DriveSync GoogleDrive AndroidImport
 herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderSources FinderTerms FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
@@ -32,7 +32,7 @@ documentos -> agenda, asistente, avisos, base, copias, herramientas, inicio, reg
 registros -> agenda, asistente, avisos, base, ciclo, compras, documentos, finanzas, garaje, trabajo
 garaje -> asistente, avisos, base, documentos, finanzas, herramientas, inicio, movilidad, registros
 movilidad -> agenda, avisos, base, finanzas, herramientas, registros
-compras -> asistente, base, finanzas, herramientas, registros
+compras -> asistente, avisos, base, finanzas, herramientas, registros
 automatizaciones -> agenda, asistente, avisos, base, compras, copias, finanzas, garaje, herramientas, inicio, movilidad, registros, trabajo
 copias -> agenda, automatizaciones, avisos, base, compras, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad, trabajo
 herramientas -> agenda, asistente, avisos, base, copias, documentos, finanzas, inicio, movilidad, registros, seguridad, trabajo

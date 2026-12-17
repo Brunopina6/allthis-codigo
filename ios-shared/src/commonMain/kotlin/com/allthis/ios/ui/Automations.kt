@@ -101,7 +101,7 @@ import kotlinx.coroutines.launch
 
 /** Estilo de los nodos en las pantallas de área: los del árbol de Android y los que solo existen en el iPhone ([OwnNodes]). */
 internal fun iosNodeStyle(id: String): TileStyle =
-    if (id == OwnNodes.SHORTCUTS) TileStyle(AllThisIcons.Bolt, AllThisColors.YellowContainer, AllThisColors.Yellow) else nodeStyle(id)
+    if (id == OwnNodes.SHORTCUTS) TileStyle(AllThisIcons.Bolt, AllThisColors.YellowContainer, AllThisColors.Yellow) else if (id == OwnNodes.COMPARE) nodeStyle("shopping.prices") else nodeStyle(id)
 
 private data class Glyph(val icon: ImageVector, val container: Color, val tint: Color)
 

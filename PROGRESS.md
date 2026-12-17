@@ -23,6 +23,15 @@
   - **BAT, Barik y Mugi:** sin API pública de saldo ni movimientos, ni lista abierta de puntos de recarga. BAT NFC solo existe en
     Android; Barik NFC y Mugi tienen app propia en iPhone. Sin pagos, sin escritura de tarjetas: solo enlaces oficiales, pendientes.
 
+- **Comparador (commit propio).** `data/PriceCompare.kt`: `Gtin` (dígito de control, ceros a la izquierda, UPC-E → UPC-A, códigos
+  internos 20-29), `PriceCompare.compare` (mismo código, euros declarados, mismo origen y estado; en línea por total con envío;
+  envío desconocido y agotados aparte; filtra antes de quitar repetidos; media redondeada al céntimo), `OpenPrices` y `FoodSearch`
+  (Open Food Facts, sin clave). Nodo propio del iPhone `shopping.compare` justo detrás de la lista de la compra. Pruebas:
+  `ComparadorTest` 12/12 (incluye 10 € + 8 € frente a 13 € con envío gratis, la pantalla con datos de ejemplo y sin conexión). Pendiente con bloqueos: ofertas actuales en línea (eBay
+  Browse exige un secreto OAuth que no puede ir en la app; sin fuente abierta en España), reconocimiento del producto por foto sin
+  código, alertas automáticas de bajada (iOS no deja vigilar en segundo plano sin servidor), tickets. Open Food Facts pide un
+  User-Agent con contacto: se envía el de iOS sin datos personales. Open Prices tiene pocos precios de España (1.239 de 358.491).
+
 - **Pendiente del bloque visual (revisión de Codex del 18-dic):** la A tiene huecos transparentes; un destello de Prisma y las facetas
   de Diamante pasan por encima del texto; barras de progreso verdes y bordes de tarjeta casi iguales en los 8 temas. Sin compilar
   para iOS; el cambio de icono no se ha probado en un iPhone.

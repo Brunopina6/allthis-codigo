@@ -24,6 +24,13 @@ import platform.AVFoundation.AVMetadataObjectTypeCode128Code
 import platform.AVFoundation.AVMetadataObjectTypeEAN13Code
 import platform.AVFoundation.AVMetadataObjectTypeEAN8Code
 import platform.AVFoundation.AVMetadataObjectTypeQRCode
+import platform.AVFoundation.AVMetadataObjectTypeUPCECode
+import platform.Vision.VNBarcodeObservation
+import platform.Vision.VNBarcodeSymbologyEAN13
+import platform.Vision.VNBarcodeSymbologyEAN8
+import platform.Vision.VNBarcodeSymbologyUPCE
+import platform.Vision.VNDetectBarcodesRequest
+import platform.Vision.VNImageRequestHandler
 import platform.AVFoundation.authorizationStatusForMediaType
 import platform.AVFoundation.requestAccessForMediaType
 import platform.CoreGraphics.CGRectMake
@@ -118,13 +125,22 @@ actual object QrDevice {
         return det.featuresInImage(ci).firstNotNullOfOrNull { (it as? CIQRCodeFeature)?.messageString }
     }
 
+    /** Comparador (17-dic): si no hay QR, busca un código de barras de producto (EAN-13, EAN-8, UPC) con Vision (iOS 11+). */
+    fun detectBarcode(data: NSData): String? = runCatching {
+        val req = VNDetectBarcodesRequest()
+        req.symbologies = listOf(VNBarcodeSymbologyEAN13, VNBarcodeSymbologyEAN8, VNBarcodeSymbologyUPCE)
+        val handler = VNImageRequestHandler(data = data, options = emptyMap<Any?, Any?>())
+        if (!handler.performRequests(listOf(req), error = null)) return@runCatching null
+        req.results?.firstNotNullOfOrNull { (it as? VNBarcodeObservation)?.payloadStringValue }
+    }.getOrNull()
+
     private class PhotoDelegate(val done: (String?, String?) -> Unit) : NSObject(), PHPickerViewControllerDelegateProtocol {
         override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
             picker.dismissViewControllerAnimated(true, completion = null)
             val r = didFinishPicking.firstOrNull() as? PHPickerResult ?: return done(null, null)
             r.itemProvider.loadDataRepresentationForTypeIdentifier("public.image") { data: NSData?, _: NSError? ->
-                val text = data?.let { detect(it) }
-                dispatch_async(dispatch_get_main_queue()) { done(text, if (text == null) "No se encontró ningún código QR en la foto." else null) }
+                val text = data?.let { detect(it) ?: detectBarcode(it) }
+                dispatch_async(dispatch_get_main_queue()) { done(text, if (text == null) "No se encontró ningún código QR ni de barras en la foto." else null) }
             }
         }
     }
@@ -144,7 +160,7 @@ actual object QrDevice {
                 if (session.canAddOutput(out)) {
                     session.addOutput(out)
                     out.setMetadataObjectsDelegate(this, queue = dispatch_get_main_queue())
-                    val wanted = listOf(AVMetadataObjectTypeQRCode, AVMetadataObjectTypeEAN13Code, AVMetadataObjectTypeEAN8Code, AVMetadataObjectTypeCode128Code)
+                    val wanted = listOf(AVMetadataObjectTypeQRCode, AVMetadataObjectTypeEAN13Code, AVMetadataObjectTypeEAN8Code, AVMetadataObjectTypeUPCECode, AVMetadataObjectTypeCode128Code)
                     out.metadataObjectTypes = wanted.filter { it in out.availableMetadataObjectTypes }
                 }
             }

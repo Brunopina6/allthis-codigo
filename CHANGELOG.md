@@ -16,6 +16,12 @@
   teléfono. Sin conexión enseña la última búsqueda con su hora si cubre la zona. Sin estrellas: OpenStreetMap no tiene valoraciones.
   **Sin compilar para iOS ni probar en el iPhone.**
 
+- **Compras › Comparar precios.** Escanear código, foto (EAN-13, EAN-8, UPC-A, UPC-E y GTIN-14 con su dígito de control; desde una
+  foto con Vision de Apple) o escribir el código o el nombre y elegir el producto exacto. Precios de Open Prices (registrados en
+  tiendas, con fecha y lugar: históricos, no ofertas actuales) con mínimo, media y máximo con su tienda, diferencia, 4 visibles y
+  «Ver más». Guardar en Precios y deseos con precio objetivo, añadir a la lista de la compra y compartir. Enlaces de búsqueda en
+  tiendas aparte, sin afiliación. **Sin compilar para iOS ni probar en el iPhone.**
+
 ## 17-dic-2026 · iPhone, sin publicar
 
 - **Compilación de la IPA más corta.** En la 0.16.0, Xcode volvía a enlazar el framework de Kotlin que GitHub acababa de enlazar
