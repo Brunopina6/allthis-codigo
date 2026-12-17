@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.allthis.ios.res.Res
-import com.allthis.ios.res.logo_a_1
+import androidx.compose.ui.graphics.graphicsLayer
 import com.allthis.ios.res.logo_icono_1
 import com.allthis.ios.res.logo_icono_2
 import com.allthis.core.designsystem.component.AllThisCard
@@ -73,8 +73,10 @@ internal fun LogoBrand(modifier: Modifier = Modifier, markSize: Dp = 38.dp, font
 /** Solo el símbolo: la «A» del logo 1 o el icono de cristal del logo 2. */
 @Composable
 internal fun LogoMark(logo: Int, size: Dp, modifier: Modifier = Modifier) {
-    if (AppLogo.normalized(logo) == AppLogo.ALT) Image(painterResource(Res.drawable.logo_icono_2), null, modifier.size(size).clip(RoundedCornerShape(size * 0.26f)))
-    else Image(painterResource(Res.drawable.logo_a_1), null, modifier.size(size))
+    // El icono entero, con sus brillos (revisión de Codex, 18-dic: el recorte de la A dejaba huecos). Se amplía un poco dentro del
+    // recorte redondeado para que solo se vea el cristal, sin el margen ni las esquinas de la imagen original.
+    val res = if (AppLogo.normalized(logo) == AppLogo.ALT) Res.drawable.logo_icono_2 else Res.drawable.logo_icono_1
+    Image(painterResource(res), null, modifier.size(size).clip(RoundedCornerShape(size * 0.27f)).graphicsLayer { scaleX = 1.07f; scaleY = 1.07f })
 }
 
 /**

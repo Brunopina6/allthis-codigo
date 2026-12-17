@@ -53,6 +53,8 @@ internal fun HomeCapsule(progress: Float, palette: EventPalette, modifier: Modif
         if (animate) level.animateTo(target, tween(1400, easing = FastOutSlowInEasing)) else level.snapTo(target)
     }
     val track = HomeCapsuleStyle.track(ThemeState.current)
+    // Temas de cristal: la paleta de siempre (Salvia, verde) se cambia por el arcoíris del tema; un color elegido para el evento se respeta.
+    val glassBar = LocalGlass.current?.bar?.takeIf { it.size >= 2 && palette.key == "sage" }
     Canvas(modifier.semantics { contentDescription = "Progreso ${(target * 100).toInt()} %" }) {
         val h = size.height
         drawRoundRect(Brush.verticalGradient(track.colors), cornerRadius = CornerRadius(h / 2))
@@ -64,7 +66,7 @@ internal fun HomeCapsule(progress: Float, palette: EventPalette, modifier: Modif
         val tl = Offset(inset, inset)
         // El líquido se recorta con la forma de la pista: con poco progreso se ve una media luna fina, no una píldora entera.
         clipPath(Path().apply { addRoundRect(RoundRect(inset, inset, size.width - inset, h - inset, CornerRadius(fillH / 2))) }) {
-            drawRect(Brush.horizontalGradient(listOf(palette.liquidTop, palette.liquidBottom), startX = tl.x, endX = tl.x + fillW), topLeft = tl, size = Size(fillW, fillH))
+            drawRect(Brush.horizontalGradient(glassBar ?: listOf(palette.liquidTop, palette.liquidBottom), startX = tl.x, endX = tl.x + fillW), topLeft = tl, size = Size(fillW, fillH))
             drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.10f)), startY = tl.y + fillH * 0.5f, endY = tl.y + fillH),
                 topLeft = tl, size = Size(fillW, fillH))
             drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0f)), startY = tl.y, endY = tl.y + fillH * 0.5f),

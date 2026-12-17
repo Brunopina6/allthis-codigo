@@ -37,7 +37,7 @@ internal fun cardDecorOf(spec: GlassSpec, tint: Color? = null, radius: Dp = 24.d
     val top = if (tint == null) spec.cardTop else blend(spec.cardTop, tint, 0.22f)
     val bottom = if (tint == null) spec.cardBottom else blend(spec.cardBottom, tint, 0.16f)
     val rim = if (tint == null) spec.rim else listOf(tint.copy(alpha = 0.85f)) + spec.rim.take(3) + tint.copy(alpha = 0.6f)
-    return CardDecor(Brush.verticalGradient(listOf(top, bottom)), Brush.linearGradient(rim), glassShape(spec, radius), borderWidth = 1.2.dp)
+    return CardDecor(Brush.verticalGradient(listOf(top, bottom)), Brush.linearGradient(rim), glassShape(spec, radius), borderWidth = spec.rimWidth.dp)
 }
 
 /** Mezcla con alfa: el resultado conserva al menos la opacidad de [a] para que el tinte no deje la tarjeta transparente. */
@@ -111,7 +111,7 @@ internal fun Modifier.glassPillOverlay(spec: GlassSpec, level: Float): Modifier 
     }
     // Brillo del cristal arriba.
     clipPath(pill) {
-        drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), endY = h * 0.45f), size = Size(w, h * 0.45f))
+        drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.2f), Color.Transparent), endY = h * 0.12f), size = Size(w, h * 0.12f))
     }
     drawPath(pill, Brush.linearGradient(spec.rim), style = Stroke(width = 1.6.dp.toPx()))
     if (spec.cut == GlassCut.FACETED) facets(w, h, r)
@@ -119,16 +119,16 @@ internal fun Modifier.glassPillOverlay(spec: GlassSpec, level: Float): Modifier 
 
 /** Facetas: líneas finas en los extremos de la cápsula, como un cristal tallado. */
 private fun DrawScope.facets(w: Float, h: Float, r: Float) {
-    // Suaves: cruzan por detrás del texto de la cápsula y no deben estorbar al leer.
-    val line = Color.White.copy(alpha = 0.26f)
+    // Solo en la mitad de abajo de los extremos (donde está el líquido), nunca sobre el texto, que va arriba y al centro.
+    val line = Color.White.copy(alpha = 0.34f)
     val stroke = 1.dp.toPx()
+    val from = h * 0.62f
     for (side in listOf(0f, 1f)) {
-        val cx = if (side == 0f) r else w - r
+        val cx = if (side == 0f) r * 0.75f else w - r * 0.75f
         val dir = if (side == 0f) -1f else 1f
-        listOf(-0.7f, -0.25f, 0.25f, 0.7f).forEach { k ->
-            val y = h / 2 + k * r
-            drawLine(line, Offset(cx, h / 2), Offset(cx + dir * r * 0.92f, y), strokeWidth = stroke)
+        listOf(0.15f, 0.5f, 0.85f).forEach { k ->
+            val a = (0.5f + 0.45f * k) * kotlin.math.PI.toFloat() / 2
+            drawLine(line, Offset(cx, from), Offset(cx + dir * kotlin.math.cos(a) * r * 0.7f, from + kotlin.math.sin(a) * (h - from) * 0.9f), strokeWidth = stroke)
         }
-        drawLine(line, Offset(cx, h * 0.3f), Offset(cx, h * 0.7f), strokeWidth = stroke)
     }
 }

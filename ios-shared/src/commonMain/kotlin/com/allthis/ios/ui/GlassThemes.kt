@@ -37,6 +37,10 @@ data class GlassSpec(
     val name: List<Color>,
     /** Líquido irisado en la cápsula (las referencias 2, 3, 4, 5 y 6). */
     val iridescentLiquid: Boolean = false,
+    /** Relleno de las barras de los eventos con el color de siempre (en las referencias, arcoíris de cada tema). */
+    val bar: List<Color> = emptyList(),
+    /** Grosor del borde de las tarjetas, en dp: cada tema el suyo. */
+    val rimWidth: Float = 1.2f,
 )
 
 /**
@@ -50,6 +54,13 @@ object GlassThemes {
     private val Rainbow = listOf(Color(0xFFFF6B9A), Color(0xFFFFB36B), Color(0xFFFFF07A), Color(0xFF7BF1A8), Color(0xFF6EC8FF), Color(0xFFB08CFF))
     private val Pearl = listOf(Color(0xFFFFFFFF), Color(0xFFF7C9E4), Color(0xFFC8E6FF), Color(0xFFD5F7E6), Color(0xFFFFF1C9), Color(0xFFFFFFFF))
     private val Neon = listOf(Color(0xFFFF5FCB), Color(0xFFFFC85C), Color(0xFF6CF59B), Color(0xFF4FD8FF), Color(0xFF9B7BFF), Color(0xFFFF5FCB))
+    private val Ocean = listOf(Color(0xFF7FD8FF), Color(0xFF3FA4F0), Color(0xFF8EF0E6), Color(0xFF5B7CFF), Color(0xFF7FD8FF))
+    private val Silver = listOf(Color(0xFFF2F2F8), Color(0xFF8E8EA6), Color(0xFFF1CCFF), Color(0xFFB8F0FF), Color(0xFFF2F2F8))
+    private val Nebulae = listOf(Color(0xFFC9B6FF), Color(0xFF9FE8D8), Color(0xFFFFC6E6), Color(0xFFA7C8FF), Color(0xFFC9B6FF))
+    private val Candy = listOf(Color(0xFFF2A6C8), Color(0xFFFFD99A), Color(0xFFA6E3CF), Color(0xFFA9C7F2), Color(0xFFF2A6C8))
+    private val Boreal = listOf(Color(0xFF4BE0B0), Color(0xFF6EC8FF), Color(0xFFB08CFF), Color(0xFFFF9AC2), Color(0xFF4BE0B0))
+    private val Shell = listOf(Color(0xFFF59BC9), Color(0xFF9FCBF5), Color(0xFF9BE8C8), Color(0xFFFFDD99))
+    private val Ice = listOf(Color(0xFF8CC4EA), Color(0xFFC6A8EE), Color(0xFF8ED9C6), Color(0xFFE8F4FF))
     private val Crystal = listOf(Color(0xFFFFFFFF), Color(0xFFBFD7EA), Color(0xFFF6D3E8), Color(0xFFCDEFF0), Color(0xFFFFFFFF))
 
     private val dark = AppThemes.Neon
@@ -145,51 +156,51 @@ object GlassThemes {
                 GlassGlow(1.0f, 0.3f, 0.7f, Color(0xFF3B8F5A).copy(alpha = 0.25f))),
             rainbow = Rainbow, rainbowAlpha = 0.16f,
             cardTop = Color.White.copy(alpha = 0.09f), cardBottom = Color.White.copy(alpha = 0.04f),
-            rim = Rainbow.map { it.copy(alpha = 0.55f) }, name = listOf(Color(0xFF4BE0B0), Color(0xFF2FB7C9)),
+            rim = Boreal.map { it.copy(alpha = 0.6f) }, name = listOf(Color(0xFF4BE0B0), Color(0xFF2FB7C9)), bar = Rainbow, rimWidth = 1.2f,
         ),
         Perla.key to GlassSpec(
             background = listOf(Color(0xFFF7F6FB), Color(0xFFEFF2F7), Color(0xFFF5EFF6)),
             glows = listOf(GlassGlow(1.0f, 0.15f, 0.8f, Color(0xFFFFD6E8).copy(alpha = 0.55f)), GlassGlow(0.0f, 0.7f, 0.8f, Color(0xFFD3ECFF).copy(alpha = 0.6f))),
             rainbow = Rainbow, rainbowAlpha = 0.22f,
             cardTop = Color.White.copy(alpha = 0.82f), cardBottom = Color.White.copy(alpha = 0.62f),
-            rim = Pearl.map { it.copy(alpha = 0.95f) }, name = listOf(Color(0xFF2C9C8C), Color(0xFF1C6A73)), iridescentLiquid = true,
+            rim = Pearl.map { it.copy(alpha = 0.95f) }, name = listOf(Color(0xFF2C9C8C), Color(0xFF1C6A73)), iridescentLiquid = true, bar = Shell, rimWidth = 1.6f,
         ),
         Prisma.key to GlassSpec(
             background = listOf(Color(0xFF09090E), Color(0xFF07070B), Color(0xFF0A0A10)),
             glows = listOf(GlassGlow(0.95f, 0.02f, 0.55f, Color(0xFF7B5CFF).copy(alpha = 0.30f)), GlassGlow(0.8f, 0.1f, 0.35f, Color(0xFFFF5FCB).copy(alpha = 0.18f))),
             cardTop = Color.White.copy(alpha = 0.06f), cardBottom = Color.White.copy(alpha = 0.02f),
-            rim = Neon.map { it.copy(alpha = 0.85f) }, name = Neon, iridescentLiquid = true,
+            rim = Neon.map { it.copy(alpha = 0.9f) }, name = Neon, iridescentLiquid = true, bar = Neon, rimWidth = 1.5f,
         ),
         Diamante.key to GlassSpec(
             background = listOf(Color(0xFFEDF1F5), Color(0xFFE2E9EF), Color(0xFFD8E1E9)),
             glows = listOf(GlassGlow(0.0f, 0.3f, 0.7f, Color.White.copy(alpha = 0.6f))),
             rainbow = Rainbow, rainbowAlpha = 0.18f,
             cardTop = Color.White.copy(alpha = 0.72f), cardBottom = Color.White.copy(alpha = 0.5f),
-            rim = Crystal, cut = GlassCut.FACETED, name = listOf(Color(0xFF7FB6DA), Color(0xFFB59BE0), Color(0xFF86CDBB)), iridescentLiquid = true,
+            rim = Crystal, cut = GlassCut.FACETED, name = listOf(Color(0xFF7FB6DA), Color(0xFFB59BE0), Color(0xFF86CDBB)), iridescentLiquid = true, bar = Ice, rimWidth = 1.8f,
         ),
         Onix.key to GlassSpec(
             background = listOf(Color(0xFF09090C), Color(0xFF050507), Color(0xFF0B0B0F)),
             swirls = true,
             cardTop = Color.White.copy(alpha = 0.08f), cardBottom = Color.White.copy(alpha = 0.03f),
-            rim = Pearl.map { it.copy(alpha = 0.5f) }, name = Neon, iridescentLiquid = true,
+            rim = Silver.map { it.copy(alpha = 0.55f) }, name = Neon, iridescentLiquid = true, bar = Neon, rimWidth = 1.0f,
         ),
         Oceano.key to GlassSpec(
             background = listOf(Color(0xFF0B1528), Color(0xFF0A1322), Color(0xFF0D1A2E)),
             glows = listOf(GlassGlow(0.5f, 0.45f, 0.9f, Color(0xFF1B3A6B).copy(alpha = 0.35f))),
             cardTop = Color.White.copy(alpha = 0.07f), cardBottom = Color.White.copy(alpha = 0.03f),
-            rim = Neon.map { it.copy(alpha = 0.6f) }, name = Neon, iridescentLiquid = true,
+            rim = Ocean.map { it.copy(alpha = 0.7f) }, name = Neon, iridescentLiquid = true, bar = Ocean, rimWidth = 1.3f,
         ),
         Nebula.key to GlassSpec(
             background = listOf(Color(0xFF1A1530), Color(0xFF111A26), Color(0xFF0E2A27)),
             glows = listOf(GlassGlow(0.0f, 0.65f, 0.8f, Color(0xFF6A3FA0).copy(alpha = 0.35f)), GlassGlow(1.0f, 0.95f, 0.8f, Color(0xFF1F8C74).copy(alpha = 0.35f))),
             cardTop = Color.White.copy(alpha = 0.08f), cardBottom = Color.White.copy(alpha = 0.03f),
-            rim = Rainbow.map { it.copy(alpha = 0.5f) }, name = listOf(Color(0xFFD8CCFF), Color(0xFF9FE8D8), Color(0xFFFFD6EC)),
+            rim = Nebulae.map { it.copy(alpha = 0.6f) }, name = listOf(Color(0xFFD8CCFF), Color(0xFF9FE8D8), Color(0xFFFFD6EC)), bar = Nebulae, rimWidth = 1.1f,
         ),
         Pastel.key to GlassSpec(
             background = listOf(Color(0xFFE6DCF6), Color(0xFFF4E6EC), Color(0xFFD6EFEC)),
             glows = listOf(GlassGlow(1.0f, 0.2f, 0.8f, Color(0xFFCDEBF2).copy(alpha = 0.7f)), GlassGlow(0.0f, 0.8f, 0.8f, Color(0xFFFFE2D2).copy(alpha = 0.6f))),
             cardTop = Color.White.copy(alpha = 0.66f), cardBottom = Color.White.copy(alpha = 0.46f),
-            rim = Pearl.map { it.copy(alpha = 0.95f) }, name = listOf(Color(0xFFF2B8D2), Color(0xFFB9D8F2), Color(0xFFBFEBDD)),
+            rim = Candy.map { it.copy(alpha = 0.9f) }, name = listOf(Color(0xFFF2B8D2), Color(0xFFB9D8F2), Color(0xFFBFEBDD)), bar = Candy, rimWidth = 1.4f,
         ),
     )
 

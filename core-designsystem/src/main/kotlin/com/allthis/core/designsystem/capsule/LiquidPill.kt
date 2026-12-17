@@ -63,6 +63,8 @@ fun LiquidPill(
     rim: Color = Color.White,
     glow: Color = rim,
     contentAlignment: Alignment = Alignment.Center,
+    /** true: los destellos del 100 % van dentro del líquido, por debajo del texto (temas de cristal del iPhone). Por defecto, como siempre. */
+    sparklesInLiquid: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val prefs = LocalVisualPrefs.current
@@ -82,13 +84,13 @@ fun LiquidPill(
     Box(
         modifier
             .semantics { contentDescription = "${(p * 100).toInt()} % del camino" }
-            .drawBehind { drawPill(level.value, clock, liquidTop, liquidBottom, look, rim, glow, bubbles, full = p >= 1f) },
+            .drawBehind { drawPill(level.value, clock, liquidTop, liquidBottom, look, rim, glow, bubbles, full = p >= 1f, sparklesInLiquid) },
         contentAlignment = contentAlignment,
         content = content,
     )
 }
 
-private fun DrawScope.drawPill(level: Float, t: Float, top: Color, bottom: Color, look: PillLook, rim: Color, glow: Color, bubbles: Boolean, full: Boolean) {
+private fun DrawScope.drawPill(level: Float, t: Float, top: Color, bottom: Color, look: PillLook, rim: Color, glow: Color, bubbles: Boolean, full: Boolean, sparklesInLiquid: Boolean = false) {
     val w = size.width
     val h = size.height
     val r = min(w, h) / 2f
@@ -215,7 +217,9 @@ private fun DrawScope.drawPill(level: Float, t: Float, top: Color, bottom: Color
     // Destellos al llegar al 100 %, como en las cápsulas de siempre.
     if (full) repeat(5) { i ->
         val a = (i / 5f + t * 0.15f) * twoPi
-        val c = Offset(w / 2 + cos(a) * w * 0.42f, h / 2 + sin(a) * h * 0.42f)
+        // En el líquido: repartidos a lo ancho, entre la superficie y el fondo, lejos del texto de arriba.
+        val c = if (sparklesInLiquid) Offset(w * (0.2f + 0.6f * ((i / 5f + t * 0.15f) % 1f)), h * (1f - level * (0.35f + 0.1f * ((i % 2).toFloat()))))
+            else Offset(w / 2 + cos(a) * w * 0.42f, h / 2 + sin(a) * h * 0.42f)
         val s = (2.2f + 1.6f * sin((t * 2 + i * 0.37f) * twoPi)).coerceAtLeast(0.4f) * density
         drawRoundRect(Color.White.copy(alpha = 0.95f), Offset(c.x - s * 0.3f, c.y - s * 2f), Size(s * 0.6f, s * 4f), CornerRadius(s))
         drawRoundRect(Color.White.copy(alpha = 0.95f), Offset(c.x - s * 2f, c.y - s * 0.3f), Size(s * 4f, s * 0.6f), CornerRadius(s))

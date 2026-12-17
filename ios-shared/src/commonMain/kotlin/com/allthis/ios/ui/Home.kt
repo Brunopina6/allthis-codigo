@@ -466,6 +466,7 @@ private fun HeroPill(progress: Float, h: HeroLook, modifier: Modifier, onClick: 
         modifier = modifier.fillMaxWidth().height(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 190.dp else 150.dp)
             .then(LocalGlass.current?.let { Modifier.glassPillOverlay(it, progress) } ?: Modifier).pressable(onClick = onClick),
         contentAlignment = Alignment.TopCenter,
+        sparklesInLiquid = LocalGlass.current != null,
     ) { content() }
 }
 

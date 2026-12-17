@@ -32,12 +32,13 @@
   código, alertas automáticas de bajada (iOS no deja vigilar en segundo plano sin servidor), tickets. Open Food Facts pide un
   User-Agent con contacto: se envía el de iOS sin datos personales. Open Prices tiene pocos precios de España (1.239 de 358.491).
 
-- **Pendiente del bloque visual (revisión de Codex del 18-dic):** la A tiene huecos transparentes; un destello de Prisma y las facetas
-  de Diamante pasan por encima del texto; barras de progreso verdes y bordes de tarjeta casi iguales en los 8 temas. Sin compilar
-  para iOS; el cambio de icono no se ha probado en un iPhone.
-
-## 17-dic-2026 · Compilación: doble enlace de Kotlin y Codemagic de respaldo (sin subir)
-
+- **Revisión visual de Codex (18-dic), corregida en commit propio:** el logo usa el icono entero con sus brillos (la A recortada
+  tenía huecos; `logo_a_1.png` retirado); los destellos del 100 % van dentro del líquido (`LiquidPill(sparklesInLiquid)`, por defecto
+  como siempre, Android no cambia); facetas de Diamante solo abajo en los extremos y brillo superior solo en una franja sobre el
+  texto; barras de eventos con el arcoíris de cada tema cuando el evento tiene el color por defecto (un color elegido se respeta);
+  borde y grosor propios por tema. Muestras nuevas: título largo a 320 puntos y letra al 150 % a 430 en los 8 temas
+  (`TemasCristalTest` 9/9, 39 capturas en `ios-shared/build/temas-cristal`). Queda: a 320 puntos el título de la cápsula se corta
+  pronto por el «Hoy» grande (ya pasaba; para el rediseño) y el desenfoque real del cristal se imita con transparencia.
 - **Doble enlace:** en la 0.16.0 (ejecución 49898732427, máquina Intel de 4 núcleos, Xcode 26.6) el paso de Xcode tardó 87 min, de
   ellos ~70 en `linkReleaseFrameworkIosArm64`, aunque `compileKotlinIosArm64` salió UP-TO-DATE y el enlace se acababa de hacer.
   El plugin de Kotlin 2.2.21 no cambia la configuración del enlace desde Xcode (revisado en sus clases); la causa exacta solo la

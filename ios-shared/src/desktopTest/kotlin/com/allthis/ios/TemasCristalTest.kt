@@ -201,4 +201,34 @@ class TemasCristalTest {
         }
         assertEquals(16 + 7, n)
     }
+
+    /** Revisión de Codex (18-dic): título largo a 320 puntos de ancho y letra al 150 % a 430, en los 8 temas de cristal. */
+    @Test fun capturasTituloLargoYLetraGrande() {
+        val out = File(System.getProperty("allthis.capturas.dir") ?: "build/temas-cristal").apply { mkdirs() }
+        val today = Format.today()
+        var n = 0
+        GlassThemes.all.forEach { t ->
+            listOf(Triple("_largo320", 320, 1f), Triple("_letra150", 430, 1.5f)).forEach { (suffix, widthPt, font) ->
+                System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-cap").toFile().path)
+                val store = Store()
+                store.addTask("Ejemplo · llamar al seguro del coche para cambiar la póliza antes de fin de mes", today.toString())
+                store.update {
+                    it.copy(
+                        themeKey = t.key, logo = AppLogo.MAIN, animationsOn = false, userName = "Prueba",
+                        events = listOf(
+                            CountdownEvent("e1", "Ejemplo · mudanza al piso nuevo con todas las cajas y la furgoneta alquilada",
+                                start = today.plus(-300, DateTimeUnit.DAY).toString(), date = today.plus(41, DateTimeUnit.DAY).toString()),
+                        ),
+                    )
+                }
+                val scene = ImageComposeScene(widthPt * 3, 2400, Density(3f, font)) { AllThisIosApp(store, Screen.Home) }
+                val file = File(out, "${t.key}$suffix.png")
+                file.writeBytes(scene.render().encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                scene.close()
+                assertTrue(file.length() > 50_000, "captura vacía: ${file.name}")
+                n++
+            }
+        }
+        assertEquals(16, n)
+    }
 }

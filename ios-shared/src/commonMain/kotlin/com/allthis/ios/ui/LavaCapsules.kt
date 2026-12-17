@@ -112,10 +112,11 @@ fun LavaOrLiquidPill(
     rim: Color = Color.White,
     glow: Color = rim,
     contentAlignment: Alignment = Alignment.Center,
+    sparklesInLiquid: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     if (lava) LavaPill(progress, liquidTop, liquidBottom, look, modifier, rim, glow, contentAlignment, content)
-    else com.allthis.core.designsystem.capsule.LiquidPill(progress, liquidTop, liquidBottom, look, modifier, rim, glow, contentAlignment, content)
+    else com.allthis.core.designsystem.capsule.LiquidPill(progress, liquidTop, liquidBottom, look, modifier, rim, glow, contentAlignment, sparklesInLiquid, content)
 }
 
 /** [HorizontalLavaCapsule] si [lava] (cumpleaños) y si no la [com.allthis.core.designsystem.capsule.HorizontalCapsule] de siempre. */
