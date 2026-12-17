@@ -1,0 +1,214 @@
+package com.allthis.ios.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.allthis.core.designsystem.component.AllThisCard
+import com.allthis.core.designsystem.component.PrimaryButton
+import com.allthis.core.designsystem.component.ScreenTopBar
+import com.allthis.core.designsystem.component.SubtleButton
+import com.allthis.core.designsystem.icon.AllThisIcons
+import com.allthis.core.designsystem.theme.AllThisColors
+import com.allthis.ios.data.Format
+import com.allthis.ios.data.Geo
+import com.allthis.ios.data.LatLon
+import com.allthis.ios.data.Links
+import com.allthis.ios.data.Location
+import com.allthis.ios.data.MapPin
+import com.allthis.ios.data.MapPins
+import com.allthis.ios.data.NearbyFilter
+import com.allthis.ios.data.NearbyKind
+import com.allthis.ios.data.NearbyList
+import com.allthis.ios.data.NearbyOsm
+import com.allthis.ios.data.NearbyPlace
+import com.allthis.ios.data.NearbyRepo
+import com.allthis.ios.data.NearbyRow
+import com.allthis.ios.data.OpenState
+import com.allthis.ios.data.OpeningHours
+import com.allthis.ios.data.PinTone
+import com.allthis.ios.data.PlaceHit
+import com.allthis.ios.data.PlaceSearch
+import com.allthis.ios.data.Time
+import kotlinx.coroutines.launch
+
+private val RADII = listOf(250, 500, 1000, 2000, 5000, 10_000)
+
+private fun radiusLabel(m: Int) = if (m < 1000) "$m m" else "${m / 1000} km"
+
+/**
+ * A mi alrededor (17-dic): lugares cercanos con mapa y lista por distancia. La ubicación es opcional: también se puede escribir
+ * una zona o mantener pulsado el mapa para buscar ahí. Los datos son de OpenStreetMap y se dice; sin estrellas ni opiniones.
+ */
+@Composable
+fun NearbyScreen(onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var center by remember { mutableStateOf(NearbyRepo.saved()?.let { LatLon(it.lat, it.lon) }) }
+    var centerLabel by remember { mutableStateOf(if (center != null) "Última zona buscada" else "") }
+    var me by remember { mutableStateOf<LatLon?>(null) }
+    var filter by remember { mutableStateOf(NearbyFilter()) }
+    var places by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var searched by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var hits by remember { mutableStateOf<List<PlaceHit>>(emptyList()) }
+    var selected by remember { mutableStateOf<String?>(null) }
+
+    var request by remember { mutableStateOf(0) }
+
+    fun run(c: LatLon) {
+        center = c
+        loading = true
+        val mine = ++request
+        scope.launch {
+            val now = Time.millis(Format.nowLocal())
+            val r = NearbyRepo.search(c, filter.radiusM, filter.kinds, now)
+            // Si mientras tanto se pidió otra búsqueda, esta respuesta ya no vale: no pisa la pantalla.
+            if (mine != request) return@launch
+            places = r.places
+            searched = true
+            loading = false
+            status = when {
+                r.error != null -> r.error
+                r.partial -> "OpenStreetMap respondió a medias: puede haber más lugares. Prueba con menos radio o menos tipos."
+                r.fromCache && r.savedAtMs != null -> {
+                    val snap = NearbyRepo.saved()
+                    "Sin conexión: se enseña la última búsqueda" + (snap?.let { s -> " (hace ${s.ageHours(now)} h)" + if (s.stale(now)) ". Puede estar desfasada." else "." } ?: ".")
+                }
+                else -> null
+            }
+        }
+    }
+
+    val now = Format.nowLocal()
+    val rows = remember(places, center, filter, now.hour, now.minute) { center?.let { NearbyList.rows(places, it, filter, now) }.orEmpty() }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar("A mi alrededor", onBack, icon = AllThisIcons.Map)
+        LazyColumn(Modifier.testTag("cerca-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                AllThisCard(Modifier.fillMaxWidth().testTag("cerca-zona")) {
+                    Text("¿Dónde buscar?", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.semantics { heading() })
+                    Text(if (center == null) "Usa tu ubicación, escribe una zona o mantén pulsado el mapa." else "Buscando alrededor de: ${centerLabel.ifBlank { "el punto elegido" }}.",
+                        style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("cerca-centro"))
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SubtleButton("Usar mi ubicación", {
+                            Location.current { pos, why ->
+                                if (pos == null) status = why ?: "No se ha podido saber dónde estás. Puedes escribir una zona o elegirla en el mapa."
+                                else { me = pos; centerLabel = "tu ubicación"; run(pos) }
+                            }
+                        }, Modifier.testTag("cerca-ubicacion"), icon = AllThisIcons.Map)
+                    }
+                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("cerca-buscar-zona"),
+                        label = { Text("Zona o dirección (p. ej. Vitoria-Gasteiz)") }, singleLine = true)
+                    SubtleButton("Buscar zona", {
+                        PlaceSearch.find(query) { found ->
+                            when {
+                                found == null -> status = "No se ha podido buscar la zona (sin conexión)."
+                                found.isEmpty() -> status = "No se ha encontrado «$query»."
+                                found.size == 1 -> { centerLabel = found.single().label; hits = emptyList(); run(found.single().position) }
+                                else -> hits = found.take(5)
+                            }
+                        }
+                    }, Modifier.testTag("cerca-buscar-zona-boton"))
+                    hits.forEach { h -> SubtleButton(h.label, { centerLabel = h.label; hits = emptyList(); run(h.position) }, Modifier.testTag("cerca-zona-opcion")) }
+                }
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("cerca-tipos")) {
+                    items(NearbyKind.entries.toList(), key = { it.key }) { k ->
+                        SoftChip(k.label, k in filter.kinds, Modifier.testTag("cerca-tipo-${k.key}")) {
+                            filter = filter.copy(kinds = if (k in filter.kinds) filter.kinds - k else filter.kinds + k)
+                        }
+                    }
+                }
+            }
+            item {
+                Text("Radio", style = MaterialTheme.typography.labelLarge, color = AllThisColors.InkSoft)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp).testTag("cerca-radio")) {
+                    items(RADII) { r -> SoftChip(radiusLabel(r), r == filter.radiusM, Modifier.testTag("cerca-radio-$r")) { filter = filter.copy(radiusM = r) } }
+                }
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SoftChip("Abierto ahora", filter.openNow, Modifier.testTag("cerca-abierto")) { filter = filter.copy(openNow = !filter.openNow) }
+                    SoftChip("Accesible", filter.accessible, Modifier.testTag("cerca-accesible")) { filter = filter.copy(accessible = !filter.accessible) }
+                    SoftChip("Gratis", filter.freeOnly, Modifier.testTag("cerca-gratis")) { filter = filter.copy(freeOnly = !filter.freeOnly) }
+                }
+            }
+            item {
+                PrimaryButton(if (loading) "Buscando…" else "Buscar aquí", { center?.let(::run) }, Modifier.fillMaxWidth().testTag("cerca-buscar"),
+                    enabled = center != null && !loading && filter.kinds.isNotEmpty())
+            }
+            item {
+                val pins = rows.take(60).map { r -> MapPin(r.place.id, r.place.position, r.place.title, subtitle = r.place.nearbyKind?.one.orEmpty(), tone = PinTone.PLACE) }
+                val frame = center?.let { c -> MapPins.frame(pins, c) ?: MapPins.frame(listOf(MapPin("centro", c, "Centro", radiusMeters = filter.radiusM)), null) }
+                AllThisMap(pins, frame, selected, { selected = it }, Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(20.dp)).testTag("cerca-mapa"),
+                    me = me, onPick = { p -> centerLabel = "el punto elegido en el mapa"; run(p) })
+                Text("Mantén pulsado el mapa para buscar en ese punto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 4.dp))
+            }
+            status?.let { s -> item { Text(s, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Danger, modifier = Modifier.testTag("cerca-estado")) } }
+            if (searched && rows.isEmpty() && !loading) item {
+                Text(if (places.isEmpty()) "No hay lugares de estos tipos en OpenStreetMap dentro del radio." else "Ningún lugar cumple los filtros.",
+                    style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.testTag("cerca-vacio"))
+            }
+            if (rows.isNotEmpty()) item {
+                Text("${rows.size} lugar${if (rows.size == 1) "" else "es"} · del más cercano al más lejano", style = MaterialTheme.typography.labelLarge,
+                    color = AllThisColors.InkSoft, modifier = Modifier.testTag("cerca-cuantos"))
+            }
+            items(rows, key = { it.place.id }) { r -> PlaceRow(r, r.place.id == selected) { selected = r.place.id } }
+            item { Text(NearbyOsm.ATTRIBUTION + ". Sin valoraciones: OpenStreetMap no las tiene.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("cerca-fuente")) }
+        }
+    }
+}
+
+@Composable
+private fun PlaceRow(r: NearbyRow, selected: Boolean, onSelect: () -> Unit) {
+    val p = r.place
+    AllThisCard(Modifier.fillMaxWidth().testTag("cerca-lugar"), onClick = onSelect) {
+        Text(p.title, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
+        Text(listOfNotNull(p.nearbyKind?.one, p.operator.takeIf { it.isNotBlank() && it != p.title }, Geo.distanceText(r.meters)).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        Text(OpeningHours.label(r.open), style = MaterialTheme.typography.bodySmall,
+            color = when (r.open) { OpenState.OPEN -> AllThisColors.Sage; OpenState.CLOSED -> AllThisColors.Danger; OpenState.UNKNOWN -> AllThisColors.InkMuted },
+            modifier = Modifier.testTag("cerca-abierto-${r.open.name.lowercase()}"))
+        if (p.address.isNotBlank()) Text(p.address, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        if (selected) {
+            if (p.hours.isNotBlank()) Text("Horario en OpenStreetMap: ${p.hours}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+            if (p.fee != null) Text(if (p.fee) "De pago" else "Gratis", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SubtleButton("A pie", { Links.open(NearbyList.routeUrl(p, 'w')) }, Modifier.testTag("cerca-ruta-pie"))
+                SubtleButton("Coche", { Links.open(NearbyList.routeUrl(p, 'd')) })
+                SubtleButton("Transporte", { Links.open(NearbyList.routeUrl(p, 'r')) })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (p.website.isNotBlank()) SubtleButton("Web", { Links.open(p.website) })
+                if (p.phone.isNotBlank()) SubtleButton("Llamar", { Links.open("tel:" + p.phone.filter { it.isDigit() || it == '+' }) })
+            }
+        }
+    }
+}
+

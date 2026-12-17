@@ -243,7 +243,7 @@ fun HomeScreen(
             // Áreas (sin las de módulos apagados) y apartados fijados con la chincheta; en modo sencillo, solo los básicos elegidos.
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HomeSectionTitle(if (data.simpleMode) "Lo básico" else "Mis espacios", null) {}
-                SpacesGrid(homeTiles(data), go)
+                SpacesGrid(homeTiles(data), go, extras = if (data.simpleMode) emptyList() else IosSpaces.all)
             }
         }
         }
@@ -303,14 +303,20 @@ internal fun homeTiles(data: AppData): List<HomeTile> {
 
 /** Rejilla de accesos (también la usa la pantalla «Módulos»). Los fijados y los del modo sencillo abren su pantalla directamente. */
 @Composable
-internal fun SpacesGrid(tiles: List<HomeTile>, go: (Screen) -> Unit) {
+internal fun SpacesGrid(tiles: List<HomeTile>, go: (Screen) -> Unit, extras: List<IosSpace> = emptyList()) {
+    // Las áreas del árbol de módulos (compartido con Android) y, detrás, los espacios que solo tiene el iPhone ([IosSpaces]).
+    val cells: List<Any> = tiles + extras
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(3).forEach { row ->
+        cells.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { t ->
+                row.forEach { cell ->
+                    if (cell is IosSpace) SpaceTile(cell.styleId, cell.label, true, false, Modifier.weight(1f).testTag("acceso-${cell.id}")) { go(cell.screen) }
+                    else {
+                    val t = cell as HomeTile
                     val direct = t.pinned || t.simple
                     SpaceTile(t.id, HomeLogic.tileLabel(t), if (direct) t.id in IosAvailability.ready else IosAvailability.areaHasReady(t.id), t.pinned, Modifier.weight(1f).testTag("acceso-${t.id}")) {
                         go(if (direct) IosAvailability.ready[t.id] ?: Screen.Node(t.id) else Screen.Area(t.id))
+                    }
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }

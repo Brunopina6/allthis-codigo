@@ -8,6 +8,21 @@
   `TemasCristalTest` 8/8 (contraste WCAG de texto ≥ 4,5 y acento ≥ 3 en los 15 temas, persistencia, carrusel, logos, 23 capturas
   fuera del repositorio). Suite de escritorio completa: 1798 pruebas, solo fallaba `ArquitecturaTest` por `GlassThemes` en `data/`
   (usa colores de Compose); movido a `ui/` y `ArquitecturaTest` pasa 3/3 sin tocar la prueba.
+- **A mi alrededor (commit propio).** `data/Nearby.kt` (consulta Overpass `out body center`, lector de nodos y vías, horario OSM,
+  filtros, caché en Library/Caches) y `ui/NearbyScreen.kt`; el espacio va en `ui/IosSpaces.kt` sin tocar el árbol compartido con
+  Android. Revisión de Codex aplicada: la caché solo cubre si distancia entre centros + radio pedido ≤ radio guardado (mover 450 m
+  una búsqueda de 1 km obliga a actualizar), una respuesta antigua no pisa la pantalla ni la caché, una respuesta a medias se avisa y
+  no se guarda, y error ≠ «no hay nada». Pruebas: `AMiAlrededorTest` 9/9. **Riesgo:** el servidor público de Overpass desaconseja
+  su uso desde apps (wiki de OSM); se consulta solo al pulsar y con caché, como los cargadores. Pendiente con bloqueos:
+  - **Transporte (Moveuskadi, CC BY 4.0, sin clave):** GTFS de TUVISA, Euskotren (tranvía de Vitoria por confirmar), Alavabus,
+    Bizkaibus, Metro Bilbao, Bilbobus, Renfe y Lurraldebus, y GTFS-RT de TUVISA, Euskotren, Alavabus y Bizkaibus
+    (`opendata.euskadi.eus/transport/moveuskadi/`). Sin hacer: descarga por zona, paradas, próximas salidas y posiciones. De
+    noche los .pb venían vacíos; falta comprobar de día.
+  - **Cines:** no hay fuente abierta de sesiones comerciales en Euskadi; FilmAffinity bloquea el acceso automático y no se pudieron
+    leer sus condiciones. Sin cartelera hasta tener permiso.
+  - **BAT, Barik y Mugi:** sin API pública de saldo ni movimientos, ni lista abierta de puntos de recarga. BAT NFC solo existe en
+    Android; Barik NFC y Mugi tienen app propia en iPhone. Sin pagos, sin escritura de tarjetas: solo enlaces oficiales, pendientes.
+
 - **Pendiente del bloque visual (revisión de Codex del 18-dic):** la A tiene huecos transparentes; un destello de Prisma y las facetas
   de Diamante pasan por encima del texto; barras de progreso verdes y bordes de tarjeta casi iguales en los 8 temas. Sin compilar
   para iOS; el cambio de icono no se ha probado en un iPhone.

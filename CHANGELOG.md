@@ -9,6 +9,13 @@
   elige el tema en un carrusel con vista previa, «Aplicar» y «Cancelar». Los temas oscuros nuevos (y la referencia 3) los pidió
   Bruno expresamente. **Sin compilar para iOS ni probar en el iPhone.**
 
+- **A mi alrededor (espacio nuevo en Inicio › Mis espacios, solo iPhone).** Restaurantes, bares, hoteles, sitios de interés, cajeros
+  con su banco, farmacias, aparcamientos, supermercados, aseos y cines de OpenStreetMap, en mapa y lista del más cercano al más
+  lejano. Ubicación opcional: también se escribe una zona o se mantiene pulsado el mapa. Radio de 250 m a 10 km, «Abierto ahora»
+  (lo que no se entiende del horario sale como «no se sabe», nunca «cerrado»), accesible, gratis, rutas con Mapas de Apple, web y
+  teléfono. Sin conexión enseña la última búsqueda con su hora si cubre la zona. Sin estrellas: OpenStreetMap no tiene valoraciones.
+  **Sin compilar para iOS ni probar en el iPhone.**
+
 ## 17-dic-2026 · iPhone, sin publicar
 
 - **Compilación de la IPA más corta.** En la 0.16.0, Xcode volvía a enlazar el framework de Kotlin que GitHub acababa de enlazar
