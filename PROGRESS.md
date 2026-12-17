@@ -1,6 +1,19 @@
 # Progreso
 
-## 16-dic-2026 · 0.16.0 en preparación (solo PC, sin publicar)
+## 17-dic-2026 · 0.16.0 publicada como versión de prueba (`ios-v0.16.0`, commit `cba9e3f`)
+
+| Comprobación | Resultado |
+|---|---|
+| GitHub Actions, ejecución 49898732427 | Los dos trabajos pasan sobre el mismo commit (el simulador, en el segundo intento: en el primero no había máquina) |
+| iPhone simulado | `testUsoCompleto`, 0 fallos. Swift compila |
+| IPA | 0.16.0 (16), arm64, 15 App Intents, manifiesto de privacidad igual al del código, mismos permisos que la 0.15.0 |
+| SHA-256, descargada otra vez de la publicación | `6ba7490fe4e07993d8888b09c83706f1a2d67f804184c0b4e2c5d9e34fddcd13` |
+
+- La IPA se compila ahora en `macos-26-intel` (14 GB, gratuita): en `macos-26` (7 GB) el enlace de Kotlin agotó la memoria.
+- **Pendiente en GitHub Actions:** dentro de Xcode se repite el enlace de Kotlin (70 min más). Causa sin averiguar; no afecta a la IPA.
+- **Sin probar:** iPhone real y televisor real. Las listas de abajo siguen vigentes.
+
+## 16-dic-2026 · Preparación de la 0.16.0
 
 **Revisión de Codex sobre c87b5d6, corregida.** Batería completa: 1.790 pruebas, 0 fallos, 1 omitida (A-H 928, I-Z 862); Kotlin de iPhone compila. `redReal` pasó aparte.
 - Buscar archivos: «Reintentar» borraba el aviso al pulsar, con los resultados viejos todavía en pantalla. Ahora aviso y resultados cambian a la vez, cuando el sitio contesta.
@@ -38,7 +51,7 @@ La omitida es `BuscadorArchivosTest.redReal`, que pregunta a los sitios de verda
 - **Prueba de la Bóveda que fallaba a veces:** no se ha podido reproducir sola (más de 320 repeticiones), así que **la causa no está demostrada**. Lo que se sabe: cuando
   fallaba, la tarjeta del mensaje sí estaba, y en las pruebas el resultado se escribe desde un hilo de fondo, cosa que en el iPhone no pasa. Ahora esa
   prueba cifra en su mismo hilo y, si vuelve a fallar, dice qué se veía.
-- **Sin compilar:** `AppleAlarms.swift` y la inclusión de `PrivacyInfo.xcprivacy` (hace falta un Mac o GitHub Actions). Android, por falta de su SDK.
+- **Sin compilar:** Android, por falta de su SDK. (`AppleAlarms.swift` y `PrivacyInfo.xcprivacy` se comprobaron el 17-dic en GitHub.)
 - **Pendiente en el iPhone:** sonido; avisos con la app cerrada o el iPhone bloqueado; alarma que suena con AllThis abierta; contador tras una entrega; cápsulas en
   Cuentas atrás; pagos reales; Agenda, coche, copias y Siri; y los cambios de avisos y permisos hechos después de la 0.15.0.
 

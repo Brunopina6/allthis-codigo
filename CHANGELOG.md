@@ -4,13 +4,13 @@
 
 - Documentadas las reglas de separación de módulos y pruebas de iOS en PowerShell. Claude Code reutiliza las mismas instrucciones del proyecto mediante `CLAUDE.md`.
 
-**iPhone 0.16.0 (compilación 16, en preparación, sin publicar)**
+**iPhone 0.16.0 (compilación 16, publicada como prueba el 17-dic-2026: `ios-v0.16.0`)**
 - **Una sola regla para las cápsulas.** Cuentas atrás y tareas miden lo que falta sobre 365 días, como el Inicio. Antes la misma cuenta atrás salía
   al 88,6 % en el Inicio y casi vacía en su lista. Los cumpleaños conservan la suya. El «Inicio de la cuenta atrás» se conserva y sale en la ficha, pero ya no
   cambia la cápsula. Con cristal, el líquido llega como mucho al 43 % del alto para no tapar el texto: es el diseño, también al 100 %.
 - **Avisos programados: un solo número** en toda la tarjeta, que baja al llegar la hora de cada aviso (`TickStatus.pending`).
 - **Alarmas.** Recalcular los avisos ya no calla una alarma que está sonando, y ninguna queda puesta sin apuntar si iOS cierra AllThis a mitad
-  (`AppleAlarms.swift`). **Sin compilar todavía:** Swift solo se compila en GitHub.
+  (`AppleAlarms.swift`). Compilado en GitHub; que suene de verdad está **sin probar en un iPhone**.
 - **Alarmas, revisión independiente.** Si iOS no decía qué alarmas sonaban, se tomaba por «ninguna» y se podía cancelar la activa; y cambiar de hora
   un aviso mientras sonaba lo callaba. Ninguna de las dos cosas pasa ya, ni quedan dos alarmas del mismo aviso a la misma hora. Las decisiones están en
   Kotlin, con pruebas (`AlarmLedger.kt`); Swift solo hace las llamadas a iOS.
