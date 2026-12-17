@@ -9,13 +9,19 @@
   `-x :ios-shared:linkReleaseFrameworkIosArm64` solo con `ALLTHIS_KOTLIN_PRELINKED=1`, Release, iphoneos y el binario presente.
   Probado en local: la lógica con un gradlew falso en 5 casos (solo reutiliza en el caso de la CI) y Gradle acepta el nombre de la
   tarea (un nombre erróneo falla). Estimación: de ~3 h a ~1 h 50 min por IPA en GitHub. **Sin medir.**
-- **Codemagic (codemagic.io/pricing, 17-dic):** Free = 250 min/mes de Mac mini M2, 1 compilación a la vez, 120 min como máximo,
-  3 GB de caché, artefactos 30 días; luego «tarifas normales» (0,095 $/min). No dice qué pasa sin tarjeta al acabarse, ni la RAM
-  del M2 (el enlace Release necesita >6 GB de Gradle: el primer paso mide y para si no llega). Xcode 26.6 disponible. Por eso
-  queda **preparado y sin conectar**; con ~2 compilaciones al mes es solo un respaldo. GitHub sigue siendo la principal (gratis
-  en un repositorio público con máquinas normales).
-- **Por comprobar antes de usar Codemagic:** que la cuenta Free sin tarjeta no cobra al acabarse los minutos, y la RAM del M2.
-  Conectar el repositorio exige que Bruno inicie sesión en codemagic.io con GitHub.
+- **Codemagic (codemagic.io/pricing y docs de facturación, 17-dic):** Free = 250 min/mes de Mac mini M2 (**8 núcleos, 8 GB de
+  RAM**), 1 compilación a la vez, 120 min como máximo, caché de 3 GB durante 14 días y artefactos durante 30 días; después
+  0,095 $/min. Solo cobra si se activa la facturación; no hay tope de gasto documentado. **No sirve para esta app:** con 8 GB,
+  Gradle tendría 4 GB y el enlace Release ya falló con 6. `codemagic.yaml` queda preparado y sin conectar (para en 1 min si falta
+  memoria).
+- **El código está ahora en un repositorio PRIVADO** (`allthis-codigo`; el público `allthis-android` se creó el 17-dic con
+  `main` y las versiones). En un repositorio privado, macOS cuesta 0,062 $/min y se descuenta de lo incluido (Free: 12 $/mes,
+  unos 190 min de macOS). Sin método de pago, GitHub **bloquea** al acabarse, sin cobrar (docs.github.com, facturación de
+  Actions). Medidas en `ios.yml` (sin subir): solo a mano, pruebas de Kotlin antes en Linux, simulador opcional, límites de 150
+  y 60 min. Estimación por IPA sin el doble enlace: ~110 min de macOS ≈ 6,8 $ (sin medir); con el simulador, ~140 min ≈ 8,7 $.
+  El consumo real no se puede leer sin el permiso `user` del token. `android.yml` sigue lanzándose al subir a `main` (Linux).
+- **Por decidir (Bruno):** comprobar en GitHub › Settings › Billing que no hay método de pago o crear un presupuesto de Actions
+  con «Stop usage when budget limit is reached»; o compilar en un repositorio público (gratis, pero el código queda a la vista).
 
 ## 17-dic-2026 · Prueba real de la 0.16.0 y corrección en Atajos (sin publicar)
 

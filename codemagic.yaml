@@ -4,10 +4,14 @@
 # Estado: PREPARADO, SIN CONECTAR. Codemagic no hace nada hasta que alguien conecte el repositorio en codemagic.io y lance
 # la compilación a mano. No hay «triggering»: ningún push la arranca sola, para no gastar minutos.
 #
-# Coste (codemagic.io/pricing, leído el 17-dic-2026): el plan Free da 250 minutos al mes de Mac mini M2, una compilación a la vez
-# y como mucho 120 minutos por compilación. Después «se aplican las tarifas normales» (0,095 $/min): NO añadir una tarjeta ni
-# activar la facturación. La página no dice qué pasa al acabarse los minutos sin tarjeta: comprobarlo antes de usarlo.
-# La memoria del Mac mini M2 no aparece en la documentación; el primer paso la mide y para enseguida si no llega.
+# Coste (codemagic.io/pricing y docs.codemagic.io/billing, leídos el 17-dic-2026): el plan Free da 250 minutos al mes de Mac mini
+# M2, una compilación a la vez y como mucho 120 minutos por compilación; después 0,095 $/min. Los cobros solo llegan si se activa
+# la facturación («you must enable billing»): NO activarla ni añadir tarjeta. No hay tope de gasto documentado, ni dice si sin
+# facturación se bloquea al acabarse los minutos. Las compilaciones que fallan cuentan; las que agotan el tiempo, no.
+#
+# NO SIRVE TODAVÍA PARA ESTA APP: el Mac mini M2 tiene 8 GB de RAM (docs.codemagic.io/billing/pricing), así que Gradle tendría
+# 4 GB, y el enlace Release de Kotlin ya se quedó sin memoria con 6 GB en GitHub (16-dic). El primer paso lo detecta y para en
+# un minuto. Solo valdría si el enlace llega a caber en 4 GB (sin comprobar) o con una máquina mayor, que es de pago.
 #
 # Sin firma, sin claves, sin secretos y sin publicar: el único resultado es la IPA como artefacto (se borra a los 30 días).
 workflows:
