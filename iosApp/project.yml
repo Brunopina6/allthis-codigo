@@ -109,15 +109,16 @@ targets:
       - name: Compilar la parte Kotlin
         basedOnDependencyAnalysis: false
         # 17-dic: en la CI el framework ya está enlazado en un paso anterior y, aun así, Gradle volvía a enlazarlo aquí (70 min más
-        # en la 0.16.0; la causa exacta no se ha visto). Solo si la CI lo pide (ALLTHIS_KOTLIN_PRELINKED=1, compilación Release para
-        # iPhone) y el framework existe, se salta el enlace y se reutiliza; lo demás (copiar el framework y los recursos) se hace igual.
-        # En un Mac normal o en el simulador no cambia nada.
+        # en la 0.16.0; la causa exacta no se ha visto). Solo si la CI lo pide (ALLTHIS_KOTLIN_PRELINKED=1, compilación para iPhone,
+        # Release o Debug) y ese framework existe, se salta su enlace y se reutiliza; lo demás (copiar el framework y los recursos)
+        # se hace igual. Sin esa variable (un Mac normal, el simulador) no cambia nada.
         script: |
           cd "$SRCROOT/.."
-          FW=ios-shared/build/bin/iosArm64/releaseFramework/AllThisShared.framework
-          if [ "${ALLTHIS_KOTLIN_PRELINKED:-}" = "1" ] && [ "$CONFIGURATION" = "Release" ] && [ "$PLATFORM_NAME" = "iphoneos" ] && [ -s "$FW/AllThisShared" ]; then
+          case "$CONFIGURATION" in Release) TIPO=Release ;; Debug) TIPO=Debug ;; *) TIPO= ;; esac
+          FW="ios-shared/build/bin/iosArm64/$(echo "$TIPO" | tr 'RD' 'rd')Framework/AllThisShared.framework"
+          if [ "${ALLTHIS_KOTLIN_PRELINKED:-}" = "1" ] && [ -n "$TIPO" ] && [ "$PLATFORM_NAME" = "iphoneos" ] && [ -s "$FW/AllThisShared" ]; then
             echo "AllThis: se reutiliza el framework de Kotlin ya enlazado ($FW)"
-            ./gradlew --no-daemon -Pallthis.iosOnly=true :ios-shared:embedAndSignAppleFrameworkForXcode -x :ios-shared:linkReleaseFrameworkIosArm64
+            ./gradlew --no-daemon -Pallthis.iosOnly=true :ios-shared:embedAndSignAppleFrameworkForXcode -x ":ios-shared:link${TIPO}FrameworkIosArm64"
           else
             ./gradlew --no-daemon -Pallthis.iosOnly=true :ios-shared:embedAndSignAppleFrameworkForXcode
           fi

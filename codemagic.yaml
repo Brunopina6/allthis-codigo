@@ -94,3 +94,87 @@ workflows:
       - iosApp/AllThis-ios.ipa
       - iosApp/AllThis-ios.ipa.sha256
       - iosApp/xcodebuild-ipa.log
+
+  # IPA de PRUEBA en Debug para el Mac mini M2 de 8 GB (17-dic). NO sustituye a la Release ni sirve para publicar.
+  # El enlace Debug de Kotlin no optimiza todo el programa junto (LTO): gasta mucha menos memoria y tiempo. A cambio la app va
+  # más lenta, sobre todo la IA local (MLX sin optimizar). El código no cambia en Debug (no hay #if DEBUG ni datos de prueba).
+  # Misma versión que la Release: no instalar encima de una Release para «actualizar»; es solo para probar.
+  # SIN MEDIR: no se sabe si el enlace Debug cabe en 8 GB. El primer paso para si Gradle no puede tener 4 GB.
+  ios-ipa-debug-8gb:
+    name: iPhone · IPA de prueba Debug (8 GB)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      xcode: 26.6
+      java: 17
+    cache:
+      cache_paths:
+        - $HOME/.konan
+    scripts:
+      - name: Memoria para Kotlin/Native (Debug)
+        script: |
+          set -euo pipefail
+          GB=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+          # Se dejan 4 GB a macOS y a LLVM, como en la Release; en 8 GB quedan 4 para Gradle.
+          HEAP=$(( GB - 4 ))
+          echo "Máquina: $(uname -m), ${GB} GB, $(sysctl -n hw.ncpu) procesadores. Gradle: ${HEAP} GB"
+          if [ "$HEAP" -lt 4 ]; then
+            echo "Esta máquina tiene ${GB} GB: no quedan 4 GB para Gradle. Se para para no gastar minutos."
+            exit 1
+          fi
+          sed -i '' "s/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx${HEAP}g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8/" gradle.properties
+          grep '^org.gradle.jvmargs' gradle.properties
+      - name: Componente Metal de Xcode (IA local con MLX)
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          printf '#include <metal_stdlib>\nusing namespace metal;\nkernel void prueba(device float *a [[buffer(0)]], uint i [[thread_position_in_grid]]) { a[i] += 1; }\n' > "$TMPDIR/prueba.metal"
+          listo() { xcrun -sdk iphoneos metal -c -target air64-apple-ios17.0 "$TMPDIR/prueba.metal" -o "$TMPDIR/prueba.air"; }
+          for intento in 1 2 3; do
+            if listo; then echo "Metal listo"; exit 0; fi
+            echo "Falta Metal: descarga $intento"
+            xcodebuild -downloadComponent MetalToolchain || sleep 20
+          done
+          listo
+      - name: Generar el proyecto de Xcode
+        script: |
+          set -euo pipefail
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          cd iosApp && xcodegen
+      - name: Enlazar el framework Debug de Kotlin antes de Xcode
+        script: |
+          set -euo pipefail
+          ./gradlew --no-daemon -Pallthis.iosOnly=true -Pkotlin.compiler.execution.strategy=in-process --max-workers=1 :ios-shared:linkDebugFrameworkIosArm64
+      - name: Compilar en Debug (sin firmar)
+        script: |
+          set -euo pipefail
+          cd iosApp
+          xcodebuild -project AllThis.xcodeproj -scheme AllThis -configuration Debug \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            -skipMacroValidation -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ALLTHIS_KOTLIN_PRELINKED=1 build | tee xcodebuild-debug.log
+          grep -q "AllThis: se reutiliza el framework de Kotlin ya enlazado" xcodebuild-debug.log
+      - name: Comprobar las acciones de Atajos
+        script: |
+          set -euo pipefail
+          META=iosApp/build/Build/Products/Debug-iphoneos/AllThis.app/Metadata.appintents
+          test -d "$META"
+          for I in RegistrarGastoIntent EventoCocheIntent ApuntarMovimientoIntent ConsultarSaldoIntent AnadirRecordatorioIntent \
+                   CrearCuentaAtrasIntent ApuntarHorasExtraIntent GuardarAparcamientoIntent AnadirCompraIntent VerCompraIntent \
+                   MarcarCompradoIntent QuitarCompradoIntent CrearNotaIntent ProximasAlarmasIntent ExportarCopiaIntent; do
+            grep -rq "$I" "$META" || { echo "Falta $I en Metadata.appintents"; exit 1; }
+          done
+          python3 tools/check_ios_actions.py "$META"
+      - name: Empaquetar la IPA de prueba
+        script: |
+          set -euo pipefail
+          cd iosApp
+          rm -rf Payload && mkdir -p Payload
+          cp -R build/Build/Products/Debug-iphoneos/AllThis.app Payload/
+          zip -qry AllThis-ios-debug.ipa Payload
+          shasum -a 256 AllThis-ios-debug.ipa | tee AllThis-ios-debug.ipa.sha256
+          python3 ../tools/check_ios_privacy.py AllThis-ios-debug.ipa
+    artifacts:
+      - iosApp/AllThis-ios-debug.ipa
+      - iosApp/AllThis-ios-debug.ipa.sha256
+      - iosApp/xcodebuild-debug.log
