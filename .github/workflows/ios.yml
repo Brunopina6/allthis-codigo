@@ -2,7 +2,10 @@
 # Se instala desde Windows con Sideloadly o AltStore y un Apple ID gratuito (la firma caduca a los 7 días).
 # 17-dic: el repositorio del código (allthis-codigo) es PRIVADO. Ahí cada minuto de macOS se descuenta de la cuota incluida de la
 # cuenta (Free: 12 $/mes; macOS 3-4 núcleos a 0,062 $/min = unos 190 min) y una IPA completa casi la agota. Por eso:
-#   - SOLO se ejecuta a mano (Actions › iOS › Run workflow): un push ya no gasta nada.
+#   - SOLO compila si se pide: con un commit en la rama ios cuyo mensaje lleve [ios-ipa] (o [ios-ipa+simulador] para probar
+#     también en el iPhone simulado), o a mano con «Run workflow». Cualquier otro push crea una ejecución con todo saltado,
+#     que no gasta minutos. («Run workflow» exige que el archivo esté en la rama predeterminada, main, y ahí no está: por eso
+#     la marca. Un commit vacío sirve: git commit --allow-empty -m "Compilar iPhone [ios-ipa]".)
 #   - Las pruebas de Kotlin van antes en Linux (0,006 $/min, 10 veces menos); si fallan, no se enciende ningún Mac.
 #   - El simulador es opcional y cada trabajo tiene un límite de tiempo ajustado.
 # Coste cero: sin método de pago en la cuenta, GitHub BLOQUEA el uso al acabarse lo incluido (no cobra). Si algún día se añade
@@ -10,6 +13,8 @@
 name: iOS
 
 on:
+  push:
+    branches: [ios]
   workflow_dispatch:
     inputs:
       simulador:
@@ -17,13 +22,15 @@ on:
         type: boolean
         default: false
 
+# Una compilación nueva cancela la anterior de la misma rama; un push sin marca va a su propio grupo y no cancela nada.
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ios-ipa')) && 'compila' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   # Pruebas de Kotlin en Linux (mucho más barato que macOS). Si fallan, los trabajos de Mac no empiezan.
   pruebas:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ios-ipa') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -175,7 +182,7 @@ jobs:
   # Prueba de uso en un iPhone simulado: notas, tareas, finanzas, tema, gesto de volver y datos tras reabrir.
   simulador:
     needs: pruebas
-    if: ${{ inputs.simulador }}
+    if: ${{ inputs.simulador || contains(github.event.head_commit.message, '[ios-ipa+simulador]') }}
     # En arm64, como el iPhone. Si GitHub no tiene máquinas libres se cancela a los 15 min sin empezar: se relanza solo este trabajo.
     # macos-26 (Xcode 26): mlx-swift-lm 3.x necesita Swift 6.2 (swift-tools-version 6.2).
     runs-on: macos-26
