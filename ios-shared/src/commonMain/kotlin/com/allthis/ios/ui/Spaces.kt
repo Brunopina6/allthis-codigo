@@ -37,6 +37,28 @@ import com.allthis.ios.data.HomeLogic
 import com.allthis.core.common.modules.HomeTile
 
 /** Columnas de «Mis espacios» según lo elegido y el tamaño de letra (rediseño, orden 6 de Codex). */
+/**
+ * Categorías plegables de Herramientas (rediseño, orden 6). Solo agrupan: el orden dentro de cada una es el del árbol y nada se
+ * reordena solo. Lo que no está en ninguna (apartados nuevos o solo del iPhone) va a «Más herramientas».
+ */
+object ToolGroups {
+    data class Group(val key: String, val title: String, val ids: List<String>)
+    val groups = listOf(
+        Group("documentos", "Documentos y archivos", listOf("tools.qr", "tools.qrgen", "tools.pdf", "tools.finder", "tools.cleandroid")),
+        Group("texto", "Texto, cálculo y tiempo", listOf("tools.translate", "tools.calc", "tools.timers")),
+        Group("aparatos", "Aparatos y redes", listOf("tools.nfc", "tools.device", "tools.iptv", "tools.cyberlab")),
+    )
+    const val OTHER = "otras"
+
+    /** Los apartados por categoría, en su orden; las vacías no salen. */
+    fun <T> split(items: List<T>, id: (T) -> String): List<Pair<Group, List<T>>> {
+        val known = groups.flatMap { it.ids }.toSet()
+        val out = groups.map { g -> g to items.filter { id(it) in g.ids } } +
+            (Group(OTHER, "Más herramientas", emptyList()) to items.filter { id(it) !in known })
+        return out.filter { it.second.isNotEmpty() }
+    }
+}
+
 object SpacesLayout {
     val choices = listOf(1, 2, 3)
     fun label(n: Int) = if (n == 1) "Lista" else "$n columnas"

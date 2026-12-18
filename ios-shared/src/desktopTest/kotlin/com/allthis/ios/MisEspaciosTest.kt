@@ -99,6 +99,21 @@ class MisEspaciosTest {
         rule.onNodeWithTag("area-sin-resultados").assertExists()
     }
 
+    @Test fun herramientasPorCategoriasPlegables() {
+        rule.setContent { AllThisIosApp(Store(), Screen.Area(NodeIds.AREA_TOOLS)) }
+        rule.onNodeWithTag("grupo-documentos").assertExists()
+        rule.onNodeWithTag("apartado-tools.qr", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("grupo-documentos").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("apartado-tools.qr", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("grupo-documentos").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("apartado-tools.qr", useUnmergedTree = true).assertExists()
+        // Todas las herramientas están en alguna categoría (ninguna se pierde al agrupar).
+        val ids = com.allthis.ios.data.OwnNodes.children(NodeIds.AREA_TOOLS).map { it.id }
+        assertEquals(ids.toSet(), com.allthis.ios.ui.ToolGroups.split(ids) { it }.flatMap { it.second }.toSet())
+    }
+
     @Test fun areasCortasSinBuscador() {
         rule.setContent { AllThisIosApp(Store(), Screen.Area(NodeIds.AREA_SHOPPING)) }
         rule.onNodeWithTag("area-buscar").assertDoesNotExist()

@@ -1,6 +1,7 @@
 package com.allthis.ios
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -900,6 +901,9 @@ private fun AreaScreen(areaId: String, data: com.allthis.ios.data.AppData, store
     val children = all.filter { it.moduleId == null || it.moduleId !in data.disabledModules }
     // Rediseño (orden 6): las áreas largas (Herramientas) se buscan por nombre o por lo que hacen.
     var query by androidx.compose.runtime.saveable.rememberSaveable(areaId) { androidx.compose.runtime.mutableStateOf("") }
+    // Plegadas: se guardan como texto (se conservan al volver, como el resto del rediseño).
+    var closedText by androidx.compose.runtime.saveable.rememberSaveable(areaId) { androidx.compose.runtime.mutableStateOf("") }
+    val closedGroups = closedText.split(',').filter { it.isNotEmpty() }.toSet()
     val shown = if (query.isBlank()) children else children.filter { n ->
         com.allthis.ios.ui.SpacesLayout.matches(n.name, query) || com.allthis.ios.data.OwnNodes.functionsOf(n).any { com.allthis.ios.ui.SpacesLayout.matches(it, query) }
     }
@@ -911,7 +915,8 @@ private fun AreaScreen(areaId: String, data: com.allthis.ios.data.AppData, store
             if (shown.isEmpty()) item(key = "nada") {
                 Text("Nada coincide con «${query.trim()}».", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.testTag("area-sin-resultados"))
             }
-            items(shown, key = { it.id }) { node ->
+            @Composable
+            fun row(node: NodeEntry) {
                 // Chincheta, como en Android: fija el apartado en el Inicio (solo los que ya están en el iPhone).
                 // Los nodos solo del iPhone no se fijan en el Inicio (las tarjetas del Inicio son las del árbol de Android).
                 val canPin = node.id in IosAvailability.ready && node.usable && node.kind == com.allthis.core.common.modules.NodeKind.SUBNODE && NodeTree.byId(node.id) != null
@@ -919,6 +924,20 @@ private fun AreaScreen(areaId: String, data: com.allthis.ios.data.AppData, store
                     go(IosAvailability.ready[node.id] ?: Screen.Node(node.id))
                 }
             }
+            // Herramientas por categorías plegables (al buscar se ve la lista plana con lo que coincide).
+            if (areaId == com.allthis.core.common.modules.NodeIds.AREA_TOOLS && query.isBlank()) {
+                com.allthis.ios.ui.ToolGroups.split(shown) { it.id }.forEach { (g, nodes) ->
+                    val open = g.key !in closedGroups
+                    item(key = "grupo-${g.key}") {
+                        Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Plegar" else "Abrir") { closedText = (if (open) closedGroups + g.key else closedGroups - g.key).joinToString(",") }
+                            .padding(vertical = 6.dp).testTag("grupo-${g.key}"), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${g.title} (${nodes.size})", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+                            Text(if (open) "Plegar ▴" else "Abrir ▾", style = MaterialTheme.typography.labelLarge, color = AllThisColors.InkSoft)
+                        }
+                    }
+                    if (open) items(nodes, key = { it.id }) { row(it) }
+                }
+            } else items(shown, key = { it.id }) { row(it) }
             if (children.size < all.size) item(key = "ocultos") {
                 Text("Algunos apartados están ocultos porque apagaste su módulo en Ajustes › Módulos. Sus datos no se han borrado.",
                     style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
