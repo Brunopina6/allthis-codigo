@@ -339,7 +339,8 @@ private fun Header(avatarPath: String, hasAttention: Boolean, onBell: () -> Unit
             if (hasAttention) Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(9.dp).clip(CircleShape).background(AllThisColors.Sage).border(1.5.dp, AllThisColors.Background, CircleShape))
         }
         Spacer(Modifier.width(6.dp))
-        RoundButton(AllThisIcons.Add, "Nueva nota", filled = true, onClick = onAdd)
+        // Rediseño (orden 6): lápiz, no «+», para no confundirlo con el «+» central que crea según el contexto.
+        RoundButton(AllThisIcons.Edit, "Nota rápida", filled = true, onClick = onAdd)
         Spacer(Modifier.width(6.dp))
         // Con foto de perfil, la foto abre Ajustes (como el avatar del Inicio de Android).
         val photo = rememberAvatar(avatarPath)

@@ -918,7 +918,7 @@ private fun AreaScreen(areaId: String, data: com.allthis.ios.data.AppData, store
 private fun NodeRow(node: NodeEntry, pinned: Boolean? = null, onPin: () -> Unit = {}, onClick: () -> Unit) {
     val st = com.allthis.ios.ui.iosNodeStyle(node.id)
     val ready = node.id in IosAvailability.ready
-    AllThisCard(Modifier.fillMaxWidth(), onClick = onClick) {
+    AllThisCard(Modifier.fillMaxWidth().testTag("apartado-${node.id}"), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.allthis.core.designsystem.component.IconBadge(st.icon, st.container, st.accent, size = 40.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -930,11 +930,10 @@ private fun NodeRow(node: NodeEntry, pinned: Boolean? = null, onPin: () -> Unit 
                 androidx.compose.material3.Icon(AllThisIcons.Pin, if (pinned) "Quitar del Inicio: ${node.name}" else "Fijar en Inicio: ${node.name}",
                     tint = if (pinned) AllThisColors.Sage else AllThisColors.InkMuted)
             }
-            Pill(
-                IosAvailability.statusLabel(node.id),
-                container = if (ready) AllThisColors.SageContainer else AllThisColors.SurfaceSubtle,
-                content = if (ready) AllThisColors.SageDeep else AllThisColors.InkSoft,
-            )
+            // Rediseño (orden 6): lo que ya funciona no lleva etiqueta, solo la flecha; la etiqueta queda para «Previsto» o «No en iOS».
+            // Así el nombre tiene sitio y no se parte a media palabra a 320 puntos.
+            if (ready) androidx.compose.material3.Icon(AllThisIcons.ChevronRight, null, tint = AllThisColors.InkMuted)
+            else Pill(IosAvailability.statusLabel(node.id), container = AllThisColors.SurfaceSubtle, content = AllThisColors.InkSoft)
         }
     }
 }

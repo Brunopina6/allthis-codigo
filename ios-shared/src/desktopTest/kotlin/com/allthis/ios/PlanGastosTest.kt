@@ -565,6 +565,7 @@ class PlanGastosTest {
         store.update { it.copy(movements = listOf(Movement("a", 4_000, false, "Comida", "Mercadona", "$ym-01", 1, merchant = "MERCADONA"))) }
         rule.setContent { AllThisIosApp(store, Screen.Finance) }
         rule.waitForIdle()
+        rule.onNodeWithTag("finanzas-mas").performClick()
         rule.onNodeWithText("Dónde puedes recortar ›").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("recortar-categoria-Comida").assertExists()

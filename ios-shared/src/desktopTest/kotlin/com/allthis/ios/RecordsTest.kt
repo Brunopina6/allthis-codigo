@@ -137,6 +137,7 @@ class RecordsTest {
 
     @Test fun finanzasLlevaASuscripciones() {
         rule.setContent { AllThisIosApp(Store(), Screen.Finance) }
+        rule.onNodeWithTag("finanzas-mas").performClick()
         rule.onNodeWithText("Suscripciones y presupuestos ›").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Presupuestos").assertExists()

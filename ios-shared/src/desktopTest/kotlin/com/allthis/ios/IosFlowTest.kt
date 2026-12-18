@@ -48,7 +48,7 @@ class IosFlowTest {
 
     @Test fun notaNuevaSeGuardaYApareceEnInicio() {
         val store = abrir()
-        rule.onNodeWithContentDescription("Nueva nota").performClick()
+        rule.onNodeWithContentDescription("Nota rápida").performClick()
         rule.onNodeWithTag("nota-titulo").performTextInput("Lista de la compra")
         rule.onNodeWithTag("nota-texto").performTextInput("Pan y leche")
         rule.onNodeWithTag("guardar").performClick()
@@ -64,7 +64,7 @@ class IosFlowTest {
 
     @Test fun notaSeGuardaSolaAlVolverSinPulsarGuardar() {
         val store = abrir()
-        rule.onNodeWithContentDescription("Nueva nota").performClick()
+        rule.onNodeWithContentDescription("Nota rápida").performClick()
         rule.onNodeWithTag("nota-titulo").performTextInput("Idea")
         rule.onNodeWithContentDescription("Volver").performClick()
         rule.waitForIdle()
@@ -81,7 +81,7 @@ class IosFlowTest {
 
     @Test fun notaVaciaNoSeGuarda() {
         val store = abrir()
-        rule.onNodeWithContentDescription("Nueva nota").performClick()
+        rule.onNodeWithContentDescription("Nota rápida").performClick()
         rule.onNodeWithTag("guardar").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Volver").performClick()
         rule.waitForIdle()
@@ -177,7 +177,7 @@ class IosFlowTest {
         assertEquals("neon", Store().data.value.themeKey)
         rule.onNodeWithContentDescription("Volver").performClick()
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Nueva nota").assertExists()
+        rule.onNodeWithContentDescription("Nota rápida").assertExists()
     }
 
     @Test fun espaciosAbrenYVuelven() {
@@ -194,16 +194,16 @@ class IosFlowTest {
         rule.waitForIdle()
         // El Inicio sigue donde estaba, sin saltar arriba (16-dic).
         rule.onNodeWithText("Mis espacios").assertExists()
-        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasContentDescription("Nueva nota"))
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasContentDescription("Nota rápida"))
     }
 
     @Test fun deslizarDesdeElBordeVuelveYGuardaLaNota() {
         val store = abrir()
-        rule.onNodeWithContentDescription("Nueva nota").performClick()
+        rule.onNodeWithContentDescription("Nota rápida").performClick()
         rule.onNodeWithTag("nota-titulo").performTextInput("Por gesto")
         rule.onRoot().performTouchInput { swipe(Offset(4f, centerY), Offset(width * 0.85f, centerY), 300) }
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("Nueva nota").assertExists()
+        rule.onNodeWithContentDescription("Nota rápida").assertExists()
         assertEquals("Por gesto", store.data.value.notes.single().title)
         // Deslizar lejos del borde no vuelve atrás.
         rule.onNodeWithTag("ir-notas").performClick()

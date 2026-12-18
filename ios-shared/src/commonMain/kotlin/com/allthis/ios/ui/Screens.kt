@@ -143,9 +143,6 @@ fun FinanceScreen(
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Finanzas", onBack, icon = AllThisIcons.Finances)
         LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (links.isNotEmpty()) item {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { links.forEach { (t, go) -> SubtleButton("$t ›", go) } }
-            }
             item {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -159,6 +156,15 @@ fun FinanceScreen(
                         Pill("Gastos ${Format.money(outSum)}", container = AllThisColors.PeachContainer, content = AllThisColors.Ink)
                     }
                     Text("Balance: ${Format.money(inSum - outSum)}", style = MaterialTheme.typography.titleMedium, color = if (inSum >= outSum) AllThisColors.SageDeep else AllThisColors.Danger, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+            // Rediseño (orden 6): el mes y el saldo van arriba; los demás apartados de Finanzas, justo debajo y con su título.
+            if (links.isNotEmpty()) item {
+                // Plegado al entrar para que el formulario de apuntar quede a la vista; se recuerda al volver.
+                var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                Column(Modifier.testTag("finanzas-atajos")) {
+                    SubtleButton(if (open) "Más de Finanzas (${links.size}) ▴" else "Más de Finanzas (${links.size}) ▾", { open = !open }, Modifier.testTag("finanzas-mas"))
+                    if (open) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { links.forEach { (t, go) -> SubtleButton("$t ›", go) } }
                 }
             }
             item {

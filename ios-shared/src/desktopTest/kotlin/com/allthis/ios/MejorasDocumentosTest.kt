@@ -364,7 +364,7 @@ class MejorasDocumentosTest {
         rule.onNodeWithTag("doc-archivos").assertExists()
         deslizarDesdeElBorde()
         rule.onNodeWithTag("doc-archivos").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Nueva nota").assertExists()
+        rule.onNodeWithContentDescription("Nota rápida").assertExists()
     }
 
     @Test fun deslizarEnUnaFichaAbiertaDirectamentePuedeGuardar() {
@@ -377,7 +377,7 @@ class MejorasDocumentosTest {
         rule.onNodeWithTag("salir-guardando").performClick()
         rule.waitForIdle()
         assertEquals("Vence en marzo", store.data.value.docs.single { it.id == id }.note)
-        rule.onNodeWithContentDescription("Nueva nota").assertExists()
+        rule.onNodeWithContentDescription("Nota rápida").assertExists()
     }
 
     // ───────────── 12. Títulos muy largos ─────────────
