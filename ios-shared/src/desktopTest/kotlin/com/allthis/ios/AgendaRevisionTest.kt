@@ -216,7 +216,7 @@ class AgendaRevisionTest {
         rule.waitForIdle()
         rule.onNodeWithTag("pausar-insistir").performScrollTo()
         rule.onNode(isToggleable() and hasAnyAncestor(hasTestTag("pausar-insistir"))).performClick()
-        rule.onNodeWithTag("guardar-tarea").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-tarea").performClick()
         rule.waitForIdle()
         val t = store.data.value.tasks.single()
         assertTrue(t.reminder && t.nagPaused)

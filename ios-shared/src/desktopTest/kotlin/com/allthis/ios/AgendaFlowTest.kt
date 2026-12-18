@@ -70,7 +70,7 @@ class AgendaFlowTest {
         rule.onNodeWithText("Urgente").performScrollTo().performClick()
         rule.onNodeWithText("Cada 10 min").performScrollTo().performClick()
         rule.onNodeWithText("Hasta 2 veces").performScrollTo().performClick()
-        rule.onNodeWithTag("guardar-tarea").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-tarea").performClick()
         rule.waitForIdle()
         val t = store.data.value.tasks.first { it.title == "Hoy mismo" }
         assertEquals(2, t.priority)

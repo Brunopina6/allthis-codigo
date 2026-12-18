@@ -292,7 +292,7 @@ class CapsulaImportanteTest {
         rule.onNodeWithText("Necesita fecha para salir en la cápsula principal: ponle una arriba.").performScrollTo().assertExists()
         rule.onNodeWithTag("tarea-importante").performScrollTo()
         rule.onNode(isToggleable() and hasAnyAncestor(hasTestTag("tarea-importante"))).performClick()
-        rule.onNodeWithTag("guardar-tarea").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-tarea").performClick()
         rule.waitForIdle()
         assertTrue(store.data.value.tasks.single { it.id == id }.pinned)
     }

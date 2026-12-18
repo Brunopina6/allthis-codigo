@@ -200,15 +200,19 @@ internal fun TaskEditScreen(task: TaskItem?, data: AppData, store: Store, onBack
     var placeId by remember { mutableStateOf(task?.placeId) }
     var placeLeave by remember { mutableStateOf(task?.placeLeave ?: false) }
     var pinned by remember { mutableStateOf(task?.pinned ?: false) }
+    var titleTouched by remember { mutableStateOf(false) }
     val today = Format.today().toString()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (task == null) "Nueva tarea" else "Editar tarea", onBack) {
             // 9-dic: se borra al momento (con «Deshacer»).
             if (task != null) IconButton({ store.deleteTask(task.id); onBack() }) { Icon(AllThisIcons.Delete, "Borrar tarea", tint = AllThisColors.Danger) }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Rediseño (orden 6): «Guardar» va fijo abajo, fuera de lo que se desplaza, así se ve con el teclado abierto (el contenido ya
+        // se recorta por encima del teclado); borrar sigue arriba, lejos de guardar. El error se dice junto al campo.
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ChoiceChips(listOf(false, true), reminder, { if (it) "Recordatorio" else "Tarea" }, { reminder = it }, Modifier.testTag("tipo-tarea"))
-            AllThisTextField(title, { title = it }, "Tarea", Modifier.fillMaxWidth().testTag("tarea-editar-titulo"))
+            AllThisTextField(title, { title = it; titleTouched = true }, "Tarea", Modifier.fillMaxWidth().testTag("tarea-editar-titulo"))
+            if (titleTouched && title.isBlank()) FieldError("Escribe la tarea para poder guardarla.", Modifier.testTag("tarea-error-titulo"))
             AllThisTextField(notes, { notes = it }, "Notas (opcional)", Modifier.fillMaxWidth(), singleLine = false, minLines = 2)
             AllThisCard(Modifier.fillMaxWidth()) {
                 DateField("Fecha", due, { due = it; if (it == null) { time = null; repeat = Repeat.NONE } }, allowClear = true)
@@ -270,6 +274,12 @@ internal fun TaskEditScreen(task: TaskItem?, data: AppData, store: Store, onBack
                     if (task.snoozeUntil != null) SubtleButton("Quitar", { store.clearSnooze(task.id) }, color = AllThisColors.Danger)
                 }
             }
+            if (task != null) SubtleButton(if (task.done) "Marcar como pendiente" else "Marcar como hecha", { store.toggleTask(task.id); onBack() })
+            if (task?.due != null && task.due < today && !task.done) Hint("Esta tarea está vencida.")
+            // Mandarla a Recordatorios de Apple (para verla en el Watch o en una lista compartida).
+            if (task != null && !task.done) SendToRemindersCard(task, data, store)
+        }
+        FormSaveBar {
             PrimaryButton("Guardar", {
                 store.saveTask(
                     TaskItem(
@@ -282,10 +292,6 @@ internal fun TaskEditScreen(task: TaskItem?, data: AppData, store: Store, onBack
                 )
                 onBack()
             }, Modifier.fillMaxWidth().testTag("guardar-tarea"), enabled = title.isNotBlank())
-            if (task != null) SubtleButton(if (task.done) "Marcar como pendiente" else "Marcar como hecha", { store.toggleTask(task.id); onBack() })
-            if (task?.due != null && task.due < today && !task.done) Hint("Esta tarea está vencida.")
-            // Mandarla a Recordatorios de Apple (para verla en el Watch o en una lista compartida).
-            if (task != null && !task.done) SendToRemindersCard(task, data, store)
         }
     }
 }
