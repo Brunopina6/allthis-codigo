@@ -215,6 +215,8 @@ sealed interface Screen {
     data object Electricity : Screen
     /** A mi alrededor (17-dic): lugares cercanos de OpenStreetMap; espacio propio del iPhone en Inicio › Mis espacios. */
     data object Nearby : Screen
+    /** «Foto a realidad» (orden 7 de Codex). */
+    data class PhotoActions(val sharedPath: String? = null) : Screen
     /** Familia (10-dic, plan 3.3): personas, cumpleaños automáticos, acontecimientos enlazados y próximas fechas. */
     data object Family : Screen
     /** Ficha de una persona de Familia (null = nueva). */
@@ -837,6 +839,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.SafetyCheck -> com.allthis.ios.ui.SafetyCheckScreen(data, store, go, back)
                         Screen.Electricity -> com.allthis.ios.ui.ElectricityScreen(data, store, back)
                         Screen.Nearby -> com.allthis.ios.ui.NearbyScreen(back)
+                        is Screen.PhotoActions -> com.allthis.ios.ui.PhotoActionsScreen(store, back, s.sharedPath)
                         Screen.PriceCompare -> com.allthis.ios.ui.PriceCompareScreen(store, go, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)
                         Screen.Received -> com.allthis.ios.ui.ReceivedListScreen(data, store, go, back)

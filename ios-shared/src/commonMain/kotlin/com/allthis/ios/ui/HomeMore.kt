@@ -76,6 +76,18 @@ fun QuickAddScreen(data: AppData, go: (Screen) -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("¿Qué quieres añadir?", back, icon = AllThisIcons.Add)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "foto") {
+                AllThisCard(Modifier.fillMaxWidth().testTag("rapido-foto"), onClick = { back(); go(Screen.PhotoActions()) }, contentPadding = PaddingValues(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(AllThisIcons.Scan, AllThisColors.BlueContainer, AllThisColors.Blue, size = 46.dp)
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Text("Foto a realidad", style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
+                            Text("Cuadrante, reserva, factura, tique o chat: varias acciones de una vez", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                        }
+                        Icon(AllThisIcons.ChevronRight, null, tint = AllThisColors.InkMuted)
+                    }
+                }
+            }
             QuickAddContext.ordered(HomeLogic.addOptionsFor(data.disabledModules), { it.key }, suggested).forEach { o ->
                 item(key = o.key) {
                     val (icon, colors) = addLook(o.key)

@@ -1,0 +1,166 @@
+package com.allthis.ios.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.allthis.core.designsystem.component.AllThisCard
+import com.allthis.core.designsystem.component.AllThisTextField
+import com.allthis.core.designsystem.component.PrimaryButton
+import com.allthis.core.designsystem.component.ScreenTopBar
+import com.allthis.core.designsystem.component.SubtleButton
+import com.allthis.core.designsystem.icon.AllThisIcons
+import com.allthis.core.designsystem.theme.AllThisColors
+import com.allthis.ios.data.Device
+import com.allthis.ios.data.Docs
+import com.allthis.ios.data.Format
+import com.allthis.ios.data.Ocr
+import com.allthis.ios.data.PhotoAction
+import com.allthis.ios.data.PhotoActionKind
+import com.allthis.ios.data.PhotoActions
+import com.allthis.ios.data.PhotoBatch
+import com.allthis.ios.data.PhotoReading
+import com.allthis.ios.data.Store
+import com.allthis.ios.data.applyPhotoActions
+import com.allthis.ios.data.undoPhotoBatch
+
+/**
+ * «Foto a realidad» (orden 7 de Codex). Se elige una foto (o se hace con la cámara), el iPhone lee el texto, se ven las acciones
+ * propuestas con casillas y campos editables y nada se guarda hasta «Organizar todo». Nunca se mira la galería en segundo plano
+ * ni se envía la imagen fuera: la foto temporal se borra al leerla. [sharedPath]: imagen llegada por «Compartir».
+ */
+@Composable
+fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = null) {
+    var text by remember { mutableStateOf<String?>(null) }
+    var reading by remember { mutableStateOf<PhotoReading?>(null) }
+    var actions by remember { mutableStateOf<List<PhotoAction>>(emptyList()) }
+    var done by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var failed by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var batches by remember { mutableStateOf<List<PhotoBatch>>(emptyList()) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun propose(t: String, row: String? = null) {
+        val r = PhotoActions.read(t, Format.nowLocal(), store.data.value, row)
+        val locked = com.allthis.ios.data.NodeLock.locked(store.data.value, com.allthis.ios.data.NodeLock.unlocked.value)
+        reading = r; actions = PhotoActions.redact(r.actions, locked); done = emptySet(); failed = emptyMap()
+        message = null; result = null
+    }
+
+    /** [shared]: llegó por «Compartir» (su copia en Recibido se quita al leerla); si no, es la foto temporal del selector. */
+    fun readPhoto(path: String, shared: Boolean) {
+        busy = true; message = "Leyendo la foto en el iPhone…"
+        Ocr.recognize(path, Docs.ocrLanguages) { t, err ->
+            busy = false
+            runCatching { if (shared) com.allthis.ios.data.SharedIntake.done(com.allthis.ios.data.ReceivedFile(path, "", 0)) else Device.delete(path) }
+            if (t.isNullOrBlank()) { message = err ?: "No se ha leído texto en la foto."; reading = null; actions = emptyList(); return@recognize }
+            text = t; propose(t)
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(sharedPath) { if (sharedPath != null && text == null) readPhoto(sharedPath, shared = true) }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar("Foto a realidad", onBack, icon = AllThisIcons.Scan)
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("foto-lista")) {
+            item(key = "entrada") {
+                AllThisCard(Modifier.fillMaxWidth()) {
+                    Text("Un cuadrante, una reserva, una factura del taller, un tique o una captura de un chat: te propongo qué apuntar y tú decides.",
+                        style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                        PrimaryButton("Cámara", {
+                            if (!busy) { val tmp = "tmp/foto-acciones-${Store.now()}.pdf"; Device.scanDocument(tmp) { pages, e -> if (pages != null) readPhoto(tmp, shared = false) else if (e != null) message = e } }
+                        }, Modifier.weight(1f).testTag("foto-camara"), icon = AllThisIcons.Scan)
+                        PrimaryButton("Galería", {
+                            if (!busy) Device.photoWithoutLocation { p, e -> if (p != null) readPhoto(p, shared = false) else if (e != null) message = e }
+                        }, Modifier.weight(1f).testTag("foto-galeria"), icon = AllThisIcons.Image)
+                    }
+                    Text("Solo se lee la foto que eliges, en el propio iPhone. No se envía a ningún sitio y la copia temporal se borra.",
+                        style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+            message?.let { m -> item(key = "mensaje") { Text(m, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.testTag("foto-mensaje")) } }
+            reading?.let { r ->
+                item(key = "parece") {
+                    Text("Parece: ${r.looksLike}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.testTag("foto-parece"))
+                    if (r.note.isNotBlank()) Text(r.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("foto-nota"))
+                }
+                // Pregunta: qué fila del cuadrante es la tuya.
+                if (r.rows.isNotEmpty() && r.actions.isEmpty()) items(r.rows, key = { "fila-$it" }) { row ->
+                    SubtleButton(row.take(60), { text?.let { propose(it, row) } }, Modifier.testTag("foto-fila"))
+                }
+                if (actions.isNotEmpty()) item(key = "cuantas") {
+                    Text("He encontrado ${actions.size} acci${if (actions.size == 1) "ón" else "ones"}", style = MaterialTheme.typography.titleSmall,
+                        color = AllThisColors.Ink, modifier = Modifier.testTag("foto-cuantas"))
+                }
+            }
+            items(actions, key = { it.id }) { a ->
+                ActionCard(a, a.id in done, failed[a.id]) { changed -> actions = actions.map { if (it.id == a.id) changed else it } }
+            }
+            val pending = actions.filter { it.checked && it.id !in done }
+            if (actions.isNotEmpty()) item(key = "organizar") {
+                PrimaryButton(if (failed.isNotEmpty()) "Reintentar (${pending.size})" else "Organizar todo (${pending.size})", {
+                    val r = store.applyPhotoActions(actions, done)
+                    done = r.done; failed = r.failed
+                    if (r.batch.created.isNotEmpty()) batches = batches + r.batch
+                    result = when {
+                        !r.saved -> "Se ha apuntado, pero no se ha podido guardar en el iPhone. No cierres la app y vuelve a intentarlo."
+                        r.failed.isEmpty() -> "Hecho: ${r.batch.created.size} guardado${if (r.batch.created.size == 1) "" else "s"}."
+                        else -> "${r.batch.created.size} guardados; ${r.failed.size} sin guardar (míralo abajo y reintenta)."
+                    }
+                }, Modifier.fillMaxWidth().testTag("foto-organizar"), enabled = pending.isNotEmpty(), icon = AllThisIcons.Check)
+            }
+            result?.let { m -> item(key = "resultado") { Text(m, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-resultado")) } }
+            if (batches.isNotEmpty()) item(key = "deshacer") {
+                SubtleButton("Deshacer lo último", {
+                    val b = batches.last()
+                    val (removed, kept) = store.undoPhotoBatch(b)
+                    batches = batches.dropLast(1)
+                    done = done - b.actionIds.toSet(); failed = emptyMap()
+                    result = "Deshecho: $removed quitado${if (removed == 1) "" else "s"} (en «Eliminados recientemente»)" +
+                        (if (kept > 0) "; $kept se queda${if (kept == 1) "" else "n"} porque lo editaste después." else ".")
+                }, Modifier.testTag("foto-deshacer"), icon = AllThisIcons.Restore)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, onChange: (PhotoAction) -> Unit) {
+    AllThisCard(Modifier.fillMaxWidth().testTag("foto-accion")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(a.checked, { onChange(a.copy(checked = it)) }, enabled = !saved, modifier = Modifier.testTag("foto-marcar-${a.id}"))
+            Text(a.kind.label + if (saved) " · guardado" else "", style = MaterialTheme.typography.labelLarge, color = if (saved) AllThisColors.SageDeep else AllThisColors.InkSoft)
+        }
+        AllThisTextField(a.title, { onChange(a.copy(title = it)) }, "Título", Modifier.fillMaxWidth().testTag("foto-titulo-${a.id}"))
+        if (a.kind != PhotoActionKind.SHOPPING) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            DateField("Fecha", a.date, { onChange(a.copy(date = it)) }, Modifier.weight(1f), allowClear = a.kind == PhotoActionKind.TASK)
+            if (a.kind != PhotoActionKind.EXPENSE) AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Hora (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
+        }
+        if (a.kind == PhotoActionKind.EXPENSE) AllThisTextField(a.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty(),
+            { onChange(a.copy(cents = Format.parseMoney(it))) }, "Importe (€)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-importe-${a.id}"), number = true)
+        if (a.note.isNotBlank()) Text(a.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        a.duplicate?.let { Text(it + " No se marca para no repetirlo.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-repetido")) }
+        a.conflict?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-choque")) }
+        (error ?: PhotoActions.problem(a)?.takeIf { a.checked })?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-error")) }
+    }
+}

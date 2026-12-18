@@ -177,6 +177,12 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
                             if (cert) { SharedHandoff.putCertDoc(doc.id); go(Screen.Cert10T) } else { SharedHandoff.putPayslipDoc(doc.id); go(Screen.Payslip) }
                         }
                     }
+                    // «Foto a realidad» (orden 7): la imagen compartida se lee en el iPhone y se proponen acciones; nada se guarda sin confirmar.
+                    if (kind == SharedKind.IMAGE) SubtleButton("Convertir en acciones", {
+                        if (f.size > 30L * 1024 * 1024) { msg = "La imagen es demasiado grande para leerla."; return@SubtleButton }
+                        msg = "Abierta en «Foto a realidad». No se guarda nada hasta que lo confirmes."; finished = true
+                        go(Screen.PhotoActions(f.path))
+                    }, Modifier.testTag("recibido-acciones"), icon = AllThisIcons.Scan)
                     SubtleButton("Leer como nómina", { readAs(false) }, Modifier.testTag("recibido-nomina"), icon = AllThisIcons.Payslip)
                     SubtleButton("Leer como certificado 10-T", { readAs(true) }, Modifier.testTag("recibido-10t"), icon = AllThisIcons.Payslip)
                 }

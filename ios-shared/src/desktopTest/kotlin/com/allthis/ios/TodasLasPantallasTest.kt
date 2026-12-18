@@ -41,7 +41,7 @@ class TodasLasPantallasTest {
             listOf(null, id).flatMap { listOf(Screen.NoteEdit(it), Screen.TaskEdit(it), Screen.CountdownEdit(it), Screen.EntryEdit(it, day), Screen.Documents(it), Screen.MemberEdit(it), Screen.FamilyEventEdit(it)) } +
             d.notes.take(1).map { Screen.NoteEdit(it.id) } + d.tasks.take(1).map { Screen.TaskEdit(it.id) } + d.events.take(1).map { Screen.CountdownEdit(it.id) } +
             (d.records.filter { it.kind == "vehicle" }.map { it.id } + id).flatMap { v -> (0..4).map { Screen.Vehicle(v, it) } } +
-            listOf(Screen.PermissionGuide(), Screen.PermissionGuide(auto = true), Screen.CycleDay(day), Screen.CycleDay(id), Screen.Incoming(com.allthis.ios.data.Incoming.Capture("hola")), Screen.Incoming(com.allthis.ios.data.Incoming.Expense(1250, "Bar")))
+            listOf(Screen.PermissionGuide(), Screen.PermissionGuide(auto = true), Screen.CycleDay(day), Screen.CycleDay(id), Screen.Incoming(com.allthis.ios.data.Incoming.Capture("hola")), Screen.Incoming(com.allthis.ios.data.Incoming.Expense(1250, "Bar")), Screen.PhotoActions(), Screen.PhotoActions("no-existe.jpg"))
         val missing = types.map { it.simpleName } - simple.map { it::class.java.simpleName }.toSet() - rich.map { it::class.java.simpleName }.toSet()
         assertTrue(missing.isEmpty(), "Pantallas con parámetros sin cubrir aquí: $missing")
         return simple.sortedBy { it::class.java.simpleName } + rich
