@@ -35,6 +35,7 @@ import com.allthis.ios.data.PinTone
  * Mapa propio de AllThis. En el iPhone es un MKMapView de MapKit (gratis, sin claves); en el ordenador, una lista de pines para las pruebas.
  * Se recoloca solo cuando cambia [frame]; [selected] marca el pin elegido; [onPinTap] recibe el id del pin pulsado.
  * Con [onPick], mantener pulsado el mapa elige ese punto (buscar alrededor, colocar o mover un lugar).
+ * [onMoved] recibe el centro visible cada vez que el mapa termina de moverse (también tras un encuadre de la app).
  */
 @Composable
 expect fun AllThisMap(
@@ -45,6 +46,7 @@ expect fun AllThisMap(
     modifier: Modifier = Modifier,
     me: LatLon? = null,
     onPick: ((LatLon) -> Unit)? = null,
+    onMoved: ((LatLon) -> Unit)? = null,
 )
 
 /** Color del pin según lo que representa (verde barata, amarillo media, rojo cara, como en la lista). */

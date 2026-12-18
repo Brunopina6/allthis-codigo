@@ -22,10 +22,12 @@ internal object MapDesktop {
     var lastPins: List<MapPin> = emptyList()
     /** Punto que «elige» el botón `mapa-elegir` (simula mantener pulsado el mapa). */
     var pickPoint: LatLon = LatLon(42.8467, -2.6716)
+    /** Centro al que «arrastra» el botón `mapa-mover` (simula mover el mapa con el dedo). */
+    var movePoint: LatLon = LatLon(42.8600, -2.6900)
 }
 
 @Composable
-actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, onPinTap: (String) -> Unit, modifier: Modifier, me: LatLon?, onPick: ((LatLon) -> Unit)?) {
+actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, onPinTap: (String) -> Unit, modifier: Modifier, me: LatLon?, onPick: ((LatLon) -> Unit)?, onMoved: ((LatLon) -> Unit)?) {
     MapDesktop.lastFrame = frame
     MapDesktop.lastPins = pins
     Column(Modifier.testTag("mapa")) {
@@ -36,5 +38,7 @@ actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, o
         }
         if (onPick != null) Text("Elegir punto en el mapa", color = AllThisColors.Ink,
             modifier = Modifier.testTag("mapa-elegir").clickable { onPick(MapDesktop.pickPoint) }.padding(vertical = 4.dp))
+        if (onMoved != null) Text("Mover el mapa", color = AllThisColors.Ink,
+            modifier = Modifier.testTag("mapa-mover").clickable { onMoved(MapDesktop.movePoint) }.padding(vertical = 4.dp))
     }
 }

@@ -68,6 +68,7 @@ private fun radiusLabel(m: Int) = if (m < 1000) "$m m" else "${m / 1000} km"
 fun NearbyScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var center by remember { mutableStateOf(NearbyRepo.saved()?.let { LatLon(it.lat, it.lon) }) }
+    var movedTo by remember { mutableStateOf<LatLon?>(null) }
     var centerLabel by remember { mutableStateOf(if (center != null) "Última zona buscada" else "") }
     var me by remember { mutableStateOf<LatLon?>(null) }
     var filter by remember { mutableStateOf(NearbyFilter()) }
@@ -82,6 +83,7 @@ fun NearbyScreen(onBack: () -> Unit) {
     var request by remember { mutableStateOf(0) }
 
     fun run(c: LatLon) {
+        movedTo = null
         center = c
         loading = true
         val mine = ++request
@@ -167,7 +169,13 @@ fun NearbyScreen(onBack: () -> Unit) {
                 val pins = rows.take(60).map { r -> MapPin(r.place.id, r.place.position, r.place.title, subtitle = r.place.nearbyKind?.one.orEmpty(), tone = PinTone.PLACE) }
                 val frame = center?.let { c -> MapPins.frame(pins, c) ?: MapPins.frame(listOf(MapPin("centro", c, "Centro", radiusMeters = filter.radiusM)), null) }
                 AllThisMap(pins, frame, selected, { selected = it }, Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(20.dp)).testTag("cerca-mapa"),
-                    me = me, onPick = { p -> centerLabel = "el punto elegido en el mapa"; run(p) })
+                    me = me, onPick = { p -> centerLabel = "el punto elegido en el mapa"; run(p) },
+                    onMoved = { v -> movedTo = v.takeIf { NearbyList.movedEnough(it, frame?.center, filter.radiusM) } })
+                // «Buscar aquí» (rediseño, orden 6): al mover el mapa lejos de lo buscado se ofrece buscar en el centro visible.
+                movedTo?.let { v ->
+                    PrimaryButton("Buscar en esta zona del mapa", { movedTo = null; centerLabel = "la zona del mapa"; run(v) },
+                        Modifier.fillMaxWidth().padding(top = 6.dp).testTag("cerca-buscar-mapa"), enabled = !loading && filter.kinds.isNotEmpty(), icon = AllThisIcons.Search)
+                }
                 Text("Mantén pulsado el mapa para buscar en ese punto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 4.dp))
             }
             status?.let { s -> item { Text(s, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Danger, modifier = Modifier.testTag("cerca-estado")) } }

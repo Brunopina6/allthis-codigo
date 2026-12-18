@@ -210,6 +210,13 @@ data class NearbyFilter(
 data class NearbyRow(val place: NearbyPlace, val meters: Double, val open: OpenState)
 
 object NearbyList {
+    /**
+     * ¿Ofrecer «Buscar aquí» tras mover el mapa? Solo si el centro visible se aleja de lo encuadrado más de un tercio del radio
+     * (y al menos 250 m): el propio encuadre al buscar, o un leve desplazamiento, no lo ofrecen.
+     */
+    fun movedEnough(visible: LatLon, framed: LatLon?, radiusM: Int): Boolean =
+        framed == null || Geo.distanceMeters(visible, framed) > maxOf(250.0, radiusM / 3.0)
+
     /** Del más cercano al más lejano, dentro del radio. Con «Abierto ahora» se quitan los cerrados y los de horario desconocido. */
     fun rows(all: List<NearbyPlace>, from: LatLon, filter: NearbyFilter, at: LocalDateTime): List<NearbyRow> {
         val q = filter.text.trim().lowercase()

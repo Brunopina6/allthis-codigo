@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertCountEquals
+import kotlin.test.assertFalse
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
@@ -211,6 +213,29 @@ class AMiAlrededorTest {
         rule.onNodeWithTag("cerca-cuantos").assertTextContains("1 lugar ", substring = true)
         lista.performScrollToNode(hasTestTag("cerca-fuente"))
         rule.onNodeWithTag("cerca-fuente").assertIsDisplayed()
+    }
+
+    @Test fun buscarAquiAlMoverElMapa() {
+        // Un encuadre propio o un leve desplazamiento no lo ofrecen; alejarse más de un tercio del radio, sí.
+        assertFalse(NearbyList.movedEnough(centro, centro, 1000))
+        assertFalse(NearbyList.movedEnough(LatLon(centro.lat + 0.001, centro.lon), centro, 1000))
+        assertTrue(NearbyList.movedEnough(LatLon(centro.lat + 0.01, centro.lon), centro, 1000))
+        PlaceSearch.answer = { listOf(PlaceHit("Vitoria-Gasteiz", centro)) }
+        val pedidos = mutableListOf<String>()
+        NearbyRepo.fetch = { url -> pedidos += url; osm(nodo(1, 42.8470, -2.6730, "\"amenity\":\"restaurant\",\"name\":\"Restaurante de prueba\"")) }
+        rule.setContent { AllThisIosApp(Store(), Screen.Nearby) }
+        rule.onNodeWithTag("cerca-buscar-zona").performTextInput("Vitoria")
+        rule.onNodeWithTag("cerca-buscar-zona-boton").performClick()
+        val lista = rule.onNodeWithTag("cerca-lista")
+        rule.waitUntil(5_000) { pedidos.size == 1 }
+        lista.performScrollToNode(hasTestTag("mapa-mover"))
+        rule.onAllNodesWithTag("cerca-buscar-mapa").assertCountEquals(0)
+        rule.onNodeWithTag("mapa-mover").performClick()
+        rule.waitForIdle()
+        lista.performScrollToNode(hasTestTag("cerca-buscar-mapa"))
+        rule.onNodeWithTag("cerca-buscar-mapa").performClick()
+        rule.waitUntil(5_000) { pedidos.size == 2 }
+        rule.onAllNodesWithTag("cerca-buscar-mapa").assertCountEquals(0)
     }
 
     @Test fun pantallaSinConexionNiZona() {

@@ -49,8 +49,16 @@ private fun coord(p: LatLon) = cValue<CLLocationCoordinate2D> { this.latitude = 
 @OptIn(ExperimentalForeignApi::class)
 private class MapDelegate : NSObject(), MKMapViewDelegateProtocol {
     var onTap: (String) -> Unit = {}
+    var onMoved: ((LatLon) -> Unit)? = null
     /** Color de cada círculo (el del lugar, el del radio de búsqueda…). Se compara por identidad. */
     val circleTones = mutableListOf<Pair<MKCircle, PinTone>>()
+
+    /** mapView(_:regionDidChangeAnimated:) (iOS 3+): el mapa terminó de moverse; se pasa su centro. */
+    @ObjCSignatureOverride
+    override fun mapView(mapView: MKMapView, regionDidChangeAnimated: Boolean) {
+        val moved = onMoved ?: return
+        moved(mapView.centerCoordinate.useContents { LatLon(latitude, longitude) })
+    }
 
     @ObjCSignatureOverride
     override fun mapView(mapView: MKMapView, viewForAnnotation: MKAnnotationProtocol): MKAnnotationView? {
@@ -114,12 +122,14 @@ private class MapHolder {
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, onPinTap: (String) -> Unit, modifier: Modifier, me: LatLon?, onPick: ((LatLon) -> Unit)?) {
+actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, onPinTap: (String) -> Unit, modifier: Modifier, me: LatLon?, onPick: ((LatLon) -> Unit)?, onMoved: ((LatLon) -> Unit)?) {
     val holder = remember { MapHolder() }
     val tap = rememberUpdatedState(onPinTap)
     val pick = rememberUpdatedState(onPick)
     holder.delegate.onTap = { tap.value(it) }
     holder.picker.onPick = if (onPick != null) { p -> pick.value?.invoke(p) } else null
+    val moved = rememberUpdatedState(onMoved)
+    holder.delegate.onMoved = if (onMoved != null) { p -> moved.value?.invoke(p) } else null
     UIKitView(
         factory = {
             MKMapView().apply {
