@@ -58,10 +58,15 @@ object SpacesLayout {
     }
 }
 
-private fun open(t: HomeTile): Screen {
+/** Adónde lleva un acceso. Un área con un único apartado (Viajes, IA) lo abre directamente (rediseño, orden 6). */
+internal fun spaceTarget(t: HomeTile): Screen {
     val direct = t.pinned || t.simple
-    return if (direct) IosAvailability.ready[t.id] ?: Screen.Node(t.id) else Screen.Area(t.id)
+    if (direct) return IosAvailability.ready[t.id] ?: Screen.Node(t.id)
+    val only = com.allthis.ios.data.OwnNodes.children(t.id).singleOrNull()
+    return only?.let { IosAvailability.ready[it.id] } ?: Screen.Area(t.id)
 }
+
+private fun open(t: HomeTile): Screen = spaceTarget(t)
 
 /** Lista de espacios: nombres largos enteros, sin cortar (para letra grande o si se elige «Lista»). */
 @Composable

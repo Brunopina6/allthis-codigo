@@ -895,10 +895,20 @@ private fun AreaScreen(areaId: String, data: com.allthis.ios.data.AppData, store
     // Los apartados de módulos apagados en Ajustes › Módulos no se ven (sus datos siguen ahí). Con los nodos solo del iPhone (10-dic).
     val all = com.allthis.ios.data.OwnNodes.children(areaId)
     val children = all.filter { it.moduleId == null || it.moduleId !in data.disabledModules }
+    // Rediseño (orden 6): las áreas largas (Herramientas) se buscan por nombre o por lo que hacen.
+    var query by androidx.compose.runtime.saveable.rememberSaveable(areaId) { androidx.compose.runtime.mutableStateOf("") }
+    val shown = if (query.isBlank()) children else children.filter { n ->
+        com.allthis.ios.ui.SpacesLayout.matches(n.name, query) || com.allthis.ios.data.OwnNodes.functionsOf(n).any { com.allthis.ios.ui.SpacesLayout.matches(it, query) }
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(area?.name ?: "", onBack = back)
+        if (children.size > 8) com.allthis.core.designsystem.component.AllThisTextField(query, { query = it }, "Buscar por nombre o función",
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("area-buscar"), leading = AllThisIcons.Search)
         LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(children, key = { it.id }) { node ->
+            if (shown.isEmpty()) item(key = "nada") {
+                Text("Nada coincide con «${query.trim()}».", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.testTag("area-sin-resultados"))
+            }
+            items(shown, key = { it.id }) { node ->
                 // Chincheta, como en Android: fija el apartado en el Inicio (solo los que ya están en el iPhone).
                 // Los nodos solo del iPhone no se fijan en el Inicio (las tarjetas del Inicio son las del árbol de Android).
                 val canPin = node.id in IosAvailability.ready && node.usable && node.kind == com.allthis.core.common.modules.NodeKind.SUBNODE && NodeTree.byId(node.id) != null

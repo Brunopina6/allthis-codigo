@@ -82,6 +82,28 @@ class MisEspaciosTest {
         rule.onNodeWithTag("espacios-buscar").assertDoesNotExist()
     }
 
+    @Test fun areaConUnSoloApartadoAbreDirecto() {
+        fun tile(id: String) = com.allthis.core.common.modules.HomeTile(com.allthis.core.common.modules.NodeTree.byId(id)!!, emptyList(), pinned = false)
+        kotlin.test.assertIsNot<Screen.Area>(com.allthis.ios.ui.spaceTarget(tile(NodeIds.AREA_TRAVEL)))
+        kotlin.test.assertIsNot<Screen.Area>(com.allthis.ios.ui.spaceTarget(tile(NodeIds.AREA_AI)))
+        assertEquals(Screen.Area(NodeIds.AREA_SHOPPING), com.allthis.ios.ui.spaceTarget(tile(NodeIds.AREA_SHOPPING)))
+    }
+
+    @Test fun herramientasSeBuscanPorFuncion() {
+        rule.setContent { AllThisIosApp(Store(), Screen.Area(NodeIds.AREA_TOOLS)) }
+        rule.onNodeWithTag("area-buscar").performTextInput("qr")
+        rule.waitForIdle()
+        rule.onNodeWithTag("apartado-tools.qr", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("area-buscar").performTextClearance()
+        rule.onNodeWithTag("area-buscar").performTextInput("zzz")
+        rule.onNodeWithTag("area-sin-resultados").assertExists()
+    }
+
+    @Test fun areasCortasSinBuscador() {
+        rule.setContent { AllThisIosApp(Store(), Screen.Area(NodeIds.AREA_SHOPPING)) }
+        rule.onNodeWithTag("area-buscar").assertDoesNotExist()
+    }
+
     @Test fun datosAnterioresSinVistaUsanTresColumnas() {
         val dir = File(System.getProperty("allthis.ios.dir")).apply { mkdirs() }
         File(dir, Store.FILE).writeText("""{"version":1,"themeKey":"sage","tileOrder":["area.garage"]}""")

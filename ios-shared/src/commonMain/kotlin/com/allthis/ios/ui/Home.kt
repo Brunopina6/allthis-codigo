@@ -319,7 +319,7 @@ internal fun SpacesGrid(tiles: List<HomeTile>, go: (Screen) -> Unit, extras: Lis
                     val t = cell as HomeTile
                     val direct = t.pinned || t.simple
                     SpaceTile(t.id, HomeLogic.tileLabel(t), if (direct) t.id in IosAvailability.ready else IosAvailability.areaHasReady(t.id), t.pinned, Modifier.weight(1f).testTag("acceso-${t.id}")) {
-                        go(if (direct) IosAvailability.ready[t.id] ?: Screen.Node(t.id) else Screen.Area(t.id))
+                        go(spaceTarget(t))
                     }
                     }
                 }
