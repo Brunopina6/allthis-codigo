@@ -2,6 +2,8 @@ package com.allthis.ios
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.allthis.core.common.modules.NodeIds
 import com.allthis.ios.data.Store
@@ -39,6 +41,19 @@ class MasContextualTest {
         rule.waitForIdle()
         rule.onNodeWithTag("rapido-sugerido", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("rapido-task").assertExists()
+    }
+
+    /** Rediseño (orden 6): la Agenda conserva vista y día al volver de crear una cita. */
+    @Test fun agendaConservaVistaYDiaAlVolver() {
+        rule.setContent { AllThisIosApp(Store(), Screen.Calendar) }
+        rule.onNodeWithText("Día").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("dia-relativo").assertExists()
+        rule.onNodeWithContentDescription("Nueva cita").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Volver").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("dia-relativo").assertExists()
     }
 
     @Test fun desdeInicioSinSugerencia() {

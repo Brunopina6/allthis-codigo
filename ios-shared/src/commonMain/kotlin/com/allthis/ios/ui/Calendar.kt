@@ -93,8 +93,9 @@ private val weekLetters = listOf("L", "M", "X", "J", "V", "S", "D")
 @Composable
 internal fun CalendarScreen(data: AppData, store: Store, go: (Screen) -> Unit, back: () -> Unit) {
     val today = Format.today()
-    var mode by remember { mutableStateOf(CalMode.MONTH) }
-    var selected by remember { mutableStateOf(today) }
+    // Rediseño (orden 6): al volver a la Agenda se conservan la vista y el día elegidos.
+    var mode by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = androidx.compose.runtime.saveable.Saver<CalMode, String>({ it.name }, { CalMode.valueOf(it) })) { mutableStateOf(CalMode.MONTH) }
+    var selected by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = androidx.compose.runtime.saveable.Saver<kotlinx.datetime.LocalDate, String>({ it.toString() }, { kotlinx.datetime.LocalDate.parse(it) })) { mutableStateOf(today) }
     var message by remember { mutableStateOf<String?>(null) }
     // Calendario de Apple: se lee cada vez (solo lectura; nada se copia a AllThis).
     var apple by remember { mutableStateOf<List<AppleEvent>>(emptyList()) }
