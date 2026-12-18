@@ -145,7 +145,9 @@ class MejorasFinanzasTest {
             Movement("m-real", 1_000, false, "Comida", "Pan", today.toString(), 2))) }
         abrir(store, Screen.Finance)
         go("movimiento-demo-mov-1")
-        rule.onNodeWithText("${Format.date(today.toString())} · Ejemplo").assertExists()
+        // Rediseño: el día va de título del grupo y la fila dice «Ejemplo».
+        rule.onNodeWithTag("dia-$today").assertExists()
+        rule.onNodeWithText("Ejemplo").assertExists()
         // El de verdad no lleva la marca.
         assertEquals(1, rule.onAllNodesWithText("Ejemplo", substring = true).fetchSemanticsNodes().size)
     }

@@ -225,7 +225,13 @@ fun FinanceScreen(
                     { if (it == "Por revisar") "Por revisar ($toReview)" else it }, { filter = it })
             }
             if (ofMonth.isEmpty()) item { EmptyState(AllThisIcons.Finances, if (allOfMonth.isEmpty()) "Sin movimientos este mes" else "Nada con este filtro", if (allOfMonth.isEmpty()) "Apunta arriba un gasto o un ingreso." else "Elige «Todos» para verlos todos.") }
-            items(ofMonth, key = { it.id }) { m ->
+            // Rediseño (orden 6): movimientos agrupados por día, con el día como título.
+            ofMonth.groupBy { it.date }.forEach { (day, ofDay) ->
+            item(key = "dia-$day") {
+                Text(Format.date(day), style = MaterialTheme.typography.titleSmall, color = AllThisColors.InkSoft,
+                    modifier = Modifier.padding(start = 4.dp, top = 6.dp).testTag("dia-$day"))
+            }
+            items(ofDay, key = { it.id }) { m ->
                 val open = if (onUpdate == null) null else ({
                     editing = m; transfer = false; income = m.income; refund = m.kind == com.allthis.ios.data.MoveKind.REFUND; category = m.category; note = m.note; date = m.date
                     amount = Format.money(m.cents).removeSuffix(" €")
@@ -243,7 +249,7 @@ fun FinanceScreen(
                                 m.card.takeIf { it.isNotBlank() }?.let { "Tarjeta ···$it" }, m.currency.takeIf { it.isNotBlank() },
                                 // Los datos de ejemplo se distinguen de los de verdad (como «Dato de ejemplo» en Android).
                                 if (m.isDemo) "Ejemplo" else null)
-                            Text((listOf(Format.date(m.date)) + tags).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                             flags[m.id]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("marca-mov-${m.id}")) }
                         }
                         Text((if (m.income) "+" else "−") + Format.money(m.cents), style = MaterialTheme.typography.titleMedium, color = if (m.income) AllThisColors.SageDeep else AllThisColors.Ink)
@@ -254,6 +260,7 @@ fun FinanceScreen(
                         }) { Icon(AllThisIcons.Delete, "Borrar movimiento", tint = AllThisColors.InkMuted, modifier = Modifier.size(20.dp)) }
                     }
                 }
+            }
             }
             // Lo que llegó de Android y no cuenta en los totales: se revisa aquí (nunca se borra solo).
             if (held.isNotEmpty()) item {
