@@ -59,6 +59,8 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
+    // Los mensajes informativos («Leyendo…», «He leído…») no van en rojo: el rojo queda para los errores.
+    var infoText by remember { mutableStateOf<String?>(null) }
     var candidates by remember { mutableStateOf<List<FoodSearch.Candidate>>(emptyList()) }
     var code by remember { mutableStateOf<Gtin.Code?>(null) }
     var name by remember { mutableStateOf("") }
@@ -95,13 +97,13 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
     fun readLabel() {
         com.allthis.ios.data.Device.photoWithoutLocation { path, err ->
             if (path == null) { if (err != null) message = err; return@photoWithoutLocation }
-            message = "Leyendo la etiqueta…"
+            message = "Leyendo la etiqueta…"; infoText = message
             com.allthis.ios.data.Ocr.recognize(path, com.allthis.ios.data.Docs.ocrLanguages) { text, e ->
                 runCatching { com.allthis.ios.data.Device.delete(path) }
                 val g = com.allthis.ios.data.LabelText.guess(text.orEmpty())
                 when {
                     g.code != null -> { input = g.code.raw; lookup(g.code) }
-                    g.name != null -> { input = g.name; message = "He leído «${g.name}». Corrígelo si hace falta y pulsa «Buscar»." }
+                    g.name != null -> { input = g.name; message = "He leído «${g.name}». Corrígelo si hace falta y pulsa «Buscar»."; infoText = message }
                     else -> message = e ?: "No se ha encontrado texto en la foto. Escribe el nombre del producto."
                 }
             }
@@ -149,7 +151,7 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
                         enabled = input.isNotBlank() && !loading, icon = AllThisIcons.Search)
                 }
             }
-            message?.let { m -> item(key = "mensaje") { Text(m, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Danger, modifier = Modifier.testTag("comparar-mensaje")) } }
+            message?.let { m -> item(key = "mensaje") { Text(m, style = MaterialTheme.typography.bodyMedium, color = if (m == infoText) AllThisColors.InkSoft else AllThisColors.Danger, modifier = Modifier.testTag("comparar-mensaje")) } }
             if (candidates.isNotEmpty()) {
                 item(key = "elige") {
                     Text("¿Cuál es? Elige el producto exacto (marca y tamaño):", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink,
