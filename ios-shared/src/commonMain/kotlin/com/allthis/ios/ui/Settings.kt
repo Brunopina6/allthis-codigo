@@ -107,9 +107,29 @@ fun SettingsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen)
         listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.let { listState.scrollToItem(it.index) }
         SettingsAnchor.target = null
     }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Ajustes", onBack, icon = AllThisIcons.Settings)
-        LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Buscador fijo arriba (rediseño, orden 6): lleva al ajuste exacto sin perder los enlaces de siempre.
+        com.allthis.core.designsystem.component.AllThisTextField(query, { query = it }, "Buscar en Ajustes",
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("ajustes-buscar"), leading = AllThisIcons.Search)
+        if (query.isNotBlank()) {
+            val found = SettingsSearch.find(query)
+            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("ajustes-resultados")) {
+                if (found.isEmpty()) item {
+                    Text("No hay ningún ajuste con «${query.trim()}». Prueba con otra palabra, como «copia», «tema» o «avisos».",
+                        style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.testTag("ajustes-sin-resultados"))
+                }
+                items(found, key = { it.id }) { e ->
+                    AllThisCard(Modifier.fillMaxWidth()) {
+                        NavLine(AllThisIcons.Settings, e.title, e.where, Modifier.testTag("ajustes-resultado-${e.id}")) {
+                            query = ""
+                            if (e.screen != null) go(e.screen) else SettingsAnchor.target = e.anchor
+                        }
+                    }
+                }
+            }
+        } else LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = SettingsAnchor.PROFILE) { Section("Tu perfil") }
             item { ProfileCard(data, store) { message = it } }
             item { Section("Organización") }

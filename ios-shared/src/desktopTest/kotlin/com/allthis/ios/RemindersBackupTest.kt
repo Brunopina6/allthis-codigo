@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onFirst
 import com.allthis.ios.data.AppData
@@ -92,6 +93,7 @@ class RemindersBackupTest {
         rule.waitForIdle()
         assertTrue(store.data.value.remindersOn)
         assertEquals("Dentista", Notifier.scheduled.single().body)
+        rule.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("18:00"))
         rule.onNodeWithText("18:00").performClick()
         rule.waitForIdle()
         assertEquals(18, Notifier.scheduled.single().at.hour)
