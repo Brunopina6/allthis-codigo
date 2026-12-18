@@ -18,6 +18,13 @@
 | Transporte Moveuskadi + enlaces BAT/Barik/Mugi | `b730eaf` | `TransporteTest` 10/10, AMiAlrededor, Arquitectura | Hecho |
 | Comparador: leer la etiqueta sin código (OCR local) | `14a09a7` | `ComparadorEtiquetaTest` | Hecho |
 | «Foto a realidad» | `6930901` | `FotoARealidadTest` 15/15, TodasLasPantallas, Arquitectura | Hecho en escritorio |
+| «Buscar en esta zona del mapa» al mover el mapa | `564e384` | `AMiAlrededorTest` | Hecho (delegado de MapKit sin compilar) |
+| Herramientas por categorías plegables | `38d39b6` | `MisEspaciosTest` | Hecho |
+| Formulario de tareas: «Guardar» fijo y error junto al campo | `91e565e` | `FormulariosTest`, Agenda, Cápsula | Hecho en tareas; el patrón (`FormSaveBar`, `FieldError`) falta en los demás formularios |
+| Comparador: mensajes informativos sin rojo | `b823a3c` | Comparador | Hecho |
+| Comparador: lo que pagaste en tus tickets | `0935aba` | `ComparadorEtiquetaTest` | Hecho (nombres parecidos, no el mismo código) |
+| Transporte: «Sal en N min» andando a la parada | (este commit) | `TransporteTest` | Estimación (línea recta × 1,3, 4,5 km/h) |
+| «+» en Finanzas: Gasto o Ingreso directo | No hecho | — | La barra con «+» solo sale en las pestañas (Inicio, Agenda, Notas…), nunca en Finanzas: el botón no se alcanzaría. La sugerencia «money» del «+» contextual (`22a725e`) tampoco se alcanza hoy. Decidir: «+» propio en Finanzas o Finanzas como pestaña |
 
 - **Transporte, por separado** (`data/Transit.kt`, `ui/TransitSection.kt`; datos de Moveuskadi · Gobierno Vasco, CC BY 4.0, sin
   clave; se descarga solo al pulsar y se guarda en memoria durante la sesión):
@@ -51,11 +58,9 @@
 | Cartelera de cines | Bloqueado | Sin fuente legal abierta |
 | Ofertas en línea en el comparador | Bloqueado | eBay exige secreto OAuth; no puede ir en la app |
 | Alertas de bajada de precio | Bloqueado | iOS no vigila en segundo plano sin servidor |
-| Tickets en el comparador | Pendiente | — |
-| Cápsula de salida y planes combinados en A mi alrededor | Pendiente | — |
-| «Buscar aquí» y hoja inferior en el mapa | Pendiente | — |
-| Categorías plegables en Herramientas | Pendiente | Hay buscador por función |
-| Formularios: Guardar visible con teclado, errores junto al campo | Pendiente | Las etiquetas ya flotan (se leen siempre) |
+| Planes combinados por tiempo y presupuesto | Estudio | Faltan precios fiables de sitios (OSM no los tiene) y rutas a pie; no se inventan |
+| Hoja inferior del mapa en A mi alrededor | Pendiente | Hoy mapa y lista van uno sobre otra, sincronizados por el pin elegido |
+| Resto de formularios con «Guardar» fijo | Pendiente | Hecho en tareas; las etiquetas ya flotan (se leen siempre) |
 | Pluses, alarmas y días libres del cuadrante | Pendiente | Necesitan reglas configuradas por la persona |
 | Recarga BAT por NFC en iPhone | Bloqueado | Solo Android |
 

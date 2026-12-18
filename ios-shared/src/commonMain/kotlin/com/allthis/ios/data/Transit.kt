@@ -92,6 +92,33 @@ data class Departure(
     val kindLabel: String get() = if (live) "En directo" else "Horario"
 }
 
+/**
+ * «Cápsula de salida» (orden 2): cuándo salir andando hacia la parada. Distancia en línea recta × 1,3 (las calles no son rectas), a
+ * 4,5 km/h (75 m/min) y 1 min de margen. Es una estimación: se dice así y nunca se presenta como ruta.
+ */
+object LeaveBy {
+    const val SPEED_M_PER_MIN = 75.0
+    const val STREET_FACTOR = 1.3
+    const val MARGIN_MIN = 1
+
+    fun walkMinutes(from: LatLon, stop: TransitStop): Int =
+        kotlin.math.ceil(Geo.distanceMeters(from, LatLon(stop.lat, stop.lon)) * STREET_FACTOR / SPEED_M_PER_MIN).toInt().coerceAtLeast(1)
+
+    /** Minutos que quedan para salir (0 = sal ya; negativo = andando no se llega a esa salida). */
+    fun slack(d: Departure, from: LatLon, now: LocalDateTime): Int =
+        ((Transit.epoch(d.expected) - Transit.epoch(now)) / 60).toInt() - walkMinutes(from, d.stop) - MARGIN_MIN
+
+    fun text(d: Departure, from: LatLon, now: LocalDateTime): String {
+        val s = slack(d, from, now)
+        val walk = walkMinutes(from, d.stop)
+        return when {
+            s < 0 -> "Andando ($walk min) no llegas a esta"
+            s == 0 -> "Sal ya ($walk min andando)"
+            else -> "Sal en $s min ($walk min andando)"
+        }
+    }
+}
+
 /** Horarios de un operador ya descargados. stop_times se guarda comprimido y solo se lee cuando se piden salidas. */
 class GtfsFeed internal constructor(
     val stops: List<TransitStop>,

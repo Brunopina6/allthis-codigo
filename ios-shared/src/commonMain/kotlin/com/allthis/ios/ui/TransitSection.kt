@@ -31,6 +31,7 @@ import com.allthis.ios.data.Departure
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.Geo
 import com.allthis.ios.data.LatLon
+import com.allthis.ios.data.LeaveBy
 import com.allthis.ios.data.Links
 import com.allthis.ios.data.Transit
 import com.allthis.ios.data.TransitCards
@@ -117,11 +118,13 @@ fun TransitSection(center: LatLon?) {
         if (chosen.isNotBlank() && !busy) SubtleButton("Actualizar $chosen", { load(chosen) }, Modifier.testTag("transporte-actualizar"), icon = AllThisIcons.Restore)
         status?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("transporte-estado")) }
         val now = Transit.now()
+        if (deps.isNotEmpty() && center != null) Text("«Sal en…» cuenta andando desde el punto buscado (línea recta × 1,3, a 4,5 km/h y 1 min de margen): es una estimación, no una ruta.",
+            style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 6.dp).testTag("transporte-sal-nota"))
         deps.groupBy { it.stop.id }.values.forEach { ofStop ->
             val s = ofStop.first().stop
             val dist = center?.let { Geo.distanceText(Geo.distanceMeters(it, LatLon(s.lat, s.lon))) }.orEmpty()
             Text("${s.name} · $dist", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 10.dp).testTag("transporte-parada"))
-            ofStop.forEach { d -> DepartureRow(d, Transit.minutesText(d, now)) }
+            ofStop.forEach { d -> DepartureRow(d, Transit.minutesText(d, now), center?.let { LeaveBy.text(d, it, now) }) }
         }
         vehicles?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vehiculos")) }
         Text(TransitIndex.SOURCE, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 8.dp).testTag("transporte-fuente"))
@@ -129,13 +132,14 @@ fun TransitSection(center: LatLon?) {
 }
 
 @Composable
-private fun DepartureRow(d: Departure, whenText: String) {
+private fun DepartureRow(d: Departure, whenText: String, leave: String? = null) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp).testTag("transporte-salida").semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         Pill("Línea ${d.line}", container = AllThisColors.SurfaceSubtle, content = AllThisColors.Ink)
         Column(Modifier.weight(1f).padding(start = 8.dp)) {
             Text(if (d.headsign.isNotBlank()) "Hacia ${d.headsign}" else "Sin destino indicado", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
             val delay = d.delaySec?.let { s -> val m = s / 60; when { m > 0 -> " · +$m min"; m < 0 -> " · $m min"; else -> " · a su hora" } }.orEmpty()
             Text("${d.kindLabel}$delay", style = MaterialTheme.typography.bodySmall, color = if (d.live) AllThisColors.SageDeep else AllThisColors.InkSoft)
+            leave?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("transporte-sal")) }
         }
         Text(whenText, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
     }

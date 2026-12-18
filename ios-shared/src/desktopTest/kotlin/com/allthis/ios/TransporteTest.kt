@@ -150,6 +150,22 @@ class TransporteTest {
         assertEquals(180, rt.byTripStop["T1" to "P1"])
     }
 
+    /** «Cápsula de salida»: cuándo salir andando hacia la parada, con el retraso en directo si lo hay. */
+    @Test fun cuandoSalirAndando() {
+        val now = LocalDateTime(2026, 12, 18, 10, 0)
+        val parada = com.allthis.ios.data.TransitStop("p", "Parada de prueba", 42.8467, -2.6716)
+        val desde = LatLon(42.8467 + 0.0036, -2.6716) // ~400 m al norte → 520 m por calle → 7 min
+        assertEquals(7, com.allthis.ios.data.LeaveBy.walkMinutes(desde, parada))
+        fun dep(min: Int, delay: Int? = null) = com.allthis.ios.data.Departure(parada, "1", "Centro", "", LocalDateTime(2026, 12, 18, 10, min), "t", delay)
+        assertEquals("Sal en 7 min (7 min andando)", com.allthis.ios.data.LeaveBy.text(dep(15), desde, now))
+        assertEquals("Sal ya (7 min andando)", com.allthis.ios.data.LeaveBy.text(dep(8), desde, now))
+        assertEquals("Andando (7 min) no llegas a esta", com.allthis.ios.data.LeaveBy.text(dep(5), desde, now))
+        // Con 3 min de retraso en directo, a la de las 10:05 sí se llega.
+        assertEquals("Sal en 0 min (7 min andando)".replace("en 0 min", "ya"), com.allthis.ios.data.LeaveBy.text(dep(5, 180), desde, now))
+        // En la misma parada, al menos 1 min.
+        assertEquals(1, com.allthis.ios.data.LeaveBy.walkMinutes(LatLon(parada.lat, parada.lon), parada))
+    }
+
     @Test fun tarjetasSoloEnlacesOficiales() {
         assertEquals(listOf("Barik", "Mugi", "BAT"), TransitCards.all.map { it.name })
         assertTrue(TransitCards.all.all { it.url.startsWith("https://www.ctb.eus/") || it.url.startsWith("https://www.mugi.eus/") || it.url.startsWith("https://www.euskadi.eus/") })
