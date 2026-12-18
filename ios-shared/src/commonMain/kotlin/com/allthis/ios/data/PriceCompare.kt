@@ -332,3 +332,25 @@ private fun String.encodeURLComponent(): String = buildString {
         if (c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c in "-_.~") append(c) else append('%' + (b.toInt() and 0xff).toString(16).uppercase().padStart(2, '0'))
     }
 }
+
+/**
+ * Etiqueta leída con OCR (en el iPhone) cuando la foto no trae código de barras: si en el texto hay un código válido se usa;
+ * si no, se propone el nombre más probable para que la persona lo revise antes de buscar. Nunca se busca solo.
+ */
+object LabelText {
+    data class Guess(val code: Gtin.Code?, val name: String?)
+
+    private val noise = listOf("€", "kcal", "kj", "ingredientes", "ingredients", "lote", "consumir", "caducidad", "peso neto", "www.", "http", "@")
+
+    fun guess(ocr: String): Guess {
+        val lines = ocr.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val code = Regex("\\d[\\d -]{6,18}\\d").findAll(ocr).map { it.value.filter(Char::isDigit) }
+            .filter { it.length in 8..14 }
+            .mapNotNull { (Gtin.check(it) as? Gtin.Check.Ok)?.code }.firstOrNull()
+        val name = lines.filter { l ->
+            val letters = l.count { it.isLetter() }
+            letters >= 3 && letters * 2 >= l.length && noise.none { l.lowercase().contains(it) }
+        }.maxByOrNull { l -> l.count { it.isLetter() }.coerceAtMost(40) }?.take(60)
+        return Guess(code, name)
+    }
+}

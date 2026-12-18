@@ -91,6 +91,23 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
         }
     }
 
+    /** Foto sin código de barras: se lee el texto en el iPhone y se propone código o nombre; la foto temporal se borra. */
+    fun readLabel() {
+        com.allthis.ios.data.Device.photoWithoutLocation { path, err ->
+            if (path == null) { if (err != null) message = err; return@photoWithoutLocation }
+            message = "Leyendo la etiqueta…"
+            com.allthis.ios.data.Ocr.recognize(path, com.allthis.ios.data.Docs.ocrLanguages) { text, e ->
+                runCatching { com.allthis.ios.data.Device.delete(path) }
+                val g = com.allthis.ios.data.LabelText.guess(text.orEmpty())
+                when {
+                    g.code != null -> { input = g.code.raw; lookup(g.code) }
+                    g.name != null -> { input = g.name; message = "He leído «${g.name}». Corrígelo si hace falta y pulsa «Buscar»." }
+                    else -> message = e ?: "No se ha encontrado texto en la foto. Escribe el nombre del producto."
+                }
+            }
+        }
+    }
+
     fun search() {
         val t = input.trim()
         val digits = t.filter { !it.isWhitespace() && it != '-' }
@@ -125,6 +142,7 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
                             PrimaryButton("Foto", { QrDevice.fromPhoto(::accept) }, Modifier.weight(1f).testTag("comparar-foto"), icon = AllThisIcons.Image)
                         }
                     }
+                    SubtleButton("Leer la etiqueta (sin código de barras)", { readLabel() }, Modifier.testTag("comparar-etiqueta"), icon = AllThisIcons.Scan)
                     AllThisTextField(input, { input = it }, "Nombre o código de barras", Modifier.fillMaxWidth().padding(top = 8.dp).testTag("comparar-texto"),
                         supporting = "El código de barras (8 a 14 cifras) se puede escribir a mano, sin cámara.")
                     PrimaryButton(if (loading) "Buscando…" else "Buscar", ::search, Modifier.fillMaxWidth().padding(top = 6.dp).testTag("comparar-buscar"),
