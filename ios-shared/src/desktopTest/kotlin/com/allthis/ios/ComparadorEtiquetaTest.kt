@@ -48,6 +48,23 @@ class ComparadorEtiquetaTest {
         assertTrue("tmp/etiqueta.jpg" in Device.deleted, "la foto temporal se borra")
     }
 
+    /** Tickets (orden 4): lo que pagaste tú por nombres parecidos, sin confundir productos distintos. */
+    @Test fun preciosDeTusTickets() {
+        fun p(name: String, store: String, date: String, cents: Long) =
+            com.allthis.ios.data.PricePoint(com.allthis.ios.data.PriceMath.productKey(name), name, store, date, cents)
+        val pts = listOf(
+            p("LECHE ENT PASCUAL", "Súper Uno", "2026-12-01", 115), p("LECHE ENT PASCUAL", "Súper Uno", "2026-12-10", 119),
+            p("LECHE ENT PASCUAL", "Súper Dos", "2026-12-05", 109), p("PAN BARRA", "Súper Uno", "2026-12-10", 90),
+            p("PASCUAL YOGUR FRESA", "Súper Uno", "2026-12-10", 250),
+        )
+        val m = com.allthis.ios.data.MyReceiptPrices.find(pts, "Leche entera Pascual 1 l")
+        assertEquals("LECHE ENT PASCUAL", m.first().name)
+        assertEquals(listOf(109L, 119L), m.first().quotes.map { it.cents }, "último precio de cada tienda, del más barato al más caro")
+        assertTrue(m.none { it.name.startsWith("PAN") })
+        assertTrue(m.none { it.name.startsWith("PASCUAL YOGUR") }, "una sola palabra en común no basta")
+        assertTrue(com.allthis.ios.data.MyReceiptPrices.find(pts, "").isEmpty())
+    }
+
     @Test fun sinTextoLoDice() {
         Device.photo = "tmp/vacia.jpg"
         Ocr.answer = { "" }

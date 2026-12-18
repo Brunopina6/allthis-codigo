@@ -337,6 +337,27 @@ private fun String.encodeURLComponent(): String = buildString {
  * Etiqueta leída con OCR (en el iPhone) cuando la foto no trae código de barras: si en el texto hay un código válido se usa;
  * si no, se propone el nombre más probable para que la persona lo revise antes de buscar. Nunca se busca solo.
  */
+/**
+ * Lo que pagaste tú (orden 4, tickets): busca en el historial de precios de tus tickets nombres parecidos al producto. Los tickets
+ * abrevian («LECHE ENT PASCUAL»), así que se compara por comienzo de palabra (3 letras o más) y se pide que casen al menos dos
+ * palabras del ticket (o la única que tenga). Se presenta como «parecido»: puede ser otro tamaño o marca, nunca el mismo código.
+ */
+object MyReceiptPrices {
+    data class Match(val name: String, val quotes: List<StoreQuote>)
+
+    fun find(points: List<PricePoint>, product: String, max: Int = 3): List<Match> {
+        val want = TextNorm.words(product).filter { it.length >= 3 && !it.all(Char::isDigit) }
+        if (want.isEmpty()) return emptyList()
+        fun hit(w: String) = want.any { it.startsWith(w) || w.startsWith(it) }
+        return points.groupBy { it.key }.mapNotNull { (k, l) ->
+            val kw = k.split(' ').filter { it.length >= 3 }
+            if (kw.isEmpty()) return@mapNotNull null
+            val n = kw.count(::hit)
+            if (n < minOf(2, kw.size)) null else Triple(k, l.maxBy { it.date }.name, n.toDouble() / kw.size)
+        }.sortedByDescending { it.third }.take(max).map { (k, name, _) -> Match(name, PriceHistory.latestByStore(points, k)) }
+    }
+}
+
 object LabelText {
     data class Guess(val code: Gtin.Code?, val name: String?)
 

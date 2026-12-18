@@ -176,6 +176,22 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
                     }
                 }
                 comparison?.let { cmp -> comparisonItems(this, cmp, expanded, { expanded = true }) }
+                // Lo que pagaste tú, de tus tickets (nombres parecidos; solo en el iPhone).
+                val mine = com.allthis.ios.data.MyReceiptPrices.find(store.data.value.prices, name)
+                if (mine.isNotEmpty()) item(key = "tus-tickets") {
+                    AllThisCard(Modifier.fillMaxWidth().testTag("comparar-tickets")) {
+                        Text("En tus tickets", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.semantics { heading() })
+                        Text("Nombres parecidos de tus compras: puede ser otro tamaño o marca.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                        mine.forEach { m ->
+                            Text(m.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = AllThisColors.Ink,
+                                modifier = Modifier.padding(top = 6.dp))
+                            m.quotes.take(3).forEach { q ->
+                                Text("${q.store.ifBlank { "Tienda sin nombre" }} · ${Format.money(q.cents)}${if (q.byUnit) " por kg o l" else ""} · ${Format.date(q.date)}",
+                                    style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("comparar-ticket-precio"))
+                            }
+                        }
+                    }
+                }
                 item(key = "acciones") {
                     AllThisCard(Modifier.fillMaxWidth().testTag("comparar-acciones")) {
                         val title = name.ifBlank { "Producto ${c.raw}" }
