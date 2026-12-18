@@ -698,7 +698,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                             // Con los datos completos: los filtrados no tienen los contactos de una Ficha de emergencia bloqueada.
                             lostPhoneWarn = com.allthis.ios.data.LostPhonePlan.shouldWarn(data, com.allthis.ios.data.Store.now()))
                         Screen.QuickAdd -> com.allthis.ios.ui.QuickAddScreen(data, go, back)
-                        Screen.AllAreas -> com.allthis.ios.ui.AllAreasScreen(data, go, back)
+                        Screen.AllAreas -> com.allthis.ios.ui.AllAreasScreen(data, go, back, store::setSpacesColumns)
                         Screen.HomeStats -> com.allthis.ios.ui.HomeStatsScreen(visible, lockedNodes, go, back)
                         is Screen.Area -> AreaScreen(s.id, data, store, go, back)
                         is Screen.Node -> NodeInfoScreen(s.id, back)

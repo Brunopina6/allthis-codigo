@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -243,7 +244,7 @@ fun HomeScreen(
             // Áreas (sin las de módulos apagados) y apartados fijados con la chincheta; en modo sencillo, solo los básicos elegidos.
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HomeSectionTitle(if (data.simpleMode) "Lo básico" else "Mis espacios", null) {}
-                SpacesGrid(homeTiles(data), go, extras = if (data.simpleMode) emptyList() else IosSpaces.all)
+                SpacesGrid(homeTiles(data), go, extras = if (data.simpleMode) emptyList() else IosSpaces.all, columns = data.spacesColumns)
             }
         }
         }
@@ -303,11 +304,14 @@ internal fun homeTiles(data: AppData): List<HomeTile> {
 
 /** Rejilla de accesos (también la usa la pantalla «Módulos»). Los fijados y los del modo sencillo abren su pantalla directamente. */
 @Composable
-internal fun SpacesGrid(tiles: List<HomeTile>, go: (Screen) -> Unit, extras: List<IosSpace> = emptyList()) {
+internal fun SpacesGrid(tiles: List<HomeTile>, go: (Screen) -> Unit, extras: List<IosSpace> = emptyList(), columns: Int = 3) {
     // Las áreas del árbol de módulos (compartido con Android) y, detrás, los espacios que solo tiene el iPhone ([IosSpaces]).
     val cells: List<Any> = tiles + extras
+    // Con letra grande, menos columnas (hasta una), para que los nombres no se corten (rediseño, orden 6).
+    val cols = SpacesLayout.columns(columns, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+    if (cols == 1) { SpacesList(cells, go); return }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        cells.chunked(3).forEach { row ->
+        cells.chunked(cols).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { cell ->
                     if (cell is IosSpace) SpaceTile(cell.styleId, cell.label, true, false, Modifier.weight(1f).testTag("acceso-${cell.id}")) { go(cell.screen) }
@@ -319,7 +323,7 @@ internal fun SpacesGrid(tiles: List<HomeTile>, go: (Screen) -> Unit, extras: Lis
                     }
                     }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -680,7 +684,7 @@ private fun ReminderLine(t: TaskItem, todayIso: String, onClick: () -> Unit) {
 private fun SpaceTile(id: String, name: String, ready: Boolean, pinned: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val st = nodeStyle(id)
     Column(
-        modifier.height(104.dp).clip(RoundedCornerShape(22.dp)).background(st.container).pressable(onClick = onClick).padding(12.dp),
+        modifier.heightIn(min = 104.dp).clip(RoundedCornerShape(22.dp)).background(st.container).pressable(onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.Top) {

@@ -93,30 +93,6 @@ private fun addLook(key: String): Pair<ImageVector, Pair<Color, Color>> = when (
     else -> AllThisIcons.Timer to (AllThisColors.TealContainer to AllThisColors.Teal)
 }
 
-/** «Módulos» (pestaña de Android): todas las áreas con algo que abrir y el acceso a activar o desactivar módulos. */
-@Composable
-fun AllAreasScreen(data: AppData, go: (Screen) -> Unit, back: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        ScreenTopBar("Módulos", back, icon = AllThisIcons.Modules)
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { Text("Todo lo que AllThis puede hacer por ti, por áreas.", style = MaterialTheme.typography.bodyLarge, color = AllThisColors.InkSoft) }
-            item { SpacesGrid(homeTiles(data), go) }
-            item {
-                AllThisCard(Modifier.fillMaxWidth().testTag("modulos-gestionar"), onClick = { go(Screen.Modules) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(AllThisIcons.Tune, null, tint = AllThisColors.SageDark)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text("Activar o desactivar módulos", style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
-                            Text("Desactivar no borra nada: solo lo oculta.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-                        }
-                        Icon(AllThisIcons.ChevronRight, null, tint = AllThisColors.InkMuted)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /**
  * «Estadísticas» (pestaña del tema Esmeralda de Android): tareas de la semana, cuentas atrás y gastos del mes con tus datos
  * reales. [data] llega sin las secciones protegidas y cerradas: lo protegido no se cuenta.

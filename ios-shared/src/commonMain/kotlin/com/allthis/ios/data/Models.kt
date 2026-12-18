@@ -273,6 +273,8 @@ data class AppData(
     val tileOrder: List<String> = emptyList(),
     /** Modo sencillo: el Inicio enseña solo los apartados básicos de [simpleNodes] en vez de las áreas. */
     val simpleMode: Boolean = false,
+    /** «Mis espacios» (rediseño, orden 6): 1 = lista; 2 o 3 = columnas. Con letra grande se usan menos columnas. */
+    val spacesColumns: Int = 3,
     val simpleNodes: List<String> = Prefs.defaultSimpleNodes,
     /** Guardar en el historial los códigos QR leídos (los creados solo si se pide). */
     val qrHistory: Boolean = true,
