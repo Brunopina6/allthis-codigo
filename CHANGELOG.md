@@ -2,6 +2,15 @@
 
 ## 18-dic-2026 · iPhone, rama `codex-claude/temas-logo` (sin subir)
 
+- **Foto a realidad.** Desde el «+» o «Compartir», una foto de un cuadrante, una reserva, una factura del taller, un tique o una
+  captura de un chat se convierte en turnos, citas, gastos, recordatorios y compras que revisas antes de guardar. Todo se lee en el
+  iPhone; nada se envía fuera. Se puede deshacer. **Sin compilar para iOS ni probar en el iPhone.**
+- **Transporte en A mi alrededor.** Paradas cercanas de autobús, metro y tranvía de Euskadi con las próximas salidas, «En directo»
+  cuando hay datos en tiempo real, y enlaces oficiales de Barik, Mugi y BAT. **Sin probar en el iPhone.**
+- **Rediseño.** Mis espacios con búsqueda, favoritos y vista en lista o columnas; buscador en Ajustes que abre el ajuste exacto; «+»
+  que sugiere lo de la pantalla en la que estás; lápiz de nota rápida; Finanzas por días con los atajos plegados; la Agenda vuelve
+  a la misma vista y día. El comparador lee también la etiqueta del precio cuando no hay código de barras.
+
 - **Logos y 8 temas de cristal (pedidos por Bruno el 17-dic).** La A del logo 1 en la cabecera de todos los temas; el logo 2 se
   elige en Ajustes › Logo y se puede volver al 1. El icono del iPhone cambia aparte con la API de iconos alternativos de iOS
   (`setAlternateIconName`, `AppIconLogo2`); si iOS no lo permite, se dice. Ocho temas nuevos (Aurora, Perla, Prisma, Diamante,

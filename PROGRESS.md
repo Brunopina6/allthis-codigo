@@ -2,6 +2,63 @@
 
 ## 18-dic-2026 · Logos, temas de cristal, A mi alrededor y comparador (rama `codex-claude/temas-logo`, sin subir)
 
+### Segunda tanda (18-dic, sin Codex por falta de créditos; commits locales, sin subir)
+
+| Bloque | Commit | Pruebas (escritorio) | Estado |
+|---|---|---|---|
+| Capturas de referencia (7 pantallas × 10 temas × 320/430 y letra 100/150 %) | `9d19933` | `CapturasRedisenoTest`; 140 PNG en `ios-shared/build/capturas-rediseno/` (fuera del repo) | Hecho |
+| Rediseño 1: filas sin la píldora «En iPhone», atajos de Finanzas plegables, lápiz «Nota rápida» | `ad8e2a8` | IosFlow, MejorasDocumentos, PlanGastos, Records | Hecho |
+| Rediseño 2: buscador de Ajustes («alarma», «copia», «tema»… abren el ajuste exacto) | `73f126c` | `AjustesBuscadorTest` 4/4 + 18 clases de Ajustes | Hecho |
+| Rediseño 3: Mis espacios (búsqueda fija, favoritos, lista/2/3 columnas, letra grande baja columnas, modo editar) | `215a7a0` | `MisEspaciosTest` | Hecho |
+| Rediseño 4: «+» contextual («Sugerido aquí») | `22a725e` | `MasContextualTest` | Hecho |
+| Rediseño 5: un único destino abre directo; buscador por función en Herramientas | `2725043` | `MisEspaciosTest` | Hecho (sin categorías plegables) |
+| Comparador: botones apilados a 320 o letra ≥ 130 % | `967389d` | Comparador | Hecho |
+| Finanzas: movimientos agrupados por día | `1c0b193` | MejorasFinanzas y 14 clases | Hecho |
+| Agenda conserva vista y día al volver | `b07f3df` | `MasContextualTest` | Hecho |
+| Transporte Moveuskadi + enlaces BAT/Barik/Mugi | `b730eaf` | `TransporteTest` 10/10, AMiAlrededor, Arquitectura | Hecho |
+| Comparador: leer la etiqueta sin código (OCR local) | `14a09a7` | `ComparadorEtiquetaTest` | Hecho |
+| «Foto a realidad» | `6930901` | `FotoARealidadTest` 15/15, TodasLasPantallas, Arquitectura | Hecho en escritorio |
+
+- **Transporte, por separado** (`data/Transit.kt`, `ui/TransitSection.kt`; datos de Moveuskadi · Gobierno Vasco, CC BY 4.0, sin
+  clave; se descarga solo al pulsar y se guarda en memoria durante la sesión):
+  - **Autobuses** (TUVISA, Bilbobus, Bizkaibus, Dbus, Alavabus…): paradas cercanas y próximas salidas desde el GTFS. Probado con el
+    zip real de TUVISA: 368 paradas, 6.572 viajes, carga en 116 ms y salidas en 126 ms en el PC. Bizkaibus pesa 25 MB: en el
+    iPhone tardará más (sin medir).
+  - **Metro** (Metro Bilbao, Euskotren): mismo lector GTFS; sin probar con sus zips reales.
+  - **Horarios:** calendario y excepciones (`calendar_dates`), horas pasadas de las 24:00 y paradas donde no se sube.
+  - **En directo (GTFS-RT):** retrasos por parada y del viaje (nunca el de otra parada) y posiciones de vehículos. Con TUVISA real:
+    186 de 186 viajes casan con el horario y 67 vehículos. Cada salida dice «En directo» u «Horario».
+  - **Recarga BAT por NFC:** solo existe en Android (la app oficial de BAT); en iPhone no hay API ni app oficial que lo permita.
+    Solo enlaces: Barik (lista de puntos del CTB, PDF), Mugi (puntos de recarga y su app oficial) y el folleto multimodal de
+    Euskadi para BAT (no hay página oficial de recarga). Sin pagos ni escritura de tarjetas.
+- **«Foto a realidad»** (`data/PhotoActions.kt`, `ui/PhotoActionsScreen.kt`): desde el «+» central («Foto a realidad») o
+  «Compartir › Convertir en acciones». Cámara (escáner) o galería; el texto lo lee Vision en el iPhone; la copia temporal se borra.
+  Cinco casos con datos ficticios: cuadrante (pregunta la fila; usa la que lleva tu nombre; M/T/N sin hora inventada; sin fila de
+  días no pone fechas), reserva de viaje (fecha, hora y localizador; sin fecha no propone nada), factura de taller (importe y km),
+  tique (gasto; repetido con Apple Pay sin marcar) y captura de chat (citas con fecha y compras). «He encontrado N acciones» con
+  casillas y campos editables, «Organizar todo (N)», guardado por acción (un fallo no para las demás; «Reintentar» solo rehace lo
+  fallido, sin duplicar), «Deshacer lo último» (solo lo creado que siga igual; va a Eliminados recientemente). Con Finanzas o la
+  Agenda protegidas, los avisos de repetido no enseñan importes ni títulos. Proponer 200 líneas: 27 ms en el PC (el OCR solo se
+  puede medir en el iPhone). **No hecho:** pluses y alarmas del cuadrante, compartir días libres, vehículo, recetas, despensa y
+  caducidades del tique (se dice en la pantalla). **Sin compilar para iOS ni probar en el iPhone.**
+
+### Pendiente y bloqueos (matriz única)
+
+| Tema | Estado | Motivo |
+|---|---|---|
+| Compilar para iOS y probar en el iPhone todo lo de hoy | Pendiente | Necesita macOS / GitHub Actions; sin gasto ni subida |
+| Suite de escritorio completa tras esta tanda | Pendiente | El PC se queda sin memoria (16 GB); se pasó por grupos |
+| Cartelera de cines | Bloqueado | Sin fuente legal abierta |
+| Ofertas en línea en el comparador | Bloqueado | eBay exige secreto OAuth; no puede ir en la app |
+| Alertas de bajada de precio | Bloqueado | iOS no vigila en segundo plano sin servidor |
+| Tickets en el comparador | Pendiente | — |
+| Cápsula de salida y planes combinados en A mi alrededor | Pendiente | — |
+| «Buscar aquí» y hoja inferior en el mapa | Pendiente | — |
+| Categorías plegables en Herramientas | Pendiente | Hay buscador por función |
+| Formularios: Guardar visible con teclado, errores junto al campo | Pendiente | Las etiquetas ya flotan (se leen siempre) |
+| Pluses, alarmas y días libres del cuadrante | Pendiente | Necesitan reglas configuradas por la persona |
+| Recarga BAT por NFC en iPhone | Bloqueado | Solo Android |
+
 - **Logos y temas (commit propio).** Datos: `Models.logo` (por defecto 1; los datos antiguos sin el campo se leen igual), tema y logo
   independientes. Diseño: `ui/GlassThemes.kt` (8 temas, copias de Neón o Azul con `HomeLayout.EMERALD`), `ui/GlassDecor.kt` (fondo y
   cápsula, estáticos, sin animación), `CardDecor` opcional en `Cards.kt` (Android no lo usa: sin él no cambia nada). Pruebas:
@@ -16,12 +73,12 @@
   su uso desde apps (wiki de OSM); se consulta solo al pulsar y con caché, como los cargadores. Pendiente con bloqueos:
   - **Transporte (Moveuskadi, CC BY 4.0, sin clave):** GTFS de TUVISA, Euskotren (tranvía de Vitoria por confirmar), Alavabus,
     Bizkaibus, Metro Bilbao, Bilbobus, Renfe y Lurraldebus, y GTFS-RT de TUVISA, Euskotren, Alavabus y Bizkaibus
-    (`opendata.euskadi.eus/transport/moveuskadi/`). Sin hacer: descarga por zona, paradas, próximas salidas y posiciones. De
-    noche los .pb venían vacíos; falta comprobar de día.
+    (`opendata.euskadi.eus/transport/moveuskadi/`). **Hecho (commit `b730eaf`)**, ver «Transporte, por separado» más abajo.
   - **Cines:** no hay fuente abierta de sesiones comerciales en Euskadi; FilmAffinity bloquea el acceso automático y no se pudieron
     leer sus condiciones. Sin cartelera hasta tener permiso.
   - **BAT, Barik y Mugi:** sin API pública de saldo ni movimientos, ni lista abierta de puntos de recarga. BAT NFC solo existe en
-    Android; Barik NFC y Mugi tienen app propia en iPhone. Sin pagos, sin escritura de tarjetas: solo enlaces oficiales, pendientes.
+    Android; Barik NFC y Mugi tienen app propia en iPhone. Sin pagos, sin escritura de tarjetas: enlaces oficiales **hechos**
+    (`TransitCards`, commit `b730eaf`).
 
 - **Comparador (commit propio).** `data/PriceCompare.kt`: `Gtin` (dígito de control, ceros a la izquierda, UPC-E → UPC-A, códigos
   internos 20-29), `PriceCompare.compare` (mismo código, euros declarados, mismo origen y estado; en línea por total con envío;
