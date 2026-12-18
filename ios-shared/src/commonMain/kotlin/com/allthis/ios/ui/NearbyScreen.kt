@@ -180,6 +180,8 @@ fun NearbyScreen(onBack: () -> Unit) {
                     color = AllThisColors.InkSoft, modifier = Modifier.testTag("cerca-cuantos"))
             }
             items(rows, key = { it.place.id }) { r -> PlaceRow(r, r.place.id == selected) { selected = r.place.id } }
+            item(key = "transporte") { TransitSection(center) }
+            item(key = "tarjetas") { TransitCardsCard() }
             item { Text(NearbyOsm.ATTRIBUTION + ". Sin valoraciones: OpenStreetMap no las tiene.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("cerca-fuente")) }
         }
     }
