@@ -114,9 +114,16 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
         LazyColumn(Modifier.testTag("comparar-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = "entrada") {
                 AllThisCard(Modifier.fillMaxWidth().testTag("comparar-entrada")) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PrimaryButton("Escanear código", { QrDevice.scan(::accept) }, Modifier.weight(1f).testTag("comparar-escanear"), icon = AllThisIcons.Qr)
-                        PrimaryButton("Foto", { QrDevice.fromPhoto(::accept) }, Modifier.weight(1f).testTag("comparar-foto"), icon = AllThisIcons.Image)
+                    // Escanear ancho y Foto al lado; en pantallas estrechas o con letra grande, uno debajo del otro (rediseño, orden 6).
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val narrow = maxWidth < 300.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
+                        if (narrow) androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PrimaryButton("Escanear código", { QrDevice.scan(::accept) }, Modifier.fillMaxWidth().testTag("comparar-escanear"), icon = AllThisIcons.Qr)
+                            PrimaryButton("Foto", { QrDevice.fromPhoto(::accept) }, Modifier.fillMaxWidth().testTag("comparar-foto"), icon = AllThisIcons.Image)
+                        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PrimaryButton("Escanear código", { QrDevice.scan(::accept) }, Modifier.weight(1.6f).testTag("comparar-escanear"), icon = AllThisIcons.Qr)
+                            PrimaryButton("Foto", { QrDevice.fromPhoto(::accept) }, Modifier.weight(1f).testTag("comparar-foto"), icon = AllThisIcons.Image)
+                        }
                     }
                     AllThisTextField(input, { input = it }, "Nombre o código de barras", Modifier.fillMaxWidth().padding(top = 8.dp).testTag("comparar-texto"),
                         supporting = "El código de barras (8 a 14 cifras) se puede escribir a mano, sin cámara.")
