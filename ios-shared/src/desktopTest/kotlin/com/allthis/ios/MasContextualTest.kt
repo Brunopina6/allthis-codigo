@@ -1,0 +1,51 @@
+package com.allthis.ios
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import com.allthis.core.common.modules.NodeIds
+import com.allthis.ios.data.Store
+import com.allthis.ios.ui.QuickAddContext
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** Rediseño (orden 6 de Codex): el «+» central sugiere lo propio de la pantalla, sin abrir nada solo. */
+class MasContextualTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Before fun limpio() {
+        System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-mas").toFile().path)
+        QuickAddContext.from = null
+    }
+
+    @Test fun sugerenciaSegunPantalla() {
+        assertEquals("task", QuickAddContext.keyFor(Screen.Calendar))
+        assertEquals("money", QuickAddContext.keyFor(Screen.Finance))
+        assertEquals("shopping", QuickAddContext.keyFor(Screen.Area(NodeIds.AREA_SHOPPING)))
+        assertEquals("refuel", QuickAddContext.keyFor(Screen.Garage))
+        assertNull(QuickAddContext.keyFor(Screen.Home))
+        assertNull(QuickAddContext.keyFor(null))
+        assertEquals(listOf("b", "a", "c"), QuickAddContext.ordered(listOf("a", "b", "c"), { it }, "b"))
+        assertEquals(listOf("a", "b", "c"), QuickAddContext.ordered(listOf("a", "b", "c"), { it }, null))
+        assertEquals(listOf("a", "b", "c"), QuickAddContext.ordered(listOf("a", "b", "c"), { it }, "z"))
+    }
+
+    @Test fun desdeAgendaSugiereRecordatorioYDesdeInicioNada() {
+        rule.setContent { AllThisIosApp(Store(), Screen.Calendar) }
+        rule.onNodeWithTag("barra-anadir").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("rapido-sugerido", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("rapido-task").assertExists()
+    }
+
+    @Test fun desdeInicioSinSugerencia() {
+        rule.setContent { AllThisIosApp(Store(), Screen.Home) }
+        rule.onNodeWithTag("barra-anadir").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("rapido-task").assertExists()
+        rule.onNodeWithTag("rapido-sugerido", useUnmergedTree = true).assertDoesNotExist()
+    }
+}

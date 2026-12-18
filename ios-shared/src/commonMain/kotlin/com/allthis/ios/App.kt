@@ -868,8 +868,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                 val current = stack.lastOrNull()?.let { com.allthis.ios.data.TabNav.tabOf(layout, it) }
                 val barModifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                 if (visual.animationsEnabled) androidx.compose.animation.AnimatedVisibility(showBar, barModifier, enter = fadeIn(tween(180)), exit = fadeOut(tween(120))) {
-                    com.allthis.ios.ui.ThemedTabBar(layout, current, selectTab, { go(Screen.QuickAdd) })
-                } else if (showBar) com.allthis.ios.ui.ThemedTabBar(layout, current, selectTab, { go(Screen.QuickAdd) }, barModifier)
+                    com.allthis.ios.ui.ThemedTabBar(layout, current, selectTab, { com.allthis.ios.ui.QuickAddContext.from = stack.lastOrNull(); go(Screen.QuickAdd) })
+                } else if (showBar) com.allthis.ios.ui.ThemedTabBar(layout, current, selectTab, { com.allthis.ios.ui.QuickAddContext.from = stack.lastOrNull(); go(Screen.QuickAdd) }, barModifier)
             }
             val lift0 = if (showBar) com.allthis.ios.ui.tabBarHeight(layout) else 0.dp
             val msg = problem

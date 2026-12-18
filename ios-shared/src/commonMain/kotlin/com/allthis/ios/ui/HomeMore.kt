@@ -41,13 +41,42 @@ import com.allthis.ios.data.AppData
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.HomeLogic
 
+/**
+ * «+» según el contexto (rediseño, orden 6 de Codex): la pantalla desde la que se toca el «+» central pone primero lo que
+ * tiene sentido allí. No se abre nada solo: se ve la lista entera, con lo sugerido arriba y marcado.
+ */
+object QuickAddContext {
+    var from: Screen? = null
+
+    fun keyFor(s: Screen?): String? = when (s) {
+        Screen.Calendar, Screen.Tasks, is Screen.TaskEdit -> "task"
+        Screen.Finance, Screen.FinanceStats -> "money"
+        Screen.Shopping, Screen.PriceCompare -> "shopping"
+        Screen.Notes -> "note"
+        Screen.Countdown -> "countdown"
+        Screen.Garage, is Screen.Vehicle -> "refuel"
+        is Screen.Area -> when (s.id) {
+            com.allthis.core.common.modules.NodeIds.AREA_SHOPPING -> "shopping"
+            com.allthis.core.common.modules.NodeIds.AREA_FINANCE -> "money"
+            com.allthis.core.common.modules.NodeIds.AREA_AGENDA -> "task"
+            com.allthis.core.common.modules.NodeIds.AREA_GARAGE -> "refuel"
+            else -> null
+        }
+        else -> null
+    }
+
+    fun <T> ordered(options: List<T>, key: (T) -> String, suggested: String?): List<T> =
+        if (suggested == null) options else options.filter { key(it) == suggested } + options.filter { key(it) != suggested }
+}
+
 /** «¿Qué quieres añadir?» (el «+» de la barra de Android): cada opción abre su pantalla para crearlo. */
 @Composable
 fun QuickAddScreen(data: AppData, go: (Screen) -> Unit, back: () -> Unit) {
+    val suggested = androidx.compose.runtime.remember { QuickAddContext.keyFor(QuickAddContext.from) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("¿Qué quieres añadir?", back, icon = AllThisIcons.Add)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeLogic.addOptionsFor(data.disabledModules).forEach { o ->
+            QuickAddContext.ordered(HomeLogic.addOptionsFor(data.disabledModules), { it.key }, suggested).forEach { o ->
                 item(key = o.key) {
                     val (icon, colors) = addLook(o.key)
                     AllThisCard(Modifier.fillMaxWidth().testTag("rapido-${o.key}"), onClick = { back(); go(addScreen(o.key)) }, contentPadding = PaddingValues(14.dp)) {
@@ -57,6 +86,8 @@ fun QuickAddScreen(data: AppData, go: (Screen) -> Unit, back: () -> Unit) {
                                 Text(o.label, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
                                 Text(o.sub, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                             }
+                            if (o.key == suggested) com.allthis.core.designsystem.component.Pill("Sugerido aquí", Modifier.testTag("rapido-sugerido"),
+                                container = AllThisColors.SageContainer, content = AllThisColors.SageDeep)
                             Icon(AllThisIcons.ChevronRight, null, tint = AllThisColors.InkMuted)
                         }
                     }
