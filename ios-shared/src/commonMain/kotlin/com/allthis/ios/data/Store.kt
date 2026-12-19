@@ -774,5 +774,10 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     }
 }
 
+/** Borra el archivo de una foto que se ha cambiado o quitado: solo con el cambio ya escrito y si nada más la usa. */
+fun Store.dropPhoto(old: String) {
+    if (old.isNotBlank() && flush() && old !in IPhoneBackup.filePaths(data.value)) runCatching { Device.delete(old) }
+}
+
 /** Lo que dijo iOS del permiso de avisos: true si deja, false si no y null si aún no se ha preguntado. */
 data class NotifyPermission(val allowed: Boolean?)

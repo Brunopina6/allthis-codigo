@@ -53,6 +53,7 @@ import com.allthis.ios.data.AppData
 import com.allthis.ios.data.CountdownEvent
 import com.allthis.ios.data.Countdowns
 import com.allthis.ios.data.Device
+import com.allthis.ios.data.dropPhoto
 import com.allthis.ios.data.FileIo
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.HourMin
@@ -227,7 +228,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                 }
                 store.saveCountdown(e)
                 // La foto anterior se borra solo si se cambió (como en Android).
-                if (old.isNotBlank() && old != photo) runCatching { Device.delete(old) }
+                if (old != photo) store.dropPhoto(old)
                 kept = photo
                 onBack()
             }, Modifier.fillMaxWidth().testTag("guardar-evento"), enabled = title.isNotBlank() && date != null)

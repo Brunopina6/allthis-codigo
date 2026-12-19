@@ -58,6 +58,7 @@ import com.allthis.ios.data.CountdownEvent
 import com.allthis.ios.data.Countdowns
 import com.allthis.ios.data.Days
 import com.allthis.ios.data.Device
+import com.allthis.ios.data.dropPhoto
 import com.allthis.ios.data.Family
 import com.allthis.ios.data.FamilyDate
 import com.allthis.ios.data.FamilyKind
@@ -333,7 +334,7 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
             PrimaryButton("Guardar", {
                 val old = member?.x(Family.PHOTO).orEmpty()
                 store.saveMember(current())
-                if (old.isNotBlank() && old != photo) runCatching { Device.delete(old) }
+                if (old != photo) store.dropPhoto(old)
                 kept = photo
                 onBack()
             }, Modifier.fillMaxWidth().testTag("persona-guardar"), enabled = name.isNotBlank())

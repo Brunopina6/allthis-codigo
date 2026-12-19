@@ -8,7 +8,10 @@ import com.allthis.ios.data.RescueKind
 import com.allthis.ios.data.RescueSource
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.dailyCopiesPaused
+import com.allthis.ios.data.dropPhoto
 import com.allthis.ios.data.recoverFrom
+import com.allthis.ios.data.removeParkingPhoto
+import com.allthis.ios.data.setAvatar
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Before
@@ -61,6 +64,32 @@ class RestaurarSinGuardarTest {
         s.recoverFrom(fuente)
         assertTrue(!s.dailyCopiesPaused())
         assertEquals("Nota de prueba", Store().data.value.notes.single().title)
+    }
+
+    /** Sin espacio, la foto antigua no se borra: el archivo de datos todavía la señala. */
+    @Test fun sinEspacioNoSeBorraLaFotoAntigua() {
+        val s = Store()
+        val foto = "photos/parking-1.jpg"
+        val r = com.allthis.ios.data.Rec("p1", "parking", "Plaza de prueba", extra = mapOf(com.allthis.ios.data.ParkingPhoto.KEY to foto), createdAt = 1)
+        s.saveRec(r)
+        com.allthis.ios.data.Device.deleted.clear()
+        LocalFiles.failWrites = true
+        s.removeParkingPhoto(r.id)
+        assertTrue(foto !in com.allthis.ios.data.Device.deleted)
+        assertEquals(foto, com.allthis.ios.data.ParkingPhoto.of(Store().data.value.records.single()))
+        LocalFiles.failWrites = false
+        s.dropPhoto(foto)
+        assertTrue(foto in com.allthis.ios.data.Device.deleted)
+        assertEquals("", com.allthis.ios.data.ParkingPhoto.of(Store().data.value.records.single()))
+    }
+
+    /** Una foto que todavía usa otra cosa no se borra. */
+    @Test fun noSeBorraUnaFotoEnUso() {
+        val s = Store()
+        s.setAvatar("profile/avatar-1.jpg")
+        com.allthis.ios.data.Device.deleted.clear()
+        s.dropPhoto("profile/avatar-1.jpg"); s.dropPhoto("")
+        assertTrue(com.allthis.ios.data.Device.deleted.isEmpty())
     }
 
     /** Un índice estropeado no reanuda las copias ni pisa una copia que sigue en la carpeta. */

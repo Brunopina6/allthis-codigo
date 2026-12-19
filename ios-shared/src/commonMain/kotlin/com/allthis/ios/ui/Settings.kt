@@ -58,6 +58,7 @@ import com.allthis.ios.data.AppData
 import com.allthis.ios.data.BackupFiles
 import com.allthis.ios.data.Demo
 import com.allthis.ios.data.Device
+import com.allthis.ios.data.dropPhoto
 import com.allthis.ios.data.FileIo
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.Links
@@ -359,7 +360,7 @@ private fun ProfileCard(data: AppData, store: Store, onMessage: (String?) -> Uni
                     if (bytes != null && Device.writeBytes(rel, bytes)) {
                         val old = data.avatarPath
                         store.setAvatar(rel)
-                        if (old.isNotBlank()) runCatching { Device.delete(old) }
+                        store.dropPhoto(old)
                         onMessage(null)
                     } else onMessage("No se pudo usar esa foto.")
                 }
@@ -367,7 +368,7 @@ private fun ProfileCard(data: AppData, store: Store, onMessage: (String?) -> Uni
             if (data.avatarPath.isNotBlank()) SubtleButton("Quitar foto", {
                 val old = data.avatarPath
                 store.setAvatar("")
-                runCatching { Device.delete(old) }
+                store.dropPhoto(old)
             }, Modifier.testTag("quitar-foto"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)
         }
     }
