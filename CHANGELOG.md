@@ -11,8 +11,10 @@
 - **Foto a realidad.** Si el iPhone no puede guardar (por ejemplo, sin espacio), «Volver a guardar» termina sin duplicar nada.
 - **Formularios.** En citas, cuentas atrás, registros, notas, personas y acontecimientos de Familia, «Guardar» queda siempre a la
   vista, también con el teclado abierto, y el error sale junto al campo.
-- **Garaje y Trabajo.** Un número que no se entiende («50.000 km aprox») ya no borra los kilómetros, importes, sueldo o tarifas que
+- **Garaje, Trabajo y registros** (suscripciones, medicinas, despensa…). Un número que no se entiende («50.000 km aprox») ya no borra los kilómetros, importes, sueldo, tarifas o precios que
   tenías: no deja guardar y dice qué escribir.
+- **Device Tools.** Copiar y mover archivos entre carpetas del televisor y su USB, sin escribir encima y comprobando el tamaño antes
+  de borrar el original. **Sin probar en un televisor real.**
 - **Todo lo de hoy, sin compilar para iOS ni probar en el iPhone.**
 
 ## 18-dic-2026 · iPhone, rama `codex-claude/temas-logo` (sin subir)

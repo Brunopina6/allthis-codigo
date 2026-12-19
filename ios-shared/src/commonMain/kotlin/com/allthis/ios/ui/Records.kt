@@ -45,6 +45,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.ThemeState
 import com.allthis.feature.dashboard.nodeStyle
+import com.allthis.ios.data.NumInput
 import com.allthis.ios.data.Badge
 import com.allthis.ios.data.ExtraType
 import com.allthis.ios.data.Field
@@ -200,6 +201,15 @@ fun RecordEditScreen(
     fun setText(f: Field, v: String) { texts.value = texts.value + (f to v) }
     val required = spec.fields.filter { it.required }
     val valid = required.all { fs -> fieldText(r, fs.field).isNotBlank() } && (required.isNotEmpty() || listOf(r.title, r.person, r.date.orEmpty(), r.note).any { it.isNotBlank() })
+    // Números que no se entienden: «Guardar» espera a que se corrijan. Al salir se guarda lo demás y se conserva el valor anterior.
+    val badNumbers = spec.fields.any { fs ->
+        val t = texts.value[fs.field].orEmpty()
+        when (fs.field) {
+            Field.AMOUNT -> NumInput.money(t) != null
+            Field.NUMBER, Field.TARGET, Field.EVERY_DAYS -> t.isNotBlank() && t.trim().replace(".", "").replace(',', '.').toDoubleOrNull() == null
+            else -> false
+        }
+    }
     val save = {
         if (valid && !saved) {
             saved = true
@@ -222,8 +232,8 @@ fun RecordEditScreen(
                         { v -> r = if (fs.field == Field.DATE) r.copy(date = v) else r.copy(endDate = v) }, allowClear = true)
                     Field.AMOUNT -> {
                         val t = text(fs.field, r.amountCents?.let { Format.money(it).removeSuffix(" €") }.orEmpty())
-                        AllThisTextField(t, { v -> setText(fs.field, v); r = r.copy(amountCents = Format.parseMoney(v)) }, fs.label, tag, number = true,
-                            isError = t.isNotBlank() && Format.parseMoney(t) == null, supporting = if (t.isNotBlank() && Format.parseMoney(t) == null) "Escribe un importe como 12,50" else null)
+                        AllThisTextField(t, { v -> setText(fs.field, v); r = r.copy(amountCents = if (NumInput.money(v) == null) Format.parseMoney(v) else existing?.amountCents) }, fs.label, tag, number = true,
+                            isError = NumInput.money(t) != null, supporting = NumInput.money(t))
                     }
                     Field.NUMBER, Field.TARGET, Field.EVERY_DAYS -> {
                         val init = when (fs.field) { Field.NUMBER -> r.number; Field.TARGET -> r.target; else -> r.everyDays?.toDouble() }
@@ -232,7 +242,9 @@ fun RecordEditScreen(
                         AllThisTextField(t, { v ->
                             setText(fs.field, v)
                             val n = v.trim().replace(".", "").replace(',', '.').toDoubleOrNull()
-                            r = when (fs.field) { Field.NUMBER -> r.copy(number = n); Field.TARGET -> r.copy(target = n); else -> r.copy(everyDays = n?.toInt()?.takeIf { it > 0 }) }
+                            // Lo que no se entiende no borra lo que había: se queda el valor guardado hasta que se corrija.
+                            if (n == null && v.isNotBlank()) r = when (fs.field) { Field.NUMBER -> r.copy(number = existing?.number); Field.TARGET -> r.copy(target = existing?.target); else -> r.copy(everyDays = existing?.everyDays) }
+                            else r = when (fs.field) { Field.NUMBER -> r.copy(number = n); Field.TARGET -> r.copy(target = n); else -> r.copy(everyDays = n?.toInt()?.takeIf { it > 0 }) }
                         }, fs.label, tag, number = true, isError = t.isNotBlank() && parsed == null, supporting = if (t.isNotBlank() && parsed == null) "Escribe un número" else null)
                     }
                     Field.STATUS -> {
@@ -301,7 +313,8 @@ fun RecordEditScreen(
             }
         }
         FormSaveBar {
-            PrimaryButton("Guardar", { save(); onBack() }, Modifier.fillMaxWidth().testTag("guardar-registro"), enabled = valid)
+            PrimaryButton("Guardar", { save(); onBack() }, Modifier.fillMaxWidth().testTag("guardar-registro"), enabled = valid && !badNumbers)
+            if (valid && badNumbers) FieldError("Corrige el número marcado para poder guardar.", Modifier.testTag("registro-error-numeros"))
             if (!valid) Text("Rellena: " + required.joinToString(", ") { it.label }.ifBlank { "algún dato" }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
         }
     }

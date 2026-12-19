@@ -9,7 +9,8 @@
 | Foto a realidad: recuperar un guardado fallido | `52143f9` | `FotoARealidadTest` | Hecho. El fallo inestable de `foto-resultado` no se ha reproducido; causa sin confirmar |
 | Cabecera, saludo, cápsula y zona segura | `cbe16e1` | `CabeceraTest` 4/4 y las clases que abren Inicio | Hecho en escritorio |
 | Formularios: «Guardar» fijo y error junto al campo en cita, cuenta atrás, registro, nota, persona y acontecimiento | `f9f6082` | `FormulariosTest` 4/4 y las clases que usan esos editores | Hecho en escritorio |
-| Garaje y Trabajo: un número mal escrito borraba el dato guardado; nota cifrada con «Guardar» fijo | (este commit) | `NumerosEscritosTest` 4/4 (3 fallaban antes) | Hecho en escritorio. Las tarjetas con formulario dentro de una lista (Garaje, Trabajo, Documentos) conservan el botón al final de la tarjeta |
+| Device Tools: copiar y mover archivos; pruebas de toque, borrar datos y temporales | (este commit) | `OptimizarTvTest` | Hecho contra un TV simulado |
+| Garaje y Trabajo: un número mal escrito borraba el dato guardado; nota cifrada con «Guardar» fijo | `a91616e`; registros, en el commit siguiente a Device Tools | `NumerosEscritosTest` 4/4 (3 fallaban antes) | Hecho en escritorio. Las tarjetas con formulario dentro de una lista (Garaje, Trabajo, Documentos) conservan el botón al final de la tarjeta |
 
 - **Zona segura** (`ui/SafeArea.kt`): la raíz aparta arriba y los lados una vez, y cada pantalla, abajo. Swift no añade margen
   (`ignoresSafeArea`). Probado con recortes simulados. El iPhone está fijado en vertical (`project.yml`), así que los márgenes

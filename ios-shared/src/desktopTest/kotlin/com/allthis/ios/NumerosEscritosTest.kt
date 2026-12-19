@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -61,6 +62,21 @@ class NumerosEscritosTest {
         rule.waitForIdle()
         val v = s.data.value.records.single { it.id == id }
         assertEquals(50000.0, v.number); assertEquals("40000", v.extra["insuranceCents"])
+    }
+
+    /** Suscripciones, medicinas, despensa…: ni con «Guardar» ni al salir con la flecha se pierde el precio; lo demás sí se guarda. */
+    @Test fun registroNoPierdeElPrecio() {
+        val s = Store()
+        val id = s.saveRec(Rec("", "subscription", "Música de prueba", amountCents = 999))
+        fun guardado() = s.data.value.records.single { it.id == id }
+        rule.setContent { AllThisIosApp(s, Screen.RecordEdit("subscription", id)) }
+        bajar("campo-amount"); rule.onNodeWithTag("campo-amount").performTextReplacement("11,99 al mes")
+        rule.onNodeWithTag("guardar-registro").performClick(); rule.waitForIdle()
+        assertEquals(999L, guardado().amountCents)
+        rule.onNodeWithTag("guardar-registro").assertIsNotEnabled()
+        bajar("campo-title"); rule.onNodeWithTag("campo-title").performTextReplacement("Música cambiada")
+        rule.onNodeWithContentDescription("Volver").performClick(); rule.waitForIdle()
+        assertEquals("Música cambiada" to 999L, guardado().let { it.title to it.amountCents })
     }
 
     @Test fun repostajeNoSeGuardaSinElImporteMalEscrito() {
