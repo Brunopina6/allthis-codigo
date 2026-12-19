@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -120,7 +121,8 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(54.dp)
+        // Altura mínima, no fija: con letra grande el texto ocupa dos líneas y antes se cortaba.
+        modifier = modifier.heightIn(min = 54.dp)
             .then(
                 if (enabled) Modifier
                     .shadow(6.dp, shape, ambientColor = AllThisColors.SageDeep.copy(alpha = 0.18f), spotColor = AllThisColors.SageDeep.copy(alpha = 0.28f))
@@ -129,7 +131,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             ),
         shape = shape,
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = AllThisColors.OnAccent),
-        contentPadding = PaddingValues(horizontal = 22.dp),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 6.dp),
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
         Text(text, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))

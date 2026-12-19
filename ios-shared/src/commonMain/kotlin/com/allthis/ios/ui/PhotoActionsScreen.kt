@@ -195,6 +195,16 @@ private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, onChange:
         }
         if (a.kind == PhotoActionKind.EXPENSE) AllThisTextField(a.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty(),
             { onChange(a.copy(cents = Format.parseMoney(it))) }, "Importe (€)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-importe-${a.id}"), number = true)
+        if (a.lines.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(a.keepPrices, { onChange(a.copy(keepPrices = it)) }, modifier = Modifier.testTag("foto-precios-${a.id}"))
+                Text("Guardar también los precios de ${if (a.lines.size == 1) "1 producto" else "${a.lines.size} productos"}, para comparar tiendas", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+            }
+            a.lines.take(6).forEach { l -> Text("${l.name}: ${Format.money(l.totalCents - l.discountCents)}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
+            if (a.lines.size > 6) Text("…y ${a.lines.size - 6} más", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+            val sum = a.lines.sumOf { it.totalCents - it.discountCents }
+            if (sum != a.cents) Text("Los productos leídos suman ${Format.money(sum)} y no cuadran con el total: puede haber precios mal leídos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-no-cuadra"))
+        }
         if (a.note.isNotBlank()) Text(a.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         a.duplicate?.let { Text(it + " No se marca para no repetirlo.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-repetido")) }
         a.conflict?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-choque")) }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,9 +70,15 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     var target by remember { mutableStateOf("") }
+    // Lo que se puede haber visto en la foto, para que la persona elija.
+    var seen by remember { mutableStateOf<List<String>>(emptyList()) }
+    // Sin lo de las secciones protegidas: ni los precios de los tickets (Finanzas) ni los deseos salen aquí si están cerrados.
+    val stored by store.data.collectAsState()
+    val unlocked by com.allthis.ios.data.NodeLock.unlocked.collectAsState()
+    val visible = remember(stored, unlocked) { com.allthis.ios.data.NodeLock.mask(stored, com.allthis.ios.data.NodeLock.locked(stored, unlocked)) }
 
     fun lookup(c: Gtin.Code, knownName: String = "", knownQty: String = "") {
-        code = c; candidates = emptyList(); offers = null; expanded = false; message = null
+        code = c; candidates = emptyList(); seen = emptyList(); offers = null; expanded = false; message = null
         name = knownName; variant = knownQty
         if (Gtin.isStoreInternal(c)) message = "Este código es interno de una tienda (peso o precio variable): no sirve para comparar en otras."
         loading = true
@@ -93,20 +100,20 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
         }
     }
 
-    /** Foto sin código de barras: se lee el texto en el iPhone y se propone código o nombre; la foto temporal se borra. */
+    /** Foto de un producto: código de barras, texto de la etiqueta y tipo de producto, todo en el iPhone; la foto temporal se borra. */
     fun readLabel() {
         com.allthis.ios.data.Device.photoWithoutLocation { path, err ->
             if (path == null) { if (err != null) message = err; return@photoWithoutLocation }
-            message = "Leyendo la etiqueta…"; infoText = message
-            com.allthis.ios.data.Ocr.recognize(path, com.allthis.ios.data.Docs.ocrLanguages) { text, e ->
+            message = "Mirando la foto en el iPhone…"; infoText = message; seen = emptyList()
+            com.allthis.ios.data.ProductVision.look(path) { look -> com.allthis.ios.data.Ocr.recognize(path, com.allthis.ios.data.Docs.ocrLanguages) { text, _ ->
                 runCatching { com.allthis.ios.data.Device.delete(path) }
-                val g = com.allthis.ios.data.LabelText.guess(text.orEmpty())
+                val g = com.allthis.ios.data.ProductGuess.from(look, text.orEmpty())
                 when {
                     g.code != null -> { input = g.code.raw; lookup(g.code) }
-                    g.name != null -> { input = g.name; message = "He leído «${g.name}». Corrígelo si hace falta y pulsa «Buscar»."; infoText = message }
-                    else -> message = e ?: "No se ha encontrado texto en la foto. Escribe el nombre del producto."
+                    g.names.isNotEmpty() -> { seen = g.names; input = g.names.first(); message = "Puede ser «${g.names.first()}». Corrígelo si hace falta y pulsa «Buscar»."; infoText = message }
+                    else -> message = "No he reconocido el producto. Prueba con la etiqueta más cerca o escribe el nombre."
                 }
-            }
+            } }
         }
     }
 
@@ -117,7 +124,7 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
             when (val ch = Gtin.check(t)) { is Gtin.Check.Ok -> lookup(ch.code); is Gtin.Check.Bad -> message = ch.reason }
             return
         }
-        loading = true; code = null; offers = null; message = null
+        loading = true; code = null; seen = emptyList(); offers = null; message = null
         scope.launch {
             val (l, err) = FoodSearch.find(t)
             loading = false
@@ -144,7 +151,7 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
                             PrimaryButton("Foto", { QrDevice.fromPhoto(::accept) }, Modifier.weight(1f).testTag("comparar-foto"), icon = AllThisIcons.Image)
                         }
                     }
-                    SubtleButton("Leer la etiqueta (sin código de barras)", { readLabel() }, Modifier.testTag("comparar-etiqueta"), icon = AllThisIcons.Scan)
+                    SubtleButton("Reconocer un producto en una foto", { readLabel() }, Modifier.testTag("comparar-etiqueta"), icon = AllThisIcons.Scan)
                     AllThisTextField(input, { input = it }, "Nombre o código de barras", Modifier.fillMaxWidth().padding(top = 8.dp).testTag("comparar-texto"),
                         supporting = "El código de barras (8 a 14 cifras) se puede escribir a mano, sin cámara.")
                     PrimaryButton(if (loading) "Buscando…" else "Buscar", ::search, Modifier.fillMaxWidth().padding(top = 6.dp).testTag("comparar-buscar"),
@@ -152,6 +159,14 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
                 }
             }
             message?.let { m -> item(key = "mensaje") { Text(m, style = MaterialTheme.typography.bodyMedium, color = if (m == infoText) AllThisColors.InkSoft else AllThisColors.Danger, modifier = Modifier.testTag("comparar-mensaje")) } }
+            if (seen.size > 1 && code == null) item(key = "visto") {
+                Column {
+                    Text("También puede ser:", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { seen.filter { it != input }.forEach { s -> SubtleButton(s, { input = s; search() }, Modifier.testTag("comparar-visto")) } }
+                }
+            }
+            val watched = com.allthis.ios.data.PriceAlerts.watched(visible)
+            if (code == null && candidates.isEmpty() && watched.isNotEmpty()) item(key = "alertas") { PriceAlertsCard(watched, store) }
             if (candidates.isNotEmpty()) {
                 item(key = "elige") {
                     Text("¿Cuál es? Elige el producto exacto (marca y tamaño):", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink,
@@ -177,7 +192,7 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
                 }
                 comparison?.let { cmp -> comparisonItems(this, cmp, expanded, { expanded = true }) }
                 // Lo que pagaste tú, de tus tickets (nombres parecidos; solo en el iPhone).
-                val mine = com.allthis.ios.data.MyReceiptPrices.find(store.data.value.prices, name)
+                val mine = com.allthis.ios.data.MyReceiptPrices.find(visible.prices, name)
                 if (mine.isNotEmpty()) item(key = "tus-tickets") {
                     AllThisCard(Modifier.fillMaxWidth().testTag("comparar-tickets")) {
                         Text("En tus tickets", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.semantics { heading() })
@@ -197,7 +212,7 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
                         val title = name.ifBlank { "Producto ${c.raw}" }
                         val min = comparison?.summary?.min
                         AllThisTextField(target, { target = it }, "Precio objetivo (€, opcional)", Modifier.fillMaxWidth().testTag("comparar-objetivo"), number = true,
-                            supporting = "AllThis no vigila precios por su cuenta: en Precios y deseos verás «¡A tu precio!» cuando apuntes un precio igual o menor.")
+                            supporting = "AllThis no vigila precios por su cuenta: guárdalo en deseos y pulsa «Actualizar precios» en esta pantalla para ver si ha bajado.")
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             SubtleButton("Guardar en deseos", {
                                 val t = target.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }

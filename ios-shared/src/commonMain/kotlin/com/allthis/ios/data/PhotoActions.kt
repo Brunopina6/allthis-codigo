@@ -37,6 +37,9 @@ data class PhotoAction(
     val endTime: String? = null,
     val dayKind: String = WorkCalc.WORK,
     val typeId: String = "",
+    /** Tique: productos leídos y si se guardan sus precios en el historial (para comparar tiendas). */
+    val lines: List<ReceiptLine> = emptyList(),
+    val keepPrices: Boolean = false,
 )
 
 /** Qué parece la foto, sus acciones y, si hace falta, la pregunta pendiente (filas candidatas de un cuadrante). */
@@ -126,7 +129,9 @@ object PhotoActions {
             val merchant = receipt.merchant ?: lines.first().take(60)
             val note = listOfNotNull(kms?.let { "Kilómetros: $it" }, receipt.lines.takeIf { it.isNotEmpty() }?.let { "${it.size} productos en el tique" }).joinToString(" · ")
             val exp = PhotoAction(id(), PhotoActionKind.EXPENSE, merchant, receipt.date ?: now.date.toString(), receipt.time, receipt.totalCents,
-                if (isGarage) "Transporte" else Classify.category(merchant, false, d.merchantRules).takeIf { it in Categories.expense } ?: "Otros", note)
+                if (isGarage) "Transporte" else Classify.category(merchant, false, d.merchantRules).takeIf { it in Categories.expense } ?: "Otros", note,
+                // Si lo leído no suma el total, algún precio está mal leído: no se marcan solos.
+                lines = if (isGarage) emptyList() else receipt.lines, keepPrices = !isGarage && receipt.lines.isNotEmpty() && receipt.consistent)
             return PhotoReading(if (isGarage) "Factura de taller" else "Tique de compra", listOf(check(exp, d)),
                 note = if (receipt.date == null) "No se ve la fecha del tique: he puesto hoy, cámbiala si no es." else "")
         }
@@ -270,7 +275,8 @@ internal fun Store.savePhotoAction(a: PhotoAction): Pair<PhotoActionKind, String
     PhotoActionKind.EXPENSE -> {
         val id = newKey()
         update { d -> d.copy(movements = d.movements + Movement(id, a.cents!!, false, a.category, listOf(a.title, a.note).filter { it.isNotBlank() }.joinToString(" · ").take(IncomingLinks.MAX_NOTE),
-            a.date!!, Store.now(), source = "foto:$id", merchant = a.title.take(IncomingLinks.MAX_MERCHANT))) }
+            a.date!!, Store.now(), source = "foto:$id", merchant = a.title.take(IncomingLinks.MAX_MERCHANT)),
+            prices = if (!a.keepPrices) d.prices else (d.prices + PriceHistory.points(a.lines, a.title, a.date, id)).takeLast(5_000)) }
         PhotoActionKind.EXPENSE to id
     }
     PhotoActionKind.SHOPPING -> {
@@ -303,7 +309,7 @@ fun Store.undoPhotoBatch(b: PhotoBatch): Pair<Int, Int> {
             PhotoActionKind.TASK -> deleteTask(id)
             PhotoActionKind.SHIFT -> if (data.value.workShifts.any { it.id == id }) deleteShift(id) else deleteTask(id)
             PhotoActionKind.EVENT -> deleteEvent(id)
-            PhotoActionKind.EXPENSE -> deleteMovement(id)
+            PhotoActionKind.EXPENSE -> { deleteMovement(id); update { d -> d.copy(prices = d.prices.filterNot { it.movementId == id }) } }
             PhotoActionKind.SHOPPING -> deleteShopping(id)
         }
         removed++
