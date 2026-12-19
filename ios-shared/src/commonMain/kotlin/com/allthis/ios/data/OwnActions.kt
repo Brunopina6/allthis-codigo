@@ -539,9 +539,6 @@ object OwnActions {
 
     // ───────────── Desde Atajos (App Intents) ─────────────
 
-    /** Acciones que cambian avisos o alarmas: tras hacerlas se vuelven a programar. */
-    private val touchesReminders = setOf(REMINDER, COUNTDOWN)
-
     /**
      * Lo que llama cada App Intent (Swift, en el hilo principal: `@MainActor`). La acción corre dentro del proceso de AllThis (si la app
      * está abierta, en el mismo), así que usa el mismo almacén que la pantalla ([AppStore.shared]): no hay dos copias que se pisen.
@@ -569,7 +566,8 @@ object OwnActions {
             return OwnActionReply(false, "AllThis no ha podido guardarlo (¿falta espacio en el iPhone?). Ábrela para comprobarlo.", "")
         }
         runCatching { TechLog.event("acciones", code ?: "desconocida", if (r.ok) "hecha" else "no-hecha") }
-        if (r.ok && code in touchesReminders) runCatching { s.tickReminders(now) }
+        // Con la app cerrada nadie más lo hace: cualquier cambio puede tocar un aviso (la compra sale en el de «Al salir de casa»).
+        if (r.ok && s.data.value != d) runCatching { s.tickReminders(now) }
         r.openUrl?.let { runCatching { IncomingLinks.handle(it) } }
         return r
     }

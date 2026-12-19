@@ -171,6 +171,22 @@ class AccionesPropiasRevisionTest {
         assertEquals("Te falta 1: Leche (2 l).", run(s, "compras").message)
     }
 
+    /** «Al salir de casa» lleva la lista de la compra en el texto: lo que se añade o se compra desde Siri, con la app cerrada, lo pone al día. */
+    @Test fun laCompraDesdeSiriPoneAlDiaElAvisoDelLugar() {
+        com.allthis.ios.data.Notifier.permissionState = true; com.allthis.ios.data.Notifier.scheduled = emptyList()
+        val s = store(AppData(places = listOf(com.allthis.ios.data.Place("casa", "Casa de prueba", 42.85, -2.67, shopping = true))))
+        fun aviso() = com.allthis.ios.data.Notifier.scheduled.firstOrNull { it.id.contains("place.casa.out") }?.body.orEmpty()
+        fun siri(code: String, p: Map<String, String> = emptyMap()) = OwnActions.runExternal(code, p, readable = true, store = { s }, now = now).also { assertTrue(it.ok, it.message) }
+        siri("compra", mapOf("texto" to "leche y pan"))
+        assertTrue("leche" in aviso().lowercase() && "pan" in aviso().lowercase(), aviso())
+        siri("comprado", mapOf("texto" to "leche"))
+        assertTrue("leche" !in aviso().lowercase() && "pan" in aviso().lowercase(), aviso())
+        // Una consulta no reprograma nada.
+        val antes = com.allthis.ios.data.Notifier.schedules
+        siri("compras")
+        assertEquals(antes, com.allthis.ios.data.Notifier.schedules)
+    }
+
     // 10. Con la lista protegida o el bloqueo general, la respuesta de una escritura no dice qué había ya.
     @Test fun lasEscriturasNoEnsenanLoProtegido() {
         val base = AppData(shopping = listOf(ShoppingItem("x", "Leche")), userCategories = listOf(UserCategory("Mascotas")))
