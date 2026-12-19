@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -116,14 +117,18 @@ fun HomeScreen(
     val sections = HomeSections.visible(data)
     val (next, nextNow) = rememberNextDay(data, HomeSections.HERO in sections)
 
+    val list = rememberLazyListState()
+    val homeScroll = LocalHomeScroll.current
+    androidx.compose.runtime.SideEffect { homeScroll.list = list }
+
     Column(Modifier.fillMaxSize()) {
     LazyColumn(
-        Modifier.weight(1f).fillMaxWidth(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 24.dp),
+        Modifier.weight(1f).fillMaxWidth(), list,
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = homeTop, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item(key = "header") {
-            Box(Modifier.themeDecor(theme.layout, AllThisColors.Sage, AllThisColors.AccentTop, 18.dp)) {
+            Box(if (glowsAtRoot(theme.layout)) Modifier else Modifier.themeDecor(theme.layout, AllThisColors.Sage, AllThisColors.AccentTop, 18.dp)) {
                 Header(data.avatarPath, attention.isNotEmpty(), onBell = { showAttention = !showAttention },
                     onAdd = { go(Screen.NoteEdit(null)) }, onSettings = { go(Screen.Settings) }, onSearch = { SearchMemory.clear(); go(Screen.Search) })
             }

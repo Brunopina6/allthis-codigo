@@ -44,6 +44,7 @@ import com.allthis.core.designsystem.theme.AppThemes
 import com.allthis.core.designsystem.theme.ThemeState
 import com.allthis.feature.dashboard.nodeStyle
 import com.allthis.ios.data.Store
+import com.allthis.ios.ui.homeGlow
 import com.allthis.ios.ui.glassBackground
 import com.allthis.ios.data.tickReminders
 import com.allthis.ios.data.toggleHabitDay
@@ -621,10 +622,12 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // Temas de cristal (17-dic): el fondo, las tarjetas, la cápsula y la barra los leen. El logo no depende del tema.
     val glass = com.allthis.ios.ui.GlassThemes.spec(data.themeKey)
+    val homeScroll = remember { com.allthis.ios.ui.HomeScroll() }
     val cardDecor = remember(glass) { glass?.let { com.allthis.ios.ui.cardDecorOf(it) } }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalBackOverrides provides overrides,
         com.allthis.ios.ui.LocalGlass provides glass,
+        com.allthis.ios.ui.LocalHomeScroll provides homeScroll,
         com.allthis.core.designsystem.component.LocalCardDecor provides cardDecor,
         com.allthis.ios.ui.LocalLogo provides com.allthis.ios.data.AppLogo.normalized(data.logo),
     ) { AllThisTheme(visualPrefs = visual) {
@@ -636,6 +639,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         Box(
             Modifier.fillMaxSize()
                 .then(glass?.let { Modifier.glassBackground(it) } ?: Modifier.background(Brush.verticalGradient(listOf(theme.background, theme.backgroundAlt))))
+                .homeGlow(layout, !locked && stack.lastOrNull() == Screen.Home, visual.animationsEnabled, homeScroll, com.allthis.ios.ui.safeArea())
                 // Tocar fuera de un campo cierra el teclado (el numérico de iPhone no tiene tecla para cerrarlo).
                 .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }
                 // Deslizar desde el borde izquierdo para volver (también si iOS no entrega su propio gesto).

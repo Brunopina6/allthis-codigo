@@ -160,6 +160,31 @@ class CabeceraTest {
         }
     }
 
+    /** El resplandor sigue por detrás de la hora: sin raya donde empieza la lista. */
+    @Test fun resplandorSinCorteEnLaZonaSegura() {
+        for (tema in listOf("neon", "amethyst", "blue")) for (ancho in listOf(320, 390, 430)) {
+            val s = conDatos(tema); s.update { it.copy(animationsOn = false) }
+            val top = 59
+            val scene = ImageComposeScene(ancho * 2, 1688, Density(2f, 1f)) {
+                CompositionLocalProvider(LocalTestSafeArea provides WindowInsets(0, top * 2, 0, 68)) { AllThisIosApp(s, Screen.Home) }
+            }
+            var t = 0L; repeat(10) { scene.render(t); t += 16_000_000 }
+            fun revisar(caso: String) {
+                val px = org.jetbrains.skia.Bitmap.makeFromImage(scene.render(t))
+                // A los lados de los botones también hay fondo: se mira toda la línea.
+                for (x in 0 until ancho * 2) {
+                    val a = px.getColor(x, top * 2 - 1); val b = px.getColor(x, top * 2)
+                    for (bit in listOf(0, 8, 16)) assertTrue(kotlin.math.abs((a shr bit and 255) - (b shr bit and 255)) <= 3, "raya en x=$x: $caso, ${a.toUInt().toString(16)} y ${b.toUInt().toString(16)}")
+                }
+                // El resplandor sigue existiendo y llega a la zona de la hora.
+                val lejos = px.getColor(4, top * 2 - 1); val cerca = px.getColor((ancho * 2 * 0.85f).toInt(), top * 2 - 1)
+                assertTrue((0..2).sumOf { kotlin.math.abs((lejos shr it * 8 and 255) - (cerca shr it * 8 and 255)) } > 12, "sin resplandor: $caso")
+            }
+            revisar("$tema, $ancho pt")
+            scene.close()
+        }
+    }
+
     /** Capturas a 320/390/430 pt, 100 % y 150 %, con el recorte dibujado (Dynamic Island) salvo a 320 (SE). */
     @Test fun capturas() {
         val out = File(System.getProperty("allthis.capturas.dir") ?: "build/capturas-rediseno").apply { mkdirs() }

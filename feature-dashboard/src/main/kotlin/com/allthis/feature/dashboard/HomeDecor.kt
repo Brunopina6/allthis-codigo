@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
@@ -19,8 +20,15 @@ import com.allthis.core.designsystem.theme.HomeLayout
  */
 internal fun Modifier.themeDecor(layout: HomeLayout, accent: Color, top: Color, sidePad: androidx.compose.ui.unit.Dp): Modifier = drawBehind {
     val pad = sidePad.toPx()
-    val w = size.width + pad * 2
-    translate(left = -pad, top = -4.dp.toPx()) {
+    drawThemeDecor(layout, accent, top, -pad, -4.dp.toPx(), size.width + pad * 2)
+}
+
+/**
+ * El mismo adorno en un sitio y con un ancho dados (el iPhone lo pinta en la raíz para que siga por detrás de la hora).
+ * [strength] atenúa los resplandores al entrar y salir de Inicio; la cinta no la usa.
+ */
+internal fun DrawScope.drawThemeDecor(layout: HomeLayout, accent: Color, top: Color, left: Float, y: Float, w: Float, strength: Float = 1f) {
+    translate(left = left, top = y) {
         when (layout) {
             HomeLayout.TERRACOTTA -> {
                 val h = 250.dp.toPx()
@@ -43,10 +51,10 @@ internal fun Modifier.themeDecor(layout: HomeLayout, accent: Color, top: Color, 
                 val h = 230.dp.toPx()
                 // Onda difuminada: un degradado radial sin bordes.
                 val c = Offset(w * 0.98f, h * 0.30f)
-                drawCircle(Brush.radialGradient(listOf(top.copy(alpha = 0.42f), accent.copy(alpha = 0.18f), accent.copy(alpha = 0f)), center = c, radius = w * 0.42f), radius = w * 0.42f, center = c)
+                drawCircle(Brush.radialGradient(listOf(top.copy(alpha = 0.42f * strength), accent.copy(alpha = 0.18f * strength), accent.copy(alpha = 0f)), center = c, radius = w * 0.42f), radius = w * 0.42f, center = c)
             }
             HomeLayout.AMETHYST, HomeLayout.NEON -> drawCircle(
-                Brush.radialGradient(listOf(accent.copy(alpha = 0.16f), Color.Transparent), center = Offset(w * 0.85f, 0f), radius = w * 0.7f),
+                Brush.radialGradient(listOf(accent.copy(alpha = 0.16f * strength), Color.Transparent), center = Offset(w * 0.85f, 0f), radius = w * 0.7f),
                 radius = w * 0.7f, center = Offset(w * 0.85f, 0f),
             )
             else -> Unit
