@@ -8,7 +8,7 @@ que habla el protocolo ADB de verdad. Cada fabricante puede rechazar alguna orde
 
 ## Matriz
 
-| Función de atvTools | AllThis 0.16.0 | Prueba |
+| Función de atvTools | AllThis (0.16.0 y lo añadido el 19-dic) | Prueba |
 |---|---|---|
 | Buscar equipos en la red | Sí, por sus anuncios (Bonjour). No se barren puertos | `CyberlabRevisionTest`, `OptimizarTvTest` |
 | Emparejar con código (Android 11+) | Sí, desde antes | `AdbPairingTest` |
@@ -16,17 +16,17 @@ que habla el protocolo ADB de verdad. Cada fabricante puede rechazar alguna orde
 | Reconectar | Sí: un intento solo tras un corte, sin repetir la orden. Si cambió de puerto, se arregla solo; si cambió de IP, se pregunta | `cambioDePuertoSeArreglaSolo`, `cambioDeIpSePregunta`, `corteAMitad…` |
 | Mando, cruceta, volumen | Sí | `flujoDePantalla` |
 | Números, canales, fuente, guía, reproducción, encender y apagar pantalla, pulsación larga | Sí. Cada TV decide qué teclas atiende | Reglas probadas; efecto sin probar |
-| Ratón | **Parcial**: se toca un punto de la última captura. No hay puntero en directo | Sin prueba propia del toque |
+| Ratón | **Parcial**: se toca un punto de la última captura. No hay puntero en directo | `tocarBorrarDatosYVaciarTemporales` |
 | Teclado y pegar texto | Sí, solo letras sin acentos (límite de `input text`) | `flujoDePantalla` |
 | Apps: abrir, cerrar, desinstalar, instalar APK | Sí, con confirmación | `flujoDePantalla` |
 | Apps: filtros, tamaños, en marcha | Sí | `aplicacionesPermisosYApk` |
 | Permisos de apps | Sí, los que Android deja dar o quitar, uno a uno | `aplicacionesPermisosYApk` |
 | Desactivar y activar apps | Sí, con historial y marcha atrás | `aplicacionesPermisosYApk` |
-| Borrar datos de una app | Sí, solo de las instaladas por la persona | Solo la negativa en las del sistema |
+| Borrar datos de una app | Sí, solo de las instaladas por la persona | `tocarBorrarDatosYVaciarTemporales` |
 | Copiar el APK | Sí. Si viene en varias partes se avisa y no se copia | `aplicacionesPermisosYApk` |
-| Vaciar temporales de todas | Sí; dice cuánto se ha liberado de verdad | Sin prueba propia |
+| Vaciar temporales de todas | Sí; dice cuánto se ha liberado de verdad | `tocarBorrarDatosYVaciarTemporales` |
 | Archivos: ver, traer, enviar, crear, renombrar, borrar | Sí, en la memoria del TV y USB. Máximo 100 MB al traer. Nunca se escribe encima | `archivosVer…`, `enviarNoPisaLoQueHabia` |
-| Archivos: copiar y mover entre carpetas | **No** | — |
+| Archivos: copiar y mover entre carpetas | Sí, archivos sueltos (19-dic). Se compara el tamaño antes de borrar el original. Carpetas enteras, no | `copiarYMoverEntreCarpetas`, `moverConCorteConservaElOriginal` |
 | Archivos: raíz del sistema | **No**, a propósito | `rutasNombresYOrdenesCerradas` |
 | Captura | Sí | `flujoDePantalla` |
 | Grabar la pantalla | Sí: 10, 30 o 60 s, sin sonido. Lo protegido sale negro | `grabacionSeTraeYNoDejaRestos` |
@@ -57,6 +57,6 @@ Las aplicaciones se desactivan (`pm disable-user --user 0`), nunca se desinstala
 ## Pendiente con un TV propio
 1. Conectar, cortar el Wi-Fi del TV y ver si vuelve solo. Apagar y encender la «Depuración inalámbrica» (cambia el puerto).
 2. Teclas nuevas, toque sobre la captura y grabación de 10 s.
-3. Traer y enviar una foto; crear, renombrar y borrar una carpeta de prueba.
+3. Traer y enviar una foto; crear, renombrar y borrar una carpeta de prueba; copiar y mover una foto de prueba al USB.
 4. Optimizar: mirar el diagnóstico, aplicar **un solo cambio** de poco riesgo, reiniciar el TV y restaurarlo.
 5. Animaciones: cambiar, comprobar y «Dejarlo como estaba».

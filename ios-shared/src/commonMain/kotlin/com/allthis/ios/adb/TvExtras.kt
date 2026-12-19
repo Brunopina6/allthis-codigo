@@ -15,6 +15,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class AppFilter(val label: String) { All("Todas"), Running("En marcha"), Disabled("Desactivadas") }
 
+/** Un archivo elegido para llevarlo a otra carpeta ([path] completo). */
+internal data class PickedFile(val path: String, val file: TvFile) { val dir: String get() = path.substringBeforeLast('/') }
+
 /** Una app abierta en detalle: sus permisos y lo que ocupa. */
 internal data class AppDetail(val pkg: String, val permissions: List<AppPermission>)
 
@@ -24,6 +27,8 @@ internal data class TvExtrasState(
     val roots: List<String> = listOf(TvPath.home),
     /** null = todavía no se ha leído. */
     val files: List<TvFile>? = null,
+    /** Archivo elegido para copiar o mover: se abre la carpeta de destino y se elige allí. */
+    val picked: PickedFile? = null,
     // Aplicaciones
     val filter: AppFilter = AppFilter.All,
     val sizes: Map<String, AppSize> = emptyMap(),
@@ -117,6 +122,53 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
             c.say(if (r.ok && name in now && f.name !in now) "Nombre cambiado" else "El TV no ha cambiado el nombre")
         }
         return null
+    }
+
+    /** Elige un archivo para llevarlo a otra carpeta. Las carpetas enteras no: no se podría comprobar bien que ha llegado todo. */
+    fun pick(f: TvFile) {
+        val path = TvPath.child(_state.value.dir, f.name)
+        if (f.dir || !TvPath.isValid(path)) return
+        _state.update { it.copy(picked = PickedFile(path, f)) }
+    }
+
+    fun dropPicked() = _state.update { it.copy(picked = null) }
+
+    /**
+     * Copia o mueve el archivo elegido a la carpeta abierta. Nunca escribe encima. Se copia con un nombre provisional, se compara el
+     * tamaño y solo entonces toma su nombre; al mover, el original se borra lo último. Si se corta a mitad, el original sigue donde estaba.
+     */
+    fun place(move: Boolean) {
+        val p = _state.value.picked ?: return
+        val dir = _state.value.dir
+        val name = p.file.name
+        val target = TvPath.child(dir, name)
+        if (dir == p.dir) return c.say("Ya está en esta carpeta. Abre la de destino.")
+        if (!TvPath.canChange(target)) return c.say("Esa carpeta la usa Android: elige otra")
+        if (move && !TvPath.canChange(p.path)) return c.say("Ese archivo lo usa Android: se puede copiar, pero no mover")
+        c.withAdb(if (move) "Moviendo $name" else "Copiando $name") { a ->
+            val source = a.list(p.dir).firstOrNull { it.name == name && !it.dir }
+            if (source == null) { dropPicked(); return@withAdb c.say("Ese archivo ya no está donde estaba. No se ha cambiado nada.") }
+            val partName = "$name$partSuffix"
+            val before = a.list(dir)
+            if (before.any { it.name.equals(name, true) }) return@withAdb c.say("En esta carpeta ya hay algo con ese nombre. No se ha cambiado nada.")
+            if (before.any { it.name.equals(partName, true) }) return@withAdb c.say("Aquí hay una copia a medias («$partName»). Bórrala y vuelve a probar.")
+            val part = TvPath.child(dir, partName)
+            a.shell(TvCommands.copy(p.path, part), longMs)
+            if (a.list(dir).firstOrNull { it.name == partName }?.size != source.size) {
+                a.shell(TvCommands.removeFile(part)); show(a, dir)
+                return@withAdb c.say("No se ha podido copiar entero: puede que no quede sitio. El original sigue donde estaba.")
+            }
+            a.shell(TvCommands.move(part, target))
+            show(a, dir)
+            if (_state.value.files.orEmpty().firstOrNull { it.name == name }?.size != source.size) {
+                a.shell(TvCommands.removeFile(part)); show(a, dir)
+                return@withAdb c.say("El TV no ha terminado la copia. El original sigue donde estaba.")
+            }
+            dropPicked()
+            if (!move) return@withAdb c.say("Copiado y comprobado")
+            a.shell(TvCommands.removeFile(p.path))
+            c.say(if (a.list(p.dir).none { it.name == name }) "Movido y comprobado" else "Copiado, pero el TV no ha dejado borrar el original: está en las dos carpetas.")
+        }
     }
 
     fun askDelete(f: TvFile) {
@@ -260,6 +312,8 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
         /** Todo pasa por la memoria del iPhone antes de guardarse: más grande, iOS podría cerrar la app. */
         const val maxPull = 100 * 1024 * 1024
         const val longMs = 120_000L
+        /** Mientras se copia, el archivo lleva este final: si se corta, se ve que está a medias. */
+        const val partSuffix = ".allthis-parcial"
         /** Lo que se espera tras un toque antes de mirar la pantalla (las pruebas lo acortan). */
         internal var tapGapMs = 700L
     }

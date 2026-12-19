@@ -77,6 +77,8 @@ internal object TvCommands {
     // Archivos: nunca con -r, para que una carpeta con cosas dentro no se pueda borrar de golpe.
     fun mkdir(path: String) = cmd("mkdir", "mkdir", TvPath.require(path))
     fun move(from: String, to: String) = cmd("mv", "mv", "-n", TvPath.require(from), TvPath.require(to))
+    /** -n: nunca escribe encima de lo que ya exista. Solo archivos sueltos (sin -r). */
+    fun copy(from: String, to: String) = cmd("cp", "cp", "-n", TvPath.require(from), TvPath.require(to))
     fun removeFile(path: String) = cmd("rm", "rm", "-f", TvPath.require(path))
     fun removeEmptyDir(path: String) = cmd("rmdir", "rmdir", TvPath.require(path))
     fun storages() = cmd("ls-storage", "ls", "/storage")

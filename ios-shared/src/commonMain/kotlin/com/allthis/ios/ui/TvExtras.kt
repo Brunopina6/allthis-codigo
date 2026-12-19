@@ -135,6 +135,7 @@ private fun PermissionList(vm: DeviceToolsController, d: AppDetail) {
 
 // ---------- Archivos ----------
 
+@OptIn(ExperimentalLayoutApi::class)
 internal fun LazyListScope.tvFiles(vm: DeviceToolsController, x: TvExtrasState) {
     item("carpeta") {
         var name by remember(x.dir) { mutableStateOf("") }
@@ -152,11 +153,27 @@ internal fun LazyListScope.tvFiles(vm: DeviceToolsController, x: TvExtrasState) 
             SubtleButton("Crear carpeta", { problem = vm.extras.makeDir(name); if (problem == null) name = "" }, Modifier.testTag("crear-carpeta"))
         }
     }
+    x.picked?.let { p ->
+        item("llevar") {
+            AllThisCard(Modifier.fillMaxWidth().testTag("llevar-archivo")) {
+                Text("Llevar «${p.file.name}»", color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold)
+                Note(if (x.dir == p.dir) "Abre la carpeta de destino y elige aquí qué hacer." else "Está en ${p.dir}. Destino: ${x.dir}. Nunca se escribe encima de otro archivo.")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (x.dir != p.dir) {
+                        SubtleButton("Copiar aquí", { vm.extras.place(move = false) }, Modifier.testTag("copiar-aqui"))
+                        SubtleButton("Mover aquí", { vm.extras.place(move = true) }, Modifier.testTag("mover-aqui"))
+                    }
+                    SubtleButton("Cancelar", { vm.extras.dropPicked() }, Modifier.testTag("llevar-cancelar"))
+                }
+            }
+        }
+    }
     val files = x.files
     if (files != null && files.isEmpty()) item("carpeta-vacia") { Note("La carpeta está vacía, o el TV no deja verla.", Modifier.testTag("carpeta-vacia")) }
     files.orEmpty().forEach { f -> item("archivo-${f.dir}-${f.name}") { FileRow(vm, x.dir, f) } }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FileRow(vm: DeviceToolsController, dir: String, f: TvFile) {
     var renaming by remember(f.name) { mutableStateOf(false) }
@@ -164,8 +181,9 @@ private fun FileRow(vm: DeviceToolsController, dir: String, f: TvFile) {
     AllThisCard(Modifier.fillMaxWidth().testTag("tv-${f.name}"), onClick = if (f.dir) ({ vm.extras.openDir(TvPath.child(dir, f.name)) }) else null) {
         Text(f.name, color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold)
         Note(listOfNotNull(if (f.dir) "Carpeta" else SizeFormat.bytes(f.size), if (f.modified > 0) formatMillis(f.modified * 1000) else null).joinToString(" · "))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!f.dir) SubtleButton("Traer al iPhone", { vm.extras.download(f) }, Modifier.testTag("traer-${f.name}"), icon = AllThisIcons.Download)
+            if (!f.dir) SubtleButton("Copiar o mover", { vm.extras.pick(f) }, Modifier.testTag("llevar-${f.name}"))
             if (canChange) SubtleButton("Renombrar", { renaming = true }, Modifier.testTag("renombrar-${f.name}"))
             if (canChange) SubtleButton("Borrar", { vm.extras.askDelete(f) }, Modifier.testTag("borrar-${f.name}"), color = AllThisColors.Danger)
         }

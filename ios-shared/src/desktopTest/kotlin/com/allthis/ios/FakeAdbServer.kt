@@ -46,6 +46,8 @@ class FakeAdbServer(
     @Volatile var badChecksums = 0
     @Volatile var clientBanner: String? = null
     var png: ByteArray = ByteArray(0)
+    /** Sin sitio: «cp» deja medio archivo. */
+    @Volatile var diskFull = false
     /** Lecturas de /proc/stat servidas (cada una avanza los contadores). */
     @Volatile var cpuReads = 0
     /** false = el TV no tiene `thermalservice` y se usa thermal_zone0. */
@@ -349,6 +351,11 @@ class FakeAdbServer(
             a == listOf("dumpsys", "diskstats") -> "Package Names: [\"com.netflix.ninja\",\"org.videolan.vlc\"]\nApp Sizes: [1048576,2097152]\nApp Data Sizes: [1048576,0]\nCache Sizes: [1048576,0]\n" to 0
             a == listOf("ls", "/storage") -> "1A2B-3C4D\nemulated\nself\n" to 0
             a.firstOrNull() == "mkdir" -> if (dirs.add(a[1])) "" to 0 else "mkdir: exists\n" to 1
+            a.take(2) == listOf("cp", "-n") -> {
+                val f = files[a[2]]
+                if (f == null) "cp: no such file\n" to 1
+                else { if (!files.containsKey(a[3])) files[a[3]] = if (diskFull) f.copyOf(f.size / 2) else f.copyOf(); if (diskFull) "cp: No space left on device\n" to 1 else "" to 0 }
+            }
             a.take(2) == listOf("mv", "-n") -> { files.remove(a[2])?.let { files[a[3]] = it }; "" to 0 }
             a.firstOrNull() == "rmdir" -> if (files.keys.any { it.startsWith(a[1] + "/") }) "rmdir: not empty\n" to 1 else { dirs -= a[1]; "" to 0 }
             a.take(2) == listOf("input", "tap") -> "" to 0

@@ -345,6 +345,62 @@ class OptimizarTvTest {
         assertTrue(srv.commands.none { it.startsWith("rm -r") })
     }
 
+    @Test fun copiarYMoverEntreCarpetas() {
+        val foto = ByteArray(9_000) { (it % 251).toByte() }
+        srv.files["/sdcard/Download/foto.jpg"] = foto; srv.files["/sdcard/Download/otra.jpg"] = ByteArray(5)
+        srv.files["/sdcard/Movies/otra.jpg"] = ByteArray(3)
+        srv.dirs += listOf("/sdcard/Movies", "/storage/1A2B-3C4D")
+        fun en(dir: String) { vm.extras.openDir(dir); idle() }
+        fun elegir(n: String) = vm.extras.pick(vm.extras.state.value.files!!.single { it.name == n })
+        fun parciales() = srv.files.keys.filter { it.endsWith(TvExtras.partSuffix) }
+        conectar(); en("/sdcard/Download")
+        // En la misma carpeta no hace nada; en las de Android tampoco.
+        elegir("foto.jpg"); vm.extras.place(move = false); assertTrue(vm.state.value.message!!.contains("Ya está"))
+        en("/sdcard/Android"); vm.extras.place(move = true); assertTrue(vm.state.value.message!!.contains("la usa Android"))
+        assertTrue(srv.commands.none { it.startsWith("cp") || it.startsWith("mv") })
+        // Copiar: el original sigue y el contenido es el mismo.
+        en("/sdcard/Movies"); vm.extras.place(move = false); idle()
+        assertContentEquals(foto, srv.files["/sdcard/Movies/foto.jpg"]); assertTrue("/sdcard/Download/foto.jpg" in srv.files.keys)
+        assertNull(vm.extras.state.value.picked); assertTrue(parciales().isEmpty())
+        // Ya existe algo con ese nombre: no se pisa.
+        en("/sdcard/Download"); elegir("otra.jpg"); en("/sdcard/Movies"); vm.extras.place(move = true); idle()
+        assertEquals(3, srv.files["/sdcard/Movies/otra.jpg"]!!.size); assertEquals(5, srv.files["/sdcard/Download/otra.jpg"]!!.size)
+        // Sin sitio en el USB: el original sigue, no queda nada a medias y se dice.
+        srv.diskFull = true; en("/storage/1A2B-3C4D"); vm.extras.place(move = true); idle()
+        assertEquals(5, srv.files["/sdcard/Download/otra.jpg"]!!.size); assertTrue(srv.files.keys.none { it.startsWith("/storage/") })
+        assertTrue(vm.state.value.message!!.contains("original sigue"))
+        // Con sitio, se mueve; el original se borra lo último.
+        srv.diskFull = false; vm.extras.place(move = true); idle()
+        assertEquals(5, srv.files["/storage/1A2B-3C4D/otra.jpg"]!!.size); assertFalse("/sdcard/Download/otra.jpg" in srv.files.keys)
+        assertEquals(TvCommands.removeFile("/sdcard/Download/otra.jpg").text, srv.commands.last { it.startsWith("rm") || it.startsWith("mv") })
+        assertTrue(parciales().isEmpty()); assertTrue(vm.state.value.message!!.contains("Movido"))
+    }
+
+    @Test fun moverConCorteConservaElOriginal() {
+        srv.files["/sdcard/Download/foto.jpg"] = ByteArray(9_000); srv.dirs += "/sdcard/Movies"
+        conectar(); vm.extras.openDir("/sdcard/Download"); idle()
+        vm.extras.pick(vm.extras.state.value.files!!.single { it.name == "foto.jpg" }); vm.extras.openDir("/sdcard/Movies"); idle()
+        srv.dropOn = "cp"
+        vm.extras.place(move = true); idle()
+        assertEquals(9_000, srv.files["/sdcard/Download/foto.jpg"]!!.size)
+        assertFalse("/sdcard/Movies/foto.jpg" in srv.files.keys, "a medias no puede llevar el nombre bueno")
+        assertEquals(1, srv.commands.count { it.startsWith("cp") }, "no se repite la orden sola")
+    }
+
+    @Test fun tocarBorrarDatosYVaciarTemporales() {
+        conectar(); vm.setTab(DevTab.Apps); until("apps") { vm.state.value.apps != null }; idle()
+        vm.extras.tap(640, 360); idle()
+        val orden = srv.commands.toList()
+        assertTrue(orden.indexOf("input tap 640 360") in 0 until orden.lastIndexOf("exec:screencap -p"), "primero toca y después mira")
+        assertFailsWith<IllegalArgumentException> { TvCommands.tap(-1, 5) }
+        vm.extras.askClearData("org.videolan.vlc"); assertTrue(srv.commands.none { it.startsWith("pm clear") }); confirmar()
+        assertEquals(1, srv.commands.count { it == "pm clear org.videolan.vlc" }); assertEquals("Datos borrados", vm.state.value.message)
+        vm.extras.askTrimCaches(); assertTrue(srv.commands.none { it.startsWith("pm trim") }); confirmar()
+        assertEquals(1, srv.commands.count { it.startsWith("pm trim-caches") })
+        // El TV simulado no gana espacio: no se presume de haber liberado nada.
+        assertTrue(vm.state.value.message!!.contains("Apenas"), vm.state.value.message)
+    }
+
     @Test fun enviarNoPisaLoQueHabia() {
         val f = File(kotlin.io.path.createTempDirectory("envio").toFile(), "nota.txt").apply { writeText("nueva") }
         srv.files["/sdcard/Download/nota.txt"] = "vieja".toByteArray()
