@@ -28,6 +28,7 @@ object Licenses {
         LibraryLicense("swift-crypto", LicenseKind.APACHE, "https://github.com/apple/swift-crypto"),
         LibraryLicense("swift-numerics", LicenseKind.APACHE, "https://github.com/apple/swift-numerics"),
         LibraryLicense("swift-xet", LicenseKind.APACHE, "https://github.com/huggingface/swift-xet"),
+        LibraryLicense("scrcpy (programa 5.1 para el televisor, sin cambios)", LicenseKind.APACHE, "https://github.com/Genymobile/scrcpy", "Copyright (C) 2018 Genymobile. Copyright (C) 2018-2026 Romain Vimont"),
         LibraryLicense("metal-cpp", LicenseKind.APACHE, "https://developer.apple.com/metal/cpp/", "Copyright © 2023 Apple Inc."),
         LibraryLicense("EventSource", LicenseKind.MIT, "https://github.com/mattt/EventSource", "Copyright 2025 Mattt (https://mat.tt)"),
         LibraryLicense("{fmt}", LicenseKind.MIT, "https://github.com/fmtlib/fmt", "Copyright (c) 2012 - present, Victor Zverovich and {fmt} contributors"),

@@ -88,6 +88,8 @@ class FakeAdbServer(
     val failing = ConcurrentHashMap<String, Pair<String, Int>>()
     @Volatile var props = ""
     @Volatile var netReads = 0
+    /** Lo que hace el programa de scrcpy en este TV, o null si no arranca. */
+    @Volatile var scrcpy: FakeScrcpy? = null
 
     init {
         thread(isDaemon = true, name = "adb-simulado") {
@@ -180,7 +182,7 @@ class FakeAdbServer(
         private fun serve() {
             while (!closed) {
                 val m = read()
-                if (m.cmd != OPEN) continue
+                if (m.cmd != OPEN) { live[m.a1]?.let { l -> when (m.cmd) { OKAY -> l.acks.put(true); WRTE -> { l.received(m.data); send(OKAY, l.remote, l.local) }; CLSE -> { live.remove(l.remote); l.acks.put(false) } } }; continue }
                 val service = String(m.data).trimEnd('\u0000')
                 val local = m.a0
                 val remote = nextId++
@@ -196,6 +198,21 @@ class FakeAdbServer(
                         writeChunks(remote, local, packets.toByteArray())
                         send(CLSE, remote, local)
                         served.incrementAndGet()
+                    }
+                    service == "shell:true" -> { events += "ping"; send(OKAY, remote, local); send(CLSE, remote, local) }
+                    service.startsWith("shell:CLASSPATH=") -> {
+                        val cmd = service.removePrefix("shell:"); commands += cmd
+                        val l = Live(remote, local) {}; live[remote] = l
+                        send(OKAY, remote, local)
+                        val f = scrcpy
+                        val jar = files.remove(cmd.substringAfter("CLASSPATH=").substringBefore(' ')) // se borra solo, como el de verdad
+                        if (f == null || jar == null) thread(isDaemon = true) { l.write("Aborted\n".toByteArray()); l.end() } else f.run(cmd, jar, l)
+                    }
+                    service.startsWith("localabstract:") -> {
+                        val f = scrcpy
+                        val l = Live(remote, local) { d -> f?.received(d) }
+                        if (f == null || !f.accepts(service.removePrefix("localabstract:"))) send(CLSE, 0, local)
+                        else { live[remote] = l; send(OKAY, remote, local); f.accepted(l) }
                     }
                     service.startsWith("shell:") -> {
                         val cmd = service.removePrefix("shell:")
@@ -216,6 +233,20 @@ class FakeAdbServer(
                     else -> send(CLSE, 0, local)
                 }
             }
+        }
+
+        private val live = ConcurrentHashMap<Int, Live>()
+
+        /** Un canal que sigue abierto mientras se atienden otros. Escribe desde su propio hilo y espera el OKAY de cada trozo. */
+        inner class Live(val remote: Int, val local: Int, val received: (ByteArray) -> Unit) : FakeScrcpy.Channel {
+            val acks = java.util.concurrent.LinkedBlockingQueue<Boolean>()
+            override fun write(data: ByteArray) {
+                for (off in data.indices step maxData) {
+                    send(WRTE, remote, local, data.copyOfRange(off, minOf(off + maxData, data.size)))
+                    if (acks.take() != true) throw java.io.IOException("canal cerrado")
+                }
+            }
+            override fun end() { if (live.remove(remote) != null) send(CLSE, remote, local) }
         }
 
         private fun writeChunks(remote: Int, local: Int, data: ByteArray) {

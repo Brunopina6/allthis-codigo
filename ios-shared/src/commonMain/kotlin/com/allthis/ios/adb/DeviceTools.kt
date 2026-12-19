@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
 internal enum class DevTab(val label: String) {
-    Remote("Mando"), Apps("Apps"), Capture("Captura"), Optimize("Optimizar"), Monitor("Monitor"), Console("Consola"), Files("Archivos"),
+    Remote("Mando"), Apps("Apps"), Capture("Captura"), Optimize("Optimizar"), Monitor("Monitor"), Mirror("En directo"), Console("Consola"), Files("Archivos"),
 }
 
 internal enum class LinkState(val label: String) {
@@ -119,6 +119,8 @@ internal class DeviceToolsController(
     private var stopBrowse: (() -> Unit)? = null
     private val catalog: DebloatCatalog = DebloatCatalog.builtIn
     val extras = TvExtras(this, store, clock)
+    val mirror = TvMirror(this, scope, clock)
+    internal val activeDevice: TvDevice? get() = devices.firstOrNull { it.id == _state.value.activeId }?.takeIf { _state.value.connected }
     /** Ya se ha intentado volver solo desde la última vez que la persona pulsó conectar o que algo funcionó. */
     private var retried = false
 
@@ -134,6 +136,7 @@ internal class DeviceToolsController(
     fun setTab(t: DevTab) {
         _state.update { it.copy(tab = t) }
         if (t != DevTab.Monitor) stopMonitorAuto()
+        if (t != DevTab.Mirror) mirror.stop()
         when (t) {
             DevTab.Apps -> if (_state.value.apps == null) loadApps()
             DevTab.Optimize -> if (_state.value.inventory == null) loadInventory()
@@ -245,13 +248,7 @@ internal class DeviceToolsController(
                 val pub = withContext(Dispatchers.Default) { AdbKeyStore.publicKey(d.id, create = true) }
                     ?: throw AdbUnavailableException("No se pudo crear la clave en el Llavero del iPhone")
                 _state.update { it.copy(fingerprint = AdbKeyFormat.fingerprint(pub)) }
-                // Si el TV responde STLS (Depuración inalámbrica), TLS 1.3 con el certificado de la clave de este equipo.
-                val upgrade = AdbTlsUpgrade { plain ->
-                    val identity = withContext(Dispatchers.Default) { AdbTlsIdentity.forDevice(d.id, clock() / 1000) }
-                        ?: throw AdbUnavailableException("No se pudo preparar el certificado en el Llavero del iPhone")
-                    AdbTls.upgrade(plain, identity, tlsTimeoutMs)
-                }
-                val c = AdbClient.connect(ep.host, ep.port, KeychainSigner(d.id), tlsUpgrade = upgrade) { answered = true; _state.update { it.copy(link = LinkState.WaitingApproval) } }
+                val c = dial(d) { answered = true; _state.update { it.copy(link = LinkState.WaitingApproval) } }
                 answered = true
                 client = c
                 val props = AdbParsers.getprop(c.shell(AdbCommands.getprop()).output)
@@ -286,6 +283,21 @@ internal class DeviceToolsController(
             }
         }
     }
+
+    /** Abre una conexión nueva con [d]. Quien la pide la cierra. */
+    internal suspend fun dial(d: TvDevice, onWaitingApproval: () -> Unit): AdbClient {
+        val ep = LanAddress.fromDiscovered(d.host, d.port) ?: throw AdbUnavailableException("La dirección guardada no es válida")
+        // Si el TV responde STLS (Depuración inalámbrica), TLS 1.3 con el certificado de la clave de este equipo.
+        val upgrade = AdbTlsUpgrade { plain ->
+            val identity = withContext(Dispatchers.Default) { AdbTlsIdentity.forDevice(d.id, clock() / 1000) }
+                ?: throw AdbUnavailableException("No se pudo preparar el certificado en el Llavero del iPhone")
+            AdbTls.upgrade(plain, identity, tlsTimeoutMs)
+        }
+        return AdbClient.connect(ep.host, ep.port, KeychainSigner(d.id), tlsUpgrade = upgrade, onWaitingApproval = onWaitingApproval)
+    }
+
+    /** Orden de limpieza: si ya no hay conexión, no pasa nada ni se avisa. */
+    internal fun quietShell(cmd: ShellCommand) { if (client != null && _state.value.connected) withAdb(null) { it.shell(cmd) } }
 
     /** Un solo intento automático tras un corte. No repite la orden que falló: puede que sí llegara. */
     private fun comeBack() {
@@ -352,6 +364,7 @@ internal class DeviceToolsController(
 
     fun disconnect() {
         stopMonitorAuto()
+        mirror.stop()
         job?.cancel(); job = null
         ops.cancelChildren()
         client?.close(); client = null

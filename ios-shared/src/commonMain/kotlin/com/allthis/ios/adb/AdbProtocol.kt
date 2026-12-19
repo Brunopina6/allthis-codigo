@@ -115,12 +115,12 @@ internal class AdbClient private constructor(private var socket: AdbSocket) : Ad
         }
     }
 
-    private suspend fun send(m: AdbMessage) {
+    internal suspend fun send(m: AdbMessage) {
         if (closed) throw AdbUnavailableException("Conexión cerrada")
         try { socket.write(AdbWire.encode(m)) } catch (e: AdbTimeoutException) { throw AdbUnavailableException("El equipo no responde") }
     }
 
-    private suspend fun receive(timeoutMs: Long): AdbMessage {
+    internal suspend fun receive(timeoutMs: Long): AdbMessage {
         if (closed) throw AdbUnavailableException("Conexión cerrada")
         val h = AdbWire.decodeHeader(socket.readFully(AdbWire.headerSize, timeoutMs))
         val data = if (h.length > 0) socket.readFully(h.length, timeoutMs) else ByteArray(0)

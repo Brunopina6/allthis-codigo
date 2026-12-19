@@ -116,6 +116,7 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
                         DevTab.Capture -> { item("captura") { CaptureTab(vm, s) }; item("grabar") { RecordCard(vm, x) } }
                         DevTab.Optimize -> optimizeTab(vm, s, active)
                         DevTab.Monitor -> item("monitor") { MonitorTab(vm, s) }
+                        DevTab.Mirror -> item("directo") { MirrorTab(vm.mirror) }
                         DevTab.Console -> item("consola") { ConsoleTab(vm, s) }
                         DevTab.Files -> { item("archivos") { FilesTab(vm, s) }; tvFiles(vm, x) }
                     }
