@@ -5,9 +5,9 @@
 
 base: Store StoreMore Models AppLogo Format NumInput Files LocalFiles AppDisk TechLog HostEnv DatosSeguros AndroidCrypto SecretStore Haptics MediaSave PlainSpaces NodeLock AppLock Trash Prefs OwnNodes CaptureStore SensitiveClip
 agenda: Agenda AgendaMejoras AgendaReview Birthdays Ics OwnCalendar AppleCalendar RRule NextDay TaskPatterns
-avisos: Reminders MoreReminders NotificationActions DeliveryLog AlarmLedger AvisosAuto AvisosFallos AvisosFiables Digests WeakDigests DaySummary
+avisos: ShiftAlarms Reminders MoreReminders NotificationActions DeliveryLog AlarmLedger AvisosAuto AvisosFallos AvisosFiables Digests WeakDigests DaySummary
 finanzas: Finance FinanceMejoras FinanceReview BankFiles ExpenseCapture ExpenseRecovery PendingExpense ExpectedCharges Forecast MoneyPlan MonthReport Receipts SpendAnomaly SpendCuts SubDetect ShotInbox AppleReminders ReminderInbox
-trabajo: Work WorkReview Payslips Cert10T
+trabajo: Work Shifts WorkReview Payslips Cert10T
 ciclo: CycleDiary CycleInsights CycleIntimacy CycleReminders CycleReport CycleStats CycleStore
 documentos: Documents DocFields DocsPolish DocsReview PdfLock PdfSign PdfTools Vault VaultBackup
 registros: Records RecordLists RecordLogic RecordMore RecordSpecs Family Insurance
@@ -24,7 +24,7 @@ ajustes: PermissionManager PermissionFeatures PermissionAsk AppUpdates Licenses
 
 base -> agenda, ajustes, asistente, automatizaciones, avisos, compras, copias, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad, trabajo
 agenda -> asistente, base, compras, finanzas, garaje, herramientas, movilidad, registros, trabajo
-avisos -> agenda, base, compras, copias, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad
+avisos -> agenda, base, compras, copias, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad, trabajo
 finanzas -> agenda, asistente, automatizaciones, avisos, base, documentos, garaje, herramientas, inicio, registros, trabajo
 trabajo -> asistente, base, documentos, finanzas, herramientas, registros
 ciclo -> agenda, avisos, base, documentos, finanzas, registros

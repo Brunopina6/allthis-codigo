@@ -17,7 +17,9 @@
 | Device Tools: entrada, mando y apps (capturas de Bruno) | `6027a3e` | `TvEntradaTest` 8/8, los 6 consumidores 80/80 y capturas a 320/430 | Hecho contra un TV simulado |
 | Device Tools: diferencias con atvTools (formatos, texto, multimedia, canales, consola, Fotos) | `a458c5f` | `TvPlusTest` 13/13, los 8 consumidores 107/107 y Kotlin de iPhone compilado | Hecho contra un TV simulado. Queda sin hacer la actividad en directo (extensión y firma) y los iconos |
 | Device Tools: avisos atados a su conexión y contraseña dudosa (revisión de Codex) | `271e4a7` | `TvPlusTest` 18/18 (5 nuevas, las 5 fallaban antes), 8 clases más, 107/107, y Kotlin de iPhone compilado | Hecho contra un TV simulado. Un aviso abierto (consola, reiniciar, desinstalar, instalar…) ya no vale en otra conexión. La limpieza del volcado la hace el propio TV: sin probar en un TV real |
-| Transporte: vigencia, recorrido de cada salida y rutas con transbordo | el siguiente a `271e4a7` | `RecorridosTest` 12/12, `TransporteTest` 18/18, `AMiAlrededorTest` 12/12, Arquitectura y Kotlin de iPhone compilado | Hecho en escritorio. Con los zip oficiales de Metro Bilbao (hasta el 18/1/2027) y Euskotren (hasta el 24/1/2027): 171 salidas y rutas de tres días (laborable, Navidad y domingo) iguales a una referencia hecha aparte; la primera vuelta destapó que una ruta se cortaba a las 5 horas, corregido. Límites: un solo operador por ruta, sin retrasos, andando en línea recta hasta 300 m; velocidad sin medir en un iPhone |
+| Transporte: vigencia, recorrido de cada salida y rutas con transbordo | `ce8f9cc` | `RecorridosTest` 12/12, `TransporteTest` 18/18, `AMiAlrededorTest` 12/12, Arquitectura y Kotlin de iPhone compilado | Hecho en escritorio. Con los zip oficiales de Metro Bilbao (hasta el 18/1/2027) y Euskotren (hasta el 24/1/2027): 171 salidas y rutas de tres días (laborable, Navidad y domingo) iguales a una referencia hecha aparte; la primera vuelta destapó que una ruta se cortaba a las 5 horas, corregido. Límites: un solo operador por ruta, sin retrasos, andando en línea recta hasta 300 m; velocidad sin medir en un iPhone |
+| Trabajo: cuadrantes que se repiten, pluses configurables, alarma antes del turno y próximos días libres; la foto del cuadrante va al calendario de Trabajo | el siguiente a `ce8f9cc` | `CuadrantesTest` 12/12 y 7 clases que lo usan (92/92), Kotlin de iPhone compilado, capturas a 320 (letra al 150 %) y 430 | Hecho en escritorio. Un día ya apuntado no se pisa; se deshace solo lo intacto. Los pluses los pone la persona: no hay convenios. Sin oír la alarma en un iPhone |
+| Android: compilación completa | sobre `ce8f9cc` | `:app:assembleDebug --offline`, salida 0, 4 min 10 s, 4 APK de depuración | Hecho. No se han pasado las pruebas de Android ni se ha instalado en un móvil |
 | A mi alrededor: ficha al cambiar de punto y al quitar un filtro | `ed58553` | `AMiAlrededorTest` 12/12 (1 nueva, fallaba antes) | Hecho en escritorio |
 | Garaje y Trabajo: un número mal escrito borraba el dato guardado; nota cifrada con «Guardar» fijo | `a91616e`; registros, en el commit siguiente a Device Tools | `NumerosEscritosTest` 4/4 (3 fallaban antes) | Hecho en escritorio. Las tarjetas con formulario dentro de una lista (Garaje, Trabajo, Documentos) conservan el botón al final de la tarjeta |
 
@@ -84,7 +86,7 @@
 |---|---|---|
 | Enlazar la app y probar en el iPhone todo lo de hoy | Pendiente | El Kotlin de iPhone compila en Windows; enlazar y el Swift necesitan macOS / GitHub Actions; sin gasto ni subida |
 | Suite de escritorio completa | Hecha (19-dic, sobre `a458c5f`) | 151 clases en 12 grupos en serie: 1.955 pruebas, 0 fallos. Antes, sobre `91c0065`: 149 clases en 12 grupos en serie: 1.931 pruebas, 0 fallos (un corte por memoria paró el grupo 1, que se repitió entero). Antes, sobre `1b7948b`: 1.912. Después cambió solo el mover archivos de Device Tools: repetidas las 4 clases que usan el TV simulado y `ArquitecturaTest`. Una omitida a propósito: `BuscadorArchivosTest.redReal` (necesita Internet, `ALLTHIS_RED=1`). Segundos por grupo (0–11): 47, 42, 46, 38, 46, 123, 93, 156, 56, 51, 23, 56 |
-| Compilar Android tras tocar `HomeDecor.kt` (archivo compartido) | Pendiente | Este PC no tiene el SDK de Android |
+| Compilar Android tras tocar `HomeDecor.kt` (archivo compartido) | Hecho (19-dic) | `:app:assembleDebug` sin conexión, salida 0. Falta verlo en un móvil |
 | Subir a GitHub | En espera | Orden de Bruno (19-dic): nada de push, Actions ni publicación hasta que esté completo, verificado y revisado por Codex |
 | Cartelera de cines | Bloqueado | Sin fuente legal abierta |
 | Ofertas en línea en el comparador | Bloqueado | eBay exige secreto OAuth; no puede ir en la app |
@@ -92,7 +94,7 @@
 | Planes combinados por tiempo y presupuesto | Estudio | Faltan precios fiables de sitios (OSM no los tiene) y rutas a pie; no se inventan |
 | Hoja inferior del mapa en A mi alrededor | Hecho (19-dic) | Al tocar un punto se abre su ficha al pie, con rutas y contacto; `AMiAlrededorTest.tocarElMapaAbreLaFichaAlPie` |
 | Resto de formularios con «Guardar» fijo | Pendiente | Hecho en tareas; las etiquetas ya flotan (se leen siempre) |
-| Pluses, alarmas y días libres del cuadrante | Pendiente | Necesitan reglas configuradas por la persona |
+| Pluses, alarmas y días libres del cuadrante | Hecho (19-dic) | Tarjetas «Cuadrante y alarmas» y «Pluses» en Trabajo; falta oír la alarma en un iPhone |
 | Recarga BAT por NFC en iPhone | Bloqueado | Solo Android |
 
 - **Logos y temas (commit propio).** Datos: `Models.logo` (por defecto 1; los datos antiguos sin el campo se leen igual), tema y logo

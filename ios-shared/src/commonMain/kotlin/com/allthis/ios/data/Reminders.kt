@@ -120,6 +120,8 @@ object ReminderPlan {
         // Precio de la luz (9-dic): la hora más barata del día, ya elegida fuera del descanso (por eso no se mueve).
         runCatching { out += Electricity.reminders(d, now) }
         if (!d.remindersOn) return done()
+        // Alarma antes de cada turno: ni se mueve por las horas de descanso (un turno de madrugada la necesita justo entonces).
+        out += ShiftAlarms.reminders(d, now) { dry += it }.map { if ("work.main" in hidden) it.copy(title = "Alarma", body = body("work.main", it.body)) else it }
         // Recordatorio de copia (lo posible en iOS frente a la copia automática de Android).
         BackupReminder.planned(d, now)?.let { timed += "backup" to it }
         // Copia de la bóveda con cambios sin guardar (9-dic): texto neutro, sin nada de su contenido.

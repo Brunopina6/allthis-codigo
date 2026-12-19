@@ -31,6 +31,12 @@ data class PhotoAction(
     val duplicate: String? = null,
     /** Coincide en día y hora con algo que ya hay (se avisa, pero se puede guardar). */
     val conflict: String? = null,
+    /** Turno para el calendario de este empleo; null = se guarda como recordatorio (no hay empleo). */
+    val jobId: String? = null,
+    /** Turno: hora de salida, tipo de día ([WorkCalc.kinds]) y turno tipo. */
+    val endTime: String? = null,
+    val dayKind: String = WorkCalc.WORK,
+    val typeId: String = "",
 )
 
 /** Qué parece la foto, sus acciones y, si hace falta, la pregunta pendiente (filas candidatas de un cuadrante). */
@@ -57,9 +63,9 @@ object PhotoActions {
 
     /**
      * Lee el texto de una foto. [myRow]: la fila del cuadrante que la persona ha dicho que es la suya (null = preguntar si hay
-     * varias; si solo una lleva su nombre, se usa esa y se dice).
+     * varias; si solo una lleva su nombre, se usa esa y se dice). [jobId]: en qué empleo van los turnos (null = el primero activo).
      */
-    fun read(text: String, now: LocalDateTime, d: AppData, myRow: String? = null): PhotoReading {
+    fun read(text: String, now: LocalDateTime, d: AppData, myRow: String? = null, jobId: String? = null): PhotoReading {
         val clean = Docs.cleanOcr(text)
         val lines = clean.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (lines.isEmpty()) return PhotoReading("Sin texto", emptyList(), note = "No se ha leído texto en la foto.")
@@ -78,17 +84,28 @@ object PhotoActions {
             val tokens = mine.split(Regex("[\\s|;\\t]+")).filter(::isShiftToken)
             if (days == null || days.size < tokens.size)
                 return PhotoReading("Cuadrante de turnos", emptyList(), rows, "No se ve la fila de los días del mes: no se pueden poner fechas a los turnos sin inventarlas.")
+            val job = d.jobs.filter { it.active }.let { l -> l.firstOrNull { it.id == jobId } ?: l.firstOrNull() }
+            val types = d.shiftTypes.filter { it.jobId == job?.id }
             val acts = tokens.mapIndexedNotNull { i, t ->
                 val day = runCatching { LocalDate(month.year, month.month, days[i]) }.getOrNull() ?: return@mapIndexedNotNull null
                 val low = t.lowercase()
-                if (low in offWords) return@mapIndexedNotNull null
+                val note = "Del cuadrante (fila: ${mine.take(40)})"
+                Rota.offKind(low)?.let { k ->
+                    return@mapIndexedNotNull if (job == null) null else PhotoAction(id(), PhotoActionKind.SHIFT, if (k == "Libre") "Día libre" else k, day.toString(), note = note, jobId = job.id, dayKind = k)
+                }
                 val r = range.matchEntire(t)
-                val time = r?.let { HourMin.text(kotlinx.datetime.LocalTime(it.groupValues[1].toInt().coerceIn(0, 23), it.groupValues[2].ifEmpty { "0" }.toInt().coerceIn(0, 59))) }
+                // «24» es la medianoche: 16-24 acaba a las 00:00.
+                fun hour(h: String, m: String) = if (h.toInt() > 24 || m.ifEmpty { "0" }.toInt() > 59) null else HourMin.text(kotlinx.datetime.LocalTime(h.toInt() % 24, m.ifEmpty { "0" }.toInt()))
+                val type = if (r == null) Rota.type(t, types) else null
+                val time = r?.let { hour(it.groupValues[1], it.groupValues[2]) } ?: type?.let { WorkCalc.clock(it.start) }
+                val end = r?.let { hour(it.groupValues[3], it.groupValues[4]) } ?: type?.let { WorkCalc.clock(it.end) }
                 val title = shiftWords[low]?.let { "Turno de $it" } ?: "Turno ${t}"
-                PhotoAction(id(), PhotoActionKind.SHIFT, title, day.toString(), time, note = "Del cuadrante (fila: ${mine.take(40)})")
+                PhotoAction(id(), PhotoActionKind.SHIFT, title, day.toString(), time, note = note, jobId = job?.id, endTime = if (job == null) null else end, typeId = type?.id.orEmpty())
             }
             return PhotoReading("Cuadrante de turnos", acts.map { check(it, d) }, rows,
-                (if (myRow == null) "Uso la fila con tu nombre. " else "") + "Las horas de M, T y N no se inventan: pon la hora si la sabes. Los pluses no se calculan aún.")
+                (if (myRow == null) "Uso la fila con tu nombre. " else "") + if (job == null) "Las horas de M, T y N no se inventan: pon la hora si la sabes. Se guardan como recordatorios: para apuntarlos en el calendario de Trabajo, crea allí tu empleo (o desbloquéalo, si está protegido)."
+                else "Van al calendario de «${job.name}», con los días libres; los pluses y la alarma que tengas puestos allí cuentan solos." +
+                    if (acts.any { it.dayKind == WorkCalc.WORK && it.time == null }) " Faltan horas: crea en Trabajo el turno tipo de mañana, tarde o noche y vuelve a leer la foto, o ponlas aquí." else "")
         }
 
         // 2. Reserva de viaje: cita con su fecha (si no hay fecha, no se propone cita).
@@ -151,6 +168,8 @@ object PhotoActions {
         return LocalDate(year, i + 1, 1)
     }
 
+    private fun sameTask(a: PhotoAction, t: String, d: AppData) = d.tasks.firstOrNull { TextNorm.normalize(it.title) == t && it.due == a.date }?.let { "Ya tienes «${it.title}» ese día." }
+
     /** Marca repetidos (sin marcar) y choques de hora (marcados, con aviso). */
     fun check(a: PhotoAction, d: AppData): PhotoAction {
         val t = TextNorm.normalize(a.title)
@@ -158,7 +177,10 @@ object PhotoActions {
             PhotoActionKind.EXPENSE -> d.movements.firstOrNull { m ->
                 !m.income && m.cents == a.cents && a.date != null && runCatching { kotlin.math.abs(LocalDate.parse(m.date).daysUntil(LocalDate.parse(a.date))) <= 1 }.getOrDefault(false)
             }?.let { "Ya hay un gasto de ${Format.money(it.cents)} el ${Format.date(it.date)}" + (if (it.source.startsWith("applepay") || it.source.startsWith("pay:")) " (de Apple Pay)" else "") + "." }
-            PhotoActionKind.TASK, PhotoActionKind.SHIFT -> d.tasks.firstOrNull { TextNorm.normalize(it.title) == t && it.due == a.date }?.let { "Ya tienes «${it.title}» ese día." }
+            PhotoActionKind.SHIFT -> if (a.jobId == null) sameTask(a, t, d) else d.workShifts.firstOrNull { s ->
+                s.jobId == a.jobId && !WorkMore.isOvertime(s) && Days.parse(a.date) in Rota.days(s)
+            }?.let { "Ese día ya tiene algo apuntado en Trabajo (${if (it.sensitive) "protegido" else it.kind.lowercase()})." }
+            PhotoActionKind.TASK -> sameTask(a, t, d)
             PhotoActionKind.EVENT -> d.events.firstOrNull { TextNorm.normalize(it.title) == t && it.date == a.date }?.let { "Ya tienes «${it.title}» ese día." }
             PhotoActionKind.SHOPPING -> d.shopping.firstOrNull { !it.done && TextNorm.normalize(it.title) == t }?.let { "Ya está en la lista de la compra." }
         }
@@ -182,7 +204,7 @@ object PhotoActions {
      * detectando, para no duplicar). Los choques se miran en tareas y cuentas atrás: se ocultan si cualquiera está protegida.
      */
     fun redact(list: List<PhotoAction>, locked: Set<String>): List<PhotoAction> = list.map { a ->
-        val dupHidden = nodeOf(a.kind) in locked
+        val dupHidden = (if (a.jobId != null) "work.main" else nodeOf(a.kind)) in locked
         val clashHidden = "agenda.reminders" in locked || "agenda.countdown" in locked
         a.copy(
             duplicate = a.duplicate?.let { if (dupHidden) "Puede que ya esté apuntado (la sección está protegida)." else it },
@@ -195,7 +217,9 @@ object PhotoActions {
         a.title.isBlank() -> "Falta el título."
         a.kind == PhotoActionKind.EXPENSE && (a.cents == null || a.cents <= 0) -> "Falta el importe."
         a.kind in setOf(PhotoActionKind.EXPENSE, PhotoActionKind.EVENT, PhotoActionKind.SHIFT) && Format.parseDate(a.date.orEmpty()) == null -> "Falta la fecha."
-        a.time != null && HourMin.parse(a.time) == null -> "La hora no es válida."
+        listOfNotNull(a.time, a.endTime).any { HourMin.parse(it) == null } -> "La hora no es válida."
+        a.jobId != null && a.dayKind == WorkCalc.WORK && (a.time == null || a.endTime == null) -> "Faltan la entrada y la salida."
+        a.jobId != null && a.dayKind == WorkCalc.WORK && a.time == a.endTime -> "La entrada y la salida son iguales."
         else -> null
     }
 }
@@ -225,14 +249,15 @@ fun Store.applyPhotoActions(actions: List<PhotoAction>, already: Set<String> = e
 
 private fun Store.snapshot(k: PhotoActionKind, id: String): String? = data.value.let { d ->
     when (k) {
-        PhotoActionKind.TASK, PhotoActionKind.SHIFT -> d.tasks.firstOrNull { it.id == id }?.toString()
+        PhotoActionKind.TASK -> d.tasks.firstOrNull { it.id == id }?.toString()
+        PhotoActionKind.SHIFT -> (d.workShifts.firstOrNull { it.id == id } ?: d.tasks.firstOrNull { it.id == id })?.toString()
         PhotoActionKind.EVENT -> d.events.firstOrNull { it.id == id }?.toString()
         PhotoActionKind.EXPENSE -> d.movements.firstOrNull { it.id == id }?.toString()
         PhotoActionKind.SHOPPING -> d.shopping.firstOrNull { it.id == id }?.toString()
     }
 }
 
-internal fun Store.savePhotoAction(a: PhotoAction): Pair<PhotoActionKind, String> = when (a.kind) {
+internal fun Store.savePhotoAction(a: PhotoAction): Pair<PhotoActionKind, String> = if (a.jobId != null) a.kind to savePhotoShift(a) else when (a.kind) {
     PhotoActionKind.TASK, PhotoActionKind.SHIFT -> a.kind to saveTask(TaskItem("", a.title, a.date, createdAt = Store.now(), time = a.time,
         notes = listOf(a.note, "Desde «Foto a realidad».").filter { it.isNotBlank() }.joinToString("\n")))
     PhotoActionKind.EVENT -> {
@@ -255,6 +280,16 @@ internal fun Store.savePhotoAction(a: PhotoAction): Pair<PhotoActionKind, String
     }
 }
 
+private fun Store.savePhotoShift(a: PhotoAction): String {
+    check(data.value.jobs.any { it.id == a.jobId }) { "Ese empleo ya no existe." }
+    val work = a.dayKind == WorkCalc.WORK
+    val start = a.time?.takeIf { work }?.let(WorkCalc::parseTime); val end = a.endTime?.takeIf { work }?.let(WorkCalc::parseTime)
+    // Si se han cambiado las horas a mano, ya no es ese turno tipo (ni su pausa).
+    val type = data.value.shiftTypes.firstOrNull { it.id == a.typeId && it.start == start && it.end == end }
+    return saveShift(WorkShift("", a.jobId!!, a.date!!, a.dayKind, start = start, end = end, breakMin = type?.breakMin ?: 0, rate = if (work) "Normal" else "",
+        note = "Desde «Foto a realidad».", typeId = type?.id.orEmpty()))
+}
+
 /**
  * Deshace una tanda: quita (a «Eliminados recientemente») solo lo que creó y sigue igual. Lo editado después se queda y se dice;
  * lo de antes y los demás avisos no se tocan. Devuelve (quitados, conservados por estar editados).
@@ -265,7 +300,8 @@ fun Store.undoPhotoBatch(b: PhotoBatch): Pair<Int, Int> {
         val now = snapshot(k, id) ?: continue
         if (now != snap) { kept++; continue }
         when (k) {
-            PhotoActionKind.TASK, PhotoActionKind.SHIFT -> deleteTask(id)
+            PhotoActionKind.TASK -> deleteTask(id)
+            PhotoActionKind.SHIFT -> if (data.value.workShifts.any { it.id == id }) deleteShift(id) else deleteTask(id)
             PhotoActionKind.EVENT -> deleteEvent(id)
             PhotoActionKind.EXPENSE -> deleteMovement(id)
             PhotoActionKind.SHOPPING -> deleteShopping(id)

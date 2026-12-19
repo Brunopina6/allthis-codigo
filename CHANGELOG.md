@@ -6,6 +6,9 @@
   estrechas o con letra grande, los cuatro botones bajan a su propia línea, sin encoger. El saludo usa hasta tres líneas; la cápsula
   dice «Hoy» una sola vez, enseña el nombre entero y el líquido ya no cruza el texto.
 - **Finanzas.** «Gasto» e «Ingreso» siempre a mano en la propia pantalla; lo que estabas escribiendo se conserva al ir y volver.
+- **Trabajo.** Rellena un cuadrante que se repite («2M 2T 2N 2L») sin pisar lo apuntado, ve tus próximos días libres, pon una alarma
+  antes de cada turno y añade tus pluses (nocturnidad, festivos…), que se suman a la estimación y al CSV.
+- **Foto a realidad, cuadrantes.** Los turnos de la foto van al calendario de Trabajo, con los días libres y las horas de tus turnos tipo.
 - **Transporte, rutas.** Al tocar una salida se ven las paradas que quedan con su hora. «Ruta con…» busca cómo ir entre dos paradas del
   mismo operador, con transbordos. Se dice hasta cuándo vale el horario y se avisa si ha caducado. Consultar es mucho más rápido.
 - **Transporte.** Correcto al cruzar la medianoche y en los cambios de hora; «En directo» solo con datos recientes; «Dónde recargar la

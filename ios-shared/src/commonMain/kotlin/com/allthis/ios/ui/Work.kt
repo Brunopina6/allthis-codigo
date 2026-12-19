@@ -92,7 +92,7 @@ fun WorkScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -> 
     val job = data.jobs.firstOrNull { it.id == jobId } ?: data.jobs.firstOrNull()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Turnos, horas y nóminas", onBack, icon = AllThisIcons.Work)
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("trabajo-lista")) {
             if (job == null || editJob || creating) item { JobForm(job.takeIf { editJob }, store) { id -> jobId = id; editJob = false; creating = false } }
             if (job != null) {
                 item {
@@ -114,7 +114,9 @@ fun WorkScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -> 
                 item { DayPanel(job, data.workShifts, selected, store, data.shiftTypes, data.docs, go) }
                 item { ReportCard(data, job, year, month) }
                 item { OvertimeCard(data, job, year, month) }
+                item { RotaCard(data, job, store) }
                 item { ShiftTypesCard(data, job, store) }
+                item { PlusesCard(job, store) }
                 item {
                     AllThisCard(Modifier.fillMaxWidth()) {
                         val pendingClock = WorkCalc.fromClock(data.clock, data.workShifts, job.id, year, month) { "" }.size
@@ -398,6 +400,10 @@ private fun ReportCard(data: AppData, job: Job, year: Int, month: Int) {
         r.minutesByRate.forEach { (n, m) ->
             Text("$n: ${WorkCalc.hours(m)}" + (rates[n]?.let { " × ${Format.money(it)}/h = ${Format.money(WorkCalc.amount(m, it))}" } ?: " · sin tarifa"), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
         }
+        r.pluses.forEach { p ->
+            Text("${p.name}: ${if (p.per == com.allthis.ios.data.PayPlus.SHIFT) "${p.shifts} turno${if (p.shifts == 1) "" else "s"}" else WorkCalc.hours(p.minutes)} = ${Format.money(p.cents)}",
+                style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("informe-plus"))
+        }
         if (r.daysByKind.isNotEmpty()) Text(r.daysByKind.entries.joinToString(" · ") { "${it.key}: ${it.value} d" }, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
         job.vacationDays?.let { total ->
             val used = WorkCalc.vacationUsed(data.workShifts, job.id, year)
@@ -405,7 +411,7 @@ private fun ReportCard(data: AppData, job: Job, year: Int, month: Int) {
                 color = if (used > total) AllThisColors.Danger else AllThisColors.InkSoft, modifier = Modifier.testTag("vacaciones"))
         }
         when {
-            r.estimateCents != null -> Text("Estimación: ${Format.money(r.estimateCents)} brutos" + (if (job.baseMonthlyCents != null) " (con el fijo)" else ""),
+            r.estimateCents != null -> Text("Estimación: ${Format.money(r.estimateCents)} brutos" + (if (job.baseMonthlyCents != null && r.pluses.isNotEmpty()) " (con el fijo y los pluses)" else if (job.baseMonthlyCents != null) " (con el fijo)" else if (r.pluses.isNotEmpty()) " (con los pluses)" else ""),
                 style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.padding(top = 6.dp).testTag("estimacion"))
             r.missingRates.isNotEmpty() -> Text("Sin estimación: falta la tarifa de ${r.missingRates.joinToString(", ")}.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp))
         }

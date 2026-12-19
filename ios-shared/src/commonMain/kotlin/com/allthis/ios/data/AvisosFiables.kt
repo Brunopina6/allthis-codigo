@@ -380,7 +380,7 @@ expect object SystemAlarms {
 }
 
 /**
- * Qué va como alarma: las cuentas atrás con «Alarma» (sus avisos urgentes, `allthis.event.…`) y los temporizadores, de fecha fija. El
+ * Qué va como alarma: las cuentas atrás con «Alarma» (sus avisos urgentes, `allthis.event.…`), los turnos con alarma y los temporizadores, de fecha fija. El
  * parquímetro también es urgente, pero sigue como aviso normal (lo dice Ajustes; revisión del 10-dic).
  */
 object AlarmPlan {
@@ -394,7 +394,7 @@ object AlarmPlan {
         val until = LocalDateTime(now.date.plus(WINDOW_DAYS, DateTimeUnit.DAY), now.time)
         val ids = list.filter { r ->
             r.place == null && r.repeat == null && r.at > now && r.at <= until &&
-                ((r.urgent && r.id.startsWith(ReminderPlan.PREFIX + "event.")) || r.id.startsWith(ReminderPlan.PREFIX + "timer."))
+                ((r.urgent && (r.id.startsWith(ReminderPlan.PREFIX + "event.") || r.id.startsWith(ReminderPlan.PREFIX + "shift."))) || r.id.startsWith(ReminderPlan.PREFIX + "timer."))
         }.sortedBy { it.at }.take(MAX_ALARMS).map { it.id }.toSet()
         return list.map { it.copy(alarm = it.id in ids) }
     }

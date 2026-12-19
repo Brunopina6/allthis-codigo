@@ -23,6 +23,10 @@ data class Job(
     val createdAt: Long = 0,
     /** Meses de las pagas extra (1–12), como en Android; vacío = no se calculan. */
     val extraPayMonths: List<Int> = emptyList(),
+    /** Pluses que pone la persona ([Pluses]). */
+    val pluses: List<PayPlus> = emptyList(),
+    /** Minutos antes de cada turno para la alarma ([ShiftAlarms]); null = sin alarma. */
+    val alarmMinutes: Int? = null,
 )
 
 /** Turno tipo (Android `WorkShiftType`): nombre, entrada, salida, pausa y color. */
@@ -76,6 +80,8 @@ data class WorkReport(
     val estimateCents: Long?,
     val missingRates: List<String>,
     val daysByKind: Map<String, Int>,
+    /** Pluses del mes; ya van sumados en [estimateCents]. */
+    val pluses: List<PlusLine> = emptyList(),
 ) {
     val totalMinutes: Int get() = minutesByRate.values.sum()
 }
@@ -136,9 +142,10 @@ object WorkCalc {
         val own = paid.filter { it.rateCents != null }.sumOf { amount(minutes(it), it.rateCents!!) }
         val paidByRate = paid.filter { it.rateCents == null }.groupBy { it.rate.ifBlank { "Normal" } }.mapValues { (_, l) -> l.sumOf { minutes(it) } }.filterValues { it > 0 }
         val missing = paidByRate.keys.filter { rates[it] == null }
-        val estimate = if (missing.isNotEmpty()) null else paidByRate.entries.sumOf { (r, m) -> amount(m, rates[r] ?: 0) } + own + (job.baseMonthlyCents ?: 0)
+        val pluses = Pluses.lines(job, work, Pluses.holidays(shifts, job.id))
+        val estimate = if (missing.isNotEmpty()) null else paidByRate.entries.sumOf { (r, m) -> amount(m, rates[r] ?: 0) } + own + (job.baseMonthlyCents ?: 0) + pluses.sumOf { it.cents }
         val byKind = mine.filter { it.kind != WORK }.groupBy { it.kind }.mapValues { (_, l) -> l.sumOf { daysIn(it, year, month).size } }
-        return WorkReport(job.id, work.mapNotNull { it.date }.distinct().size, byRate, estimate, missing, byKind)
+        return WorkReport(job.id, work.mapNotNull { it.date }.distinct().size, byRate, estimate, missing, byKind, pluses)
     }
 
     /** Vacaciones usadas en el año (días naturales). */
@@ -146,7 +153,9 @@ object WorkCalc {
         shifts.filter { it.jobId == jobId && it.kind == "Vacaciones" }.sumOf { s -> (1..12).sumOf { m -> daysIn(s, year, m).size } }
 
     fun csv(jobs: List<Job>, shifts: List<WorkShift>, year: Int, month: Int): String = buildString {
-        appendLine("fecha;empleo;tipo;entrada;salida;pausa_min;minutos;tarifa;importe_estimado;nota")
+        // La columna de pluses solo aparece si hay alguno: sin ellos, el archivo es el de siempre.
+        val withPluses = jobs.any { it.pluses.isNotEmpty() }
+        appendLine("fecha;empleo;tipo;entrada;salida;pausa_min;minutos;tarifa;importe_estimado;nota" + if (withPluses) ";pluses" else "")
         val names = jobs.associate { it.id to it }
         for (s in shifts.filter { daysIn(it, year, month).isNotEmpty() }.sortedWith(compareBy({ it.date }, { it.start ?: 0 }))) {
             val job = names[s.jobId]
@@ -156,7 +165,8 @@ object WorkCalc {
             val amount = if (s.kind == WORK && s.comp != "time" && rate != null) Format.money(amount(m, rate)).removeSuffix(" €") else ""
             val date = if (s.endDate != null && s.endDate != s.date) "${s.date} a ${s.endDate}" else s.date
             appendLine(listOf(date, job?.name.orEmpty(), s.kind, s.start?.let(::clock).orEmpty(), s.end?.let(::clock).orEmpty(), s.breakMin.toString(),
-                m.toString(), if (s.kind == WORK) s.rate else "", amount, s.note.replace(';', ',').replace('\n', ' ')).joinToString(";"))
+                m.toString(), if (s.kind == WORK) s.rate else "", amount, s.note.replace(';', ',').replace('\n', ' ')).joinToString(";") +
+                if (withPluses) ";" + (job?.let { Pluses.lines(it, listOf(s), Pluses.holidays(shifts, it.id)).sumOf { p -> p.cents } }?.takeIf { it > 0 }?.let { Format.money(it).removeSuffix(" €") } ?: "") else "")
         }
     }
 

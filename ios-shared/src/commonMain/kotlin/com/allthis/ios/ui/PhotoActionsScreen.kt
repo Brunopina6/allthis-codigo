@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.AllThisCard
 import com.allthis.core.designsystem.component.AllThisTextField
+import com.allthis.core.designsystem.component.ChoiceChips
 import com.allthis.core.designsystem.component.PrimaryButton
 import com.allthis.core.designsystem.component.ScreenTopBar
 import com.allthis.core.designsystem.component.SubtleButton
@@ -64,9 +65,16 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
     // Apuntado en la app pero no escrito en el iPhone (sin espacio…): se puede volver a guardar sin repetir nada.
     var unsaved by remember { mutableStateOf(false) }
 
+    // Fila del cuadrante y empleo elegidos, para poder cambiar uno sin perder el otro.
+    var chosenRow by remember { mutableStateOf<String?>(null) }
+    var jobId by remember { mutableStateOf<String?>(null) }
+
     fun propose(t: String, row: String? = null) {
-        val r = PhotoActions.read(t, Format.nowLocal(), store.data.value, row)
+        chosenRow = row
         val locked = com.allthis.ios.data.NodeLock.locked(store.data.value, com.allthis.ios.data.NodeLock.unlocked.value)
+        // Con Trabajo protegido no se enseñan ni sus empleos ni sus horarios: los turnos van como recordatorios.
+        val d = store.data.value.let { if ("work.main" in locked) it.copy(jobs = emptyList(), shiftTypes = emptyList()) else it }
+        val r = PhotoActions.read(t, Format.nowLocal(), d, row, jobId)
         readingNo++
         reading = r; actions = PhotoActions.redact(r.actions, locked); done = emptySet(); failed = emptyMap()
         message = null; result = null
@@ -110,6 +118,11 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
                     Text("Parece: ${r.looksLike}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.testTag("foto-parece"))
                     if (r.note.isNotBlank()) Text(r.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("foto-nota"))
                 }
+                val into = r.actions.firstOrNull { it.jobId != null }?.jobId
+                val jobs = store.data.value.jobs.filter { it.active }
+                if (into != null && jobs.size > 1 && done.isEmpty()) item(key = "empleo") {
+                    ChoiceChips(jobs, jobs.first { it.id == into }, { it.name }, { j -> jobId = j.id; text?.let { propose(it, chosenRow) } }, Modifier.testTag("foto-empleo"))
+                }
                 // Pregunta: qué fila del cuadrante es la tuya.
                 if (r.rows.isNotEmpty() && r.actions.isEmpty()) items(r.rows, key = { "fila-$it" }) { row ->
                     SubtleButton(row.take(60), { text?.let { propose(it, row) } }, Modifier.testTag("foto-fila"))
@@ -145,7 +158,7 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
                     batches = batches.dropLast(1)
                     unsaved = !store.flush()
                     if (of == readingNo) { done = done - b.actionIds.toSet(); failed = emptyMap() }
-                    result = "Deshecho: $removed quitado${if (removed == 1) "" else "s"} (en «Eliminados recientemente»)" +
+                    result = "Deshecho: $removed quitado${if (removed == 1) "" else "s"}" + (if (b.created.all { it.first == PhotoActionKind.SHIFT }) "" else " (en «Eliminados recientemente»)") +
                         (if (kept > 0) "; $kept se queda${if (kept == 1) "" else "n"} porque lo editaste después." else ".") +
                         (if (unsaved) " No se ha podido escribir en el iPhone: pulsa «Volver a guardar»." else "")
                 }, Modifier.testTag("foto-deshacer"), icon = AllThisIcons.Restore)
@@ -164,15 +177,21 @@ private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, onChange:
         // Ya guardado: se enseña como texto. Cambiarlo aquí no cambiaría lo guardado, así que no parece editable.
         if (saved) {
             Text(a.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-guardado-${a.id}"))
-            val line = listOfNotNull(a.date?.takeIf { a.kind != PhotoActionKind.SHOPPING }?.let { Format.date(it) }, a.time, a.cents?.takeIf { a.kind == PhotoActionKind.EXPENSE }?.let { Format.money(it) })
+            val line = listOfNotNull(a.date?.takeIf { a.kind != PhotoActionKind.SHOPPING }?.let { Format.date(it) }, a.time?.let { t -> a.endTime?.let { "$t–$it" } ?: t }, a.cents?.takeIf { a.kind == PhotoActionKind.EXPENSE }?.let { Format.money(it) })
             if (line.isNotEmpty()) Text(line.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
             if (a.note.isNotBlank()) Text(a.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             return@AllThisCard
         }
-        AllThisTextField(a.title, { onChange(a.copy(title = it)) }, "Título", Modifier.fillMaxWidth().testTag("foto-titulo-${a.id}"))
+        val inJob = a.jobId != null
+        if (inJob) Text(a.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-titulo-${a.id}"))
+        else AllThisTextField(a.title, { onChange(a.copy(title = it)) }, "Título", Modifier.fillMaxWidth().testTag("foto-titulo-${a.id}"))
         if (a.kind != PhotoActionKind.SHOPPING) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             DateField("Fecha", a.date, { onChange(a.copy(date = it)) }, Modifier.weight(1f), allowClear = a.kind == PhotoActionKind.TASK)
-            if (a.kind != PhotoActionKind.EXPENSE) AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Hora (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
+            if (a.kind != PhotoActionKind.EXPENSE && !inJob) AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Hora (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
+        }
+        if (inJob && a.dayKind == com.allthis.ios.data.WorkCalc.WORK) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Entrada (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
+            AllThisTextField(a.endTime.orEmpty(), { onChange(a.copy(endTime = it.ifBlank { null })) }, "Salida (HH:MM)", Modifier.weight(1f).testTag("foto-salida-${a.id}"))
         }
         if (a.kind == PhotoActionKind.EXPENSE) AllThisTextField(a.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty(),
             { onChange(a.copy(cents = Format.parseMoney(it))) }, "Importe (€)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-importe-${a.id}"), number = true)
