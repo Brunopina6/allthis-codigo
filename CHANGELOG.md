@@ -15,6 +15,7 @@
   tenías: no deja guardar y dice qué escribir.
 - **Device Tools.** Copiar y mover archivos entre carpetas del televisor y su USB, sin escribir encima y comprobando el tamaño antes
   de borrar el original. **Sin probar en un televisor real.**
+- **Copias.** Restaurar, recuperar o importar ya no dice «Importado» si no se ha podido guardar (sin espacio o con los datos sin abrir), y en ese caso las copias diarias buenas no se reemplazan.
 - **Registros.** «6.5» con punto ya se guarda como seis y medio (antes, 65); «1.200» sigue siendo mil doscientos.
 - **A mi alrededor.** Al tocar un punto del mapa, su ficha se abre al pie con las rutas y el teléfono, sin buscarlo en la lista.
 - **Todo lo de hoy, sin compilar para iOS ni probar en el iPhone.**

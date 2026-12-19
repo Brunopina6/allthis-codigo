@@ -365,6 +365,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         if (!text.contains("BEGIN:VCALENDAR", ignoreCase = true)) return "Ese archivo no es un calendario (.ics). No se ha cambiado nada."
         val items = Ics.parse(text, zone)
         if (items.isEmpty()) return "El calendario no tiene eventos que se puedan leer. No se ha cambiado nada."
+        if (!canSave) return CANNOT_IMPORT
         var added = 0
         var dup = 0
         update { d ->
@@ -384,12 +385,12 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             d.copy(calendar = d.calendar + entries, tasks = d.tasks + tasks)
         }
         val simplified = items.count { it.simplified }
-        return buildString {
+        return savedOr(buildString {
             append(if (added == 0) "Ya estaba todo: no se ha añadido nada." else "Importado: $added elemento${if (added == 1) "" else "s"} del calendario.")
             if (dup > 0) append(" $dup ya estaba${if (dup == 1) "" else "n"}.")
             if (simplified > 0) append(" $simplified repetici${if (simplified == 1) "ón tiene" else "ones tienen"} partes que no se usan para calcular las fechas (por horas, por número de semana…); en las citas se conservan al exportar.")
             append(" No se ha borrado nada.")
-        }
+        })
     }
     fun addShopping(title: String, quantity: String) = update { d ->
         require(title.isNotBlank())
@@ -569,6 +570,10 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
      */
     fun importJson(text: String): String = restoreIPhone(text)
 
+    /** [message] tras importar, avisando delante si no ha quedado escrito en el archivo. Repetir la importación no duplica nada. */
+    internal fun savedOr(message: String): String =
+        if (flush()) message else "Ojo: no se ha podido guardar. Libera espacio y vuelve a intentarlo sin cerrar AllThis. $message"
+
     /**
      * Restaura una copia del iPhone (JSON suelto o la completa de [IPhoneBackup], ya comprobada) sin borrar nada:
      * 1) guarda sus archivos que aún no estén aquí (nunca sobrescribe uno que ya exista);
@@ -579,6 +584,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
      */
     fun restoreIPhone(text: String, files: Map<String, ByteArray> = emptyMap(), preSaved: Set<String> = emptySet(), preLost: Int = 0): String {
         val other = try { json.decodeFromString(AppData.serializer(), text) } catch (e: Exception) { return "Ese archivo no es una copia de AllThis para iPhone. No se ha cambiado nada." }
+        if (!canSave) return CANNOT_IMPORT
         val before = _data.value
         val snapshot = json.encodeToString(AppData.serializer(), before)
         // [preSaved]/[preLost]: archivos que ya guardó la restauración por bloques (BlockRestore, 10-dic) antes de llegar aquí.
@@ -618,8 +624,8 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             else -> "Importado: $items elemento${if (items == 1) "" else "s"} nuevo${if (items == 1) "" else "s"}. No se ha borrado nada." +
                 if (rest.settings > 0) " También ${rest.settings} ajuste${if (rest.settings == 1) "" else "s"} que aquí seguía${if (rest.settings == 1) "" else "n"} como de fábrica." else ""
         }
-        return head + (if (items == 0 && rest.settings == 0) "" else trashTail) + (if (lost > 0) " $lost archivo${if (lost == 1) "" else "s"} no se pudo guardar." else "") +
-            (if (_data.value != before && !undo) " (No se pudo guardar el estado anterior para deshacer.)" else "")
+        return savedOr(head + (if (items == 0 && rest.settings == 0) "" else trashTail) + (if (lost > 0) " $lost archivo${if (lost == 1) "" else "s"} no se pudo guardar." else "") +
+            (if (_data.value != before && !undo) " (No se pudo guardar el estado anterior para deshacer.)" else ""))
     }
 
     /**
@@ -670,6 +676,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
      * solo anota los que se han guardado bien. Importarla otra vez no duplica nada.
      */
     fun importAndroid(r: AndroidImport.Result): String {
+        if (!canSave) return CANNOT_IMPORT
         val before = _data.value
         val snapshot = json.encodeToString(AppData.serializer(), before)
         val bytes = r.files.toMap()
@@ -704,9 +711,9 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             added == 0 -> "No había elementos nuevos, pero $fixed No se ha borrado nada.$cyclesText"
             else -> "Traído de Android: $added elemento${if (added == 1) "" else "s"} (${r.summary}). No se ha borrado nada." + (if (completed > 0) " Además, $fixed" else "") + cyclesText
         }
-        return head + (if (prefs > 0) " También $prefs ajuste${if (prefs == 1) "" else "s"} de Android (los que aquí no habías cambiado)." else "") +
+        return savedOr(head + (if (prefs > 0) " También $prefs ajuste${if (prefs == 1) "" else "s"} de Android (los que aquí no habías cambiado)." else "") +
             (if (lost > 0) " $lost archivo${if (lost == 1) "" else "s"} no se pudo guardar." else "") +
-            (if (r.vaultDocs.isNotEmpty()) " La copia trae ${r.vaultDocs.size} documento${if (r.vaultDocs.size == 1) "" else "s"} de la bóveda: no se han guardado sin cifrar; pulsa «Guardar en la bóveda» para cifrarlos aquí." else "")
+            (if (r.vaultDocs.isNotEmpty()) " La copia trae ${r.vaultDocs.size} documento${if (r.vaultDocs.size == 1) "" else "s"} de la bóveda: no se han guardado sin cifrar; pulsa «Guardar en la bóveda» para cifrarlos aquí." else ""))
     }
 
     /** Añade lo que no esté ya (por identificador). Nunca borra ni cambia lo que hay. Devuelve cuántos elementos se añadieron. */
@@ -759,6 +766,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
 
     companion object {
         const val FILE = "allthis.json"
+        private const val CANNOT_IMPORT = "Ahora AllThis no puede guardar cambios (mira el aviso de Ajustes). Cierra AllThis y vuelve a abrirla con el iPhone desbloqueado. No se ha cambiado nada."
         private const val SAVE_ERROR = "No se pudo guardar el último cambio."
         @OptIn(ExperimentalTime::class)
         fun now(): Long = Clock.System.now().toEpochMilliseconds()

@@ -139,7 +139,8 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
                 SharedKind.CALENDAR -> SubtleButton("Añadir al calendario", {
                     val t = readText() ?: return@SubtleButton run { msg = "No se pudo leer el calendario." }
                     val r = store.importIcs(t)
-                    if (r.startsWith("Ese archivo no") || r.startsWith("El calendario no")) msg = r else finish(r)
+                    // Sin guardar, el archivo recibido se queda para volver a intentarlo.
+                    if (r.startsWith("Ese archivo no") || r.startsWith("El calendario no") || !store.flush()) msg = r else finish(r)
                 }, Modifier.testTag("recibido-ics"), icon = AllThisIcons.Calendar)
                 SharedKind.CSV -> SubtleButton("Importar extracto", {
                     val t = readText() ?: return@SubtleButton run { msg = "No se pudo leer el CSV." }

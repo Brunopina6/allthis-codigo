@@ -394,7 +394,7 @@ fun CsvImportScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         store.saveCsvBalance(day, cents)
                         com.allthis.ios.data.Forecast.csvNote(store.data.value, Format.today(), day, cents)
                     }
-                    msg = "Añadidos $n movimientos a Finanzas." + (note?.let { " $it" } ?: "")
+                    msg = store.savedOr("Añadidos $n movimientos a Finanzas." + (note?.let { " $it" } ?: ""))
                     rows = BankCsv.preview(rows.map { it.tx }, store.data.value)
                     chosen = rows.associate { it.source to (it.status == CsvPreview.Status.NEW) }
                 }, Modifier.fillMaxWidth().testTag("csv-importar"), enabled = toAdd.isNotEmpty(), icon = AllThisIcons.Add)

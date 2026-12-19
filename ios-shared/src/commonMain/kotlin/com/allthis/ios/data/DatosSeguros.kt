@@ -99,11 +99,14 @@ object DailyCopies {
     fun withCopy(index: DailyIndex, copy: DailyCopy): DailyIndex =
         index.copy(copies = (index.copies.filterNot { it.slot == copy.slot } + copy).sortedWith(compareByDescending<DailyCopy> { it.day }.thenByDescending { it.at }))
 
-    /** null si iOS no deja leer el índice (iPhone bloqueado): entonces no se toca nada. Un índice estropeado cuenta como vacío. */
+    /** null si iOS no deja leer el índice (iPhone bloqueado): entonces no se toca nada. Con el índice estropeado cuentan las copias que hay, sin fecha. */
     fun readIndex(fileName: String): DailyIndex? {
         val text = try { LocalFiles.read(indexName(fileName)) } catch (e: Exception) { return null }
         if (text.isNullOrBlank()) return DailyIndex()
-        return runCatching { json.decodeFromString(DailyIndex.serializer(), text) }.getOrDefault(DailyIndex())
+        return runCatching { json.decodeFromString(DailyIndex.serializer(), text) }.getOrElse {
+            val there = LocalFiles.names("$fileName.diaria-").toSet()
+            DailyIndex((1..keep).filter { copyName(fileName, it) in there }.map { DailyCopy(it, "", 0) })
+        }
     }
 
     private fun writeIndex(fileName: String, index: DailyIndex) = LocalFiles.write(indexName(fileName), json.encodeToString(DailyIndex.serializer(), index))
@@ -255,7 +258,8 @@ fun Store.recoverFrom(s: RescueSource, ready: Salvaged? = null): String {
     val before = data.value.vault.size
     DataRescue.vaultMerge(data.value, got.data)?.let { v -> update { it.copy(vault = v.vault, vaultCheck = v.vaultCheck) } }
     val vaultAdded = data.value.vault.size - before
-    DailyCopies.resume(fileName)
+    // Solo si ha quedado escrito: si no, en unos días las copias buenas se reemplazarían por las de la app vacía.
+    if (flush()) DailyCopies.resume(fileName)
     TechLog.event("datos", "recuperar", "tipo=${s.kind.name.lowercase()} fuera=${got.dropped}")
     return "Recuperado de «${DataRescue.label(s)}». " + merged +
         (if (vaultAdded > 0) " Además, $vaultAdded elemento${if (vaultAdded == 1) "" else "s"} de la bóveda." else "") +
