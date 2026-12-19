@@ -28,11 +28,13 @@ class RemindersBackupTest {
 
     @Before fun carpetaVacia() {
         System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-avisos").toFile().path)
-        Notifier.granted = true
+        Notifier.granted = true; Notifier.permissionState = true; Notifier.resetReliable()
         Notifier.scheduled = emptyList()
         BackupFiles.lastShared = null
         BackupFiles.toPick = null
     }
+
+    @org.junit.After fun permisoComoEstaba() { Notifier.granted = true; Notifier.permissionState = true; Notifier.resetReliable() }
 
     private val now = LocalDateTime(2026, 12, 7, 20, 0)
 
@@ -87,8 +89,12 @@ class RemindersBackupTest {
     }
 
     @Test fun ajustesActivanAvisosYExportan() {
+        // iOS aún no ha preguntado: con el permiso ya dado, los avisos se encienden solos y tocar el interruptor los apagaría.
+        Notifier.permissionState = null
         val store = Store().apply { addTask("Dentista", "2099-01-15") }
         rule.setContent { AllThisIosApp(store, Screen.Settings) }
+        rule.waitForIdle()
+        assertTrue(!store.data.value.remindersOn)
         rule.onNodeWithTag("avisos").performClick()
         rule.waitForIdle()
         assertTrue(store.data.value.remindersOn)
@@ -106,7 +112,7 @@ class RemindersBackupTest {
     }
 
     @Test fun permisoDenegadoAvisaYNoActiva() {
-        Notifier.granted = false
+        Notifier.granted = false; Notifier.permissionState = null
         val store = Store()
         rule.setContent { AllThisIosApp(store, Screen.Settings) }
         rule.onNodeWithTag("avisos").performClick()

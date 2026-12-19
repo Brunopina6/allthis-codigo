@@ -22,6 +22,8 @@ actual object Notifier {
     var permissionError: String? = null
     actual fun requestPermissionDetailed(onResult: (granted: Boolean, error: String?) -> Unit) {
         asked++
+        // Como iOS: si aún no se había preguntado, la respuesta queda como permiso del sistema.
+        if (!silent && permissionState == null) permissionState = granted && permissionError == null
         if (silent) pendingReply = { onResult(granted && permissionError == null, permissionError) } else onResult(granted && permissionError == null, permissionError)
     }
     /** Pruebas: iOS no contesta a la petición (como cuando la pregunta no llega a salir) hasta [reply]. */
