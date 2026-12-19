@@ -10,6 +10,10 @@ Los resultados de cada pasada están en `PROGRESS.md` («15-dic-2026 · Operaci�
 | Gravedad | Qué pasaba |
 |---|---|
 | Alta | (19-dic) Un número que no se entendía («11,99 al mes») borraba el precio, los kilómetros, el sueldo o las tarifas ya guardados |
+| Alta | (19-dic) Restaurar o importar decía «Importado» sin haber guardado, y recuperar podía acabar pisando las copias diarias buenas |
+| Alta | (19-dic) Al cambiar una foto sin espacio libre, se borraba la antigua aunque el cambio no se hubiera guardado |
+| Media | (19-dic) Lo añadido a la compra desde Siri con la app cerrada no llegaba al aviso «Al salir de casa» |
+| Media | (19-dic) «6.5» con punto se guardaba como 65 en los registros |
 | Alta | (19-dic) En «Foto a realidad», un fallo al guardar no se podía recuperar sin riesgo de duplicar |
 | Media | (19-dic) Transporte perdía salidas al cruzar la medianoche, fallaba con el cambio de hora y llamaba «En directo» a datos viejos |
 | Crítica | Un importe con espacio duro («1,30 €») se leía como «sin importe» y el pago se perdía. Encaja con los pagos que faltaban, pero la causa no está demostrada: falta un pago real |
