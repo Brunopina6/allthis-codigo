@@ -12,7 +12,7 @@ ciclo: CycleDiary CycleInsights CycleIntimacy CycleReminders CycleReport CycleSt
 documentos: Documents DocFields DocsPolish DocsReview PdfLock PdfSign PdfTools Vault VaultBackup
 registros: Records RecordLists RecordLogic RecordMore RecordSpecs Family Insurance
 garaje: Garage GarageFixes GarageKmPace GarageReview CarLog Fines FuelTicket Trips MotionTrips ParkingAddress LostPhonePlan
-movilidad: Mobility ChargeFilters FuelCache MapPins Electricity Nearby Transit
+movilidad: Mobility TransitTable ChargeFilters FuelCache MapPins Electricity Nearby Transit
 compras: HomeShop ShoppingReview PriceCompare
 automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch AutomationSync OwnAutomations OwnActions DoneLinks ClockLinks
 copias: Backup BackupStream AutoBackup DriveSync GoogleDrive AndroidImport

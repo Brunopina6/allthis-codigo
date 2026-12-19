@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +59,8 @@ fun TransitSection(center: LatLon?) {
     var vehicles by remember(center) { mutableStateOf<String?>(null) }
     var vehiclesAt by remember(center) { mutableStateOf<Long?>(null) }
     var request by remember(center) { mutableStateOf(0) }
+    var feed by remember(center) { mutableStateOf<com.allthis.ios.data.GtfsFeed?>(null) }
+    var open by remember(center) { mutableStateOf<Departure?>(null) }
 
     /** La lista de operadores solo se guarda si se ha podido leer: una vacía por falta de conexión se vuelve a pedir. */
     suspend fun index() = feeds ?: TransitRepo.index().also { if (it.isNotEmpty()) feeds = it }
@@ -65,19 +68,22 @@ fun TransitSection(center: LatLon?) {
     fun load(name: String) {
         val c = center ?: run { status = "Elige primero una zona o usa tu ubicación."; return }
         val mine = ++request
-        busy = true; status = "Descargando los horarios de $name…"; deps = emptyList(); vehicles = null; vehiclesAt = null
+        busy = true; status = "Descargando los horarios de $name…"; deps = emptyList(); vehicles = null; vehiclesAt = null; feed = null; open = null
         scope.launch {
             val all = index()
             val f = all.firstOrNull { it.name == name }
             if (mine != request) return@launch
             if (f == null) { busy = false; status = if (all.isEmpty()) "No se ha podido leer la lista de operadores de Moveuskadi. Comprueba la conexión." else "Ese operador ya no está en Moveuskadi."; return@launch }
-            val feed = TransitRepo.feed(f)
+            val got = TransitRepo.feed(f)
             if (mine != request) return@launch
-            if (feed == null) { busy = false; status = "No se han podido descargar o leer los horarios de $name. Comprueba la conexión."; return@launch }
-            val near = feed.nearStops(c, 500)
+            if (got == null) { busy = false; status = "No se han podido descargar o leer los horarios de $name. Comprueba la conexión."; return@launch }
+            feed = got
+            val near = got.nearStops(c, 500)
             if (near.isEmpty()) { busy = false; status = "$name no tiene paradas a menos de 500 m de este punto."; return@launch }
             val now = Transit.now()
-            val list = feed.departures(near.map { it.first.id }.toSet(), now)
+            // Fuera del hilo de la pantalla: la primera vez hay que leer el horario entero.
+            val list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { got.departures(near.map { it.first.id }.toSet(), now) }
+            if (mine != request) return@launch
             val rt = TransitRepo.delays(f, list)
             val pos = TransitRepo.positions(f)
             if (mine != request) return@launch
@@ -95,6 +101,7 @@ fun TransitSection(center: LatLon?) {
             }
             busy = false
             status = when {
+                list.isEmpty() && got.validity.let { it == null || now.date !in it.first..it.second } -> "No hay salidas: ${Transit.validityText(got.validity, now.date).replaceFirstChar { it.lowercase() }}"
                 list.isEmpty() -> "No hay salidas en las próximas 2 horas en las paradas cercanas."
                 f.tripUpdates == null -> "$name no publica tiempo real: las horas son las del horario."
                 rt == null -> "El tiempo real de $name no responde ahora: las horas son las del horario."
@@ -146,18 +153,29 @@ fun TransitSection(center: LatLon?) {
             val s = ofStop.first().stop
             val dist = center?.let { Geo.distanceText(Geo.distanceMeters(it, LatLon(s.lat, s.lon))) }.orEmpty()
             Text("${s.name} · $dist", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 10.dp).testTag("transporte-parada"))
-            ofStop.forEach { d -> DepartureRow(d, Transit.minutesText(d, now), center?.let { LeaveBy.text(d, it, now) }) }
+            ofStop.forEach { d ->
+                val mine = open?.let { it.tripId == d.tripId && it.stop.id == d.stop.id && it.scheduled == d.scheduled } == true
+                DepartureRow(d, Transit.minutesText(d, now), center?.let { LeaveBy.text(d, it, now) }) { open = if (mine) null else d }
+                if (mine) feed?.let { g -> TransitPath(remember(g, d.tripId, d.scheduled) { g.path(d) }) }
+            }
         }
         vehicles?.takeIf { vehiclesAt?.let { t -> Transit.fresh(t, epoch) } ?: true }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vehiculos")) }
+        feed?.let { g ->
+            TransitPlanner(chosen, g)
+            Text(Transit.validityText(g.validity, now.date), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vigencia"))
+        }
         Text(TransitIndex.SOURCE, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 8.dp).testTag("transporte-fuente"))
     }
 }
 
 @Composable
-private fun DepartureRow(d: Departure, whenText: String, leave: String? = null) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp).testTag("transporte-salida").semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-        Pill("Línea ${d.line}", container = AllThisColors.SurfaceSubtle, content = AllThisColors.Ink)
-        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+private fun DepartureRow(d: Departure, whenText: String, leave: String? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Ver el recorrido", onClick = onClick).padding(top = 4.dp).testTag("transporte-salida").semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        // Un nombre largo (Metro Bilbao no usa números) va encima del destino: en una etiqueta no dejaba sitio para leerlo.
+        val line = Transit.lineLabel(d.line); val long = line.length > 12
+        if (!long) Pill(line, container = AllThisColors.SurfaceSubtle, content = AllThisColors.Ink)
+        Column(Modifier.weight(1f).padding(start = if (long) 0.dp else 8.dp, end = 8.dp)) {
+            if (long) Text(line, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             Text(if (d.headsign.isNotBlank()) "Hacia ${d.headsign}" else "Sin destino indicado", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
             val delay = d.delaySec?.let { s -> val m = s / 60; when { m > 0 -> " · +$m min"; m < 0 -> " · $m min"; else -> " · a su hora" } }.orEmpty()
             Text("${d.kindLabel}$delay", style = MaterialTheme.typography.bodySmall, color = if (d.live) AllThisColors.SageDeep else AllThisColors.InkSoft)

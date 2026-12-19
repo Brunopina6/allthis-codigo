@@ -121,16 +121,72 @@ object LeaveBy {
     }
 }
 
-/** Horarios de un operador ya descargados. stop_times se guarda comprimido y solo se lee cuando se piden salidas. */
+/** Horarios de un operador ya descargados. stop_times se guarda comprimido y se pasa a [StopTimes] la primera vez que hace falta. */
 class GtfsFeed internal constructor(
     val stops: List<TransitStop>,
     val routes: Map<String, TransitRoute>,
     val trips: Map<String, TransitTrip>,
     private val weekly: Map<String, Weekly>,
     private val exceptions: Map<String, Map<String, Int>>,
-    private val stopTimes: () -> ByteArray,
+    /** Estación a la que pertenece cada andén. */
+    private val parents: Map<String, String>,
+    private val rawTransfers: List<RawTransfer>,
+    /** Último día que cubre el archivo según el operador (feed_info.txt), «AAAAMMDD». */
+    private val feedEnd: String,
+    stopTimes: () -> ByteArray,
 ) {
     internal data class Weekly(val days: BooleanArray, val start: String, val end: String)
+    internal data class RawTransfer(val from: String, val to: String, val type: Int, val seconds: Int?)
+    internal data class Transfer(val from: Int, val to: Int, val type: Int, val seconds: Int?)
+
+    internal val stopIndex: Map<String, Int> = stops.indices.associateBy { stops[it].id }
+    internal val tripList: List<TransitTrip> = trips.values.toList()
+    private val tripIndex: Map<String, Int> = tripList.indices.associateBy { tripList[it].id }
+    private var pendingTimes: (() -> ByteArray)? = stopTimes
+    internal val table: StopTimes? by lazy { pendingTimes?.let { StopTimes.read(it(), tripIndex, stopIndex) }.also { pendingTimes = null } }
+    internal val transfers: List<Transfer> by lazy { rawTransfers.flatMap { t -> platforms(t.from).flatMap { a -> platforms(t.to).map { b -> Transfer(a, b, t.type, t.seconds) } } } }
+    /** Un transbordo puede nombrar la estación entera: entonces vale para todos sus andenes. */
+    private fun platforms(id: String): List<Int> = stopIndex[id]?.let { listOf(it) } ?: stations[id].orEmpty()
+    private val stations: Map<String, List<Int>> by lazy { stops.indices.filter { !parents[stops[it].id].isNullOrBlank() }.groupBy { parents.getValue(stops[it].id) } }
+    internal fun sameStation(stop: Int): List<Int> = parents[stops[stop].id]?.let { stations[it] }.orEmpty()
+    private val planner by lazy { TransitPlanner(this) }
+
+    /** Primer y último día con horario publicado, o null si el archivo no lo dice. */
+    val validity: Pair<LocalDate, LocalDate>? by lazy {
+        val on = weekly.values.filter { w -> w.days.any { it } }.map { it.start to it.end } + exceptions.values.flatMap { m -> m.filterValues { it == 1 }.keys.map { it to it } }
+        val from = on.mapNotNull { Transit.day(it.first) }.minOrNull(); val last = on.mapNotNull { Transit.day(it.second) }.maxOrNull()
+        if (from == null || last == null) null else from to minOf(last, Transit.day(feedEnd) ?: last)
+    }
+
+    /** Paradas para elegir origen y destino: los andenes de una estación, o los del mismo nombre que estén juntos, van en una. */
+    val places: List<TransitPlace> by lazy {
+        val out = ArrayList<MutableList<TransitStop>>()
+        stops.groupBy { it.name }.forEach { (_, same) ->
+            same.forEach { s ->
+                val mine = out.lastOrNull { g -> g[0].name == s.name && g.any { o -> parents[o.id].let { !it.isNullOrBlank() && it == parents[s.id] } || Geo.distanceMeters(LatLon(o.lat, o.lon), LatLon(s.lat, s.lon)) <= 500 } }
+                if (mine != null) mine += s else out += mutableListOf(s)
+            }
+        }
+        out.map { TransitPlace(it[0].name, it) }.sortedBy { it.name.lowercase() }
+    }
+
+    internal fun lineOf(routeId: String): String = routes[routeId].let { it?.short?.ifBlank { it.long } ?: routeId }
+
+    /** Ayer, hoy y mañana: GTFS pasa de 24:00 en los viajes que siguen de madrugada, y a las 23:55 ya interesa el de las 00:15. */
+    internal fun serviceDays(today: LocalDate) = listOf(today.minus(1, DateTimeUnit.DAY), today, today.plus(1, DateTimeUnit.DAY))
+
+    fun plan(from: TransitPlace, to: TransitPlace, now: LocalDateTime): List<TransitJourney> = planner.plan(from, to, now)
+
+    /** Paradas que quedan de una salida, con su hora, empezando por donde se sube. */
+    fun path(d: Departure): List<TransitCall> {
+        val t = table ?: return emptyList()
+        val i = tripIndex[d.tripId] ?: return emptyList()
+        for (day in serviceDays(d.scheduled.date)) for (r in t.first[i] until t.first[i + 1]) {
+            if (stops[t.stop[r]].id != d.stop.id || Transit.at(day, t.depart[r]) != d.scheduled) continue
+            return (r until t.first[i + 1]).map { k -> TransitCall(stops[t.stop[k]], Transit.at(day, if (k == r) t.depart[k] else t.arrive[k])) }
+        }
+        return emptyList()
+    }
 
     /** ¿Circula el servicio ese día? calendar.txt más las excepciones de calendar_dates.txt (1 = añade, 2 = quita). */
     fun runs(serviceId: String, day: LocalDate): Boolean {
@@ -146,38 +202,25 @@ class GtfsFeed internal constructor(
 
     /**
      * Próximas salidas de [stopIds] entre [now] y [now] + [windowMin] minutos, como mucho [perStop] por parada.
-     * Se miran tres días de servicio: ayer (GTFS pasa de 24:00 en los viajes que siguen de madrugada), hoy y mañana (a las 23:55 ya
-     * interesa el de las 00:15). La ventana se mide en tiempo real, también en las noches de cambio de hora.
+     * Se miran tres días de servicio ([serviceDays]). La ventana se mide en tiempo real, también en las noches de cambio de hora.
      */
     fun departures(stopIds: Set<String>, now: LocalDateTime, windowMin: Int = 120, perStop: Int = 3): List<Departure> {
-        if (stopIds.isEmpty()) return emptyList()
-        val today = now.date
+        val t = table ?: return emptyList()
+        val wanted = BooleanArray(stops.size); stopIds.forEach { id -> stopIndex[id]?.let { wanted[it] = true } }
+        if (wanted.none { it }) return emptyList()
         val nowEpoch = Transit.epoch(now)
-        val days = listOf(today.minus(1, DateTimeUnit.DAY), today, today.plus(1, DateTimeUnit.DAY)).map { it to Transit.serviceStart(it) }
-        val byId = stops.associateBy { it.id }
-        val text = stopTimes().decodeToString()
-        val lines = text.removePrefix("﻿").split('\n')
-        if (lines.isEmpty()) return emptyList()
-        val head = GtfsCsv.split(lines.first().trimEnd('\r')).map { it.trim() }
-        val cTrip = head.indexOf("trip_id"); val cStop = head.indexOf("stop_id")
-        val cDep = head.indexOf("departure_time").takeIf { it >= 0 } ?: head.indexOf("arrival_time")
-        val cPick = head.indexOf("pickup_type")
-        if (cTrip < 0 || cStop < 0 || cDep < 0) return emptyList()
+        val days = serviceDays(now.date).map { it to Transit.serviceStart(it) }
         val found = ArrayList<Departure>()
-        for (i in 1 until lines.size) {
-            val l = lines[i]
-            if (l.isBlank()) continue
-            val v = GtfsCsv.split(l.trimEnd('\r'))
-            val stopId = v.getOrNull(cStop)?.trim() ?: continue
-            if (stopId !in stopIds) continue
-            if (cPick >= 0 && v.getOrNull(cPick)?.trim() == "1") continue // no se sube nadie en esta parada
-            val sec = Transit.seconds(v.getOrNull(cDep) ?: continue) ?: continue
-            val trip = trips[v[cTrip].trim()] ?: continue
-            for ((day, start) in days) {
-                if (start + sec - nowEpoch !in 0L..windowMin * 60L || !runs(trip.serviceId, day)) continue
-                val route = routes[trip.routeId]
-                found += Departure(byId[stopId] ?: continue, route?.short?.ifBlank { route.long } ?: trip.routeId, trip.headsign, route?.color ?: "",
-                    Transit.at(day, sec), trip.id)
+        for (i in tripList.indices) {
+            // La última parada del viaje no es una salida: el vehículo termina ahí. Con una sola parada apuntada no se sabe, y se enseña.
+            for (r in t.first[i] until maxOf(t.first[i + 1] - 1, minOf(t.first[i] + 1, t.first[i + 1]))) {
+                if (!wanted[t.stop[r]] || !t.canBoard(r)) continue
+                val sec = t.depart[r]
+                for ((day, start) in days) {
+                    val trip = tripList[i]
+                    if (start + sec - nowEpoch !in 0L..windowMin * 60L || !runs(trip.serviceId, day)) continue
+                    found += Departure(stops[t.stop[r]], lineOf(trip.routeId), trip.headsign, routes[trip.routeId]?.color ?: "", Transit.at(day, sec), trip.id)
+                }
             }
         }
         return found.sortedBy { it.scheduled }.groupBy { it.stop.id }.values.flatMap { it.take(perStop) }.sortedBy { it.scheduled }
@@ -230,6 +273,25 @@ object Transit {
     /** Hora local de una hora del horario: [sec] segundos desde el comienzo del día de servicio. */
     fun at(day: LocalDate, sec: Int): LocalDateTime = local(serviceStart(day) + sec)
 
+    /** «20261218» → día. */
+    internal fun day(s: String): LocalDate? = if (s.length != 8) null else runCatching { LocalDate(s.substring(0, 4).toInt(), s.substring(4, 6).toInt(), s.substring(6, 8).toInt()) }.getOrNull()
+
+    internal fun localOf(epoch: Long): LocalDateTime = local(epoch)
+
+    /** «Línea 5»; si el operador ya lo escribe con la palabra (Metro Bilbao), no se repite. */
+    fun lineLabel(line: String): String = if (line.startsWith("línea", ignoreCase = true)) line else "Línea $line"
+
+    /** Qué decir de la vigencia del horario: nunca se enseña uno caducado sin avisar. */
+    fun validityText(v: Pair<LocalDate, LocalDate>?, today: LocalDate): String {
+        fun f(d: LocalDate) = "${d.dayOfMonth}/${d.monthNumber}/${d.year}"
+        return when {
+            v == null -> "El operador no dice hasta cuándo vale este horario."
+            today > v.second -> "Este horario caducó el ${f(v.second)} y el operador no ha publicado otro en Moveuskadi."
+            today < v.first -> "Este horario empieza el ${f(v.first)}: para hoy no hay."
+            else -> "Horario publicado hasta el ${f(v.second)}."
+        }
+    }
+
     fun shift(t: LocalDateTime, sec: Int): LocalDateTime = local(epoch(t) + sec)
 
     /** Hora de ahora en Madrid: los horarios de Moveuskadi van en esa zona, esté donde esté el iPhone. */
@@ -253,7 +315,8 @@ object Transit {
     fun load(zip: ByteArray): GtfsFeed? = runCatching {
         val entries = Zip.entries(zip).associateBy { it.name.substringAfterLast('/') }
         fun text(name: String) = entries[name]?.let { Zip.read(zip, it).decodeToString() }
-        val stops = GtfsCsv.rows(text("stops.txt") ?: return null).mapNotNull { r ->
+        val rows = GtfsCsv.rows(text("stops.txt") ?: return null)
+        val stops = rows.mapNotNull { r ->
             val lat = r["stop_lat"]?.toDoubleOrNull(); val lon = r["stop_lon"]?.toDoubleOrNull()
             if (lat == null || lon == null || r["location_type"].let { it != null && it != "" && it != "0" }) null
             else TransitStop(r["stop_id"] ?: return@mapNotNull null, r["stop_name"].orEmpty(), lat, lon)
@@ -273,7 +336,11 @@ object Transit {
         val exceptions = GtfsCsv.rows(text("calendar_dates.txt").orEmpty()).groupBy { it["service_id"].orEmpty() }
             .mapValues { (_, l) -> l.associate { it["date"].orEmpty() to (it["exception_type"]?.toIntOrNull() ?: 0) } }
         val st = entries["stop_times.txt"] ?: return null
-        GtfsFeed(stops, routes, trips, weekly, exceptions) { Zip.read(zip, st) }
+        val parents = rows.associate { it["stop_id"].orEmpty() to it["parent_station"].orEmpty() }
+        val transfers = GtfsCsv.rows(text("transfers.txt").orEmpty()).filter { it["from_trip_id"].isNullOrEmpty() && it["from_route_id"].isNullOrEmpty() && it["to_route_id"].isNullOrEmpty() }
+            .map { GtfsFeed.RawTransfer(it["from_stop_id"].orEmpty(), it["to_stop_id"].orEmpty(), it["transfer_type"]?.toIntOrNull() ?: 0, it["min_transfer_time"]?.toIntOrNull()) }
+        val end = GtfsCsv.rows(text("feed_info.txt").orEmpty()).firstOrNull()?.get("feed_end_date").orEmpty()
+        GtfsFeed(stops, routes, trips, weekly, exceptions, parents, transfers, end) { Zip.read(zip, st) }
     }.getOrNull()
 
     /** Pone el retraso del operador en cada salida que lo tenga; las demás siguen siendo «Horario». */

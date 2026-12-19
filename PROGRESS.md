@@ -16,7 +16,8 @@
 | Device Tools: pantalla en directo y ratón (scrcpy 5.1) | `91c0065` y `6027a3e` | `TvMirrorTest` 19/19 | Hecho contra TV simulados; vídeo sin ver en un iPhone. Cada sesión va aislada: 2 de las 3 pruebas de cambios rápidos fallaban antes |
 | Device Tools: entrada, mando y apps (capturas de Bruno) | `6027a3e` | `TvEntradaTest` 8/8, los 6 consumidores 80/80 y capturas a 320/430 | Hecho contra un TV simulado |
 | Device Tools: diferencias con atvTools (formatos, texto, multimedia, canales, consola, Fotos) | `a458c5f` | `TvPlusTest` 13/13, los 8 consumidores 107/107 y Kotlin de iPhone compilado | Hecho contra un TV simulado. Queda sin hacer la actividad en directo (extensión y firma) y los iconos |
-| Device Tools: avisos atados a su conexión y contraseña dudosa (revisión de Codex) | el siguiente a `a458c5f` | `TvPlusTest` 18/18 (5 nuevas, las 5 fallaban antes), 8 clases más, 107/107, y Kotlin de iPhone compilado | Hecho contra un TV simulado. Un aviso abierto (consola, reiniciar, desinstalar, instalar…) ya no vale en otra conexión. La limpieza del volcado la hace el propio TV: sin probar en un TV real |
+| Device Tools: avisos atados a su conexión y contraseña dudosa (revisión de Codex) | `271e4a7` | `TvPlusTest` 18/18 (5 nuevas, las 5 fallaban antes), 8 clases más, 107/107, y Kotlin de iPhone compilado | Hecho contra un TV simulado. Un aviso abierto (consola, reiniciar, desinstalar, instalar…) ya no vale en otra conexión. La limpieza del volcado la hace el propio TV: sin probar en un TV real |
+| Transporte: vigencia, recorrido de cada salida y rutas con transbordo | el siguiente a `271e4a7` | `RecorridosTest` 12/12, `TransporteTest` 18/18, `AMiAlrededorTest` 12/12, Arquitectura y Kotlin de iPhone compilado | Hecho en escritorio. Con los zip oficiales de Metro Bilbao (hasta el 18/1/2027) y Euskotren (hasta el 24/1/2027): 171 salidas y rutas de tres días (laborable, Navidad y domingo) iguales a una referencia hecha aparte; la primera vuelta destapó que una ruta se cortaba a las 5 horas, corregido. Límites: un solo operador por ruta, sin retrasos, andando en línea recta hasta 300 m; velocidad sin medir en un iPhone |
 | A mi alrededor: ficha al cambiar de punto y al quitar un filtro | `ed58553` | `AMiAlrededorTest` 12/12 (1 nueva, fallaba antes) | Hecho en escritorio |
 | Garaje y Trabajo: un número mal escrito borraba el dato guardado; nota cifrada con «Guardar» fijo | `a91616e`; registros, en el commit siguiente a Device Tools | `NumerosEscritosTest` 4/4 (3 fallaban antes) | Hecho en escritorio. Las tarjetas con formulario dentro de una lista (Garaje, Trabajo, Documentos) conservan el botón al final de la tarjeta |
 
@@ -59,7 +60,7 @@
   - **Autobuses** (TUVISA, Bilbobus, Bizkaibus, Dbus, Alavabus…): paradas cercanas y próximas salidas desde el GTFS. Probado con el
     zip real de TUVISA: 368 paradas, 6.572 viajes, carga en 116 ms y salidas en 126 ms en el PC. Bizkaibus pesa 25 MB: en el
     iPhone tardará más (sin medir).
-  - **Metro** (Metro Bilbao, Euskotren): mismo lector GTFS; sin probar con sus zips reales.
+  - **Metro** (Metro Bilbao, Euskotren): mismo lector GTFS; probado el 19-dic con sus zips reales (`RecorridosTest.archivosReales`, solo si se le indica la carpeta).
   - **Horarios:** calendario y excepciones (`calendar_dates`), horas pasadas de las 24:00 y paradas donde no se sube.
   - **En directo (GTFS-RT):** retrasos por parada y del viaje (nunca el de otra parada) y posiciones de vehículos. Con TUVISA real:
     186 de 186 viajes casan con el horario y 67 vehículos. Cada salida dice «En directo» u «Horario».
@@ -106,7 +107,7 @@
   una búsqueda de 1 km obliga a actualizar), una respuesta antigua no pisa la pantalla ni la caché, una respuesta a medias se avisa y
   no se guarda, y error ≠ «no hay nada». Pruebas: `AMiAlrededorTest` 9/9. **Riesgo:** el servidor público de Overpass desaconseja
   su uso desde apps (wiki de OSM); se consulta solo al pulsar y con caché, como los cargadores. Pendiente con bloqueos:
-  - **Transporte (Moveuskadi, CC BY 4.0, sin clave):** GTFS de TUVISA, Euskotren (tranvía de Vitoria por confirmar), Alavabus,
+  - **Transporte (Moveuskadi, CC BY 4.0, sin clave):** GTFS de TUVISA, Euskotren (incluye el tranvía de Vitoria: TG1 y TG2), Alavabus,
     Bizkaibus, Metro Bilbao, Bilbobus, Renfe y Lurraldebus, y GTFS-RT de TUVISA, Euskotren, Alavabus y Bizkaibus
     (`opendata.euskadi.eus/transport/moveuskadi/`). **Hecho (commit `b730eaf`)**, ver «Transporte, por separado» más abajo.
   - **Cines:** no hay fuente abierta de sesiones comerciales en Euskadi; FilmAffinity bloquea el acceso automático y no se pudieron
