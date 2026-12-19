@@ -58,7 +58,7 @@ class PlacesLockTest {
         rule.setContent { AllThisIosApp(store, Screen.Places) }
         rule.onNodeWithTag("anadir-lugar").performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("guardar-lugar").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-lugar").performClick()
         rule.waitForIdle()
         val p = Store().data.value.places.single()
         assertEquals("Casa", p.name)

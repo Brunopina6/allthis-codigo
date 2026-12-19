@@ -2,6 +2,7 @@ package com.allthis.ios.ui
 
 import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -170,12 +171,14 @@ private fun ClockEditScreen(e: ClockEntry, onSave: (ClockEntry) -> Unit, onDelet
         ScreenTopBar(if (e.id.isBlank()) "Nuevo fichaje" else "Corregir fichaje", onBack) {
             if (e.id.isNotBlank()) IconButton({ confirm = true }) { Icon(AllThisIcons.Delete, "Borrar", tint = AllThisColors.Danger) }
         }
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             DateField("Día", day, { day = it })
             AllThisTextField(start, { start = it }, "Entrada (HH:MM)", Modifier.fillMaxWidth().testTag("entrada"), isError = st == null)
             AllThisTextField(end, { end = it }, "Salida (HH:MM, vacío si sigues dentro)", Modifier.fillMaxWidth().testTag("salida"), isError = end.isNotBlank() && en == null)
             AllThisTextField(pause, { pause = it.filter(Char::isDigit) }, "Pausa (minutos)", Modifier.fillMaxWidth(), number = true)
             AllThisTextField(note, { note = it }, "Nota", Modifier.fillMaxWidth())
+        }
+        FormSaveBar {
             PrimaryButton("Guardar", { onSave(e.copy(start = startMs!!, end = endMs, pauseMinutes = pause.toIntOrNull() ?: 0, note = note.trim())) },
                 Modifier.fillMaxWidth().testTag("guardar-fichaje"), enabled = valid)
         }

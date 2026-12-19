@@ -168,7 +168,7 @@ fun ReceiptScreen(data: AppData, store: Store, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (review) "Revisar tique" else "Tique a gasto", { if (review) { review = false; msg = null } else onBack() }, icon = AllThisIcons.Receipt)
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!review) {
                 item {
                     AllThisCard(Modifier.fillMaxWidth()) {
@@ -239,7 +239,9 @@ fun ReceiptScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         SwitchRow("Guardar el precio de cada producto", keepPrices, { keepPrices = it }, subtitle = "Para comparar precios entre tiendas más adelante.")
                     }
                 }
-                item {
+            }
+        }
+        if (review) FormSaveBar {
                     val cents = Format.parseMoney(total)
                     PrimaryButton("Guardar gasto", {
                         val id = store.saveReceipt(ReceiptDraft(merchant, date, cents!!, category, lines.toList(), docId, parsed?.nif, keepPrices))
@@ -247,8 +249,6 @@ fun ReceiptScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         msg = "Guardado: gasto de ${Format.money(cents)} en $category" + (if (docId != null) ", con el tique en Documentos." else ".")
                         if (id.isBlank()) msg = "No se pudo guardar."
                     }, Modifier.fillMaxWidth().testTag("tique-guardar"), enabled = cents != null && Format.parseDate(date) != null)
-                }
-            }
         }
     }
 }

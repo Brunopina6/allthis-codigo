@@ -2,6 +2,7 @@ package com.allthis.ios
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -256,7 +257,7 @@ class NominasDiezTTest {
         // Revisión: nada guardado todavía, y la contraseña no se ha recordado (venía apagado).
         assertTrue(store.data.value.records.isEmpty())
         assertNull(PdfPasswords.remembered())
-        rule.onNodeWithTag("nomina-guardar").performScrollTo().performClick()
+        rule.onNodeWithTag("nomina-guardar").performClick()
         rule.waitForIdle()
         assertEquals(140_438L, store.data.value.records.single { it.kind == "payslip" }.amountCents)
     }
@@ -274,7 +275,7 @@ class NominasDiezTTest {
         assertTrue(editText("nomina-irpf").startsWith("192,50"))
         assertTrue(editText("nomina-ss").startsWith("122,34"))
         assertTrue(store.data.value.records.isEmpty())
-        rule.onNodeWithTag("nomina-guardar").performScrollTo().performClick()
+        rule.onNodeWithTag("nomina-guardar").performClick()
         rule.waitForIdle()
         assertEquals(id, store.data.value.records.single().extra["doc"])
     }
@@ -422,14 +423,14 @@ class NominasDiezTTest {
         doce.forEach { store.saveRec(it.copy(id = "")) }
         rule.setContent { AllThisIosApp(store, Screen.Cert10T) }
         rule.onNodeWithTag("diez-t-mano").performClick()
-        rule.onNodeWithTag("diez-t-guardar").performScrollTo()
+        rule.onNodeWithTag("diez-t-guardar").assertIsDisplayed()
         rule.onNodeWithTag("diez-t-anio").performScrollTo().performTextInput("2026")
         rule.onNodeWithTag("diez-t-nif").performScrollTo().performTextInput("B22222222")
         rule.onNodeWithTag("diez-t-gross").performScrollTo().performTextInput("24.000")
         rule.onNodeWithTag("diez-t-withholding").performScrollTo().performTextInput("3.360")
         rule.onNodeWithTag("diez-t-ss").performScrollTo().performTextInput("1.524")
         assertTrue(store.data.value.records.none { it.kind == Cert10TLogic.KIND })
-        rule.onNodeWithTag("diez-t-guardar").performScrollTo().performClick()
+        rule.onNodeWithTag("diez-t-guardar").performClick()
         rule.waitUntil(5000) { rule.onAllNodesWithTag("diez-t-resultado").fetchSemanticsNodes().isNotEmpty() }
         assertTrue(text("diez-t-resultado").startsWith("Cuadra"))
         assertEquals(1, store.data.value.records.count { it.kind == Cert10TLogic.KIND })
@@ -446,7 +447,7 @@ class NominasDiezTTest {
         assertEquals("F33333333", editText("diez-t-nif"))
         assertTrue(editText("diez-t-gross").startsWith("30.500,00"))
         assertTrue(store.data.value.records.isEmpty())
-        rule.onNodeWithTag("diez-t-guardar").performScrollTo().performClick()
+        rule.onNodeWithTag("diez-t-guardar").performClick()
         rule.waitUntil(5000) { rule.onAllNodesWithTag("diez-t-resultado").fetchSemanticsNodes().isNotEmpty() }
         // Sin nóminas de esa empresa: no se da por bueno.
         assertTrue(text("diez-t-resultado").startsWith("No se puede dar por bueno"))

@@ -12,6 +12,9 @@
 - **Comparar precios.** «Reconocer un producto en una foto» lee el código, la etiqueta o el tipo de producto en el iPhone. «Actualizar
   precios» mira tus deseos con código y destaca los que han bajado o están a tu precio. Con Finanzas protegida ya no se ven tus tickets.
 - **Foto a realidad, tiques.** Puedes guardar también el precio de cada producto para comparar tiendas.
+- **Formularios.** «Guardar» queda siempre a la vista, también con el teclado abierto, en fichajes, temporizadores, lugares, tiques,
+  nóminas, certificado 10-T, ciclo y documentos.
+- **BAT.** En Android, Movilidad › Tarjetas abre la app oficial BAT NFC. En iPhone se dice dónde recargarla: AllThis no recarga tarjetas.
 - **Botones.** Con letra grande, el texto de los botones principales ya no se corta.
 - **Transporte, rutas.** Al tocar una salida se ven las paradas que quedan con su hora. «Ruta con…» busca cómo ir entre dos paradas del
   mismo operador, con transbordos. Se dice hasta cuándo vale el horario y se avisa si ha caducado. Consultar es mucho más rápido.

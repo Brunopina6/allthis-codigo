@@ -14,9 +14,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
@@ -39,6 +45,49 @@ class FormulariosTest {
 
     /** Pantalla, «Guardar», campo del nombre y su error. */
     private class Caso(val nombre: String, val screen: Screen, val guardar: String, val campo: String, val error: String?)
+
+    /** Los que abren tras un paso previo. Sin desplazar, «Guardar» se ve entero con el teclado. */
+    private fun guardarALaVista(nombre: String, screen: Screen, guardar: String, s: Store = Store(), pasos: () -> Unit = {}) {
+        var abajo by mutableStateOf(0); var letra by mutableStateOf(1f); var ancho by mutableStateOf(320)
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, letra), LocalTestSafeArea provides WindowInsets(0, 20, 0, abajo)) {
+                Box(Modifier.testTag("raiz").requiredSize(ancho.dp, 568.dp)) { AllThisIosApp(s, screen) }
+            }
+        }
+        pasos(); rule.waitForIdle()
+        letra = 1.5f; abajo = 260; rule.waitForIdle()
+        val raiz = rule.onNodeWithTag("raiz").fetchSemanticsNode().boundsInRoot
+        val b = rule.onNodeWithTag(guardar).assertIsDisplayed().fetchSemanticsNode()
+        assertTrue(b.boundsInRoot.bottom <= raiz.top + 568 - 260 + 1f, "$nombre: «Guardar» detrás del teclado, ${b.boundsInRoot}")
+        assertTrue(b.boundsInRoot.height >= 43.5f && b.boundsInRoot.height >= b.size.height - 1f, "$nombre: «Guardar» recortado")
+        // Y queda sitio para ver lo que se escribe: entre la cabecera y «Guardar» cabe al menos un campo (56).
+        val cabecera = rule.onNodeWithContentDescription("Volver").fetchSemanticsNode().boundsInRoot
+        assertTrue(b.boundsInRoot.top - 11 - (cabecera.center.y * 2 - raiz.top - 20) >= 56f, "$nombre: no queda sitio para los campos, $cabecera ${b.boundsInRoot}")
+        val dir = System.getProperty("allthis.capturas.dir") ?: return
+        fun foto(n: String) { rule.waitForIdle(); File(dir).mkdirs(); File(dir, "paso-$nombre-$n.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(rule.onNodeWithTag("raiz").captureToImage().asSkiaBitmap()).encodeToData()!!.bytes) }
+        foto("320-150-teclado"); ancho = 430; letra = 1f; abajo = 0; foto("430"); ancho = 320; letra = 1.5f; abajo = 260; rule.waitForIdle()
+    }
+
+    @Test fun fichajeConTeclado() = guardarALaVista("fichaje", Screen.Clock, "guardar-fichaje") { rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Añadir a mano")); rule.onNodeWithText("Añadir a mano").performClick() }
+    @Test fun temporizadorConTeclado() {
+        val s = Store(); s.update { it.copy(timers = listOf(com.allthis.ios.data.TimerItem("t", "Pasta", 600))) }
+        guardarALaVista("temporizador", Screen.Timers, "guardar-temporizador", s) { rule.onNodeWithTag("editar-temporizador").performScrollTo().performClick() }
+    }
+    @Test fun cicloConTeclado() = guardarALaVista("ciclo", Screen.CycleDay(com.allthis.ios.data.Format.today().toString()), "ciclo-guardar")
+    @Test fun documentoConTecladoSoloSiHayCambios() {
+        val s = Store(); s.update { it.copy(docs = listOf(com.allthis.ios.data.DocItem("d", "Contrato", "c.pdf", "c.pdf", "application/pdf", 10L, createdAt = 1L))) }
+        guardarALaVista("documento", Screen.Documents("d"), "guardar-documento", s) {
+            rule.onNodeWithTag("guardar-documento").assertDoesNotExist()
+            rule.onNodeWithTag("doc-ficha-lista").performScrollToNode(androidx.compose.ui.test.hasTestTag("doc-nombre")); rule.onNodeWithTag("doc-nombre").performTextInput("X")
+        }
+        rule.onNodeWithTag("guardar-documento").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("documento-guardado").assertIsDisplayed(); rule.onNodeWithTag("guardar-documento").assertDoesNotExist()
+        assertTrue("X" in s.data.value.docs.single().title)
+    }
+    @Test fun lugarConTeclado() = guardarALaVista("lugar", Screen.Places, "guardar-lugar") { rule.onNodeWithTag("anadir-en-mapa").performClick() }
+    @Test fun tiqueConTeclado() = guardarALaVista("tique", Screen.Receipt, "tique-guardar") { rule.onNodeWithTag("tique-mano").performScrollTo().performClick() }
+    @Test fun nominaConTeclado() = guardarALaVista("nómina", Screen.Payslip, "nomina-guardar") { rule.onNodeWithTag("nomina-mano").performScrollTo().performClick() }
+    @Test fun certificadoConTeclado() = guardarALaVista("certificado", Screen.Cert10T, "diez-t-guardar") { rule.onNodeWithTag("diez-t-mano").performScrollTo().performClick() }
 
     private val casos = listOf(
         Caso("tarea", Screen.TaskEdit(null), "guardar-tarea", "tarea-editar-titulo", "tarea-error-titulo"),

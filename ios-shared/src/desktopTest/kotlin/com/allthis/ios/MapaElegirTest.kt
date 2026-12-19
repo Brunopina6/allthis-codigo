@@ -225,7 +225,6 @@ class MapaElegirTest {
         rule.waitForIdle()
         rule.onNodeWithTag("posicion-lugar").assertTextContains("Aún no tiene posición", substring = true)
         assertEquals(MapPins.spain, MapDesktop.lastFrame)
-        desplaza("guardar-lugar")
         rule.onNodeWithTag("guardar-lugar").assertIsNotEnabled() // sin posición no se guarda
         desplaza("mapa-elegir")
         rule.onNodeWithTag("mapa-elegir").performClick()
@@ -235,7 +234,6 @@ class MapaElegirTest {
         rule.waitForIdle()
         assertEquals(300, MapDesktop.lastPins.single().radiusMeters)
         assertEquals(2 * 300 / 111_320.0 * 1.3, MapDesktop.lastFrame!!.latSpan, 1e-6)
-        desplaza("guardar-lugar")
         rule.onNodeWithTag("guardar-lugar").assertIsEnabled().performClick()
         rule.waitForIdle()
         val p = store.data.value.places.single()
@@ -255,7 +253,6 @@ class MapaElegirTest {
         desplaza("mapa-elegir")
         rule.onNodeWithTag("mapa-elegir").performClick()
         rule.waitForIdle()
-        desplaza("guardar-lugar")
         rule.onNodeWithTag("guardar-lugar").performClick()
         rule.waitForIdle()
         val movido = store.data.value.places.single()
@@ -267,7 +264,6 @@ class MapaElegirTest {
         rule.waitForIdle()
         rule.onNodeWithTag("posicion-lugar").assertTextContains("42,84 · −2,69", substring = true)
         rule.onNodeWithTag("nombre-lugar").performTextInput("Trabajo")
-        desplaza("guardar-lugar")
         rule.onNodeWithTag("guardar-lugar").performClick()
         rule.waitForIdle()
         val nuevo = store.data.value.places.single { it.id != id }

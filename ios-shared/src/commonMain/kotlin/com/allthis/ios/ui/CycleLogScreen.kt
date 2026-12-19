@@ -89,7 +89,7 @@ internal fun CycleDayScreen(date: String, data: AppData, store: Store, go: (Scre
     OverrideBack(enabled = dirty) { ask = true }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Anotar el día", leave, icon = AllThisIcons.Cycle)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).testTag("ciclo-registro"),
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).testTag("ciclo-registro"),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             AllThisCard(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -162,7 +162,6 @@ internal fun CycleDayScreen(date: String, data: AppData, store: Store, go: (Scre
                 if (data.cyclePill || e.pill || original.pill) AllThisCard(Modifier.fillMaxWidth()) {
                     CycleSwitch("Pastilla tomada", e.pill, { e = e.copy(pill = it) }, "ciclo-pastilla")
                 }
-                PrimaryButton("Guardar", { if (save()) onBack() }, Modifier.fillMaxWidth().testTag("ciclo-guardar"), enabled = !tempBad)
                 if (existing != null) {
                     SubtleButton("Borrar este día", { confirmDelete = true }, Modifier.testTag("ciclo-borrar"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)
                     Hint("Lo borrado va a la papelera de Ajustes (se puede recuperar).")
@@ -171,6 +170,7 @@ internal fun CycleDayScreen(date: String, data: AppData, store: Store, go: (Scre
                 Spacer(Modifier.height(12.dp))
             }
         }
+        if (!future) FormSaveBar { PrimaryButton("Guardar", { if (save()) onBack() }, Modifier.fillMaxWidth().testTag("ciclo-guardar"), enabled = !tempBad) }
     }
     if (ask) AlertDialog(
         onDismissRequest = { ask = false },

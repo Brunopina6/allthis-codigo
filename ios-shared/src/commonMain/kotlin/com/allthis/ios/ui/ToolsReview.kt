@@ -1,6 +1,7 @@
 package com.allthis.ios.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -222,7 +223,7 @@ private fun TimerEditScreen(t: TimerItem, onSave: (String, Int, Int, Int, Int, I
     }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Editar temporizador", onBack, icon = AllThisIcons.Timer)
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AllThisTextField(label, { label = it.take(40) }, "Nombre", Modifier.fillMaxWidth().testTag("editar-nombre"))
             if (t.pomodoro) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -238,7 +239,9 @@ private fun TimerEditScreen(t: TimerItem, onSave: (String, Int, Int, Int, Int, I
                 AllThisTextField(m, { m = it.filter(Char::isDigit).take(3) }, "Minutos", Modifier.weight(1f).testTag("editar-minutos"), number = true)
                 AllThisTextField(s, { s = it.filter(Char::isDigit).take(3) }, "Segundos", Modifier.weight(1f).testTag("editar-segundos"), number = true)
             }
-            error?.let { Text(it, color = AllThisColors.Danger, style = MaterialTheme.typography.bodySmall) }
+            error?.let { FieldError(it) }
+        }
+        FormSaveBar {
             PrimaryButton("Guardar", { onSave(label, secs, n(work), n(brk), n(long), n(rounds)) }, Modifier.fillMaxWidth().testTag("guardar-temporizador"), enabled = error == null)
         }
     }

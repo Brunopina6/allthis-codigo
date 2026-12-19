@@ -497,7 +497,7 @@ object TransitCards {
         Card("Mugi", "Gipuzkoa", "https://www.mugi.eus/index.php/en/cards/purchase-and-reload-points",
             "Puntos de venta y recarga oficiales. Mugi tiene app oficial para iPhone."),
         Card("BAT", "Araba", "https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=68c4dcac_123ef6ff96d__7fb5",
-            "«Dónde recargar la BAT», del Ayuntamiento de Vitoria-Gasteiz. La recarga por NFC con el móvil solo existe en Android."),
+            "En iPhone: máquinas de las paradas del tranvía y del BEI, y cajeros habilitados de Kutxabank (página del Ayuntamiento de Vitoria-Gasteiz). La recarga por NFC con el móvil, con la app oficial BAT NFC, solo existe en Android."),
     )
 }
 

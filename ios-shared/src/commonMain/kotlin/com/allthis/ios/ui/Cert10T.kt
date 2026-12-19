@@ -72,6 +72,7 @@ private data class CertForm(
         c.withAmount(k, amounts[k]?.takeIf { it.isNotBlank() }?.let(::certMoney))
     }
     val badAmount: Boolean get() = amounts.values.any { it.isNotBlank() && certMoney(it) == null }
+    val canSave get() = yearOk && (company.isNotBlank() || nif.isNotBlank()) && !badAmount
     val yearOk: Boolean get() = year.trim().toIntOrNull()?.let { it in 1990..2100 } == true
 }
 
@@ -151,7 +152,7 @@ fun Cert10TScreen(data: AppData, store: Store, onBack: () -> Unit, openId: Strin
         }
     }
 
-    val title = when (ui.step) { CertStep.Start -> "Certificado 10-T"; CertStep.Review -> "Revisar certificado 10-T"; CertStep.Balance -> "Cuadre del 10-T" }
+    val title = when (ui.step) { CertStep.Start -> "Certificado 10-T"; CertStep.Review -> "Revisar 10-T"; CertStep.Balance -> "Cuadre del 10-T" }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(title, {
             when {
@@ -162,7 +163,7 @@ fun Cert10TScreen(data: AppData, store: Store, onBack: () -> Unit, openId: Strin
                 else -> set { it.copy(step = CertStep.Start, msg = null) }
             }
         }, icon = AllThisIcons.Payslip)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (ui.step) {
                 CertStep.Start -> CertStart(data, store, ui, ::set, ::picked, ::handle)
                 CertStep.Review -> CertReview(data, store, ui, ::set)
@@ -170,6 +171,7 @@ fun Cert10TScreen(data: AppData, store: Store, onBack: () -> Unit, openId: Strin
                     ?: Text("Ese certificado ya no está.", color = AllThisColors.InkSoft)
             }
         }
+        if (ui.step == CertStep.Review) FormSaveBar { CertSave(store, ui, ::set) }
     }
 }
 
@@ -249,8 +251,15 @@ private fun CertReview(data: AppData, store: Store, ui: CertUi, set: ((CertUi) -
     AllThisCard(Modifier.fillMaxWidth()) {
         AllThisTextField(f.note, { v -> form { it.copy(note = v.take(2_000)) } }, "Nota", Modifier.fillMaxWidth().testTag("diez-t-nota"), singleLine = false, minLines = 2)
     }
-    val canSave = f.yearOk && (f.company.isNotBlank() || f.nif.isNotBlank()) && !f.badAmount
-    if (!canSave) Hint("Para guardar hacen falta el año y la empresa (o su NIF).")
+    if (!f.canSave) Hint("Para guardar hacen falta el año y la empresa (o su NIF).")
+}
+
+/** «Guardar certificado», fijo al pie de la revisión. */
+@Composable
+private fun CertSave(store: Store, ui: CertUi, set: ((CertUi) -> CertUi) -> Unit) {
+    val f = ui.form
+    val c = f.toCert()
+    val canSave = f.canSave
     PrimaryButton("Guardar certificado", {
         val id = store.saveCert10T(c, f.docId, f.editId, note = f.note)
         set { it.copy(step = CertStep.Balance, balanceId = id, includeUnassigned = false,

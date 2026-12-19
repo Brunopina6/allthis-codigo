@@ -28,6 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.AllThisCard
 import com.allthis.core.designsystem.component.AllThisTextField
@@ -335,6 +338,7 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
             com.allthis.ios.data.Ocr.recognizeExact(d.path) { t, _ -> exactFlow.value = t.orEmpty() }
     }
     var foundDismissed by remember(d.id) { mutableStateOf(false) }
+    var savedMsg by remember(d.id) { mutableStateOf<String?>(null) }
     val foundDiff = com.allthis.ios.data.DocFields.differences(found, category, reference, expires, if (noReminder) -1 else remind)
 
     Column(Modifier.fillMaxSize()) {
@@ -342,7 +346,7 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
         ScreenTopBar(LongText.bar(d.title), back) {
             IconButton({ store.toggleDocFav(d.id) }) { Icon(if (d.favorite) AllThisIcons.StarFilled else AllThisIcons.Star, if (d.favorite) "Quitar de favoritos" else "Marcar favorito", tint = AllThisColors.SageDark) }
         }
-        LazyColumn(Modifier.testTag("doc-ficha-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.weight(1f).testTag("doc-ficha-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Llegó a la bandeja (archivo compartido en Android): revisar nombre y categoría y marcarlo como organizado.
             if (d.inInbox) item {
                 AllThisCard(Modifier.fillMaxWidth().testTag("doc-bandeja")) {
@@ -418,11 +422,6 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                     }
                     Spacer(Modifier.height(8.dp))
                     AllThisTextField(note, { note = it }, "Nota", Modifier.testTag("doc-nota"), singleLine = false, minLines = 2)
-                    Spacer(Modifier.height(10.dp))
-                    PrimaryButton("Guardar cambios", {
-                        store.saveDoc(edited())
-                        msg = if (expires != null && !noReminder) "Guardado. Te avisará ${remind} días antes de que caduque (si los avisos están activados en Ajustes)." else "Guardado."
-                    }, Modifier.fillMaxWidth().testTag("guardar-documento"), enabled = changed && title.isNotBlank())
                 }
             }
             msg?.let { m -> item { Text(m, color = AllThisColors.InkSoft, modifier = Modifier.testTag("mensaje-documento")) } }
@@ -490,6 +489,13 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
             }
             item { SubtleButton("Borrar de AllThis", { confirm = true }, Modifier.testTag("borrar-documento"), color = AllThisColors.Danger, icon = AllThisIcons.Delete) }
         }
+        // Solo con algo que guardar: al consultar un documento no hace falta la barra. Lo guardado se dice en el mismo sitio.
+        if (changed) FormSaveBar {
+            PrimaryButton("Guardar cambios", {
+                store.saveDoc(edited())
+                savedMsg = if (expires != null && !noReminder) "Guardado. Te avisará ${remind} días antes de que caduque (si los avisos están activados en Ajustes)." else "Guardado."
+            }, Modifier.fillMaxWidth().testTag("guardar-documento"), enabled = title.isNotBlank())
+        } else savedMsg?.let { m -> FormSaveBar { Text(m, color = AllThisColors.Ink, modifier = Modifier.testTag("documento-guardado").semantics { liveRegion = LiveRegionMode.Polite }) } }
     }
     if (confirm) ConfirmDelete(if (isLink) "¿Borrar el enlace «${d.title}» de AllThis?" else "¿Borrar «${d.title}» de AllThis? Se borra la copia guardada aquí; el original (en Archivos, Fotos…) no se toca.",
         { confirm = false; if (store.deleteDoc(d.id)) onBack() else msg = "No se ha podido borrar: sigue en Documentos. Vuelve a intentarlo." }, { confirm = false })

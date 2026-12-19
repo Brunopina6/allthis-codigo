@@ -442,7 +442,7 @@ class DocumentosRevisionTest {
         rule.setContent { AllThisIosApp(store, Screen.Documents(id)) }
         rule.onNodeWithTag("doc-caducidad").assertTextContains("Caduca el ", substring = true)
         rule.onNodeWithText("Sin aviso").performScrollTo().performClick()
-        rule.onNodeWithTag("guardar-documento").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-documento").performClick()
         rule.waitForIdle()
         assertTrue(store.data.value.docs.single().noReminder)
         assertNull(Docs.renewDay(store.data.value.docs.single()))

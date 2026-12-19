@@ -394,7 +394,7 @@ class MejorasDocumentosTest {
         rule.onNodeWithText(bar).assertExists()
         // El campo «Nombre» no admite más de 200 caracteres.
         rule.onNodeWithTag("doc-nombre").performTextInput("x".repeat(300))
-        ficha("guardar-documento").onNodeWithTag("guardar-documento").performClick()
+        rule.onNodeWithTag("guardar-documento").performClick()
         rule.waitForIdle()
         assertEquals(LongText.MAX_TITLE, store.data.value.docs.single().title.length)
     }

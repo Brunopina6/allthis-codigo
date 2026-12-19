@@ -242,7 +242,7 @@ class DocsVaultTest {
         rule.onNodeWithTag("doc-nombre").assertExists()
         rule.onNodeWithText("Seguros").performClick()
         rule.onNodeWithTag("doc-etiquetas").performTextInput("luz, casa")
-        rule.onNodeWithTag("guardar-documento").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-documento").performClick()
         rule.waitForIdle()
         assertEquals("Seguros", store.data.value.docs.single().category)
         assertEquals(listOf("luz", "casa"), store.data.value.docs.single().tags)

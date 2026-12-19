@@ -189,8 +189,8 @@ private fun DepartureRow(d: Departure, whenText: String, leave: String? = null, 
 @Composable
 fun TransitCardsCard() {
     AllThisCard(Modifier.fillMaxWidth().testTag("tarjetas-transporte")) {
-        Text("Recargar Barik, Mugi o BAT", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
-        Text("AllThis no recarga ni lee tarjetas: estos son los enlaces oficiales.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        Text("Dónde recargar Barik, Mugi o BAT", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
+        Text("AllThis no recarga ni lee tarjetas: son enlaces a las páginas oficiales.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         TransitCards.all.forEach { c ->
             Column(Modifier.padding(top = 8.dp)) {
                 SubtleButton("${c.name} (${c.where})", { Links.open(c.url) }, Modifier.testTag("tarjeta-${c.name.lowercase()}"), icon = AllThisIcons.Link)

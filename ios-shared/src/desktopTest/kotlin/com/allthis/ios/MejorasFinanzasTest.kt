@@ -345,7 +345,7 @@ class MejorasFinanzasTest {
         // 2.000 − 400 = 1.600, no 1.500: se avisa al revisar, antes de guardar.
         campo("nomina-no-cuadra")
         rule.onNodeWithText("Bruto − deducciones (1.600,00 €) no coincide con el neto. Revisa los importes.").assertExists()
-        campo("nomina-guardar").performClick()
+        rule.onNodeWithTag("nomina-guardar").performClick()
         rule.waitForIdle()
         val r = store.data.value.records.single { it.kind == "payslip" }
         assertEquals("150000", r.extra["base"])

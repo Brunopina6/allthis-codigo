@@ -112,7 +112,7 @@ private fun PlaceEdit(start: Place, onSave: (Place) -> Unit, onBack: () -> Unit)
     var locMsg by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (start.id.isBlank()) "Nuevo lugar" else "Editar lugar", onBack)
-        Column(Modifier.fillMaxWidth().then(Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 item { AllThisTextField(p.name, { p = p.copy(name = it) }, "Nombre (Casa, Trabajo, Gimnasio…)", Modifier.fillMaxWidth().testTag("nombre-lugar")) }
                 // Revisión del garaje (8-dic): tipo de lugar de Android (el de Casa sirve para «Desde casa» en gasolineras y recarga).
@@ -144,13 +144,11 @@ private fun PlaceEdit(start: Place, onSave: (Place) -> Unit, onBack: () -> Unit)
                 item { SwitchLine("Al salir, recordar la lista de la compra", p.shopping, "con-compra") { p = p.copy(shopping = it, onLeave = it || p.onLeave) } }
                 item { AllThisTextField(p.note, { p = p.copy(note = it) }, "Recordatorio (p. ej. «Coger las llaves»)", Modifier.fillMaxWidth().testTag("nota-lugar")) }
                 if (start.id.isNotBlank()) item { SwitchLine("Activo", p.enabled, "activo") { p = p.copy(enabled = it) } }
-                item {
-                    Spacer(Modifier.height(6.dp))
-                    PrimaryButton("Guardar", { onSave(p.copy(name = p.name.trim())) }, Modifier.fillMaxWidth().testTag("guardar-lugar"),
-                        enabled = Places.canSave(p))
-                    if (p.onLeave && !p.shopping && p.note.isBlank()) Text("Al salir solo avisa si hay recordatorio o compra pendiente.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
-                }
+                if (p.onLeave && !p.shopping && p.note.isBlank()) item { Text("Al salir solo avisa si hay recordatorio o compra pendiente.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted) }
             }
+        }
+        FormSaveBar {
+            PrimaryButton("Guardar", { onSave(p.copy(name = p.name.trim())) }, Modifier.fillMaxWidth().testTag("guardar-lugar"), enabled = Places.canSave(p))
         }
     }
 }

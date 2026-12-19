@@ -53,6 +53,7 @@ enum class MobilityTab(val label: String, val icon: ImageVector) {
     CHARGERS("Recarga", AllThisIcons.Charger),
     CALCULATOR("Calculadora", AllThisIcons.Calculator),
     GARAGE("Mi garaje", AllThisIcons.Car),
+    CARDS("Tarjetas", AllThisIcons.Card),
 }
 
 /** NODE-MOV · Movilidad: gasolineras, recarga eléctrica, calculadora y garaje. */
@@ -98,6 +99,7 @@ fun MobilityScreen(
                 MobilityTab.CHARGERS -> ChargersTab(vm, locate, openPlaces)
                 MobilityTab.CALCULATOR -> CalculatorTab(vm)
                 MobilityTab.GARAGE -> GarageTab(vm, openVehicleId)
+                MobilityTab.CARDS -> TransportCardsTab()
             }
         }
     }

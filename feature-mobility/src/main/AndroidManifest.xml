@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Saber si está instalada la app oficial para recargar la BAT (Android 11+); AllThis solo la abre. -->
+    <queries>
+        <package android:name="eus.ctb.batnfcapp" />
+    </queries>
+
     <application>
         <!-- 0.9.21: solo para compartir el CSV de trayectos y recibir la foto del aparcamiento desde la cámara,
              siempre en carpetas de la caché y con permisos por URI. -->

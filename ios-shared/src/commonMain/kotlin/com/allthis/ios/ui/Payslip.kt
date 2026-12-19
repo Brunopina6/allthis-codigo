@@ -123,7 +123,7 @@ fun PayslipScreen(data: AppData, store: Store, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (review) "Revisar nómina" else "Leer nómina", { if (review) { review = false; msg = null } else onBack() }, icon = AllThisIcons.Payslip)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!review) {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Text("Elige el PDF de la nómina o hazle una foto", fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink)
@@ -168,6 +168,9 @@ fun PayslipScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     if (g != null && n != null && de != null && g - de != n) Text("Bruto − deducciones (${Format.money(g - de)}) no coincide con el neto. Revisa los importes.",
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.padding(top = 6.dp).testTag("nomina-no-cuadra"))
                 }
+            }
+        }
+        if (review) FormSaveBar {
                 val bad = listOf(gross, net, ss, deductions, base, complements, overtime).any { it.isNotBlank() && Format.parseMoney(it) == null } || irpf.isNotBlank() && signedMoney(irpf) == null
                 PrimaryButton("Guardar nómina", {
                     store.savePayslip(PayslipDraft(title, date, company, nif, Format.parseMoney(gross), Format.parseMoney(net), signedMoney(irpf),
@@ -176,7 +179,6 @@ fun PayslipScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     review = false
                     msg = "Nómina «${title.trim()}» guardada" + if (docId != null) " con el archivo en Documentos." else "."
                 }, Modifier.fillMaxWidth().testTag("nomina-guardar"), enabled = title.isNotBlank() && !bad)
-            }
         }
     }
 }

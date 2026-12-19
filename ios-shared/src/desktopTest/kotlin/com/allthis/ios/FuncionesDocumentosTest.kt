@@ -356,7 +356,7 @@ class FuncionesDocumentosTest {
         assertTrue(rule.onAllNodesWithTag("doc-encontrado").fetchSemanticsNodes().isEmpty())
         store.data.value.docs.single().let { assertEquals("", it.reference); assertNull(it.expires) }
         ficha("doc-referencia"); rule.onNodeWithTag("doc-referencia").assertTextContains("12345678Z", substring = true)
-        ficha("guardar-documento"); rule.onNodeWithTag("guardar-documento").performClick()
+        rule.onNodeWithTag("guardar-documento").performClick()
         rule.waitForIdle()
         store.data.value.docs.single().let {
             assertEquals("12345678Z", it.reference); assertEquals("2033-02-01", it.expires); assertEquals("Identidad", it.category); assertEquals(60, it.remindDays)
