@@ -4,9 +4,9 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -86,6 +86,8 @@ data class Departure(
     val scheduled: LocalDateTime,
     val tripId: String,
     val delaySec: Int? = null,
+    /** De cuándo es ese retraso (segundos de época), para dejar de llamarlo «En directo» cuando caduque. */
+    val liveAt: Long? = null,
 ) {
     val live: Boolean get() = delaySec != null
     val expected: LocalDateTime get() = delaySec?.let { Transit.shift(scheduled, it) } ?: scheduled
@@ -144,13 +146,14 @@ class GtfsFeed internal constructor(
 
     /**
      * Próximas salidas de [stopIds] entre [now] y [now] + [windowMin] minutos, como mucho [perStop] por parada.
-     * Las horas de GTFS pasan de 24:00 para los servicios que empezaron el día anterior: también se cuentan.
+     * Se miran tres días de servicio: ayer (GTFS pasa de 24:00 en los viajes que siguen de madrugada), hoy y mañana (a las 23:55 ya
+     * interesa el de las 00:15). La ventana se mide en tiempo real, también en las noches de cambio de hora.
      */
     fun departures(stopIds: Set<String>, now: LocalDateTime, windowMin: Int = 120, perStop: Int = 3): List<Departure> {
         if (stopIds.isEmpty()) return emptyList()
         val today = now.date
-        val yesterday = today.minus(1, DateTimeUnit.DAY)
-        val nowSec = now.hour * 3600 + now.minute * 60 + now.second
+        val nowEpoch = Transit.epoch(now)
+        val days = listOf(today.minus(1, DateTimeUnit.DAY), today, today.plus(1, DateTimeUnit.DAY)).map { it to Transit.serviceStart(it) }
         val byId = stops.associateBy { it.id }
         val text = stopTimes().decodeToString()
         val lines = text.removePrefix("﻿").split('\n')
@@ -170,24 +173,29 @@ class GtfsFeed internal constructor(
             if (cPick >= 0 && v.getOrNull(cPick)?.trim() == "1") continue // no se sube nadie en esta parada
             val sec = Transit.seconds(v.getOrNull(cDep) ?: continue) ?: continue
             val trip = trips[v[cTrip].trim()] ?: continue
-            // Hoy (sec desde las 0:00 de hoy) o servicio de ayer que sigue pasada la medianoche (sec >= 24 h).
-            val day = when {
-                runs(trip.serviceId, today) && sec - nowSec in 0..windowMin * 60 -> today
-                sec >= 86400 && runs(trip.serviceId, yesterday) && sec - 86400 - nowSec in 0..windowMin * 60 -> yesterday
-                else -> continue
+            for ((day, start) in days) {
+                if (start + sec - nowEpoch !in 0L..windowMin * 60L || !runs(trip.serviceId, day)) continue
+                val route = routes[trip.routeId]
+                found += Departure(byId[stopId] ?: continue, route?.short?.ifBlank { route.long } ?: trip.routeId, trip.headsign, route?.color ?: "",
+                    Transit.at(day, sec), trip.id)
             }
-            val route = routes[trip.routeId]
-            found += Departure(byId[stopId]!!, route?.short?.ifBlank { route.long } ?: trip.routeId, trip.headsign, route?.color ?: "",
-                Transit.at(day, sec), trip.id)
         }
         return found.sortedBy { it.scheduled }.groupBy { it.stop.id }.values.flatMap { it.take(perStop) }.sortedBy { it.scheduled }
     }
 }
 
 /** Retrasos de GTFS-RT: por viaje y parada y, si el operador lo da, el del viaje entero. */
-data class RtDelays(val byTripStop: Map<Pair<String, String>, Int>, val byTrip: Map<String, Int>)
+data class RtDelays(
+    val byTripStop: Map<Pair<String, String>, Int>,
+    val byTrip: Map<String, Int>,
+    /** De cuándo es el dato de cada viaje (segundos de época). Sin hora no se puede saber si es actual. */
+    val tripAt: Map<String, Long> = emptyMap(),
+    /** El operador ha mandado retrasos, pero ninguno se puede dar por actual (viejos, con hora futura o sin hora). */
+    val stale: Boolean = false,
+)
 
-data class VehiclePos(val id: String, val label: String, val routeId: String, val tripId: String, val lat: Double, val lon: Double)
+/** [at]: cuándo se midió la posición (o, si no lo dice, cuándo se generó el archivo). */
+data class VehiclePos(val id: String, val label: String, val routeId: String, val tripId: String, val lat: Double, val lon: Double, val at: Long? = null)
 
 object Transit {
     private val zone = TimeZone.of("Europe/Madrid")
@@ -201,27 +209,45 @@ object Transit {
         return h * 3600 + m * 60 + s
     }
 
-    fun at(day: LocalDate, sec: Int): LocalDateTime {
-        val d = day.plus(sec / 86400, DateTimeUnit.DAY)
-        val r = sec % 86400
-        return LocalDateTime(d.year, d.month, d.dayOfMonth, r / 3600, (r % 3600) / 60, r % 60)
-    }
+    /**
+     * Las buenas prácticas de GTFS-RT piden datos de menos de 90 s, publicados cada 30 s: con más de 2 min ya no es «En directo».
+     */
+    const val MAX_AGE_SEC = 120L
 
-    fun shift(t: LocalDateTime, sec: Int): LocalDateTime {
-        val total = t.hour * 3600 + t.minute * 60 + t.second + sec
-        val days = total.floorDiv(86400)
-        val r = total.mod(86400)
-        val d = t.date.plus(days, DateTimeUnit.DAY)
-        return LocalDateTime(d.year, d.month, d.dayOfMonth, r / 3600, (r % 3600) / 60, r % 60)
-    }
+    /** Segundos de época de ahora. Solo se cambia en las pruebas. */
+    @OptIn(kotlin.time.ExperimentalTime::class)
+    var clock: () -> Long = { kotlin.time.Clock.System.now().epochSeconds }
+
+    /** Margen por si el reloj del operador y el del iPhone no van iguales; más allá, una hora futura no es de fiar. */
+    const val MAX_AHEAD_SEC = 60L
+
+    /** ¿Es un dato actual? Sin hora ([at] null) no se puede comprobar, así que no. */
+    fun fresh(at: Long?, now: Long): Boolean = at != null && now - at in -MAX_AHEAD_SEC..MAX_AGE_SEC
+
+    /** Comienzo del día de servicio según GTFS: «mediodía menos 12 h» (la medianoche, salvo los días de cambio de hora). */
+    fun serviceStart(day: LocalDate): Long = epoch(LocalDateTime(day.year, day.month, day.dayOfMonth, 12, 0)) - 12 * 3600
+
+    /** Hora local de una hora del horario: [sec] segundos desde el comienzo del día de servicio. */
+    fun at(day: LocalDate, sec: Int): LocalDateTime = local(serviceStart(day) + sec)
+
+    fun shift(t: LocalDateTime, sec: Int): LocalDateTime = local(epoch(t) + sec)
 
     /** Hora de ahora en Madrid: los horarios de Moveuskadi van en esa zona, esté donde esté el iPhone. */
-    @OptIn(kotlin.time.ExperimentalTime::class)
-    fun now(): LocalDateTime = kotlin.time.Clock.System.now().toLocalDateTime(zone)
+    fun now(): LocalDateTime = local(clock())
 
-    /** Segundos de época de una hora local de Madrid (para comparar con la hora absoluta de GTFS-RT). */
     @OptIn(kotlin.time.ExperimentalTime::class)
-    fun epoch(t: LocalDateTime): Long = t.date.atStartOfDayIn(zone).epochSeconds + t.hour * 3600 + t.minute * 60 + t.second
+    private fun local(epoch: Long): LocalDateTime = kotlin.time.Instant.fromEpochSeconds(epoch).toLocalDateTime(zone)
+
+    /** Segundos de época de una hora local de Madrid, con el cambio de hora del día (para comparar con la hora absoluta de GTFS-RT). */
+    @OptIn(kotlin.time.ExperimentalTime::class)
+    fun epoch(t: LocalDateTime): Long = t.toInstant(zone).epochSeconds
+
+    /**
+     * Lo que se puede enseñar ahora de una lista pedida antes: sin las que ya han salido y, si un dato en directo ha caducado,
+     * otra vez como «Horario».
+     */
+    fun current(list: List<Departure>, now: Long): List<Departure> =
+        list.map { if (!it.live || fresh(it.liveAt, now)) it else it.copy(delaySec = null, liveAt = null) }.filter { epoch(it.expected) >= now - 60 }
 
     /** Lee el ZIP de un operador. Lo que falte o esté roto da null (la pantalla lo dice), nunca un horario vacío como si no hubiera buses. */
     fun load(zip: ByteArray): GtfsFeed? = runCatching {
@@ -252,7 +278,7 @@ object Transit {
 
     /** Pone el retraso del operador en cada salida que lo tenga; las demás siguen siendo «Horario». */
     fun withDelays(list: List<Departure>, rt: RtDelays?): List<Departure> =
-        if (rt == null) list else list.map { d -> (rt.byTripStop[d.tripId to d.stop.id] ?: rt.byTrip[d.tripId])?.let { d.copy(delaySec = it) } ?: d }
+        if (rt == null) list else list.map { d -> (rt.byTripStop[d.tripId to d.stop.id] ?: rt.byTrip[d.tripId])?.let { d.copy(delaySec = it, liveAt = rt.tripAt[d.tripId]) } ?: d }
 
     fun minutesText(d: Departure, now: LocalDateTime): String {
         val m = ((epoch(d.expected) - epoch(now)) / 60).toInt()
@@ -282,11 +308,20 @@ object GtfsRt {
         fun string(): String { val r = sub(); return b.decodeToString(r.p, r.end) }
     }
 
-    private fun entities(data: ByteArray): List<Reader> {
+    /** Entidades del mensaje y la hora de su cabecera (FeedHeader.timestamp). */
+    private fun entities(data: ByteArray): Pair<List<Reader>, Long?> {
         val r = Reader(data, 0, data.size)
         val out = ArrayList<Reader>()
-        while (r.more()) { val (f, w) = r.tag(); if (f == 2 && w == 2) out += r.sub() else r.skip(w) }
-        return out
+        var at: Long? = null
+        while (r.more()) {
+            val (f, w) = r.tag()
+            when {
+                f == 2 && w == 2 -> out += r.sub()
+                f == 1 && w == 2 -> { val h = r.sub(); while (h.more()) { val (g, x) = h.tag(); if (g == 3 && x == 0) at = h.varint().takeIf { it > 0 } else h.skip(x) } }
+                else -> r.skip(w)
+            }
+        }
+        return out to at
     }
 
     private fun tripId(r: Reader): Pair<String, String> {
@@ -304,22 +339,28 @@ object GtfsRt {
 
     /**
      * Retrasos de un trip_updates.pb. [scheduled] da la hora del horario de (viaje, parada) en segundos de época, para convertir
-     * una hora absoluta en retraso cuando el operador no manda el retraso. Un archivo roto da null.
+     * una hora absoluta en retraso cuando el operador no manda el retraso. Un archivo roto da null. Con [now] (segundos de época) no
+     * se usan los que no sean actuales: ni los de un archivo viejo, ni los de un viaje que el operador dejó de actualizar, ni los que
+     * traen una hora futura o ninguna.
      */
-    fun delays(data: ByteArray, scheduled: (String, String) -> Long? = { _, _ -> null }): RtDelays? = runCatching {
+    fun delays(data: ByteArray, now: Long? = null, scheduled: (String, String) -> Long? = { _, _ -> null }): RtDelays? = runCatching {
         val byTripStop = HashMap<Pair<String, String>, Int>()
         val byTrip = HashMap<String, Int>()
-        for (e in entities(data)) {
+        val (list, at) = entities(data)
+        val tripTimes = HashMap<String, Long>()
+        var dropped = false
+        for (e in list) {
             while (e.more()) {
                 val (f, w) = e.tag()
                 if (f != 3 || w != 2) { e.skip(w); continue }
                 val tu = e.sub()
-                var trip = ""; var tripDelay: Int? = null
+                var trip = ""; var tripDelay: Int? = null; var tripAt: Long? = null
                 val stops = ArrayList<Pair<String, Pair<Int?, Long?>>>()
                 while (tu.more()) {
                     val (g, x) = tu.tag()
                     when {
                         g == 1 && x == 2 -> trip = tripId(tu.sub()).first
+                        g == 4 && x == 0 -> tripAt = tu.varint().takeIf { it > 0 }
                         g == 5 && x == 0 -> tripDelay = tu.varint().toInt()
                         g == 2 && x == 2 -> {
                             val s = tu.sub(); var stop = ""; var ev: Pair<Int?, Long?> = null to null
@@ -337,6 +378,10 @@ object GtfsRt {
                     }
                 }
                 if (trip.isEmpty()) continue
+                // Manda el más viejo de los dos: un archivo recién hecho puede llevar dentro viajes sin actualizar, y al revés.
+                val from = listOfNotNull(tripAt, at)
+                if (now != null && (from.isEmpty() || from.any { !Transit.fresh(it, now) })) { dropped = true; continue }
+                from.minOrNull()?.let { tripTimes[trip] = it }
                 for ((stop, ev) in stops) {
                     val d = ev.first ?: ev.second?.let { t -> scheduled(trip, stop)?.let { (t - it).toInt() } }
                     if (d != null && stop.isNotEmpty()) byTripStop[trip to stop] = d
@@ -345,28 +390,30 @@ object GtfsRt {
                 tripDelay?.let { byTrip[trip] = it }
             }
         }
-        RtDelays(byTripStop, byTrip)
+        RtDelays(byTripStop, byTrip, tripTimes, stale = dropped && byTripStop.isEmpty() && byTrip.isEmpty())
     }.getOrNull()
 
     /** Vehículos de un vehicle_positions.pb. Un archivo roto da null. */
     fun positions(data: ByteArray): List<VehiclePos>? = runCatching {
         val out = ArrayList<VehiclePos>()
-        for (e in entities(data)) {
+        val (list, at) = entities(data)
+        for (e in list) {
             while (e.more()) {
                 val (f, w) = e.tag()
                 if (f != 4 || w != 2) { e.skip(w); continue }
                 val v = e.sub()
-                var trip = ""; var route = ""; var id = ""; var label = ""; var lat: Double? = null; var lon: Double? = null
+                var trip = ""; var route = ""; var id = ""; var label = ""; var lat: Double? = null; var lon: Double? = null; var seen: Long? = null
                 while (v.more()) {
                     val (g, x) = v.tag()
                     when {
                         g == 1 && x == 2 -> tripId(v.sub()).let { trip = it.first; route = it.second }
+                        g == 5 && x == 0 -> seen = v.varint().takeIf { it > 0 }
                         g == 8 && x == 2 -> { val d = v.sub(); while (d.more()) { val (h, y) = d.tag(); when { h == 1 && y == 2 -> id = d.string(); h == 2 && y == 2 -> label = d.string(); else -> d.skip(y) } } }
                         g == 2 && x == 2 -> { val p = v.sub(); while (p.more()) { val (h, y) = p.tag(); when { h == 1 && y == 5 -> lat = Float.fromBits(p.fixed32()).toDouble(); h == 2 && y == 5 -> lon = Float.fromBits(p.fixed32()).toDouble(); else -> p.skip(y) } } }
                         else -> v.skip(x)
                     }
                 }
-                if (lat != null && lon != null && (lat != 0.0 || lon != 0.0)) out += VehiclePos(id, label, route, trip, lat!!, lon!!)
+                if (lat != null && lon != null && (lat != 0.0 || lon != 0.0)) out += VehiclePos(id, label, route, trip, lat!!, lon!!, seen ?: at)
             }
         }
         out
@@ -382,8 +429,8 @@ object TransitCards {
             "Lista oficial de puntos de recarga (Consorcio de Transportes de Bizkaia)."),
         Card("Mugi", "Gipuzkoa", "https://www.mugi.eus/index.php/en/cards/purchase-and-reload-points",
             "Puntos de venta y recarga oficiales. Mugi tiene app oficial para iPhone."),
-        Card("BAT", "Araba", "https://www.euskadi.eus/contenidos/informacion/movilidad_transporte/es_trcbl/adjuntos/multimodales_es.pdf",
-            "Guía oficial de tarjetas del Gobierno Vasco. La recarga por NFC con el móvil solo existe en Android."),
+        Card("BAT", "Araba", "https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=68c4dcac_123ef6ff96d__7fb5",
+            "«Dónde recargar la BAT», del Ayuntamiento de Vitoria-Gasteiz. La recarga por NFC con el móvil solo existe en Android."),
     )
 }
 
@@ -415,7 +462,7 @@ object TransitRepo {
     suspend fun delays(f: TransitIndex.Feed, list: List<Departure>): RtDelays? {
         val url = f.tripUpdates ?: return null
         val sched = list.associate { (it.tripId to it.stop.id) to Transit.epoch(it.scheduled) }
-        return getBytes(url)?.let { b -> GtfsRt.delays(b) { trip, stop -> sched[trip to stop] } }
+        return getBytes(url)?.let { b -> GtfsRt.delays(b, Transit.clock()) { trip, stop -> sched[trip to stop] } }
     }
 
     suspend fun positions(f: TransitIndex.Feed): List<VehiclePos>? = f.positions?.let { getBytes(it) }?.let(GtfsRt::positions)

@@ -50,18 +50,24 @@ fun TransitSection(center: LatLon?) {
     var feeds by remember { mutableStateOf<List<TransitIndex.Feed>?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var chosen by rememberSaveable { mutableStateOf("") }
-    var status by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var deps by remember { mutableStateOf<List<Departure>>(emptyList()) }
-    var vehicles by remember { mutableStateOf<String?>(null) }
-    var request by remember { mutableStateOf(0) }
+    // Todo esto es de la zona buscada: al cambiar de centro se empieza de cero, y una descarga que llegue tarde de la zona anterior
+    // escribe en el estado viejo, que ya no se enseña.
+    var status by remember(center) { mutableStateOf<String?>(null) }
+    var busy by remember(center) { mutableStateOf(false) }
+    var deps by remember(center) { mutableStateOf<List<Departure>>(emptyList()) }
+    var vehicles by remember(center) { mutableStateOf<String?>(null) }
+    var vehiclesAt by remember(center) { mutableStateOf<Long?>(null) }
+    var request by remember(center) { mutableStateOf(0) }
+
+    /** La lista de operadores solo se guarda si se ha podido leer: una vacía por falta de conexión se vuelve a pedir. */
+    suspend fun index() = feeds ?: TransitRepo.index().also { if (it.isNotEmpty()) feeds = it }
 
     fun load(name: String) {
         val c = center ?: run { status = "Elige primero una zona o usa tu ubicación."; return }
         val mine = ++request
-        busy = true; status = "Descargando los horarios de $name…"; deps = emptyList(); vehicles = null
+        busy = true; status = "Descargando los horarios de $name…"; deps = emptyList(); vehicles = null; vehiclesAt = null
         scope.launch {
-            val all = feeds ?: TransitRepo.index().also { feeds = it }
+            val all = index()
             val f = all.firstOrNull { it.name == name }
             if (mine != request) return@launch
             if (f == null) { busy = false; status = if (all.isEmpty()) "No se ha podido leer la lista de operadores de Moveuskadi. Comprueba la conexión." else "Ese operador ya no está en Moveuskadi."; return@launch }
@@ -75,11 +81,15 @@ fun TransitSection(center: LatLon?) {
             val rt = TransitRepo.delays(f, list)
             val pos = TransitRepo.positions(f)
             if (mine != request) return@launch
+            val at = Transit.clock()
             deps = Transit.withDelays(list, rt)
+            val fresh = pos?.filter { Transit.fresh(it.at, at) }
+            if (!fresh.isNullOrEmpty()) vehiclesAt = fresh.minOf { it.at!! }
             vehicles = when {
                 f.positions == null -> "$name no publica posiciones en directo."
-                pos == null -> "No se han podido leer las posiciones en directo ahora."
-                else -> pos.count { Geo.distanceMeters(c, LatLon(it.lat, it.lon)) <= 1000 }.let { n ->
+                fresh == null -> "No se han podido leer las posiciones en directo ahora."
+                fresh.isEmpty() && pos.isNotEmpty() -> "$name no confirma que sus posiciones en directo estén al día."
+                else -> fresh.count { Geo.distanceMeters(c, LatLon(it.lat, it.lon)) <= 1000 }.let { n ->
                     if (n == 0) "Ningún vehículo de $name en directo a menos de 1 km." else "$n vehículo${if (n == 1) "" else "s"} de $name en directo a menos de 1 km."
                 }
             }
@@ -88,6 +98,7 @@ fun TransitSection(center: LatLon?) {
                 list.isEmpty() -> "No hay salidas en las próximas 2 horas en las paradas cercanas."
                 f.tripUpdates == null -> "$name no publica tiempo real: las horas son las del horario."
                 rt == null -> "El tiempo real de $name no responde ahora: las horas son las del horario."
+                rt.stale -> "$name no confirma que su tiempo real esté al día: las horas son las del horario."
                 else -> null
             }
         }
@@ -102,9 +113,9 @@ fun TransitSection(center: LatLon?) {
         if (list == null) SubtleButton("Ver operadores", {
             scope.launch {
                 busy = true
-                val l = TransitRepo.index()
-                feeds = l; busy = false
-                if (l.isEmpty()) status = "No se ha podido leer la lista de operadores de Moveuskadi. Comprueba la conexión."
+                val l = index()
+                busy = false
+                status = if (l.isEmpty()) "No se ha podido leer la lista de operadores de Moveuskadi. Comprueba la conexión." else null
             }
         }, Modifier.testTag("transporte-ver-operadores"), icon = AllThisIcons.Search)
         else {
@@ -117,16 +128,27 @@ fun TransitSection(center: LatLon?) {
         }
         if (chosen.isNotBlank() && !busy) SubtleButton("Actualizar $chosen", { load(chosen) }, Modifier.testTag("transporte-actualizar"), icon = AllThisIcons.Restore)
         status?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("transporte-estado")) }
+        if (chosen.isNotBlank() && !busy && status == null && deps.isEmpty()) Text("Pulsa «Actualizar $chosen» para ver las salidas de esta zona.",
+            style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("transporte-zona"))
+        // Cada 15 s, mientras se ve: la cuenta atrás avanza, se quitan las que ya han salido y lo caducado deja de ser «En directo».
+        var tick by remember { mutableStateOf(0) }
+        androidx.compose.runtime.LaunchedEffect(deps, vehiclesAt) { while (deps.isNotEmpty() || vehiclesAt != null) { kotlinx.coroutines.delay(15_000); tick++ } }
+        val epoch = remember(tick, deps, vehiclesAt) { Transit.clock() }
         val now = Transit.now()
-        if (deps.isNotEmpty() && center != null) Text("«Sal en…» cuenta andando desde el punto buscado (línea recta × 1,3, a 4,5 km/h y 1 min de margen): es una estimación, no una ruta.",
+        val shown = Transit.current(deps, epoch)
+        val expired = deps.any { it.live } && shown.none { it.live }
+        if (expired || deps.isNotEmpty() && shown.isEmpty()) Text(
+            if (shown.isEmpty()) "Estas salidas ya han pasado. Pulsa «Actualizar $chosen»." else "Los datos en directo han caducado: ahora ves el horario. Pulsa «Actualizar $chosen».",
+            style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("transporte-caducado"))
+        if (shown.isNotEmpty() && center != null) Text("«Sal en…» cuenta andando desde el punto buscado (línea recta × 1,3, a 4,5 km/h y 1 min de margen): es una estimación, no una ruta.",
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 6.dp).testTag("transporte-sal-nota"))
-        deps.groupBy { it.stop.id }.values.forEach { ofStop ->
+        shown.groupBy { it.stop.id }.values.forEach { ofStop ->
             val s = ofStop.first().stop
             val dist = center?.let { Geo.distanceText(Geo.distanceMeters(it, LatLon(s.lat, s.lon))) }.orEmpty()
             Text("${s.name} · $dist", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 10.dp).testTag("transporte-parada"))
             ofStop.forEach { d -> DepartureRow(d, Transit.minutesText(d, now), center?.let { LeaveBy.text(d, it, now) }) }
         }
-        vehicles?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vehiculos")) }
+        vehicles?.takeIf { vehiclesAt?.let { t -> Transit.fresh(t, epoch) } ?: true }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vehiculos")) }
         Text(TransitIndex.SOURCE, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 8.dp).testTag("transporte-fuente"))
     }
 }

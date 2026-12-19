@@ -1,5 +1,8 @@
 package com.allthis.ios
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,17 +36,18 @@ import kotlin.test.assertTrue
 class TransporteTest {
     @get:Rule val rule = createComposeRule()
 
+    private val reloj = Transit.clock
     private val center = LatLon(42.8467, -2.6716)
 
-    private fun gtfs(withCalendar: Boolean = true) = ZipWriter.write(listOfNotNull(
+    private fun gtfs(withCalendar: Boolean = true, calendarDates: String = "", extraTrip: String = "", extraStop: String = "") = ZipWriter.write(listOfNotNull(
         "stops.txt" to "stop_id,stop_name,stop_lat,stop_lon,location_type\nP1,\"Parada Ejemplo, 1\",42.8468,-2.6716,0\nP2,Parada Lejos,42.9,-2.7,\nE1,Estación,42.8467,-2.6716,1\n".encodeToByteArray(),
         "routes.txt" to "route_id,route_short_name,route_long_name,route_color\nR1,5,Ejemplo - Centro,ffdd00\n".encodeToByteArray(),
-        "trips.txt" to "route_id,service_id,trip_id,trip_headsign\nR1,LAB,T1,CENTRO\nR1,LAB,T2,CENTRO\nR1,FIN,T3,FIESTA\nR1,LAB,T4,NOCHE\n".encodeToByteArray(),
+        "trips.txt" to "route_id,service_id,trip_id,trip_headsign\nR1,LAB,T1,CENTRO\nR1,LAB,T2,CENTRO\nR1,FIN,T3,FIESTA\nR1,LAB,T4,NOCHE\n$extraTrip\n".encodeToByteArray(),
         if (withCalendar) "calendar.txt" to "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nLAB,1,1,1,1,1,0,0,20260101,20271231\n".encodeToByteArray() else null,
-        "calendar_dates.txt" to "service_id,date,exception_type\nFIN,20261218,1\nLAB,20261225,2\n".encodeToByteArray(),
+        "calendar_dates.txt" to "service_id,date,exception_type\nFIN,20261218,1\nLAB,20261225,2\n$calendarDates\n".encodeToByteArray(),
         "stop_times.txt" to ("trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type\r\n" +
             "T1,10:05:00,10:05:00,P1,1,0\r\nT2,10:40:00,10:40:00,P1,1,0\r\nT3,11:00:00,11:00:00,P1,1,0\r\n" +
-            "T1,09:00:00,09:00:00,P2,2,0\r\nT4,24:30:00,24:30:00,P1,1,0\r\nT2,13:00:00,13:00:00,P1,2,1\r\n").encodeToByteArray(),
+            "T1,09:00:00,09:00:00,P2,2,0\r\nT4,24:30:00,24:30:00,P1,1,0\r\nT2,13:00:00,13:00:00,P1,2,1\r\n$extraStop\r\n").encodeToByteArray(),
     ))
 
     // ── protobuf mínimo para las pruebas ──
@@ -68,7 +72,7 @@ class TransporteTest {
     }
 
     @Before fun antes() { TransitRepo.forget() }
-    @After fun despues() { TransitRepo.getText = { null }; TransitRepo.getBytes = { null }; TransitRepo.forget() }
+    @After fun despues() { Transit.clock = reloj; TransitRepo.getText = { null }; TransitRepo.getBytes = { null }; TransitRepo.forget() }
 
     @Test fun indiceOficialConYSinTiempoReal() {
         val g = """{"data":{"Tuvisa":[{"format":"GTFS","url":"https://x/tuvisa/gtfs_tuvisa.zip"}],"Irunbus":[{"url":"https://x/irun.zip"}],"Roto":[{"url":"no-zip"}]}}"""
@@ -114,6 +118,59 @@ class TransporteTest {
         val noche = feed.departures(setOf("P1"), LocalDateTime(2026, 12, 19, 0, 10))
         assertEquals(listOf("T4"), noche.map { it.tripId })
         assertEquals(LocalDateTime(2026, 12, 19, 0, 30), noche.single().scheduled)
+    }
+
+    /** Fallo encontrado por Codex: el viaje de mañana a las 00:15 ya se ve hoy a las 23:55 (y no sale dos veces). */
+    @Test fun viajeDeMananaSeVeAntesDeMedianoche() {
+        val feed = Transit.load(gtfs(calendarDates = "MAD,20261219,1", extraTrip = "R1,MAD,T5,MADRUGADA", extraStop = "T5,00:15:00,00:15:00,P1,1,0"))!!
+        for (now in listOf(LocalDateTime(2026, 12, 18, 23, 55), LocalDateTime(2026, 12, 19, 0, 0))) {
+            val d = feed.departures(setOf("P1"), now)
+            assertEquals(listOf("T5", "T4"), d.map { it.tripId }, "$now")
+            assertEquals(LocalDateTime(2026, 12, 19, 0, 15), d.first().scheduled)
+        }
+        assertTrue(feed.departures(setOf("P1"), LocalDateTime(2026, 12, 17, 23, 55)).none { it.tripId == "T5" }, "un día antes no")
+    }
+
+    /** Fallo encontrado por Codex: los días de cambio de hora, la hora absoluta iba una hora mal. */
+    @Test fun cambioDeHora() {
+        // 29-mar-2026 (UTC+2 desde las 3:00) y 25-oct-2026 (UTC+1 desde las 3:00).
+        assertEquals(java.time.Instant.parse("2026-03-29T07:00:00Z").epochSecond, Transit.epoch(LocalDateTime(2026, 3, 29, 9, 0)))
+        assertEquals(java.time.Instant.parse("2026-10-25T08:00:00Z").epochSecond, Transit.epoch(LocalDateTime(2026, 10, 25, 9, 0)))
+        for (day in listOf(LocalDate(2026, 3, 29), LocalDate(2026, 10, 25), LocalDate(2026, 12, 18)))
+            assertEquals(LocalDateTime(day.year, day.month, day.dayOfMonth, 9, 0), Transit.at(day, 9 * 3600))
+        // GTFS cuenta desde «mediodía menos 12 h»: el viaje de las 26:30 del sábado sale a las 3:30 del domingo de marzo.
+        assertEquals(LocalDateTime(2026, 3, 29, 3, 30), Transit.at(LocalDate(2026, 3, 28), 26 * 3600 + 1800))
+        // Sumar un retraso cruzando el cambio: 1:59 + 2 min = 3:01.
+        assertEquals(LocalDateTime(2026, 3, 29, 3, 1), Transit.shift(LocalDateTime(2026, 3, 29, 1, 59), 120))
+    }
+
+    /** Los datos de más de 2 minutos no se presentan como directo: archivo entero, un viaje suelto y la lista ya en pantalla. */
+    @Test fun directoCaducado() {
+        val now = 1_800_000_000L
+        fun tu(id: String, at: Long) = msg(2, str(1, id) + msg(3, msg(1, str(1, id)) + msg(2, str(4, "P1") + msg(3, int(1, 60))) + int(4, at)))
+        fun head(at: Long) = msg(1, str(1, "2.0") + int(3, at))
+        fun sinHora(id: String) = msg(2, str(1, id) + msg(3, msg(1, str(1, id)) + msg(2, str(4, "P1") + msg(3, int(1, 60)))))
+        // Viejo, del futuro (reloj del operador mal) o sin ninguna hora: no se puede llamar «En directo».
+        for (pb in listOf(head(now - 600) + tu("T1", now - 600), head(now + 3600) + tu("T1", now), head(now - 5) + tu("T1", now + 3600), msg(1, str(1, "2.0")) + sinHora("T1"))) {
+            val r = GtfsRt.delays(pb, now)!!
+            assertTrue(r.stale && r.byTripStop.isEmpty() && r.byTrip.isEmpty())
+        }
+        // Un reloj 30 s adelantado se admite; el viaje sin hora propia usa la del archivo.
+        assertEquals(now + 30, GtfsRt.delays(head(now + 30) + sinHora("T1"), now)!!.tripAt["T1"])
+        assertTrue(!GtfsRt.delays(head(now), now)!!.stale, "sin viajes no hay nada caducado")
+        val mixto = GtfsRt.delays(head(now - 10) + tu("T1", now - 20) + tu("T2", now - 900), now)!!
+        assertEquals(setOf("T1" to "P1"), mixto.byTripStop.keys)
+        assertEquals(mapOf("T1" to now - 20), mixto.tripAt)
+        val pos = GtfsRt.positions(head(now - 5) + msg(2, str(1, "a") + msg(4, msg(2, f32(1, 42.8f) + f32(2, -2.6f)) + int(5, now - 900))))!!
+        assertEquals(now - 900, pos.single().at, "manda la hora de la posición, no la del archivo")
+
+        val t = LocalDateTime(2026, 12, 18, 10, 0); val e = Transit.epoch(t)
+        val stop = com.allthis.ios.data.TransitStop("P1", "P", 42.8, -2.6)
+        val d = listOf(1, 10).map { com.allthis.ios.data.Departure(stop, "5", "C", "", LocalDateTime(2026, 12, 18, 10, it), "T$it", 30, e) }
+        assertEquals(2, Transit.current(d, e + 60).count { it.live })
+        val luego = Transit.current(d, e + 180)
+        assertEquals(listOf("T10"), luego.map { it.tripId }, "la que ya salió se quita")
+        assertEquals("Horario", luego.single().kindLabel)
     }
 
     @Test fun zipRotoOIncompletoNoEsHorarioVacio() {
@@ -168,7 +225,7 @@ class TransporteTest {
 
     @Test fun tarjetasSoloEnlacesOficiales() {
         assertEquals(listOf("Barik", "Mugi", "BAT"), TransitCards.all.map { it.name })
-        assertTrue(TransitCards.all.all { it.url.startsWith("https://www.ctb.eus/") || it.url.startsWith("https://www.mugi.eus/") || it.url.startsWith("https://www.euskadi.eus/") })
+        assertTrue(TransitCards.all.all { it.url.startsWith("https://www.ctb.eus/") || it.url.startsWith("https://www.mugi.eus/") || it.url.startsWith("https://www.vitoria-gasteiz.org/") })
         assertTrue(TransitCards.all.first { it.name == "BAT" }.note.contains("solo existe en Android"))
     }
 
@@ -181,7 +238,8 @@ class TransporteTest {
             }
         }
         val zip = gtfs()
-        TransitRepo.getBytes = { url -> when { url.endsWith("t.zip") -> zip; url.endsWith("trip_updates.pb") -> tripUpdates(); url.endsWith("positions.pb") -> positions(); else -> null } }
+        val hora = msg(1, int(3, Transit.clock()))
+        TransitRepo.getBytes = { url -> when { url.endsWith("t.zip") -> zip; url.endsWith("trip_updates.pb") -> hora + tripUpdates(); url.endsWith("positions.pb") -> hora + positions(); else -> null } }
         rule.setContent { TransitSection(center) }
         rule.onNodeWithTag("transporte-ver-operadores").performClick()
         rule.waitForIdle()
@@ -192,6 +250,90 @@ class TransporteTest {
         val n = rule.onAllNodesWithTag("transporte-salida").fetchSemanticsNodes().size
         if (n == 0) rule.onNodeWithTag("transporte-estado").assertExists()
         rule.onNodeWithTag("transporte-vehiculos").assertTextContains("1 vehículo", substring = true)
+    }
+
+    private fun conTuvisa(zip: ByteArray = gtfs(), rt: (String) -> ByteArray? = { null }) {
+        TransitRepo.getText = { url ->
+            when (url) {
+                TransitIndex.GTFS_INDEX -> """{"data":{"Tuvisa":[{"url":"https://x/t.zip"}]}}"""
+                TransitIndex.RT_INDEX -> """{"data":{"Tuvisa":[{"url":"https://x/trip_updates.pb"},{"url":"https://x/vehicle_positions.pb"}]}}"""
+                else -> null
+            }
+        }
+        TransitRepo.getBytes = { url -> if (url.endsWith("t.zip")) zip else rt(url) }
+    }
+
+    private fun pedirTuvisa() {
+        rule.onNodeWithTag("transporte-ver-operadores").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("transporte-op-Tuvisa").performClick(); rule.waitForIdle()
+    }
+
+    /** Al cambiar de centro no quedan salidas de la zona anterior, ni siquiera si su descarga termina después. */
+    @Test fun cambiarDeZonaQuitaLasSalidasAnteriores() {
+        Transit.clock = { Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0)) }
+        conTuvisa()
+        var c by mutableStateOf(center)
+        rule.setContent { TransitSection(c) }
+        pedirTuvisa()
+        rule.onAllNodesWithTag("transporte-salida").assertCountEquals(3)
+        c = LatLon(43.2630, -2.9350); rule.waitForIdle()
+        rule.onAllNodesWithTag("transporte-salida").assertCountEquals(0)
+        rule.onAllNodesWithTag("transporte-vehiculos").assertCountEquals(0)
+        rule.onNodeWithTag("transporte-zona").assertTextContains("Actualizar Tuvisa", substring = true)
+        // Una descarga lenta de la zona vieja que llega tarde tampoco se cuela.
+        val lenta = kotlinx.coroutines.CompletableDeferred<ByteArray?>()
+        TransitRepo.forget()
+        val antes = TransitRepo.getBytes
+        TransitRepo.getBytes = { url -> if (url.endsWith("t.zip")) lenta.await() else antes(url) }
+        c = center; rule.waitForIdle()
+        rule.onNodeWithTag("transporte-actualizar").performClick(); rule.waitForIdle()
+        c = LatLon(43.2630, -2.9350); rule.waitForIdle()
+        lenta.complete(gtfs()); rule.waitForIdle()
+        rule.onAllNodesWithTag("transporte-salida").assertCountEquals(0)
+    }
+
+    /** Un índice vacío (sin conexión) no se da por bueno: se puede volver a pedir. */
+    @Test fun indiceVacioSeReintenta() {
+        TransitRepo.getText = { null }
+        rule.setContent { TransitSection(center) }
+        rule.onNodeWithTag("transporte-ver-operadores").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("transporte-estado").assertExists()
+        conTuvisa()
+        rule.onNodeWithTag("transporte-ver-operadores").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("transporte-op-Tuvisa").assertExists()
+        rule.onAllNodesWithTag("transporte-estado").assertCountEquals(0)
+    }
+
+    /** Tiempo real viejo: se dice y las salidas quedan como «Horario». */
+    @Test fun pantallaConDirectoCaducadoDiceHorario() {
+        val e = Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0))
+        Transit.clock = { e }
+        val viejo = msg(1, int(3, e - 900))
+        conTuvisa { url -> if (url.endsWith("trip_updates.pb")) viejo + tripUpdates() else viejo + positions() }
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.onAllNodesWithTag("transporte-salida").assertCountEquals(3)
+        assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasText("En directo", substring = true)).fetchSemanticsNodes().size)
+        rule.onNodeWithTag("transporte-estado").assertTextContains("no confirma", substring = true)
+        rule.onNodeWithTag("transporte-vehiculos").assertTextContains("no confirma", substring = true)
+    }
+
+    /** Pasados 2 minutos con la pantalla abierta, lo que era «En directo» pasa solo a «Horario» y se dice. */
+    @Test fun enPantallaElDirectoCaducaSolo() {
+        val e = Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0))
+        var ahora = e
+        Transit.clock = { ahora }
+        conTuvisa { url -> msg(1, int(3, e)) + if (url.endsWith("trip_updates.pb")) tripUpdates() else positions() }
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        fun directos() = rule.onAllNodes(androidx.compose.ui.test.hasText("En directo", substring = true)).fetchSemanticsNodes().size
+        assertEquals(1, directos())
+        rule.onNodeWithTag("transporte-vehiculos").assertTextContains("1 vehículo", substring = true)
+        ahora = e + 150
+        rule.mainClock.advanceTimeBy(16_000); rule.waitForIdle()
+        assertEquals(0, directos())
+        rule.onNodeWithTag("transporte-caducado").assertTextContains("han caducado", substring = true)
+        rule.onAllNodesWithTag("transporte-vehiculos").assertCountEquals(0)
     }
 
     @Test fun pantallaSinConexionLoDice() {
