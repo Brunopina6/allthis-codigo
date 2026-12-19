@@ -31,6 +31,12 @@ class NumerosEscritosTest {
 
     @Before fun antes() { System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-num").toFile().path) }
 
+    @Test fun puntoOComaDecimal() {
+        for ((t, v) in listOf("6,5" to 6.5, "6.5" to 6.5, "72.25" to 72.25, "1.200" to 1200.0, "1.200,5" to 1200.5, "1,200.5" to 1200.5, "1.200.000" to 1_200_000.0, "0.125" to 0.125, "-5" to -5.0, "12" to 12.0))
+            assertEquals(v, NumInput.decimal(t), t)
+        for (t in listOf("", "-", "seis", "6,5 kg", "1,2,3", "1e5", "5-3")) assertNull(NumInput.decimal(t), t)
+    }
+
     @Test fun reglasDeLosNumeros() {
         for (t in listOf("", " ", "48000", "6,5", "48.000")) assertNull(NumInput.number(t), t)
         for (t in listOf("48mil", "50.000 km aprox", "-")) assertNotNull(NumInput.number(t), t)

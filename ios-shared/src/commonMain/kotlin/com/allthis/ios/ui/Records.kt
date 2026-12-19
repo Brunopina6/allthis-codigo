@@ -206,7 +206,7 @@ fun RecordEditScreen(
         val t = texts.value[fs.field].orEmpty()
         when (fs.field) {
             Field.AMOUNT -> NumInput.money(t) != null
-            Field.NUMBER, Field.TARGET, Field.EVERY_DAYS -> t.isNotBlank() && t.trim().replace(".", "").replace(',', '.').toDoubleOrNull() == null
+            Field.NUMBER, Field.TARGET, Field.EVERY_DAYS -> t.isNotBlank() && NumInput.decimal(t) == null
             else -> false
         }
     }
@@ -238,10 +238,10 @@ fun RecordEditScreen(
                     Field.NUMBER, Field.TARGET, Field.EVERY_DAYS -> {
                         val init = when (fs.field) { Field.NUMBER -> r.number; Field.TARGET -> r.target; else -> r.everyDays?.toDouble() }
                         val t = text(fs.field, init?.let { if (it == it.toLong().toDouble()) it.toLong().toString() else it.toString().replace('.', ',') }.orEmpty())
-                        val parsed = t.trim().replace(".", "").replace(',', '.').toDoubleOrNull()
+                        val parsed = NumInput.decimal(t)
                         AllThisTextField(t, { v ->
                             setText(fs.field, v)
-                            val n = v.trim().replace(".", "").replace(',', '.').toDoubleOrNull()
+                            val n = NumInput.decimal(v)
                             // Lo que no se entiende no borra lo que había: se queda el valor guardado hasta que se corrija.
                             if (n == null && v.isNotBlank()) r = when (fs.field) { Field.NUMBER -> r.copy(number = existing?.number); Field.TARGET -> r.copy(target = existing?.target); else -> r.copy(everyDays = existing?.everyDays) }
                             else r = when (fs.field) { Field.NUMBER -> r.copy(number = n); Field.TARGET -> r.copy(target = n); else -> r.copy(everyDays = n?.toInt()?.takeIf { it > 0 }) }
