@@ -10,6 +10,9 @@ Los resultados de cada pasada están en `PROGRESS.md` («15-dic-2026 · Operaci�
 | Gravedad | Qué pasaba |
 |---|---|
 | Alta | (19-dic) Un número que no se entendía («11,99 al mes») borraba el precio, los kilómetros, el sueldo o las tarifas ya guardados |
+| Alta | (19-dic) Device Tools: al mover un archivo del televisor, se borraba el original si cambiaba durante la copia o si otra aplicación creaba uno igual en el destino |
+| Media | (19-dic) A mi alrededor: la ficha de otro lugar se abría desplazada, sin verse el nombre, y volvía sola al quitar un filtro |
+| Baja | (19-dic) Neón, Amatista y Azul: raya en el fondo justo debajo de la hora |
 | Alta | (19-dic) Restaurar o importar decía «Importado» sin haber guardado, y recuperar podía acabar pisando las copias diarias buenas |
 | Alta | (19-dic) Al cambiar una foto sin espacio libre, se borraba la antigua aunque el cambio no se hubiera guardado |
 | Media | (19-dic) Lo añadido a la compra desde Siri con la app cerrada no llegaba al aviso «Al salir de casa» |

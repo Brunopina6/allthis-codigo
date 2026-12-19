@@ -13,13 +13,15 @@
   vista, también con el teclado abierto, y el error sale junto al campo.
 - **Garaje, Trabajo y registros** (suscripciones, medicinas, despensa…). Un número que no se entiende («50.000 km aprox») ya no borra los kilómetros, importes, sueldo, tarifas o precios que
   tenías: no deja guardar y dice qué escribir.
-- **Device Tools.** Copiar y mover archivos entre carpetas del televisor y su USB, sin escribir encima y comprobando el tamaño antes
-  de borrar el original. **Sin probar en un televisor real.**
+- **Device Tools.** Copiar y mover archivos entre carpetas del televisor y su USB, sin escribir encima y comparando el contenido antes
+  de borrar el original. Si cambia mientras se copia, aparece otro con el mismo nombre o el TV no puede comparar, el original se queda. **Sin probar en un televisor real.**
 - **Copias.** Restaurar, recuperar o importar ya no dice «Importado» si no se ha podido guardar (sin espacio o con los datos sin abrir), y en ese caso las copias diarias buenas no se reemplazan.
 - **Fotos.** Al cambiar o quitar una foto (perfil, cuenta atrás, Familia, aparcamiento), la antigua se borra solo cuando el cambio ya está guardado.
 - **Siri y Atajos.** Lo que añades o marcas en la compra con la app cerrada ya sale al día en el aviso «Al salir de casa».
 - **Registros.** «6.5» con punto ya se guarda como seis y medio (antes, 65); «1.200» sigue siendo mil doscientos.
-- **A mi alrededor.** Al tocar un punto del mapa, su ficha se abre al pie con las rutas y el teléfono, sin buscarlo en la lista.
+- **A mi alrededor.** Al tocar un punto del mapa, su ficha se abre al pie con las rutas y el teléfono, sin buscarlo en la lista. Al cambiar de punto se ve
+  siempre el nombre nuevo, y si un filtro oculta el lugar, su ficha no vuelve sola.
+- **Temas Neón, Amatista y Azul.** El resplandor del fondo llega hasta arriba, sin la raya de debajo de la hora.
 - **Todo lo de hoy, sin compilar para iOS ni probar en el iPhone.**
 
 ## 18-dic-2026 · iPhone, rama `codex-claude/temas-logo` (sin subir)
