@@ -54,14 +54,20 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
     var actions by remember { mutableStateOf<List<PhotoAction>>(emptyList()) }
     var done by remember { mutableStateOf<Set<String>>(emptySet()) }
     var failed by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var batches by remember { mutableStateOf<List<PhotoBatch>>(emptyList()) }
+    // Cada tanda con el número de lectura en que se guardó: las acciones de otra foto vuelven a llamarse a0, a1…, y deshacer una
+    // tanda anterior no debe marcar como «sin guardar» las de la foto que se ve ahora.
+    var batches by remember { mutableStateOf<List<Pair<Int, PhotoBatch>>>(emptyList()) }
+    var readingNo by remember { mutableStateOf(0) }
     var message by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Apuntado en la app pero no escrito en el iPhone (sin espacio…): se puede volver a guardar sin repetir nada.
+    var unsaved by remember { mutableStateOf(false) }
 
     fun propose(t: String, row: String? = null) {
         val r = PhotoActions.read(t, Format.nowLocal(), store.data.value, row)
         val locked = com.allthis.ios.data.NodeLock.locked(store.data.value, com.allthis.ios.data.NodeLock.unlocked.value)
+        readingNo++
         reading = r; actions = PhotoActions.redact(r.actions, locked); done = emptySet(); failed = emptyMap()
         message = null; result = null
     }
@@ -117,27 +123,31 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
                 ActionCard(a, a.id in done, failed[a.id]) { changed -> actions = actions.map { if (it.id == a.id) changed else it } }
             }
             val pending = actions.filter { it.checked && it.id !in done }
-            if (actions.isNotEmpty()) item(key = "organizar") {
-                PrimaryButton(if (failed.isNotEmpty()) "Reintentar (${pending.size})" else "Organizar todo (${pending.size})", {
+            if (actions.isNotEmpty() || unsaved) item(key = "organizar") {
+                PrimaryButton(if (unsaved && pending.isEmpty()) "Volver a guardar" else if (failed.isNotEmpty()) "Reintentar (${pending.size})" else "Organizar todo (${pending.size})", {
                     val r = store.applyPhotoActions(actions, done)
-                    done = r.done; failed = r.failed
-                    if (r.batch.created.isNotEmpty()) batches = batches + r.batch
+                    val wasUnsaved = unsaved
+                    done = r.done; failed = r.failed; unsaved = !r.saved
+                    if (r.batch.created.isNotEmpty()) batches = batches + (readingNo to r.batch)
                     result = when {
-                        !r.saved -> "Se ha apuntado, pero no se ha podido guardar en el iPhone. No cierres la app y vuelve a intentarlo."
+                        !r.saved -> "Se ha apuntado, pero no se ha podido guardar en el iPhone. No cierres la app y pulsa «Volver a guardar»: no se repetirá nada."
+                        wasUnsaved && r.batch.created.isEmpty() && r.failed.isEmpty() -> "Hecho: ya está guardado en el iPhone."
                         r.failed.isEmpty() -> "Hecho: ${r.batch.created.size} guardado${if (r.batch.created.size == 1) "" else "s"}."
                         else -> "${r.batch.created.size} guardados; ${r.failed.size} sin guardar (míralo abajo y reintenta)."
                     }
-                }, Modifier.fillMaxWidth().testTag("foto-organizar"), enabled = pending.isNotEmpty(), icon = AllThisIcons.Check)
+                }, Modifier.fillMaxWidth().testTag("foto-organizar"), enabled = pending.isNotEmpty() || unsaved, icon = AllThisIcons.Check)
             }
             result?.let { m -> item(key = "resultado") { Text(m, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-resultado")) } }
             if (batches.isNotEmpty()) item(key = "deshacer") {
                 SubtleButton("Deshacer lo último", {
-                    val b = batches.last()
+                    val (of, b) = batches.last()
                     val (removed, kept) = store.undoPhotoBatch(b)
                     batches = batches.dropLast(1)
-                    done = done - b.actionIds.toSet(); failed = emptyMap()
+                    unsaved = !store.flush()
+                    if (of == readingNo) { done = done - b.actionIds.toSet(); failed = emptyMap() }
                     result = "Deshecho: $removed quitado${if (removed == 1) "" else "s"} (en «Eliminados recientemente»)" +
-                        (if (kept > 0) "; $kept se queda${if (kept == 1) "" else "n"} porque lo editaste después." else ".")
+                        (if (kept > 0) "; $kept se queda${if (kept == 1) "" else "n"} porque lo editaste después." else ".") +
+                        (if (unsaved) " No se ha podido escribir en el iPhone: pulsa «Volver a guardar»." else "")
                 }, Modifier.testTag("foto-deshacer"), icon = AllThisIcons.Restore)
             }
         }
@@ -150,6 +160,14 @@ private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, onChange:
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(a.checked, { onChange(a.copy(checked = it)) }, enabled = !saved, modifier = Modifier.testTag("foto-marcar-${a.id}"))
             Text(a.kind.label + if (saved) " · guardado" else "", style = MaterialTheme.typography.labelLarge, color = if (saved) AllThisColors.SageDeep else AllThisColors.InkSoft)
+        }
+        // Ya guardado: se enseña como texto. Cambiarlo aquí no cambiaría lo guardado, así que no parece editable.
+        if (saved) {
+            Text(a.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-guardado-${a.id}"))
+            val line = listOfNotNull(a.date?.takeIf { a.kind != PhotoActionKind.SHOPPING }?.let { Format.date(it) }, a.time, a.cents?.takeIf { a.kind == PhotoActionKind.EXPENSE }?.let { Format.money(it) })
+            if (line.isNotEmpty()) Text(line.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
+            if (a.note.isNotBlank()) Text(a.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+            return@AllThisCard
         }
         AllThisTextField(a.title, { onChange(a.copy(title = it)) }, "Título", Modifier.fillMaxWidth().testTag("foto-titulo-${a.id}"))
         if (a.kind != PhotoActionKind.SHOPPING) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {

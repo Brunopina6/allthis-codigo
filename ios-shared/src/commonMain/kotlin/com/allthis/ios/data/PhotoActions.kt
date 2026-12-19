@@ -117,10 +117,13 @@ object PhotoActions {
         // 5. Captura de un chat o texto suelto: citas y recordatorios con fecha, y cosas que comprar.
         val acts = ArrayList<PhotoAction>()
         for (raw in lines.take(40)) {
-            val l = raw.replace(speaker, "")
+            val l = raw.replace(speaker, "").trim()
             val nl = TextNorm.normalize(l)
             shopLine.find(nl)?.let { m ->
-                m.groupValues[1].split(Regex(",| y ")).map { it.trim().trimEnd('.') }.filter { it.length >= 2 }.forEach { item ->
+                // Se busca sin tildes, pero se apunta como está escrito («café», no «cafe»).
+                val found = m.groupValues[1]
+                val asWritten = if (nl.length == l.length && nl.endsWith(found)) l.takeLast(found.length).lowercase() else found
+                asWritten.split(Regex(",| y ")).map { it.trim().trimEnd('.') }.filter { it.length >= 2 }.forEach { item ->
                     acts += PhotoAction(id(), PhotoActionKind.SHOPPING, item.replaceFirstChar { it.uppercase() })
                 }
                 continue
@@ -204,7 +207,7 @@ data class PhotoApply(val done: Set<String>, val failed: Map<String, String>, va
 
 /**
  * Guarda las acciones marcadas que aún no estaban hechas ([already]): así reintentar no duplica. Cada una por separado: si una
- * falla, las demás siguen. [write] solo se cambia en las pruebas (para simular un fallo de escritura).
+ * falla, las demás siguen. Si lo apuntado no llegó al disco, llamar otra vez con las mismas [already] solo reintenta escribirlo. [write] solo se cambia en las pruebas (para simular un fallo de escritura).
  */
 fun Store.applyPhotoActions(actions: List<PhotoAction>, already: Set<String> = emptySet(), write: (PhotoAction) -> Pair<PhotoActionKind, String> = { savePhotoAction(it) }): PhotoApply {
     val done = HashSet(already)
@@ -217,7 +220,7 @@ fun Store.applyPhotoActions(actions: List<PhotoAction>, already: Set<String> = e
             .onSuccess { (k, id) -> done += a.id; ids += a.id; snapshot(k, id)?.let { created += Triple(k, id, it) } }
             .onFailure { failed[a.id] = it.message ?: "No se ha podido guardar." }
     }
-    return PhotoApply(done, failed, PhotoBatch(created, ids), saved = created.isEmpty() || flush())
+    return PhotoApply(done, failed, PhotoBatch(created, ids), saved = done.isEmpty() || flush())
 }
 
 private fun Store.snapshot(k: PhotoActionKind, id: String): String? = data.value.let { d ->

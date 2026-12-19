@@ -5,11 +5,14 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertCountEquals
 import com.allthis.ios.data.Device
+import com.allthis.ios.data.LocalFiles
 import com.allthis.ios.data.Movement
 import com.allthis.ios.data.Ocr
 import com.allthis.ios.data.PhotoActionKind
@@ -152,6 +155,78 @@ class FotoARealidadTest {
         assertEquals(1, s.data.value.tasks.size, "la otra tanda no se toca")
     }
 
+    /** Sin espacio al guardar: se dice, lo apuntado no parece editable y «Volver a guardar» lo escribe sin duplicar. */
+    @Test fun falloDeDiscoSeRecuperaSinDuplicar() {
+        val s = Store()
+        Device.photo = "tmp/chat.jpg"
+        Ocr.answer = { "comprar leche, pan" }
+        rule.setContent { AllThisIosApp(s, Screen.PhotoActions()) }
+        rule.onNodeWithTag("foto-galeria").performClick()
+        rule.waitForIdle()
+        fun lista(tag: String) = rule.onNodeWithTag("foto-lista").performScrollToNode(hasTestTag(tag))
+        try {
+            LocalFiles.failWrites = true
+            lista("foto-organizar"); rule.onNodeWithTag("foto-organizar").performClick(); rule.waitForIdle()
+            assertEquals(2, s.data.value.shopping.size)
+            assertTrue(Store().data.value.shopping.isEmpty(), "en el disco aún no hay nada")
+            lista("foto-resultado"); rule.onNodeWithTag("foto-resultado").assertTextContains("no se ha podido guardar", substring = true)
+            assertEquals(0, rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().size, "lo guardado no se edita aquí")
+            // Sigue fallando: no se repite nada.
+            lista("foto-organizar"); rule.onNodeWithTag("foto-organizar").assertTextContains("Volver a guardar").performClick(); rule.waitForIdle()
+            assertEquals(2, s.data.value.shopping.size)
+        } finally { LocalFiles.failWrites = false }
+        lista("foto-organizar"); rule.onNodeWithTag("foto-organizar").performClick(); rule.waitForIdle()
+        lista("foto-resultado"); rule.onNodeWithTag("foto-resultado").assertTextContains("ya está guardado", substring = true)
+        assertEquals(listOf("Leche", "Pan"), Store().data.value.shopping.map { it.title }.sorted(), "en el disco, una vez cada uno")
+        // Y se puede deshacer lo que se apuntó cuando falló el disco.
+        lista("foto-deshacer"); rule.onNodeWithTag("foto-deshacer").performClick(); rule.waitForIdle()
+        assertTrue(Store().data.value.shopping.isEmpty())
+    }
+
+    /** Deshacer la tanda de una foto anterior no toca las marcas de la que se ve (las dos llaman a0, a1… a sus acciones). */
+    @Test fun deshacerOtraFotoNoMezclaLasAcciones() {
+        val s = Store()
+        Device.photo = "tmp/a.jpg"; Ocr.answer = { "comprar leche, pan" }
+        rule.setContent { AllThisIosApp(s, Screen.PhotoActions()) }
+        fun lista(tag: String) { rule.onNodeWithTag("foto-lista").performScrollToNode(hasTestTag(tag)) }
+        fun toca(tag: String) { lista(tag); rule.onNodeWithTag(tag).performClick(); rule.waitForIdle() }
+        toca("foto-galeria"); toca("foto-organizar")
+        Device.photo = "tmp/b.jpg"; Ocr.answer = { "comprar huevos, arroz" }
+        toca("foto-galeria"); toca("foto-organizar")
+        assertEquals(4, s.data.value.shopping.size)
+        toca("foto-deshacer") // la segunda
+        Device.photo = "tmp/c.jpg"; Ocr.answer = { "comprar sal, aceite" }
+        toca("foto-galeria"); toca("foto-organizar")
+        toca("foto-deshacer") // la tercera: vuelve a poderse organizar
+        lista("foto-organizar"); rule.onNodeWithTag("foto-organizar").assertTextContains("Organizar todo (2)").performClick(); rule.waitForIdle()
+        toca("foto-deshacer"); toca("foto-organizar") // otra vez la tercera guardada
+        Device.photo = "tmp/d.jpg"; Ocr.answer = { "comprar café, té" }
+        toca("foto-galeria"); toca("foto-organizar"); toca("foto-deshacer"); toca("foto-organizar")
+        // Se ven «café, té» guardados. Deshacer dos veces quita la suya y, luego, la tercera foto; la marca de la vista no cambia la 2.ª vez.
+        toca("foto-deshacer"); lista("foto-organizar"); rule.onNodeWithTag("foto-organizar").assertTextContains("Organizar todo (2)")
+        assertEquals(setOf("Leche", "Pan", "Sal", "Aceite"), s.data.value.shopping.map { it.title }.toSet())
+        rule.onNodeWithTag("foto-organizar").performClick(); rule.waitForIdle()
+        assertEquals(6, s.data.value.shopping.size)
+        assertEquals(6, Store().data.value.shopping.size)
+    }
+
+    /** Guardar la foto A, guardar la B en la misma pantalla y deshacer las dos: la B no vuelve a ofrecerse al deshacer la A. */
+    @Test fun deshacerLaPrimeraNoReabreLaSegunda() {
+        val s = Store()
+        Device.photo = "tmp/a.jpg"; Ocr.answer = { "comprar leche, pan" }
+        rule.setContent { AllThisIosApp(s, Screen.PhotoActions()) }
+        fun toca(tag: String) { rule.onNodeWithTag("foto-lista").performScrollToNode(hasTestTag(tag)); rule.onNodeWithTag(tag).performClick(); rule.waitForIdle() }
+        toca("foto-galeria"); toca("foto-organizar")
+        // La B es un repetido de lo ya apuntado salvo «té»: se guarda solo lo marcado.
+        Device.photo = "tmp/b.jpg"; Ocr.answer = { "comprar café, té" }
+        toca("foto-galeria")
+        toca("foto-deshacer") // quita la A, con la B aún sin guardar
+        assertTrue(s.data.value.shopping.isEmpty())
+        rule.onNodeWithTag("foto-lista").performScrollToNode(hasTestTag("foto-organizar"))
+        rule.onNodeWithTag("foto-organizar").assertTextContains("Organizar todo (2)").performClick(); rule.waitForIdle()
+        assertEquals(setOf("Café", "Té"), s.data.value.shopping.map { it.title }.toSet())
+    }
+
     @Test fun loQueFaltaNoSeGuarda() {
         val s = Store()
         val r = PhotoActions.read("SUPER EJEMPLO\n17/12/2026\nTOTAL 2,10", now, s.data.value)
@@ -176,7 +251,12 @@ class FotoARealidadTest {
         rule.onNodeWithTag("foto-organizar").performClick()
         rule.waitForIdle()
         assertEquals(2, s.data.value.shopping.size)
-        rule.onNodeWithTag("foto-lista").performScrollToNode(hasTestTag("foto-resultado"))
+        // Fallo inestable visto el 18 y el 19-dic (no se encontraba «foto-resultado»), sin causa confirmada: si vuelve, se enseña qué había en pantalla.
+        try {
+            rule.onNodeWithTag("foto-lista").performScrollToNode(hasTestTag("foto-resultado"))
+        } catch (e: AssertionError) {
+            throw AssertionError("compras=${s.data.value.shopping.size}\n" + rule.onRoot(useUnmergedTree = true).printToString(40), e)
+        }
         rule.onNodeWithTag("foto-resultado").assertTextContains("Hecho", substring = true)
         rule.onNodeWithTag("foto-lista").performScrollToNode(hasTestTag("foto-deshacer"))
         rule.onNodeWithTag("foto-deshacer").performClick()
