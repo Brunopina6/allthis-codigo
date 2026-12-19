@@ -2,16 +2,24 @@ package com.allthis.ios.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,7 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,6 +74,7 @@ private fun radiusLabel(m: Int) = if (m < 1000) "$m m" else "${m / 1000} km"
  * A mi alrededor (17-dic): lugares cercanos con mapa y lista por distancia. La ubicación es opcional: también se puede escribir
  * una zona o mantener pulsado el mapa para buscar ahí. Los datos son de OpenStreetMap y se dice; sin estrellas ni opiniones.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NearbyScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -79,11 +90,14 @@ fun NearbyScreen(onBack: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<PlaceHit>>(emptyList()) }
     var selected by remember { mutableStateOf<String?>(null) }
+    // Lugar tocado en el mapa: su ficha se abre al pie (en la lista quedaría mucho más abajo, sin verse).
+    var sheet by remember { mutableStateOf(false) }
 
     var request by remember { mutableStateOf(0) }
 
     fun run(c: LatLon) {
         movedTo = null
+        sheet = false
         center = c
         loading = true
         val mine = ++request
@@ -112,7 +126,7 @@ fun NearbyScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("A mi alrededor", onBack, icon = AllThisIcons.Map)
-        LazyColumn(Modifier.testTag("cerca-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("cerca-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 AllThisCard(Modifier.fillMaxWidth().testTag("cerca-zona")) {
                     Text("¿Dónde buscar?", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.semantics { heading() })
@@ -155,7 +169,7 @@ fun NearbyScreen(onBack: () -> Unit) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp).testTag("cerca-radio")) {
                     items(RADII) { r -> SoftChip(radiusLabel(r), r == filter.radiusM, Modifier.testTag("cerca-radio-$r")) { filter = filter.copy(radiusM = r) } }
                 }
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SoftChip("Abierto ahora", filter.openNow, Modifier.testTag("cerca-abierto")) { filter = filter.copy(openNow = !filter.openNow) }
                     SoftChip("Accesible", filter.accessible, Modifier.testTag("cerca-accesible")) { filter = filter.copy(accessible = !filter.accessible) }
                     SoftChip("Gratis", filter.freeOnly, Modifier.testTag("cerca-gratis")) { filter = filter.copy(freeOnly = !filter.freeOnly) }
@@ -168,7 +182,7 @@ fun NearbyScreen(onBack: () -> Unit) {
             item {
                 val pins = rows.take(60).map { r -> MapPin(r.place.id, r.place.position, r.place.title, subtitle = r.place.nearbyKind?.one.orEmpty(), tone = PinTone.PLACE) }
                 val frame = center?.let { c -> MapPins.frame(pins, c) ?: MapPins.frame(listOf(MapPin("centro", c, "Centro", radiusMeters = filter.radiusM)), null) }
-                AllThisMap(pins, frame, selected, { selected = it }, Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(20.dp)).testTag("cerca-mapa"),
+                AllThisMap(pins, frame, selected, { selected = it; sheet = true }, Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(20.dp)).testTag("cerca-mapa"),
                     me = me, onPick = { p -> centerLabel = "el punto elegido en el mapa"; run(p) },
                     onMoved = { v -> movedTo = v.takeIf { NearbyList.movedEnough(it, frame?.center, filter.radiusM) } })
                 // «Buscar aquí» (rediseño, orden 6): al mover el mapa lejos de lo buscado se ofrece buscar en el centro visible.
@@ -187,18 +201,36 @@ fun NearbyScreen(onBack: () -> Unit) {
                 Text("${rows.size} lugar${if (rows.size == 1) "" else "es"} · del más cercano al más lejano", style = MaterialTheme.typography.labelLarge,
                     color = AllThisColors.InkSoft, modifier = Modifier.testTag("cerca-cuantos"))
             }
-            items(rows, key = { it.place.id }) { r -> PlaceRow(r, r.place.id == selected) { selected = r.place.id } }
+            items(rows, key = { it.place.id }) { r -> PlaceRow(r, r.place.id == selected && !sheet) { selected = r.place.id; sheet = false } }
             item(key = "transporte") { TransitSection(center) }
             item(key = "tarjetas") { TransitCardsCard() }
             item { Text(NearbyOsm.ATTRIBUTION + ". Sin valoraciones: OpenStreetMap no las tiene.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("cerca-fuente")) }
         }
+        rows.firstOrNull { sheet && it.place.id == selected }?.let { r -> PlaceSheet(r) { sheet = false } }
+    }
+}
+
+/** Ficha al pie del lugar tocado en el mapa: el mapa y la lista siguen a mano detrás; se cierra con la X. */
+@Composable
+private fun PlaceSheet(r: NearbyRow, onClose: () -> Unit) {
+    HorizontalDivider(color = AllThisColors.Outline)
+    Row(Modifier.fillMaxWidth().heightIn(max = 260.dp).testTag("cerca-ficha").semantics { liveRegion = LiveRegionMode.Polite }) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 10.dp, bottom = 10.dp)) { PlaceInfo(r, true) }
+        IconButton(onClose, Modifier.testTag("cerca-ficha-cerrar")) { Icon(AllThisIcons.Close, "Cerrar la ficha de ${r.place.title}", tint = AllThisColors.InkMuted) }
     }
 }
 
 @Composable
 private fun PlaceRow(r: NearbyRow, selected: Boolean, onSelect: () -> Unit) {
+    AllThisCard(Modifier.fillMaxWidth().testTag("cerca-lugar"), onClick = onSelect) { PlaceInfo(r, selected) }
+}
+
+/** Datos de un lugar y, si está abierto, sus rutas y contacto (lo usan la lista y la ficha del mapa). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlaceInfo(r: NearbyRow, selected: Boolean) {
     val p = r.place
-    AllThisCard(Modifier.fillMaxWidth().testTag("cerca-lugar"), onClick = onSelect) {
+    Column {
         Text(p.title, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
         Text(listOfNotNull(p.nearbyKind?.one, p.operator.takeIf { it.isNotBlank() && it != p.title }, Geo.distanceText(r.meters)).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
@@ -209,7 +241,7 @@ private fun PlaceRow(r: NearbyRow, selected: Boolean, onSelect: () -> Unit) {
         if (selected) {
             if (p.hours.isNotBlank()) Text("Horario en OpenStreetMap: ${p.hours}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             if (p.fee != null) Text(if (p.fee) "De pago" else "Gratis", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SubtleButton("A pie", { Links.open(NearbyList.routeUrl(p, 'w')) }, Modifier.testTag("cerca-ruta-pie"))
                 SubtleButton("Coche", { Links.open(NearbyList.routeUrl(p, 'd')) })
                 SubtleButton("Transporte", { Links.open(NearbyList.routeUrl(p, 'r')) })

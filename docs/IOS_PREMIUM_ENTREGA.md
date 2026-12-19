@@ -9,6 +9,9 @@ Los resultados de cada pasada están en `PROGRESS.md` («15-dic-2026 · Operaci�
 ## 2. Incidencias resueltas
 | Gravedad | Qué pasaba |
 |---|---|
+| Alta | (19-dic) Un número que no se entendía («11,99 al mes») borraba el precio, los kilómetros, el sueldo o las tarifas ya guardados |
+| Alta | (19-dic) En «Foto a realidad», un fallo al guardar no se podía recuperar sin riesgo de duplicar |
+| Media | (19-dic) Transporte perdía salidas al cruzar la medianoche, fallaba con el cambio de hora y llamaba «En directo» a datos viejos |
 | Crítica | Un importe con espacio duro («1,30 €») se leía como «sin importe» y el pago se perdía. Encaja con los pagos que faltaban, pero la causa no está demostrada: falta un pago real |
 | Crítica | Un pago se daba por recogido aunque no se hubiera podido guardar |
 | Alta | Con el iPhone bloqueado se podían quitar los avisos pendientes o vaciar archivos de acciones sin guardar nada |
@@ -76,6 +79,7 @@ No se puede afirmar que funcione en todos los iPhone.
 5. Código: la rama `restore/ios-premium-20261215-1346-46df8f6` guarda el punto de partida.
 
 ## 9. Pruebas físicas pendientes
+0. Cabecera con notch y con Dynamic Island, letra grande de iOS, y «Guardar» por encima del teclado en una cita, una nota y una tarea.
 1. Hacer una copia cifrada e instalar encima. Comprobar que siguen las notas, gastos, documentos y la Bóveda.
 2. Primer arranque: asistente de permisos. Aceptar uno y rechazar otro; mirar Ajustes › Permisos y diagnóstico.
 3. Inicio: crear dos tareas para hoy a distinta hora. Deben salir dos barras, abrirse al tocarlas y desaparecer a su hora.

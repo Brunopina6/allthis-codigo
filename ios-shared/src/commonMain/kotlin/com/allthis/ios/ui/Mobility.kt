@@ -269,7 +269,7 @@ private fun OriginText(c: LatLon) =
 @Composable
 private fun FavStar(on: Boolean, tag: String, name: String, onToggle: () -> Unit) {
     // VoiceOver (9-dic): dice que es un botón y de qué gasolinera o punto es (antes todas las estrellas sonaban igual).
-    Box(Modifier.size(40.dp).clip(CircleShape).pressable(onClick = onToggle).testTag(tag)
+    Box(Modifier.size(44.dp).clip(CircleShape).pressable(onClick = onToggle).testTag(tag)
         .semantics { role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
         Icon(if (on) AllThisIcons.StarFilled else AllThisIcons.Star, (if (on) "Quitar de favoritos: " else "Añadir a favoritos: ") + name,
             tint = if (on) AllThisColors.Yellow else AllThisColors.InkMuted)

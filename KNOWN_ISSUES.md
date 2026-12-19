@@ -31,6 +31,9 @@
 - **Pruebas en Windows (causas comprobadas el 2026-12-05):**
   - `MigrationTest`: falla en `androidx.sqlite.driver.SupportSQLiteDriver.open` (sqlite-framework-android 2.6.1). La librería compara `fileName.substringAfterLast('/')` con el nombre de la base de datos, y Robolectric en Windows da rutas con ``. Error: «This driver is configured to open a database named 'mig5.db' but 'C:…databasesmig5.db' was requested». Es de la librería y del entorno (Android y Linux usan `/`). No se desactiva la prueba; la referencia es la CI de Linux.
   - `BackupEngineTest` (3 casos): **corregido**. `BackupEngine.relativeToFiles` suponía `/` como separador; con rutas `C:…iles…` la foto se descartaba de la copia. Ahora normaliza con `File.separatorChar`, que en Android es `/` (sin cambio de comportamiento). Las 3 pruebas pasan en Windows.
+- **iPhone (19-dic):** el fallo suelto de `FotoARealidadTest` sigue sin reproducirse (320 repeticiones aisladas y 7 pasadas en grupo); si
+  vuelve, la prueba escribe qué había en pantalla. En los registros, «6.5» con punto se lee como 65: con coma va bien. En la hora
+  repetida del cambio de octubre (02–03 h), la hora local de un autobús es ambigua. Nada del 19-dic está compilado para iOS.
 - **iPhone (18-dic):** `RemindersBackupTest` falla si se ejecuta sola (la app activa los avisos al arrancar si ya hay permiso y la
   prueba los apaga); junto al resto pasa. `FotoARealidadTest.pantallaGaleriaPropoponeYOrganiza` falló 1 vez de 6 al buscar el
   mensaje del resultado en la lista; no se ha reproducido. Ninguna de las novedades del 18-dic está compilada para iOS.

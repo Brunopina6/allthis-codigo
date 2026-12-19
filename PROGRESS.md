@@ -77,7 +77,7 @@
 | Ofertas en línea en el comparador | Bloqueado | eBay exige secreto OAuth; no puede ir en la app |
 | Alertas de bajada de precio | Bloqueado | iOS no vigila en segundo plano sin servidor |
 | Planes combinados por tiempo y presupuesto | Estudio | Faltan precios fiables de sitios (OSM no los tiene) y rutas a pie; no se inventan |
-| Hoja inferior del mapa en A mi alrededor | Pendiente | Hoy mapa y lista van uno sobre otra, sincronizados por el pin elegido |
+| Hoja inferior del mapa en A mi alrededor | Hecho (19-dic) | Al tocar un punto se abre su ficha al pie, con rutas y contacto; `AMiAlrededorTest.tocarElMapaAbreLaFichaAlPie` |
 | Resto de formularios con «Guardar» fijo | Pendiente | Hecho en tareas; las etiquetas ya flotan (se leen siempre) |
 | Pluses, alarmas y días libres del cuadrante | Pendiente | Necesitan reglas configuradas por la persona |
 | Recarga BAT por NFC en iPhone | Bloqueado | Solo Android |

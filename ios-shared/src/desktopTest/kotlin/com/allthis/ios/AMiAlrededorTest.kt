@@ -1,5 +1,10 @@
 package com.allthis.ios
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollAction
@@ -236,6 +241,36 @@ class AMiAlrededorTest {
         rule.onNodeWithTag("cerca-buscar-mapa").performClick()
         rule.waitUntil(5_000) { pedidos.size == 2 }
         rule.onAllNodesWithTag("cerca-buscar-mapa").assertCountEquals(0)
+    }
+
+    /** Tocar un punto del mapa abre su ficha al pie, a la vista, sin bajar a la lista; al 150 % y 320 pt caben sus rutas. */
+    @Test fun tocarElMapaAbreLaFichaAlPie() {
+        com.allthis.ios.ui.MapDesktop.lastPins = emptyList()
+        PlaceSearch.answer = { listOf(PlaceHit("Zona de prueba", LatLon(42.8467, -2.6716))) }
+        NearbyRepo.fetch = { osm(nodo(1, 42.8470, -2.6730, "\"amenity\":\"restaurant\",\"name\":\"Restaurante de prueba\",\"phone\":\"+34 900 000 000\""), nodo(2, 42.8480, -2.6740, "\"amenity\":\"bar\",\"name\":\"Bar de prueba\"")) }
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, 1.5f)) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredSize(320.dp, 700.dp)) { AllThisIosApp(Store(), Screen.Nearby) }
+            }
+        }
+        val lista = rule.onNodeWithTag("cerca-lista")
+        lista.performScrollToNode(hasTestTag("cerca-zona"))
+        rule.onNodeWithTag("cerca-buscar-zona").performTextInput("Zona")
+        rule.onNodeWithTag("cerca-buscar-zona-boton").performScrollTo().performClick()
+        // El mapa no existe hasta que se ve: primero se llega a él y después se esperan sus puntos.
+        lista.performScrollToNode(hasTestTag("mapa"))
+        rule.waitUntil(10_000) { com.allthis.ios.ui.MapDesktop.lastPins.any { it.title == "Restaurante de prueba" } }
+        rule.onNodeWithTag("cerca-ficha").assertDoesNotExist()
+        val pin = com.allthis.ios.ui.MapDesktop.lastPins.first { it.title == "Restaurante de prueba" }.id
+        lista.performScrollToNode(hasTestTag("mapa"))
+        rule.onNodeWithTag("pin-$pin").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("cerca-ficha").assertIsDisplayed()
+        rule.onNode(hasText("Restaurante de prueba") and hasAnyAncestor(hasTestTag("cerca-ficha"))).assertIsDisplayed()
+        // Una sola vez las rutas: la fila de la lista no las repite mientras la ficha está abierta.
+        assertEquals(1, rule.onAllNodesWithTag("cerca-ruta-pie").fetchSemanticsNodes().size)
+        rule.onNodeWithTag("cerca-ruta-pie").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("cerca-ficha-cerrar").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("cerca-ficha").assertDoesNotExist()
     }
 
     @Test fun pantallaSinConexionNiZona() {
