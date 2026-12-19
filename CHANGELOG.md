@@ -1,5 +1,16 @@
 # Changelog
 
+## 19-dic-2026 · iPhone, rama `codex-claude/temas-logo` (sin subir)
+
+- **Cabecera de Inicio.** El logo elegido y «AllThis» se leen enteros al tamaño de la 0.16.0 en todos los temas. En pantallas
+  estrechas o con letra grande, los cuatro botones bajan a su propia línea, sin encoger. El saludo usa hasta tres líneas; la cápsula
+  dice «Hoy» una sola vez, enseña el nombre entero y el líquido ya no cruza el texto.
+- **Finanzas.** «Gasto» e «Ingreso» siempre a mano en la propia pantalla; lo que estabas escribiendo se conserva al ir y volver.
+- **Transporte.** Correcto al cruzar la medianoche y en los cambios de hora; «En directo» solo con datos recientes; «Dónde recargar la
+  BAT» abre la página del Ayuntamiento de Vitoria.
+- **Foto a realidad.** Si el iPhone no puede guardar (por ejemplo, sin espacio), «Volver a guardar» termina sin duplicar nada.
+- **Todo lo de hoy, sin compilar para iOS ni probar en el iPhone.**
+
 ## 18-dic-2026 · iPhone, rama `codex-claude/temas-logo` (sin subir)
 
 - **Foto a realidad.** Desde el «+» o «Compartir», una foto de un cuadrante, una reserva, una factura del taller, un tique o una

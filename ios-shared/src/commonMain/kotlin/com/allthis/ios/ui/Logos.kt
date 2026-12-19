@@ -57,6 +57,16 @@ internal val LocalLogo = staticCompositionLocalOf { AppLogo.MAIN }
  * Marca de la cabecera en todos los temas: la «A» suministrada por Bruno y el nombre «AllThis». Con el logo 2, la «A» va dentro
  * de su cuadrado de cristal irisado (así es el logo 2; no se recorta para no estropear su fondo).
  */
+/** Letra del nombre en la cabecera: la de la 0.16.0 (30 sp, o 26 en la variante compacta), sin encoger. */
+internal fun brandStyle(fontSize: TextUnit) = TextStyle(fontSize = fontSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
+
+/** Ancho que necesita la marca entera (símbolo y nombre) con la letra que tiene puesta la persona en iOS. */
+@Composable
+internal fun brandWidth(markSize: Dp, fontSize: TextUnit): Dp {
+    val name = androidx.compose.ui.text.rememberTextMeasurer().measure("AllThis", brandStyle(fontSize), softWrap = false, maxLines = 1).size.width
+    return markSize + 10.dp + with(androidx.compose.ui.platform.LocalDensity.current) { name.toDp() } + 2.dp
+}
+
 @Composable
 internal fun LogoBrand(modifier: Modifier = Modifier, markSize: Dp = 38.dp, fontSize: TextUnit = 30.sp) {
     val logo = LocalLogo.current
@@ -64,7 +74,7 @@ internal fun LogoBrand(modifier: Modifier = Modifier, markSize: Dp = 38.dp, font
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = "AllThis" }.testTag("marca-logo-$logo"), verticalAlignment = Alignment.CenterVertically) {
         LogoMark(logo, markSize)
         Spacer(Modifier.width(10.dp))
-        val base = TextStyle(fontSize = fontSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.6).sp)
+        val base = brandStyle(fontSize)
         if (glass != null && glass.name.size > 1) FitText("AllThis", base.copy(brush = Brush.linearGradient(glass.name)), Color.Unspecified, oneLine = true)
         else FitText("AllThis", base, glass?.name?.firstOrNull() ?: AllThisColors.Heading, oneLine = true)
     }

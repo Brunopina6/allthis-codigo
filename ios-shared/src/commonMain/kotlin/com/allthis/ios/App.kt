@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -660,7 +659,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         }
                     }
                 }
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
+                .windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
         ) {
             if (locked) LockScreen(Biometrics.kind() ?: "el código", askKey = lockAsks, canAsk = { lockGate.inForeground },
                 onFail = { store.countFailedUnlock() }) { lockGate.authenticated() } else
@@ -683,7 +682,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                 // El margen de la barra se calcula con la pantalla de esta pila ([st]), no con la de arriba: así no salta al animar.
                 val barHere = barOn(st.last())
                 keep(com.allthis.ios.ui.screenKey(st.size, st.last())) {
-                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                Box(Modifier.fillMaxSize().windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom))
                     .padding(bottom = if (barHere) com.allthis.ios.ui.tabBarHeight(layout) else 0.dp)) {
                     val top = st.last()
                     // «Hecho hoy» por enlace (9-dic, 2.ª ronda): si el registro es de una sección protegida, también pide Face ID antes.
@@ -870,7 +869,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                     }
                 }
                 val current = stack.lastOrNull()?.let { com.allthis.ios.data.TabNav.tabOf(layout, it) }
-                val barModifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                val barModifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom))
                 if (visual.animationsEnabled) androidx.compose.animation.AnimatedVisibility(showBar, barModifier, enter = fadeIn(tween(180)), exit = fadeOut(tween(120))) {
                     com.allthis.ios.ui.ThemedTabBar(layout, current, selectTab, { com.allthis.ios.ui.QuickAddContext.from = stack.lastOrNull(); go(Screen.QuickAdd) })
                 } else if (showBar) com.allthis.ios.ui.ThemedTabBar(layout, current, selectTab, { com.allthis.ios.ui.QuickAddContext.from = stack.lastOrNull(); go(Screen.QuickAdd) }, barModifier)
@@ -878,7 +877,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             val lift0 = if (showBar) com.allthis.ios.ui.tabBarHeight(layout) else 0.dp
             val msg = problem
             if (msg != null) {
-                AllThisCard(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + lift0).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).testTag("aviso"), onClick = store::dismissProblem) {
+                AllThisCard(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + lift0).windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom)).testTag("aviso"), onClick = store::dismissProblem) {
                     Text(msg, color = AllThisColors.Danger, style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -887,7 +886,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             if (u != null && !locked) {
                 val lift = lift0 + (if (msg != null) 72.dp else 0.dp)
                 com.allthis.ios.ui.UndoBar(u, store, Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 16.dp + lift)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
+                    .windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom)))
             }
         }
     } }

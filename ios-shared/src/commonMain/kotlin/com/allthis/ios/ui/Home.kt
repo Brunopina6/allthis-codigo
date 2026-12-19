@@ -331,10 +331,31 @@ internal fun SpacesGrid(tiles: List<HomeTile>, go: (Screen) -> Unit, extras: Lis
 
 @Composable
 private fun Header(avatarPath: String, hasAttention: Boolean, onBell: () -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        // La «A» suministrada por Bruno (17-dic) en todos los temas, antiguos y nuevos; el logo 1 o el 2 según Ajustes.
-        val compact = ThemeState.current.layout == HomeLayout.SAGE || ThemeState.current.layout == HomeLayout.CLASSIC
-        LogoBrand(Modifier.weight(1f), markSize = if (compact) 34.dp else 38.dp, fontSize = if (compact) 26.sp else 30.sp)
+    // La «A» suministrada por Bruno (17-dic) en todos los temas, antiguos y nuevos; el logo 1 o el 2 según Ajustes.
+    val compact = ThemeState.current.layout == HomeLayout.SAGE || ThemeState.current.layout == HomeLayout.CLASSIC
+    val mark = if (compact) 34.dp else 38.dp
+    val size = if (compact) 26.sp else 30.sp
+    // La marca se lee siempre entera a su tamaño (19-dic, Bruno): si con los cuatro botones no cabe en la línea, los botones bajan a la suya.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp).testTag("cabecera")) {
+        val actions: @Composable () -> Unit = { HeaderActions(avatarPath, hasAttention, onBell, onAdd, onSettings, onSearch) }
+        if (brandWidth(mark, size) + HEADER_GAP + HEADER_ACTIONS <= maxWidth) Row(verticalAlignment = Alignment.CenterVertically) {
+            LogoBrand(Modifier.weight(1f), markSize = mark, fontSize = size)
+            actions()
+        } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LogoBrand(Modifier.fillMaxWidth(), markSize = mark, fontSize = size)
+            Row(Modifier.fillMaxWidth().testTag("cabecera-acciones"), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { actions() }
+        }
+    }
+}
+
+/** Cuatro botones de 44 pt (la zona táctil mínima de Apple) con 6 pt entre ellos. */
+private val HEADER_ACTIONS = 44.dp * 4 + 6.dp * 3
+private val HEADER_GAP = 8.dp
+
+/** Buscar, avisos, nota rápida y Ajustes. */
+@Composable
+private fun HeaderActions(avatarPath: String, hasAttention: Boolean, onBell: () -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         RoundButton(AllThisIcons.Search, "Buscar en todo", filled = false, onClick = onSearch)
         Spacer(Modifier.width(6.dp))
         // Campana de Android: el punto dice que hay algo que mirar; al tocarla se abre «Necesita tu atención».
@@ -381,7 +402,7 @@ private fun Greeting(name: String, summary: String) {
             modifier = Modifier.testTag("saludo"),
             style = if (theme.layout == HomeLayout.SAGE) TextStyle(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp)
                 else TextStyle(fontSize = 35.sp, lineHeight = 41.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp),
-            color = AllThisColors.Heading, maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 2 else 1, overflow = TextOverflow.Ellipsis,
+            color = AllThisColors.Heading, maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
         Text(theme.tagline ?: Format.longDate(Format.today()), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
             color = if (AllThisColors.isDark) AllThisColors.InkSoft else AllThisColors.Ink.copy(alpha = 0.82f))
@@ -461,14 +482,14 @@ private fun heroLook(): HeroLook {
  * como una lámpara de lava (cumpleaños, [LavaOrLiquidPill]).
  */
 @Composable
-private fun HeroPill(progress: Float, h: HeroLook, modifier: Modifier, onClick: () -> Unit, lava: Boolean = false, content: @Composable () -> Unit) {
+private fun HeroPill(progress: Float, h: HeroLook, modifier: Modifier, onClick: () -> Unit, lava: Boolean = false, height: androidx.compose.ui.unit.Dp = heroHeight(), content: @Composable () -> Unit) {
     val theme = ThemeState.current
     LavaOrLiquidPill(
         lava = lava,
         progress = progress, liquidTop = theme.liquidTop, liquidBottom = theme.liquidBottom, look = h.look,
         rim = if (h.look == PillLook.NEON) AllThisColors.Sage else Color.White,
         glow = if (h.look == PillLook.GLASS) Color.White else theme.liquidGlow,
-        modifier = modifier.fillMaxWidth().height(if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 190.dp else 150.dp)
+        modifier = modifier.fillMaxWidth().height(height)
             .then(LocalGlass.current?.let { Modifier.glassPillOverlay(it, progress) } ?: Modifier).pressable(onClick = onClick),
         contentAlignment = Alignment.TopCenter,
         sparklesInLiquid = LocalGlass.current != null,
@@ -512,33 +533,75 @@ private fun ImportantPill(i: HomeLogic.Important, lava: Boolean = false, onClick
     PillContent(if (i.isTask) AllThisIcons.Reminders else EventIcons.byKey(i.icon), "Lo más importante", i.title, "${i.remaining} · ${i.whenText}", big, caption, i.progress, lava, onClick)
 }
 
+/** Alto de siempre de la cápsula grande (más con letra grande). */
+@Composable
+private fun heroHeight() = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 190.dp else 150.dp
+
+/**
+ * Parte de la cápsula, desde arriba, que queda seca con ese progreso, contando la ola ([com.allthis.core.designsystem.capsule.LiquidPill]).
+ * Los textos se quedan en ella para que el líquido no los cruce.
+ */
+internal fun heroDry(progress: Float): Float = 1f - (0.17f + 0.26f * progress.coerceIn(0f, 1f)) - 0.05f
+
+/**
+ * Los textos se miden antes: si el nombre no cabe en dos líneas al lado del número (o con letra grande, en una), el número se va y lo
+ * que falta pasa a la línea pequeña; así el nombre usa todo el ancho a su tamaño. El alto crece lo justo para que el líquido no cruce el texto.
+ */
 @Composable
 private fun PillContent(icon: ImageVector, label: String, title: String, detail: String, big: String, caption: String, progress: Float, lava: Boolean, onClick: () -> Unit) {
     val h = heroLook()
-    // Con la letra grande el número crece menos y el título usa dos líneas: lo que hay que leer es el título.
-    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    val big2 = scale >= LARGE_FONT
-    val number = if (big2) LARGE_FONT / scale * 0.85f else 1f
-    HeroPill(progress, h, Modifier.testTag("inicio-importante").semantics(mergeDescendants = true) { role = Role.Button }, onClick, lava) {
-        Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = h.iconTint, modifier = Modifier.size(36.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                FitText(label, TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp), h.textColor.copy(alpha = h.softAlpha), oneLine = true)
-                Text(title, style = TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold), color = h.titleColor,
-                    maxLines = if (big2) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("importante-titulo"))
-                Text(detail, style = TextStyle(fontSize = 14.sp, lineHeight = 18.sp), color = h.textColor.copy(alpha = h.softAlpha),
-                    maxLines = if (big2) 2 else 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(big, style = TextStyle(fontSize = (if (big.length > 3) 34.sp else 44.sp) * number, lineHeight = 46.sp * number, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp),
-                    color = h.textColor, maxLines = 1, modifier = Modifier.testTag("importante-dias"))
-                if (caption.isNotEmpty()) Text(caption, style = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold), color = h.textColor.copy(alpha = h.softAlpha), maxLines = 1)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val large = density.fontScale >= LARGE_FONT
+    // Con la letra grande el número crece menos: lo que hay que leer es el título.
+    val number = if (large) LARGE_FONT / density.fontScale * 0.85f else 1f
+    val labelStyle = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp)
+    val titleStyle = TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+    val detailStyle = TextStyle(fontSize = 14.sp, lineHeight = 18.sp)
+    val bigStyle = TextStyle(fontSize = (if (big.length > 3) 34.sp else 44.sp) * number, lineHeight = 46.sp * number, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+    val captionStyle = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+    // «Hoy» en grande y otra vez en el detalle: se deja una sola vez, con la hora si la hay.
+    val parts = detail.split(" · ")
+    val rest = if (caption.isEmpty()) parts.filterNot { it.equals(big, ignoreCase = true) }.joinToString(" · ") else detail
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val fullPx = with(density) { (maxWidth - (28.dp * 2 + 36.dp + 14.dp)).roundToPx() }.coerceAtLeast(1)
+        fun wide(t: String, st: TextStyle) = measurer.measure(t, st, softWrap = false, maxLines = 1).size.width
+        fun tall(t: String, st: TextStyle, width: Int, max: Int) = if (t.isEmpty()) 0 else measurer.measure(t, st, overflow = TextOverflow.Ellipsis, maxLines = max, constraints = androidx.compose.ui.unit.Constraints(maxWidth = width)).size.height
+        val besidePx = fullPx - with(density) { 10.dp.roundToPx() } - maxOf(wide(big, bigStyle), if (caption.isEmpty()) 0 else wide(caption, captionStyle))
+        val roomy = besidePx > 0 && title.split(' ').all { wide(it, titleStyle) <= besidePx } &&
+            measurer.measure(title, titleStyle, constraints = androidx.compose.ui.unit.Constraints(maxWidth = besidePx)).lineCount <= (if (large) 1 else 2)
+        val small = if (roomy) label else label.substringBefore(" · ") + " · " + detail
+        val textPx = if (roomy) besidePx else fullPx
+        val need = tall(small, labelStyle, textPx, 2) + tall(title, titleStyle, textPx, if (roomy) 2 else 3) + (if (roomy) tall(rest, detailStyle, textPx, 2) else 0)
+        val needDp = with(density) { need.toDp() }
+        // Antes de crecer, cede hasta 4 dp del margen de arriba: con un nombre corto la cápsula mide lo de siempre.
+        val top = (heroHeight() * heroDry(progress) - needDp).coerceIn(HERO_TOP - 4.dp, HERO_TOP)
+        val height = ((needDp + top) / heroDry(progress)).coerceAtLeast(heroHeight())
+        HeroPill(progress, h, Modifier.testTag("inicio-importante").semantics(mergeDescendants = true) { role = Role.Button }, onClick, lava, height) {
+            Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = top), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = h.iconTint, modifier = Modifier.size(36.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(small, style = labelStyle, color = h.textColor.copy(alpha = h.softAlpha), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        // Sin el número, VoiceOver sigue diciendo el porcentaje.
+                        modifier = Modifier.testTag("importante-etiqueta").then(if (roomy) Modifier else Modifier.semantics { contentDescription = "$label · $detail" }))
+                    Text(title, style = titleStyle, color = h.titleColor, maxLines = if (roomy) 2 else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("importante-titulo"))
+                    if (roomy && rest.isNotEmpty()) Text(rest, style = detailStyle, color = h.textColor.copy(alpha = h.softAlpha), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("importante-detalle"))
+                }
+                if (roomy) {
+                    Spacer(Modifier.width(10.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(big, style = bigStyle, color = h.textColor, maxLines = 1, softWrap = false, modifier = Modifier.testTag("importante-dias"))
+                        if (caption.isNotEmpty()) Text(caption, style = captionStyle, color = h.textColor.copy(alpha = h.softAlpha), maxLines = 1, softWrap = false)
+                    }
+                }
             }
         }
     }
 }
+
+private val HERO_TOP = 20.dp
 
 /** Cuenta atrás del Inicio (como la fila de «Próximos eventos» de Android): icono y color propios, lo que falta y su cápsula. */
 @Composable

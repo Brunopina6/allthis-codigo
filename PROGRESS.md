@@ -1,5 +1,20 @@
 # Progreso
 
+## 19-dic-2026 · Bloques de hoy (rama `codex-claude/temas-logo`, commits locales, sin subir)
+
+| Bloque | Commit | Pruebas (escritorio) | Estado |
+|---|---|---|---|
+| Finanzas: barra Gasto / Ingreso en la pantalla | `b37419b` | `FinanzasApuntarTest` 4/4 | Hecho; sustituye a la fila «No hecho» del «+» de más abajo |
+| Transporte: medianoche, cambio de hora, directo caducado, zona | `1ad38b2` | `TransporteTest` | Hecho. Límite: en la hora repetida de octubre (02–03 h) la hora local es ambigua |
+| Foto a realidad: recuperar un guardado fallido | `52143f9` | `FotoARealidadTest` | Hecho. El fallo inestable de `foto-resultado` no se ha reproducido; causa sin confirmar |
+| Cabecera, saludo, cápsula y zona segura | (este commit) | `CabeceraTest` 4/4 y las clases que abren Inicio | Hecho en escritorio |
+
+- **Zona segura** (`ui/SafeArea.kt`): la raíz aparta arriba y los lados una vez, y cada pantalla, abajo. Swift no añade margen
+  (`ignoresSafeArea`). Probado con recortes simulados. El iPhone está fijado en vertical (`project.yml`), así que los márgenes
+  laterales no se dan hoy.
+- **Falta en un iPhone:** márgenes reales con notch y con Dynamic Island, teclado abierto, letra grande de iOS y lector de QR.
+- **Visto y no cambiado:** en Neón, el resplandor del fondo empieza justo debajo de la zona segura y se nota una línea.
+
 ## 18-dic-2026 · Logos, temas de cristal, A mi alrededor y comparador (rama `codex-claude/temas-logo`, sin subir)
 
 ### Segunda tanda (18-dic, sin Codex por falta de créditos; commits locales, sin subir)
