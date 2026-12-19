@@ -138,7 +138,7 @@ class TvPlusTest {
     }
 
     @Test fun lasContrasenasNoSeLeen() {
-        srv.field = "secreta"; srv.fieldSecret = true
+        srv.field = "secreta"; srv.fieldPassword = "true"
         vm.plus.readText(); mensaje("contraseña"); assertNull(vm.plus.state.value.field)
         srv.field = null; vm.plus.readText(); mensaje("ningún campo")
     }
@@ -181,6 +181,73 @@ class TvPlusTest {
         assertFalse(FreeShell.risky("dumpsys activity")); assertTrue(FreeShell.risky("echo a > /sdcard/b")); assertTrue(FreeShell.risky("pm clear a.b"))
         assertNotNull(FreeShell.problem("ls\nreboot"))
         vm.disconnect(); assertFalse(vm.plus.state.value.freeConsole); assertNull(vm.plus.state.value.output)
+    }
+
+    /** Lo que dice la pantalla al pulsar el botón de un aviso que se quedó abierto. */
+    private fun pulsarViejo(viejo: Confirm) { vm.confirm(viejo); if (viejo is Confirm.Ask) vm.confirm() }
+
+    /** Revisión de Codex: un aviso de antes no puede activar ni ejecutar nada en otra conexión. */
+    @Test fun unaConfirmacionViejaNoValeTrasDesconectarOCambiarDeTv() {
+        vm.plus.askFreeConsole(); val activar = vm.state.value.confirm!!
+        vm.disconnect(); assertNull(vm.state.value.confirm); pulsarViejo(activar); assertFalse(vm.plus.state.value.freeConsole)
+        // Otro TV, con otra conexión.
+        val otro = TvDevice("tv2", "Cocina", "192.168.1.51"); store.update { it.copy(tvDevices = it.tvDevices + otro) }
+        vm.connect(store.data.value.tvDevices[0]); espera("primero") { vm.state.value.connected }
+        vm.plus.askFreeConsole(); vm.confirm(); vm.plus.askRun("borrar"); val orden = vm.state.value.confirm!!
+        vm.askReboot(); val reinicio = vm.state.value.confirm!!
+        vm.connect(otro); espera("segundo") { vm.state.value.connected && vm.state.value.activeId == "tv2" }
+        assertNull(vm.state.value.confirm); assertFalse(vm.plus.state.value.freeConsole)
+        srv.commands.clear()
+        pulsarViejo(orden); pulsarViejo(reinicio); pulsarViejo(activar); Thread.sleep(200)
+        assertFalse(vm.plus.state.value.freeConsole); assertTrue(srv.commands.none { it.startsWith("sh ") || it == "reboot" }, "${srv.commands}")
+    }
+
+    @Test fun unaConfirmacionViejaNoValeTrasReconectarSola() {
+        DeviceToolsController.comeBackMs = 20
+        try {
+            vm.plus.askFreeConsole(); vm.confirm(); vm.plus.askRun("uno"); vm.confirm(); espera("salida") { vm.plus.state.value.output != null }
+            vm.plus.askRun("dos"); val vieja = vm.state.value.confirm!!
+            val antes = srv.events.size
+            srv.dropOn = "input keyevent 3"; vm.key(TvKey.Home)
+            espera("vuelve sola") { srv.events.size > antes && vm.state.value.connected }
+            assertNull(vm.state.value.confirm); assertFalse(vm.plus.state.value.freeConsole, "hay que volver a autorizarla"); assertNull(vm.plus.state.value.output)
+            pulsarViejo(vieja); Thread.sleep(200)
+            assertTrue(srv.commands.none { "dos" in it }); assertNotNull(vm.plus.askRun("tres")); assertNull(vm.state.value.confirm)
+        } finally { DeviceToolsController.comeBackMs = 1_500 }
+    }
+
+    /** Con la conexión ya caída y antes de volver, aceptar el aviso tampoco hace nada. */
+    @Test fun conLaConexionCaidaNoSeActivaNada() {
+        vm.plus.askFreeConsole(); val aviso = vm.state.value.confirm!!
+        srv.dropOn = "input keyevent 3"; vm.key(TvKey.Home); espera("caída") { !vm.state.value.connected }
+        pulsarViejo(aviso); assertFalse(vm.plus.state.value.freeConsole)
+    }
+
+    @Test fun siNoSeSabeSiEsContrasenaNoSeLeeNiSeCambia() {
+        fun xml(vararg campos: String) = "<hierarchy>" + campos.joinToString("") { "<node text=\"hola\" class=\"android.widget.EditText\" focused=\"true\" $it />" } + "</hierarchy>"
+        assertEquals("hola", TvPlusParsers.field(xml("password=\"false\""))!!.text)
+        for (mal in listOf(xml(""), xml("password=\"\""), xml("password=\"FALSE?\""), xml("password=\"true\""), xml("password=\"false\" password=\"true\""),
+            xml("password=\"false\" resource-id=\"com.x:id/user_password\""), xml("password=\"false\" resource-id=\"com.x:id/pin_entry\""),
+            xml("password=\"false\"").replace("hola", "••••"), xml("password=\"false\"", "password=\"false\""))) {
+            val f = TvPlusParsers.field(mal)!!
+            assertTrue(f.secret, mal); assertEquals("", f.text)
+        }
+        // En la pantalla: ni se enseña ni se puede cambiar.
+        srv.field = "hola"; srv.fieldPassword = null
+        vm.plus.readText(); mensaje("no se lee"); assertNull(vm.plus.state.value.field); assertNotNull(vm.plus.replaceText("x"))
+        // Y si deja de estar claro entre leer y cambiar, no se borra nada.
+        srv.fieldPassword = "false"; vm.plus.readText(); espera("leído") { vm.plus.state.value.field == "hola" }
+        srv.fieldPassword = null; vm.plus.replaceText("x"); mensaje("No se ha borrado nada"); assertEquals("hola", srv.field)
+    }
+
+    /** Lo que describe la pantalla del TV no se guarda en el iPhone ni queda en el TV, tampoco si se corta. */
+    @Test fun elVolcadoDeLaPantallaNoSeGuarda() {
+        srv.field = "textosecretoúnico"
+        vm.plus.readText(); espera("leído") { vm.plus.state.value.field != null }
+        srv.dropOn = "sh -c"; vm.plus.readText(); espera("corte") { !vm.state.value.connected }
+        assertTrue(srv.files.none { (k, v) -> "allthis-texto" in k || "textosecreto" in String(v) }, "${srv.files.keys}")
+        store.flush()
+        assertTrue(dir.walk().filter { it.isFile }.none { "textosecreto" in it.readText() }); assertNull(vm.plus.state.value.field)
     }
 
     @Test fun elSistemaSoloSeMira() {

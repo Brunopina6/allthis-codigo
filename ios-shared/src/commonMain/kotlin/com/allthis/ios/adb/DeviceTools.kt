@@ -58,6 +58,8 @@ internal data class Transfer(val name: String, val total: Long, val sent: Long, 
 
 /** Acciones que piden confirmación expresa antes de ejecutarse. */
 internal sealed interface Confirm {
+    /** Trata del equipo guardado, no de lo que hay conectado: vale también sin conexión. */
+    val ofDevice: Boolean get() = this is Moved || this is Forget || this is Revoke
     data class ForceStop(val pkg: String) : Confirm
     data class Uninstall(val pkg: String) : Confirm
     data class Install(val apk: ApkChoice) : Confirm
@@ -147,7 +149,11 @@ internal class DeviceToolsController(
     init { lastCreated = this }
     private val _state = MutableStateFlow(DevState())
     val state: StateFlow<DevState> = _state.asStateFlow()
+    /** Cada conexión es un objeto distinto. Al cambiar, lo autorizado en la anterior deja de valer. */
     private var client: AdbClient? = null
+        set(v) { if (v !== field) { field = v; endSession() } }
+    /** La conexión en la que se pidió la confirmación abierta. */
+    private var confirmFor: AdbClient? = null
     internal var job: Job? = null
     private val ops = SupervisorJob()
     private var stopBrowse: (() -> Unit)? = null
@@ -166,6 +172,15 @@ internal class DeviceToolsController(
     fun pendingRestore(id: String): List<String> = DebloatPlanner.pendingRestore(historyOf(id))
 
     fun consumeMessage() = _state.update { it.copy(message = null) }
+    private fun put(c: Confirm) { confirmFor = client; _state.update { it.copy(confirm = c) } }
+
+    /** Fin de una conexión, por lo que sea: ni avisos abiertos, ni consola libre, ni nada leído del TV pasa a la siguiente. */
+    private fun endSession() {
+        confirmFor = null
+        plus.reset()
+        _state.update { if (it.confirm?.ofDevice == false) it.copy(confirm = null) else it }
+    }
+
     fun dismissConfirm() = _state.update { it.copy(confirm = null) }
     internal fun say(m: String) = _state.update { it.copy(message = m) }
 
@@ -219,7 +234,7 @@ internal class DeviceToolsController(
         return null
     }
 
-    internal fun ask(text: String, action: String, run: () -> Unit) = _state.update { it.copy(confirm = Confirm.Ask(text, action, run)) }
+    internal fun ask(text: String, action: String, run: () -> Unit) = put(Confirm.Ask(text, action, run))
     internal fun remember(h: TvHistory) = store.update { d ->
         d.copy(tvHistory = d.tvHistory.filterNot { it.deviceId == h.deviceId && it.pkg == h.pkg && it.note == DebloatRunner.STARTED } + h)
     }
@@ -436,7 +451,7 @@ internal class DeviceToolsController(
         job?.cancel(); job = null
         ops.cancelChildren()
         client?.close(); client = null
-        extras.reset(); plus.reset()
+        extras.reset(); endSession()
         _state.update { it.copy(link = LinkState.Disconnected, activeId = null, busy = null, linkMessage = null, monitor = null) }
     }
 
@@ -453,7 +468,8 @@ internal class DeviceToolsController(
             if (busy != null) _state.update { it.copy(busy = busy) }
             try { block(c); retried = false }
             catch (e: CancellationException) { throw e }
-            catch (e: AdbUnavailableException) { client = null; _state.update { it.copy(link = LinkState.Error, linkMessage = e.message) }; comeBack() }
+            // Si entre tanto ya hay otra conexión, un fallo tardío de esta no la toca.
+            catch (e: AdbUnavailableException) { if (client === c) { client = null; _state.update { it.copy(link = LinkState.Error, linkMessage = e.message) }; comeBack() } }
             catch (e: IllegalArgumentException) { say(e.message ?: "Dato no válido") }
             finally { if (busy != null) _state.update { it.copy(busy = null) } }
         }
@@ -525,11 +541,11 @@ internal class DeviceToolsController(
         }
     }
 
-    fun askForceStop(pkg: String) { if (PackageName.isValid(pkg)) _state.update { it.copy(confirm = Confirm.ForceStop(pkg)) } }
+    fun askForceStop(pkg: String) { if (PackageName.isValid(pkg)) put(Confirm.ForceStop(pkg)) }
 
     fun askUninstall(pkg: String) {
         if (!UserAppGuard.canUninstall(pkg, _state.value.userPackages)) return say("Solo se pueden desinstalar apps de usuario")
-        _state.update { it.copy(confirm = Confirm.Uninstall(pkg)) }
+        put(Confirm.Uninstall(pkg))
     }
 
     // ---------- Captura ----------
@@ -546,7 +562,7 @@ internal class DeviceToolsController(
         FileIo.shareBytes(png, "Captura-TV-${clock()}.png")
     }
 
-    fun askReboot() = _state.update { it.copy(confirm = Confirm.Reboot) }
+    fun askReboot() = put(Confirm.Reboot)
 
     // ---------- Optimización reversible ----------
 
@@ -597,7 +613,7 @@ internal class DeviceToolsController(
     fun askApplyPlan() {
         val s = _state.value
         val steps = s.plan?.steps.orEmpty().filter { it.pkg in s.accepted }
-        if (steps.isNotEmpty()) _state.update { it.copy(confirm = Confirm.ApplyPlan(DebloatPlan(steps, emptyList()))) }
+        if (steps.isNotEmpty()) put(Confirm.ApplyPlan(DebloatPlan(steps, emptyList())))
     }
 
     /** Vuelve a mirar el TV justo antes de cambiar nada: si algo ha empezado a usarse, no se toca. */
@@ -615,7 +631,7 @@ internal class DeviceToolsController(
         say(report.error ?: "Hecho: ${report.done} desactivadas. Se pueden restaurar desde el historial.")
         afterRun(a, report)
     }
-    fun askRestore(packages: List<String>) { if (packages.isNotEmpty()) _state.update { it.copy(confirm = Confirm.Restore(packages)) } }
+    fun askRestore(packages: List<String>) { if (packages.isNotEmpty()) put(Confirm.Restore(packages)) }
 
     /** Tras un cambio: si se cortó, se trata como cualquier otro corte; si no, se vuelve a mirar qué está activo. */
     internal suspend fun afterRun(c: AdbClient, report: RunReport) {
@@ -713,13 +729,19 @@ internal class DeviceToolsController(
         if (ext != "apk" && ext !in AppBundle.extensions || bytes.size < 4 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte()) return say("No es un APK, XAPK, APKM o APKS válido")
         if (bytes.size > maxTransfer) return say("APK demasiado grande (máximo ${maxTransfer / (1024 * 1024)} MB)")
         val bundle = if (ext == "apk") null else try { AppBundle.read(bytes, maxTransfer.toLong()) } catch (e: AdbUnavailableException) { return say(e.message ?: "No se puede abrir") }
-        _state.update { it.copy(confirm = Confirm.Install(ApkChoice(name, bytes, Digests.sha256(bytes), bundle))) }
+        put(Confirm.Install(ApkChoice(name, bytes, Digests.sha256(bytes), bundle)))
     }
 
     // ---------- Confirmaciones ----------
 
-    fun confirm() {
-        val c = _state.value.confirm ?: return
+    /** [shown]: el aviso que estaba viendo la persona. Solo vale si sigue siendo el abierto y la conexión es la misma en la que se pidió. */
+    fun confirm(shown: Confirm? = _state.value.confirm) {
+        val c = shown ?: return
+        if (_state.value.confirm !== c) return
+        if (!c.ofDevice && (client == null || confirmFor !== client)) {
+            _state.update { it.copy(confirm = null) }
+            return say("La conexión con el TV ha cambiado. No se ha hecho nada: vuelve a pedirlo.")
+        }
         _state.update { it.copy(confirm = null) }
         when (c) {
             is Confirm.Ask -> c.run()

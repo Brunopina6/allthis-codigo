@@ -54,19 +54,15 @@ internal class TvPlus(private val c: DeviceToolsController) {
 
     // ---------- Texto del campo abierto ----------
 
-    private suspend fun field(a: AdbClient): TvField? {
-        try {
-            if (!a.shell(TvCommands.dumpScreen(), TvExtras.longMs).output.contains("dumped", true)) return null
-            return TvPlusParsers.field(a.shell(TvCommands.readScreen()).output)
-        } finally { if (a.isOpen) a.shell(TvCommands.removeScreen()) }
-    }
+    /** Lo que describe la pantalla solo pasa por memoria: de ahí se queda el campo y lo demás se olvida. */
+    private suspend fun field(a: AdbClient): TvField? = TvPlusParsers.field(a.shell(TvCommands.readScreen(), TvExtras.longMs).output)
 
     /** Lee el campo de texto que tiene abierto el TV. Solo al pedirlo, y solo ese campo. */
     fun readText() = c.withAdb("Leyendo el texto del TV") { a ->
         val f = field(a)
         when {
             f == null -> c.say("No se ve ningún campo de texto abierto en el TV. Entra en él y prueba otra vez; si hay un vídeo en marcha, páralo.")
-            f.secret -> c.say("Es una contraseña: no se lee.")
+            f.secret -> c.say("Es una contraseña, o el TV no deja claro que no lo sea: no se lee.")
             else -> _state.update { it.copy(field = f.text) }
         }
     }
@@ -165,11 +161,23 @@ internal object TvPlusParsers {
         .sortedWith(compareBy({ it.number.takeWhile(Char::isDigit).toIntOrNull() ?: Int.MAX_VALUE }, { it.name }))
 
     private val node = Regex("<node [^>]*>")
-    private fun attr(n: String, k: String) = Regex(" $k=\"([^\"]*)\"").find(n)?.groupValues?.get(1)
-    /** El campo de texto con el cursor, de lo que describe `uiautomator dump`. */
-    fun field(xml: String): TvField? = node.findAll(xml).map { it.value }
-        .firstOrNull { attr(it, "focused") == "true" && attr(it, "class").orEmpty().let { c -> c.endsWith("EditText") || c.endsWith("AutoCompleteTextView") } }
-        ?.let { n -> if (attr(n, "password") == "true") TvField("", true) else TvField(unescape(attr(n, "text").orEmpty()), false) }
+    /** El valor, o null si no está o está repetido. */
+    private fun attr(n: String, k: String) = Regex(" $k=\"([^\"]*)\"").findAll(n).toList().singleOrNull()?.groupValues?.get(1)
+    private val secretId = Regex("pass|contras|clave|(^|[^a-z])(pin|otp|cvv|cvc)([^a-z]|$)")
+    private val dots = Regex("[•●∙·*]+")
+
+    /**
+     * El campo de texto con el cursor, de lo que describe `uiautomator dump`. Solo se da su texto si el TV dice claramente que no es una
+     * contraseña: si falta el dato, está repetido, hay dos campos con cursor o lo parece, se trata como si lo fuera.
+     */
+    fun field(xml: String): TvField? {
+        val found = node.findAll(xml).map { it.value }
+            .filter { attr(it, "focused") == "true" && attr(it, "class").orEmpty().let { c -> c.endsWith("EditText") || c.endsWith("AutoCompleteTextView") } }.take(2).toList()
+        val n = found.firstOrNull() ?: return null
+        val text = attr(n, "text")
+        val clear = found.size == 1 && attr(n, "password") == "false" && text != null && !dots.matches(text) && !secretId.containsMatchIn(attr(n, "resource-id").orEmpty().substringAfter('/').lowercase())
+        return if (clear) TvField(unescape(text!!), false) else TvField("", true)
+    }
 
     private val entity = Regex("&(#x?[0-9A-Fa-f]+|amp|lt|gt|quot|apos);")
     private fun unescape(s: String) = entity.replace(s) { m ->

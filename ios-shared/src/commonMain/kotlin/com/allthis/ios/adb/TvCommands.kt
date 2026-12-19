@@ -88,11 +88,12 @@ internal object TvCommands {
     fun openChannel(id: Long): ShellCommand { require(id > 0); return cmd("channel-open", "am", "start", "-a", "android.intent.action.VIEW", "-d", "content://android.media.tv/channel/$id") }
     fun screensaver() = cmd("screensaver", "am", "start", "-n", "com.android.systemui/.Somnambulator")
 
-    // Texto del campo abierto: el archivo temporal se borra siempre después de leerlo.
+    /**
+     * Texto del campo abierto. `uiautomator` solo sabe escribir en un archivo: el propio TV lo enseña y lo borra en la misma orden, también
+     * si se corta la conexión a mitad. Texto fijo, sin nada escrito por la persona.
+     */
     private const val screenTemp = "/data/local/tmp/allthis-texto.xml"
-    fun dumpScreen() = cmd("ui-dump", "uiautomator", "dump", screenTemp)
-    fun readScreen() = cmd("ui-read", "cat", screenTemp)
-    fun removeScreen() = cmd("ui-rm", "rm", "-f", screenTemp)
+    fun readScreen() = cmd("ui-read", "sh", "-c", "trap 'rm -f $screenTemp' EXIT; trap 'exit 1' HUP INT TERM PIPE; umask 077; uiautomator dump $screenTemp >/dev/null 2>&1 && cat $screenTemp")
     const val eraseStep = 50
     /** Va al final del campo y borra [n] letras hacia atrás. */
     fun erase(n: Int): ShellCommand { require(n in 1..eraseStep); return ShellCommand("erase", listOf("input", "keyevent", "123") + List(n) { "67" }) }

@@ -98,7 +98,8 @@ class FakeAdbServer(
     @Volatile var installed: Map<String, ByteArray>? = null
     /** Campo de texto abierto en el TV: lo que contiene, y si es una contraseña. */
     @Volatile var field: String? = null
-    @Volatile var fieldSecret = false
+    /** Lo que dice el TV en `password`; null = no pone el atributo. */
+    @Volatile var fieldPassword: String? = "false"
     @Volatile var media = ""
     @Volatile var channelRows = ""
 
@@ -386,10 +387,16 @@ class FakeAdbServer(
             a.take(2) == listOf("uiautomator", "dump") -> {
                 val t = field.orEmpty().replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
                 files[a[2]] = ("<?xml version='1.0' ?><hierarchy rotation=\"0\"><node index=\"0\" text=\"Otra cosa\" class=\"android.widget.TextView\" focused=\"false\" password=\"false\">" +
-                    (if (field == null) "" else "<node index=\"1\" text=\"$t\" class=\"android.widget.EditText\" focused=\"true\" password=\"$fieldSecret\" />") + "</node></hierarchy>").toByteArray()
+                    (if (field == null) "" else "<node index=\"1\" text=\"$t\" class=\"android.widget.EditText\" focused=\"true\" ${fieldPassword?.let { "password=\"$it\"" }.orEmpty()} />") + "</node></hierarchy>").toByteArray()
                 "UI hierchary dumped to: ${a[2]}\n" to 0
             }
             a.firstOrNull() == "cat" && files.containsKey(a[1]) -> String(files[a[1]]!!) to 0
+            a.take(2) == listOf("sh", "-c") && "uiautomator dump" in a[2] -> {
+                val f = Regex("uiautomator dump (\\S+)").find(a[2])!!.groupValues[1]
+                check("trap 'rm -f $f' EXIT" in a[2]) { "falta la limpieza" }
+                shell("uiautomator dump $f"); commands.removeAt(commands.lastIndex)
+                String(files.remove(f)!!) to 0
+            }
             a.take(2) == listOf("sh", "-c") -> "hecho: ${a[2]}\n" to 3
             a.lastOrNull() == "list_apps=true" -> { val jar = files.remove(a[0].substringAfter('=')); appList?.takeIf { jar != null }?.let { it to 0 } ?: ("Aborted" to 134) }
             a.take(2) == listOf("input", "text") -> { field = field?.plus(a[2].replace("%s", " ")); "" to 0 }

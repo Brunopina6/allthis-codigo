@@ -414,7 +414,7 @@ private fun ConfirmBox(c: Confirm, vm: DeviceToolsController) {
         onDismissRequest = vm::dismissConfirm,
         containerColor = AllThisColors.Surface,
         text = { Text(text, color = AllThisColors.Ink, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("devtools-confirmacion")) },
-        confirmButton = { TextButton(vm::confirm, Modifier.testTag("confirmar")) { Text(action, color = AllThisColors.Danger) } },
+        confirmButton = { TextButton({ vm.confirm(c) }, Modifier.testTag("confirmar")) { Text(action, color = AllThisColors.Danger) } },
         dismissButton = { TextButton(vm::dismissConfirm, Modifier.testTag("cancelar")) { Text("Cancelar", color = AllThisColors.Ink) } },
     )
 }

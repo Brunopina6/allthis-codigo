@@ -13,6 +13,8 @@
   vista, también con el teclado abierto, y el error sale junto al campo.
 - **Garaje, Trabajo y registros** (suscripciones, medicinas, despensa…). Un número que no se entiende («50.000 km aprox») ya no borra los kilómetros, importes, sueldo, tarifas o precios que
   tenías: no deja guardar y dice qué escribir.
+- **Device Tools, seguridad.** Un aviso que se quedó abierto ya no puede ejecutarse si la conexión se corta o cambias de televisor. El texto
+  de un campo solo se lee o se cambia si el TV deja claro que no es una contraseña.
 - **Device Tools.** Copiar y mover archivos entre carpetas del televisor y su USB, sin escribir encima y comparando el contenido antes
   de borrar el original. Si cambia mientras se copia, aparece otro con el mismo nombre o el TV no puede comparar, el original se queda. **Sin probar en un televisor real.**
 - **Copias.** Restaurar, recuperar o importar ya no dice «Importado» si no se ha podido guardar (sin espacio o con los datos sin abrir), y en ese caso las copias diarias buenas no se reemplazan.
