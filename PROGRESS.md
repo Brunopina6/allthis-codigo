@@ -10,7 +10,7 @@
 | Cabecera, saludo, cápsula y zona segura | `cbe16e1` | `CabeceraTest` 4/4 y las clases que abren Inicio | Hecho en escritorio |
 | Formularios: «Guardar» fijo y error junto al campo en cita, cuenta atrás, registro, nota, persona y acontecimiento | `f9f6082` | `FormulariosTest` 4/4 y las clases que usan esos editores | Hecho en escritorio |
 | Device Tools: copiar y mover archivos; pruebas de toque, borrar datos y temporales | (este commit) | `OptimizarTvTest` | Hecho contra un TV simulado |
-| Device Tools: mover archivos con cambios a mitad | `586cc2e` | `OptimizarTvTest` 31/31 (4 nuevas, las 4 fallaban antes) | Hecho contra un TV simulado. El `mv -n` simulado pisaba el destino y tapaba el fallo; ahora se porta como toybox. Queda un instante entre la última comprobación y el borrado que ADB no permite cerrar |
+| Device Tools: mover archivos con cambios a mitad | `586cc2e` y el siguiente a `1727dfe` | `OptimizarTvTest` 34/34 (7 nuevas, las 7 fallaban antes) | Hecho contra un TV simulado. Carpeta provisional única por operación (`mkdir` falla si existe, `rmdir` solo borra vacías) y el archivo definitivo se compara otra vez antes de borrar. El `mv -n` simulado pisaba el destino y tapaba el fallo; ahora se porta como toybox. Queda un instante entre la última comprobación y el borrado que ADB no permite cerrar |
 | A mi alrededor: ficha al cambiar de punto y al quitar un filtro | `ed58553` | `AMiAlrededorTest` 12/12 (1 nueva, fallaba antes) | Hecho en escritorio |
 | Garaje y Trabajo: un número mal escrito borraba el dato guardado; nota cifrada con «Guardar» fijo | `a91616e`; registros, en el commit siguiente a Device Tools | `NumerosEscritosTest` 4/4 (3 fallaban antes) | Hecho en escritorio. Las tarjetas con formulario dentro de una lista (Garaje, Trabajo, Documentos) conservan el botón al final de la tarjeta |
 
@@ -76,7 +76,7 @@
 | Tema | Estado | Motivo |
 |---|---|---|
 | Compilar para iOS y probar en el iPhone todo lo de hoy | Pendiente | Necesita macOS / GitHub Actions; sin gasto ni subida |
-| Suite de escritorio completa | Hecha (19-dic, sobre `1b7948b`) | 148 clases en 12 grupos en serie: 1.912 pruebas, 0 fallos, 12 min 57 s. Una omitida a propósito: `BuscadorArchivosTest.redReal` (necesita Internet, `ALLTHIS_RED=1`). Segundos por grupo (0–11): 47, 42, 46, 38, 46, 123, 93, 156, 56, 51, 23, 56 |
+| Suite de escritorio completa | Hecha (19-dic, sobre `1b7948b`) | 148 clases en 12 grupos en serie: 1.912 pruebas, 0 fallos, 12 min 57 s. Después cambió solo el mover archivos de Device Tools: repetidas las 4 clases que usan el TV simulado y `ArquitecturaTest`. Una omitida a propósito: `BuscadorArchivosTest.redReal` (necesita Internet, `ALLTHIS_RED=1`). Segundos por grupo (0–11): 47, 42, 46, 38, 46, 123, 93, 156, 56, 51, 23, 56 |
 | Compilar Android tras tocar `HomeDecor.kt` (archivo compartido) | Pendiente | Este PC no tiene el SDK de Android |
 | Subir a GitHub | En espera | Orden de Bruno (19-dic): nada de push, Actions ni publicación hasta que esté completo, verificado y revisado por Codex |
 | Cartelera de cines | Bloqueado | Sin fuente legal abierta |

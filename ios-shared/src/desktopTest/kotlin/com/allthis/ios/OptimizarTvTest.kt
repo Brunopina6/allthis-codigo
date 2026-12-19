@@ -352,7 +352,7 @@ class OptimizarTvTest {
         srv.dirs += listOf("/sdcard/Movies", "/storage/1A2B-3C4D")
         fun en(dir: String) { vm.extras.openDir(dir); idle() }
         fun elegir(n: String) = vm.extras.pick(vm.extras.state.value.files!!.single { it.name == n })
-        fun parciales() = srv.files.keys.filter { it.endsWith(TvExtras.partSuffix) }
+        fun parciales() = provisionales()
         conectar(); en("/sdcard/Download")
         // En la misma carpeta no hace nada; en las de Android tampoco.
         elegir("foto.jpg"); vm.extras.place(move = false); assertTrue(vm.state.value.message!!.contains("Ya está"))
@@ -376,6 +376,50 @@ class OptimizarTvTest {
         assertTrue(parciales().isEmpty()); assertTrue(vm.state.value.message!!.contains("Movido"))
     }
 
+    /** Lo que deje a medias una copia: archivos y carpetas. */
+    private fun provisionales() = (srv.files.keys + srv.dirs).filter { "allthis-parcial" in it }
+
+    /** Otro proceso crea justo el provisional después de listar: no se usa, no se borra y no se toca el original. */
+    @Test fun provisionalAjenoNoSeBorra() {
+        for (mover in listOf(true, false)) {
+            val foto = ByteArray(9_000) { 1 }; val ajeno = ByteArray(9_000) { 2 }
+            if (!vm.state.value.connected) fotoHaciaMovies(foto)
+            var suyo = ""
+            srv.beforeShell = { c ->
+                val ruta = c.substringAfterLast(' ')
+                if (suyo.isEmpty() && "allthis-parcial" in ruta) {
+                    if (c.startsWith("mkdir")) { srv.dirs += ruta; suyo = "$ruta/foto.jpg"; srv.files[suyo] = ajeno } else if (c.startsWith("cp")) { suyo = ruta; srv.files[suyo] = ajeno }
+                }
+            }
+            vm.extras.place(move = mover); idle()
+            assertTrue(suyo.isNotEmpty())
+            assertContentEquals(ajeno, srv.files[suyo], "lo ajeno, mover=$mover")
+            assertContentEquals(foto, srv.files["/sdcard/Download/foto.jpg"], "original, mover=$mover")
+            assertFalse("/sdcard/Movies/foto.jpg" in srv.files.keys, "mover=$mover")
+            assertTrue(vm.state.value.message!!.contains("original sigue"), vm.state.value.message)
+        }
+        assertEquals(2, srv.commands.filter { it.startsWith("mkdir") }.distinct().size, "un provisional distinto cada vez")
+    }
+
+    /** Después de poner el nombre, otro proceso cambia el destino por algo del mismo tamaño: el original no se borra. */
+    @Test fun destinoSustituidoDespuesDeRenombrarNoBorraElOriginal() {
+        val foto = ByteArray(9_000) { 1 }; val ajeno = ByteArray(9_000) { 2 }
+        fotoHaciaMovies(foto)
+        var renombrado = false
+        srv.beforeShell = { if (renombrado) srv.files["/sdcard/Movies/foto.jpg"] = ajeno; if (it.startsWith("mv")) renombrado = true }
+        vm.extras.place(move = true); idle()
+        assertContentEquals(foto, srv.files["/sdcard/Download/foto.jpg"]); assertContentEquals(ajeno, srv.files["/sdcard/Movies/foto.jpg"])
+        assertTrue(provisionales().isEmpty()); assertTrue(vm.state.value.message!!.contains("ha cambiado"), vm.state.value.message)
+    }
+
+    /** Aparece una carpeta con ese nombre: `mv` metería el archivo dentro; no se da por movido. */
+    @Test fun destinoQueResultaSerCarpetaNoBorraElOriginal() {
+        fotoHaciaMovies(ByteArray(4_096) { 1 }) // lo que ocupa una carpeta en el listado
+        srv.beforeShell = { if (it.startsWith("mv")) srv.dirs += "/sdcard/Movies/foto.jpg" }
+        vm.extras.place(move = true); idle()
+        assertTrue("/sdcard/Download/foto.jpg" in srv.files.keys); assertTrue(vm.state.value.message!!.contains("original sigue"), vm.state.value.message)
+    }
+
     /** Deja elegida la foto de Download y abierta la carpeta Movies. */
     private fun fotoHaciaMovies(foto: ByteArray) {
         srv.files["/sdcard/Download/foto.jpg"] = foto; srv.dirs += "/sdcard/Movies"
@@ -394,7 +438,7 @@ class OptimizarTvTest {
             vm.extras.place(move = mover); idle()
             assertContentEquals(foto, srv.files["/sdcard/Download/foto.jpg"], "original, mover=$mover")
             assertContentEquals(ajeno, srv.files["/sdcard/Movies/foto.jpg"], "lo ajeno, mover=$mover")
-            assertTrue(srv.files.keys.none { it.endsWith(TvExtras.partSuffix) }, "provisional, mover=$mover")
+            assertTrue(provisionales().isEmpty(), "provisional, mover=$mover")
             assertTrue(vm.state.value.message!!.contains("original sigue"), vm.state.value.message)
             assertNotNull(vm.extras.state.value.picked, "se puede volver a intentar")
         }

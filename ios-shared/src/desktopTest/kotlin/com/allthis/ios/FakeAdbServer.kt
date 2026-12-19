@@ -357,14 +357,17 @@ class FakeAdbServer(
             a == listOf("ps", "-A", "-o", "NAME") -> "NAME\ninit\ncom.netflix.ninja:remote\n" to 0
             a == listOf("dumpsys", "diskstats") -> "Package Names: [\"com.netflix.ninja\",\"org.videolan.vlc\"]\nApp Sizes: [1048576,2097152]\nApp Data Sizes: [1048576,0]\nCache Sizes: [1048576,0]\n" to 0
             a == listOf("ls", "/storage") -> "1A2B-3C4D\nemulated\nself\n" to 0
-            a.firstOrNull() == "mkdir" -> if (dirs.add(a[1])) "" to 0 else "mkdir: exists\n" to 1
+            a.firstOrNull() == "mkdir" -> if (!files.containsKey(a[1]) && dirs.add(a[1])) "" to 0 else "mkdir: exists\n" to 1
             a.take(2) == listOf("cp", "-n") -> {
                 val f = files[a[2]]
                 if (f == null) "cp: no such file\n" to 1
                 else { if (!files.containsKey(a[3])) files[a[3]] = if (diskFull) f.copyOf(f.size / 2) else f.copyOf(); if (diskFull) "cp: No space left on device\n" to 1 else "" to 0 }
             }
             // Como toybox: si el destino existe no hace nada, deja el origen donde estaba y no da error.
-            a.take(2) == listOf("mv", "-n") -> { if (!files.containsKey(a[3])) files.remove(a[2])?.let { files[a[3]] = it }; "" to 0 }
+            a.take(2) == listOf("mv", "-n") -> {
+                val to = if (a[3] in dirs) a[3] + "/" + a[2].substringAfterLast('/') else a[3]
+                if (!files.containsKey(to)) files.remove(a[2])?.let { files[to] = it }; "" to 0
+            }
             a.take(2) == listOf("cmp", "-s") -> {
                 val x = files[a[2]]; val y = files[a[3]]
                 if (!hasCmp) "sh: cmp: inaccessible or not found\n" to 127 else if (x == null || y == null) "" to 2 else "" to if (x.contentEquals(y)) 0 else 1
