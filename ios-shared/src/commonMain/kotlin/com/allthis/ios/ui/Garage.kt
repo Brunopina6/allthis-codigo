@@ -56,6 +56,7 @@ import com.allthis.ios.data.deleteVehicleCost
 import com.allthis.ios.data.itvPassed
 import com.allthis.ios.data.Maintenance
 import com.allthis.ios.data.MaintInput
+import com.allthis.ios.data.NumInput
 import com.allthis.ios.data.Rec
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.Tone
@@ -176,6 +177,10 @@ private fun VehicleForm(v: Rec?, store: Store, onSaved: (String) -> Unit) {
     val electric = fuel == GarageMore.electric
     val plugIn = fuel == GarageMore.plugIn
     val products = GarageMore.productsFor(fuel)
+    // Solo cuentan los campos que se ven con ese combustible.
+    val numbersOk = NumInput.number(km) == null && NumInput.money(insCost) == null && NumInput.money(taxCost) == null &&
+        (electric || (NumInput.number(cons) == null && NumInput.number(tank) == null)) &&
+        (!(electric || plugIn) || (NumInput.number(econs) == null && NumInput.number(battery) == null))
     val estimate = registered?.let(Days::parse)?.let { ItvRules.next(kind, it, null) }
     AllThisCard(Modifier.fillMaxWidth().testTag("ficha")) {
         Text(if (v == null) "Nuevo vehículo" else "Ficha", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
@@ -189,14 +194,14 @@ private fun VehicleForm(v: Rec?, store: Store, onSaved: (String) -> Unit) {
             Text("Carburante de la gasolinera", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             ChoiceChips(products, products.firstOrNull { it.name == product } ?: products.first(), { it.label }, { product = it.name }, Modifier.testTag("vehiculo-carburante"))
         }
-        AllThisTextField(km, { km = it }, "Kilómetros", Modifier.fillMaxWidth().testTag("vehiculo-km"), number = true, isError = km.isNotBlank() && num(km) == null)
+        AllThisTextField(km, { km = it }, "Kilómetros", Modifier.fillMaxWidth().testTag("vehiculo-km"), number = true, isError = NumInput.number(km) != null, supporting = NumInput.number(km))
         if (!electric) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AllThisTextField(cons, { cons = it }, "Consumo (L/100 km)", Modifier.weight(1f).testTag("vehiculo-consumo"), number = true, isError = cons.isNotBlank() && num(cons) == null)
-            AllThisTextField(tank, { tank = it }, "Depósito (L)", Modifier.weight(1f).testTag("vehiculo-deposito"), number = true, isError = tank.isNotBlank() && num(tank) == null)
+            AllThisTextField(cons, { cons = it }, "Consumo (L/100 km)", Modifier.weight(1f).testTag("vehiculo-consumo"), number = true, isError = NumInput.number(cons) != null, supporting = NumInput.number(cons))
+            AllThisTextField(tank, { tank = it }, "Depósito (L)", Modifier.weight(1f).testTag("vehiculo-deposito"), number = true, isError = NumInput.number(tank) != null, supporting = NumInput.number(tank))
         }
         if (electric || plugIn) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AllThisTextField(econs, { econs = it }, "Consumo (kWh/100 km)", Modifier.weight(1f).testTag("vehiculo-econsumo"), number = true, isError = econs.isNotBlank() && num(econs) == null)
-            AllThisTextField(battery, { battery = it }, "Batería (kWh)", Modifier.weight(1f).testTag("vehiculo-bateria"), number = true, isError = battery.isNotBlank() && num(battery) == null)
+            AllThisTextField(econs, { econs = it }, "Consumo (kWh/100 km)", Modifier.weight(1f).testTag("vehiculo-econsumo"), number = true, isError = NumInput.number(econs) != null, supporting = NumInput.number(econs))
+            AllThisTextField(battery, { battery = it }, "Batería (kWh)", Modifier.weight(1f).testTag("vehiculo-bateria"), number = true, isError = NumInput.number(battery) != null, supporting = NumInput.number(battery))
         }
         DateField("Primera matriculación", registered, { registered = it }, allowClear = true)
         DateField("Próxima ITV", itv, { itv = it }, allowClear = true)
@@ -208,9 +213,9 @@ private fun VehicleForm(v: Rec?, store: Store, onSaved: (String) -> Unit) {
         DateField("Vence el seguro", insurance, { insurance = it }, allowClear = true)
         AllThisTextField(insurer, { insurer = it }, "Aseguradora", Modifier.fillMaxWidth())
         AllThisTextField(policy, { policy = it }, "N.º de póliza", Modifier.fillMaxWidth())
-        AllThisTextField(insCost, { insCost = it }, "Seguro al año (€)", Modifier.fillMaxWidth(), number = true)
+        AllThisTextField(insCost, { insCost = it }, "Seguro al año (€)", Modifier.fillMaxWidth().testTag("vehiculo-seguro"), number = true, isError = NumInput.money(insCost) != null, supporting = NumInput.money(insCost))
         DateField("Impuesto de circulación (fecha de pago)", tax, { tax = it }, allowClear = true)
-        AllThisTextField(taxCost, { taxCost = it }, "Impuesto al año (€)", Modifier.fillMaxWidth(), number = true)
+        AllThisTextField(taxCost, { taxCost = it }, "Impuesto al año (€)", Modifier.fillMaxWidth().testTag("vehiculo-impuesto"), number = true, isError = NumInput.money(taxCost) != null, supporting = NumInput.money(taxCost))
         AllThisTextField(note, { note = it }, "Nota", Modifier.fillMaxWidth(), singleLine = false, minLines = 2)
         PrimaryButton("Guardar", {
             val extra = (v?.extra ?: emptyMap()) + mapOf("fuel" to fuel, "insurer" to insurer.trim(), "policy" to policy.trim(), "model" to model.trim()) +
@@ -228,7 +233,8 @@ private fun VehicleForm(v: Rec?, store: Store, onSaved: (String) -> Unit) {
             more = put(more, GarageMore.KEY_BATTERY, if (electric || plugIn) num(battery)?.takeIf { it > 0 }?.toString() else null)
             val id = store.saveRec((v ?: Rec("", "vehicle", "")).copy(title = name.trim(), place = plate.trim(), number = num(km), date = itv, endDate = insurance, note = note, extra = more))
             onSaved(id)
-        }, Modifier.fillMaxWidth().testTag("vehiculo-guardar"), enabled = name.isNotBlank())
+        }, Modifier.fillMaxWidth().testTag("vehiculo-guardar"), enabled = name.isNotBlank() && numbersOk)
+        if (!numbersOk) FieldError("Corrige los números marcados para poder guardar.", Modifier.testTag("vehiculo-error-numeros"))
         if (v != null) {
             SubtleButton("ITV pasada hoy", { store.itvPassed(v.id)?.let { itv = it.toString() } }, Modifier.testTag("itv-pasada"))
             v.entries.filter { it.note == GarageMore.ITV_ENTRY }.maxByOrNull { it.date }?.let {
@@ -388,12 +394,12 @@ private fun MaintenanceCard(m: Maintenance, v: Rec, store: Store, pace: KmPace.P
             }
         } else if (!doing) SubtleButton("Hecho hoy", { doing = true }, Modifier.testTag("mant-hecho"))
         else {
-            AllThisTextField(km, { km = it }, "Km del coche", Modifier.fillMaxWidth(), number = true)
-            AllThisTextField(cost, { cost = it }, "Coste (€, opcional)", Modifier.fillMaxWidth().testTag("mant-coste"), number = true)
+            AllThisTextField(km, { km = it }, "Km del coche", Modifier.fillMaxWidth().testTag("mant-km"), number = true, isError = NumInput.number(km) != null, supporting = NumInput.number(km))
+            AllThisTextField(cost, { cost = it }, "Coste (€, opcional)", Modifier.fillMaxWidth().testTag("mant-coste"), number = true, isError = NumInput.money(cost) != null, supporting = NumInput.money(cost))
             SwitchRow("Apuntar el coste en Finanzas", toFin, { toFin = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton("Guardar", { store.maintenanceDone(m.id, today.toString(), num(km), Format.parseMoney(cost), toFin); doing = false; cost = "" },
-                    Modifier.weight(1f).testTag("mant-guardar"))
+                    Modifier.weight(1f).testTag("mant-guardar"), enabled = NumInput.number(km) == null && NumInput.money(cost) == null)
                 SubtleButton("Cancelar", { doing = false; cost = "" }, Modifier.testTag("mant-cancelar"))
             }
         }
@@ -466,11 +472,11 @@ private fun RefuelPanel(v: Rec, data: AppData, store: Store) {
                 AllThisTextField(price, { price = it }, "Precio (€/$qtyUnit)", Modifier.weight(1f).testTag("repostaje-precio"), number = true, isError = badPrice)
             }
             AllThisTextField(amount, { amount = it }, "Importe (€)", Modifier.fillMaxWidth().testTag("repostaje-importe"), number = true,
-                isError = amount.isNotBlank() && Format.parseMoney(amount) == null)
+                isError = NumInput.money(amount) != null, supporting = NumInput.money(amount))
             if (amount.isBlank() && auto != null) Text("Importe: ${Format.money(auto)} (${if (qtyUnit == "kWh") "kWh" else "litros"} × precio)",
                 style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("repostaje-importe-auto"))
             if (badLitres) Text("Escribe una cantidad mayor que cero (p. ej. 40,5).", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger)
-            AllThisTextField(km, { km = it }, "Km del cuentakilómetros", Modifier.fillMaxWidth().testTag("repostaje-km"), number = true, isError = km.isNotBlank() && k == null)
+            AllThisTextField(km, { km = it }, "Km del cuentakilómetros", Modifier.fillMaxWidth().testTag("repostaje-km"), number = true, isError = NumInput.number(km) != null, supporting = NumInput.number(km))
             AllThisTextField(station, { station = it }, "Gasolinera", Modifier.fillMaxWidth().testTag("repostaje-gasolinera"))
             if (product.isNotBlank() || editing?.extra?.get(FuelTicket.KEY_PRODUCT) != null) AllThisTextField(product, { product = it.take(40) }, "Producto", Modifier.fillMaxWidth().testTag("repostaje-producto"))
             SwitchRow("Depósito lleno", full, { full = it }, subtitle = "Para calcular el consumo real entre llenos")
@@ -484,7 +490,7 @@ private fun RefuelPanel(v: Rec, data: AppData, store: Store) {
                             .let { e -> if (p != null) e + (RefuelPrice.KEY to p.toString()) else e - RefuelPrice.KEY }
                             .let { e -> if (product.isNotBlank()) e + (FuelTicket.KEY_PRODUCT to product.trim()) else e - FuelTicket.KEY_PRODUCT }), toFin, v.title)
                     clear()
-                }, Modifier.weight(1f).testTag("repostaje-guardar"), enabled = day != null && (l != null || c != null) && !badLitres && !badPrice)
+                }, Modifier.weight(1f).testTag("repostaje-guardar"), enabled = day != null && (l != null || c != null) && !badLitres && !badPrice && NumInput.money(amount) == null && NumInput.number(km) == null)
                 if (editing != null) SubtleButton("Cancelar", { clear() })
             }
         }

@@ -45,6 +45,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.ThemeState
 import com.allthis.ios.Screen
+import com.allthis.ios.data.NumInput
 import com.allthis.ios.data.AppData
 import com.allthis.ios.data.BackupFiles
 import com.allthis.ios.data.Format
@@ -145,17 +146,18 @@ private fun JobForm(job: Job?, store: Store, onSaved: (String) -> Unit) {
     var rates by remember(job?.id) { mutableStateOf((job?.rates ?: WorkCalc.defaultRates).map { it.name to (it.cents?.let { c -> Format.money(c).removeSuffix(" €") } ?: "") }) }
     var newRate by remember(job?.id) { mutableStateOf("") }
     var extraPays by remember(job?.id) { mutableStateOf(job?.extraPayMonths?.joinToString(", ").orEmpty()) }
+    val numbersOk = NumInput.hours(weekly) == null && NumInput.money(base) == null && NumInput.whole(vac) == null && NumInput.months(extraPays) == null && rates.all { NumInput.money(it.second) == null }
     AllThisCard(Modifier.fillMaxWidth().testTag("empleo")) {
         Text(if (job == null) "Tu empleo" else "Editar empleo", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
         AllThisTextField(name, { name = it }, "Empresa o puesto", Modifier.fillMaxWidth().testTag("empleo-nombre"))
-        AllThisTextField(weekly, { weekly = it }, "Horas a la semana", Modifier.fillMaxWidth(), number = true)
-        AllThisTextField(base, { base = it }, "Sueldo bruto fijo al mes (€, opcional)", Modifier.fillMaxWidth(), number = true)
-        AllThisTextField(vac, { vac = it }, "Días de vacaciones al año (opcional)", Modifier.fillMaxWidth(), number = true)
-        AllThisTextField(extraPays, { extraPays = it }, "Meses de las pagas extra (p. ej. 6, 12)", Modifier.fillMaxWidth().testTag("pagas-extra-meses"))
+        AllThisTextField(weekly, { weekly = it }, "Horas a la semana", Modifier.fillMaxWidth().testTag("empleo-horas"), number = true, isError = NumInput.hours(weekly) != null, supporting = NumInput.hours(weekly))
+        AllThisTextField(base, { base = it }, "Sueldo bruto fijo al mes (€, opcional)", Modifier.fillMaxWidth().testTag("empleo-sueldo"), number = true, isError = NumInput.money(base) != null, supporting = NumInput.money(base))
+        AllThisTextField(vac, { vac = it }, "Días de vacaciones al año (opcional)", Modifier.fillMaxWidth().testTag("empleo-vacaciones"), number = true, isError = NumInput.whole(vac) != null, supporting = NumInput.whole(vac))
+        AllThisTextField(extraPays, { extraPays = it }, "Meses de las pagas extra (p. ej. 6, 12)", Modifier.fillMaxWidth().testTag("pagas-extra-meses"), isError = NumInput.months(extraPays) != null, supporting = NumInput.months(extraPays))
         Text("Tarifas por hora (€). Pon solo las que conozcas: sin tarifa no se estima nada.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp))
         rates.forEachIndexed { i, (n, v) ->
             AllThisTextField(v, { t -> rates = rates.toMutableList().also { it[i] = n to t } }, "Tarifa $n (€/h)", Modifier.fillMaxWidth().testTag("tarifa-$n"), number = true,
-                isError = v.isNotBlank() && Format.parseMoney(v) == null)
+                isError = NumInput.money(v) != null, supporting = NumInput.money(v))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             AllThisTextField(newRate, { newRate = it }, "Otro tipo de hora", Modifier.weight(1f))
@@ -167,7 +169,8 @@ private fun JobForm(job: Job?, store: Store, onSaved: (String) -> Unit) {
                 rates = rates.map { (n, v) -> WorkRate(n, Format.parseMoney(v)) }, extraPayMonths = WorkMore.parseMonths(extraPays),
             ))
             onSaved(id)
-        }, Modifier.fillMaxWidth().testTag("empleo-guardar"), enabled = name.isNotBlank())
+        }, Modifier.fillMaxWidth().testTag("empleo-guardar"), enabled = name.isNotBlank() && numbersOk)
+        if (!numbersOk) FieldError("Corrige los números marcados para poder guardar.", Modifier.testTag("empleo-error-numeros"))
     }
 }
 
@@ -260,7 +263,8 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
     val a = WorkCalc.parseTime(start); val b = WorkCalc.parseTime(end)
     val loose = parseNum(hours)
     val ownCents = Format.parseMoney(ownRate)
-    val valid = (kind != WorkCalc.WORK || (a != null && b != null && a != b) || (start.isBlank() && end.isBlank() && loose != null && loose > 0)) && (ownRate.isBlank() || ownCents != null)
+    val valid = (kind != WorkCalc.WORK || (a != null && b != null && a != b) || (start.isBlank() && end.isBlank() && loose != null && loose > 0)) && (ownRate.isBlank() || ownCents != null) &&
+        (kind != WorkCalc.WORK || NumInput.whole(brk) == null)
     fun clear() {
         editing = null; start = ""; end = ""; brk = ""; hours = ""; note = ""; until = null; kind = WorkCalc.WORK
         overtime = false; timeOff = false; settled = false; ownRate = ""; reason = ""; proof = ""; sensitive = false; typeId = ""; docId = ""; pickDoc = false; docQuery = ""
@@ -313,7 +317,7 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
             }
             if (a != null && b != null && b < a) Text("Acaba al día siguiente: cuenta en este día.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AllThisTextField(brk, { brk = it }, "Pausa (min)", Modifier.weight(1f), number = true)
+                AllThisTextField(brk, { brk = it }, "Pausa (min)", Modifier.weight(1f).testTag("turno-pausa"), number = true, isError = NumInput.whole(brk) != null, supporting = NumInput.whole(brk))
                 AllThisTextField(hours, { hours = it }, "…o solo horas", Modifier.weight(1f).testTag("turno-horas"), number = true)
             }
             Text("Tipo de hora", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
@@ -480,10 +484,10 @@ private fun ShiftTypesCard(data: AppData, job: Job, store: Store) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AllThisTextField(start, { start = it }, "Entrada", Modifier.weight(1f).testTag("turno-tipo-entrada"), isError = start.isNotBlank() && a == null)
             AllThisTextField(end, { end = it }, "Salida", Modifier.weight(1f).testTag("turno-tipo-salida"), isError = end.isNotBlank() && b == null)
-            AllThisTextField(brk, { brk = it }, "Pausa", Modifier.weight(1f), number = true)
+            AllThisTextField(brk, { brk = it }, "Pausa", Modifier.weight(1f), number = true, isError = NumInput.whole(brk) != null, supporting = NumInput.whole(brk))
         }
         SubtleButton("Guardar turno tipo", {
-            if (name.isNotBlank() && a != null && b != null && a != b) {
+            if (name.isNotBlank() && a != null && b != null && a != b && NumInput.whole(brk) == null) {
                 store.saveShiftType(com.allthis.ios.data.ShiftType("", job.id, name.trim().take(30), a, b, brk.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0))
                 name = ""; start = ""; end = ""; brk = ""
             }

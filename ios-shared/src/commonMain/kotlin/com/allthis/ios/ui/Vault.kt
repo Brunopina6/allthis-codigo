@@ -358,13 +358,15 @@ private fun VaultNoteScreen(id: String?, m: VaultMeta, store: Store, onToDocs: (
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (id == null) "Nota cifrada" else LongText.bar(title.ifBlank { "Nota" }), onBack)
         // 9-dic: se desplaza; con una nota larga «Guardar cifrado» quedaba fuera de la pantalla y no se podía guardar.
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AllThisTextField(title, { title = it.take(LongText.MAX_TITLE) }, "Título", Modifier.testTag("boveda-titulo"))
             AllThisTextField(body, { body = it }, "Texto", Modifier.testTag("boveda-texto"), singleLine = false, minLines = 6)
-            PrimaryButton("Guardar cifrado", { Vault.saveNote(store, id, title, body); onBack() }, Modifier.fillMaxWidth().testTag("guardar-boveda"), enabled = title.isNotBlank() || body.isNotBlank())
             if (onToDocs != null) SubtleButton("Sacar a Documentos (sin cifrar)", onToDocs, Modifier.testTag("sacar-nota"), icon = AllThisIcons.LockOpen)
             if (id != null) SubtleButton("Borrar", { confirm = true }, color = AllThisColors.Danger, icon = AllThisIcons.Delete)
             problem?.let { Text(it, color = AllThisColors.Danger, modifier = Modifier.testTag("nota-problema")) }
+        }
+        FormSaveBar {
+            PrimaryButton("Guardar cifrado", { Vault.saveNote(store, id, title, body); onBack() }, Modifier.fillMaxWidth().testTag("guardar-boveda"), enabled = title.isNotBlank() || body.isNotBlank())
         }
     }
     if (confirm && id != null) ConfirmDelete("¿Borrar esta nota de la bóveda? No se puede deshacer.", { confirm = false; if (Vault.delete(store, id)) onBack() else problem = Vault.NOT_SAVED }, { confirm = false })

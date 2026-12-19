@@ -3,7 +3,7 @@
 # Un archivo nuevo se añade a su módulo. Un cruce nuevo hace fallar la prueba: se evita o se declara aquí a propósito.
 # Al quitar un cruce hay que borrarlo de aquí (la prueba también lo pide): la lista solo debería encoger.
 
-base: Store StoreMore Models AppLogo Format Files LocalFiles AppDisk TechLog HostEnv DatosSeguros AndroidCrypto SecretStore Haptics PlainSpaces NodeLock AppLock Trash Prefs OwnNodes CaptureStore SensitiveClip
+base: Store StoreMore Models AppLogo Format NumInput Files LocalFiles AppDisk TechLog HostEnv DatosSeguros AndroidCrypto SecretStore Haptics PlainSpaces NodeLock AppLock Trash Prefs OwnNodes CaptureStore SensitiveClip
 agenda: Agenda AgendaMejoras AgendaReview Birthdays Ics OwnCalendar AppleCalendar RRule NextDay TaskPatterns
 avisos: Reminders MoreReminders NotificationActions DeliveryLog AlarmLedger AvisosAuto AvisosFallos AvisosFiables Digests WeakDigests DaySummary
 finanzas: Finance FinanceMejoras FinanceReview BankFiles ExpenseCapture ExpenseRecovery PendingExpense ExpectedCharges Forecast MoneyPlan MonthReport Receipts SpendAnomaly SpendCuts SubDetect ShotInbox AppleReminders ReminderInbox

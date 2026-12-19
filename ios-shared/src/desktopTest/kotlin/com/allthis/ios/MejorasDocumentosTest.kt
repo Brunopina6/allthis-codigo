@@ -251,7 +251,7 @@ class MejorasDocumentosTest {
         rule.onNodeWithTag("boveda-texto").performTextInput((1..80).joinToString("\n") { "Línea $it de la nota cifrada" })
         rule.waitForIdle()
         // Antes la pantalla no se desplazaba y el botón quedaba fuera, sin poder pulsarlo.
-        rule.onNodeWithTag("guardar-boveda").performScrollTo().assertIsDisplayed().performClick()
+        rule.onNodeWithTag("guardar-boveda").assertIsDisplayed().performClick()
         rule.waitForIdle()
         assertEquals(1, store.data.value.vault.size)
         assertTrue(Vault.meta(store.data.value.vault.single())!!.body.contains("Línea 80"))
