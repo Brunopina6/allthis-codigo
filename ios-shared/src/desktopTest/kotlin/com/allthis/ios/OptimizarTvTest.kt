@@ -376,6 +376,62 @@ class OptimizarTvTest {
         assertTrue(parciales().isEmpty()); assertTrue(vm.state.value.message!!.contains("Movido"))
     }
 
+    /** Deja elegida la foto de Download y abierta la carpeta Movies. */
+    private fun fotoHaciaMovies(foto: ByteArray) {
+        srv.files["/sdcard/Download/foto.jpg"] = foto; srv.dirs += "/sdcard/Movies"
+        conectar(); vm.extras.openDir("/sdcard/Download"); idle()
+        vm.extras.pick(vm.extras.state.value.files!!.single { it.name == "foto.jpg" }); vm.extras.openDir("/sdcard/Movies"); idle()
+    }
+
+    /** Otra aplicación crea un archivo con el mismo nombre y tamaño justo antes de poner el nombre: ni se pisa ni se borra el original. */
+    @Test fun destinoCreadoEntretantoNoSePisaNiBorraElOriginal() {
+        for (mover in listOf(true, false)) {
+            val foto = ByteArray(9_000) { 1 }; val ajeno = ByteArray(9_000) { 2 }
+            if (!vm.state.value.connected) fotoHaciaMovies(foto) else {
+                srv.files.remove("/sdcard/Movies/foto.jpg"); vm.extras.openDir("/sdcard/Movies"); idle()
+            }
+            srv.beforeShell = { if (it.startsWith("mv")) srv.files["/sdcard/Movies/foto.jpg"] = ajeno }
+            vm.extras.place(move = mover); idle()
+            assertContentEquals(foto, srv.files["/sdcard/Download/foto.jpg"], "original, mover=$mover")
+            assertContentEquals(ajeno, srv.files["/sdcard/Movies/foto.jpg"], "lo ajeno, mover=$mover")
+            assertTrue(srv.files.keys.none { it.endsWith(TvExtras.partSuffix) }, "provisional, mover=$mover")
+            assertTrue(vm.state.value.message!!.contains("original sigue"), vm.state.value.message)
+            assertNotNull(vm.extras.state.value.picked, "se puede volver a intentar")
+        }
+    }
+
+    /** El original cambia sin cambiar de tamaño mientras se copia: no se borra y la copia vieja no se queda con el nombre bueno. */
+    @Test fun originalCambiadoDuranteLaCopiaNoSeBorra() {
+        val nuevo = ByteArray(9_000) { 5 }
+        fotoHaciaMovies(ByteArray(9_000) { 1 })
+        var copiado = false
+        srv.beforeShell = { if (copiado) srv.files["/sdcard/Download/foto.jpg"] = nuevo; if (it.startsWith("cp")) copiado = true }
+        vm.extras.place(move = true); idle()
+        assertContentEquals(nuevo, srv.files["/sdcard/Download/foto.jpg"])
+        assertTrue(srv.files.keys.none { it.startsWith("/sdcard/Movies/") }, "${srv.files.keys}")
+        assertTrue(vm.state.value.message!!.contains("ha cambiado"), vm.state.value.message)
+    }
+
+    /** Cambia después de compararlo, justo al poner el nombre: la copia queda, pero el original no se borra. */
+    @Test fun originalCambiadoAlFinalNoSeBorra() {
+        val nuevo = ByteArray(9_000) { 5 }
+        fotoHaciaMovies(ByteArray(9_000) { 1 })
+        srv.beforeShell = { if (it.startsWith("mv")) { srv.files["/sdcard/Download/foto.jpg"] = nuevo; srv.modified["/sdcard/Download/foto.jpg"] = 1_700_000_050 } }
+        vm.extras.place(move = true); idle()
+        assertContentEquals(nuevo, srv.files["/sdcard/Download/foto.jpg"])
+        assertTrue(srv.commands.none { it == TvCommands.removeFile("/sdcard/Download/foto.jpg").text })
+        assertTrue(vm.state.value.message!!.contains("ha cambiado"), vm.state.value.message)
+    }
+
+    /** Si el TV no puede comparar, se copia, se dice, y al mover el original se queda. */
+    @Test fun sinPoderCompararNoSeBorraElOriginal() {
+        srv.hasCmp = false
+        fotoHaciaMovies(ByteArray(9_000) { 1 })
+        vm.extras.place(move = true); idle()
+        assertTrue("/sdcard/Download/foto.jpg" in srv.files.keys); assertTrue("/sdcard/Movies/foto.jpg" in srv.files.keys)
+        assertTrue(vm.state.value.message!!.contains("no deja comparar"), vm.state.value.message)
+    }
+
     @Test fun moverConCorteConservaElOriginal() {
         srv.files["/sdcard/Download/foto.jpg"] = ByteArray(9_000); srv.dirs += "/sdcard/Movies"
         conectar(); vm.extras.openDir("/sdcard/Download"); idle()

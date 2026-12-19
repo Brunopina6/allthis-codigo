@@ -79,6 +79,8 @@ internal object TvCommands {
     fun move(from: String, to: String) = cmd("mv", "mv", "-n", TvPath.require(from), TvPath.require(to))
     /** -n: nunca escribe encima de lo que ya exista. Solo archivos sueltos (sin -r). */
     fun copy(from: String, to: String) = cmd("cp", "cp", "-n", TvPath.require(from), TvPath.require(to))
+    /** Compara el contenido byte a byte: sale 0 si son iguales y 1 si no. Otro número es que el TV no ha podido comparar. */
+    fun compare(a: String, b: String) = cmd("cmp", "cmp", "-s", TvPath.require(a), TvPath.require(b))
     fun removeFile(path: String) = cmd("rm", "rm", "-f", TvPath.require(path))
     fun removeEmptyDir(path: String) = cmd("rmdir", "rmdir", TvPath.require(path))
     fun storages() = cmd("ls-storage", "ls", "/storage")

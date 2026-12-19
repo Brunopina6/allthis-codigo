@@ -48,6 +48,12 @@ class FakeAdbServer(
     var png: ByteArray = ByteArray(0)
     /** Sin sitio: «cp» deja medio archivo. */
     @Volatile var diskFull = false
+    /** Fecha de cada archivo (segundos). Sin apuntar, una fija. */
+    val modified = ConcurrentHashMap<String, Int>()
+    /** Se llama justo antes de cada orden: sirve para que «otra aplicación del TV» toque los archivos a mitad. */
+    @Volatile var beforeShell: ((String) -> Unit)? = null
+    /** Algunos TV antiguos no traen `cmp`. */
+    @Volatile var hasCmp = true
     /** Lecturas de /proc/stat servidas (cada una avanza los contadores). */
     @Volatile var cpuReads = 0
     /** false = el TV no tiene `thermalservice` y se usa thermal_zone0. */
@@ -253,7 +259,7 @@ class FakeAdbServer(
                     "LIST" -> {
                         val dir = String(need(n)).trimEnd('/')
                         fun dent(id: String, mode: Int, size: Int, name: String) = ByteBuffer.allocate(20 + name.toByteArray().size).order(ByteOrder.LITTLE_ENDIAN)
-                            .put(id.toByteArray()).putInt(mode).putInt(size).putInt(1_700_000_000).putInt(name.toByteArray().size).put(name.toByteArray()).array()
+                            .put(id.toByteArray()).putInt(mode).putInt(size).putInt(modified["$dir/$name"] ?: 1_700_000_000).putInt(name.toByteArray().size).put(name.toByteArray()).array()
                         val o = ByteArrayOutputStream()
                         if (dir in dirs) {
                             o.write(dent("DENT", 0x41ED, 0, ".")); o.write(dent("DENT", 0x41ED, 0, ".."))
@@ -317,6 +323,7 @@ class FakeAdbServer(
 
     @Synchronized
     fun shell(cmd: String): Pair<String, Int> {
+        beforeShell?.invoke(cmd)
         commands += cmd
         failing[cmd]?.let { return it }
         val a = tokens(cmd)
@@ -356,7 +363,12 @@ class FakeAdbServer(
                 if (f == null) "cp: no such file\n" to 1
                 else { if (!files.containsKey(a[3])) files[a[3]] = if (diskFull) f.copyOf(f.size / 2) else f.copyOf(); if (diskFull) "cp: No space left on device\n" to 1 else "" to 0 }
             }
-            a.take(2) == listOf("mv", "-n") -> { files.remove(a[2])?.let { files[a[3]] = it }; "" to 0 }
+            // Como toybox: si el destino existe no hace nada, deja el origen donde estaba y no da error.
+            a.take(2) == listOf("mv", "-n") -> { if (!files.containsKey(a[3])) files.remove(a[2])?.let { files[a[3]] = it }; "" to 0 }
+            a.take(2) == listOf("cmp", "-s") -> {
+                val x = files[a[2]]; val y = files[a[3]]
+                if (!hasCmp) "sh: cmp: inaccessible or not found\n" to 127 else if (x == null || y == null) "" to 2 else "" to if (x.contentEquals(y)) 0 else 1
+            }
             a.firstOrNull() == "rmdir" -> if (files.keys.any { it.startsWith(a[1] + "/") }) "rmdir: not empty\n" to 1 else { dirs -= a[1]; "" to 0 }
             a.take(2) == listOf("input", "tap") -> "" to 0
             a.firstOrNull() == "screenrecord" -> if (recordFails) "not supported\n" to 1 else { files[a.last()] = ByteArray(5000) { 7 }; "" to 0 }

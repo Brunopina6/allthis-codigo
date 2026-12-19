@@ -134,8 +134,9 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
     fun dropPicked() = _state.update { it.copy(picked = null) }
 
     /**
-     * Copia o mueve el archivo elegido a la carpeta abierta. Nunca escribe encima. Se copia con un nombre provisional, se compara el
-     * tamaño y solo entonces toma su nombre; al mover, el original se borra lo último. Si se corta a mitad, el original sigue donde estaba.
+     * Copia o mueve el archivo elegido a la carpeta abierta. Nunca escribe encima. Se copia con un nombre provisional, se comparan el
+     * tamaño y el contenido, y solo entonces toma su nombre. Al mover, el original se borra lo último y solo si la copia es nuestra, es
+     * igual y el original no ha cambiado entretanto. Ante cualquier duda (también si se corta a mitad), el original sigue donde estaba.
      */
     fun place(move: Boolean) {
         val p = _state.value.picked ?: return
@@ -158,14 +159,24 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
                 a.shell(TvCommands.removeFile(part)); show(a, dir)
                 return@withAdb c.say("No se ha podido copiar entero: puede que no quede sitio. El original sigue donde estaba.")
             }
+            // El tamaño no basta: el original puede haber cambiado mientras se copiaba.
+            val compared = a.shell(TvCommands.compare(p.path, part), longMs).exitCode
+            if (compared == 1) {
+                a.shell(TvCommands.removeFile(part)); show(a, dir)
+                return@withAdb c.say("El archivo ha cambiado mientras se copiaba. No se ha dejado ninguna copia y el original sigue donde estaba: vuelve a probar.")
+            }
             a.shell(TvCommands.move(part, target))
             show(a, dir)
-            if (_state.value.files.orEmpty().firstOrNull { it.name == name }?.size != source.size) {
+            val after = _state.value.files.orEmpty()
+            // «mv -n» no avisa si otra aplicación acaba de crear ese nombre: se nota porque el provisional sigue ahí. Lo de ese nombre no es nuestro.
+            if (after.any { it.name == partName } || after.firstOrNull { it.name == name }?.size != source.size) {
                 a.shell(TvCommands.removeFile(part)); show(a, dir)
-                return@withAdb c.say("El TV no ha terminado la copia. El original sigue donde estaba.")
+                return@withAdb c.say("El TV no ha podido poner el nombre a la copia: puede que acabe de aparecer otro archivo con ese nombre. El original sigue donde estaba.")
             }
             dropPicked()
+            if (compared != 0) return@withAdb c.say("Copiado, pero este TV no deja comparar el contenido: solo se ha mirado el tamaño." + if (move) " Por eso no se ha borrado el original: está en las dos carpetas." else "")
             if (!move) return@withAdb c.say("Copiado y comprobado")
+            if (a.list(p.dir).firstOrNull { it.name == name } != source) return@withAdb c.say("Copiado, pero el original ha cambiado después y no se ha borrado: mira cuál de los dos quieres.")
             a.shell(TvCommands.removeFile(p.path))
             c.say(if (a.list(p.dir).none { it.name == name }) "Movido y comprobado" else "Copiado, pero el TV no ha dejado borrar el original: está en las dos carpetas.")
         }
