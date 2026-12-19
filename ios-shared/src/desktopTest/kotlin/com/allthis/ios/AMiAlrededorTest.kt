@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
@@ -271,6 +272,43 @@ class AMiAlrededorTest {
         rule.onNodeWithTag("cerca-ruta-pie").performScrollTo().assertIsDisplayed()
         rule.onNodeWithTag("cerca-ficha-cerrar").performClick(); rule.waitForIdle()
         rule.onNodeWithTag("cerca-ficha").assertDoesNotExist()
+    }
+
+    /** Al pasar de un punto a otro con la ficha desplazada se ve el nombre nuevo arriba; un lugar que oculta un filtro no vuelve solo. */
+    @Test fun fichaDelMapaAlCambiarDePuntoYDeFiltro() {
+        com.allthis.ios.ui.MapDesktop.lastPins = emptyList()
+        PlaceSearch.answer = { listOf(PlaceHit("Zona de prueba", LatLon(42.8467, -2.6716))) }
+        fun largo(nombre: String, gratis: String) = "\"amenity\":\"restaurant\",\"name\":\"$nombre\",\"phone\":\"+34 900 000 000\",\"website\":\"https://ejemplo.invalid\",\"opening_hours\":\"Mo-Fr 09:00-14:00,17:00-20:00; Sa 10:00-14:00; Su off\",\"fee\":\"$gratis\""
+        NearbyRepo.fetch = { osm(nodo(1, 42.8470, -2.6730, largo("Primero de prueba", "yes")), nodo(2, 42.8480, -2.6740, largo("Segundo de prueba", "no"))) }
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, 1.5f)) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredSize(320.dp, 700.dp)) { AllThisIosApp(Store(), Screen.Nearby) }
+            }
+        }
+        val lista = rule.onNodeWithTag("cerca-lista")
+        lista.performScrollToNode(hasTestTag("cerca-zona"))
+        rule.onNodeWithTag("cerca-buscar-zona").performTextInput("Zona")
+        rule.onNodeWithTag("cerca-buscar-zona-boton").performScrollTo().performClick()
+        lista.performScrollToNode(hasTestTag("mapa"))
+        rule.waitUntil(10_000) { com.allthis.ios.ui.MapDesktop.lastPins.size >= 2 }
+        fun tocar(nombre: String) {
+            val id = com.allthis.ios.ui.MapDesktop.lastPins.first { it.title == nombre }.id
+            lista.performScrollToNode(hasTestTag("mapa")); rule.onNodeWithTag("pin-$id").performScrollTo().performClick(); rule.waitForIdle()
+        }
+        fun enFicha(t: String) = rule.onNode(hasText(t) and hasAnyAncestor(hasTestTag("cerca-ficha")))
+        tocar("Primero de prueba")
+        rule.onNode(hasText("Llamar") and hasAnyAncestor(hasTestTag("cerca-ficha"))).performScrollTo()
+        enFicha("Primero de prueba").assertIsNotDisplayed() // de verdad se ha desplazado
+        tocar("Segundo de prueba")
+        enFicha("Segundo de prueba").assertIsDisplayed()
+        // «Gratis» oculta el primero: su ficha se cierra y, al quitar el filtro, no vuelve.
+        tocar("Primero de prueba"); enFicha("Primero de prueba").assertIsDisplayed()
+        fun gratis() { lista.performScrollToNode(hasTestTag("cerca-gratis")); rule.onNodeWithTag("cerca-gratis").performScrollTo().performClick(); rule.waitForIdle() }
+        gratis(); rule.onNodeWithTag("cerca-ficha").assertDoesNotExist()
+        gratis(); rule.onNodeWithTag("cerca-ficha").assertDoesNotExist()
+        rule.onAllNodesWithTag("cerca-ruta-pie").assertCountEquals(0)
+        // Y se puede volver a abrir tocándolo.
+        tocar("Primero de prueba"); enFicha("Primero de prueba").assertIsDisplayed()
     }
 
     @Test fun pantallaSinConexionNiZona() {

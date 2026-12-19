@@ -24,7 +24,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -123,6 +125,8 @@ fun NearbyScreen(onBack: () -> Unit) {
 
     val now = Format.nowLocal()
     val rows = remember(places, center, filter, now.hour, now.minute) { center?.let { NearbyList.rows(places, it, filter, now) }.orEmpty() }
+    // Un lugar que deja de verse (filtro, radio u otra búsqueda) se suelta: al quitar el filtro su ficha no vuelve a abrirse sola.
+    LaunchedEffect(rows) { if (rows.none { it.place.id == selected }) { selected = null; sheet = false } }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("A mi alrededor", onBack, icon = AllThisIcons.Map)
@@ -206,7 +210,10 @@ fun NearbyScreen(onBack: () -> Unit) {
             item(key = "tarjetas") { TransitCardsCard() }
             item { Text(NearbyOsm.ATTRIBUTION + ". Sin valoraciones: OpenStreetMap no las tiene.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("cerca-fuente")) }
         }
-        rows.firstOrNull { sheet && it.place.id == selected }?.let { r -> PlaceSheet(r) { sheet = false } }
+        rows.firstOrNull { sheet && it.place.id == selected }?.let { r ->
+            // Cada lugar con su propia ficha: si no, la nueva se abriría desplazada como se dejó la anterior y sin verse el nombre.
+            key(r.place.id) { PlaceSheet(r) { sheet = false } }
+        }
     }
 }
 
