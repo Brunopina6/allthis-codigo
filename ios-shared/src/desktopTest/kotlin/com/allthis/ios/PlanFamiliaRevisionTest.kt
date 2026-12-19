@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -276,8 +277,7 @@ class PlanFamiliaRevisionTest {
         rule.waitForIdle()
         assertTrue(textOf("persona-falta-anio").contains("elige otra vez la fecha"), textOf("persona-falta-anio"))
         assertEquals("Cumpleaños: 20 de enero", textOf("persona-cumple"))
-        bajarHasta("persona-guardar")
-        rule.onNodeWithTag("persona-guardar").performClick()
+        rule.onNodeWithTag("persona-guardar").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val m = store.data.value.records.single { it.id == id }
         assertNull(m.date, "nunca el año 2000 de relleno")
@@ -299,8 +299,7 @@ class PlanFamiliaRevisionTest {
         rule.onNode(isToggleable() and hasAnyAncestor(hasTestTag("persona-con-anio"))).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("persona-falta-anio").assertExists()
-        bajarHasta("persona-guardar")
-        rule.onNodeWithTag("persona-guardar").performClick()
+        rule.onNodeWithTag("persona-guardar").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val m = store.data.value.records.single { it.kind == Family.KIND }
         assertEquals("Abuela Carmen", m.title)

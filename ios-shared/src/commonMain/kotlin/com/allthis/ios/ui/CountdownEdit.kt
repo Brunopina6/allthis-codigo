@@ -104,12 +104,13 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
     }
     // Se avisó de que su hora ya ha pasado: si se pulsa otra vez, se guarda igual.
     var late by remember(date, time) { mutableStateOf(false) }
+    var titleTouched by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (event == null) "Nueva cuenta atrás" else "Editar cuenta atrás", onBack) {
             // 9-dic: se borra al momento (con «Deshacer»); la foto se conserva hasta borrarla definitivamente.
             if (event != null) IconButton({ store.deleteEvent(event.id); onBack() }) { Icon(AllThisIcons.Delete, "Borrar cuenta atrás", tint = AllThisColors.Danger) }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // «Desactivar repetición» cambia también lo que hay en el editor: antes, al pulsar luego «Guardar», volvía la repetición.
             if (event != null) CountdownDetail(event, now, data, store) { e ->
                 val k = Countdowns.keepOnlyCurrent(e, now)
@@ -119,7 +120,8 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
             // Familia (10-dic): el cumpleaños de una persona se cambia desde su ficha (al guardarla se vuelven a poner su nombre y su fecha).
             if (event?.familyKind == com.allthis.ios.data.FamilyKind.BIRTHDAY) Hint("Es un cumpleaños de Familia: el nombre y la fecha se cambian en Familia › la persona. Aquí, los avisos, el color, la foto y el inicio.",
                 Modifier.testTag("evento-familia"))
-            AllThisTextField(title, { title = it }, "Nombre del acontecimiento", Modifier.fillMaxWidth().testTag("evento-titulo"))
+            AllThisTextField(title, { title = it; titleTouched = true }, "Nombre del acontecimiento", Modifier.fillMaxWidth().testTag("evento-titulo"))
+            if (titleTouched && title.isBlank()) FieldError("Escribe el nombre para poder guardarlo.", Modifier.testTag("evento-error-titulo"))
             AllThisCard(Modifier.fillMaxWidth()) {
                 DateField("Fecha", date, { date = it })
                 Spacer(Modifier.height(8.dp))
@@ -211,6 +213,8 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                     subtitle = "Sale primero en «Próximos eventos». La cápsula principal enseña sola lo del día más próximo de tu Agenda.")
                 AllThisTextField(note, { note = it }, "Descripción (opcional)", Modifier.fillMaxWidth(), singleLine = false, minLines = 2)
             }
+        }
+        FormSaveBar {
             if (late) Text("Esa hora ya ha pasado y no avisará. Cámbiala, o pulsa «Guardar» otra vez para dejarla así.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Danger,
                 modifier = Modifier.testTag("evento-hora-pasada"))
             PrimaryButton("Guardar", {

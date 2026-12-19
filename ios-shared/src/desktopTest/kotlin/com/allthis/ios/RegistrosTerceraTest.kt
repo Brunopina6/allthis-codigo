@@ -1,5 +1,6 @@
 package com.allthis.ios
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -297,7 +298,7 @@ class RegistrosTerceraTest {
         rule.waitForIdle()
         rule.onNodeWithText("Sí").performScrollTo().performClick()
         rule.onNodeWithText("Con protección").performScrollTo().performClick()
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val day = Store().data.value.records.single { it.kind == "cycleday" }
         assertEquals(today.toString(), day.date)
@@ -361,7 +362,7 @@ class RegistrosTerceraTest {
         rule.onNodeWithTag("campo-title").performTextInput("Dentista")
         rule.onNodeWithTag("campo-extra-time").performScrollTo().performTextInput("10:00")
         rule.onNodeWithTag("campo-extra-remind").performScrollTo().performTextInput("45 min")
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val r = Store().data.value.records.single()
         assertEquals("45 min antes", r.extra[Appointments.REMIND])
@@ -375,7 +376,7 @@ class RegistrosTerceraTest {
         rule.onNodeWithText("Electrodoméstico").performScrollTo().performClick()
         rule.onNodeWithTag("campo-extra-warrantyMonths").performScrollTo().performTextInput("36")
         // Cuarta vuelta: la plantilla de mantenimiento ya no está en el formulario, sino en la lista de la ficha (RegistrosCuartaTest).
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val r = Store().data.value.records.single()
         assertEquals(mapOf(InventoryMore.CATEGORY to "Electrodoméstico", InventoryMore.WARRANTY_MONTHS to "36"), r.extra)
@@ -387,7 +388,7 @@ class RegistrosTerceraTest {
         rule.onNodeWithText("Gas (kWh)").performClick()
         rule.onNodeWithText("«Gas» se mide en m³", substring = true).assertExists()
         rule.onNodeWithTag("campo-number").performScrollTo().performTextInput("1200")
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         assertEquals("Gas (kWh)", Store().data.value.records.single().status)
     }

@@ -1,5 +1,6 @@
 package com.allthis.ios
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -293,7 +294,7 @@ class RegistrosCuartaTest {
         rule.onNodeWithTag("campo-title").performTextInput("Licencia de obra")
         rule.onNodeWithText("Presentada").performScrollTo().performClick()
         rule.onNodeWithText("Se pone sola al pasar", substring = true).performScrollTo().assertExists()
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val r = Store().data.value.records.single()
         assertEquals(Format.today().toString(), r.extra[ErrandCalc.SENT])

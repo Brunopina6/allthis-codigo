@@ -9,6 +9,8 @@
 - **Transporte.** Correcto al cruzar la medianoche y en los cambios de hora; «En directo» solo con datos recientes; «Dónde recargar la
   BAT» abre la página del Ayuntamiento de Vitoria.
 - **Foto a realidad.** Si el iPhone no puede guardar (por ejemplo, sin espacio), «Volver a guardar» termina sin duplicar nada.
+- **Formularios.** En citas, cuentas atrás, registros, notas, personas y acontecimientos de Familia, «Guardar» queda siempre a la
+  vista, también con el teclado abierto, y el error sale junto al campo.
 - **Todo lo de hoy, sin compilar para iOS ni probar en el iPhone.**
 
 ## 18-dic-2026 · iPhone, rama `codex-claude/temas-logo` (sin subir)

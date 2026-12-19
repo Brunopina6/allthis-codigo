@@ -257,7 +257,7 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
     }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (member == null) "Nueva persona" else "Editar persona", onBack, icon = AllThisIcons.Family)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AllThisCard(Modifier.fillMaxWidth().testTag("persona-contactos")) {
                 SubtleButton("Desde Contactos", {
                     ContactPicker.pick { c, err ->
@@ -316,13 +316,6 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
             Phone.dialable(phone)?.let { tel -> SubtleButton("Llamar", { Links.open("tel:$tel") }, Modifier.testTag("persona-llamar"), icon = AllThisIcons.Phone) }
             AllThisTextField(note, { note = it }, "Nota (opcional)", Modifier.fillMaxWidth().testTag("persona-nota"), singleLine = false, minLines = 2)
             msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("persona-mensaje")) }
-            PrimaryButton("Guardar", {
-                val old = member?.x(Family.PHOTO).orEmpty()
-                store.saveMember(current())
-                if (old.isNotBlank() && old != photo) runCatching { Device.delete(old) }
-                kept = photo
-                onBack()
-            }, Modifier.fillMaxWidth().testTag("persona-guardar"), enabled = name.isNotBlank())
             if (member != null) {
                 if (!confirmDelete) SubtleButton("Borrar persona", { confirmDelete = true }, Modifier.testTag("persona-borrar"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)
                 else AllThisCard(Modifier.fillMaxWidth().testTag("persona-borrar-aviso")) {
@@ -335,6 +328,15 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
                     }
                 }
             }
+        }
+        FormSaveBar {
+            PrimaryButton("Guardar", {
+                val old = member?.x(Family.PHOTO).orEmpty()
+                store.saveMember(current())
+                if (old.isNotBlank() && old != photo) runCatching { Device.delete(old) }
+                kept = photo
+                onBack()
+            }, Modifier.fillMaxWidth().testTag("persona-guardar"), enabled = name.isNotBlank())
         }
     }
 }
@@ -369,14 +371,16 @@ internal fun FamilyEventEditScreen(event: CountdownEvent?, memberId: String?, da
     var date by remember { mutableStateOf(event?.date ?: today.toString()) }
     var time by remember { mutableStateOf(event?.time) }
     var color by remember { mutableStateOf(event?.color ?: "pink") }
+    var titleTouched by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (event == null) "Nuevo acontecimiento" else "Editar acontecimiento", onBack, icon = AllThisIcons.Events) {
             if (event != null) IconButton({ store.deleteEvent(event.id); onBack() }, Modifier.testTag("acontecimiento-borrar")) {
                 Icon(AllThisIcons.Delete, "Borrar acontecimiento", tint = AllThisColors.Danger)
             }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AllThisTextField(title, { title = it }, "Título", Modifier.fillMaxWidth().testTag("acontecimiento-titulo"), placeholder = "Aniversario de boda, santo de Ana, reunión del cole…")
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AllThisTextField(title, { title = it; titleTouched = true }, "Título", Modifier.fillMaxWidth().testTag("acontecimiento-titulo"), placeholder = "Aniversario de boda, santo de Ana, reunión del cole…")
+            if (titleTouched && title.isBlank()) FieldError("Escribe el título para poder guardarlo.", Modifier.testTag("acontecimiento-error-titulo"))
             AllThisCard(Modifier.fillMaxWidth()) {
                 Text("Tipo", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                 Spacer(Modifier.height(6.dp))
@@ -402,6 +406,8 @@ internal fun FamilyEventEditScreen(event: CountdownEvent?, memberId: String?, da
                 Hint("Te avisaré el día antes a las 09:00 y el mismo día (se cambian en «Más opciones»).")
             }
             if (event != null) SubtleButton("Más opciones (avisos, foto, inicio…) ›", { go(Screen.CountdownEdit(event.id)) }, Modifier.testTag("acontecimiento-mas"))
+        }
+        FormSaveBar {
             PrimaryButton("Guardar", {
                 val base = event?.copy(title = title.trim(), date = date, time = time, color = color) ?: Family.newEvent(title, kind, who, date, time, color, today)
                 store.saveFamilyEvent(base, kind, who)

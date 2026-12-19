@@ -1,5 +1,6 @@
 package com.allthis.ios
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -335,7 +336,7 @@ class RegistrosListasTest {
         rule.onNodeWithTag("campo-title").performTextInput("Oculista")
         rule.onNodeWithTag("campo-extra-time").performTextInput("10:30")
         rule.onNodeWithText("1 hora antes").performScrollTo().performClick()
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val r = Store().data.value.records.single()
         assertEquals(mapOf(Appointments.TIME to "10:30", Appointments.REMIND to "1 hora antes"), r.extra)
@@ -348,7 +349,7 @@ class RegistrosListasTest {
         rule.onNodeWithTag("multi-symptoms-7").performScrollTo().performClick()
         rule.onNodeWithTag("multi-symptoms-0").performScrollTo().performClick()
         rule.onNodeWithTag("multi-symptoms-2").performScrollTo().performClick()
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val r = Store().data.value.records.single()
         assertEquals("Hinchazón, Cansancio", r.extra[CycleDays.SYMPTOMS])
@@ -361,7 +362,7 @@ class RegistrosListasTest {
         rule.onNodeWithTag("campo-title").performTextInput("Purgar radiadores")
         rule.onNodeWithTag("campo-every_days").performTextInput("6")
         rule.onNodeWithText("Meses").performScrollTo().performClick()
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val r = Store().data.value.records.single()
         assertEquals(6 to "Meses", r.everyDays to r.extra[LastTimeEvery.UNIT])
@@ -373,7 +374,7 @@ class RegistrosListasTest {
         rule.setContent { AllThisIosApp(store, Screen.RecordEdit("inventory", null)) }
         rule.onNodeWithTag("campo-title").performTextInput("Portátil")
         rule.onNodeWithTag("campo-extra-serial").performScrollTo().performTextInput("SN-42")
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         assertEquals("SN-42", Store().data.value.records.single().extra[InventoryFields.SERIAL])
     }

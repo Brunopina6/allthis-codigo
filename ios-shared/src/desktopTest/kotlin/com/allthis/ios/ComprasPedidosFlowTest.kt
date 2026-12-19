@@ -2,6 +2,7 @@ package com.allthis.ios
 
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -77,7 +78,7 @@ class ComprasPedidosFlowTest {
         rule.onNodeWithTag("campo-extra-${Orders.CARRIER}").performScrollTo().performTextInput("Correos")
         rule.onNodeWithTag("campo-extra-${Orders.TRACKING_URL}").performScrollTo().performTextInput("https://seguimiento.example/1")
         rule.onNodeWithText(Orders.SHIPPED).performScrollTo().performClick()
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val r = store.data.value.records.single { it.kind == "order" }
         assertEquals(Orders.SHIPPED, r.status)

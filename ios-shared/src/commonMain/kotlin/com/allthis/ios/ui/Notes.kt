@@ -170,11 +170,9 @@ fun NoteEditScreen(
             // 9-dic: se borra al momento; la barra «Nota borrada · Deshacer» y Eliminados recientemente la devuelven.
             if (!isNew) IconButton({ deleted = true; onDelete() }) { Icon(AllThisIcons.Delete, "Borrar nota", tint = AllThisColors.Danger) }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AllThisTextField(title, { title = it }, "Título", Modifier.fillMaxWidth().testTag("nota-titulo"))
             AllThisTextField(body, { body = it }, "Nota", Modifier.fillMaxWidth().testTag("nota-texto"), singleLine = false, minLines = 8)
-            PrimaryButton("Guardar", { saveIfChanged(); onBack() }, Modifier.fillMaxWidth().testTag("guardar"), enabled = title.isNotBlank() || body.isNotBlank())
-            Text("Se guarda también al volver atrás.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
             AllThisCard(Modifier.fillMaxWidth()) {
                 Text("Carpeta, etiquetas y color", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                 Spacer(Modifier.height(8.dp))
@@ -187,6 +185,10 @@ fun NoteEditScreen(
                 }
                 if (meta.tags.isNotBlank()) Text(NotesLogic.tags(meta.tags).joinToString("  ") { "#$it" }, style = MaterialTheme.typography.labelMedium, color = pal.accent, modifier = Modifier.padding(top = 8.dp))
             }
+        }
+        FormSaveBar {
+            PrimaryButton("Guardar", { saveIfChanged(); onBack() }, Modifier.fillMaxWidth().testTag("guardar"), enabled = title.isNotBlank() || body.isNotBlank())
+            Text("Se guarda también al volver atrás.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
         }
     }
 }

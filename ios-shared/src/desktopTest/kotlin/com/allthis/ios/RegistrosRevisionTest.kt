@@ -1,5 +1,6 @@
 package com.allthis.ios
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -236,7 +237,7 @@ class RegistrosRevisionTest {
         rule.setContent { AllThisIosApp(store, Screen.RecordEdit("med", null)) }
         rule.onNodeWithTag("campo-title").performTextInput("Ibuprofeno")
         rule.onNodeWithTag("campo-extra-times").performTextInput("8, 20")
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val r = Store().data.value.records.single()
         assertEquals("8, 20", r.extra["times"])
@@ -248,7 +249,7 @@ class RegistrosRevisionTest {
         rule.setContent { AllThisIosApp(store, Screen.RecordEdit("med", id)) }
         rule.onNodeWithTag("tomas").assertExists()
         rule.onNodeWithTag("campo-extra-times").performTextReplacement("8 y 20")
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         assertEquals(mapOf("times" to "8 y 20", "otro" to "se queda"), Store().data.value.records.single().extra)
     }

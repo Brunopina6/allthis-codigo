@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -118,7 +119,7 @@ class AgendaFlowTest {
         rule.onNodeWithContentDescription("Icono Viaje").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Color Azul").performScrollTo().performClick()
         rule.onNodeWithText("1 semana antes").performScrollTo().performClick()
-        rule.onNodeWithTag("guardar-evento").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-evento").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val e = store.data.value.events.single { it.id == id }
         assertEquals("flight", e.icon)
@@ -175,7 +176,7 @@ class AgendaFlowTest {
         rule.onNodeWithTag("veces").performScrollTo().performTextReplacement("4")
         rule.waitForIdle()
         rule.onNodeWithTag("resumen-repeticion").assertTextEquals("Cada semana: lunes y miércoles · 4 veces")
-        rule.onNodeWithTag("guardar-cita").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-cita").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val c = store.data.value.calendar.single()
         assertEquals("FREQ=WEEKLY;COUNT=4;BYDAY=MO,WE", c.rule)
@@ -194,7 +195,7 @@ class AgendaFlowTest {
         rule.onNodeWithText("Nunca").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("resumen-repeticion").assertTextEquals("Cada mes, el 2.º lunes")
-        rule.onNodeWithTag("guardar-cita").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-cita").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val m = store.data.value.calendar.single()
         assertEquals("FREQ=MONTHLY;BYDAY=2MO", m.rule)

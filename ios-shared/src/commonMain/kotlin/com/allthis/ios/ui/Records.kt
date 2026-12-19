@@ -214,7 +214,7 @@ fun RecordEditScreen(
             // 9-dic: se borra al momento (con «Deshacer»).
             if (existing != null) IconButton({ saved = true; onDelete() }) { Icon(AllThisIcons.Delete, "Borrar", tint = AllThisColors.Danger) }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             spec.fields.forEach { fs ->
                 val tag = Modifier.fillMaxWidth().testTag("campo-${fs.field.name.lowercase()}")
                 when (fs.field) {
@@ -299,6 +299,8 @@ fun RecordEditScreen(
                 Text("Historial", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
                 Text(r.history.sortedDescending().take(30).joinToString(" · ") { Format.date(it) }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             }
+        }
+        FormSaveBar {
             PrimaryButton("Guardar", { save(); onBack() }, Modifier.fillMaxWidth().testTag("guardar-registro"), enabled = valid)
             if (!valid) Text("Rellena: " + required.joinToString(", ") { it.label }.ifBlank { "algún dato" }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
         }

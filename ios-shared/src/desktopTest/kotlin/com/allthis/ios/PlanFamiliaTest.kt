@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
@@ -357,8 +358,7 @@ class PlanFamiliaTest {
         assertTrue(textOf("persona-mensaje").startsWith("Datos de «Lucía Pérez» puestos."))
         assertEquals("Cumpleaños: 5 de marzo de 2018", textOf("persona-cumple"))
         rule.onNodeWithText("Hijo/a").performClick()
-        bajarHasta("persona-guardar")
-        rule.onNodeWithTag("persona-guardar").performClick()
+        rule.onNodeWithTag("persona-guardar").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val d = store.data.value
         val m = d.records.single { it.kind == Family.KIND }
@@ -375,8 +375,7 @@ class PlanFamiliaTest {
         rule.onNodeWithTag("acontecimiento-titulo").performTextInput("Santa Lucía")
         rule.onNodeWithText("Santo").performClick()
         rule.onNodeWithText("Lucía Pérez").performClick()
-        bajarHasta("acontecimiento-guardar")
-        rule.onNodeWithTag("acontecimiento-guardar").performClick()
+        rule.onNodeWithTag("acontecimiento-guardar").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val santo = store.data.value.events.single { it.familyKind == FamilyKind.SAINT }
         assertEquals(m.id, santo.memberId); assertEquals(Repeat.YEARLY, santo.repeat); assertEquals("Familia", santo.category)

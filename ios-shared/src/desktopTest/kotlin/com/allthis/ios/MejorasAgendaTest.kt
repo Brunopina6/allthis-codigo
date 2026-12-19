@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -128,7 +129,7 @@ class MejorasAgendaTest {
         rule.waitForIdle()
         rule.onNodeWithTag("quitar-repeticion").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag("guardar-evento").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-evento").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val saved = store.data.value.events.single()
         assertEquals(Repeat.NONE, saved.repeat)
@@ -183,7 +184,7 @@ class MejorasAgendaTest {
         rule.setContent { AllThisIosApp(store, Screen.EntryEdit("c1", "2026-12-09")) }
         rule.waitForIdle()
         rule.onNodeWithTag("cita-fin-problema").assertExists()
-        rule.onNodeWithTag("guardar-cita").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("guardar-cita").assertIsDisplayed().assertIsNotEnabled()
     }
 
     // ---------- 7. Hábitos: marcar el día que se olvidó (como la tira de Android) ----------
@@ -272,7 +273,7 @@ class MejorasAgendaTest {
         rule.setContent { AllThisIosApp(store, Screen.NoteEdit(id)) }
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Fijar la nota").performClick()
-        rule.onNodeWithTag("guardar").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar").assertIsDisplayed().performClick()
         rule.waitForIdle()
         assertTrue(store.data.value.notes.single().pinned)
     }
@@ -333,7 +334,7 @@ class MejorasAgendaTest {
         rule.waitForIdle()
         val copias = Device.written.keys.filter { it.startsWith("photos/event-") }.sorted()
         assertEquals(2, copias.size)
-        rule.onNodeWithTag("guardar-evento").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-evento").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val guardada = store.data.value.events.single().photo
         assertTrue(guardada in copias)

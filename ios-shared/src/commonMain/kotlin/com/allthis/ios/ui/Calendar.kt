@@ -325,6 +325,7 @@ internal fun EntryEditScreen(entry: CalendarEntry?, initialDate: String?, data: 
     val initialForm = remember { RuleForm.of(entry) }
     var form by remember { mutableStateOf(initialForm) }
     var alerts by remember { mutableStateOf(entry?.alerts.orEmpty().toSet()) }
+    var titleTouched by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     // Abierta desde un día del calendario: esa es la ocurrencia que se puede borrar sola.
     val occurrence = initialDate?.takeIf { entry != null && isoDate(it) != null }
@@ -335,9 +336,10 @@ internal fun EntryEditScreen(entry: CalendarEntry?, initialDate: String?, data: 
             // 9-dic: una cita suelta se borra al momento (con «Deshacer»); si se repite, se pregunta si solo ese día o toda la serie.
             if (entry != null) IconButton({ if (AgendaCalendar.repeats(entry)) confirmDelete = true else { store.deleteEntry(entry.id); onBack() } }) { Icon(AllThisIcons.Delete, "Borrar cita", tint = AllThisColors.Danger) }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (entry != null && !entry.uid.startsWith("allthis-ios-")) Hint("Importada de un archivo de calendario. Los cambios se quedan en el iPhone.")
-            AllThisTextField(title, { title = it }, "Título", Modifier.fillMaxWidth().testTag("cita-titulo"))
+            AllThisTextField(title, { title = it; titleTouched = true }, "Título", Modifier.fillMaxWidth().testTag("cita-titulo"))
+            if (titleTouched && title.isBlank()) FieldError("Escribe el título para poder guardar la cita.", Modifier.testTag("cita-error-titulo"))
             AllThisCard(Modifier.fillMaxWidth()) {
                 DateField("Día", date, { if (it != null) date = it })
                 Spacer(Modifier.height(8.dp))
@@ -346,7 +348,7 @@ internal fun EntryEditScreen(entry: CalendarEntry?, initialDate: String?, data: 
                 DateField("Termina (día)", endDate, { endDate = it }, allowClear = true)
                 Spacer(Modifier.height(8.dp))
                 TimeField("Termina (hora)", endTime, { endTime = it })
-                endProblem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.padding(top = 6.dp).testTag("cita-fin-problema")) }
+                endProblem?.let { FieldError(it, Modifier.padding(top = 6.dp).testTag("cita-fin-problema")) }
                 Spacer(Modifier.height(8.dp))
                 Text("Repetir", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                 Spacer(Modifier.height(6.dp))
@@ -362,6 +364,18 @@ internal fun EntryEditScreen(entry: CalendarEntry?, initialDate: String?, data: 
                 RemindersOffNote(data, store)
                 Hint(iosNotice)
             }
+            if (entry != null) {
+                var appleMsg by remember { mutableStateOf<String?>(null) }
+                if (data.appleLinks[entry.id] != null) Hint("Ya está en el Calendario de Apple (los cambios de aquí no se copian allí).")
+                else SubtleButton("Añadir al Calendario de Apple", {
+                    AppleCalendar.add(AppleMerge.draft(entry)) { id, why ->
+                        if (id != null) { store.linkApple(entry.id, id); appleMsg = "Añadida al Calendario de Apple." } else appleMsg = why
+                    }
+                }, Modifier.testTag("cita-a-apple"), icon = AllThisIcons.CalendarToday)
+                appleMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("cita-apple-mensaje")) }
+            }
+        }
+        FormSaveBar {
             PrimaryButton("Guardar", {
                 val base = (entry ?: CalendarEntry("", "", "", date))
                 // Si no se ha tocado la repetición ni el día, la regla se queda tal cual (también la importada).
@@ -376,16 +390,6 @@ internal fun EntryEditScreen(entry: CalendarEntry?, initialDate: String?, data: 
                 )
                 onBack()
             }, Modifier.fillMaxWidth().testTag("guardar-cita"), enabled = title.isNotBlank() && endProblem == null)
-            if (entry != null) {
-                var appleMsg by remember { mutableStateOf<String?>(null) }
-                if (data.appleLinks[entry.id] != null) Hint("Ya está en el Calendario de Apple (los cambios de aquí no se copian allí).")
-                else SubtleButton("Añadir al Calendario de Apple", {
-                    AppleCalendar.add(AppleMerge.draft(entry)) { id, why ->
-                        if (id != null) { store.linkApple(entry.id, id); appleMsg = "Añadida al Calendario de Apple." } else appleMsg = why
-                    }
-                }, Modifier.testTag("cita-a-apple"), icon = AllThisIcons.CalendarToday)
-                appleMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("cita-apple-mensaje")) }
-            }
         }
     }
     if (confirmDelete && entry != null) {

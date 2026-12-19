@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -376,7 +377,7 @@ class MejorasFinanzasTest {
         abrir(store, Screen.RecordEdit("budget", null))
         rule.onNodeWithText("Mascotas").performScrollTo().performClick()
         rule.onNodeWithTag("campo-amount").performScrollTo().performTextInput("60")
-        rule.onNodeWithTag("guardar-registro").performScrollTo().performClick()
+        rule.onNodeWithTag("guardar-registro").assertIsDisplayed().performClick()
         rule.waitForIdle()
         val b = store.data.value.records.single { it.kind == "budget" }
         assertEquals("Mascotas", b.title)
