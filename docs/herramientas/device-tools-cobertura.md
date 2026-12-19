@@ -9,53 +9,58 @@ que habla el protocolo ADB de verdad. Cada fabricante puede rechazar alguna orde
 
 ## Matriz
 
-| Función de atvTools | AllThis (0.16.0 y lo añadido el 19-dic) | Prueba |
-|---|---|---|
-| Buscar equipos en la red, también al entrar | Sí, por sus anuncios (Bonjour), con permiso la primera vez. Último conectado, detectados y guardados con su estado. No se barren puertos ni se conecta solo. **Diferencia:** un TV que no se anuncia no sale; hay que poner su IP | `TvEntradaTest`, `CyberlabRevisionTest`, `OptimizarTvTest` |
-| Emparejar con código (Android 11+) | Sí, desde antes | `AdbPairingTest` |
-| Equipos favoritos, editar | Sí: favorito primero; se edita nombre y dirección sin perder la clave | `editarFavoritoYOlvidarConCambiosPendientes` |
-| Reconectar | Sí: un intento solo tras un corte, sin repetir la orden. Si cambió de puerto, se arregla solo; si cambió de IP, se pregunta | `cambioDePuertoSeArreglaSolo`, `cambioDeIpSePregunta`, `corteAMitad…` |
-| Mando, cruceta, volumen, siempre a mano desde cualquier pestaña | Sí (19-dic): barra fija que no tapa la lista, cruceta, panel de gestos y ratón | `flujoDePantalla`, `mandoSiempreAManoSinTaparLaLista`, `gestosMandanTeclas` |
-| Números, canales, fuente, guía, reproducción, encender y apagar pantalla, pulsación larga | Sí. Cada TV decide qué teclas atiende | Reglas probadas; efecto sin probar |
-| Ratón con puntero, como uno físico (1.4.0 y 1.5.0) | Sí (19-dic), en el mando: mover, clic, clic secundario, rueda, banda lateral y arrastrar. Necesita que el TV deje usar `/dev/uhid` | `ratonSinVideoYSinPerderMovimiento`, `panelDelRatonYToquesEnLaImagen` |
-| Ratón: arrastrar con el botón apretado (1.6.0) | Sí: «Arrastrar» o dejar el dedo quieto. Al salir se suelta solo | `panelDelRatonYToquesEnLaImagen`, `alSalirSeSueltaElBotonYElDedo` |
-| Tocar un punto de la última captura | Sí | `tocarBorrarDatosYVaciarTemporales` |
-| Leer y cambiar el texto que ya hay en el TV (1.4.3) | **No** | — |
-| Teclado y pegar texto | Sí, solo letras sin acentos (límite de `input text`) | `flujoDePantalla` |
-| Apps: abrir, cerrar, desinstalar, instalar APK | Sí, con confirmación | `flujoDePantalla` |
-| Apps: nombre, versión, filtros (en marcha, desactivadas, del sistema), tamaños | Sí. El nombre real lo lee el programa de scrcpy; si no puede, sale el nombre interno. Sin iconos | `aplicacionesPermisosYApk`, `appsConNombreVersionYDelSistema` |
-| Permisos de apps | Sí, los que Android deja dar o quitar, uno a uno | `aplicacionesPermisosYApk` |
-| Desactivar y activar apps | Sí, con historial y marcha atrás | `aplicacionesPermisosYApk` |
-| Borrar datos de una app | Sí, solo de las instaladas por la persona | `tocarBorrarDatosYVaciarTemporales` |
-| Copiar el APK | Sí. Si viene en varias partes se avisa y no se copia | `aplicacionesPermisosYApk` |
-| Vaciar temporales de todas | Sí; dice cuánto se ha liberado de verdad | `tocarBorrarDatosYVaciarTemporales` |
-| Archivos: ver, traer, enviar, crear, renombrar, borrar | Sí, en la memoria del TV y USB. Máximo 100 MB al traer. Nunca se escribe encima | `archivosVer…`, `enviarNoPisaLoQueHabia` |
-| Archivos: copiar y mover entre carpetas | Sí, archivos sueltos (19-dic). Se compara el contenido dos veces antes de borrar el original. Carpetas enteras, no | `copiarYMoverEntreCarpetas`, `moverConCorteConservaElOriginal` y las de cambios a mitad |
-| Archivos: raíz del sistema | **No**, a propósito | `rutasNombresYOrdenesCerradas` |
-| Captura | Sí. Se comparte con el menú de iOS, que ofrece guardar en Fotos y copiar | `flujoDePantalla` |
-| Grabar la pantalla | Sí: 10, 30 o 60 s, sin sonido. Lo protegido sale negro | `grabacionSeTraeYNoDejaRestos` |
-| CPU, memoria, disco, temperatura, red | Sí | `DeviceMonitorTest`, `redMedida…` |
-| Reiniciar | Sí, con confirmación | `flujoDePantalla` (cancelar) |
-| Consola libre | **No**, a propósito: solo órdenes de una lista cerrada | `rutasNombresYOrdenesCerradas` |
-| Duplicar la pantalla en directo (1.7.0) | Sí (19-dic), con toques y sin sonido. **El vídeo compila para iPhone, pero no se ha visto funcionar** | `pantallaDePuntaAPunta`, `trasUnFalloEsperaAlSiguienteCuadroCompleto`, `falloClaro`, `loAtrasadoDeUnTvNoLlegaAlSiguiente`, `cambiosSeguidosDejanSoloElUltimo` |
-| XAPK, APKM y APK por partes | **No** | — |
-| Lista de canales del TV (1.4.0, Android 8+) | **No** | — |
-| Controlar lo que se está reproduciendo, con título (1.5.0 y 1.6.0) | **Parcial**: teclas de reproducción; no se lee qué suena, porque exige acceso a las notificaciones del TV | Reglas de teclas |
-| Salvapantallas y dormir (1.6.0) | **Parcial**: encender y apagar la pantalla desde el mando. No hay botón de salvapantallas | — |
-| Actividad en directo en el iPhone (1.5.0) | **No** | — |
+Estados: **Simulado** = probado contra el TV simulado. **Parcial** = falta algo, y se dice qué. **Bloqueado** = no se puede hacer aquí. **Ninguna función está
+probada en un televisor real**, así que ninguna cuenta todavía como igual a atvTools.
+
+| Función de atvTools | AllThis (0.16.0 y lo añadido el 19-dic) | Estado | Prueba |
+|---|---|---|---|
+| Buscar equipos en la red, también al entrar | Sí, por sus anuncios (Bonjour), con permiso la primera vez. Último conectado, detectados y guardados con su estado. No se barren puertos ni se conecta solo. **Diferencia:** un TV que no se anuncia no sale; hay que poner su IP | Parcial, simulado | `TvEntradaTest`, `CyberlabRevisionTest`, `OptimizarTvTest` |
+| Emparejar con código (Android 11+) | Sí, desde antes | Simulado | `AdbPairingTest` |
+| Equipos favoritos, editar | Sí: favorito primero; se edita nombre y dirección sin perder la clave | Simulado | `editarFavoritoYOlvidarConCambiosPendientes` |
+| Reconectar | Sí: un intento solo tras un corte, sin repetir la orden. Si cambió de puerto, se arregla solo; si cambió de IP, se pregunta | Simulado | `cambioDePuertoSeArreglaSolo`, `cambioDeIpSePregunta`, `corteAMitad…` |
+| Mando, cruceta, volumen, siempre a mano desde cualquier pestaña | Sí (19-dic): barra fija que no tapa la lista, cruceta, panel de gestos y ratón | Simulado | `flujoDePantalla`, `mandoSiempreAManoSinTaparLaLista`, `gestosMandanTeclas` |
+| Números, canales, fuente, guía, reproducción, encender y apagar pantalla, pulsación larga | Sí. Cada TV decide qué teclas atiende | Simulado (la orden, no su efecto) | Reglas probadas; efecto sin probar |
+| Ratón con puntero, como uno físico (1.4.0 y 1.5.0) | Sí (19-dic), en el mando: mover, clic, clic secundario, rueda, banda lateral y arrastrar. Necesita que el TV deje usar `/dev/uhid` | Simulado | `ratonSinVideoYSinPerderMovimiento`, `panelDelRatonYToquesEnLaImagen` |
+| Ratón: arrastrar con el botón apretado (1.6.0) | Sí: «Arrastrar» o dejar el dedo quieto. Al salir se suelta solo | Simulado | `panelDelRatonYToquesEnLaImagen`, `alSalirSeSueltaElBotonYElDedo` |
+| Tocar un punto de la última captura | Sí | Simulado | `tocarBorrarDatosYVaciarTemporales` |
+| Leer y cambiar el texto que ya hay en el TV (1.4.3) | Sí (19-dic), el campo que tiene el cursor. Antes de cambiarlo se vuelve a mirar. Las contraseñas no se leen. Con un vídeo en marcha, Android puede no dejar leer | Simulado | `leerYCambiarElTextoDelTv`, `lasContrasenasNoSeLeen` |
+| Teclado y pegar texto, con tildes, ñ y emojis | Sí (19-dic). Lo especial se pega con scrcpy por el portapapeles del TV, que se vacía después. Android 7 o posterior; una letra cada vez mientras se escribe, no | Simulado | `textoConTildesSePegaYElPortapapelesQuedaVacio`, `flujoDePantalla` |
+| Apps: abrir, cerrar, desinstalar, instalar APK | Sí, con confirmación | Simulado | `flujoDePantalla` |
+| Apps: nombre, versión, filtros (en marcha, desactivadas, del sistema), tamaños | Sí. El nombre real lo lee el programa de scrcpy; si no puede, sale el nombre interno. Sin iconos | Parcial, simulado | `aplicacionesPermisosYApk`, `appsConNombreVersionYDelSistema` |
+| Permisos de apps | Sí, los que Android deja dar o quitar, uno a uno | Simulado | `aplicacionesPermisosYApk` |
+| Desactivar y activar apps | Sí, con historial y marcha atrás | Simulado | `aplicacionesPermisosYApk` |
+| Borrar datos de una app | Sí, solo de las instaladas por la persona | Simulado | `tocarBorrarDatosYVaciarTemporales` |
+| Copiar la aplicación al iPhone | Sí. Si viene en varias partes sale un APKS con todas (19-dic) | Simulado | `aplicacionesPermisosYApk` |
+| Vaciar temporales de todas | Sí; dice cuánto se ha liberado de verdad | Simulado | `tocarBorrarDatosYVaciarTemporales` |
+| Archivos: ver, traer, enviar, crear, renombrar, borrar | Sí, en la memoria del TV y USB. Máximo 100 MB al traer. Nunca se escribe encima | Simulado | `archivosVer…`, `enviarNoPisaLoQueHabia` |
+| Archivos: copiar y mover entre carpetas | Sí, archivos sueltos (19-dic). Se compara el contenido dos veces antes de borrar el original. Carpetas enteras, no | Parcial, simulado | `copiarYMoverEntreCarpetas`, `moverConCorteConservaElOriginal` y las de cambios a mitad |
+| Archivos: raíz del sistema | Sí (19-dic), solo mirar y traer. **Diferencia:** no se puede cambiar nada ahí, a propósito | Parcial, simulado | `elSistemaSoloSeMira` |
+| Captura, guardar en Fotos y copiar (1.6.0) | Sí (19-dic), con permiso solo para añadir | Simulado; la parte del iPhone solo compila | `flujoDePantalla`, `guardarCopiarYVibrar` |
+| Grabar la pantalla y guardarla en Fotos | Sí: 10, 30 o 60 s, sin sonido. Lo protegido sale negro | Simulado; la parte del iPhone solo compila | `grabacionSeTraeYNoDejaRestos`, `guardarCopiarYVibrar` |
+| CPU, memoria, disco, temperatura, red | Sí | Simulado | `DeviceMonitorTest`, `redMedida…` |
+| Reiniciar | Sí, con confirmación | Simulado | `flujoDePantalla` (cancelar) |
+| Consola libre | Sí (19-dic), apagada en cada conexión: se acepta un aviso, y se enseña y pregunta cada orden. Nada se guarda | Simulado | `laConsolaLibrePreguntaCadaOrdenYSeApagaAlDesconectar` |
+| Duplicar la pantalla en directo (1.7.0) | Sí (19-dic), con toques y sin sonido. **El vídeo compila para iPhone, pero no se ha visto funcionar** | Simulado; la parte del iPhone solo compila | `pantallaDePuntaAPunta`, `trasUnFalloEsperaAlSiguienteCuadroCompleto`, `falloClaro`, `loAtrasadoDeUnTvNoLlegaAlSiguiente`, `cambiosSeguidosDejanSoloElUltimo` |
+| XAPK, APKM, APKS y APK por partes | Sí (19-dic): solo las partes del procesador del TV, y los datos OBB. Se instala todo o nada. Los APKM cifrados y los de bundletool, no | Simulado | `xapkInstalaSoloLasPartesDelTvYSusDatos`, `unaParteRechazadaNoDejaNadaAMedias`, `paqueteParaOtroProcesadorODanado` |
+| Lista de canales del TV (1.4.0, Android 8+) | Sí (19-dic): leerlos y abrirlos. Muchos TV no dejan leerlos por ADB; entonces se dice | Simulado | `canalesOrdenadosSinRecomendacionesYSalvapantallas` |
+| Controlar lo que se está reproduciendo, con título (1.5.0 y 1.6.0) | Sí (19-dic): título, aplicación y si está en marcha, sin pedir acceso a las notificaciones. Se actualiza al pulsar; sin carátula ni barra de tiempo | Parcial, simulado | `queSuenaEnLosDosFormatosDeAndroid` |
+| Salvapantallas y dormir (1.6.0) | Sí (19-dic) | Simulado | `canalesOrdenadosSinRecomendacionesYSalvapantallas` |
+| Actividad en directo en el iPhone (1.5.0) | **No.** Necesita una extensión con su propio identificador y firma, y dentro de LiveContainer no funcionaría | Bloqueado | — |
+| Vibración al pulsar (1.1.0) | Sí, si «Respuesta háptica» está encendida en Ajustes | Simulado | `guardarCopiarYVibrar` |
+| Iconos de las aplicaciones | **No**: Android no los da por ADB sin copiar cada aplicación entera | Sin hacer | — |
 
 ### Historial oficial de atvTools, por versiones
 
 | Versión | Qué añadió | AllThis |
 |---|---|---|
-| 1.1.0 | Pestaña Apps, captura, vibración, botón de encendido | Sí, menos la vibración, que no se ha revisado |
+| 1.1.0 | Pestaña Apps, captura, vibración, botón de encendido | Sí |
 | 1.2.x | Información, archivos, permisos, búsqueda automática, teclado numérico | Sí |
 | 1.3.0 | Grabar la pantalla, cruceta | Sí |
-| 1.4.0 | Ratón, canales, tamaño y apps en marcha | Sí, menos la lista de canales |
-| 1.4.3 | Código de emparejamiento, leer y cambiar texto | Emparejamiento sí; texto no |
-| 1.4.5–1.4.8 | XAPK y APKM (experimental), copiar, mover y renombrar, carpeta raíz, equipos guardados | Archivos y equipos sí; XAPK y raíz no |
-| 1.5.0–1.5.1 | Control multimedia, escribir con el teclado, ratón como uno físico, actividad en directo, buscar la depuración inalámbrica | Ratón, teclado y búsqueda sí; lo demás, parcial o no |
-| 1.6.0 | Guardar en Fotos, copiar captura, filtros, salvapantallas y dormir, gestos | Filtros sí; lo demás, arriba |
+| 1.4.0 | Ratón, canales, tamaño y apps en marcha | Sí |
+| 1.4.3 | Código de emparejamiento, leer y cambiar texto | Sí |
+| 1.4.5–1.4.8 | XAPK y APKM (experimental), copiar, mover y renombrar, carpeta raíz, equipos guardados | Sí; la raíz, solo mirar; carpetas enteras no se copian |
+| 1.5.0–1.5.1 | Control multimedia, escribir con el teclado, ratón como uno físico, actividad en directo, buscar la depuración inalámbrica | Sí, menos la actividad en directo |
+| 1.6.0 | Guardar en Fotos, copiar captura, filtros, salvapantallas y dormir, gestos | Sí |
 | 1.7.0–1.7.1 | Pantalla en directo | Sí, sin probar en aparatos reales |
 
 ## Pantalla en directo y ratón (scrcpy)
@@ -70,7 +75,7 @@ una orden cerrada y habla con él por dos canales: vídeo H.264 y órdenes. El m
 - Licencia Apache 2.0 (Genymobile y Romain Vimont), sin archivo NOTICE. El texto y los autores están en Ajustes › Licencias.
 - No se ha ejecutado ningún script suyo. El lado del iPhone está escrito de nuevo leyendo su código público.
 - En el TV corre con los permisos de ADB, no con los de administrador. No se instala, no se queda en marcha y borra su propio archivo al arrancar.
-- El portapapeles automático va apagado: por defecto, scrcpy enviaría lo que se copia en el TV.
+- El portapapeles automático va apagado: por defecto, scrcpy enviaría lo que se copia en el TV. Solo se escribe en él al enviar texto con tildes, y se vacía.
 - Al arrancar enciende la pantalla del TV si estaba apagada.
 
 **Compatibilidad.** Android 5 o posterior en el TV; iOS 17 en el iPhone (`AVSampleBufferVideoRenderer`). Lo protegido sale negro. Si el TV no deja el
@@ -103,4 +108,6 @@ Las aplicaciones se desactivan (`pm disable-user --user 0`), nunca se desinstala
 2. Teclas nuevas, toque sobre la captura y grabación de 10 s.
 3. Traer y enviar una foto; crear, renombrar y borrar una carpeta de prueba; copiar y mover una foto de prueba al USB.
 4. Optimizar: mirar el diagnóstico, aplicar **un solo cambio** de poco riesgo, reiniciar el TV y restaurarlo.
-5. Animaciones: cambiar, comprobar y «Dejarlo como estaba».
+5. Escribir «ñandú» en un buscador; leer y cambiar ese texto; ver qué suena, los canales y el salvapantallas.
+6. Instalar un XAPK de confianza, guardar una captura en Fotos y probar `ls /` en la consola libre.
+7. Animaciones: cambiar, comprobar y «Dejarlo como estaba».

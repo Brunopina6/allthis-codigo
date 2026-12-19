@@ -55,14 +55,17 @@ import com.allthis.ios.adb.PadMode
 import com.allthis.ios.adb.TextInput
 import com.allthis.ios.adb.TvDevice
 import com.allthis.ios.adb.TvKey
+import com.allthis.ios.adb.TvPlusState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** El mando entero. Es el mismo en su pestaña y al abrirlo desde cualquier otra con la barra de abajo. */
-internal fun LazyListScope.remoteSection(vm: DeviceToolsController, s: DevState, device: TvDevice) {
+internal fun LazyListScope.remoteSection(vm: DeviceToolsController, s: DevState, device: TvDevice, p: TvPlusState) {
     item("mando") { RemoteCard(vm, s) }
-    item("teclado") { KeyboardCard(vm) }
+    item("reproduciendo") { NowCard(vm, p) }
+    item("teclado") { KeyboardCard(vm, p) }
     item("mas-teclas") { MoreKeysCard(vm, device) }
+    channelsSection(vm, p)
 }
 
 /** Tecla con símbolo: ocupa su parte de la fila y nunca menos de 48 puntos de alto. */
@@ -108,7 +111,7 @@ private fun RemoteCard(vm: DeviceToolsController, s: DevState) {
         }
         Keys(vm, Triple(TvKey.Back, AllThisIcons.Back, ""), Triple(TvKey.Home, AllThisIcons.Home, ""), Triple(TvKey.Menu, AllThisIcons.More, ""))
         Keys(vm, Triple(TvKey.VolumeDown, null, "Vol −"), Triple(TvKey.Mute, null, "Mudo"), Triple(TvKey.VolumeUp, null, "Vol +"))
-        Keys(vm, Triple(TvKey.Previous, null, "|◀"), Triple(TvKey.Rewind, null, "◀◀"), Triple(TvKey.PlayPause, AllThisIcons.Play, ""), Triple(TvKey.Forward, null, "▶▶"), Triple(TvKey.Next, null, "▶|"))
+        Keys(vm, Triple(TvKey.Previous, null, "|◀"), Triple(TvKey.Rewind, null, "«"), Triple(TvKey.PlayPause, AllThisIcons.Play, ""), Triple(TvKey.Forward, null, "»"), Triple(TvKey.Next, null, "▶|"))
     }
 }
 
@@ -243,18 +246,19 @@ private suspend fun PointerInputScope.pad(a: PadActions) = awaitEachGesture {
 }
 
 @Composable
-private fun KeyboardCard(vm: DeviceToolsController) {
+private fun KeyboardCard(vm: DeviceToolsController, p: TvPlusState) {
     var text by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
     AllThisCard(Modifier.fillMaxWidth()) {
         TvHead("Teclado")
-        TvNote("Escribe en el campo de texto que tenga abierto el TV. Sin tildes ni ñ (límite de ADB); máximo ${TextInput.max} caracteres.")
+        TvNote("Escribe en el campo de texto que tenga abierto el TV, hasta ${TextInput.max} caracteres. Con tildes, ñ o emojis tarda unos segundos más: se pega usando el portapapeles del TV, que queda vacío.")
         AllThisTextField(text, { text = it; problem = null }, "Texto", Modifier.fillMaxWidth().testTag("devtools-texto"))
         problem?.let { TvNote(it, color = AllThisColors.Danger) }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(TvKey.Delete, TvKey.Enter).forEach { k -> SubtleButton(k.label, { vm.key(k) }, Modifier.testTag("tecla-${k.name}")) }
         }
         PrimaryButton("Enviar al TV", { problem = vm.sendText(text); if (problem == null) text = "" }, Modifier.padding(top = 8.dp).testTag("devtools-enviar-texto"))
+        CurrentText(vm, p)
     }
 }
 

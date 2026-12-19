@@ -92,6 +92,15 @@ class FakeAdbServer(
     @Volatile var scrcpy: FakeScrcpy? = null
     /** Lo que escribe `list_apps=true`, o null si el programa no arranca. */
     @Volatile var appList: String? = null
+    /** Partes recibidas en la sesión de instalación abierta, por nombre. */
+    val staged = ConcurrentHashMap<String, ByteArray>()
+    /** Lo que había en la última sesión cerrada con éxito. */
+    @Volatile var installed: Map<String, ByteArray>? = null
+    /** Campo de texto abierto en el TV: lo que contiene, y si es una contraseña. */
+    @Volatile var field: String? = null
+    @Volatile var fieldSecret = false
+    @Volatile var media = ""
+    @Volatile var channelRows = ""
 
     init {
         thread(isDaemon = true, name = "adb-simulado") {
@@ -365,9 +374,25 @@ class FakeAdbServer(
         return when {
             a == listOf("getprop") -> props + "[ro.product.manufacturer]: [Ugoos]\n[ro.product.model]: [SK1]\n[ro.build.version.release]: [11]\n[ro.build.version.sdk]: [30]\n[ro.product.device]: [sk1]\n" to 0
             a == listOf("echo", "ok") -> "ok\n" to 0
+            a.take(3) == listOf("input", "keyevent", "123") -> { field = field?.dropLast(a.size - 3); "" to 0 }
             a.take(2) == listOf("input", "keyevent") -> "" to 0
+            a.take(3) == listOf("pm", "install-create", "-r") -> { staged.clear(); "Success: created install session [77]\n" to 0 }
+            a.take(3) == listOf("pm", "install-write", "-S") -> { val f = files[a[6]]; if (f != null && f.size == a[3].toInt() && a[4] == "77") { staged[a[5]] = f; "Success: streamed ${f.size} bytes\n" to 0 } else "Error: failed to write\n" to 1 }
+            a == listOf("pm", "install-commit", "77") -> { installed = staged.toMap(); userApps += "com.ejemplo.instalada"; "Success\n" to 0 }
+            a == listOf("pm", "install-abandon", "77") -> { staged.clear(); "Success\n" to 0 }
+            a == listOf("dumpsys", "media_session") -> media to 0
+            a.take(2) == listOf("content", "query") -> channelRows to 0
+            a.take(2) == listOf("am", "start") -> "Starting: Intent { }\n" to 0
+            a.take(2) == listOf("uiautomator", "dump") -> {
+                val t = field.orEmpty().replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+                files[a[2]] = ("<?xml version='1.0' ?><hierarchy rotation=\"0\"><node index=\"0\" text=\"Otra cosa\" class=\"android.widget.TextView\" focused=\"false\" password=\"false\">" +
+                    (if (field == null) "" else "<node index=\"1\" text=\"$t\" class=\"android.widget.EditText\" focused=\"true\" password=\"$fieldSecret\" />") + "</node></hierarchy>").toByteArray()
+                "UI hierchary dumped to: ${a[2]}\n" to 0
+            }
+            a.firstOrNull() == "cat" && files.containsKey(a[1]) -> String(files[a[1]]!!) to 0
+            a.take(2) == listOf("sh", "-c") -> "hecho: ${a[2]}\n" to 3
             a.lastOrNull() == "list_apps=true" -> { val jar = files.remove(a[0].substringAfter('=')); appList?.takeIf { jar != null }?.let { it to 0 } ?: ("Aborted" to 134) }
-            a.take(2) == listOf("input", "text") -> "" to 0
+            a.take(2) == listOf("input", "text") -> { field = field?.plus(a[2].replace("%s", " ")); "" to 0 }
             a.take(4) == listOf("pm", "list", "packages", "-3") -> userApps.joinToString("") { "package:$it versionCode:${it.length}\n" } to 0
             a.take(4) == listOf("pm", "list", "packages", "-s") -> pmList({ _, _ -> true }, null) to 0
             a.take(4) == listOf("pm", "list", "packages", "-d") -> pmList({ _, e -> !e }, a.getOrNull(4)) + userDisabled.filter { a.getOrNull(4).orEmpty() in it }.joinToString("") { "package:$it\n" } to 0

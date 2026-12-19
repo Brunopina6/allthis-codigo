@@ -535,7 +535,10 @@ class OptimizarTvTest {
         FileIo.sharedBytes = null
         srv.files["/data/app/org.videolan.vlc-1/split_config.es.apk"] = byteArrayOf(4)
         vm.extras.extractApk("org.videolan.vlc"); idle()
-        assertNull(FileIo.sharedBytes); assertTrue(vm.state.value.message!!.contains("2 partes"))
+        until("las partes") { FileIo.sharedBytes != null }
+        val (nombre, zip) = FileIo.sharedBytes!!
+        assertEquals("org.videolan.vlc.apks", nombre)
+        assertEquals(setOf("base.apk" to listOf<Byte>(1, 2, 3), "split_config.es.apk" to listOf<Byte>(4)), com.allthis.ios.data.Zip.entries(zip).map { it.name to com.allthis.ios.data.Zip.read(zip, it).toList() }.toSet())
     }
 
     @Test fun grabacionSeTraeYNoDejaRestos() {

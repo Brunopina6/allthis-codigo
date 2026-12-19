@@ -232,7 +232,7 @@ class TvEntradaTest {
     }
 
     /** Capturas con datos inventados: 320 con letra grande y 430, en tres temas. */
-    @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
     @Test fun capturas() {
         NetProbe.fakeBrowse = red
         val srv = tv(); srv.appList = "List of apps:\n - ${"VLC para Android".padEnd(30)} org.videolan.vlc"
@@ -251,6 +251,13 @@ class TvEntradaTest {
             val c = vm
             c.connect(c.devices.first { it.id == "a1" }); espera("conectar") { c.state.value.connected }
             foto("cruceta"); c.setPad(PadMode.Gestures); foto("gestos")
+            fun baja(n: Float) = scene.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll, Offset(ancho.toFloat(), 1500f), scrollDelta = Offset(0f, n))
+            srv.media = "package=org.videolan.vlc\nactive=true\nstate=PlaybackState {state=3, position=1}\nmetadata: size=3, description=Vídeo de prueba, null, null\n"
+            srv.field = "texto de prueba"; srv.channelRows = "Row: 0 _id=3, display_number=2, display_name=Canal de prueba, type=TYPE_DVB_T\n"
+            c.plus.loadNow(); c.plus.readText(); c.plus.loadChannels(); espera("extras") { c.plus.state.value.channels != null && c.job?.isActive != true }
+            c.setPad(PadMode.Keys); baja(12f); foto("mando-bajo"); baja(200f); foto("canales")
+            c.setTab(DevTab.Console); c.plus.askFreeConsole(); c.confirm(); foto("consola"); baja(200f); foto("consola-libre")
+            c.setTab(DevTab.Files); c.extras.openDir("/"); espera("raíz") { c.extras.state.value.dir == "/" && c.job?.isActive != true }; baja(6f); foto("sistema"); baja(-300f)
             c.setTab(DevTab.Apps); espera("apps") { c.state.value.apps != null && c.job?.isActive != true }
             c.extras.loadAppNames(); espera("nombres") { c.state.value.names.isNotEmpty() && c.job?.isActive != true }
             foto("apps"); c.close(); scene.close()

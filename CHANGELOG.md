@@ -24,6 +24,9 @@
 - **Temas Neón, Amatista y Azul.** El resplandor del fondo llega hasta arriba, sin la raya de debajo de la hora.
 - **Device Tools, «En directo».** La pantalla del televisor en el iPhone, tocándola con el dedo, y el iPhone como ratón. Usa el programa libre scrcpy 5.1
   (Apache 2.0), que no se instala y se borra solo del TV. Sin sonido. **Probado solo con un televisor simulado: el vídeo no se ha visto aún en un iPhone.**
+- **Device Tools hace más cosas.** Instala XAPK, APKM y APKS, escribe con tildes, ñ y emojis, lee y cambia el texto que hay en el TV, dice qué se está
+  reproduciendo, muestra los canales, abre el salvapantallas, guarda capturas y vídeos en Fotos y enseña las carpetas del sistema. Hay una consola libre para
+  quien conoce Android: está apagada y pregunta antes de cada orden. Nada de esto se ha probado aún en un televisor real.
 - **Device Tools, entrada y mando nuevos.** Al entrar ves el último televisor, los que se anuncian en tu Wi-Fi y los guardados, con su estado. El mando está a
   mano en todas las pestañas, con cruceta, panel de gestos o ratón, y las aplicaciones salen con su nombre y versión. Buscar en la red se pregunta la primera vez.
 - **Arreglado:** la app de iPhone no compilaba desde el cambio de iconos; faltaban tres `import`.

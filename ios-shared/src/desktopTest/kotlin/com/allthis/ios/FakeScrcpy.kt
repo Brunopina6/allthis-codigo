@@ -62,6 +62,8 @@ class FakeScrcpy(private val width: Int = 1280, private val height: Int = 720, p
             if (b.size < n) break
             control += b.copyOf(n)
             buffer.reset(); buffer.write(b, n, b.size - n)
+            // Portapapeles: contesta con el mismo número. Desde otro hilo, como el de verdad.
+            if (b[0].toInt() == 9) { val ack = byteArrayOf(1) + b.copyOfRange(1, 9); thread(isDaemon = true) { runCatching { sockets.last().write(ack) } } }
             // Sin acceso a /dev/uhid, el programa cierra el control.
             if (b[0].toInt() == 12 && !uhid) sockets.forEach { it.end() }
         }
@@ -72,6 +74,7 @@ class FakeScrcpy(private val width: Int = 1280, private val height: Int = 720, p
         if (b.isEmpty()) return null
         return when (b[0].toInt()) {
             2 -> 32
+            9 -> { if (b.size < 14) return null; 14 + (u16(10) shl 16) + u16(12) }
             12 -> { if (b.size < 8) return null; val n = b[7].toInt(); if (b.size < 10 + n) return null; 10 + n + u16(8 + n) }
             13 -> { if (b.size < 5) return null; 5 + u16(3) }
             17 -> 1

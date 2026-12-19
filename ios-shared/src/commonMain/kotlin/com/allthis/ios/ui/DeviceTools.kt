@@ -86,6 +86,7 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
     val s by vm.state.collectOnUi()
     val data by store.data.collectOnUi()
     val x by vm.extras.state.collectOnUi()
+    val plus by vm.plus.state.collectOnUi()
     val active = data.tvDevices.firstOrNull { it.id == s.activeId }
 
     Column(Modifier.fillMaxSize()) {
@@ -114,14 +115,14 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
                     item("pestanas") {
                         ChoiceChips(DevTab.entries, s.tab, { it.label }, vm::setTab, Modifier.horizontalScroll(rememberScrollState()).testTag("devtools-pestanas"))
                     }
-                    if (s.remoteOpen) remoteSection(vm, s, active) else when (s.tab) {
-                        DevTab.Remote -> remoteSection(vm, s, active)
+                    if (s.remoteOpen) remoteSection(vm, s, active, plus) else when (s.tab) {
+                        DevTab.Remote -> remoteSection(vm, s, active, plus)
                         DevTab.Apps -> appsTab(vm, s, x, active)
                         DevTab.Capture -> { item("captura") { CaptureTab(vm, s) }; item("grabar") { RecordCard(vm, x) } }
                         DevTab.Optimize -> optimizeTab(vm, s, active)
                         DevTab.Monitor -> item("monitor") { MonitorTab(vm, s) }
                         DevTab.Mirror -> item("directo") { MirrorTab(vm.mirror) }
-                        DevTab.Console -> item("consola") { ConsoleTab(vm, s) }
+                        DevTab.Console -> { item("consola") { ConsoleTab(vm, s) }; item("consola-libre") { FreeConsoleCard(vm, plus) } }
                         DevTab.Files -> { item("archivos") { FilesTab(vm, s) }; tvFiles(vm, x) }
                     }
                 }
@@ -185,6 +186,7 @@ private fun CaptureTab(vm: DeviceToolsController, s: DevState) {
             Body("${png.size / 1024} KB · PNG", Modifier.testTag("devtools-captura-tamano"))
             if (black) Body("La imagen sale negra: el contenido protegido (Netflix, TV de pago…) no se puede capturar, o la pantalla está apagada.", color = AllThisColors.Ink)
             SubtleButton("Compartir", vm::shareCapture, Modifier.testTag("devtools-compartir"), icon = AllThisIcons.Share)
+            SaveButtons({ vm.plus.savePhoto(png) }, { vm.plus.copyPhoto(png) })
         }
     }
 }
@@ -331,7 +333,7 @@ private fun MonitorTab(vm: DeviceToolsController, s: DevState) {
 private fun ConsoleTab(vm: DeviceToolsController, s: DevState) {
     AllThisCard(Modifier.fillMaxWidth()) {
         Title("Consola de solo lectura")
-        Body("Solo estas órdenes de consulta. No se pueden escribir comandos libres.")
+        Body("Estas órdenes solo consultan: no cambian nada.")
         DiagCommand.entries.forEach { d -> SubtleButton(d.label, { vm.runDiag(d) }, Modifier.testTag("diag-${d.name}")) }
         s.console?.let { (d, out) ->
             Text("$ ${d.argv.joinToString(" ")}", fontFamily = FontFamily.Monospace, color = AllThisColors.Ink, modifier = Modifier.padding(top = 8.dp))
@@ -348,10 +350,10 @@ private fun ConsoleTab(vm: DeviceToolsController, s: DevState) {
 private fun FilesTab(vm: DeviceToolsController, s: DevState) {
     AllThisCard(Modifier.fillMaxWidth()) {
         Title("Archivos e instalación")
-        Body("Envía un archivo del iPhone a la carpeta abierta del TV (Download si estás en la principal), o instala un APK (se comprueba y se pide confirmación con su huella SHA-256).")
+        Body("Envía un archivo del iPhone a la carpeta abierta del TV (Download si estás en la principal), o instala una aplicación: APK, XAPK, APKM o APKS. Antes se comprueba y se enseña su huella SHA-256.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             SubtleButton("Enviar archivo", { FileIo.pickAny { p -> p.firstOrNull()?.let(vm::sendFile) } }, Modifier.testTag("devtools-enviar-archivo"), icon = AllThisIcons.Upload)
-            SubtleButton("Instalar APK", { FileIo.pickAny { p -> p.firstOrNull()?.let(vm::prepareInstall) } }, Modifier.testTag("devtools-instalar"))
+            SubtleButton("Instalar app", { FileIo.pickAny { p -> p.firstOrNull()?.let(vm::prepareInstall) } }, Modifier.testTag("devtools-instalar"))
         }
         s.transfer?.let { t ->
             val pct = if (t.total > 0) (t.sent * 100 / t.total) else 0
@@ -389,12 +391,15 @@ private fun PairDialog(vm: DeviceToolsController, p: PairUi) {
     )
 }
 
+private fun bundleNote(b: com.allthis.ios.adb.AppBundle?) = if (b == null) "" else "Trae ${b.apks.size} partes; se envían las que sirven para tu TV." +
+    (if (b.data.isEmpty()) "" else " También sus datos, que sustituyen a los que hubiera de esa aplicación.") + "\n"
+
 @Composable
 private fun ConfirmBox(c: Confirm, vm: DeviceToolsController) {
     val (text, action) = when (c) {
         is Confirm.ForceStop -> "¿Forzar la detención de ${c.pkg}? Se cierra al momento y puede perder lo que no haya guardado." to "Detener"
         is Confirm.Uninstall -> "¿Desinstalar ${c.pkg} del TV? Se borran la app y sus datos en el TV. No se puede deshacer." to "Desinstalar"
-        is Confirm.Install -> "¿Instalar ${c.apk.name} (${c.apk.bytes.size / 1024} KB) en el TV?\nSHA-256: ${c.apk.sha256}\nInstala solo APK de fuentes de confianza." to "Instalar"
+        is Confirm.Install -> "¿Instalar ${c.apk.name} (${c.apk.bytes.size / 1024} KB) en el TV?\nSHA-256: ${c.apk.sha256}\n${bundleNote(c.apk.bundle)}Instala solo APK de fuentes de confianza." to "Instalar"
         Confirm.Reboot -> "¿Reiniciar el TV ahora? Se cortará lo que esté reproduciendo." to "Reiniciar"
         is Confirm.ApplyPlan -> "Se desactivarán para el usuario, una a una y comprobando cada una:\n" +
             c.plan.steps.joinToString("\n") { "• ${it.name} (${it.pkg})" } + "\nTodo se puede restaurar desde el historial." to "Desactivar"

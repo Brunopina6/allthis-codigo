@@ -52,6 +52,8 @@ internal enum class PackageScope(val flag: String?, val label: String) {
 /** Por qué no se puede enviar un texto al teclado del TV. null = se puede. */
 internal object TextInput {
     const val max = 200
+    /** Tildes, eñes, emojis y «%» no caben en `input text`, pero se pueden pegar (Android 7 o posterior). */
+    fun canPaste(text: String) = text.isNotEmpty() && text.length <= max && text.none { it.isISOControl() }
     fun problem(text: String): String? = when {
         text.isEmpty() -> "Escribe algo"
         text.length > max -> "Máximo $max caracteres"
@@ -86,7 +88,7 @@ internal object RemotePath {
 
 /**
  * La lista blanca de operaciones. TODO lo que se ejecuta en el TV sale de aquí, con argumentos validados.
- * No existe ninguna función que acepte un comando libre.
+ * La única excepción es [FreeShell]: la consola libre, apagada de entrada, que enseña y pregunta cada orden antes de enviarla.
  */
 internal object AdbCommands {
     private fun cmd(op: String, vararg argv: String) = ShellCommand(op, argv.toList())
@@ -141,7 +143,7 @@ internal object AdbCommands {
     fun uptime() = cmd("uptime", "uptime")
 }
 
-/** Consola de diagnóstico: SOLO estas órdenes de lectura. No hay shell libre. */
+/** Consola de diagnóstico: solo estas órdenes de lectura. */
 internal enum class DiagCommand(val label: String, val argv: List<String>) {
     Getprop("Propiedades (getprop)", listOf("getprop")),
     Uptime("Tiempo encendido (uptime)", listOf("uptime")),

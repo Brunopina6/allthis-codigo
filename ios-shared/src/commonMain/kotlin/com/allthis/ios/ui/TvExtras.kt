@@ -130,15 +130,17 @@ internal fun LazyListScope.tvFiles(vm: DeviceToolsController, x: TvExtrasState) 
         var problem by remember(x.dir) { mutableStateOf<String?>(null) }
         AllThisCard(Modifier.fillMaxWidth()) {
             Head("Archivos del TV")
-            if (x.roots.size > 1) ChoiceChips(x.roots, TvPath.root(x.dir) ?: TvPath.home, { if (it == TvPath.home) "Memoria del TV" else "USB ${it.substringAfterLast('/')}" }, vm.extras::openDir, Modifier.testTag("memorias"))
+            val own = TvPath.isValid(x.dir)
+            ChoiceChips(x.roots + "/", TvPath.root(x.dir) ?: "/", { if (it == TvPath.home) "Memoria del TV" else if (it == "/") "Sistema" else "USB ${it.substringAfterLast('/')}" }, vm.extras::openDir, Modifier.testTag("memorias"))
             Note(x.dir, Modifier.testTag("carpeta-actual"), AllThisColors.Ink)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (TvPath.parent(x.dir) != null) SubtleButton("Subir", vm.extras::up, Modifier.testTag("subir-carpeta"))
                 SubtleButton("Actualizar", { vm.extras.openDir(x.dir) }, icon = AllThisIcons.Refresh)
             }
-            AllThisTextField(name, { name = it; problem = null }, "Carpeta nueva", Modifier.fillMaxWidth().testTag("carpeta-nueva"))
+            if (!own) Note("Aquí solo se puede mirar y traer. Android no deja abrir algunas carpetas: salen vacías.", Modifier.testTag("solo-mirar"))
+            if (own) AllThisTextField(name, { name = it; problem = null }, "Carpeta nueva", Modifier.fillMaxWidth().testTag("carpeta-nueva"))
             problem?.let { Note(it, color = AllThisColors.Danger) }
-            SubtleButton("Crear carpeta", { problem = vm.extras.makeDir(name); if (problem == null) name = "" }, Modifier.testTag("crear-carpeta"))
+            if (own) SubtleButton("Crear carpeta", { problem = vm.extras.makeDir(name); if (problem == null) name = "" }, Modifier.testTag("crear-carpeta"))
         }
     }
     x.picked?.let { p ->
@@ -199,7 +201,8 @@ internal fun RecordCard(vm: DeviceToolsController, x: TvExtrasState) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf(10, 30, 60).forEach { s -> SubtleButton("$s s", { vm.extras.record(s) }, Modifier.testTag("grabar-$s")) } }
         x.video?.let { v ->
             Note("Vídeo de ${SizeFormat.bytes(v.size.toLong())}. Se pierde si sales sin guardarlo.", Modifier.testTag("video-listo"), AllThisColors.Ink)
-            Row { SubtleButton("Guardar o compartir", vm.extras::shareVideo, Modifier.testTag("compartir-video"), icon = AllThisIcons.Share); SubtleButton("Descartar", { vm.extras.dropVideo() }) }
+            SaveButtons({ vm.plus.saveVideo(v) }, null)
+            Row { SubtleButton("Compartir", vm.extras::shareVideo, Modifier.testTag("compartir-video"), icon = AllThisIcons.Share); SubtleButton("Descartar", { vm.extras.dropVideo() }) }
         }
     }
 }

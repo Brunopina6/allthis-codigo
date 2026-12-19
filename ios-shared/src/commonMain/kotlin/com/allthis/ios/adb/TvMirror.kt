@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -227,8 +228,9 @@ internal class TvMirror(private val c: DeviceToolsController, private val clock:
         } finally { client.close() }
     }
 
-    private suspend fun CoroutineScope.session(mux: AdbMux, s: MirrorSession) {
-        val process = mux.open("shell:" + Scrcpy.start(s.id, s.mode == MirrorMode.Screen).text) ?: throw AdbUnavailableException("El TV no deja abrir el programa")
+    /** Arranca el programa y espera a que abra su puerta. */
+    private suspend fun CoroutineScope.launchServer(mux: AdbMux, id: Int, video: Boolean): AdbMux.Stream {
+        val process = mux.open("shell:" + Scrcpy.start(id, video).text) ?: throw AdbUnavailableException("El TV no deja abrir el programa")
         val ended = CompletableDeferred<Unit>()
         launch { while (process.next() != null) Unit; ended.complete(Unit) }
         // El programa tarda en ponerse a escuchar: se prueba hasta que conteste o se cierre.
@@ -236,8 +238,40 @@ internal class TvMirror(private val c: DeviceToolsController, private val clock:
         var tries = 0
         while (first == null) {
             if (ended.isCompleted || tries++ > 60) throw AdbUnavailableException(cannotRun)
-            first = mux.open(Scrcpy.socket(s.id)) ?: run { delay(retryMs); null }
+            first = mux.open(Scrcpy.socket(id)) ?: run { delay(retryMs); null }
         }
+        return first
+    }
+
+    /**
+     * Pega [text] en el campo abierto del TV, con tildes y eñes: pasa por su portapapeles, que se vacía después.
+     * @return el problema, o null si el TV ha contestado que lo ha recibido.
+     */
+    suspend fun paste(d: TvDevice, text: String): String? {
+        val id = Random.nextInt(0, Int.MAX_VALUE)
+        val client = try { c.dial(d) {} } catch (e: AdbUnavailableException) { return e.message ?: "No se ha podido abrir la conexión" }
+        return try {
+            client.push(official(), Scrcpy.remotePath(id), (clock() / 1000).toInt())?.let { return "El TV no ha aceptado el programa: $it" }
+            val done = withTimeoutOrNull(pasteMs) {
+                coroutineScope {
+                    val control = launchServer(AdbMux(client, this).also { it.start() }, id, video = false)
+                    var got = 0
+                    suspend fun wait(n: Int) { while (got < n) got += control.next()?.size ?: throw AdbUnavailableException("El TV ha cerrado la conexión") }
+                    control.write(ScrcpyControl.setClipboard(1, text, paste = true))
+                    wait(ScrcpyVideoParser.preambleSize + ackSize)
+                    delay(clearMs)
+                    control.write(ScrcpyControl.setClipboard(2, "", paste = false))
+                    wait(ScrcpyVideoParser.preambleSize + 2 * ackSize)
+                    coroutineContext.cancelChildren()
+                    true
+                }
+            }
+            if (done == null) "El TV no ha contestado" else null
+        } catch (e: AdbUnavailableException) { e.message ?: "El TV ha cerrado la conexión" } finally { client.close() }
+    }
+
+    private suspend fun CoroutineScope.session(mux: AdbMux, s: MirrorSession) {
+        val first = launchServer(mux, s.id, s.mode == MirrorMode.Screen)
         val control = if (s.mode == MirrorMode.Screen) mux.open(Scrcpy.socket(s.id)) ?: throw AdbUnavailableException(cannotRun) else first
         if (s.mode == MirrorMode.Mouse) control.write(ScrcpyControl.mouseCreate())
         launch { s.sendOrders(control) }
@@ -264,6 +298,11 @@ internal class TvMirror(private val c: DeviceToolsController, private val clock:
     companion object {
         private const val cannotRun = "Este TV no deja abrir su pantalla desde el iPhone. El mando y la captura siguen funcionando."
         internal var retryMs = 100L
+        /** Lo que se deja al TV para pegar antes de vaciar su portapapeles. */
+        internal var clearMs = 1_500L
+        private const val pasteMs = 20_000L
+        /** Respuesta del portapapeles: tipo (1) y número (8). */
+        private const val ackSize = 9
         /** Lo que se espera a que salga la última orden antes de cortar. */
         private const val closeMs = 700L
         /** Solo para pruebas: en la app se lee de los recursos. */

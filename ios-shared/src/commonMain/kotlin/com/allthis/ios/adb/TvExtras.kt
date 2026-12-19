@@ -64,7 +64,7 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
     // ---------- Archivos ----------
 
     fun openDir(path: String) {
-        if (!TvPath.isValid(path)) return c.say("Esa carpeta no se puede abrir")
+        if (!TvPath.canLook(path)) return c.say("Esa carpeta no se puede abrir")
         c.withAdb("Abriendo la carpeta") { a ->
             if (_state.value.files == null) {
                 val usb = TvParsers.usb(a.shell(TvCommands.storages()).output)
@@ -99,6 +99,7 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
     fun makeDir(name: String): String? {
         TvPath.nameProblem(name)?.let { return it }
         val dir = _state.value.dir
+        if (!TvPath.isValid(dir)) return "Aquí solo se puede mirar"
         if (_state.value.files.orEmpty().any { it.name.equals(name, true) }) return "Ya hay algo con ese nombre"
         c.withAdb("Creando la carpeta") { a ->
             val r = a.shell(TvCommands.mkdir(TvPath.child(dir, name)))
@@ -283,11 +284,22 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
         }
     }
 
-    /** Copia el APK de una app al iPhone. Las que vienen en varias partes no sirven sueltas, y se dice. */
+    /** Copia una app al iPhone: un APK o, si viene en varias partes, un APKS con todas, que se puede volver a instalar desde aquí. */
     fun extractApk(pkg: String) = c.withAdb("Copiando el APK") { a ->
         val paths = TvParsers.apkPaths(a.shell(TvCommands.apkPath(pkg)).output)
         if (paths.isEmpty()) return@withAdb c.say("El TV no dice dónde está esa aplicación")
-        if (paths.size > 1) return@withAdb c.say("Esta aplicación viene en ${paths.size} partes: una copia suelta no se podría instalar.")
+        if (paths.size > 1) {
+            c.transfer(Transfer("$pkg.apks", 0, 0))
+            val parts = ArrayList<Pair<String, ByteArray>>()
+            var sum = 0
+            for (p in paths) {
+                val (b, problem) = a.pull(p, maxPull - sum) { n -> c.transferProgress(sum + n) }
+                if (b == null) { c.transferEnd(problem); return@withAdb c.say("No se ha podido copiar entera: $problem") }
+                parts += p.substringAfterLast('/') to b; sum += b.size
+            }
+            c.transferEnd(null)
+            return@withAdb com.allthis.ios.data.MainThread.post { FileIo.shareBytes(com.allthis.ios.data.ZipWriter.write(parts), "$pkg.apks") }
+        }
         c.transfer(Transfer("$pkg.apk", 0, 0))
         val (bytes, problem) = a.pull(paths.single(), maxPull) { n -> c.transferProgress(n) }
         c.transferEnd(problem)

@@ -17,6 +17,9 @@ internal object TvPath {
 
     fun isValid(path: String): Boolean = path.length in 2..1000 && root(path) != null && path.none { it.isISOControl() } &&
         path.split('/').drop(1).none { it.isEmpty() || it == "." || it == ".." }
+    /** Lo que se puede mirar: también la raíz del sistema. Cambiar, solo lo de [canChange]. */
+    fun canLook(path: String): Boolean = path == "/" || isValid(path) || path.length in 2..1000 && path.startsWith("/") && path.none { it.isISOControl() } &&
+        path.split('/').drop(1).none { it.isEmpty() || it == "." || it == ".." }
     fun require(path: String): String = path.also { require(isValid(it)) { "Esa ruta del TV no se puede usar" } }
 
     /** Nombre escrito por la persona para una carpeta o un archivo: null si vale, o el problema. */
@@ -35,7 +38,7 @@ internal object TvPath {
     }
 
     fun child(dir: String, name: String) = "${dir.trimEnd('/')}/$name"
-    fun parent(path: String): String? = if (path == root(path)) null else path.substringBeforeLast('/')
+    fun parent(path: String): String? = if (path == "/" || path == root(path)) null else path.substringBeforeLast('/').ifEmpty { "/" }
 }
 
 /** Un ajuste de Android que «Optimizar mi TV» puede cambiar. Solo estos, y solo con valores numéricos. */
@@ -71,6 +74,29 @@ internal object TvCommands {
         require(permission.matches(perm) && perm.length < 200) { "Permiso no válido" }
         return cmd("pm-permission", "pm", if (grant) "grant" else "revoke", pkg(name), perm)
     }
+    // Instalar en varias partes: todas entran juntas al cerrar la sesión, o ninguna.
+    fun partPath(i: Int): String { require(i in 0..99); return "/data/local/tmp/allthis-instalar-$i.apk" }
+    fun installCreate() = cmd("install-create", "pm", "install-create", "-r")
+    fun installWrite(session: Int, i: Int, size: Int): ShellCommand { require(session >= 0 && size > 0); return cmd("install-write", "pm", "install-write", "-S", "$size", "$session", "$i.apk", partPath(i)) }
+    fun installCommit(session: Int): ShellCommand { require(session >= 0); return cmd("install-commit", "pm", "install-commit", "$session") }
+    fun installAbandon(session: Int): ShellCommand { require(session >= 0); return cmd("install-abandon", "pm", "install-abandon", "$session") }
+    fun removePart(i: Int) = cmd("rm-part", "rm", "-f", partPath(i))
+
+    // Multimedia, canales y salvapantallas
+    fun mediaSessions() = cmd("media-session", "dumpsys", "media_session")
+    fun channels() = cmd("channels-list", "content", "query", "--uri", "content://android.media.tv/channel", "--projection", "_id:display_number:display_name:type")
+    fun openChannel(id: Long): ShellCommand { require(id > 0); return cmd("channel-open", "am", "start", "-a", "android.intent.action.VIEW", "-d", "content://android.media.tv/channel/$id") }
+    fun screensaver() = cmd("screensaver", "am", "start", "-n", "com.android.systemui/.Somnambulator")
+
+    // Texto del campo abierto: el archivo temporal se borra siempre después de leerlo.
+    private const val screenTemp = "/data/local/tmp/allthis-texto.xml"
+    fun dumpScreen() = cmd("ui-dump", "uiautomator", "dump", screenTemp)
+    fun readScreen() = cmd("ui-read", "cat", screenTemp)
+    fun removeScreen() = cmd("ui-rm", "rm", "-f", screenTemp)
+    const val eraseStep = 50
+    /** Va al final del campo y borra [n] letras hacia atrás. */
+    fun erase(n: Int): ShellCommand { require(n in 1..eraseStep); return ShellCommand("erase", listOf("input", "keyevent", "123") + List(n) { "67" }) }
+
     /** Pide a Android que vacíe las cachés hasta tener ese espacio libre. Solo borra temporales. */
     fun trimCaches() = cmd("trim-caches", "pm", "trim-caches", "999999999999")
 

@@ -1,7 +1,9 @@
 package com.allthis.ios.adb
 
 import com.allthis.ios.data.Digests
+import com.allthis.ios.data.Feedback
 import com.allthis.ios.data.FileIo
+import com.allthis.ios.data.HapticKind
 import com.allthis.ios.data.NetProbe
 import com.allthis.ios.data.Store
 import kotlinx.coroutines.CancellationException
@@ -49,7 +51,8 @@ internal enum class PadMode(val label: String) { Keys("Cruceta"), Gestures("Gest
 internal data class PairUi(val device: TvDevice, val running: Boolean = false, val error: String? = null)
 
 /** APK elegido en Archivos, comprobado en el iPhone antes de pedir confirmación. */
-internal class ApkChoice(val name: String, val bytes: ByteArray, val sha256: String)
+/** [bundle]: si viene en varias partes (XAPK, APKM, APKS). */
+internal class ApkChoice(val name: String, val bytes: ByteArray, val sha256: String, val bundle: AppBundle? = null)
 
 internal data class Transfer(val name: String, val total: Long, val sent: Long, val done: Boolean = false, val error: String? = null)
 
@@ -152,6 +155,7 @@ internal class DeviceToolsController(
     private val catalog: DebloatCatalog = DebloatCatalog.builtIn
     val extras = TvExtras(this, store, clock)
     val mirror = TvMirror(this, clock)
+    val plus = TvPlus(this)
     internal val activeDevice: TvDevice? get() = devices.firstOrNull { it.id == _state.value.activeId }?.takeIf { _state.value.connected }
     /** Ya se ha intentado volver solo desde la última vez que la persona pulsó conectar o que algo funcionó. */
     private var retried = false
@@ -432,7 +436,7 @@ internal class DeviceToolsController(
         job?.cancel(); job = null
         ops.cancelChildren()
         client?.close(); client = null
-        extras.reset()
+        extras.reset(); plus.reset()
         _state.update { it.copy(link = LinkState.Disconnected, activeId = null, busy = null, linkMessage = null, monitor = null) }
     }
 
@@ -465,13 +469,25 @@ internal class DeviceToolsController(
 
     // ---------- Mando ----------
 
-    fun key(k: TvKey) = withAdb(null) { c -> c.shell(AdbCommands.keyEvent(k)) }
+    fun key(k: TvKey) { Feedback.play(store.data.value, HapticKind.LIGHT); withAdb(null) { c -> c.shell(AdbCommands.keyEvent(k)) } }
 
     /** @return el problema del texto o null si se envió. */
     fun sendText(text: String): String? {
-        TextInput.problem(text)?.let { return it }
-        withAdb("Enviando texto") { c -> c.shell(AdbCommands.inputText(text)) }
+        textProblem(text)?.let { return it }
+        withAdb("Enviando texto") { c -> type(c, text) }
         return null
+    }
+
+    /** null si se puede escribir: tal cual o, con tildes y eñes, pegándolo (Android 7 o posterior). */
+    internal fun textProblem(text: String): String? {
+        val p = TextInput.problem(text) ?: return null
+        return if (TextInput.canPaste(text) && (_state.value.info?.sdk ?: 24) >= 24) null else p
+    }
+
+    internal suspend fun type(a: AdbClient, text: String) {
+        if (TextInput.problem(text) == null) { a.shell(AdbCommands.inputText(text)); return }
+        val d = activeDevice ?: return
+        mirror.paste(d, text)?.let { say("No se ha podido escribir con tildes ni signos especiales: $it") }
     }
 
     // ---------- Aplicaciones ----------
@@ -678,6 +694,7 @@ internal class DeviceToolsController(
         val bytes = FileIo.readBytes(path) ?: return say("No se pudo leer el archivo")
         if (bytes.size > maxTransfer) return say("Archivo demasiado grande (máximo ${maxTransfer / (1024 * 1024)} MB)")
         val dir = extras.state.value.let { if (it.files == null || it.dir == TvPath.home) RemotePath.downloadDir else it.dir }
+        if (!TvPath.isValid(dir)) return say("En esa carpeta solo se puede mirar. Abre la memoria del TV para enviar el archivo.")
         val name = RemotePath.downloadTarget(path.substringAfterLast('/')).substringAfterLast('/')
         withAdb("Enviando al TV") { c ->
             val target = TvPath.child(dir, RemotePath.free(name, c.list(dir).map { it.name }))
@@ -688,13 +705,15 @@ internal class DeviceToolsController(
         }
     }
 
-    /** Comprueba en el iPhone que es un APK (ZIP) y pide confirmación con su huella antes de instalar. */
+    /** Comprueba en el iPhone que es un APK, XAPK, APKM o APKS y pide confirmación con su huella antes de instalar. */
     fun prepareInstall(path: String) {
         val name = path.substringAfterLast('/')
         val bytes = FileIo.readBytes(path) ?: return say("No se pudo leer el archivo")
-        if (!name.lowercase().endsWith(".apk") || bytes.size < 4 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte()) return say("No es un APK válido")
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext != "apk" && ext !in AppBundle.extensions || bytes.size < 4 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte()) return say("No es un APK, XAPK, APKM o APKS válido")
         if (bytes.size > maxTransfer) return say("APK demasiado grande (máximo ${maxTransfer / (1024 * 1024)} MB)")
-        _state.update { it.copy(confirm = Confirm.Install(ApkChoice(name, bytes, Digests.sha256(bytes)))) }
+        val bundle = if (ext == "apk") null else try { AppBundle.read(bytes, maxTransfer.toLong()) } catch (e: AdbUnavailableException) { return say(e.message ?: "No se puede abrir") }
+        _state.update { it.copy(confirm = Confirm.Install(ApkChoice(name, bytes, Digests.sha256(bytes), bundle))) }
     }
 
     // ---------- Confirmaciones ----------
@@ -721,7 +740,15 @@ internal class DeviceToolsController(
                 if (ok) _state.update { it.copy(apps = it.apps?.filterNot { a2 -> a2.pkg == c.pkg }, userPackages = it.userPackages - c.pkg) }
             }
             is Confirm.Install -> withAdb("Instalando en el TV") { a ->
-                _state.update { it.copy(transfer = Transfer(c.apk.name, c.apk.bytes.size.toLong(), 0)) }
+                val bundle = c.apk.bundle
+                transfer(Transfer(c.apk.name, bundle?.let { b -> b.apks.sumOf { it.size.toLong() } + b.data.sumOf { it.second.size.toLong() } } ?: c.apk.bytes.size.toLong(), 0))
+                if (bundle != null) {
+                    val problem = BundleInstaller(a, (clock() / 1000).toInt(), ::transferProgress).install(bundle)
+                    transferEnd(problem)
+                    say(problem ?: "Aplicación instalada")
+                    _state.update { it.copy(apps = null) }
+                    return@withAdb
+                }
                 val err = a.push(c.apk.bytes, RemotePath.installTemp, (clock() / 1000).toInt()) { n -> _state.update { st -> st.copy(transfer = st.transfer?.copy(sent = n)) } }
                 if (err != null) {
                     _state.update { st -> st.copy(transfer = st.transfer?.copy(error = err)) }

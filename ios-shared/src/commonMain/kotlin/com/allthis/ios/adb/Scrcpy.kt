@@ -168,6 +168,11 @@ internal object ScrcpyControl {
         .put(2, 1).put(action.code.toLong(), 1).put(finger, 8).put(x.toLong(), 4).put(y.toLong(), 4).put(width.toLong(), 2).put(height.toLong(), 2)
         .put(if (action == Touch.Up) 0 else 0xFFFF, 2).put(0, 4).put(0, 4).bytes
 
+    /** Pone [text] en el portapapeles del TV y, si [paste], lo pega donde esté el cursor. El TV contesta con el mismo [seq]. */
+    fun setClipboard(seq: Long, text: String, paste: Boolean): ByteArray = text.encodeToByteArray().let { t ->
+        Out(14 + t.size).put(9, 1).put(seq, 8).put(if (paste) 1 else 0, 1).put(t.size.toLong(), 4).put(t).bytes
+    }
+
     /** Pide un cuadro completo: hace falta al empezar a dibujar o si se pierde uno. */
     fun resetVideo() = byteArrayOf(17)
 
