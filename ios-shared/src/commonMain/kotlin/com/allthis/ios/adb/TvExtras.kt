@@ -14,7 +14,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-internal enum class AppFilter(val label: String) { All("Todas"), Running("En marcha"), Disabled("Desactivadas") }
+internal enum class AppFilter(val label: String) { All("Todas"), Running("En marcha"), Disabled("Desactivadas"), System("Del sistema") }
 
 /** Un archivo elegido para llevarlo a otra carpeta ([path] completo). */
 internal data class PickedFile(val path: String, val file: TvFile) { val dir: String get() = path.substringBeforeLast('/') }
@@ -204,7 +204,7 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
 
     // ---------- Aplicaciones ----------
 
-    fun setFilter(f: AppFilter) { _state.update { it.copy(filter = f) }; if (f != AppFilter.All) loadAppFacts() }
+    fun setFilter(f: AppFilter) { _state.update { it.copy(filter = f) }; if (f == AppFilter.System) c.loadSystemApps() else if (f != AppFilter.All) loadAppFacts() }
 
     /** Cuáles están en marcha o desactivadas y lo que ocupa cada una. */
     fun loadAppFacts() = c.withAdb("Mirando las aplicaciones") { a ->
@@ -218,7 +218,22 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
     }
 
     fun visible(apps: List<AppRow>): List<AppRow> = _state.value.let { s ->
-        when (s.filter) { AppFilter.All -> apps; AppFilter.Running -> apps.filter { it.pkg in s.running }; AppFilter.Disabled -> apps.filter { it.pkg in s.disabled } }
+        when (s.filter) { AppFilter.All -> apps; AppFilter.Running -> apps.filter { it.pkg in s.running }; AppFilter.Disabled -> apps.filter { it.pkg in s.disabled }; AppFilter.System -> c.state.value.visibleSystem }
+    }
+
+    /**
+     * Nombre y versión de las aplicaciones de la lista. Android no los da por ADB: los nombres los lee el programa oficial de scrcpy,
+     * que termina y se borra solo; la versión se pregunta una a una. Lo que no se pueda leer se queda como estaba.
+     */
+    fun loadAppNames() = c.withAdb("Leyendo nombres y versiones") { a ->
+        val id = Random.nextInt(0, Int.MAX_VALUE)
+        val path = Scrcpy.remotePath(id)
+        val names = if (a.push(TvMirror.official(), path, (clock() / 1000).toInt()) != null) emptyMap() else try {
+            Scrcpy.appNames(a.shell(Scrcpy.listApps(id), longMs).output)
+        } finally { if (a.isOpen) a.shell(Scrcpy.remove(id)) }
+        if (names.isNotEmpty()) c.appNames(names)
+        visible(c.state.value.visibleApps).filter { it.versionName == null }.take(maxVersions).forEach { c.readDetails(a, it.pkg) }
+        if (names.isEmpty()) c.say("El TV no ha dado los nombres. Se muestra el nombre interno de cada aplicación.")
     }
 
     fun toggleFavApp(d: TvDevice, pkg: String) = store.update { data ->
@@ -329,6 +344,8 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
         /** Todo pasa por la memoria del iPhone antes de guardarse: más grande, iOS podría cerrar la app. */
         const val maxPull = 100 * 1024 * 1024
         const val longMs = 120_000L
+        /** Versiones que se leen de una vez: cada una es una pregunta al TV. */
+        const val maxVersions = 80
         /** Carpeta donde se copia antes de poner el nombre: si se corta, se ve que está a medias. */
         const val tempPrefix = "allthis-parcial-"
         /** Lo que se espera tras un toque antes de mirar la pantalla (las pruebas lo acortan). */

@@ -189,6 +189,8 @@ data class AppData(
     val aiServer: AiServer = AiServer(),
     /** Device Tools: TV y TV Box guardados (alias, IP privada y puerto). Las claves ADB viven solo en el Llavero. */
     val tvDevices: List<com.allthis.ios.adb.TvDevice> = emptyList(),
+    /** Buscar televisores por Bonjour al entrar en Device Tools. null: aún no se ha preguntado. */
+    val tvAutoSearch: Boolean? = null,
     /** Device Tools: historial de la optimización reversible de cada equipo (para poder restaurar). */
     val tvHistory: List<com.allthis.ios.adb.TvHistory> = emptyList(),
     /** Device Tools: cómo estaban los ajustes del TV antes de «Optimizar mi TV». Se quitan al restaurarlos. */

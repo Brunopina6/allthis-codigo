@@ -67,8 +67,7 @@ internal fun MoreKeysCard(vm: DeviceToolsController, device: TvDevice) {
         }
         Head("Más teclas")
         keys(TvKey.ChannelUp, TvKey.ChannelDown, TvKey.Source, TvKey.Guide, TvKey.Info, TvKey.Search, TvKey.Settings)
-        keys(TvKey.Previous, TvKey.Rewind, TvKey.Stop, TvKey.Forward, TvKey.Next)
-        keys(TvKey.Wake, TvKey.Sleep)
+        keys(TvKey.Stop, TvKey.Wake, TvKey.Sleep)
         SubtleButton("Mantener pulsado OK", { vm.extras.longPress(TvKey.Ok) }, Modifier.testTag("ok-largo"))
         SubtleButton(if (numbers) "Ocultar números" else "Números", { numbers = !numbers }, Modifier.testTag("ver-numeros"))
         if (numbers) {
@@ -86,20 +85,9 @@ internal fun appLabel(pkg: String): String = com.allthis.ios.adb.KnownApps.names
 
 // ---------- Aplicaciones ----------
 
-@Composable
-internal fun AppFilterCard(vm: DeviceToolsController, x: TvExtrasState) {
-    AllThisCard(Modifier.fillMaxWidth()) {
-        ChoiceChips(AppFilter.entries, x.filter, { it.label }, vm.extras::setFilter, Modifier.testTag("filtro-apps"))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            SubtleButton("Ver lo que ocupan", vm.extras::loadAppFacts, Modifier.testTag("ver-tamanos"))
-            SubtleButton("Vaciar temporales", vm.extras::askTrimCaches, Modifier.testTag("vaciar-temporales"))
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AppExtras(vm: DeviceToolsController, x: TvExtrasState, device: TvDevice, pkg: String) {
+internal fun AppExtras(vm: DeviceToolsController, x: TvExtrasState, device: TvDevice, pkg: String, user: Boolean) {
     Column {
         val size = x.sizes[pkg]
         val notes = listOfNotNull(
@@ -112,8 +100,8 @@ internal fun AppExtras(vm: DeviceToolsController, x: TvExtrasState, device: TvDe
             SubtleButton(if (fav) "Quitar del mando" else "Poner en el mando", { vm.extras.toggleFavApp(device, pkg) }, Modifier.testTag("fav-app-$pkg"), icon = if (fav) AllThisIcons.StarFilled else AllThisIcons.Star)
             SubtleButton("Permisos", { vm.extras.openDetail(pkg) }, Modifier.testTag("permisos-$pkg"))
             SubtleButton("Copiar APK", { vm.extras.extractApk(pkg) }, Modifier.testTag("apk-$pkg"))
-            if (pkg !in x.disabled) SubtleButton("Desactivar", { vm.extras.askDisable(pkg) }, Modifier.testTag("desactivar-$pkg"))
-            SubtleButton("Borrar datos", { vm.extras.askClearData(pkg) }, Modifier.testTag("borrar-datos-$pkg"), color = AllThisColors.Danger)
+            if (user && pkg !in x.disabled) SubtleButton("Desactivar", { vm.extras.askDisable(pkg) }, Modifier.testTag("desactivar-$pkg"))
+            if (user) SubtleButton("Borrar datos", { vm.extras.askClearData(pkg) }, Modifier.testTag("borrar-datos-$pkg"), color = AllThisColors.Danger)
         }
         x.detail?.takeIf { it.pkg == pkg }?.let { PermissionList(vm, it) }
     }

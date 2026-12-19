@@ -10,7 +10,8 @@ internal object Scrcpy {
     const val version = "5.1"
     const val resource = "files/scrcpy-server-v5.1"
     const val sha256 = "7adb82c9634e015df3b34d7eef44a2a0fde4cd2a5d302a886e438e47f15c1739"
-    const val remotePath = "/data/local/tmp/allthis-scrcpy-server.jar"
+    /** Un nombre por uso: al limpiar uno no se toca el que acaba de enviarse. */
+    fun remotePath(id: Int) = "/data/local/tmp/allthis-scrcpy-${scidText(id)}.jar"
 
     /** Solo se envía al TV el archivo oficial, byte a byte. */
     fun isOfficial(bytes: ByteArray) = Digests.sha256(bytes).equals(sha256, ignoreCase = true)
@@ -23,11 +24,30 @@ internal object Scrcpy {
      * El programa se borra solo del TV al arrancar.
      */
     fun start(scid: Int, video: Boolean) = ShellCommand("scrcpy", listOf(
-        "CLASSPATH=$remotePath", "app_process", "/", "com.genymobile.scrcpy.Server", version,
+        "CLASSPATH=${remotePath(scid)}", "app_process", "/", "com.genymobile.scrcpy.Server", version,
         "scid=${scidText(scid)}", "log_level=info", "tunnel_forward=true", "audio=false", "video=$video", "control=true", "clipboard_autosync=false",
     ) + if (video) listOf("video_codec=h264", "max_size=1280", "max_fps=30", "video_bit_rate=4000000") else emptyList())
 
-    fun remove() = ShellCommand("rm-scrcpy", listOf("rm", "-f", remotePath))
+    fun remove(id: Int) = ShellCommand("rm-scrcpy", listOf("rm", "-f", remotePath(id)))
+
+    /** El mismo programa también sabe decir cómo se llama cada aplicación. Escribe la lista y termina. */
+    fun listApps(id: Int) = ShellCommand("scrcpy-apps", listOf("CLASSPATH=${remotePath(id)}", "app_process", "/", "com.genymobile.scrcpy.Server", version, "list_apps=true"))
+
+    private val row = Regex("^ [*-] (.*\\S) {2,}(\\S+)$")
+    private val longName = Regex("^ [*-] (.*\\S)\\s*$")
+    /** « - Nombre      paquete»; si el nombre no cabe en la columna, el paquete va en la línea siguiente. */
+    fun appNames(out: String): Map<String, String> {
+        val names = LinkedHashMap<String, String>()
+        var waiting: String? = null
+        fun put(pkg: String, name: String) { if (PackageName.isValid(pkg)) names[pkg] = name.filterNot { it.isISOControl() }.trim().take(80) }
+        for (line in out.split('\n').map { it.trimEnd('\r') }) {
+            val name = waiting; waiting = null
+            if (name != null && line.startsWith("    ") && PackageName.isValid(line.trim())) { put(line.trim(), name); continue }
+            val m = row.find(line)
+            if (m != null && PackageName.isValid(m.groupValues[2])) put(m.groupValues[2], m.groupValues[1]) else waiting = longName.find(line)?.groupValues?.get(1)
+        }
+        return names.filterValues { it.isNotBlank() }
+    }
 }
 
 /** Lo que llega por el canal de vídeo. */

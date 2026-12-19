@@ -90,6 +90,8 @@ class FakeAdbServer(
     @Volatile var netReads = 0
     /** Lo que hace el programa de scrcpy en este TV, o null si no arranca. */
     @Volatile var scrcpy: FakeScrcpy? = null
+    /** Lo que escribe `list_apps=true`, o null si el programa no arranca. */
+    @Volatile var appList: String? = null
 
     init {
         thread(isDaemon = true, name = "adb-simulado") {
@@ -200,7 +202,7 @@ class FakeAdbServer(
                         served.incrementAndGet()
                     }
                     service == "shell:true" -> { events += "ping"; send(OKAY, remote, local); send(CLSE, remote, local) }
-                    service.startsWith("shell:CLASSPATH=") -> {
+                    service.startsWith("shell:CLASSPATH=") && "list_apps" !in service -> {
                         val cmd = service.removePrefix("shell:"); commands += cmd
                         val l = Live(remote, local) {}; live[remote] = l
                         send(OKAY, remote, local)
@@ -364,6 +366,7 @@ class FakeAdbServer(
             a == listOf("getprop") -> props + "[ro.product.manufacturer]: [Ugoos]\n[ro.product.model]: [SK1]\n[ro.build.version.release]: [11]\n[ro.build.version.sdk]: [30]\n[ro.product.device]: [sk1]\n" to 0
             a == listOf("echo", "ok") -> "ok\n" to 0
             a.take(2) == listOf("input", "keyevent") -> "" to 0
+            a.lastOrNull() == "list_apps=true" -> { val jar = files.remove(a[0].substringAfter('=')); appList?.takeIf { jar != null }?.let { it to 0 } ?: ("Aborted" to 134) }
             a.take(2) == listOf("input", "text") -> "" to 0
             a.take(4) == listOf("pm", "list", "packages", "-3") -> userApps.joinToString("") { "package:$it versionCode:${it.length}\n" } to 0
             a.take(4) == listOf("pm", "list", "packages", "-s") -> pmList({ _, _ -> true }, null) to 0

@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
@@ -79,6 +82,7 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val vm = remember { DeviceToolsController(store, scope) }
     DisposableEffect(Unit) { onDispose { vm.close() } }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.searchOnOpen() }
     val s by vm.state.collectOnUi()
     val data by store.data.collectOnUi()
     val x by vm.extras.state.collectOnUi()
@@ -86,7 +90,7 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Device Tools", onBack, icon = AllThisIcons.Tv)
-        LazyColumn(Modifier.fillMaxSize().testTag("devtools-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("devtools-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.message?.let { m ->
                 item("mensaje") {
                     AllThisCard(Modifier.fillMaxWidth(), onClick = vm::consumeMessage) {
@@ -104,14 +108,14 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
                     }
                 }
             }
-            if (active == null) devicesSection(vm, s, data.tvDevices.sortedByDescending { it.favorite }) else {
+            if (active == null) devicesSection(vm, s, data.tvDevices, data.tvAutoSearch) else {
                 item("estado") { StatusCard(vm, s, active) }
                 if (s.connected) {
                     item("pestanas") {
-                        ChoiceChips(DevTab.entries, s.tab, { it.label }, vm::setTab, Modifier.testTag("devtools-pestanas"))
+                        ChoiceChips(DevTab.entries, s.tab, { it.label }, vm::setTab, Modifier.horizontalScroll(rememberScrollState()).testTag("devtools-pestanas"))
                     }
-                    when (s.tab) {
-                        DevTab.Remote -> { item("mando") { RemoteTab(vm) }; item("mas-teclas") { MoreKeysCard(vm, active) }; item("teclado") { KeyboardCard(vm) } }
+                    if (s.remoteOpen) remoteSection(vm, s, active) else when (s.tab) {
+                        DevTab.Remote -> remoteSection(vm, s, active)
                         DevTab.Apps -> appsTab(vm, s, x, active)
                         DevTab.Capture -> { item("captura") { CaptureTab(vm, s) }; item("grabar") { RecordCard(vm, x) } }
                         DevTab.Optimize -> optimizeTab(vm, s, active)
@@ -123,103 +127,20 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
                 }
             }
         }
+        // Debajo de la lista, no encima: nada queda tapado.
+        if (s.connected && s.tab != DevTab.Remote) RemoteBar(vm, s.remoteOpen)
     }
     s.confirm?.let { c -> ConfirmBox(c, vm) }
     s.pair?.let { p -> PairDialog(vm, p) }
 }
 
-// ---------- Equipos ----------
-
-private fun LazyListScope.devicesSection(vm: DeviceToolsController, s: DevState, devices: List<TvDevice>) {
-    item("ayuda") {
-        AllThisCard(Modifier.fillMaxWidth().testTag("devtools-ayuda")) {
-            Title("Cómo preparar el TV")
-            Body("1. En el TV o TV Box: Ajustes › Preferencias del dispositivo › Información › pulsa 7 veces «Compilación» para ver las Opciones de desarrollador.", Modifier.padding(top = 6.dp))
-            Body("2. En Opciones de desarrollador activa «Depuración USB» y «Depuración por red» (o «ADB por red»; en la Ugoos SK1 está en Ajustes › Sistema › Opciones de desarrollador). Usa el puerto 5555.")
-            Body("3. Mira la IP del TV en Ajustes › Red y escríbela aquí. Al conectar, el TV preguntará «¿Permitir la depuración?»: compara la huella y pulsa Permitir.")
-            Body("Solo para equipos propios y en tu red local: AllThis rechaza IP públicas y nunca ejecuta órdenes libres.", Modifier.padding(top = 6.dp), AllThisColors.Ink)
-            Title("Android 11 o posterior: Depuración inalámbrica", Modifier.padding(top = 10.dp))
-            Body("Si el TV solo tiene «Depuración inalámbrica»: actívala, guarda aquí el equipo con la IP y el puerto que muestra esa pantalla, pulsa «Emparejar» y escribe el puerto y el código de 6 cifras de «Vincular dispositivo con código de sincronización». La conexión va cifrada (TLS 1.3) y el código nunca sale del iPhone.", Modifier.padding(top = 4.dp).testTag("devtools-ayuda-inalambrica"))
-            Body("Si tu TV tiene la depuración por red clásica (puerto 5555), es más sencilla: no hace falta emparejar.", Modifier.padding(top = 4.dp))
-        }
-    }
-    if (devices.isEmpty()) item("vacio") {
-        EmptyState(AllThisIcons.Tv, "Sin equipos", "Añade tu TV o TV Box con su IP de la red local.")
-    }
-    devices.forEach { d -> item("equipo-${d.id}") { DeviceCard(vm, d) } }
-    item("anadir") { AddDeviceCard(vm) }
-    item("buscar") {
-        AllThisCard(Modifier.fillMaxWidth()) {
-            Title("Buscar en la red local")
-            Body("Busca equipos que anuncian ADB por Bonjour. Muchos TV no lo anuncian: si no aparece, escribe su IP.", Modifier.padding(top = 4.dp))
-            SubtleButton(if (s.discovering) "Parar la búsqueda" else "Buscar equipos", vm::toggleDiscovery, Modifier.testTag("devtools-buscar"), icon = AllThisIcons.Wifi)
-            s.discoverError?.let { Body(it, color = AllThisColors.Danger) }
-            s.discovered.forEach { f ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(f.name, color = AllThisColors.Ink)
-                        Body(when {
-                            f.endpoint == null -> "No tiene una IP privada utilizable"
-                            f.pairing -> "${f.endpoint} · vinculación con código abierta en el TV (se rellena sola al emparejar)"
-                            f.tls -> "${f.endpoint} · depuración inalámbrica: añádelo y empareja con el código"
-                            else -> f.endpoint.toString()
-                        })
-                    }
-                    if (f.endpoint != null && !f.pairing) SubtleButton("Añadir", { vm.addDevice(f.name, f.endpoint.toString(), f.name)?.let(vm::say) })
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeviceCard(vm: DeviceToolsController, d: TvDevice) {
-    var editing by remember { mutableStateOf(false) }
-    if (editing) EditDeviceDialog(vm, d) { editing = false }
-    AllThisCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Title(if (d.favorite) "★ ${d.alias}" else d.alias)
-                Body("${d.host}:${d.port} · ${d.subtitle}")
-            }
-            if (d.paired) Pill("Emparejado", container = AllThisColors.SageContainer, content = AllThisColors.SageDeep, modifier = Modifier.testTag("emparejado-${d.alias}"))
-            else if (d.authorized) Pill("Autorizado", container = AllThisColors.SageContainer, content = AllThisColors.SageDeep)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            PrimaryButton("Conectar", { vm.connect(d) }, Modifier.testTag("conectar-${d.alias}"))
-            SubtleButton("Emparejar", { vm.openPair(d) }, Modifier.testTag("emparejar-${d.alias}"), icon = AllThisIcons.Key)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubtleButton(if (d.favorite) "Quitar favorito" else "Favorito", { vm.toggleFavorite(d) }, Modifier.testTag("favorito-${d.alias}"))
-            SubtleButton("Editar", { editing = true }, Modifier.testTag("editar-${d.alias}"), icon = AllThisIcons.Edit)
-            SubtleButton("Revocar clave", { vm.askRevoke(d) }, icon = AllThisIcons.Key)
-            SubtleButton("Olvidar", { vm.askForget(d) }, color = AllThisColors.Danger)
-        }
-    }
-}
-
-@Composable
-private fun AddDeviceCard(vm: DeviceToolsController) {
-    var alias by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    AllThisCard(Modifier.fillMaxWidth()) {
-        Title("Añadir equipo")
-        AllThisTextField(alias, { alias = it }, "Nombre (p. ej. Ugoos del salón)", Modifier.fillMaxWidth().testTag("devtools-alias"))
-        AllThisTextField(address, { address = it; error = null }, "IP y puerto (192.168.1.50:5555)", Modifier.fillMaxWidth().testTag("devtools-ip"))
-        error?.let { Body(it, Modifier.testTag("devtools-error-ip"), AllThisColors.Danger) }
-        PrimaryButton("Guardar equipo", {
-            error = vm.addDevice(alias, address)
-            if (error == null) { alias = ""; address = "" }
-        }, Modifier.padding(top = 8.dp).testTag("devtools-guardar"))
-    }
-}
-
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun StatusCard(vm: DeviceToolsController, s: DevState, d: TvDevice) {
+    var more by androidx.compose.runtime.saveable.rememberSaveable(d.id) { mutableStateOf(false) }
     AllThisCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.padding(end = 8.dp)) {
                 Title(d.alias)
                 Body("${d.host}:${d.port}")
             }
@@ -230,87 +151,14 @@ private fun StatusCard(vm: DeviceToolsController, s: DevState, d: TvDevice) {
             Body("${i.title} · Android ${i.androidVersion ?: "?"}${i.sdk?.let { " (API $it)" } ?: ""}", Modifier.padding(top = 6.dp).testTag("devtools-modelo"), AllThisColors.Ink)
         }
         if (s.link == LinkState.WaitingApproval) Body("Mira el TV: pulsa «Permitir» en «¿Permitir la depuración?» (marca «Permitir siempre desde este ordenador» para no repetirlo).", Modifier.padding(top = 6.dp), AllThisColors.Ink)
-        s.fingerprint?.let { Body("Huella de la clave de este iPhone: $it", Modifier.padding(top = 6.dp).testTag("devtools-huella")) }
+        // Conectado, la huella y reiniciar quedan a un toque: lo que se usa va arriba.
+        if (!s.connected || more) s.fingerprint?.let { Body("Huella de la clave de este iPhone: $it", Modifier.padding(top = 6.dp).testTag("devtools-huella")) }
         s.linkMessage?.let { Body(it, Modifier.padding(top = 6.dp).testTag("devtools-error"), AllThisColors.Danger) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
             if (s.link == LinkState.Error) PrimaryButton("Reconectar", { vm.connect(d) }, Modifier.testTag("devtools-reconectar"))
             SubtleButton("Desconectar", vm::disconnect, Modifier.testTag("devtools-desconectar"))
-            if (s.connected) SubtleButton("Reiniciar TV", vm::askReboot, Modifier.testTag("devtools-reiniciar"), color = AllThisColors.Danger)
-        }
-    }
-}
-
-// ---------- Mando ----------
-
-@Composable
-private fun KeyButton(vm: DeviceToolsController, k: TvKey, primary: Boolean = false) {
-    val m = Modifier.testTag("tecla-${k.name}")
-    if (primary) PrimaryButton(k.label, { vm.key(k) }, m) else SubtleButton(k.label, { vm.key(k) }, m)
-}
-
-@Composable
-private fun RemoteTab(vm: DeviceToolsController) {
-    AllThisCard(Modifier.fillMaxWidth()) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-            KeyButton(vm, TvKey.Up)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KeyButton(vm, TvKey.Left); KeyButton(vm, TvKey.Ok, primary = true); KeyButton(vm, TvKey.Right)
-            }
-            KeyButton(vm, TvKey.Down)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
-                KeyButton(vm, TvKey.Back); KeyButton(vm, TvKey.Home); KeyButton(vm, TvKey.Menu)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                KeyButton(vm, TvKey.VolumeDown); KeyButton(vm, TvKey.PlayPause); KeyButton(vm, TvKey.VolumeUp)
-            }
-            KeyButton(vm, TvKey.Mute)
-        }
-    }
-}
-
-@Composable
-private fun KeyboardCard(vm: DeviceToolsController) {
-    var text by remember { mutableStateOf("") }
-    var problem by remember { mutableStateOf<String?>(null) }
-    AllThisCard(Modifier.fillMaxWidth()) {
-        Title("Teclado")
-        Body("Escribe en el campo de texto que tenga abierto el TV. Sin tildes ni ñ (límite de ADB); máximo ${TextInput.max} caracteres.")
-        AllThisTextField(text, { text = it; problem = null }, "Texto", Modifier.fillMaxWidth().testTag("devtools-texto"))
-        problem?.let { Body(it, color = AllThisColors.Danger) }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(TvKey.Delete, TvKey.Enter).forEach { k -> SubtleButton(k.label, { vm.key(k) }, Modifier.testTag("tecla-${k.name}")) }
-        }
-        PrimaryButton("Enviar al TV", { problem = vm.sendText(text); if (problem == null) text = "" }, Modifier.padding(top = 8.dp).testTag("devtools-enviar-texto"))
-    }
-}
-
-// ---------- Apps ----------
-
-private fun LazyListScope.appsTab(vm: DeviceToolsController, s: DevState, x: com.allthis.ios.adb.TvExtrasState, d: TvDevice) {
-    item("apps-cabecera") {
-        AllThisCard(Modifier.fillMaxWidth()) {
-            Title("Apps instaladas por ti")
-            Body("Las de sistema no se desinstalan desde aquí. Para quitar apps de sistema de forma reversible usa Optimizar.")
-            AllThisTextField(s.appQuery, vm::setAppQuery, "Buscar", Modifier.fillMaxWidth().testTag("devtools-buscar-app"), leading = AllThisIcons.Search)
-            SubtleButton("Actualizar lista", vm::loadApps, icon = AllThisIcons.Refresh)
-        }
-    }
-    item("apps-filtro") { AppFilterCard(vm, x) }
-    val apps = vm.extras.visible(s.visibleApps)
-    if (s.apps != null && apps.isEmpty()) item("apps-vacio") { EmptyState(AllThisIcons.Tv, "Sin apps", "No hay apps de usuario que coincidan.") }
-    apps.forEach { a ->
-        item("app-${a.pkg}") {
-            AllThisCard(Modifier.fillMaxWidth().testTag("app-${a.pkg}")) {
-                Text(a.pkg, color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold)
-                Body(listOfNotNull(a.versionName?.let { "Versión $it" }, a.versionCode?.let { "código $it" }).joinToString(" · ").ifBlank { "Versión: toca «Versión»" })
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SubtleButton("Abrir", { vm.openApp(a.pkg) }, Modifier.testTag("abrir-${a.pkg}"))
-                    SubtleButton("Versión", { vm.details(a.pkg) }, Modifier.testTag("version-${a.pkg}"))
-                    SubtleButton("Detener", { vm.askForceStop(a.pkg) }, Modifier.testTag("detener-${a.pkg}"))
-                    SubtleButton("Desinstalar", { vm.askUninstall(a.pkg) }, Modifier.testTag("desinstalar-${a.pkg}"), color = AllThisColors.Danger)
-                }
-                AppExtras(vm, x, d, a.pkg)
-            }
+            if (s.connected) SubtleButton(if (more) "Menos" else "Más", { more = !more }, Modifier.testTag("devtools-mas"))
+            if (s.connected && more) SubtleButton("Reiniciar TV", vm::askReboot, Modifier.testTag("devtools-reiniciar"), color = AllThisColors.Danger)
         }
     }
 }

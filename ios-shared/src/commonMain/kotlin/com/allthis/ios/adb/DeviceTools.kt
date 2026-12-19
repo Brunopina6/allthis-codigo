@@ -36,6 +36,15 @@ internal data class InvRow(val pkg: String, val enabled: Boolean, val c: Classif
  */
 internal data class Discovered(val name: String, val endpoint: LanEndpoint?, val tls: Boolean, val pairing: Boolean = false)
 
+/** Lo que se sabe de un equipo guardado sin conectar con él. */
+internal enum class Reach(val label: String) {
+    Unknown("Sin comprobar"), Searching("Buscando…"), Seen("En la red"), Moved("En otra dirección"), NotSeen("No se anuncia"),
+    Checking("Comprobando…"), Answers("Responde"), Silent("No responde"),
+}
+
+/** Cómo se maneja el TV desde el mando. */
+internal enum class PadMode(val label: String) { Keys("Cruceta"), Gestures("Gestos"), Mouse("Ratón") }
+
 /** Diálogo de emparejamiento con código abierto para un equipo. */
 internal data class PairUi(val device: TvDevice, val running: Boolean = false, val error: String? = null)
 
@@ -73,11 +82,21 @@ internal data class DevState(
     val discovering: Boolean = false,
     val discovered: List<Discovered> = emptyList(),
     val discoverError: String? = null,
+    /** Ya ha terminado alguna búsqueda desde que se abrió. */
+    val searched: Boolean = false,
+    /** Resultado de «Comprobar» en cada equipo guardado. */
+    val checks: Map<String, Reach> = emptyMap(),
+    /** El mando, abierto encima de la pestaña en la que se esté. */
+    val remoteOpen: Boolean = false,
+    val pad: PadMode = PadMode.Keys,
     val pair: PairUi? = null,
     // Apps
     val apps: List<AppRow>? = null,
     val userPackages: Set<String> = emptySet(),
     val appQuery: String = "",
+    val system: List<AppRow>? = null,
+    /** Nombre visible de cada paquete, si se ha podido leer. */
+    val names: Map<String, String> = emptyMap(),
     // Captura
     val screenshot: ByteArray? = null,
     // Optimización
@@ -98,7 +117,19 @@ internal data class DevState(
     val transfer: Transfer? = null,
 ) {
     val connected: Boolean get() = link == LinkState.Connected
-    val visibleApps: List<AppRow> get() = apps.orEmpty().filter { appQuery.isBlank() || it.pkg.contains(appQuery.trim(), ignoreCase = true) }.sortedBy { it.pkg }
+    fun nameOf(pkg: String): String? = names[pkg] ?: KnownApps.names[pkg]
+    private fun search(l: List<AppRow>?): List<AppRow> { val q = appQuery.trim(); return l.orEmpty().filter { q.isEmpty() || it.pkg.contains(q, true) || nameOf(it.pkg)?.contains(q, true) == true }.sortedBy { (nameOf(it.pkg) ?: it.pkg).lowercase() } }
+    val visibleApps: List<AppRow> get() = search(apps)
+    val visibleSystem: List<AppRow> get() = search(system)
+
+    /** Estado de un equipo guardado con lo que se ha visto: nunca se da por encendido sin prueba. */
+    fun reach(d: TvDevice): Reach = checks[d.id] ?: when {
+        discovered.any { !it.pairing && it.endpoint?.host == d.host } -> Reach.Seen
+        d.service.isNotBlank() && discovered.any { !it.pairing && it.endpoint != null && it.name == d.service.take(60) } -> Reach.Moved
+        discovering -> Reach.Searching
+        searched -> Reach.NotSeen
+        else -> Reach.Unknown
+    }
 }
 
 /**
@@ -117,9 +148,10 @@ internal class DeviceToolsController(
     internal var job: Job? = null
     private val ops = SupervisorJob()
     private var stopBrowse: (() -> Unit)? = null
+    private var searchId = 0
     private val catalog: DebloatCatalog = DebloatCatalog.builtIn
     val extras = TvExtras(this, store, clock)
-    val mirror = TvMirror(this, scope, clock)
+    val mirror = TvMirror(this, clock)
     internal val activeDevice: TvDevice? get() = devices.firstOrNull { it.id == _state.value.activeId }?.takeIf { _state.value.connected }
     /** Ya se ha intentado volver solo desde la última vez que la persona pulsó conectar o que algo funcionó. */
     private var retried = false
@@ -134,9 +166,9 @@ internal class DeviceToolsController(
     internal fun say(m: String) = _state.update { it.copy(message = m) }
 
     fun setTab(t: DevTab) {
-        _state.update { it.copy(tab = t) }
+        _state.update { it.copy(tab = t, remoteOpen = false) }
         if (t != DevTab.Monitor) stopMonitorAuto()
-        if (t != DevTab.Mirror) mirror.stop()
+        if (if (mirror.state.value.mode == MirrorMode.Mouse) t != DevTab.Remote else t != DevTab.Mirror) mirror.stop()
         when (t) {
             DevTab.Apps -> if (_state.value.apps == null) loadApps()
             DevTab.Optimize -> if (_state.value.inventory == null) loadInventory()
@@ -145,6 +177,15 @@ internal class DeviceToolsController(
             else -> Unit
         }
     }
+
+    /** El mando, sin salir de la pestaña: al cerrarlo se vuelve donde se estaba. */
+    fun openRemote(open: Boolean) {
+        _state.update { it.copy(remoteOpen = open && it.tab != DevTab.Remote) }
+        if (!open) stopMouse()
+    }
+
+    fun setPad(p: PadMode) { _state.update { it.copy(pad = p) }; if (p != PadMode.Mouse) stopMouse() }
+    private fun stopMouse() { if (mirror.state.value.mode == MirrorMode.Mouse) mirror.stop() }
 
     // ---------- Equipos ----------
 
@@ -205,9 +246,31 @@ internal class DeviceToolsController(
 
     // ---------- Descubrimiento (Bonjour) ----------
 
-    fun toggleDiscovery() {
-        if (_state.value.discovering) { stopDiscovery(); return }
-        _state.update { it.copy(discovering = true, discovered = emptyList(), discoverError = null) }
+    /** Al entrar: solo busca si la persona ya lo ha aceptado aquí. La primera vez, además, pregunta iOS. */
+    fun searchOnOpen() { if (store.data.value.tvAutoSearch == true && !_state.value.discovering && _state.value.activeId == null) search() }
+    fun allowSearch(on: Boolean) { store.update { it.copy(tvAutoSearch = on) }; if (on) search() else stopDiscovery() }
+
+    fun toggleDiscovery() { if (_state.value.discovering) stopDiscovery() else search() }
+
+    /** ¿Contesta en su dirección guardada? Abre y cierra una conexión con ese puerto, sin enviar nada: el TV no pregunta. */
+    fun check(d: TvDevice) {
+        val ep = LanAddress.fromDiscovered(d.host, d.port) ?: return say("La dirección guardada no es válida")
+        _state.update { it.copy(checks = it.checks + (d.id to Reach.Checking)) }
+        NetProbe.tcp(ep.host, ep.port, 3_000) { r -> _state.update { it.copy(checks = it.checks + (d.id to if (r.ok) Reach.Answers else Reach.Silent)) } }
+    }
+
+    /** Guarda un equipo encontrado y lo conecta. Solo cuando la persona lo pulsa. @return el problema o null. */
+    fun addAndConnect(f: Discovered): String? {
+        val ep = f.endpoint ?: return "No tiene una IP privada utilizable"
+        if (devices.none { it.host == ep.host && it.port == ep.port }) addDevice(f.name, ep.toString(), f.name)?.let { return it }
+        devices.firstOrNull { it.host == ep.host && it.port == ep.port }?.let { if (f.tls && !it.paired) openPair(it) else connect(it) }
+        return null
+    }
+
+    fun search() {
+        stopDiscovery()
+        val mine = ++searchId
+        _state.update { it.copy(discovering = true, discovered = emptyList(), discoverError = null, checks = emptyMap()) }
         stopBrowse = NetProbe.browse(discoveryTypes, onFound = { svc ->
             val pairing = svc.type.contains("pairing")
             val tls = svc.type.contains("tls")
@@ -223,7 +286,7 @@ internal class DeviceToolsController(
             val host = svc.host
             if (ip != null) show(listOf(ip)) else if (host != null) NetProbe.resolve(host) { ips, _ -> show(ips.orEmpty()) }
         }, onError = { e -> _state.update { it.copy(discoverError = e, discovering = false) } })
-        scope.launch { kotlinx.coroutines.delay(20_000); if (_state.value.discovering) stopDiscovery() }
+        scope.launch { kotlinx.coroutines.delay(searchMs); if (_state.value.discovering && searchId == mine) { stopDiscovery(); _state.update { it.copy(searched = true) } } }
     }
 
     fun stopDiscovery() {
@@ -239,8 +302,9 @@ internal class DeviceToolsController(
     private fun open(d: TvDevice, again: Boolean = false, search: Boolean = true) {
         val ep = LanAddress.fromDiscovered(d.host, d.port) ?: return say("La dirección guardada no es válida")
         disconnect()
+        stopDiscovery()
         _state.update {
-            DevState(activeId = d.id, link = LinkState.Connecting, discovered = it.discovered, tab = if (again) it.tab else DevTab.Remote, linkMessage = if (again) "Se ha cortado. Volviendo a conectar…" else null, message = if (again) it.message else null)
+            DevState(pad = it.pad, activeId = d.id, link = LinkState.Connecting, discovered = it.discovered, tab = if (again) it.tab else DevTab.Remote, linkMessage = if (again) "Se ha cortado. Volviendo a conectar…" else null, message = if (again) it.message else null)
         }
         job = scope.launch {
             var answered = false
@@ -421,10 +485,20 @@ internal class DeviceToolsController(
         _state.update { st -> st.copy(userPackages = user.map { it.name }.toSet(), apps = user.map { AppRow(it.name, it.versionCode, true) }) }
     }
 
+    fun loadSystemApps() = withAdb("Leyendo las del sistema") { c ->
+        val all = AdbParsers.packagesOrNull(c.shell(AdbCommands.listPackages(PackageScope.System, withVersions = false)))
+        if (all == null) say("El TV no ha dado esa lista") else _state.update { st -> st.copy(system = all.map { AppRow(it.name, it.versionCode, false) }) }
+    }
+
+    internal fun appNames(n: Map<String, String>) = _state.update { it.copy(names = it.names + n) }
+
     /** Versión visible de una app (`dumpsys package`). */
-    fun details(pkg: String) = withAdb("Leyendo la versión") { c ->
+    fun details(pkg: String) = withAdb("Leyendo la versión") { c -> readDetails(c, pkg) }
+
+    internal suspend fun readDetails(c: AdbClient, pkg: String) {
         val d = AdbParsers.packageDetails(c.shell(AdbCommands.dumpsysPackage(pkg)).output)
-        _state.update { st -> st.copy(apps = st.apps?.map { if (it.pkg == pkg) it.copy(versionName = d.versionName ?: "No disponible", versionCode = d.versionCode ?: it.versionCode) else it }) }
+        fun List<AppRow>.with() = map { if (it.pkg == pkg) it.copy(versionName = d.versionName ?: "No disponible", versionCode = d.versionCode ?: it.versionCode) else it }
+        _state.update { st -> st.copy(apps = st.apps?.with(), system = st.system?.with()) }
     }
 
     fun openApp(pkg: String) = withAdb("Abriendo") { c ->
@@ -686,6 +760,7 @@ internal class DeviceToolsController(
         const val tlsTimeoutMs = 10_000
         /** Espera antes de volver a conectar solo tras un corte (las pruebas la acortan). */
         internal var comeBackMs = 1_500L
+        internal var searchMs = 20_000L
         /** Espera entre las dos lecturas de /proc/stat (las pruebas la acortan). */
         internal var cpuGapMs = 1_000L
         /** Cada cuánto se refresca el Monitor en automático (las pruebas lo acortan). */

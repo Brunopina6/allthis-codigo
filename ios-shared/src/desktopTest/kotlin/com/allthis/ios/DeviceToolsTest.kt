@@ -432,6 +432,7 @@ class DeviceToolsTest {
         rule.waitUntil(15_000) { rule.onAllNodesWithTag("devtools-modelo").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Conectado").assertExists()
         assertEquals("Ugoos SK1 · Android 11 (API 30)", textOf("devtools-modelo"))
+        rule.onNodeWithTag("devtools-mas").performClick()
         assertTrue(textOf("devtools-huella").contains(":"))
         val saved = store.data.value.tvDevices.first()
         assertTrue(saved.authorized); assertEquals("SK1", saved.model); assertEquals("11", saved.androidVersion)

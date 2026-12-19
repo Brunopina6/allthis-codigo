@@ -64,7 +64,7 @@ targets:
             CFBundleURLSchemes: [allthis]
         NSFaceIDUsageDescription: "AllThis usa Face ID para bloquear tus datos si tú lo activas en Ajustes."
         NSMotionUsageDescription: "AllThis mira en Movimiento y forma física cuándo ibas en coche los últimos 7 días, solo si activas «Detectar trayectos con Movimiento», para proponerte los trayectos que guardar. No ve la ruta ni los lugares, y nada sale del iPhone."
-        NSLocalNetworkUsageDescription: "AllThis busca y comprueba equipos de tu red local (impresoras, altavoces, tu router o tu propio servidor) solo cuando tú lo pides en CyberLab o en el asistente."
+        NSLocalNetworkUsageDescription: "AllThis busca y comprueba equipos de tu red local (impresoras, altavoces, tu router o tu propio servidor) solo cuando tú lo pides en CyberLab o en el asistente, y tus televisores al abrir Device Tools si lo activas."
         NSBonjourServices: ["_http._tcp", "_https._tcp", "_airplay._tcp", "_raop._tcp", "_googlecast._tcp", "_ipp._tcp", "_ipps._tcp", "_printer._tcp", "_pdl-datastream._tcp", "_scanner._tcp", "_smb._tcp", "_afpovertcp._tcp", "_ssh._tcp", "_sftp-ssh._tcp", "_rfb._tcp", "_hap._tcp", "_homekit._tcp", "_companion-link._tcp", "_spotify-connect._tcp", "_daap._tcp", "_adb._tcp", "_adb-tls-connect._tcp", "_adb-tls-pairing._tcp"]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

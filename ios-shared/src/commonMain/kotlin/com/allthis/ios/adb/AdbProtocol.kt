@@ -85,6 +85,7 @@ internal class AdbClient private constructor(private var socket: AdbSocket) : Ad
     private var nextLocal = 1
     private val mutex = Mutex()
     private var closed = false
+    val isOpen: Boolean get() = !closed
 
     val props: Map<String, String> get() = AdbParsers.banner(banner)
 

@@ -80,6 +80,7 @@ class FakeScrcpy(private val width: Int = 1280, private val height: Int = 720, p
     }
 
     fun send(config: Boolean, key: Boolean, pts: Long, data: ByteArray) { video += packet(config, key, pts, data) }
+    fun raw(b: ByteArray) { video += b }
     fun resize(w: Int, h: Int) { video += size(w, h) }
     fun die() { sockets.forEach { it.end() }; process?.end() }
 

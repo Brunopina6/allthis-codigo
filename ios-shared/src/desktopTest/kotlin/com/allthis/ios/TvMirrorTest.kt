@@ -33,6 +33,7 @@ import com.allthis.ios.data.Licenses
 import com.allthis.ios.data.Store
 import com.allthis.ios.res.Res
 import com.allthis.ios.ui.MirrorTab
+import com.allthis.ios.ui.MousePad
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,7 +64,7 @@ class TvMirrorTest {
     }
 
     @After fun cerrar() {
-        scope.cancel(); server?.close(); AdbNet.redirect = null
+        scope.cancel(); server?.close(); segundo?.close(); AdbNet.redirect = null
         AdbMux.pingMs = 10_000; TvMirror.retryMs = 100; TvMirror.loadServer = null
     }
 
@@ -110,7 +111,7 @@ class TvMirrorTest {
 
     @Test fun ordenDeArranque() {
         assertEquals(
-            "CLASSPATH=/data/local/tmp/allthis-scrcpy-server.jar app_process / com.genymobile.scrcpy.Server 5.1 scid=0000002a log_level=info tunnel_forward=true audio=false video=false control=true clipboard_autosync=false",
+            "CLASSPATH=/data/local/tmp/allthis-scrcpy-0000002a.jar app_process / com.genymobile.scrcpy.Server 5.1 scid=0000002a log_level=info tunnel_forward=true audio=false video=false control=true clipboard_autosync=false",
             Scrcpy.start(42, video = false).text,
         )
         assertTrue("video=true" in Scrcpy.start(1, true).text && "video_codec=h264" in Scrcpy.start(1, true).text)
@@ -170,8 +171,8 @@ class TvMirrorTest {
         val f = FakeScrcpy()
         val c = conectado(f)
         val lienzo = Lienzo()
-        c.mirror.feed.attach(lienzo)
         c.mirror.start(MirrorMode.Screen)
+        c.mirror.state.value.session!!.feed.attach(lienzo)
         espera("imagen") { c.mirror.state.value.live }
         assertEquals(1280 to 720, c.mirror.state.value.let { it.width to it.height })
         assertEquals(Scrcpy.sha256, f.jarSha)
@@ -182,7 +183,7 @@ class TvMirrorTest {
         assertEquals(listOf("config 4 2", "clave 20004", "cuadro 54"), lienzo.seen.toList())
         // El mando sigue funcionando por su conexión.
         c.key(TvKey.entries.first()); espera("mando") { server!!.commands.any { it.startsWith("input keyevent") } }
-        c.mirror.touch(ScrcpyControl.Touch.Down, 0.5f, 0.5f); c.mirror.touch(ScrcpyControl.Touch.Up, 1f, 2f)
+        c.mirror.state.value.session!!.touch(ScrcpyControl.Touch.Down, 0.5f, 0.5f); c.mirror.state.value.session!!.touch(ScrcpyControl.Touch.Up, 1f, 2f)
         espera("toques") { f.control.count { it[0].toInt() == 2 } == 2 }
         val t = f.control.filter { it[0].toInt() == 2 }
         assertContentEquals(ScrcpyControl.touch(ScrcpyControl.Touch.Down, 640, 360, 1280, 720), t[0])
@@ -190,15 +191,14 @@ class TvMirrorTest {
         f.resize(720, 1280); espera("giro") { c.mirror.state.value.width == 720 }
         c.mirror.stop()
         assertEquals(null, c.mirror.state.value.mode)
-        espera("limpieza") { server!!.commands.any { it == "rm -f ${Scrcpy.remotePath}" } }
+        espera("limpieza") { server!!.commands.any { it.startsWith("rm -f /data/local/tmp/allthis-scrcpy-") && it.substringAfter("scrcpy-") == f.command.substringAfter("scrcpy-").substringBefore(' ') } }
         assertTrue(c.state.value.connected)
     }
 
     @Test fun trasUnFalloEsperaAlSiguienteCuadroCompleto() {
         val f = FakeScrcpy(); val c = conectado(f)
         val lienzo = Lienzo { it != 1 }
-        c.mirror.feed.attach(lienzo)
-        c.mirror.start(MirrorMode.Screen); espera("imagen") { c.mirror.state.value.live }
+        c.mirror.start(MirrorMode.Screen); c.mirror.state.value.session!!.feed.attach(lienzo); espera("imagen") { c.mirror.state.value.live }
         f.send(true, false, 0, config); f.send(false, true, 1, nal(0x65, 10)); f.send(false, false, 2, nal(0x41, 20))
         espera("petición") { f.control.any { it[0].toInt() == 17 } }
         f.send(false, false, 3, nal(0x41, 30)); f.send(false, true, 4, nal(0x65, 40))
@@ -211,8 +211,8 @@ class TvMirrorTest {
         c.mirror.start(MirrorMode.Mouse); espera("ratón") { c.mirror.state.value.live }
         assertTrue("video=false" in f.command)
         assertEquals(1, f.openSockets)
-        repeat(100) { c.mirror.mouseMove(7, -3) }
-        c.mirror.mouseClick(); c.mirror.mouseClick(secondary = true); c.mirror.mouseWheel(-2)
+        repeat(100) { c.mirror.state.value.session!!.mouseMove(7, -3) }
+        c.mirror.state.value.session!!.mouseClick(); c.mirror.state.value.session!!.mouseClick(secondary = true); c.mirror.state.value.session!!.mouseWheel(-2)
         fun informes() = f.control.filter { it[0].toInt() == 13 }
         espera("rueda") { informes().lastOrNull()?.get(8)?.toInt() == -2 }
         val i = informes()
@@ -256,15 +256,87 @@ class TvMirrorTest {
         val c = conectado(FakeScrcpy())
         c.setTab(DevTab.Mirror); c.mirror.start(MirrorMode.Screen); espera("imagen") { c.mirror.state.value.live }
         c.setTab(DevTab.Remote); assertEquals(null, c.mirror.state.value.mode)
-        c.setTab(DevTab.Mirror); c.mirror.start(MirrorMode.Mouse); espera("ratón") { c.mirror.state.value.live }
+        c.mirror.start(MirrorMode.Mouse); espera("ratón") { c.mirror.state.value.live }
+        c.setTab(DevTab.Apps); assertEquals(null, c.mirror.state.value.mode)
+        c.openRemote(true); c.mirror.start(MirrorMode.Mouse); espera("ratón") { c.mirror.state.value.live }
+        c.openRemote(false); assertEquals(null, c.mirror.state.value.mode)
+        // De ratón a pantalla sin apagar: cada uno con su archivo.
+        c.mirror.start(MirrorMode.Mouse); c.setTab(DevTab.Mirror); c.mirror.start(MirrorMode.Screen); espera("imagen") { c.mirror.state.value.width > 0 }
         c.disconnect(); assertEquals(null, c.mirror.state.value.mode)
         c.mirror.start(MirrorMode.Screen); assertEquals(null, c.mirror.state.value.mode)
+    }
+
+    // ---------- Cambios rápidos (revisión de Codex, 19-dic) ----------
+
+    private var segundo: FakeAdbServer? = null
+
+    /** Dos televisores; cada dirección lleva al suyo. */
+    private fun dos(a: FakeScrcpy, b: FakeScrcpy): DeviceToolsController {
+        val c = conectado(a)
+        val srvA = server!!
+        val srvB = FakeAdbServer().also { it.scrcpy = b; segundo = it }
+        AdbNet.redirect = { h, _ -> "127.0.0.1" to if (h == "192.168.1.51") srvB.port else srvA.port }
+        assertEquals(null, c.addDevice("Cocina", "192.168.1.51"))
+        return c
+    }
+
+    @Test fun loAtrasadoDeUnTvNoLlegaAlSiguiente() {
+        val a = FakeScrcpy(); val b = FakeScrcpy(width = 1920, height = 1080)
+        val c = dos(a, b)
+        val atascado = java.util.concurrent.CountDownLatch(1); val dentro = java.util.concurrent.CountDownLatch(1)
+        val viejo = Lienzo { dentro.countDown(); atascado.await(); true }
+        c.mirror.start(MirrorMode.Screen); c.mirror.state.value.session!!.feed.attach(viejo); espera("primer TV") { c.mirror.state.value.live }
+        val primera = c.mirror.state.value.session!!
+        // En un solo trozo: un cuadro que se atasca al dibujar y, detrás, un tamaño y un cuadro más.
+        a.raw(FakeScrcpy.packet(true, false, 0, config) + FakeScrcpy.packet(false, true, 1, nal(0x65, 10)) + FakeScrcpy.size(100, 100) + FakeScrcpy.packet(false, true, 2, nal(0x65, 77)))
+        assertTrue(dentro.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        c.connect(c.devices.first { it.alias == "Cocina" }); espera("segundo TV") { c.state.value.connected && c.state.value.activeId != c.devices.first().id }
+        c.mirror.start(MirrorMode.Screen); espera("su imagen") { c.mirror.state.value.width == 1920 }
+        val nuevo = Lienzo(); c.mirror.state.value.session!!.feed.attach(nuevo)
+        b.send(true, false, 0, config); b.send(false, true, 1, nal(0x65, 30)); espera("su cuadro") { "clave 34" in nuevo.seen }
+        atascado.countDown(); a.die(); Thread.sleep(400)
+        assertEquals(1920 to 1080, c.mirror.state.value.let { it.width to it.height }); assertTrue(c.mirror.state.value.live)
+        assertEquals(listOf("config 4 2", "clave 34"), nuevo.seen.toList())
+        c.mirror.state.value.session!!.touch(ScrcpyControl.Touch.Down, 0.5f, 0.5f)
+        // Un gesto que empezó en el primero y acaba ahora no llega al segundo.
+        primera.touch(ScrcpyControl.Touch.Down, 0.1f, 0.1f); primera.mouseMove(9, 9)
+        espera("toque en el segundo") { b.control.any { it[0].toInt() == 2 } }
+        Thread.sleep(200); assertEquals(1, b.control.count { it[0].toInt() in listOf(2, 13) })
+        assertTrue(a.control.none { it[0].toInt() == 2 }, "el primero no recibe los gestos del segundo")
+        c.mirror.stop()
+    }
+
+    @Test fun cambiosSeguidosDejanSoloElUltimo() {
+        val a = FakeScrcpy(); val c = conectado(a)
+        repeat(15) { i ->
+            c.mirror.start(MirrorMode.Mouse); Thread.sleep((i * 7L) % 40); c.mirror.state.value.session!!.mouseHold(true); c.mirror.state.value.session!!.mouseMove(5, 5)
+            c.mirror.start(MirrorMode.Screen); Thread.sleep((i * 11L) % 40)
+        }
+        espera("pantalla") { c.mirror.state.value.let { it.live && it.mode == MirrorMode.Screen } }
+        Thread.sleep(400)
+        assertEquals(listOf(true, MirrorMode.Screen, null, false), c.mirror.state.value.let { listOf(it.live, it.mode, it.error, it.holding) })
+        c.mirror.stop(); Thread.sleep(400)
+        assertEquals(null, c.mirror.state.value.mode); assertEquals(null, c.mirror.state.value.error)
+        espera("sin restos en el TV") { server!!.files.keys.none { "scrcpy" in it } }
+    }
+
+    @Test fun alSalirSeSueltaElBotonYElDedo() {
+        for (salir in listOf<(DeviceToolsController) -> Unit>({ it.mirror.stop() }, { it.setTab(DevTab.Apps) }, { it.setPad(com.allthis.ios.adb.PadMode.Gestures) }, { it.disconnect() }, { it.close() })) {
+            server?.close(); limpio(); val f = FakeScrcpy(); val c = conectado(f)
+            c.mirror.start(MirrorMode.Mouse); espera("ratón") { c.mirror.state.value.live }
+            c.mirror.state.value.session!!.mouseHold(true); espera("apretado") { f.control.any { it[0].toInt() == 13 && it[5].toInt() == 1 } }
+            salir(c); espera("suelta el botón") { f.control.last().let { it[0].toInt() == 13 && it[5].toInt() == 0 } }
+        }
+        server?.close(); limpio(); val f = FakeScrcpy(); val c = conectado(f)
+        c.mirror.start(MirrorMode.Screen); espera("imagen") { c.mirror.state.value.live }
+        c.mirror.state.value.session!!.touch(ScrcpyControl.Touch.Down, 0.5f, 0.5f); espera("dedo") { f.control.any { it[0].toInt() == 2 } }
+        c.setTab(DevTab.Remote); espera("suelta el dedo") { f.control.last().let { it[0].toInt() == 2 && it[1].toInt() == 1 } }
     }
 
     @Test fun desplazarLaListaNoLoApagaYSalirSi() {
         val f = FakeScrcpy(); val c = conectado(f)
         val ver = androidx.compose.runtime.mutableStateOf(true)
-        rule.setContent { EnHiloInterfaz { if (ver.value) MirrorTab(c.mirror) } }
+        rule.setContent { EnHiloInterfaz { if (ver.value) MousePad(c) } }
         c.mirror.start(MirrorMode.Mouse); espera("ratón") { c.mirror.state.value.live }
         ver.value = false; rule.waitForIdle()
         assertTrue(c.mirror.state.value.live)
@@ -289,7 +361,6 @@ class TvMirrorTest {
         }
         foto("inicio")
         c.mirror.start(MirrorMode.Screen); espera("imagen") { c.mirror.state.value.live }; foto("pantalla"); c.mirror.stop()
-        c.mirror.start(MirrorMode.Mouse); espera("ratón") { c.mirror.state.value.live }; foto("raton"); c.mirror.stop()
     }
 
     // ---------- Pantalla ----------
@@ -297,23 +368,35 @@ class TvMirrorTest {
     @OptIn(ExperimentalTestApi::class)
     @Test fun panelDelRatonYToquesEnLaImagen() {
         val f = FakeScrcpy(); val c = conectado(f)
-        rule.setContent { EnHiloInterfaz { MirrorTab(c.mirror) } }
-        rule.onNodeWithTag("directo-raton").performClick()
-        rule.waitUntil(20_000) { rule.onAllNodesWithTag("directo-panel").fetchSemanticsNodes().isNotEmpty() }
+        val raton = androidx.compose.runtime.mutableStateOf(true)
+        rule.setContent { EnHiloInterfaz { androidx.compose.foundation.layout.Column { if (raton.value) MousePad(c) else MirrorTab(c.mirror) } } }
+        rule.onNodeWithTag("raton-encender").performClick()
+        rule.waitUntil(20_000) { rule.onAllNodesWithTag("panel-tactil").fetchSemanticsNodes().isNotEmpty() }
         fun informes() = f.control.filter { it[0].toInt() == 13 }
-        rule.onNodeWithTag("directo-panel").performTouchInput { swipe(Offset(50f, 50f), Offset(150f, 50f), 200) }
+        rule.onNodeWithTag("panel-tactil").performTouchInput { swipe(Offset(50f, 50f), Offset(150f, 50f), 200) }
         espera("movimiento") { informes().sumOf { it[6].toInt() } > 50 }
         assertTrue(informes().all { it[5].toInt() == 0 }, "deslizar no hace clic")
-        rule.onNodeWithTag("directo-panel").performTouchInput { click(center) }
+        rule.onNodeWithTag("panel-tactil").performTouchInput { click(center) }
         espera("clic") { informes().any { it[5].toInt() == 1 } }
         val antes = informes().sumOf { it[8].toInt() }
-        rule.onNodeWithTag("directo-panel").performTouchInput {
+        rule.onNodeWithTag("panel-tactil").performTouchInput {
             down(0, Offset(50f, 50f)); down(1, Offset(90f, 50f))
             repeat(10) { moveBy(0, Offset(0f, 12f)); moveBy(1, Offset(0f, 12f)) }
             up(0); up(1)
         }
         espera("rueda") { informes().sumOf { it[8].toInt() } > antes }
-        rule.onNodeWithTag("directo-parar").performClick()
+        // Arrastrar: el botón sigue apretado mientras se mueve.
+        val n = informes().size
+        rule.onNodeWithTag("raton-arrastrar").performClick()
+        rule.onNodeWithTag("panel-tactil").performTouchInput { swipe(Offset(50f, 50f), Offset(150f, 50f), 200) }
+        rule.onNodeWithTag("raton-arrastrar").performClick()
+        espera("soltar") { informes().size > n + 1 && informes().last()[5].toInt() == 0 }
+        assertTrue(informes().drop(n).dropLast(1).all { it[5].toInt() == 1 } && informes().drop(n).sumOf { it[6].toInt() } > 50)
+        // La banda de al lado mueve la rueda.
+        val rueda = informes().count { it[8].toInt() != 0 }
+        rule.onNodeWithTag("panel-banda").performTouchInput { swipe(Offset(20f, 50f), Offset(20f, 150f), 200) }
+        espera("banda") { informes().count { it[8].toInt() != 0 } > rueda }
+        raton.value = false; rule.waitForIdle()
         rule.onNodeWithTag("directo-ver").performClick()
         rule.waitUntil(20_000) { rule.onAllNodesWithTag("directo-imagen").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("directo-imagen").assertIsDisplayed().performTouchInput { click(center) }

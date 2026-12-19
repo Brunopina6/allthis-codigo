@@ -22,7 +22,12 @@
 - **A mi alrededor.** Al tocar un punto del mapa, su ficha se abre al pie con las rutas y el teléfono, sin buscarlo en la lista. Al cambiar de punto se ve
   siempre el nombre nuevo, y si un filtro oculta el lugar, su ficha no vuelve sola.
 - **Temas Neón, Amatista y Azul.** El resplandor del fondo llega hasta arriba, sin la raya de debajo de la hora.
-- **Todo lo de hoy, sin compilar para iOS ni probar en el iPhone.**
+- **Device Tools, «En directo».** La pantalla del televisor en el iPhone, tocándola con el dedo, y el iPhone como ratón. Usa el programa libre scrcpy 5.1
+  (Apache 2.0), que no se instala y se borra solo del TV. Sin sonido. **Probado solo con un televisor simulado: el vídeo no se ha visto aún en un iPhone.**
+- **Device Tools, entrada y mando nuevos.** Al entrar ves el último televisor, los que se anuncian en tu Wi-Fi y los guardados, con su estado. El mando está a
+  mano en todas las pestañas, con cruceta, panel de gestos o ratón, y las aplicaciones salen con su nombre y versión. Buscar en la red se pregunta la primera vez.
+- **Arreglado:** la app de iPhone no compilaba desde el cambio de iconos; faltaban tres `import`.
+- **Todo lo de hoy compila para iPhone en Windows, pero sin enlazar la app ni probarla en el iPhone.**
 
 ## 18-dic-2026 · iPhone, rama `codex-claude/temas-logo` (sin subir)
 
