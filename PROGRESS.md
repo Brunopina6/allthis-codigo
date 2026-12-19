@@ -80,7 +80,7 @@
 | Tema | Estado | Motivo |
 |---|---|---|
 | Enlazar la app y probar en el iPhone todo lo de hoy | Pendiente | El Kotlin de iPhone compila en Windows; enlazar y el Swift necesitan macOS / GitHub Actions; sin gasto ni subida |
-| Suite de escritorio completa | Hecha (19-dic, sobre `91c0065`) | 149 clases en 12 grupos en serie: 1.931 pruebas, 0 fallos (el grupo 0 se repitió tras un corte por memoria). Antes, sobre `1b7948b`: 1.912. Después cambió solo el mover archivos de Device Tools: repetidas las 4 clases que usan el TV simulado y `ArquitecturaTest`. Una omitida a propósito: `BuscadorArchivosTest.redReal` (necesita Internet, `ALLTHIS_RED=1`). Segundos por grupo (0–11): 47, 42, 46, 38, 46, 123, 93, 156, 56, 51, 23, 56 |
+| Suite de escritorio completa | Hecha (19-dic, sobre `91c0065`) | 149 clases en 12 grupos en serie: 1.931 pruebas, 0 fallos (un corte por memoria paró el grupo 1, que se repitió entero). Antes, sobre `1b7948b`: 1.912. Después cambió solo el mover archivos de Device Tools: repetidas las 4 clases que usan el TV simulado y `ArquitecturaTest`. Una omitida a propósito: `BuscadorArchivosTest.redReal` (necesita Internet, `ALLTHIS_RED=1`). Segundos por grupo (0–11): 47, 42, 46, 38, 46, 123, 93, 156, 56, 51, 23, 56 |
 | Compilar Android tras tocar `HomeDecor.kt` (archivo compartido) | Pendiente | Este PC no tiene el SDK de Android |
 | Subir a GitHub | En espera | Orden de Bruno (19-dic): nada de push, Actions ni publicación hasta que esté completo, verificado y revisado por Codex |
 | Cartelera de cines | Bloqueado | Sin fuente legal abierta |
