@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import com.allthis.core.designsystem.component.pressable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.allthis.core.designsystem.component.AllThisCard
 import com.allthis.core.designsystem.component.AllThisTextField
 import com.allthis.core.designsystem.component.ChoiceChips
@@ -73,6 +76,8 @@ import kotlinx.datetime.plus
 
 // ---------- Finanzas ----------
 
+private const val FINANCE_FORM = "finanzas-formulario"
+
 @Composable
 fun FinanceScreen(
     movements: List<Movement>,
@@ -103,23 +108,51 @@ fun FinanceScreen(
     rowFlags: (year: Int, month: Int) -> Map<String, String> = { _, _ -> emptyMap() },
 ) {
     val today = Format.today()
-    var editing by remember { mutableStateOf<Movement?>(null) }
+    // El borrador (y qué movimiento se edita) se conserva al abrir otro apartado y volver: sin el identificador, un movimiento
+    // a medio editar volvería como uno nuevo y se guardaría dos veces.
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = editingId?.let { id -> movements.firstOrNull { it.id == id } }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var year by remember { mutableStateOf(today.year) }
-    var month by remember { mutableStateOf(today.month.ordinal + 1) }
-    var income by remember { mutableStateOf(false) }
-    var refund by remember { mutableStateOf(false) }
-    var transfer by remember { mutableStateOf(false) }
-    var amount by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(expenseCats.first()) }
-    var note by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(today.toString()) }
+    var year by rememberSaveable { mutableStateOf(today.year) }
+    var month by rememberSaveable { mutableStateOf(today.month.ordinal + 1) }
+    var income by rememberSaveable { mutableStateOf(false) }
+    var refund by rememberSaveable { mutableStateOf(false) }
+    var transfer by rememberSaveable { mutableStateOf(false) }
+    var amount by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf(expenseCats.first()) }
+    var note by rememberSaveable { mutableStateOf("") }
+    var date by rememberSaveable { mutableStateOf(today.toString()) }
     var newCat by remember { mutableStateOf<String?>(null) }
-    var filter by remember { mutableStateOf("Todos") }
+    var filter by rememberSaveable { mutableStateOf("Todos") }
     var showHeld by remember { mutableStateOf(false) }
     var heldDelete by remember { mutableStateOf<Movement?>(null) }
     val focus = LocalFocusManager.current
+    val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val formIndex = if (links.isNotEmpty()) 2 else 1
+    fun clearForm() { editingId = null; amount = ""; note = ""; date = today.toString() }
+    // Si el que se editaba ya no está (borrado desde otro sitio), el formulario vuelve a «nuevo» en vez de crear una copia.
+    androidx.compose.runtime.LaunchedEffect(editingId, editing == null) { if (editingId != null && editing == null) clearForm() }
+    val kindNow = if (transfer) "Transferencia" else if (refund) "Devolución" else if (income) "Ingreso" else "Gasto"
+    fun chooseKind(k: String) {
+        transfer = k == "Transferencia"; refund = k == "Devolución"; income = k == "Ingreso" || refund
+        category = (if (income && !refund) incomeCats else expenseCats).first()
+    }
+    // «Gasto / Ingreso» al pie solo cuando el formulario no se ve: nunca hay dos juegos de botones a la vez.
+    // «A la vista»: los selectores de tipo (lo primero del formulario) asoman por encima de donde iría la barra, o se ve buena parte de él.
+    val chipsPx = with(androidx.compose.ui.platform.LocalDensity.current) { 16.dp.toPx() + 36.sp.toPx() }
+    val barPx = with(androidx.compose.ui.platform.LocalDensity.current) { 74.dp.toPx() }
+    val formInView by remember(listState, chipsPx, barPx) {
+        androidx.compose.runtime.derivedStateOf {
+            val info = listState.layoutInfo
+            val form = info.visibleItemsInfo.firstOrNull { it.key == FINANCE_FORM }
+            val height = info.viewportEndOffset - info.viewportStartOffset
+            if (info.totalItemsCount == 0) true
+            else if (form == null) false
+            else if (form.offset < info.viewportEndOffset - barPx && form.offset + chipsPx > info.viewportStartOffset) true
+            else (minOf(form.offset + form.size, info.viewportEndOffset) - maxOf(form.offset, info.viewportStartOffset)) >= minOf(form.size, height * 2 / 5)
+        }
+    }
     val cents = Format.parseMoney(amount)
     val validDate = Format.parseDate(date)
     val prefix = "$year-${month.toString().padStart(2, '0')}"
@@ -142,7 +175,9 @@ fun FinanceScreen(
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Finanzas", onBack, icon = AllThisIcons.Finances)
-        LazyColumn(state = listState, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth()) {
+        // Hueco al final para que la barra flotante no tape lo último de la lista.
+        LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 156.dp), modifier = Modifier.fillMaxSize().testTag("finanzas-lista"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,7 +186,8 @@ fun FinanceScreen(
                             modifier = Modifier.weight(1f).testTag("mes-finanzas"))
                         MonthArrow(true) { if (month == 12) { month = 1; year++ } else month++ }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    // Con letra grande no caben en una línea: la segunda baja entera en vez de perder la cantidad.
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                         Pill("Ingresos ${Format.money(inSum)}", container = AllThisColors.SageContainer, content = AllThisColors.SageDeep)
                         Pill("Gastos ${Format.money(outSum)}", container = AllThisColors.PeachContainer, content = AllThisColors.Ink)
                     }
@@ -167,25 +203,22 @@ fun FinanceScreen(
                     if (open) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { links.forEach { (t, go) -> SubtleButton("$t ›", go) } }
                 }
             }
-            item {
+            item(key = FINANCE_FORM) {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     val ed = editing
                     if (ed != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Editando el movimiento del ${Format.date(ed.date)}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-                        SubtleButton("Cancelar", { editing = null; amount = ""; note = ""; date = today.toString() })
+                        SubtleButton("Cancelar", { clearForm() })
                     }
                     if (ed != null) com.allthis.ios.data.MoveKind.statusLabel(ed)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
                     val types = (if (onAddRefund != null || ed?.kind == com.allthis.ios.data.MoveKind.REFUND) listOf("Gasto", "Ingreso", "Devolución") else listOf("Gasto", "Ingreso")) +
                         (if (onAddTransfer != null && ed == null) listOf("Transferencia") else emptyList())
-                    ChoiceChips(types, if (transfer) "Transferencia" else if (refund) "Devolución" else if (income) "Ingreso" else "Gasto", { it }, {
-                        transfer = it == "Transferencia"; refund = it == "Devolución"; income = it == "Ingreso" || refund
-                        category = (if (income && !refund) incomeCats else expenseCats).first()
-                    })
+                    ChoiceChips(types, kindNow, { it }, { chooseKind(it) })
                     if (refund) Text("Una devolución resta del gasto de su categoría; no cuenta como ingreso.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     if (transfer) Text("Entre tus propias cuentas (por ejemplo, de la cuenta de la nómina a la de ahorro): no cuenta como gasto ni como ingreso y se guarda en «No cuentan». Pon en la nota de qué cuenta a cuál.",
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     Spacer(Modifier.height(8.dp))
-                    AllThisTextField(amount, { amount = it }, "Importe (€)", Modifier.fillMaxWidth().testTag("importe"), number = true, isError = amount.isNotBlank() && cents == null,
+                    AllThisTextField(amount, { amount = it }, "Importe (€)", Modifier.fillMaxWidth().focusRequester(amountFocus).testTag("importe"), number = true, isError = amount.isNotBlank() && cents == null,
                         supporting = if (amount.isNotBlank() && cents == null) "Escribe un importe como 12,50" else null)
                     Spacer(Modifier.height(8.dp))
                     val cats = (if (income && !refund) incomeCats else expenseCats).let { base -> if (category in base) base else base + category }
@@ -205,7 +238,9 @@ fun FinanceScreen(
                     Spacer(Modifier.height(8.dp))
                     DateField("Fecha", date, { if (it != null) date = it })
                     Spacer(Modifier.height(8.dp))
-                    PrimaryButton(if (ed != null) "Guardar cambios" else "Guardar", {
+                    PrimaryButton(if (ed != null) "Guardar cambios" else "Guardar", save@{
+                        // Dos toques muy seguidos: el primero ya vació el importe, así que el segundo no apunta otra vez lo mismo.
+                        if (amount.isBlank()) return@save
                         if (ed != null && onUpdate != null) {
                             // Guardar a mano confirma lo que estaba «por revisar»; cambiar la categoría enseña la regla del comercio.
                             onUpdate(ed.copy(cents = cents!!, income = income, category = category, note = note.trim(), date = validDate!!,
@@ -216,7 +251,7 @@ fun FinanceScreen(
                             if (cents!! > 0) { onAddTransfer(cents, note, validDate!!); showHeld = true }
                         } else if (refund && onAddRefund != null) onAddRefund(cents!!, category, note, validDate!!)
                         else onAdd(cents!!, income, category, note, validDate!!)
-                        editing = null; amount = ""; note = ""; focus.clearFocus()
+                        editingId = null; amount = ""; note = ""; focus.clearFocus()
                     }, Modifier.fillMaxWidth().testTag("guardar-movimiento"), enabled = cents != null && validDate != null, icon = if (ed != null) AllThisIcons.Check else AllThisIcons.Add)
                 }
             }
@@ -233,10 +268,10 @@ fun FinanceScreen(
             }
             items(ofDay, key = { it.id }) { m ->
                 val open = if (onUpdate == null) null else ({
-                    editing = m; transfer = false; income = m.income; refund = m.kind == com.allthis.ios.data.MoveKind.REFUND; category = m.category; note = m.note; date = m.date
+                    editingId = m.id; transfer = false; income = m.income; refund = m.kind == com.allthis.ios.data.MoveKind.REFUND; category = m.category; note = m.note; date = m.date
                     amount = Format.money(m.cents).removeSuffix(" €")
                     // Sube hasta el formulario (los enlaces y el mes van antes).
-                    scope.launch { listState.animateScrollToItem(if (links.isNotEmpty()) 2 else 1) }
+                    scope.launch { listState.animateScrollToItem(formIndex) }
                     Unit
                 })
                 AllThisCard(Modifier.fillMaxWidth().testTag("movimiento-${m.id}"), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp), onClick = open) {
@@ -256,7 +291,7 @@ fun FinanceScreen(
                         // 9-dic: se borra al momento (con «Deshacer»). Si era el que se estaba editando, el formulario vuelve a «nuevo».
                         IconButton({
                             onDelete(m.id)
-                            if (editing?.id == m.id) { editing = null; amount = ""; note = ""; date = today.toString() }
+                            if (editingId == m.id) clearForm()
                         }) { Icon(AllThisIcons.Delete, "Borrar movimiento", tint = AllThisColors.InkMuted, modifier = Modifier.size(20.dp)) }
                     }
                 }
@@ -286,6 +321,25 @@ fun FinanceScreen(
             }
             // Presupuestos y aviso del banco, al final para no esconder el formulario ni los movimientos.
             item { monthCards(year, month) }
+        }
+        if (!formInView && editing == null) androidx.compose.foundation.layout.BoxWithConstraints(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(AllThisColors.Surface).padding(horizontal = 16.dp, vertical = 10.dp).testTag("finanzas-apuntar"),
+        ) {
+            // Lleva al formulario de siempre con el tipo ya elegido; lo que hubiera a medio escribir se conserva.
+            fun start(k: String) {
+                if (kindNow != k) chooseKind(k)
+                scope.launch { listState.animateScrollToItem(formIndex); runCatching { amountFocus.requestFocus() } }
+            }
+            // La palabra entera manda: con letra grande se quita el «+» (VoiceOver dice «Añadir…» igual) y, si aun así no cabe, uno encima del otro.
+            val textWidth = androidx.compose.ui.text.rememberTextMeasurer().measure("Ingreso", MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1).size.width
+            val need = with(androidx.compose.ui.platform.LocalDensity.current) { textWidth.toDp() } + 46.dp
+            val half = (maxWidth - 10.dp) / 2
+            val icon = if (need + 28.dp <= half) AllThisIcons.Add else null
+            @Composable fun action(k: String, m: Modifier) = PrimaryButton(k, { start(k) },
+                m.testTag("finanzas-${k.lowercase()}").semantics { contentDescription = "Añadir ${k.lowercase()}" }, icon = icon)
+            if (need <= half) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { action("Gasto", Modifier.weight(1f)); action("Ingreso", Modifier.weight(1f)) }
+            else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { action("Gasto", Modifier.fillMaxWidth()); action("Ingreso", Modifier.fillMaxWidth()) }
+        }
         }
     }
     heldDelete?.let { m -> ConfirmDelete("¿Borrar este movimiento de ${Format.money(m.cents)} que no cuenta?", { onDeleteHeld(m.id); heldDelete = null }, { heldDelete = null }) }
