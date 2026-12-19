@@ -44,6 +44,7 @@ import com.allthis.core.designsystem.theme.AppThemes
 import com.allthis.core.designsystem.theme.ThemeState
 import com.allthis.feature.dashboard.nodeStyle
 import com.allthis.ios.data.Store
+import com.allthis.ios.ui.collectOnUi
 import com.allthis.ios.ui.homeGlow
 import com.allthis.ios.ui.glassBackground
 import com.allthis.ios.data.tickReminders
@@ -433,7 +434,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         store.retryIfUnreadable()
         com.allthis.ios.data.AppLockGate(Biometrics.inForeground()).also { it.settle(store.data.value, store.readable) }
     }
-    val data by store.data.collectAsState()
+    val data by store.data.collectOnUi()
     val problem by store.problem.collectAsState()
     ThemeState.current = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
     // Una pila nueva empieza sin pregunta pendiente del Asistente (la memoria es del proceso y podía sobrevivir a la pila).

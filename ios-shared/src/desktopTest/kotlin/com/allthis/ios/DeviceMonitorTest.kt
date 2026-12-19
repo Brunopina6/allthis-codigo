@@ -126,7 +126,7 @@ class DeviceMonitorTest {
         srv.battery = FakeAdbServer.tvBoxBatteryText
         val store = Store()
         store.update { it.copy(tvDevices = listOf(TvDevice("mon-tv", "Salón", "192.168.1.50"))) }
-        rule.setContent { AllThisIosApp(store, Screen.DeviceTools) }
+        rule.setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.DeviceTools) } }
         scrollTo("conectar-Salón")
         rule.onNodeWithTag("conectar-Salón").performClick()
         rule.waitUntil(15_000) { rule.onAllNodesWithTag("devtools-modelo").fetchSemanticsNodes().isNotEmpty() }

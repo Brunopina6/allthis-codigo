@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,9 +79,9 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val vm = remember { DeviceToolsController(store, scope) }
     DisposableEffect(Unit) { onDispose { vm.close() } }
-    val s by vm.state.collectAsState()
-    val data by store.data.collectAsState()
-    val x by vm.extras.state.collectAsState()
+    val s by vm.state.collectOnUi()
+    val data by store.data.collectOnUi()
+    val x by vm.extras.state.collectOnUi()
     val active = data.tvDevices.firstOrNull { it.id == s.activeId }
 
     Column(Modifier.fillMaxSize()) {

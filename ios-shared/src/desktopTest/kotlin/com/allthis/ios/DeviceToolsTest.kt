@@ -410,7 +410,7 @@ class DeviceToolsTest {
     @Test fun flujoDePantalla() {
         val srv = arrancar(FakeAdbServer())
         val store = Store()
-        rule.setContent { AllThisIosApp(store, Screen.DeviceTools) }
+        rule.setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.DeviceTools) } }
         assertTrue("tools.device" in IosAvailability.ready && "tools.device" !in IosAvailability.impossible)
         rule.onNodeWithTag("devtools-ayuda").assertExists()
 

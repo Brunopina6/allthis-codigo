@@ -392,7 +392,7 @@ class AdbPairingTest {
         pairing.onPaired = { line -> adb.authorized += adb.modulusOf(line) }
         AdbNet.redirect = { _, p -> "127.0.0.1" to (if (p == 37001) pairing.port else adb.port) }
         val store = Store()
-        rule.setContent { AllThisIosApp(store, Screen.DeviceTools) }
+        rule.setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.DeviceTools) } }
         rule.onNodeWithTag("devtools-ayuda-inalambrica").assertExists()
 
         scrollTo("devtools-ip")
