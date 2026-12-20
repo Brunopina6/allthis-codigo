@@ -105,6 +105,9 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
     // Tipos y radio de lo que se enseña: si la persona los cambia después, hay que volver a buscar.
     var asked by remember { mutableStateOf<Pair<Set<NearbyKind>, Int>?>(null) }
     var slow by remember { mutableStateOf(false) }
+    // Última elección de sitio (ubicación, zona, opción o mapa): una respuesta de ubicación o de zona que llegue después de otra
+    // elección no cambia el centro ni busca.
+    var pick by remember { mutableStateOf(0) }
 
     /** Una búsqueda a la vez: la nueva corta la anterior, y solo la última toca la pantalla, también si acaba mal. */
     fun launchSearch(block: suspend (Long) -> NearbyResult) {
@@ -144,6 +147,7 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
     }
 
     fun run(c: LatLon) {
+        pick++
         movedTo = null
         sheet = false
         center = c
@@ -171,9 +175,12 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SubtleButton("Usar mi ubicación", {
                             status = null
+                            val mine = ++pick
                             Location.current { pos, why ->
-                                if (pos == null) status = why ?: "No se ha podido saber dónde estás. Puedes escribir una zona o elegirla en el mapa."
-                                else { me = pos; centerLabel = "tu ubicación"; run(pos) }
+                                if (mine == pick) {
+                                    if (pos == null) status = why ?: "No se ha podido saber dónde estás. Puedes escribir una zona o elegirla en el mapa."
+                                    else { me = pos; centerLabel = "tu ubicación"; run(pos) }
+                                }
                             }
                         }, Modifier.testTag("cerca-ubicacion"), icon = AllThisIcons.Map)
                     }
@@ -181,10 +188,12 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
                         label = { Text("Zona o dirección (p. ej. Vitoria-Gasteiz)") }, singleLine = true)
                     SubtleButton("Buscar zona", {
                         status = null
+                        val mine = ++pick
+                        val asked = query
                         PlaceSearch.find(query) { found ->
-                            when {
+                            if (mine == pick) when {
                                 found == null -> status = "No se ha podido buscar la zona (sin conexión)."
-                                found.isEmpty() -> status = "No se ha encontrado «$query»."
+                                found.isEmpty() -> status = "No se ha encontrado «$asked»."
                                 found.size == 1 -> { centerLabel = found.single().label; hits = emptyList(); run(found.single().position) }
                                 else -> hits = found.take(5)
                             }

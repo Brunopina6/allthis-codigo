@@ -69,6 +69,7 @@ class AlrededorFuentesTest {
     @After fun fin() {
         NearbyRepo.fetch = NearbyRepo.realFetch; NearbyRepo.osmMs = NearbyRepo.OSM_MS; NearbyRepo.appleMs = NearbyRepo.APPLE_MS
         NearbyRepo.retryMs = listOf(0L, 4_000L, 10_000L); NativePlaces.reset(); PlaceSearch.answer = { emptyList() }; Net.fake = null
+        PlaceSearch.later = null; com.allthis.ios.data.Location.later = null; com.allthis.ios.data.Location.fake = null
     }
 
     private fun buscar() = runBlocking { NearbyRepo.search(centro, 1000, rest, 1_000L) }
@@ -253,6 +254,39 @@ class AlrededorFuentesTest {
         tarde.complete(NativeReply(listOf(lugar("Vieja 1"), lugar("Vieja 2")))); rule.waitForIdle()
         llega("cerca-cuantos"); rule.onNodeWithTag("cerca-cuantos").assertTextContains("1 lugar ", substring = true)
         assertFalse(hay("cerca-cancelar"))
+    }
+
+    /** Revisión de Codex: la ubicación o la zona que contestan tarde no cambian el sitio ya elegido después. */
+    @Test fun ubicacionOZonaTardiasNoCambianElSitio() {
+        val buscados = java.util.Collections.synchronizedList(mutableListOf<LatLon>())
+        NativePlaces.on = true
+        NativePlaces.answer = { c, _, _ -> buscados += c; NativeReply(listOf(lugar("Cerca"))) }
+        var ubicacion: ((LatLon?, String?) -> Unit)? = null
+        com.allthis.ios.data.Location.later = { cb -> ubicacion = cb }
+        val zona = LatLon(43.26, -2.93)
+        abrirYBuscar() // «Zona» contesta al momento: se busca en el centro
+        llega("cerca-cuantos")
+        rule.onNodeWithTag("cerca-ubicacion").performScrollTo().performClick(); rule.waitForIdle()
+        // Antes de que llegue la ubicación, la persona elige otra zona.
+        PlaceSearch.answer = { listOf(PlaceHit("Bilbao", zona)) }
+        rule.onNodeWithTag("cerca-buscar-zona-boton").performScrollTo().performClick(); rule.waitForIdle()
+        rule.waitUntil(5_000) { buscados.size == 2 }
+        rule.runOnIdle { ubicacion!!(LatLon(40.0, -3.7), null) }
+        rule.waitForIdle(); Thread.sleep(100); rule.waitForIdle()
+        assertEquals(listOf(centro, zona), buscados.toList())
+        rule.onNodeWithTag("cerca-centro").assertTextContains("Bilbao", substring = true)
+        // Y al revés: una zona que contesta tarde, con la ubicación ya elegida.
+        var respuesta: ((List<PlaceHit>?) -> Unit)? = null
+        PlaceSearch.later = { _, cb -> respuesta = cb }
+        rule.onNodeWithTag("cerca-buscar-zona-boton").performScrollTo().performClick(); rule.waitForIdle()
+        com.allthis.ios.data.Location.later = null; com.allthis.ios.data.Location.fake = LatLon(42.85, -2.67)
+        rule.onNodeWithTag("cerca-ubicacion").performScrollTo().performClick()
+        rule.waitUntil(5_000) { buscados.size == 3 }
+        rule.runOnIdle { respuesta!!(listOf(PlaceHit("Tarde", LatLon(41.0, 2.0)), PlaceHit("Tarde 2", LatLon(41.1, 2.1)))) }
+        rule.waitForIdle()
+        assertEquals(LatLon(42.85, -2.67), buscados.last()); assertEquals(3, buscados.size)
+        assertFalse(hay("cerca-zona-opcion"))
+        rule.onNodeWithTag("cerca-centro").assertTextContains("tu ubicación", substring = true)
     }
 
     @Test fun conAppleDiceLoQueNoSabeYSePuedeCompletar() {

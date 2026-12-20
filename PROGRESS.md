@@ -25,6 +25,11 @@ lugares, regresión del error con «Buscando…», respuesta tardía, aviso de c
 red; compila para iPhone (`compileKotlinIosArm64`). Con red real (`-Dallthis.red=1`), OpenStreetMap: 502 y 429 al principio y 200
 con 177 lugares a los 49 s; otra vez 200 a los 30 y 36 s.
 
+**Revisión de Codex (20-dic).** La ubicación y la zona contestaban sin saber si la persona había elegido ya otro sitio: una respuesta
+tardía movía el centro y lanzaba otra búsqueda. Ahora cada elección lleva su número y solo cuenta la última.
+`AlrededorFuentesTest.ubicacionOZonaTardiasNoCambianElSitio` (falla sin el arreglo: hacía una tercera búsqueda); 17/17 y otras 13
+clases que usan zona o ubicación; compila para iPhone.
+
 **Sin probar:** Mapas de Apple solo funciona en un iPhone; ni este PC ni la CI lo han usado aún. La prueba nueva del simulador
 `testZAlrededorConRedReal` (busca en Vitoria-Gasteiz con la red de GitHub) no se ha compilado ni ejecutado, porque aquí no hay Swift.
 Tampoco se sabe cuántos lugares da Apple frente a OpenStreetMap. Pendiente: «Recarga eléctrica» (`Chargers.load`) usa los mismos

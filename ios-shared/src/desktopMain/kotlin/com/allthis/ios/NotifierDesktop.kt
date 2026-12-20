@@ -111,7 +111,9 @@ actual object Net {
 
 actual object Location {
     var fake: LatLon? = null
-    actual fun current(onResult: (LatLon?, String?) -> Unit) = onResult(fake, if (fake == null) "Sin ubicación en el ordenador." else null)
+    /** Si está puesta, la ubicación llega cuando la prueba quiera (respuestas tardías). */
+    var later: (((LatLon?, String?) -> Unit) -> Unit)? = null
+    actual fun current(onResult: (LatLon?, String?) -> Unit) { later?.let { it(onResult); return }; onResult(fake, if (fake == null) "Sin ubicación en el ordenador." else null) }
 }
 
 actual object Links {
