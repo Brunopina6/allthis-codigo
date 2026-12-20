@@ -139,10 +139,11 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 }
 
 @Composable
-fun SubtleButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = AllThisColors.SageDark, icon: ImageVector? = null) {
-    TextButton(onClick = onClick, modifier = modifier) {
-        if (icon != null) { Icon(icon, null, tint = color, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, color = color, style = MaterialTheme.typography.labelLarge)
+fun SubtleButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = AllThisColors.SageDark, icon: ImageVector? = null, enabled: Boolean = true) {
+    val tint = if (enabled) color else AllThisColors.InkMuted
+    TextButton(onClick = onClick, modifier = modifier, enabled = enabled) {
+        if (icon != null) { Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
+        Text(text, color = tint, style = MaterialTheme.typography.labelLarge)
     }
 }
 

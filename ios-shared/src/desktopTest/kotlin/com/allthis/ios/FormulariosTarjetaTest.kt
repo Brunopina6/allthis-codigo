@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
@@ -77,21 +78,21 @@ class FormulariosTarjetaTest {
     private fun tocar(tag: String) { nodo(tag).performScrollTo().performClick(); rule.waitForIdle() }
 
     /** Dentro de la pantalla, entero y por encima del teclado. */
-    private fun entero(tag: String, que: String) {
+    private fun entero(tag: String, que: String, hueco: Int = 1) {
         val b = rule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode()
         val raiz = rule.onNodeWithTag("raiz").fetchSemanticsNode().boundsInRoot
-        assertTrue(b.boundsInRoot.bottom <= raiz.top + 568 - abajo + 1f && b.boundsInRoot.height >= b.size.height - 1f && b.size.height >= 43, "$que: ${b.boundsInRoot} de ${b.size}")
+        assertTrue(b.boundsInRoot.bottom <= raiz.top + 568 - abajo + 1f && b.boundsInRoot.height >= b.size.height - hueco && b.size.height >= 43, "$que: ${b.boundsInRoot} de ${b.size}")
     }
 
     /** Toca [campo], sale el teclado, escribe y guarda con el botón que se ve: el fijo del pie o, si cabe, el de la tarjeta. */
-    private fun escribirYGuardar(campo: String, texto: String, boton: String, cambiar: Boolean = false, guardado: (AppData) -> Boolean) {
+    private fun escribirYGuardar(campo: String, texto: String, boton: String, cambiar: Boolean = false, hueco: Int = 1, guardado: (AppData) -> Boolean) {
         nodo(campo).performScrollTo().performClick(); abajo = 260; rule.waitForIdle()
         rule.onNodeWithTag(campo).assertIsFocused().let { if (cambiar) it.performTextReplacement(texto) else it.performTextInput(texto) }
         rule.waitForIdle()
         val fijo = hay("guardar-tarjeta")
         foto(campo)
         entero(if (fijo) "guardar-tarjeta" else boton, "$campo: botón")
-        entero(campo, "$campo: el campo en el que se escribe")
+        entero(campo, "$campo: el campo en el que se escribe", hueco)
         assertTrue(!guardado(s.data.value), "nada antes de pulsar")
         rule.onNodeWithTag(if (fijo) "guardar-tarjeta" else boton).performClick(); rule.waitForIdle()
         assertTrue(guardado(s.data.value), "$campo: no se ha guardado")
@@ -145,8 +146,16 @@ class FormulariosTarjetaTest {
         alaVista("pluses"); foto("plus-guardado")
     }
     @Test fun turnoTipo() {
-        trabajo(); nodo("turno-tipo-entrada").performTextInput("6:00"); nodo("turno-tipo-salida").performTextInput("14:00")
+        trabajo(); nodo("turno-tipo-guardar").assertIsNotEnabled(); nodo("turno-tipo-entrada").performTextInput("6:00"); nodo("turno-tipo-salida").performTextInput("14:00")
         escribirYGuardar("turno-tipo-nombre", "Mañana", "turno-tipo-guardar") { d -> d.shiftTypes.any { it.name == "Mañana" } }
+    }
+
+    @Test fun cuadranteQueSeRepite() {
+        abrir(Screen.Work) { it.copy(jobs = listOf(Job("j1", "Prueba")), shiftTypes = listOf(com.allthis.ios.data.ShiftType("m", "j1", "Mañana", 360, 840, 0))) }
+        tocar("cuadrante-abrir"); nodo("cuadrante-patron").performTextInput("2M 2L")
+        for (f in listOf("cuadrante-desde", "cuadrante-hasta")) { tocar(f); rule.onNode(androidx.compose.ui.test.hasText("Aceptar")).performClick(); rule.waitForIdle() }
+        // Quedan fuera 2 px del margen vacío de encima de la etiqueta; el campo se ve entero (captura revisada).
+        escribirYGuardar("cuadrante-patron", "2M 2L", "cuadrante-apuntar", cambiar = true, hueco = 2) { it.workShifts.singleOrNull()?.date == hoy }
     }
 
     // ---------- Finanzas ----------
@@ -156,6 +165,10 @@ class FormulariosTarjetaTest {
         abrir(Screen.Split) { it.copy(splitGroups = listOf(SplitGroup("g", "Piso", listOf("Ana", "Luis")))) }
         rule.onNode(androidx.compose.ui.test.hasText("Piso")).performClick()
         escribirYGuardar("gasto-importe", "9", "gasto-anadir") { d -> d.splitGroups.single().expenses.any { it.cents == 900L } }
+    }
+    @Test fun grupoNuevo() {
+        abrir(Screen.Split) { it }; nodo("grupo-nombre").performTextInput("Piso")
+        escribirYGuardar("grupo-personas", "Ana, Luis", "grupo-crear") { d -> d.splitGroups.singleOrNull()?.name == "Piso" }
     }
     @Test fun huchaNueva() {
         abrir(Screen.SinkingFunds) { it }; nodo("hucha-nueva-nombre").performTextInput("Reyes")
@@ -172,6 +185,16 @@ class FormulariosTarjetaTest {
     @Test fun paradaDelViaje() { ficha(Rec("t1", "trip", "Playa", date = hoy)); escribirYGuardar("itinerario-que", "Museo", "itinerario-anadir") { d -> com.allthis.ios.data.TripPlan.stops(d.records.single()).any { it.title == "Museo" } } }
     @Test fun citaDeLaMascota() { ficha(Rec("p1", "pet", "Luna")); escribirYGuardar("mascota-cita-titulo", "Rabia", "mascota-cita-anadir") { d -> com.allthis.ios.data.PetEvents.list(d.records.single()).any { it.title == "Rabia" } } }
     @Test fun historialDeLaGestion() { ficha(Rec("e1", "errand", "Padrón")); escribirYGuardar("gestion-historial-texto", "Llamé", "gestion-historial-anadir") { d -> "Llamé" in d.records.single().toString() } }
+
+    @Test fun pagoDeUnaDeuda() { ficha(Rec("d1", "debt", "Ana", amountCents = 10_000)); escribirYGuardar("pago-importe", "20", "pago-apuntar") { d -> d.records.single().entries.any { it.cents == 2_000L } } }
+    @Test fun amortizacionDelPrestamo() {
+        ficha(Rec("l1", "loan", "Hipoteca", amountCents = 10_000_000, date = hoy, number = 3.0, target = 120.0))
+        // Los dos botones, el de la tarjeta y el del pie, obedecen a lo mismo.
+        nodo("prestamo-anadir").assertIsNotEnabled()
+        escribirYGuardar("prestamo-importe", "500", "prestamo-anadir") { d -> d.records.single().entries.any { it.cents == 50_000L } }
+        nodo("prestamo-anadir").assertIsNotEnabled()
+    }
+    @Test fun mantenimientoDelInventario() { ficha(Rec("i1", "inventory", "Caldera")); escribirYGuardar("mantenimiento-titulo", "Revisión", "mantenimiento-guardar") { d -> "Revisión" in d.records.single().toString() } }
 
     /** Mientras se escribe en la tarjeta no hay dos «Guardar» a la vez, y al dejarla vuelve el de la ficha. */
     @Test fun nuncaHayDosBarras() {

@@ -196,6 +196,58 @@ class TvCarpetasEIconosTest {
         entera(origen); assertFalse(destino in srv.dirs, "a medias no puede llevar el nombre bueno"); assertEquals(1, srv.commands.count { it.startsWith("cp") })
     }
 
+    private fun borrados() = contenido.keys.filter { "$origen/$it" !in srv.files.keys }
+
+    /** Se corta tras borrar 1, 2 o los 3 originales: la copia está entera, nada se pierde y se dice qué queda en cada sitio. */
+    @Test fun unCorteAlBorrarDiceQueQuedaEnCadaSitio() {
+        for (antes in 0..2) {
+            srv.files.clear(); srv.dirs.removeAll { it.startsWith(origen) || it.startsWith("/sdcard/Movies") }; vm.consumeMessage()
+            espera("conexión") { vm.state.value.connected }; viajeHaciaMovies()
+            srv.dropOn = "rm -f"; srv.dropAfter = antes; llevar(true)
+            entera(destino); sinRestos(); assertEquals(antes + 1, borrados().size)
+            assertTrue("se quitaba la original" in mensaje && "está entera en /sdcard/Movies" in mensaje && "sigue además en /sdcard/Download" in mensaje, mensaje)
+            assertTrue((if (antes == 0) "No se ha borrado ningún archivo" else "borrado $antes de 3 archivos") in mensaje && "quizá también «${borrados().single { "«$it»" in mensaje }}»" in mensaje, mensaje)
+            assertFalse("original sigue donde estaba" in mensaje, mensaje)
+            espera("volver a conectar") { vm.state.value.connected }; idle()
+            assertTrue("se quitaba la original" in mensaje, "al volver la conexión no se pierde el aviso: $mensaje")
+            vm.connect(TvDevice("tv1", "Salón", "192.168.1.50")); espera("conexión") { vm.state.value.connected }; idle()
+        }
+    }
+
+    /** El mismo corte, pero con «Cancelar». */
+    @Test fun cancelarAlBorrarTambienLoDice() {
+        viajeHaciaMovies()
+        var n = 0
+        srv.beforeShell = { if (it.startsWith("rm -f") && origen in it && ++n == 2) vm.cancelBusy() }
+        llevar(true); espera("el aviso") { "se quitaba la original" in mensaje }
+        entera(destino); assertTrue("borrado 1 de 3 archivos" in mensaje, mensaje); assertTrue(borrados().size in 1..2)
+    }
+
+    @Test fun unCorteAlCopiarDiceDondeEstaLoDeAMedias() {
+        viajeHaciaMovies(); srv.dropOn = "cp"; srv.dropAfter = 1; llevar(true)
+        entera(origen); assertTrue("El original está entero en /sdcard/Download" in mensaje, mensaje)
+        val resto = srv.dirs.single { "allthis-parcial" in it && it.count { c -> c == '/' } == 3 }.substringAfterLast('/')
+        assertTrue("«$resto»" in mensaje, mensaje)
+    }
+
+    @Test fun unCorteAlPonerElNombreNoDaPorBuenaLaCopia() {
+        viajeHaciaMovies(); srv.dropOn = "mv"; llevar(true)
+        entera(origen); assertTrue("sin la última comprobación" in mensaje && "original está entero" in mensaje, mensaje)
+    }
+
+    /** El TV no deja borrar un archivo: se dice cuántos se han quitado, sin dar la carpeta por movida. */
+    @Test fun siUnoNoSeDejaBorrarSeCuentanLosDemas() {
+        viajeHaciaMovies(); srv.failing[TvCommands.removeFile("$origen/a.jpg").text] = "rm: denied" to 1; llevar(true)
+        entera(destino); assertEquals(2, borrados().size); assertTrue("borrado 2 de 3 archivos" in mensaje && "no se ha podido quitar del todo" in mensaje, mensaje)
+    }
+
+    @Test fun unCorteAlMoverUnArchivoSueltoTambienSeExplica() {
+        srv.dirs += "/sdcard/Movies"; srv.files["/sdcard/Download/v.mp4"] = ByteArray(50) { 7 }; abrir("/sdcard/Download")
+        vm.extras.pick(vm.extras.state.value.files!!.single { it.name == "v.mp4" }); abrir("/sdcard/Movies")
+        srv.dropOn = TvCommands.removeFile("/sdcard/Download/v.mp4").text; llevar(true)
+        assertContentEquals(ByteArray(50) { 7 }, srv.files["/sdcard/Movies/v.mp4"]); assertTrue("está entera en /sdcard/Movies" in mensaje, mensaje)
+    }
+
     // ---------- Iconos ----------
 
     private fun apk(n: String) = javaClass.getResourceAsStream("/iconos/$n.apk.bin")!!.use { it.readBytes() }

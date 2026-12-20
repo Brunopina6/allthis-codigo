@@ -154,7 +154,7 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
         if (p.file.dir) {
             if (dir == p.path || dir.startsWith(p.path + "/")) return c.say("No se puede meter una carpeta dentro de ella misma")
             return c.withAdb(if (move) "Moviendo $name" else "Copiando $name") { a ->
-                val r = try { TvFolders(a) { total, sent -> c.transfer(Transfer(name, total, sent)) }.place(p.path, dir, move) } finally { c.transfer(null) }
+                val r = try { TvFolders(a, cut = c::say) { total, sent -> c.transfer(Transfer(name, total, sent)) }.place(p.path, dir, move) } finally { c.transfer(null) }
                 show(a, dir)
                 if (r.done) dropPicked()
                 c.say(r.message)
@@ -195,7 +195,11 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
                 show(a, dir)
                 return@withAdb c.say("No se ha borrado el original: uno de los dos archivos ha cambiado mientras se movía. Mira cuál quieres.")
             }
-            a.shell(TvCommands.removeFile(p.path))
+            try { a.shell(TvCommands.removeFile(p.path)) }
+            catch (e: Exception) {
+                if (e is AdbUnavailableException || e is kotlinx.coroutines.CancellationException) c.say("Se ha cortado al quitar el original. La copia de «$name» está entera en $dir; puede que el original siga en ${p.dir}.")
+                throw e
+            }
             c.say(if (a.list(p.dir).none { it.name == name }) "Movido y comprobado" else "Copiado, pero el TV no ha dejado borrar el original: está en las dos carpetas.")
         }
     }

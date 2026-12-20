@@ -477,10 +477,11 @@ internal class DeviceToolsController(
 
     /** Cancela la operación en curso y las que esperaban en la fila. */
     fun cancelBusy() {
+        // Antes de cancelar: si la operación tiene algo más concreto que decir (qué ha quedado a medias), lo pone encima.
+        say("Cancelado")
         ops.cancelChildren()
         monitorLoop = null
         _state.update { it.copy(busy = null, monitorAuto = false) }
-        say("Cancelado")
     }
 
     // ---------- Mando ----------

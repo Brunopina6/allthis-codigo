@@ -88,7 +88,7 @@ internal fun CardSaveButton(form: CardForm, text: String, onClick: () -> Unit, m
     var top by remember { mutableStateOf(0f) }
     var bottom by remember { mutableStateOf(0f) }
     val place = modifier.onGloballyPositioned { top = it.positionInRoot().y; bottom = top + it.size.height }
-    if (subtle) SubtleButton(text, save, place, icon = icon) else PrimaryButton(text, save, place, enabled = enabled, icon = icon)
+    if (subtle) SubtleButton(text, save, place, icon = icon, enabled = enabled) else PrimaryButton(text, save, place, enabled = enabled, icon = icon)
     if (host == null) return
     val latest by rememberUpdatedState(save)
     val hidden = (form.writing || host.pressing && host.action?.form === form) && (bottom > host.bottom + 1 || top < host.top - 1)

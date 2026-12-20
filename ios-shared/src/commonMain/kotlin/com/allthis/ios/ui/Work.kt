@@ -501,6 +501,7 @@ private fun ShiftTypesCard(data: AppData, job: Job, store: Store) {
                 store.saveShiftType(com.allthis.ios.data.ShiftType("", job.id, name.trim().take(30), a, b, brk.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0))
                 name = ""; start = ""; end = ""; brk = ""
             }
-        }, Modifier.testTag("turno-tipo-guardar"), subtle = true)
+        }, Modifier.testTag("turno-tipo-guardar"), subtle = true,
+            enabled = name.isNotBlank() && a != null && b != null && a != b && NumInput.whole(brk) == null)
     }
 }

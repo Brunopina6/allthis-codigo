@@ -83,6 +83,8 @@ class FakeAdbServer(
     @Volatile var answersQueries = true
     /** Corta la conexión tras ejecutar una orden que empiece así, sin contestar (una sola vez). */
     @Volatile var dropOn: String? = null
+    /** Órdenes que empiezan como [dropOn] y aún se atienden antes del corte. */
+    @Volatile var dropAfter = 0
     @Volatile var recordFails = false
     /** Órdenes exactas que fallan, con lo que contesta el TV. */
     val failing = ConcurrentHashMap<String, Pair<String, Int>>()
@@ -203,7 +205,7 @@ class FakeAdbServer(
                 val remote = nextId++
                 when {
                     service.startsWith("shell,v2,raw:") -> {
-                        dropOn?.let { if (service.removePrefix("shell,v2,raw:").startsWith(it)) { dropOn = null; shell(service.removePrefix("shell,v2,raw:")); s.close(); return } }
+                        dropOn?.let { if (service.removePrefix("shell,v2,raw:").startsWith(it) && dropAfter-- <= 0) { dropOn = null; dropAfter = 0; shell(service.removePrefix("shell,v2,raw:")); s.close(); return } }
                         val (text, code) = shell(service.removePrefix("shell,v2,raw:"))
                         send(OKAY, remote, local)
                         val packets = ByteArrayOutputStream()

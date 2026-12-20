@@ -736,11 +736,12 @@ private fun LoanExtras(r: Rec, store: Store) {
             AllThisTextField(amount, { amount = it }, "Importe (€)", Modifier.fillMaxWidth().testTag("prestamo-importe"), number = true, isError = amount.isNotBlank() && entered == null)
         }
         DateField("Día", day, { if (it != null) day = it })
+        val ready = if (kind == com.allthis.ios.data.LoanEvents.RATE) newRate != null else com.allthis.ios.data.LoanInput.cents(kind, amount) != null
         CardSaveButton(form, "Añadir", {
             val e = if (kind == com.allthis.ios.data.LoanEvents.RATE) newRate?.let { RecEntry(day, number = it, note = kind) }
                 else com.allthis.ios.data.LoanInput.cents(kind, amount)?.let { RecEntry(day, it, note = kind) }
             if (e != null) { store.addRecEntry(r.id, e); amount = ""; rate = "" }
-        }, Modifier.testTag("prestamo-anadir"), subtle = true)
+        }, Modifier.testTag("prestamo-anadir"), enabled = ready, subtle = true)
         // Simulación sin guardar nada: cuánto se ahorra amortizando ese importe ese día.
         val p = r.amountCents; val months = r.target?.toInt(); val first = com.allthis.ios.data.Days.parse(r.date); val d = com.allthis.ios.data.Days.parse(day)
         if (table != null && p != null && months != null && first != null && d != null && cents != null && cents > 0 &&

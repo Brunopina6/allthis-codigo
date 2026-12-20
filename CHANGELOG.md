@@ -31,7 +31,7 @@
   teclado abierto. En pantallas pequeñas, el título se encoge a una línea para dejar sitio. Al guardar un plus,
   una multa o un mantenimiento, lo guardado queda a la vista.
 - **Device Tools.** «Copiar o mover» vale también para carpetas enteras: se comprueba archivo a archivo y, ante cualquier duda, el original se
-  queda. «Ver iconos» enseña el icono de las aplicaciones del televisor.
+  queda. Si se corta la conexión a mitad, te dice qué hay en cada sitio. «Ver iconos» enseña el icono de las aplicaciones del televisor.
 - **Device Tools.** Copiar y mover archivos entre carpetas del televisor y su USB, sin escribir encima y comparando el contenido antes
   de borrar el original. Si cambia mientras se copia, aparece otro con el mismo nombre o el TV no puede comparar, el original se queda. **Sin probar en un televisor real.**
 - **Copias.** Restaurar, recuperar o importar ya no dice «Importado» si no se ha podido guardar (sin espacio o con los datos sin abrir), y en ese caso las copias diarias buenas no se reemplazan.
