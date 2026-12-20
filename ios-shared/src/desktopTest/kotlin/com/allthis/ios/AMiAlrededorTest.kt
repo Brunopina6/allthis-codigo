@@ -31,9 +31,9 @@ import com.allthis.ios.data.OpenState
 import com.allthis.ios.data.OpeningHours
 import com.allthis.ios.data.PlaceHit
 import com.allthis.ios.data.PlaceSearch
-import com.allthis.ios.data.Net
+import com.allthis.ios.data.NetFail
+import com.allthis.ios.data.NetReply
 import com.allthis.ios.data.Store
-import com.allthis.ios.data.fetch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -58,8 +58,9 @@ class AMiAlrededorTest {
         System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-cerca").toFile().path)
     }
 
-    @After fun red() { NearbyRepo.fetch = { url -> Net.fetch(url) }; PlaceSearch.answer = { emptyList() } }
+    @After fun red() { NearbyRepo.fetch = NearbyRepo.realFetch; PlaceSearch.answer = { emptyList() } }
 
+    private fun resp(f: suspend (String) -> String?): suspend (String) -> NetReply = { u -> f(u)?.let { NetReply(it, 200) } ?: NetReply(null, null, NetFail.OFFLINE) }
     private fun osm(vararg els: String) = """{"version":0.6,"elements":[${els.joinToString(",")}]}"""
     private fun nodo(id: Int, lat: Double, lon: Double, tags: String) = """{"type":"node","id":$id,"lat":$lat,"lon":$lon,"tags":{$tags}}"""
 
@@ -132,11 +133,11 @@ class AMiAlrededorTest {
 
     @Test fun cacheSinConexionYDatosCaducados() = runBlocking {
         val kinds = setOf(NearbyKind.PHARMACY)
-        NearbyRepo.fetch = { osm(nodo(2, 42.8480, -2.6740, "\"amenity\":\"pharmacy\",\"name\":\"Farmacia de prueba\"")) }
+        NearbyRepo.fetch = resp { osm(nodo(2, 42.8480, -2.6740, "\"amenity\":\"pharmacy\",\"name\":\"Farmacia de prueba\"")) }
         val ok = NearbyRepo.search(centro, 1000, kinds, 1_000L)
         assertEquals(false, ok.fromCache)
         assertEquals(1, ok.places.size)
-        NearbyRepo.fetch = { null }
+        NearbyRepo.fetch = resp { null }
         // 35 m más allá y 500 m de radio: cabe en el círculo guardado de 1 km.
         val off = NearbyRepo.search(LatLon(42.8470, -2.6730), 500, kinds, 1_000L + 3_600_000L)
         assertEquals(true, off.fromCache)
@@ -159,7 +160,7 @@ class AMiAlrededorTest {
         assertNotNull(NearbyRepo.search(centro, 1000, emptySet(), 2_000L).error)
         // Una respuesta rota de un servidor no se toma por «no hay nada»: se prueba el siguiente.
         var n = 0
-        NearbyRepo.fetch = { n++; if (n == 1) "<html>sobrecargado</html>" else osm() }
+        NearbyRepo.fetch = resp { n++; if (n == 1) "<html>sobrecargado</html>" else osm() }
         val vacio = NearbyRepo.search(centro, 1000, kinds, 3_000L)
         assertEquals(2, n)
         assertNull(vacio.error)
@@ -173,7 +174,7 @@ class AMiAlrededorTest {
         val rep = assertNotNull(NearbyOsm.parseReply(aMedias))
         assertTrue(rep.partial)
         assertEquals(1, rep.places.size)
-        NearbyRepo.fetch = { aMedias }
+        NearbyRepo.fetch = resp { aMedias }
         val r = NearbyRepo.search(centro, 1000, kinds, 5_000L)
         assertTrue(r.partial)
         assertNull(r.error)
@@ -185,7 +186,7 @@ class AMiAlrededorTest {
     @Test fun respuestaAntiguaNoPisaLaCache() = runBlocking {
         val kinds = setOf(NearbyKind.PHARMACY)
         val lenta = kotlinx.coroutines.CompletableDeferred<Unit>()
-        NearbyRepo.fetch = { url ->
+        NearbyRepo.fetch = resp { url ->
             if ("42.9" in url) { lenta.await(); osm(nodo(1, 42.90, -2.67, "\"amenity\":\"pharmacy\",\"name\":\"Antigua\"")) }
             else osm(nodo(2, 42.8480, -2.6740, "\"amenity\":\"pharmacy\",\"name\":\"Nueva\""))
         }
@@ -201,7 +202,7 @@ class AMiAlrededorTest {
 
     @Test fun pantallaBuscaPorZonaEscrita() {
         PlaceSearch.answer = { listOf(PlaceHit("Vitoria-Gasteiz", centro)) }
-        NearbyRepo.fetch = {
+        NearbyRepo.fetch = resp {
             osm(nodo(1, 42.8470, -2.6730, "\"amenity\":\"restaurant\",\"name\":\"Restaurante de prueba\",\"opening_hours\":\"24/7\""),
                 nodo(2, 42.8475, -2.6730, "\"amenity\":\"restaurant\",\"name\":\"Comedor de ejemplo\",\"opening_hours\":\"Mo 03:00-03:01\""))
         }
@@ -228,7 +229,7 @@ class AMiAlrededorTest {
         assertTrue(NearbyList.movedEnough(LatLon(centro.lat + 0.01, centro.lon), centro, 1000))
         PlaceSearch.answer = { listOf(PlaceHit("Vitoria-Gasteiz", centro)) }
         val pedidos = mutableListOf<String>()
-        NearbyRepo.fetch = { url -> pedidos += url; osm(nodo(1, 42.8470, -2.6730, "\"amenity\":\"restaurant\",\"name\":\"Restaurante de prueba\"")) }
+        NearbyRepo.fetch = resp { url -> pedidos += url; osm(nodo(1, 42.8470, -2.6730, "\"amenity\":\"restaurant\",\"name\":\"Restaurante de prueba\"")) }
         rule.setContent { AllThisIosApp(Store(), Screen.Nearby) }
         rule.onNodeWithTag("cerca-buscar-zona").performTextInput("Vitoria")
         rule.onNodeWithTag("cerca-buscar-zona-boton").performClick()
@@ -248,7 +249,7 @@ class AMiAlrededorTest {
     @Test fun tocarElMapaAbreLaFichaAlPie() {
         com.allthis.ios.ui.MapDesktop.lastPins = emptyList()
         PlaceSearch.answer = { listOf(PlaceHit("Zona de prueba", LatLon(42.8467, -2.6716))) }
-        NearbyRepo.fetch = { osm(nodo(1, 42.8470, -2.6730, "\"amenity\":\"restaurant\",\"name\":\"Restaurante de prueba\",\"phone\":\"+34 900 000 000\""), nodo(2, 42.8480, -2.6740, "\"amenity\":\"bar\",\"name\":\"Bar de prueba\"")) }
+        NearbyRepo.fetch = resp { osm(nodo(1, 42.8470, -2.6730, "\"amenity\":\"restaurant\",\"name\":\"Restaurante de prueba\",\"phone\":\"+34 900 000 000\""), nodo(2, 42.8480, -2.6740, "\"amenity\":\"bar\",\"name\":\"Bar de prueba\"")) }
         rule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, 1.5f)) {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredSize(320.dp, 700.dp)) { AllThisIosApp(Store(), Screen.Nearby) }
@@ -279,7 +280,7 @@ class AMiAlrededorTest {
         com.allthis.ios.ui.MapDesktop.lastPins = emptyList()
         PlaceSearch.answer = { listOf(PlaceHit("Zona de prueba", LatLon(42.8467, -2.6716))) }
         fun largo(nombre: String, gratis: String) = "\"amenity\":\"restaurant\",\"name\":\"$nombre\",\"phone\":\"+34 900 000 000\",\"website\":\"https://ejemplo.invalid\",\"opening_hours\":\"Mo-Fr 09:00-14:00,17:00-20:00; Sa 10:00-14:00; Su off\",\"fee\":\"$gratis\""
-        NearbyRepo.fetch = { osm(nodo(1, 42.8470, -2.6730, largo("Primero de prueba", "yes")), nodo(2, 42.8480, -2.6740, largo("Segundo de prueba", "no"))) }
+        NearbyRepo.fetch = resp { osm(nodo(1, 42.8470, -2.6730, largo("Primero de prueba", "yes")), nodo(2, 42.8480, -2.6740, largo("Segundo de prueba", "no"))) }
         rule.setContent {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f, 1.5f)) {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredSize(320.dp, 700.dp)) { AllThisIosApp(Store(), Screen.Nearby) }

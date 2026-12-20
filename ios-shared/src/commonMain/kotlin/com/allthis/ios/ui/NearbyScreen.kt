@@ -59,6 +59,8 @@ import com.allthis.ios.data.NearbyList
 import com.allthis.ios.data.NearbyOsm
 import com.allthis.ios.data.NearbyPlace
 import com.allthis.ios.data.NearbyRepo
+import com.allthis.ios.data.NearbyResult
+import com.allthis.ios.data.NearbySource
 import com.allthis.ios.data.NearbyRow
 import com.allthis.ios.data.OpenState
 import com.allthis.ios.data.OpeningHours
@@ -66,6 +68,8 @@ import com.allthis.ios.data.PinTone
 import com.allthis.ios.data.PlaceHit
 import com.allthis.ios.data.PlaceSearch
 import com.allthis.ios.data.Time
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private val RADII = listOf(250, 500, 1000, 2000, 5000, 10_000)
@@ -74,7 +78,7 @@ private fun radiusLabel(m: Int) = if (m < 1000) "$m m" else "${m / 1000} km"
 
 /**
  * A mi alrededor (17-dic): lugares cercanos con mapa y lista por distancia. La ubicación es opcional: también se puede escribir
- * una zona o mantener pulsado el mapa para buscar ahí. Los datos son de OpenStreetMap y se dice; sin estrellas ni opiniones.
+ * una zona o mantener pulsado el mapa para buscar ahí. Se dice de quién son los datos (Mapas de Apple u OpenStreetMap); sin estrellas ni opiniones.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -96,32 +100,60 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
     var sheet by remember { mutableStateOf(false) }
 
     var request by remember { mutableStateOf(0) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    var source by remember { mutableStateOf<NearbySource?>(null) }
+    // Tipos y radio de lo que se enseña: si la persona los cambia después, hay que volver a buscar.
+    var asked by remember { mutableStateOf<Pair<Set<NearbyKind>, Int>?>(null) }
+    var slow by remember { mutableStateOf(false) }
+
+    /** Una búsqueda a la vez: la nueva corta la anterior, y solo la última toca la pantalla, también si acaba mal. */
+    fun launchSearch(block: suspend (Long) -> NearbyResult) {
+        job?.cancel()
+        status = null
+        loading = true
+        slow = false
+        val mine = ++request
+        val wanted = filter.kinds to filter.radiusM
+        job = scope.launch {
+            try {
+                val now = Time.millis(Format.nowLocal())
+                val r = block(now)
+                if (mine != request) return@launch
+                places = r.places
+                source = r.source
+                asked = wanted
+                searched = r.error == null || r.places.isNotEmpty()
+                status = when {
+                    r.error != null -> r.error
+                    r.partial && r.source == NearbySource.APPLE -> "Mapas de Apple no ha contestado por todos los tipos: puede haber más lugares."
+                    r.partial -> "OpenStreetMap respondió a medias: puede haber más lugares. Prueba con menos radio o menos tipos."
+                    r.fromCache && r.savedAtMs != null -> {
+                        val snap = NearbyRepo.saved()
+                        "No responde ningún buscador: se enseña lo último guardado" + (snap?.let { s -> " (hace ${s.ageHours(now)} h)" + if (s.stale(now)) ". Puede estar desfasado." else "." } ?: ".")
+                    }
+                    else -> null
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (mine == request) status = "No se ha podido buscar. Inténtalo de nuevo."
+            } finally {
+                if (mine == request) loading = false
+            }
+        }
+    }
 
     fun run(c: LatLon) {
         movedTo = null
         sheet = false
         center = c
-        loading = true
-        val mine = ++request
-        scope.launch {
-            val now = Time.millis(Format.nowLocal())
-            val r = NearbyRepo.search(c, filter.radiusM, filter.kinds, now)
-            // Si mientras tanto se pidió otra búsqueda, esta respuesta ya no vale: no pisa la pantalla.
-            if (mine != request) return@launch
-            places = r.places
-            searched = true
-            loading = false
-            status = when {
-                r.error != null -> r.error
-                r.partial -> "OpenStreetMap respondió a medias: puede haber más lugares. Prueba con menos radio o menos tipos."
-                r.fromCache && r.savedAtMs != null -> {
-                    val snap = NearbyRepo.saved()
-                    "Sin conexión: se enseña la última búsqueda" + (snap?.let { s -> " (hace ${s.ageHours(now)} h)" + if (s.stale(now)) ". Puede estar desfasada." else "." } ?: ".")
-                }
-                else -> null
-            }
-        }
+        places = emptyList()
+        source = null
+        searched = false
+        launchSearch { now -> NearbyRepo.search(c, filter.radiusM, filter.kinds, now) { slow = true } }
     }
+
+    fun stop() { request++; job?.cancel(); loading = false; status = "Búsqueda cancelada." }
 
     val now = Format.nowLocal()
     val rows = remember(places, center, filter, now.hour, now.minute) { center?.let { NearbyList.rows(places, it, filter, now) }.orEmpty() }
@@ -138,6 +170,7 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("cerca-centro"))
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SubtleButton("Usar mi ubicación", {
+                            status = null
                             Location.current { pos, why ->
                                 if (pos == null) status = why ?: "No se ha podido saber dónde estás. Puedes escribir una zona o elegirla en el mapa."
                                 else { me = pos; centerLabel = "tu ubicación"; run(pos) }
@@ -147,6 +180,7 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("cerca-buscar-zona"),
                         label = { Text("Zona o dirección (p. ej. Vitoria-Gasteiz)") }, singleLine = true)
                     SubtleButton("Buscar zona", {
+                        status = null
                         PlaceSearch.find(query) { found ->
                             when {
                                 found == null -> status = "No se ha podido buscar la zona (sin conexión)."
@@ -182,6 +216,11 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
             item {
                 PrimaryButton(if (loading) "Buscando…" else "Buscar aquí", { center?.let(::run) }, Modifier.fillMaxWidth().testTag("cerca-buscar"),
                     enabled = center != null && !loading && filter.kinds.isNotEmpty())
+                if (loading) {
+                    if (slow) Text("Mapas de Apple no contesta. Probando con OpenStreetMap: puede tardar hasta un minuto.", style = MaterialTheme.typography.bodySmall,
+                        color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("cerca-lento").semantics { liveRegion = LiveRegionMode.Polite })
+                    SubtleButton("Cancelar la búsqueda", ::stop, Modifier.testTag("cerca-cancelar"))
+                }
             }
             item {
                 val pins = rows.take(60).map { r -> MapPin(r.place.id, r.place.position, r.place.title, subtitle = r.place.nearbyKind?.one.orEmpty(), tone = PinTone.PLACE) }
@@ -197,9 +236,31 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
                 Text("Mantén pulsado el mapa para buscar en ese punto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 4.dp))
             }
             status?.let { s -> item { Text(s, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Danger, modifier = Modifier.testTag("cerca-estado")) } }
-            if (searched && rows.isEmpty() && !loading) item {
-                Text(if (places.isEmpty()) "No hay lugares de estos tipos en OpenStreetMap dentro del radio." else "Ningún lugar cumple los filtros.",
+            val changed = asked?.let { (k, m) -> !k.containsAll(filter.kinds) || filter.radiusM > m } == true
+            if (searched && !loading && changed) item {
+                Text("Has cambiado los tipos o el radio. Pulsa «Buscar aquí» para actualizar la lista.", style = MaterialTheme.typography.bodyMedium,
+                    color = AllThisColors.InkSoft, modifier = Modifier.testTag("cerca-cambiado"))
+            }
+            if (searched && rows.isEmpty() && !loading && !changed) item {
+                Text(when {
+                    places.isNotEmpty() -> "Ningún lugar cumple los filtros."
+                    source == NearbySource.APPLE -> "Mapas de Apple no tiene lugares de estos tipos dentro del radio."
+                    source == NearbySource.BOTH -> "Ni Mapas de Apple ni OpenStreetMap tienen lugares de estos tipos dentro del radio."
+                    else -> "No hay lugares de estos tipos en OpenStreetMap dentro del radio."
+                },
                     style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.testTag("cerca-vacio"))
+            }
+            // Apple no da horario, accesibilidad ni precio: se dice, y completar con OpenStreetMap lo decide la persona (tarda).
+            if (searched && source == NearbySource.APPLE && !changed) item {
+                Column {
+                    Text((if (filter.openNow || filter.accessible || filter.freeOnly) "Con estos filtros hace falta OpenStreetMap. " else "") +
+                        "Mapas de Apple no dice el horario, si es accesible ni si es gratis.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft,
+                        modifier = Modifier.testTag("cerca-sin-datos"))
+                    if (!loading) SubtleButton("Completar con OpenStreetMap", {
+                        center?.let { c -> val base = places; launchSearch { now -> NearbyRepo.complete(c, filter.radiusM, filter.kinds, now, base) } }
+                    }, Modifier.testTag("cerca-completar"))
+                    Text("Puede tardar hasta un minuto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
+                }
             }
             if (rows.isNotEmpty()) item {
                 Text("${rows.size} lugar${if (rows.size == 1) "" else "es"} · del más cercano al más lejano", style = MaterialTheme.typography.labelLarge,
@@ -208,7 +269,11 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
             items(rows, key = { it.place.id }) { r -> PlaceRow(r, r.place.id == selected && !sheet) { selected = r.place.id; sheet = false } }
             item(key = "transporte") { TransitSection(center) }
             item(key = "tarjetas") { TransitCardsCard(onBat) }
-            item { Text(NearbyOsm.ATTRIBUTION + ". Sin valoraciones: OpenStreetMap no las tiene.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("cerca-fuente")) }
+            item { Text(when (source) {
+                NearbySource.APPLE -> "Lugares de Mapas de Apple. Puede no tenerlos todos. Sin valoraciones."
+                NearbySource.BOTH -> "Lugares de Mapas de Apple. ${NearbyOsm.ATTRIBUTION}. Puede no tenerlos todos. Sin valoraciones."
+                else -> NearbyOsm.ATTRIBUTION + ". Sin valoraciones: OpenStreetMap no las tiene."
+            }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("cerca-fuente")) }
         }
         rows.firstOrNull { sheet && it.place.id == selected }?.let { r ->
             // Cada lugar con su propia ficha: si no, la nueva se abriría desplazada como se dejó la anterior y sin verse el nombre.

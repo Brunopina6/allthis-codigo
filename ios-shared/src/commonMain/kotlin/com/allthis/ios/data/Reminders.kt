@@ -320,9 +320,17 @@ object RescheduleReport {
     }
 }
 
+/** Por qué no ha habido respuesta: plazo agotado, sin conexión u otro motivo. */
+enum class NetFail { TIMEOUT, OFFLINE, OTHER }
+
+/** Respuesta de internet: [text] solo con un código 200–299; [code], el que dio el servidor; [fail], si no llegó a contestar. */
+data class NetReply(val text: String?, val code: Int?, val fail: NetFail? = null)
+
 /** Descargas sencillas por HTTPS (tipos de cambio, gasolineras…). [onResult] llega en el hilo principal; null si falla. */
 expect object Net {
     fun get(url: String, onResult: (String?) -> Unit)
+    /** Como [get], pero dice qué ha pasado y se puede cancelar con lo que devuelve. */
+    fun request(url: String, timeoutSeconds: Int, onResult: (NetReply) -> Unit): () -> Unit
     /** Solo comprueba si responde (petición HEAD, 8 s): código HTTP y tipo, o null si no hay respuesta. */
     fun probe(url: String, onResult: (Int?, String?) -> Unit)
 }

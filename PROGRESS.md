@@ -1,5 +1,35 @@
 # Progreso
 
+## 20-dic-2026 · A mi alrededor sin resultados en la 0.17.0 (rama `codex-claude/alrededor`, sin subir)
+
+**Causa, medida con red real desde este PC** (centro público de Vitoria, restaurantes, 1 km; sin la ubicación de Bruno): no era su
+conexión. `overpass-api.de` contestaba 502 («at capacity») en menos de un segundo casi siempre, y a veces 200 con 177 lugares tras
+36–53 s. `overpass.private.coffee` y `overpass.kumi.systems` respondían 200 con una página de error («runtime error: open64…
+osm3s_osm_base», base de datos caída), o 429. La app tomaba esa página como «no hay respuesta». Además `NearbyScreen.run` no quitaba el
+error anterior al empezar ni apagaba «Buscando…» si algo fallaba.
+
+**Arreglo.** `data/NearbySearch.kt`: Mapas de Apple primero (`NativePlaces`, MapKit: `MKLocalPointsOfInterestRequest`, iOS 14, una
+petición por tipo, con categorías de iOS 13; si el radio pasa de `MKPointsOfInterestRequestMaxRadius`, búsqueda por texto en la
+región). Se filtra por distancia aquí, porque Apple puede pasarse del radio. Apple no da horario, accesibilidad ni gratuidad: quedan
+como «no disponible», se dice y «Completar con OpenStreetMap» los añade, juntando lugares repetidos (mismo tipo y nombre a menos de
+120 m). OpenStreetMap: plazo total de 60 s, página de error con 200 reconocida, solo se reintenta con 406/500/502/503/504 y no con
+429, y mensajes distintos para sin conexión, saturado y caído. `Net.request` da código HTTP, motivo (plazo, sin conexión, otro) y se
+cancela de verdad (`NSURLSessionDataTask.cancel`). El registro técnico guarda solo origen, código y segundos, nunca la zona. Lo de
+Apple no se guarda en disco. La pantalla: una búsqueda a la vez, error limpio al empezar, `finally` que no pisa una búsqueda nueva,
+botón «Cancelar la búsqueda» y aviso si se cambian tipos o radio.
+
+**Pruebas.** `AlrededorFuentesTest` 16/16 (éxito, cero lugares, Apple falla, tarda o lanza error, página de error con 200, cada
+motivo, reintentos por servidor, plazo total, cancelación, servidor HTTP local con códigos, plazo y corte, registro sin zona, juntar
+lugares, regresión del error con «Buscando…», respuesta tardía, aviso de cambios y textos a 320/430 con letra al 100 y 200 %).
+`AMiAlrededorTest` 12/12, `RecorridoSimuladorTest` 3/3 (nueva `alrededor`), `ArquitecturaTest` 3/3 y 15 clases más que usan la
+red; compila para iPhone (`compileKotlinIosArm64`). Con red real (`-Dallthis.red=1`), OpenStreetMap: 502 y 429 al principio y 200
+con 177 lugares a los 49 s; otra vez 200 a los 30 y 36 s.
+
+**Sin probar:** Mapas de Apple solo funciona en un iPhone; ni este PC ni la CI lo han usado aún. La prueba nueva del simulador
+`testZAlrededorConRedReal` (busca en Vitoria-Gasteiz con la red de GitHub) no se ha compilado ni ejecutado, porque aquí no hay Swift.
+Tampoco se sabe cuántos lugares da Apple frente a OpenStreetMap. Pendiente: «Recarga eléctrica» (`Chargers.load`) usa los mismos
+servidores y tendrá el mismo problema (Apple tiene la categoría `evCharger`).
+
 ## 20-dic-2026 · Toques sin respuesta en el iPhone simulado (rama `codex-claude/diagnostico-toques`, sin subir)
 
 | Punto | Resultado |

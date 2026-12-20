@@ -336,7 +336,31 @@ actual object Net {
         task.resume()
     }
 
+    actual fun request(url: String, timeoutSeconds: Int, onResult: (NetReply) -> Unit): () -> Unit {
+        val u = NSURL.URLWithString(url) ?: run { onResult(NetReply(null, null, NetFail.OTHER)); return {} }
+        val req = platform.Foundation.NSMutableURLRequest(uRL = u, cachePolicy = platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData, timeoutInterval = timeoutSeconds.toDouble())
+        val task = platform.Foundation.NSURLSession.sharedSession.dataTaskWithRequest(req, completionHandler = { data: platform.Foundation.NSData?, response: platform.Foundation.NSURLResponse?, error: platform.Foundation.NSError? ->
+            val code = (response as? platform.Foundation.NSHTTPURLResponse)?.statusCode?.toInt()
+            val r = if (error != null) NetReply(null, null, netFail(error))
+            else NetReply(if (code in 200..299 && data != null) NSString.create(data = data, encoding = NSUTF8StringEncoding)?.toString() else null, code)
+            dispatch_async(dispatch_get_main_queue()) { onResult(r) }
+        })
+        task.resume()
+        return { task.cancel() }
+    }
+
     actual fun probe(url: String, onResult: (Int?, String?) -> Unit) = netProbe(url, onResult)
+}
+
+/** Solo los motivos de NSURLError que significan «plazo agotado» o «sin conexión»; el resto no se adivina. */
+internal fun netFail(e: platform.Foundation.NSError): NetFail = when {
+    e.domain != platform.Foundation.NSURLErrorDomain -> NetFail.OTHER
+    e.code == platform.Foundation.NSURLErrorTimedOut -> NetFail.TIMEOUT
+    e.code in setOf(
+        platform.Foundation.NSURLErrorNotConnectedToInternet, platform.Foundation.NSURLErrorNetworkConnectionLost, platform.Foundation.NSURLErrorDataNotAllowed,
+        platform.Foundation.NSURLErrorCannotFindHost, platform.Foundation.NSURLErrorCannotConnectToHost, platform.Foundation.NSURLErrorDNSLookupFailed,
+    ) -> NetFail.OFFLINE
+    else -> NetFail.OTHER
 }
 
 internal fun netProbe(url: String, onResult: (Int?, String?) -> Unit) {

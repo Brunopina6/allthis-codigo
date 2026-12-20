@@ -84,6 +84,21 @@ actual object Net {
             javax.swing.SwingUtilities.invokeLater { onResult(text) }
         }.start()
     }
+    actual fun request(url: String, timeoutSeconds: Int, onResult: (NetReply) -> Unit): () -> Unit {
+        fake?.let { f -> onResult(f(url)?.let { NetReply(it, 200) } ?: NetReply(null, null, NetFail.OFFLINE)); return {} }
+        var con: java.net.HttpURLConnection? = null
+        Thread {
+            val r = try {
+                val h = (java.net.URI(url).toURL().openConnection() as java.net.HttpURLConnection).also { con = it }
+                h.connectTimeout = timeoutSeconds * 1000; h.readTimeout = timeoutSeconds * 1000
+                val code = h.responseCode
+                NetReply(if (code in 200..299) h.inputStream.use { it.readBytes().decodeToString() } else null, code)
+            } catch (_: java.net.SocketTimeoutException) { NetReply(null, null, NetFail.TIMEOUT) }
+            catch (e: java.io.IOException) { NetReply(null, null, if (e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.NoRouteToHostException) NetFail.OFFLINE else NetFail.OTHER) }
+            javax.swing.SwingUtilities.invokeLater { onResult(r) }
+        }.start()
+        return { con?.disconnect() }
+    }
     var fakeProbe: ((String) -> Int?)? = null
     actual fun probe(url: String, onResult: (Int?, String?) -> Unit) {
         fakeProbe?.let { onResult(it(url), null); return }
