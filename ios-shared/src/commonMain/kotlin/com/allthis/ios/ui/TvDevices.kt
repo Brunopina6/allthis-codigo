@@ -1,5 +1,10 @@
 package com.allthis.ios.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import com.allthis.ios.adb.ScanEnd
+import com.allthis.ios.adb.LanScan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -62,19 +67,16 @@ private fun SearchCard(vm: DeviceToolsController, s: DevState, auto: Boolean?, d
     AllThisCard(Modifier.fillMaxWidth().testTag("devtools-red")) {
         TvHead("En tu red")
         if (auto == null) {
-            TvNote("¿Buscar televisores al entrar aquí? Solo se escuchan los que se anuncian en tu Wi-Fi (Bonjour): no se prueban direcciones ni se conecta con ninguno. iOS te pedirá permiso para la red local.", Modifier.padding(top = 4.dp))
+            TvNote("¿Buscar televisores al entrar aquí? Se escuchan los que se anuncian en tu Wi-Fi (Bonjour) y se mira qué direcciones de tu Wi-Fi tienen abierto el puerto 5555 de la depuración por red, sin iniciar sesión ADB ni enviarles órdenes. iOS te pedirá permiso para la red local.", Modifier.padding(top = 4.dp))
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 PrimaryButton("Buscar siempre", { vm.allowSearch(true) }, Modifier.testTag("buscar-siempre"))
                 SubtleButton("Solo ahora", vm::search, Modifier.testTag("devtools-buscar"), icon = AllThisIcons.Wifi)
             }
         }
         val found = s.discovered
-        TvNote(when {
-            s.discovering -> "Buscando…"
-            found.isNotEmpty() -> "Encontrados: ${found.size}"
-            s.searched -> "Ninguno se anuncia. Muchos TV no lo hacen: añádelo con su IP."
-            else -> "Aún no se ha buscado."
-        }, Modifier.padding(top = 4.dp).testTag("busqueda-estado"), AllThisColors.Ink)
+        val scan = s.scan
+        TvNote(searchText(s.discovering, found.size, s.searched, scan), Modifier.padding(top = 4.dp).testTag("busqueda-estado").semantics { liveRegion = LiveRegionMode.Polite }, AllThisColors.Ink)
+        if (scan?.end != ScanEnd.NO_LAN) scan?.note?.let { TvNote(it, Modifier.testTag("busqueda-nota")) }
         s.discoverError?.let { TvNote("$it Si has negado el permiso, se cambia en Ajustes › Privacidad y seguridad › Red local.", Modifier.testTag("busqueda-error"), AllThisColors.Danger) }
         found.forEach { f -> FoundRow(vm, f, devices.firstOrNull { f.endpoint != null && it.host == f.endpoint.host }) }
         if (auto != null) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -82,6 +84,20 @@ private fun SearchCard(vm: DeviceToolsController, s: DevState, auto: Boolean?, d
             SubtleButton(if (auto) "No buscar al entrar" else "Buscar al entrar", { vm.allowSearch(!auto) }, Modifier.testTag("buscar-al-entrar"))
         }
     }
+}
+
+/** Qué dice la búsqueda: en curso con su progreso, cuántos hay o por qué no hay ninguno. */
+internal fun searchText(discovering: Boolean, found: Int, searched: Boolean, scan: LanScan?): String = when {
+    discovering && scan != null && scan.total > 0 && scan.running -> "Buscando: anuncios y puerto 5555 en ${scan.subnet} (${scan.done} de ${scan.total} direcciones)…"
+    discovering -> "Buscando anuncios en la red…"
+    found > 0 -> "Encontrados: $found" + if (scan?.end == ScanEnd.CANCELLED) " (búsqueda parada antes de terminar)" else ""
+    scan?.end == ScanEnd.DENIED -> "iOS ha rechazado al momento casi todas las direcciones: puede que el acceso a la red local esté bloqueado. Comprueba el permiso (Ajustes › Privacidad y seguridad › Red local › AllThis) y la conexión Wi-Fi, y vuelve a buscar."
+    scan?.end == ScanEnd.NO_LAN -> "Ninguno se anuncia y no se ha podido mirar el puerto 5555: ${scan.note}"
+    scan?.end == ScanEnd.CANCELLED -> "Búsqueda parada antes de terminar: hasta entonces no había ninguno."
+    scan?.end == ScanEnd.TIMEOUT -> "No dio tiempo a mirar toda la red (${scan.done} de ${scan.total}) y ninguno se anuncia. Vuelve a buscar o añádelo con su IP."
+    searched && scan != null -> "Búsqueda terminada: ninguno se anuncia ni tiene abierto el puerto 5555 en ${scan.subnet}. Comprueba que la depuración por red está activada en el TV, o añádelo con su IP."
+    searched -> "Ninguno se anuncia. Muchos TV no lo hacen: añádelo con su IP."
+    else -> "Aún no se ha buscado."
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -92,6 +108,7 @@ private fun FoundRow(vm: DeviceToolsController, f: Discovered, saved: TvDevice?)
         TvNote(when {
             f.endpoint == null -> "No tiene una IP privada utilizable"
             f.pairing -> "${f.endpoint} · vinculación con código abierta en el TV (se rellena sola al emparejar)"
+            f.portOnly -> "${f.endpoint} · puerto 5555 abierto. Puede ser un TV con depuración por red, pero no se anuncia: sin confirmar hasta conectar"
             f.tls -> "${f.endpoint} · depuración inalámbrica${if (saved?.paired == true) "" else ": hay que emparejar con el código"}"
             else -> f.endpoint.toString()
         } + if (saved != null) " · guardado" else "")

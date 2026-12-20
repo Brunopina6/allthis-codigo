@@ -19,9 +19,15 @@ actual object NetProbe {
     var fakeInterfaces: List<NetInterface>? = null
     var fakeResolve: ((String) -> List<String>?)? = null
     var fakeTcp: ((String, Int) -> TcpOutcome)? = null
+    /** Resolución de nombres que contesta cuando la prueba quiera. */
+    var fakeResolveLater: ((String, (List<String>?) -> Unit) -> Unit)? = null
+    /** Como [fakeTcp], pero contesta cuando la prueba quiera (respuestas tardías). */
+    var fakeTcpLater: ((String, Int, (TcpOutcome) -> Unit) -> Unit)? = null
     var fakeHead: ((String) -> Int?)? = null
     var fakeTls: ((String, Int) -> TlsRaw?)? = null
     var fakeBrowse: List<BonjourService>? = null
+    /** Aviso de Bonjour de la búsqueda en curso, para mandarle anuncios cuando la prueba quiera (anuncios tardíos). */
+    var browseFound: ((BonjourService) -> Unit)? = null
     val tcpLog = java.util.Collections.synchronizedList(mutableListOf<Pair<String, Int>>())
 
     private fun bg(work: () -> Unit) = Thread(work).apply { isDaemon = true }.start()
@@ -34,6 +40,7 @@ actual object NetProbe {
     }.getOrDefault(emptyList())
 
     actual fun resolve(host: String, onResult: (List<String>?, String?) -> Unit) {
+        fakeResolveLater?.let { f -> f(host) { r -> onResult(r, if (r == null) "No se encontró ese nombre." else null) }; return }
         fakeResolve?.let { f -> val r = f(host); onResult(r, if (r == null) "No se encontró ese nombre." else null); return }
         bg {
             val r = runCatching { InetAddress.getAllByName(host).map { it.hostAddress } }.getOrNull()
@@ -44,6 +51,9 @@ actual object NetProbe {
     actual fun tcp(host: String, port: Int, timeoutMs: Int, bannerWaitMs: Int, onResult: (TcpOutcome) -> Unit) {
         tcpLog += host to port
         fakeTcp?.let { onResult(it(host, port)); return }
+        fakeTcpLater?.let { it(host, port, onResult); return }
+        // En el PC las pruebas nunca tocan la red de casa: sin un doble, una IP privada no se intenta (127.0.0.1 sí, para los servidores de prueba).
+        if (com.allthis.ios.data.NetPolicy.classify(host) == com.allthis.ios.data.AddrClass.PRIVATE) { main { onResult(TcpOutcome(false, null, "Sin respuesta")) }; return }
         bg {
             val t0 = System.nanoTime()
             val r = try {
@@ -87,6 +97,7 @@ actual object NetProbe {
 
     actual fun browse(types: List<String>, onFound: (BonjourService) -> Unit, onError: (String) -> Unit): () -> Unit {
         val list = fakeBrowse ?: run { onError("Bonjour no está disponible en el ordenador."); return {} }
+        browseFound = onFound
         list.filter { s -> types.any { s.type.startsWith(it) } }.forEach(onFound)
         return {}
     }

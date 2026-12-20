@@ -13,6 +13,13 @@ Reúne lo de las secciones del 17, 18, 19 y 20 de diciembre de aquí abajo. Sin 
   después de buscar, se pide «Buscar aquí» en lugar de decir que no hay nada.
 - **«Buscando…» ya no se queda junto a un error antiguo.** Cada búsqueda quita el aviso anterior, se puede cancelar y siempre termina,
   también si falla. Una respuesta que llega tarde no pisa la búsqueda nueva.
+## 20-dic-2026 · iPhone, Device Tools encuentra TV que no se anuncian, rama `codex-claude/tv-red-local` (sin subir)
+
+- **Buscar televisores también por el puerto 5555.** Además de los anuncios de la red (Bonjour), AllThis mira qué direcciones de tu
+  Wi-Fi tienen abierto el puerto de la depuración por red, como hace atvTools. Así aparecen los Fire TV y TV Box que no se anuncian.
+  No se les envía nada ni se conecta solo: un puerto abierto sale como «sin confirmar hasta conectar».
+- **Se ve cómo va.** «Buscando… (120 de 253 direcciones)», cuántos se han encontrado y, si no hay ninguno, por qué: ninguno en la
+  red, permiso de Red local negado, sin Wi-Fi o búsqueda parada. Un equipo guardado no sale repetido.
 
 ## 20-dic-2026 · iPhone, prototipo BAT, rama `codex-claude/prototipo-bat` (sin subir)
 
