@@ -10,8 +10,8 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 
 /**
- * «A mi alrededor» (Inicio › Mis espacios, 17-dic): lugares cercanos de OpenStreetMap por la API Overpass, gratis y sin clave,
- * la misma que ya usan los puntos de recarga ([Chargers.SERVERS]). Solo lo que OpenStreetMap tiene: nombre, tipo, entidad,
+ * «A mi alrededor» (Inicio › Mis espacios, 17-dic). Desde el 20-dic se busca primero en Mapas de Apple ([NativePlaces]) y OpenStreetMap
+ * (API Overpass, gratis y sin clave, [Chargers.SERVERS]) lo completa: ver [NearbyRepo]. De OpenStreetMap, solo lo que OpenStreetMap tiene: nombre, tipo, entidad,
  * horario, dirección, web y teléfono. OpenStreetMap no tiene estrellas ni opiniones, así que no se enseñan (ni se inventan).
  */
 enum class NearbyKind(val key: String, val label: String, val one: String, internal val filters: List<String>) {
@@ -91,6 +91,9 @@ object NearbyOsm {
 
     /** null si la respuesta no es válida o trae un error (no es lo mismo que «no hay nada cerca»). */
     fun parse(text: String): List<NearbyPlace>? = parseReply(text)?.takeIf { !(it.partial && it.places.isEmpty()) }?.places
+
+    /** Overpass a veces contesta «200» con una página de error dentro (base de datos caída, 20-dic): no es una respuesta vacía. */
+    fun isServerError(text: String) = "runtime error" in text
 
     /** Respuesta de Overpass: [partial] si el servidor avisa de un error a mitad (tiempo o memoria): lo que trae puede estar incompleto. */
     data class Reply(val places: List<NearbyPlace>, val partial: Boolean)
@@ -252,48 +255,6 @@ data class NearbySnapshot(val lat: Double, val lon: Double, val radiusM: Int, va
     fun stale(nowMs: Long) = ageHours(nowMs) >= STALE_HOURS
 
     companion object { const val STALE_HOURS = 24L }
-}
-
-/** Resultado de una búsqueda: de internet, de lo guardado (sin conexión) o un error claro. */
-data class NearbyResult(val places: List<NearbyPlace>, val fromCache: Boolean, val savedAtMs: Long?, val error: String? = null, val partial: Boolean = false)
-
-/**
- * Búsqueda con caché en disco (Library/Caches, como [FuelCache]): solo datos públicos de OpenStreetMap, nada del usuario salvo
- * la zona buscada, que se queda en el iPhone. Sin conexión se usa la última búsqueda si cubre la zona, con su hora.
- */
-object NearbyRepo {
-    /** Se puede cambiar en las pruebas (sin red). */
-    var fetch: suspend (String) -> String? = { url -> Net.fetch(url) }
-
-    private fun path() = AppDisk.caches() + "/nearby/ultima.json"
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-
-    fun saved(): NearbySnapshot? = AppDisk.readText(path())?.let { t -> runCatching { json.decodeFromString(NearbySnapshot.serializer(), t) }.getOrNull() }
-
-    /** Número de la última búsqueda empezada: una respuesta más antigua que llegue tarde no pisa la caché. */
-    private var latest = 0L
-
-    suspend fun search(c: LatLon, radiusM: Int, kinds: Set<NearbyKind>, nowMs: Long): NearbyResult {
-        if (kinds.isEmpty()) return NearbyResult(emptyList(), false, null, "Elige al menos un tipo de lugar.")
-        val ticket = ++latest
-        val r = NearbyOsm.clampRadius(radiusM)
-        var partial: List<NearbyPlace>? = null
-        for (server in Chargers.SERVERS) {
-            val text = runCatching { fetch(NearbyOsm.url(server, c, r, kinds)) }.getOrNull() ?: continue
-            val reply = NearbyOsm.parseReply(text) ?: continue
-            // Incompleta: se guarda por si ningún otro servidor responde bien, pero no se toma por completa ni se cachea.
-            if (reply.partial) { if (reply.places.size > (partial?.size ?: -1)) partial = reply.places; continue }
-            if (ticket == latest) {
-                val snap = NearbySnapshot(c.lat, c.lon, r, kinds.map { it.key }, nowMs, reply.places)
-                runCatching { AppDisk.writeText(path(), json.encodeToString(NearbySnapshot.serializer(), snap)) }
-            }
-            return NearbyResult(reply.places, false, nowMs)
-        }
-        if (!partial.isNullOrEmpty()) return NearbyResult(partial, false, nowMs, partial = true)
-        val old = saved()?.takeIf { it.covers(c, r, kinds) }
-        return if (old != null) NearbyResult(old.places, true, old.savedAtMs, null)
-        else NearbyResult(emptyList(), false, null, "No se ha podido consultar OpenStreetMap. Comprueba la conexión e inténtalo de nuevo.")
-    }
 }
 
 /** Un sitio encontrado al escribir una zona o dirección. */

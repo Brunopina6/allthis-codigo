@@ -273,6 +273,12 @@ expect object Links {
 /** [Net.get] como función suspendida. */
 suspend fun Net.fetch(url: String): String? = kotlinx.coroutines.suspendCancellableCoroutine { c -> get(url) { if (c.isActive) c.resumeWith(Result.success(it)) } }
 
+/** [Net.request] como función suspendida; al cancelarla se corta también la petición. */
+suspend fun Net.await(url: String, timeoutSeconds: Int): NetReply = kotlinx.coroutines.suspendCancellableCoroutine { c ->
+    val stop = request(url, timeoutSeconds) { if (c.isActive) c.resumeWith(Result.success(it)) }
+    c.invokeOnCancellation { stop() }
+}
+
 /** Prueba los servidores de Overpass en rondas, con esperas (si están saturados responden con error). */
 suspend fun Chargers.load(c: LatLon, radiusM: Int, waitsMs: List<Long> = listOf(0, 4000, 10000)): List<Charger>? {
     for (w in waitsMs) {

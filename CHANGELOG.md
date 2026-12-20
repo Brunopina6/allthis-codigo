@@ -4,6 +4,16 @@
 
 Reúne lo de las secciones del 17, 18, 19 y 20 de diciembre de aquí abajo. Sin probar en un iPhone real.
 
+## 20-dic-2026 · iPhone, A mi alrededor sin resultados, rama `codex-claude/alrededor` (sin subir)
+
+- **A mi alrededor vuelve a encontrar sitios.** Busca primero en Mapas de Apple, que responde en segundos, y solo si falla en
+  OpenStreetMap. Mapas de Apple no dice el horario, si es accesible ni si es gratis: la app lo avisa y ofrece «Completar con
+  OpenStreetMap», que añade esos datos sin repetir lugares (tarda hasta un minuto).
+- **Mensajes claros.** Sin conexión, servidores saturados o servidores caídos dan mensajes distintos. Si cambias los tipos o el radio
+  después de buscar, se pide «Buscar aquí» en lugar de decir que no hay nada.
+- **«Buscando…» ya no se queda junto a un error antiguo.** Cada búsqueda quita el aviso anterior, se puede cancelar y siempre termina,
+  también si falla. Una respuesta que llega tarde no pisa la búsqueda nueva.
+
 ## 20-dic-2026 · iPhone, prototipo BAT, rama `codex-claude/prototipo-bat` (sin subir)
 
 - **Prototipo BAT.** En Transporte, «Ver el prototipo de recarga (no recarga)». Dice si este iPhone y la firma de la app permiten leer

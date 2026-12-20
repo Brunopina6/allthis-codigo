@@ -17,6 +17,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.onNodeWithTag
@@ -166,6 +172,33 @@ class RecorridoSimuladorTest {
         hasta(el("ir-tareas"), "ir-tareas")
         tocar("ir-tareas")
         esta("Hecha: Llamar al banco")
+    }
+
+    /** Como `testZAlrededorConRedReal`, con Mapas de Apple fingido (en el PC no hay MapKit). */
+    @Test fun alrededor() = runDesktopComposeUiTest(width = ancho, height = alto) {
+        System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-alrededor").toFile().path)
+        val vitoria = com.allthis.ios.data.LatLon(42.8467, -2.6716)
+        com.allthis.ios.data.PlaceSearch.answer = { listOf(com.allthis.ios.data.PlaceHit("Vitoria-Gasteiz", vitoria), com.allthis.ios.data.PlaceHit("Vitoria (otra)", vitoria)) }
+        com.allthis.ios.data.NativePlaces.on = true
+        com.allthis.ios.data.NativePlaces.answer = { _, _, _ -> com.allthis.ios.data.NativeReply(listOf(com.allthis.ios.data.NearbyPlace("apple/1", "restaurantes", "Restaurante de prueba", 42.8470, -2.6720))) }
+        try {
+            setContent {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1f), LocalTestSafeArea provides WindowInsets(0, 62, 0, 34)) {
+                    Box(Modifier.testTag("raiz").requiredSize(ancho.dp, alto.dp)) { AllThisIosApp(Store(), Screen.Home) }
+                }
+            }
+            fun ver(id: String) { onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasTestTag(id)); waitForIdle() }
+            ver("acceso-ios.nearby"); onNodeWithTag("acceso-ios.nearby").performClick(); waitForIdle()
+            onNodeWithTag("cerca-buscar-zona").performTextInput("Vitoria-Gasteiz")
+            ver("cerca-buscar-zona-boton"); onNodeWithTag("cerca-buscar-zona-boton").performClick(); waitForIdle()
+            ver("cerca-zona-opcion"); onAllNodesWithTag("cerca-zona-opcion").onFirst().performClick()
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("cerca-cancelar").fetchSemanticsNodes().isEmpty() }
+            assertTrue(onAllNodesWithTag("cerca-estado").fetchSemanticsNodes().isEmpty())
+            ver("cerca-fuente"); onNodeWithTag("cerca-fuente").assertTextContains("Mapas de Apple", substring = true)
+            ver("cerca-fuente"); onNodeWithTag("cerca-fuente").assertTextContains("Lugares de Mapas de Apple", substring = true)
+            ver("cerca-cuantos"); onNodeWithTag("cerca-cuantos").assertTextContains("1 lugar", substring = true)
+            ver("cerca-lugar"); onAllNodesWithTag("cerca-lugar").onFirst().assertExists()
+        } finally { com.allthis.ios.data.NativePlaces.reset(); com.allthis.ios.data.PlaceSearch.answer = { emptyList() } }
     }
 
     /** Cada nombre que busca la prueba del simulador se usa también arriba: si uno cambia en la app, falla aquí y no en la CI. */

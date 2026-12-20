@@ -364,4 +364,43 @@ final class AllThisUITests: XCTestCase {
         wait(el("tarea-titulo"), "la pantalla Tareas tras reabrir (el toque en «ir-tareas» no la ha abierto)")
         wait(el("Hecha: Llamar al banco"), "la tarea hecha tras reabrir")
     }
+
+    /// «A mi alrededor» con la red de verdad (20-dic, la 0.17.0 no encontraba nada): Mapas de Apple, en Vitoria-Gasteiz. Va después
+    /// del recorrido (XCTest las ordena por nombre) y no depende de él. Deja apuntado de dónde salieron los lugares o qué error dio.
+    func testZAlrededorConRedReal() {
+        app.launch()
+        if el("asistente-lista").waitForExistence(timeout: 20) { tapExpecting("Volver", opens: "ir-notas", timeout: 60) }
+        wait(el("ir-notas"), "Inicio", timeout: 60)
+        lastSwipe = Date()
+        scrollTo("acceso-ios.nearby")
+        tapExpecting("acceso-ios.nearby", opens: "cerca-buscar-zona", timeout: 15)
+        type(into: "cerca-buscar-zona", "Vitoria-Gasteiz")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        sleep(1)
+        scrollTo("cerca-buscar-zona-boton")
+        el("cerca-buscar-zona-boton").tap()
+        // Si el iPhone da varias zonas con ese nombre, se elige la primera.
+        if el("cerca-zona-opcion").waitForExistence(timeout: 10) { el("cerca-zona-opcion").tap() }
+        // Mientras busca está «Cancelar la búsqueda»; Apple suele tardar segundos y OpenStreetMap, hasta un minuto.
+        sleep(2)
+        var waited = 0
+        while el("cerca-cancelar").exists && waited < 75 { sleep(1); waited += 1 }
+        XCTAssertFalse(el("cerca-cancelar").exists, "La búsqueda no termina")
+        if el("cerca-estado").exists { note("alrededor estado: \(el("cerca-estado").label)") }
+        scrollTo("cerca-fuente")
+        let source = el("cerca-fuente").label
+        note("alrededor fuente: \(source), \(waited) s")
+        shot("11 Alrededor")
+        // Lo que se valida es Mapas de Apple: si contestó OpenStreetMap (porque Apple falló), la prueba falla y queda apuntado.
+        XCTAssertTrue(source.hasPrefix("Lugares de Mapas de Apple"), "No contestó Mapas de Apple: \(source)")
+        scrollUpTo("cerca-cuantos")
+        let count = el("cerca-cuantos").label
+        note("alrededor: \(count)")
+        // «N lugar(es) · …»: hace falta un número mayor que cero y al menos una fila de lugar de verdad en pantalla.
+        let n = Int(count.prefix(while: { $0.isNumber })) ?? 0
+        XCTAssertGreaterThan(n, 0, "Sin lugares en Vitoria-Gasteiz: \(count)")
+        XCTAssertTrue(el("cerca-lugar").waitForExistence(timeout: 5), "No hay ninguna fila de lugar")
+        scrollTo("cerca-lugar") // falla si no llega a verse
+        shot("12 Alrededor lugar")
+    }
 }
