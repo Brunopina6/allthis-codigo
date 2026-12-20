@@ -122,6 +122,8 @@ sealed interface Screen {
     data class Area(val id: String) : Screen
     data class Node(val id: String) : Screen
     data object Notes : Screen
+    /** A mi alrededor › Tarjetas: prototipo de recarga de la BAT (sin cobro ni recarga). */
+    data object BatPrototype : Screen
     data class NoteEdit(val id: String?) : Screen
     data object Tasks : Screen
     data object Finance : Screen
@@ -849,7 +851,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.Trash -> com.allthis.ios.ui.TrashScreen(visible, data, store, lockedNodes, back)
                         Screen.SafetyCheck -> com.allthis.ios.ui.SafetyCheckScreen(data, store, go, back)
                         Screen.Electricity -> com.allthis.ios.ui.ElectricityScreen(data, store, back)
-                        Screen.Nearby -> com.allthis.ios.ui.NearbyScreen(back)
+                        Screen.Nearby -> com.allthis.ios.ui.NearbyScreen(back) { go(Screen.BatPrototype) }
+                        Screen.BatPrototype -> com.allthis.ios.ui.BatPrototypeScreen(back)
                         is Screen.PhotoActions -> com.allthis.ios.ui.PhotoActionsScreen(store, back, s.sharedPath)
                         Screen.PriceCompare -> com.allthis.ios.ui.PriceCompareScreen(store, go, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)

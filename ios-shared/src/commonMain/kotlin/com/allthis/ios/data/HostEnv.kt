@@ -53,7 +53,7 @@ object InstallModes {
     val keysOfInterest = listOf(
         REMINDERS_KEY, ALARMS_KEY, "NSCalendarsFullAccessUsageDescription", "NSSpeechRecognitionUsageDescription", "NSMotionUsageDescription",
         "NSLocationWhenInUseUsageDescription", "NSLocalNetworkUsageDescription", "NSPhotoLibraryUsageDescription", "NSCameraUsageDescription",
-        "NSMicrophoneUsageDescription", "NSFaceIDUsageDescription",
+        "NSMicrophoneUsageDescription", "NSFaceIDUsageDescription", BatNfc.USAGE_KEY,
     )
 
     /**

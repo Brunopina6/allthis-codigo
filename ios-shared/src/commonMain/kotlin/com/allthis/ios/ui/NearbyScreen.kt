@@ -78,7 +78,7 @@ private fun radiusLabel(m: Int) = if (m < 1000) "$m m" else "${m / 1000} km"
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NearbyScreen(onBack: () -> Unit) {
+fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
     val scope = rememberCoroutineScope()
     var center by remember { mutableStateOf(NearbyRepo.saved()?.let { LatLon(it.lat, it.lon) }) }
     var movedTo by remember { mutableStateOf<LatLon?>(null) }
@@ -207,7 +207,7 @@ fun NearbyScreen(onBack: () -> Unit) {
             }
             items(rows, key = { it.place.id }) { r -> PlaceRow(r, r.place.id == selected && !sheet) { selected = r.place.id; sheet = false } }
             item(key = "transporte") { TransitSection(center) }
-            item(key = "tarjetas") { TransitCardsCard() }
+            item(key = "tarjetas") { TransitCardsCard(onBat) }
             item { Text(NearbyOsm.ATTRIBUTION + ". Sin valoraciones: OpenStreetMap no las tiene.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("cerca-fuente")) }
         }
         rows.firstOrNull { sheet && it.place.id == selected }?.let { r ->

@@ -62,6 +62,9 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: com.allthis.ios.enlaces
             CFBundleURLSchemes: [allthis]
+        # Prototipo BAT (20-dic): sin esta explicación iOS no abre el lector. El permiso de firma (NFC Tag Reading, formato TAG) NO se pide
+        # a propósito: Apple no lo da a cuentas gratuitas y la IPA dejaría de poder firmarse con una.
+        NFCReaderUsageDescription: "AllThis mira qué tipo de tarjeta acercas solo cuando tú lo pides. No lee su número ni su contenido, y no guarda nada."
         NSFaceIDUsageDescription: "AllThis usa Face ID para bloquear tus datos si tú lo activas en Ajustes."
         NSMotionUsageDescription: "AllThis mira en Movimiento y forma física cuándo ibas en coche los últimos 7 días, solo si activas «Detectar trayectos con Movimiento», para proponerte los trayectos que guardar. No ve la ruta ni los lugares, y nada sale del iPhone."
         NSLocalNetworkUsageDescription: "AllThis busca y comprueba equipos de tu red local (impresoras, altavoces, tu router o tu propio servidor) solo cuando tú lo pides en CyberLab o en el asistente, y tus televisores al abrir Device Tools si lo activas."
@@ -106,7 +109,7 @@ targets:
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconLogo2
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../ios-shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
-        OTHER_LDFLAGS: ["$(inherited)", "-framework", "AllThisShared", "-framework", "AVFoundation", "-framework", "AVFAudio", "-framework", "CoreLocation", "-framework", "MapKit", "-framework", "Speech", "-framework", "VisionKit", "-framework", "PDFKit", "-framework", "PhotosUI", "-framework", "Photos", "-framework", "CoreImage", "-framework", "UserNotifications", "-framework", "UniformTypeIdentifiers", "-framework", "LocalAuthentication", "-framework", "NaturalLanguage", "-framework", "Security", "-framework", "CFNetwork", "-framework", "Vision", "-framework", "EventKit", "-framework", "CoreMotion", "-framework", "Contacts", "-framework", "ContactsUI", "-framework", "BackgroundTasks", "-weak_framework", "Translation", "-weak_framework", "AlarmKit"]
+        OTHER_LDFLAGS: ["$(inherited)", "-framework", "AllThisShared", "-framework", "AVFoundation", "-framework", "AVFAudio", "-framework", "CoreLocation", "-framework", "MapKit", "-framework", "Speech", "-framework", "VisionKit", "-framework", "PDFKit", "-framework", "PhotosUI", "-framework", "Photos", "-framework", "CoreImage", "-framework", "UserNotifications", "-framework", "UniformTypeIdentifiers", "-framework", "LocalAuthentication", "-framework", "NaturalLanguage", "-framework", "Security", "-framework", "CFNetwork", "-framework", "Vision", "-framework", "EventKit", "-framework", "CoreMotion", "-framework", "Contacts", "-framework", "ContactsUI", "-framework", "BackgroundTasks", "-weak_framework", "Translation", "-weak_framework", "AlarmKit", "-weak_framework", "CoreNFC"]
     preBuildScripts:
       - name: Compilar la parte Kotlin
         basedOnDependencyAnalysis: false

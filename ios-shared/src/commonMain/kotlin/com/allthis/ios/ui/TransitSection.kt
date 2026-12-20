@@ -187,7 +187,7 @@ private fun DepartureRow(d: Departure, whenText: String, leave: String? = null, 
 
 /** Tarjetas de transporte: solo enlaces oficiales; AllThis no recarga ni lee tarjetas. */
 @Composable
-fun TransitCardsCard() {
+fun TransitCardsCard(onBat: () -> Unit) {
     AllThisCard(Modifier.fillMaxWidth().testTag("tarjetas-transporte")) {
         Text("Dónde recargar Barik, Mugi o BAT", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
         Text("AllThis no recarga ni lee tarjetas: son enlaces a las páginas oficiales.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
@@ -195,6 +195,7 @@ fun TransitCardsCard() {
             Column(Modifier.padding(top = 8.dp)) {
                 SubtleButton("${c.name} (${c.where})", { Links.open(c.url) }, Modifier.testTag("tarjeta-${c.name.lowercase()}"), icon = AllThisIcons.Link)
                 Text(c.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(start = 4.dp))
+                if (c.name == "BAT") SubtleButton("Ver el prototipo de recarga (no recarga) ›", onBat, Modifier.testTag("bat-prototipo"))
             }
         }
     }
