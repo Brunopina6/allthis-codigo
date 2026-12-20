@@ -136,6 +136,20 @@ class RecorridoSimuladorTest {
         while (visto() != "Neón" && n++ < 25) tocar("tema-siguiente")
         assertEquals("Neón", visto())
         esta("tema-neon")
+        // Como en la ejecución 50650805622: el nombre a la vista y la vista previa tapada. Un tramo de 200 puntos, como en Swift, la enseña.
+        fun arrastrar(desde: Float, cuanto: Float) {
+            onNodeWithTag("raiz").performTouchInput { swipe(Offset(centerX, desde), Offset(centerX, desde + cuanto), 600) }
+            waitForIdle()
+        }
+        fun previa() = nodo(el("tema-neon"))?.boundsInRoot?.takeIf { it.height > 0 }
+        n = 0
+        while (previa() != null && n++ < 40) arrastrar(alto * 0.6f, -40f)
+        assertTrue(previa() == null && aLaVista(el("tema-visto")), "No se reproduce: el nombre a la vista y la vista previa tapada")
+        n = 0
+        while ((previa()?.center?.y ?: 0f) <= buscador.bottom && n++ < 4) arrastrar(alto * 0.4f, 200f)
+        assertTrue(aLaVista(el("tema-neon")) && previa()!!.center.y > buscador.bottom, "No se ve la vista previa: ${previa()}")
+        assertEquals("Neón", visto())
+        assertEquals("sage", store.data.value.themeKey) // arrastrar no elige ni aplica nada
         hasta(el("tema-aplicar"), "tema-aplicar")
         assertEquals("sage", store.data.value.themeKey) // nada cambia hasta «Aplicar»
         tocar("tema-aplicar")

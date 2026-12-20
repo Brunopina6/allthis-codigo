@@ -214,7 +214,19 @@ final class AllThisUITests: XCTestCase {
         var tries = 0
         while el("tema-visto").label != name && tries < 25 { el("tema-siguiente").tap(); sleep(1); tries += 1 }
         XCTAssertEqual(el("tema-visto").label, name, "El carrusel no llega al tema")
-        wait(el("tema-\(key)"), "la vista previa del tema \(name)")
+        // Con el nombre a la vista, la vista previa puede quedar entera tapada por arriba, y entonces Compose no la pone en el árbol
+        // de accesibilidad (ejecución 50650805622). Se baja la lista en tramos de 200 puntos hasta que se vea de verdad.
+        let preview = el("tema-\(key)")
+        tries = 0
+        while !onScreen(preview) && tries < 4 {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 200)))
+            lastSwipe = Date()
+            sleep(1)
+            tries += 1
+        }
+        XCTAssertTrue(onScreen(preview), "No se ve la vista previa del tema \(name)")
+        settle(preview, "la vista previa del tema \(name)")
         scrollTo("tema-aplicar")
         el("tema-aplicar").tap()
         wait(withText("· en uso"), "el tema \(name) en uso")
