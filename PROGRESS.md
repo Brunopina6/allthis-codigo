@@ -1,5 +1,13 @@
 # Progreso
 
+## 20-dic-2026 · Toques sin respuesta en el iPhone simulado (rama `codex-claude/diagnostico-toques`, sin subir)
+
+| Punto | Resultado |
+|---|---|
+| «Tareas» tras reabrir (ejecución 50625173742) | Tocar una lista que aún frena solo la para. Con la fórmula de frenado de Compose 1.9.3 para iOS, `ToquesTest` pierde todos los toques hasta unos 3,5 s después de soltar, también con la lista a 1–3 píxeles de pararse. Encaja con el fallo; no está demostrado que fuera eso |
+| «Volver» al arrancar (ejecución 50630361630) | Causa sin conocer. En el PC el toque cierra siempre el asistente, también con apoyar y levantar juntos y tarde: los detectores de la raíz no se lo comen. La entrega de toques de iOS no se puede probar aquí |
+| Prueba del simulador | Esos dos toques recogen hora, marco y capturas si no abren su pantalla, dan un segundo toque solo de diagnóstico y fallan siempre. Corregido: buscar «12,50» en Finanzas habría fallado con la espera nueva. Sin compilar: necesita macOS |
+
 ## 20-dic-2026 · Prototipo BAT (rama `codex-claude/prototipo-bat`, commit local `64774bb`, sin subir)
 
 | Punto | Resultado |
