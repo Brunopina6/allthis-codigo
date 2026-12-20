@@ -1,5 +1,11 @@
 # Changelog
 
+## iPhone 0.17.1 (18) · 20-dic-2026 · versión de prueba, sin publicar
+
+Corrige dos fallos de la 0.17.0 vistos por Bruno: «A mi alrededor» sin resultados y Device Tools sin encontrar su TV. Reúne las dos
+secciones del 20 de diciembre de aquí abajo («A mi alrededor» y «Device Tools»). No incluye el diagnóstico NFC. Sin probar en un
+iPhone real: Mapas de Apple y la búsqueda del puerto 5555 solo se pueden comprobar allí.
+
 ## iPhone 0.17.0 (17) · 20-dic-2026 · versión de prueba, sin publicar
 
 Reúne lo de las secciones del 17, 18, 19 y 20 de diciembre de aquí abajo. Sin probar en un iPhone real.

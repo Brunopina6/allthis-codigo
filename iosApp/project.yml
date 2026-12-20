@@ -101,8 +101,8 @@ targets:
         PRODUCT_NAME: AllThis
         # Swift 5 en el código de la app (los paquetes usan su propio modo); evita que Xcode 26 aplique Swift 6 estricto.
         SWIFT_VERSION: "5.0"
-        MARKETING_VERSION: "0.17.0"
-        CURRENT_PROJECT_VERSION: "17"
+        MARKETING_VERSION: "0.17.1"
+        CURRENT_PROJECT_VERSION: "18"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Logo 2 de Bruno (17-dic) como icono alternativo: Ajustes › Logo lo cambia con setAlternateIconName (UIKit, iOS 10.3+).

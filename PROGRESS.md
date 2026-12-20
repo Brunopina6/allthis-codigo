@@ -1,5 +1,18 @@
 # Progreso
 
+## 20-dic-2026 · Integración 0.17.1 (18) (rama `codex-claude/integracion-0.17.1`, sin subir)
+
+Desde `origin/ios` `a372427`: une `codex-claude/alrededor` (`0db6ae1`, `598aa9d`, `801d71e`) y `codex-claude/tv-red-local`
+(`c6db3e6`, `1eefe6b`, `dea3fa0`), revisadas por Codex (29/29 y 69/69 en sus ejecuciones). Sube la versión a 0.17.1 (18). Fuera:
+diagnóstico NFC, Codemagic, `AGENTS.md` y `CLAUDE.md`. Solo chocaron las notas (CHANGELOG y PROGRESS), resueltas conservando los dos
+apartados.
+
+**Pendiente de comprobar de verdad:** en el iPhone de Bruno, que «A mi alrededor» muestre lugares de Mapas de Apple y que Device Tools
+encuentre su Fire Stick; la prueba nueva del simulador `testZAlrededorConRedReal` (aún no se ha ejecutado). **Icono antiguo en
+Spotlight:** la IPA 0.17.0 solo lleva la «A» nueva (PNG suelto descodificado y nombres del catálogo); el calendario verde es el icono
+de la 0.16 y anteriores (`31b0872`, sustituido en `460ede0`). Causa sin confirmar (copia anterior o caché de iOS); no se pide
+desinstalar ni borrar datos.
+
 ## 20-dic-2026 · A mi alrededor sin resultados en la 0.17.0 (rama `codex-claude/alrededor`, sin subir)
 
 **Causa, medida con red real desde este PC** (centro público de Vitoria, restaurantes, 1 km; sin la ubicación de Bruno): no era su
