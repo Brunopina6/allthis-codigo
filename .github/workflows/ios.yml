@@ -6,6 +6,8 @@
 #     espacio) o por «[ios-ipa+simulador] » para probar también en el iPhone simulado; o a mano con «Run workflow». La marca en
 #     otro sitio del mensaje (una reversión «Revert "[ios-ipa] …"», una cita) o parecida («[ios-ipa]x», «[ios-ipa-no] ») no
 #     compila. GitHub compara sin distinguir mayúsculas. Cualquier otro push crea una ejecución con todo saltado, que no gasta.
+#     Con «[ios-simulador] » solo van las pruebas de Linux y el iPhone simulado: la IPA se salta. Tiene su propio grupo, así que no
+#     cancela una IPA en marcha (20-dic).
 #     («Run workflow» exige el archivo en la rama predeterminada, main, y ahí no está: por eso la marca.)
 #     Ejemplo: git commit --allow-empty -m "[ios-ipa] Compilar iPhone"
 #   - Las pruebas de Kotlin van antes en Linux (0,006 $/min, 10 veces menos); si fallan, no se enciende ningún Mac.
@@ -24,15 +26,16 @@ on:
         type: boolean
         default: false
 
-# Una compilación nueva cancela la anterior de la misma rama; un push sin marca va a su propio grupo y no cancela nada.
+# Una compilación nueva cancela la anterior de la misma rama; «[ios-simulador] » solo cancela a otra igual; un push sin marca va a
+# su propio grupo y no cancela nada.
 concurrency:
-  group: ios-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[ios-ipa] ') || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ')) && 'compila' || github.run_id }}
+  group: ios-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[ios-ipa] ') || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ')) && 'compila' || startsWith(github.event.head_commit.message, '[ios-simulador] ') && 'simulador' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   # Pruebas de Kotlin en Linux (mucho más barato que macOS). Si fallan, los trabajos de Mac no empiezan.
   pruebas:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[ios-ipa] ') || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[ios-ipa] ') || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -47,6 +50,7 @@ jobs:
 
   ipa:
     needs: pruebas
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[ios-ipa] ') || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') }}
     # 16-dic: en macos-26 (7 GB) el enlace Release de Kotlin agotó los 6 GB de Gradle («Java heap space»); en la 0.15.0 pasó, pero en 83 min.
     # macos-26-intel tiene 14 GB y 4 procesadores, el mismo Xcode 26, y es de las máquinas normales: gratis en un repositorio público
     # (las «-large» y «-xlarge» se pagan: no usarlas). La IPA sigue siendo arm64: se compila para iPhone, no para esta máquina.
@@ -184,7 +188,7 @@ jobs:
   # Prueba de uso en un iPhone simulado: notas, tareas, finanzas, tema, gesto de volver y datos tras reabrir.
   simulador:
     needs: pruebas
-    if: ${{ inputs.simulador || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') }}
+    if: ${{ inputs.simulador || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') }}
     # En arm64, como el iPhone. Si GitHub no tiene máquinas libres se cancela a los 15 min sin empezar: se relanza solo este trabajo.
     # macos-26 (Xcode 26): mlx-swift-lm 3.x necesita Swift 6.2 (swift-tools-version 6.2).
     runs-on: macos-26
