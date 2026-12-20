@@ -16,7 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class AppFilter(val label: String) { All("Todas"), Running("En marcha"), Disabled("Desactivadas"), System("Del sistema") }
 
-/** Un archivo elegido para llevarlo a otra carpeta ([path] completo). */
+/** Un archivo o una carpeta que se ha elegido para llevarlo a otra carpeta ([path] completo). */
 internal data class PickedFile(val path: String, val file: TvFile) { val dir: String get() = path.substringBeforeLast('/') }
 
 /** Una app abierta en detalle: sus permisos y lo que ocupa. */
@@ -36,6 +36,8 @@ internal data class TvExtrasState(
     val running: Set<String> = emptySet(),
     val disabled: Set<String> = emptySet(),
     val detail: AppDetail? = null,
+    /** Iconos leídos del TV en esta conexión. null = se ha mirado y no se puede sacar. */
+    val icons: Map<String, AppIcon?> = emptyMap(),
     // Grabación: bytes del último vídeo, hasta que se comparte o se descarta
     val video: ByteArray? = null,
 )
@@ -126,10 +128,10 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
         return null
     }
 
-    /** Elige un archivo para llevarlo a otra carpeta. Las carpetas enteras no: no se podría comprobar bien que ha llegado todo. */
+    /** Elige un archivo o una carpeta para llevarlo a otro sitio. Las carpetas de Android, no. */
     fun pick(f: TvFile) {
         val path = TvPath.child(_state.value.dir, f.name)
-        if (f.dir || !TvPath.isValid(path)) return
+        if (f.link || !TvPath.isValid(path) || f.dir && !TvPath.canChange(path)) return
         _state.update { it.copy(picked = PickedFile(path, f)) }
     }
 
@@ -149,6 +151,15 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
         if (dir == p.dir) return c.say("Ya está en esta carpeta. Abre la de destino.")
         if (!TvPath.canChange(target)) return c.say("Esa carpeta la usa Android: elige otra")
         if (move && !TvPath.canChange(p.path)) return c.say("Ese archivo lo usa Android: se puede copiar, pero no mover")
+        if (p.file.dir) {
+            if (dir == p.path || dir.startsWith(p.path + "/")) return c.say("No se puede meter una carpeta dentro de ella misma")
+            return c.withAdb(if (move) "Moviendo $name" else "Copiando $name") { a ->
+                val r = try { TvFolders(a) { total, sent -> c.transfer(Transfer(name, total, sent)) }.place(p.path, dir, move) } finally { c.transfer(null) }
+                show(a, dir)
+                if (r.done) dropPicked()
+                c.say(r.message)
+            }
+        }
         c.withAdb(if (move) "Moviendo $name" else "Copiando $name") { a ->
             suspend fun file(folder: String) = a.list(folder).firstOrNull { it.name == name && !it.dir }
             val source = file(p.dir)
@@ -235,6 +246,19 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
         if (names.isNotEmpty()) c.appNames(names)
         visible(c.state.value.visibleApps).filter { it.versionName == null }.take(maxVersions).forEach { c.readDetails(a, it.pkg) }
         if (names.isEmpty()) c.say("El TV no ha dado los nombres. Se muestra el nombre interno de cada aplicación.")
+    }
+
+    /** Iconos de las aplicaciones de la lista que aún no se han mirado. Van saliendo según llegan. */
+    fun loadIcons() = c.withAdb("Leyendo los iconos") { a ->
+        val shown = visible(c.state.value.visibleApps).map { it.pkg }
+        val todo = shown.filter { it !in _state.value.icons }
+        for (pkg in todo.take(maxIcons)) { val icon = AppIcons.read(a, pkg); _state.update { it.copy(icons = it.icons + (pkg to icon)) } }
+        val icons = _state.value.icons
+        val missing = shown.count { it in icons && icons[it] == null }
+        when {
+            todo.size > maxIcons -> c.say("Leídos los $maxIcons primeros. Pulsa otra vez para seguir.")
+            missing > 0 -> c.say(if (missing == 1) "De 1 aplicación no se ha podido sacar el icono." else "De $missing aplicaciones no se ha podido sacar el icono.")
+        }
     }
 
     fun toggleFavApp(d: TvDevice, pkg: String) = store.update { data ->
@@ -358,6 +382,8 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
         const val longMs = 120_000L
         /** Versiones que se leen de una vez: cada una es una pregunta al TV. */
         const val maxVersions = 80
+        /** Iconos por tanda: de cada aplicación se traen unos pocos trozos de su APK. */
+        const val maxIcons = 40
         /** Carpeta donde se copia antes de poner el nombre: si se corta, se ve que está a medias. */
         const val tempPrefix = "allthis-parcial-"
         /** Lo que se espera tras un toque antes de mirar la pantalla (las pruebas lo acortan). */

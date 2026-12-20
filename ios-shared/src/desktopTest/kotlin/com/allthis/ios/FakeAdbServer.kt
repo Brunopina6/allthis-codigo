@@ -102,6 +102,9 @@ class FakeAdbServer(
     @Volatile var fieldPassword: String? = "false"
     @Volatile var media = ""
     @Volatile var channelRows = ""
+    /** Enlaces a otro sitio, y carpetas que el TV no deja leer (salen vacías en el listado). */
+    val links: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    val closedDirs: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     init {
         thread(isDaemon = true, name = "adb-simulado") {
@@ -241,6 +244,14 @@ class FakeAdbServer(
                         writeChunks(remote, local, png)
                         send(CLSE, remote, local)
                     }
+                    service.startsWith("exec:sh -c ") && "dd if=" in service -> {
+                        val cmd = service.removePrefix("exec:"); commands += cmd
+                        val m = Regex("dd if=(\\S+) bs=(\\d+) skip=(\\d+) count=(\\d+) 2>/dev/null").find(cmd)!!.groupValues
+                        val f = files[m[1]] ?: ByteArray(0); val from = minOf(f.size.toLong(), m[2].toLong() * m[3].toLong())
+                        send(OKAY, remote, local)
+                        writeChunks(remote, local, f.copyOfRange(from.toInt(), minOf(f.size.toLong(), from + m[2].toLong() * m[4].toLong()).toInt()))
+                        send(CLSE, remote, local)
+                    }
                     service == "sync:" -> { send(OKAY, remote, local); sync(remote, local) }
                     else -> send(CLSE, 0, local)
                 }
@@ -304,9 +315,9 @@ class FakeAdbServer(
                         fun dent(id: String, mode: Int, size: Int, name: String) = ByteBuffer.allocate(20 + name.toByteArray().size).order(ByteOrder.LITTLE_ENDIAN)
                             .put(id.toByteArray()).putInt(mode).putInt(size).putInt(modified["$dir/$name"] ?: 1_700_000_000).putInt(name.toByteArray().size).put(name.toByteArray()).array()
                         val o = ByteArrayOutputStream()
-                        if (dir in dirs) {
+                        if (dir in dirs && dir !in closedDirs) {
                             o.write(dent("DENT", 0x41ED, 0, ".")); o.write(dent("DENT", 0x41ED, 0, ".."))
-                            dirs.filter { it.substringBeforeLast('/') == dir }.forEach { o.write(dent("DENT", 0x41ED, 4096, it.substringAfterLast('/'))) }
+                            dirs.filter { it.substringBeforeLast('/') == dir }.forEach { o.write(dent("DENT", if (it in links) 0xA1ED else 0x41ED, 4096, it.substringAfterLast('/'))) }
                             files.filterKeys { it.substringBeforeLast('/') == dir }.forEach { (k, v) -> o.write(dent("DENT", 0x81A4, v.size, k.substringAfterLast('/'))) }
                         }
                         o.write(dent("DONE", 0, 0, ""))
@@ -423,6 +434,12 @@ class FakeAdbServer(
             a == listOf("ps", "-A", "-o", "NAME") -> "NAME\ninit\ncom.netflix.ninja:remote\n" to 0
             a == listOf("dumpsys", "diskstats") -> "Package Names: [\"com.netflix.ninja\",\"org.videolan.vlc\"]\nApp Sizes: [1048576,2097152]\nApp Data Sizes: [1048576,0]\nCache Sizes: [1048576,0]\n" to 0
             a == listOf("ls", "/storage") -> "1A2B-3C4D\nemulated\nself\n" to 0
+            a.take(2) == listOf("ls", "-A") -> when {
+                a[2] in closedDirs -> "ls: ${a[2]}: Permission denied\n" to 1
+                a[2] !in dirs -> "ls: ${a[2]}: No such file or directory\n" to 1
+                else -> (files.keys + dirs).filter { it.substringBeforeLast('/') == a[2] }.joinToString("") { it.substringAfterLast('/') + "\n" } to 0
+            }
+            a.take(3) == listOf("stat", "-c", "%s") -> files[a[3]]?.let { "${it.size}\n" to 0 } ?: ("stat: No such file\n" to 1)
             a.firstOrNull() == "mkdir" -> if (!files.containsKey(a[1]) && dirs.add(a[1])) "" to 0 else "mkdir: exists\n" to 1
             a.take(2) == listOf("cp", "-n") -> {
                 val f = files[a[2]]
@@ -432,13 +449,19 @@ class FakeAdbServer(
             // Como toybox: si el destino existe no hace nada, deja el origen donde estaba y no da error.
             a.take(2) == listOf("mv", "-n") -> {
                 val to = if (a[3] in dirs) a[3] + "/" + a[2].substringAfterLast('/') else a[3]
-                if (!files.containsKey(to)) files.remove(a[2])?.let { files[to] = it }; "" to 0
+                if (a[2] in dirs) {
+                    if (!files.containsKey(to) && to !in dirs) {
+                        dirs.filter { it == a[2] || it.startsWith(a[2] + "/") }.forEach { dirs -= it; dirs += to + it.removePrefix(a[2]) }
+                        files.keys.filter { it.startsWith(a[2] + "/") }.forEach { k -> files.remove(k)?.let { files[to + k.removePrefix(a[2])] = it } }
+                    }
+                } else if (!files.containsKey(to)) files.remove(a[2])?.let { files[to] = it }
+                "" to 0
             }
             a.take(2) == listOf("cmp", "-s") -> {
                 val x = files[a[2]]; val y = files[a[3]]
                 if (!hasCmp) "sh: cmp: inaccessible or not found\n" to 127 else if (x == null || y == null) "" to 2 else "" to if (x.contentEquals(y)) 0 else 1
             }
-            a.firstOrNull() == "rmdir" -> if (files.keys.any { it.startsWith(a[1] + "/") }) "rmdir: not empty\n" to 1 else { dirs -= a[1]; "" to 0 }
+            a.firstOrNull() == "rmdir" -> if ((files.keys + dirs).any { it.startsWith(a[1] + "/") }) "rmdir: not empty\n" to 1 else { dirs -= a[1]; "" to 0 }
             a.take(2) == listOf("input", "tap") -> "" to 0
             a.firstOrNull() == "screenrecord" -> if (recordFails) "not supported\n" to 1 else { files[a.last()] = ByteArray(5000) { 7 }; "" to 0 }
             a == listOf("cat", "/proc/net/dev") -> { val n = ++netReads; "Inter-| Receive | Transmit\n face |bytes\n    lo: 999999 0 0 0 0 0 0 0 999999 0\n wlan0: ${n * 100000} 1 0 0 0 0 0 0 ${n * 50000} 1 0 0\n" to 0 }

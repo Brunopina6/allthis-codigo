@@ -393,7 +393,7 @@ internal class AdbClient private constructor(private var socket: AdbSocket) : Ad
                 val name = s.readExact(length, shellTimeoutMs).decodeToString()
                 // Los enlaces (0xA000) solo aparecen fuera de /sdcard y casi siempre llevan a carpetas: se pueden abrir.
                 val dirBit = (AdbWire.getLe(h, 4) and 0xF000).let { it == 0x4000 || it == 0xA000 }
-                if (name != "." && name != ".." && out.size < 5_000) out += TvFile(name, dirBit, AdbWire.getLe(h, 8).toLong() and 0xFFFFFFFFL, AdbWire.getLe(h, 12).toLong() and 0xFFFFFFFFL)
+                if (name != "." && name != ".." && out.size < 5_000) out += TvFile(name, dirBit, AdbWire.getLe(h, 8).toLong() and 0xFFFFFFFFL, AdbWire.getLe(h, 12).toLong() and 0xFFFFFFFFL, link = (AdbWire.getLe(h, 4) and 0xF000) == 0xA000)
             }
             runCatching { s.write(syncRequest("QUIT")) }
             out

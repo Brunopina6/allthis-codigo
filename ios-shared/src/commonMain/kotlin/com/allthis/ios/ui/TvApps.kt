@@ -1,12 +1,15 @@
 package com.allthis.ios.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +37,7 @@ internal fun LazyListScope.appsTab(vm: DeviceToolsController, s: DevState, x: Tv
             TvNote("${apps.size} ${if (apps.size == 1) "aplicación" else "aplicaciones"}", Modifier.padding(top = 6.dp).testTag("apps-cuenta"), AllThisColors.Ink)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 SubtleButton("Leer nombres y versiones", { vm.extras.loadAppNames() }, Modifier.testTag("leer-nombres"))
+                SubtleButton("Ver iconos", { vm.extras.loadIcons() }, Modifier.testTag("ver-iconos"))
                 SubtleButton("Ver lo que ocupan", { vm.extras.loadAppFacts() }, Modifier.testTag("ver-tamanos"))
                 SubtleButton("Actualizar lista", { if (x.filter == AppFilter.System) vm.loadSystemApps() else vm.loadApps() }, icon = AllThisIcons.Refresh)
                 SubtleButton("Vaciar temporales", { vm.extras.askTrimCaches() }, Modifier.testTag("vaciar-temporales"))
@@ -47,8 +51,13 @@ internal fun LazyListScope.appsTab(vm: DeviceToolsController, s: DevState, x: Tv
         item("app-${a.pkg}") {
             AllThisCard(Modifier.fillMaxWidth().testTag("app-${a.pkg}")) {
                 val name = s.nameOf(a.pkg)
-                Text(name ?: a.pkg, color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("nombre-${a.pkg}"))
-                if (name != null) TvNote(a.pkg)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    x.icons[a.pkg]?.let { TvAppIcon(it, Modifier.testTag("icono-${a.pkg}")) }
+                    Column(Modifier.weight(1f)) {
+                        Text(name ?: a.pkg, color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("nombre-${a.pkg}"))
+                        if (name != null) TvNote(a.pkg)
+                    }
+                }
                 TvNote(listOfNotNull(a.versionName?.let { "Versión $it" }, a.versionCode?.let { "código $it" }).joinToString(" · ").ifBlank { "Versión sin leer" })
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     SubtleButton("Abrir", { vm.openApp(a.pkg) }, Modifier.testTag("abrir-${a.pkg}"))

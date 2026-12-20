@@ -69,6 +69,14 @@ internal object TvCommands {
     fun diskStats() = cmd("diskstats", "dumpsys", "diskstats")
     fun clearData(name: String) = cmd("pm-clear", "pm", "clear", pkg(name))
     fun apkPath(name: String) = cmd("pm-path", "pm", "path", pkg(name))
+    // Iconos: solo lectura, y solo de los APK que ha dicho `pm path`.
+    private fun apk(path: String): String { require(TvParsers.apkPaths("package:$path") == listOf(path)) { "Ruta no válida" }; return path }
+    fun fileSize(path: String) = cmd("apk-size", "stat", "-c", "%s", apk(path))
+    /** [count] bloques de 64 KB desde el bloque [from]. Lo que `dd` cuenta de sí mismo se descarta para no mezclarlo con los datos. */
+    fun readPart(path: String, from: Long, count: Int): ShellCommand {
+        require(from >= 0 && count in 1..1000) { "Trozo no válido" }
+        return cmd("apk-part", "sh", "-c", "dd if=${apk(path)} bs=${RemoteApk.block} skip=$from count=$count 2>/dev/null")
+    }
     private val permission = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
     fun permission(name: String, perm: String, grant: Boolean): ShellCommand {
         require(permission.matches(perm) && perm.length < 200) { "Permiso no válido" }
@@ -110,6 +118,8 @@ internal object TvCommands {
     fun compare(a: String, b: String) = cmd("cmp", "cmp", "-s", TvPath.require(a), TvPath.require(b))
     fun removeFile(path: String) = cmd("rm", "rm", "-f", TvPath.require(path))
     fun removeEmptyDir(path: String) = cmd("rmdir", "rmdir", TvPath.require(path))
+    /** Para distinguir una carpeta vacía de una que el TV no deja leer: en ese caso no sale 0. */
+    fun listAll(path: String) = cmd("ls-all", "ls", "-A", TvPath.require(path))
     fun storages() = cmd("ls-storage", "ls", "/storage")
 
     // Grabación: a una ruta fija temporal, que se borra después.

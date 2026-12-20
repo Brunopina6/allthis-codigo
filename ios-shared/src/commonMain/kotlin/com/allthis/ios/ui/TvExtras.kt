@@ -38,6 +38,7 @@ import com.allthis.ios.adb.TvDevice
 import com.allthis.ios.adb.TvExtrasState
 import com.allthis.ios.adb.TvFile
 import com.allthis.ios.adb.TvKey
+import com.allthis.ios.adb.TvFolders
 import com.allthis.ios.adb.TvPath
 import com.allthis.ios.adb.TvTweak
 import com.allthis.ios.data.SizeFormat
@@ -148,6 +149,7 @@ internal fun LazyListScope.tvFiles(vm: DeviceToolsController, x: TvExtrasState) 
             AllThisCard(Modifier.fillMaxWidth().testTag("llevar-archivo")) {
                 Text("Llevar «${p.file.name}»", color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold)
                 Note(if (x.dir == p.dir) "Abre la carpeta de destino y elige aquí qué hacer." else "Está en ${p.dir}. Destino: ${x.dir}. Nunca se escribe encima de otro archivo.")
+                if (p.file.dir) Note("Es una carpeta: se copia y se compara archivo a archivo, y puede tardar. Hasta ${TvFolders.maxItems} archivos y carpetas.", Modifier.testTag("llevar-carpeta"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (x.dir != p.dir) {
                         SubtleButton("Copiar aquí", { vm.extras.place(move = false) }, Modifier.testTag("copiar-aqui"))
@@ -173,7 +175,7 @@ private fun FileRow(vm: DeviceToolsController, dir: String, f: TvFile) {
         Note(listOfNotNull(if (f.dir) "Carpeta" else SizeFormat.bytes(f.size), if (f.modified > 0) formatMillis(f.modified * 1000) else null).joinToString(" · "))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!f.dir) SubtleButton("Traer al iPhone", { vm.extras.download(f) }, Modifier.testTag("traer-${f.name}"), icon = AllThisIcons.Download)
-            if (!f.dir) SubtleButton("Copiar o mover", { vm.extras.pick(f) }, Modifier.testTag("llevar-${f.name}"))
+            if (!f.link && (if (f.dir) canChange else TvPath.isValid(TvPath.child(dir, f.name)))) SubtleButton("Copiar o mover", { vm.extras.pick(f) }, Modifier.testTag("llevar-${f.name}"))
             if (canChange) SubtleButton("Renombrar", { renaming = true }, Modifier.testTag("renombrar-${f.name}"))
             if (canChange) SubtleButton("Borrar", { vm.extras.askDelete(f) }, Modifier.testTag("borrar-${f.name}"), color = AllThisColors.Danger)
         }

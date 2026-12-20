@@ -1,7 +1,10 @@
 package com.allthis.ios.adb
 
-/** Un archivo o carpeta del TV (protocolo de sincronización de ADB: no depende del formato de `ls` de cada fabricante). */
-internal data class TvFile(val name: String, val dir: Boolean, val size: Long, val modified: Long)
+/**
+ * Un archivo o carpeta del TV (protocolo de sincronización de ADB: no depende del formato de `ls` de cada fabricante).
+ * [link]: es un enlace a otro sitio. Se puede abrir, pero no copiar ni mover lo que hay dentro.
+ */
+internal data class TvFile(val name: String, val dir: Boolean, val size: Long, val modified: Long, val link: Boolean = false)
 
 internal data class AppPermission(val name: String, val granted: Boolean) { val short: String get() = name.substringAfterLast('.') }
 
