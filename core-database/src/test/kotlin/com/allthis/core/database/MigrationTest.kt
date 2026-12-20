@@ -1,5 +1,8 @@
 package com.allthis.core.database
 
+import android.app.Instrumentation
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -8,13 +11,36 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * En Windows, androidx.sqlite busca el nombre de la base tras la última «/» y la ruta lleva «\\»: ninguna migración llegaba a empezar.
+ * Aquí la misma ruta se da con «/», que Windows también acepta. En los demás sistemas no cambia nada.
+ */
+private fun instrumentation(): Instrumentation {
+    val real = InstrumentationRegistry.getInstrumentation()
+    if (File.separatorChar == '/') return real
+    val target = object : ContextWrapper(real.targetContext) {
+        override fun getApplicationContext(): Context = this
+        override fun getDatabasePath(name: String): File = SlashFile(super.getDatabasePath(name).path)
+    }
+    return object : Instrumentation() {
+        override fun getContext(): Context = real.context
+        override fun getTargetContext(): Context = target
+    }
+}
+
+private class SlashFile(path: String) : File(path) {
+    override fun getPath() = super.getPath().replace('\\', '/')
+    override fun getAbsolutePath() = super.getAbsolutePath().replace('\\', '/')
+}
 
 /** Verifica que actualizar de v1 a v2 conserva los datos del usuario y deja el esquema idéntico al esperado. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MigrationTest {
     @get:Rule
-    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), AllThisDatabase::class.java)
+    val helper = MigrationTestHelper(instrumentation(), AllThisDatabase::class.java)
 
     @Test fun `v1 a v2 conserva eventos, tareas y notas`() {
         helper.createDatabase("mig.db", 1).apply {

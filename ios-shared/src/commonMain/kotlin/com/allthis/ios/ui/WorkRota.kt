@@ -59,6 +59,9 @@ internal fun RotaCard(data: AppData, job: Job, store: Store) {
         Title("Cuadrante y alarmas")
         val off = Rota.nextOff(data.workShifts, job.id, Format.today())
         Info(if (off.isEmpty()) "No hay días libres apuntados a partir de hoy." else "Próximos días libres: " + off.joinToString(", ") { Format.date(it.toString()) } + ".", "dias-libres")
+        if (off.isNotEmpty()) SubtleButton("Compartir días libres", {
+            com.allthis.ios.data.BackupFiles.shareText(com.allthis.ios.data.freeDaysText(Rota.nextOff(data.workShifts, job.id, Format.today(), 14)))
+        }, Modifier.testTag("dias-libres-compartir"))
         Info("Alarma antes de cada turno")
         ChoiceChips((ShiftAlarms.choices + job.alarmMinutes).distinct(), job.alarmMinutes, ShiftAlarms::label, { store.saveJob(job.copy(alarmMinutes = it)) }, Modifier.testTag("alarma-turno"))
         if (job.alarmMinutes != null) {

@@ -16,7 +16,7 @@ movilidad: Mobility TransitTable ChargeFilters FuelCache MapPins Electricity Nea
 compras: PriceAlerts ProductVision HomeShop ShoppingReview PriceCompare
 automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch AutomationSync OwnAutomations OwnActions DoneLinks ClockLinks
 copias: Backup BackupStream AutoBackup DriveSync GoogleDrive AndroidImport
-herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots PhotoActions CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderSources FinderTerms FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
+herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots PhotoActions PhotoMore CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderSources FinderTerms FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
 seguridad: CyberDiag CyberFiles CyberLab CyberLan CyberLookups CyberNet CyberPasswords CyberTools CyberUrl PwnedCheck NetPath SafetyCheck
 asistente: Assistant LlmPrompts LocalLlm
 inicio: HomeReview PlanInicio Summary SummaryMore Recent WeekReview GoTo IncomingLinks SharedIntake ShowMode
@@ -35,7 +35,7 @@ movilidad -> agenda, avisos, base, copias, finanzas, herramientas, registros
 compras -> asistente, avisos, base, finanzas, herramientas, registros
 automatizaciones -> agenda, asistente, avisos, base, compras, copias, finanzas, garaje, herramientas, inicio, movilidad, registros, trabajo
 copias -> agenda, automatizaciones, avisos, base, compras, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad, trabajo
-herramientas -> agenda, asistente, avisos, base, copias, documentos, finanzas, inicio, movilidad, registros, seguridad, trabajo
+herramientas -> agenda, asistente, avisos, base, copias, documentos, finanzas, garaje, inicio, movilidad, registros, seguridad, trabajo
 seguridad -> asistente, avisos, base, copias, documentos, finanzas, herramientas, inicio, registros
 asistente -> avisos, base, documentos, herramientas, inicio, registros, seguridad
 inicio -> agenda, ajustes, asistente, automatizaciones, avisos, base, compras, copias, documentos, finanzas, garaje, herramientas, movilidad, registros

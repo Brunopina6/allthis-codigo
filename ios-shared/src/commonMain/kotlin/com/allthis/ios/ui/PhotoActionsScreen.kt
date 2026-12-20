@@ -38,6 +38,7 @@ import com.allthis.ios.data.PhotoAction
 import com.allthis.ios.data.PhotoActionKind
 import com.allthis.ios.data.PhotoActions
 import com.allthis.ios.data.PhotoBatch
+import com.allthis.ios.data.PhotoMore
 import com.allthis.ios.data.PhotoReading
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.applyPhotoActions
@@ -68,12 +69,16 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
     // Fila del cuadrante y empleo elegidos, para poder cambiar uno sin perder el otro.
     var chosenRow by remember { mutableStateOf<String?>(null) }
     var jobId by remember { mutableStateOf<String?>(null) }
+    var cars by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
 
     fun propose(t: String, row: String? = null) {
         chosenRow = row
         val locked = com.allthis.ios.data.NodeLock.locked(store.data.value, com.allthis.ios.data.NodeLock.unlocked.value)
         // Con Trabajo protegido no se enseñan ni sus empleos ni sus horarios: los turnos van como recordatorios.
         val d = store.data.value.let { if ("work.main" in locked) it.copy(jobs = emptyList(), shiftTypes = emptyList()) else it }
+            // Con el garaje protegido no se enseñan sus vehículos: la factura va solo a Finanzas.
+            .let { if ("garage.vehicles" in locked) it.copy(records = it.records.filter { r -> r.kind != "vehicle" }) else it }
+        cars = PhotoMore.cars(d).map { it.id to it.title }
         val r = PhotoActions.read(t, Format.nowLocal(), d, row, jobId)
         readingNo++
         reading = r; actions = PhotoActions.redact(r.actions, locked); done = emptySet(); failed = emptyMap()
@@ -98,7 +103,7 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("foto-lista")) {
             item(key = "entrada") {
                 AllThisCard(Modifier.fillMaxWidth()) {
-                    Text("Un cuadrante, una reserva, una factura del taller, un tique o una captura de un chat: te propongo qué apuntar y tú decides.",
+                    Text("Un cuadrante, una reserva, una factura del taller, un tique, una receta o una captura de un chat: te propongo qué apuntar y tú decides.",
                         style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                         PrimaryButton("Cámara", {
@@ -133,7 +138,11 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
                 }
             }
             items(actions, key = { it.id }) { a ->
-                ActionCard(a, a.id in done, failed[a.id]) { changed -> actions = actions.map { if (it.id == a.id) changed else it } }
+                ActionCard(a, a.id in done, failed[a.id], cars, readingNo) { changed -> actions = actions.map { if (it.id == a.id) changed else it } }
+                if (a.kind == PhotoActionKind.EXPENSE && a.lines.isNotEmpty() && actions.none { it.kind == PhotoActionKind.PANTRY }) SubtleButton("Elegir productos para la despensa", {
+                    val locked = com.allthis.ios.data.NodeLock.locked(store.data.value, com.allthis.ios.data.NodeLock.unlocked.value)
+                    actions = actions + PhotoActions.redact(PhotoMore.pantry(a, store.data.value), locked)
+                }, Modifier.testTag("foto-despensa"))
             }
             val pending = actions.filter { it.checked && it.id !in done }
             if (actions.isNotEmpty() || unsaved) item(key = "organizar") {
@@ -167,8 +176,10 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
     }
 }
 
+private val undated = setOf(PhotoActionKind.SHOPPING, PhotoActionKind.PANTRY, PhotoActionKind.RECIPE)
+
 @Composable
-private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, onChange: (PhotoAction) -> Unit) {
+private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, cars: List<Pair<String, String>>, reading: Int, onChange: (PhotoAction) -> Unit) {
     AllThisCard(Modifier.fillMaxWidth().testTag("foto-accion")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(a.checked, { onChange(a.copy(checked = it)) }, enabled = !saved, modifier = Modifier.testTag("foto-marcar-${a.id}"))
@@ -185,7 +196,16 @@ private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, onChange:
         val inJob = a.jobId != null
         if (inJob) Text(a.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-titulo-${a.id}"))
         else AllThisTextField(a.title, { onChange(a.copy(title = it)) }, "Título", Modifier.fillMaxWidth().testTag("foto-titulo-${a.id}"))
-        if (a.kind != PhotoActionKind.SHOPPING) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        // Sin marcar solo se ve el nombre: un tique puede traer muchos productos.
+        if (a.kind == PhotoActionKind.PANTRY && a.checked) {
+            ChoiceChips(listOf("Despensa", "Nevera", "Congelador"), a.detail, { it }, { onChange(a.copy(detail = it)) }, Modifier.testTag("foto-donde-${a.id}"))
+            DateField("Caduca (opcional)", a.date, { onChange(a.copy(date = it)) }, allowClear = true)
+        }
+        if (a.kind == PhotoActionKind.RECIPE) {
+            AllThisTextField(a.detail, { onChange(a.copy(detail = it)) }, "Ingredientes (uno por línea)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-ingredientes-${a.id}"), singleLine = false)
+            AllThisTextField(a.note, { onChange(a.copy(note = it)) }, "Pasos", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-pasos-${a.id}"), singleLine = false)
+        }
+        if (a.kind !in undated) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             DateField("Fecha", a.date, { onChange(a.copy(date = it)) }, Modifier.weight(1f), allowClear = a.kind == PhotoActionKind.TASK)
             if (a.kind != PhotoActionKind.EXPENSE && !inJob) AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Hora (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
         }
@@ -193,8 +213,16 @@ private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, onChange:
             AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Entrada (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
             AllThisTextField(a.endTime.orEmpty(), { onChange(a.copy(endTime = it.ifBlank { null })) }, "Salida (HH:MM)", Modifier.weight(1f).testTag("foto-salida-${a.id}"))
         }
-        if (a.kind == PhotoActionKind.EXPENSE) AllThisTextField(a.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty(),
-            { onChange(a.copy(cents = Format.parseMoney(it))) }, "Importe (€)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-importe-${a.id}"), number = true)
+        if (a.kind == PhotoActionKind.EXPENSE) {
+            // Se guarda lo que se escribe tal cual: darle formato a cada tecla borraba el importe al poner la coma.
+            var amount by remember(a.id, reading) { mutableStateOf(a.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty()) }
+            AllThisTextField(amount, { amount = it; onChange(a.copy(cents = Format.parseMoney(it))) }, "Importe (€)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-importe-${a.id}"),
+                number = true, isError = amount.isNotBlank() && a.cents == null)
+            if (a.workshop && cars.isNotEmpty()) {
+                Text("¿Apuntarlo también en un vehículo?", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.padding(top = 6.dp))
+                ChoiceChips(listOf<Pair<String, String>?>(null) + cars, cars.firstOrNull { it.first == a.vehicleId }, { it?.second ?: "No" }, { onChange(a.copy(vehicleId = it?.first)) }, Modifier.testTag("foto-vehiculo-${a.id}"))
+            }
+        }
         if (a.lines.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(a.keepPrices, { onChange(a.copy(keepPrices = it)) }, modifier = Modifier.testTag("foto-precios-${a.id}"))
@@ -205,7 +233,7 @@ private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, onChange:
             val sum = a.lines.sumOf { it.totalCents - it.discountCents }
             if (sum != a.cents) Text("Los productos leídos suman ${Format.money(sum)} y no cuadran con el total: puede haber precios mal leídos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-no-cuadra"))
         }
-        if (a.note.isNotBlank()) Text(a.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        if (a.note.isNotBlank() && a.kind != PhotoActionKind.RECIPE) Text(a.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         a.duplicate?.let { Text(it + " No se marca para no repetirlo.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-repetido")) }
         a.conflict?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-choque")) }
         (error ?: PhotoActions.problem(a)?.takeIf { a.checked })?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-error")) }

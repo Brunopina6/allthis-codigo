@@ -13,7 +13,7 @@ import kotlinx.datetime.plus
  * pulsa «Organizar todo»; lo dudoso se pregunta (qué fila del cuadrante es la suya) y nada se inventa: sin fecha no hay cita.
  */
 
-enum class PhotoActionKind(val label: String) { TASK("Recordatorio"), EVENT("Cita o viaje"), EXPENSE("Gasto"), SHOPPING("Compra"), SHIFT("Turno") }
+enum class PhotoActionKind(val label: String) { TASK("Recordatorio"), EVENT("Cita o viaje"), EXPENSE("Gasto"), SHOPPING("Compra"), SHIFT("Turno"), PANTRY("Despensa"), RECIPE("Receta") }
 
 data class PhotoAction(
     val id: String,
@@ -40,6 +40,16 @@ data class PhotoAction(
     /** Tique: productos leídos y si se guardan sus precios en el historial (para comparar tiendas). */
     val lines: List<ReceiptLine> = emptyList(),
     val keepPrices: Boolean = false,
+    /** Factura del taller: vehículo en el que se apunta (null = solo en Finanzas) y kilómetros leídos. */
+    val workshop: Boolean = false,
+    val vehicleId: String? = null,
+    val km: Double? = null,
+    /** Despensa: dónde se guarda. Receta: ingredientes, uno por línea. */
+    val detail: String = "",
+    /** Despensa: cantidad y unidad. Receta: raciones y minutos. */
+    val amount: Double? = null,
+    val unit: String = "",
+    val minutes: Double? = null,
 )
 
 /** Qué parece la foto, sus acciones y, si hace falta, la pregunta pendiente (filas candidatas de un cuadrante). */
@@ -111,6 +121,9 @@ object PhotoActions {
                     if (acts.any { it.dayKind == WorkCalc.WORK && it.time == null }) " Faltan horas: crea en Trabajo el turno tipo de mañana, tarde o noche y vuelve a leer la foto, o ponlas aquí." else "")
         }
 
+        // Receta: antes que nada que pueda confundirse con sus números.
+        PhotoMore.recipe(lines)?.let { return PhotoReading("Receta", listOf(check(it, d)), note = "Revisa las cantidades antes de guardarla.") }
+
         // 2. Reserva de viaje: cita con su fecha (si no hay fecha, no se propone cita).
         if (travel.containsMatchIn(norm)) {
             val o = lines.asSequence().map { Capture.classify(monthNames(TextNorm.normalize(it)), now) }.firstOrNull { it.due != null }
@@ -128,12 +141,14 @@ object PhotoActions {
             val kms = km.find(clean)?.groupValues?.get(1)?.filter(Char::isDigit)
             val merchant = receipt.merchant ?: lines.first().take(60)
             val note = listOfNotNull(kms?.let { "Kilómetros: $it" }, receipt.lines.takeIf { it.isNotEmpty() }?.let { "${it.size} productos en el tique" }).joinToString(" · ")
+            val (car, carNote) = if (isGarage) PhotoMore.carOf(clean, d) else null to ""
             val exp = PhotoAction(id(), PhotoActionKind.EXPENSE, merchant, receipt.date ?: now.date.toString(), receipt.time, receipt.totalCents,
                 if (isGarage) "Transporte" else Classify.category(merchant, false, d.merchantRules).takeIf { it in Categories.expense } ?: "Otros", note,
                 // Si lo leído no suma el total, algún precio está mal leído: no se marcan solos.
-                lines = if (isGarage) emptyList() else receipt.lines, keepPrices = !isGarage && receipt.lines.isNotEmpty() && receipt.consistent)
+                lines = if (isGarage) emptyList() else receipt.lines, keepPrices = !isGarage && receipt.lines.isNotEmpty() && receipt.consistent,
+                workshop = isGarage, vehicleId = car, km = if (isGarage) kms?.toDoubleOrNull() else null)
             return PhotoReading(if (isGarage) "Factura de taller" else "Tique de compra", listOf(check(exp, d)),
-                note = if (receipt.date == null) "No se ve la fecha del tique: he puesto hoy, cámbiala si no es." else "")
+                note = listOf(if (receipt.date == null) "No se ve la fecha del tique: he puesto hoy, cámbiala si no es." else "", carNote).filter { it.isNotBlank() }.joinToString(" "))
         }
 
         // 5. Captura de un chat o texto suelto: citas y recordatorios con fecha, y cosas que comprar.
@@ -188,6 +203,8 @@ object PhotoActions {
             PhotoActionKind.TASK -> sameTask(a, t, d)
             PhotoActionKind.EVENT -> d.events.firstOrNull { TextNorm.normalize(it.title) == t && it.date == a.date }?.let { "Ya tienes «${it.title}» ese día." }
             PhotoActionKind.SHOPPING -> d.shopping.firstOrNull { !it.done && TextNorm.normalize(it.title) == t }?.let { "Ya está en la lista de la compra." }
+            PhotoActionKind.PANTRY -> d.records.firstOrNull { it.kind == "pantry" && !it.done && TextNorm.normalize(it.title) == t }?.let { "Ya tienes «${it.title}» en la despensa." }
+            PhotoActionKind.RECIPE -> d.records.firstOrNull { it.kind == "recipe" && TextNorm.normalize(it.title) == t }?.let { "Ya tienes la receta «${it.title}»." }
         }
         val clash = if (dup == null && a.date != null && a.time != null && (a.kind == PhotoActionKind.SHIFT || a.kind == PhotoActionKind.TASK || a.kind == PhotoActionKind.EVENT))
             d.tasks.firstOrNull { it.due == a.date && it.time == a.time && !it.done }?.let { "Coincide con «${it.title}» a las ${a.time}." }
@@ -202,6 +219,8 @@ object PhotoActions {
         PhotoActionKind.TASK, PhotoActionKind.SHIFT -> "agenda.reminders"
         PhotoActionKind.EVENT -> "agenda.countdown"
         PhotoActionKind.SHOPPING -> "shopping.list"
+        PhotoActionKind.PANTRY -> "home.pantry"
+        PhotoActionKind.RECIPE -> "home.recipes"
     }
 
     /**
@@ -230,7 +249,9 @@ object PhotoActions {
 }
 
 /** Lo creado de una vez, para poder deshacerlo: tipo, id y cómo quedó (si después se edita, no se deshace). */
-data class PhotoBatch(val created: List<Triple<PhotoActionKind, String, String>>, val actionIds: List<String> = emptyList())
+data class PhotoBatch(val created: List<Triple<PhotoActionKind, String, String>>, val actionIds: List<String> = emptyList(),
+    /** Por gasto creado, lo apuntado además en un vehículo. */
+    val cars: Map<String, CarUndo> = emptyMap())
 
 data class PhotoApply(val done: Set<String>, val failed: Map<String, String>, val batch: PhotoBatch, val saved: Boolean)
 
@@ -243,13 +264,14 @@ fun Store.applyPhotoActions(actions: List<PhotoAction>, already: Set<String> = e
     val failed = LinkedHashMap<String, String>()
     val created = ArrayList<Triple<PhotoActionKind, String, String>>()
     val ids = ArrayList<String>()
+    val cars = LinkedHashMap<String, CarUndo>()
     for (a in actions.filter { it.checked && it.id !in already }) {
         PhotoActions.problem(a)?.let { failed[a.id] = it; continue }
         runCatching { write(a) }
-            .onSuccess { (k, id) -> done += a.id; ids += a.id; snapshot(k, id)?.let { created += Triple(k, id, it) } }
+            .onSuccess { (k, id) -> done += a.id; ids += a.id; snapshot(k, id)?.let { created += Triple(k, id, it) }; if (k == PhotoActionKind.EXPENSE && a.vehicleId != null) addCarCost(a)?.let { cars[id] = it } }
             .onFailure { failed[a.id] = it.message ?: "No se ha podido guardar." }
     }
-    return PhotoApply(done, failed, PhotoBatch(created, ids), saved = done.isEmpty() || flush())
+    return PhotoApply(done, failed, PhotoBatch(created, ids, cars), saved = done.isEmpty() || flush())
 }
 
 private fun Store.snapshot(k: PhotoActionKind, id: String): String? = data.value.let { d ->
@@ -259,6 +281,7 @@ private fun Store.snapshot(k: PhotoActionKind, id: String): String? = data.value
         PhotoActionKind.EVENT -> d.events.firstOrNull { it.id == id }?.toString()
         PhotoActionKind.EXPENSE -> d.movements.firstOrNull { it.id == id }?.toString()
         PhotoActionKind.SHOPPING -> d.shopping.firstOrNull { it.id == id }?.toString()
+        PhotoActionKind.PANTRY, PhotoActionKind.RECIPE -> d.records.firstOrNull { it.id == id }?.toString()
     }
 }
 
@@ -274,8 +297,11 @@ internal fun Store.savePhotoAction(a: PhotoAction): Pair<PhotoActionKind, String
     }
     PhotoActionKind.EXPENSE -> {
         val id = newKey()
+        check(a.vehicleId == null || data.value.records.any { it.id == a.vehicleId && it.kind == "vehicle" }) { "Ese vehículo ya no existe." }
+        // El mismo origen que usa el garaje: así no se duplica si se apunta también desde allí.
+        val source = a.vehicleId?.let { "vcost:$it:${a.date}:${carEntry(a).note}:${a.cents}" }?.takeIf { s -> data.value.movements.none { it.source == s } } ?: "foto:$id"
         update { d -> d.copy(movements = d.movements + Movement(id, a.cents!!, false, a.category, listOf(a.title, a.note).filter { it.isNotBlank() }.joinToString(" · ").take(IncomingLinks.MAX_NOTE),
-            a.date!!, Store.now(), source = "foto:$id", merchant = a.title.take(IncomingLinks.MAX_MERCHANT)),
+            a.date!!, Store.now(), source = source, merchant = a.title.take(IncomingLinks.MAX_MERCHANT)),
             prices = if (!a.keepPrices) d.prices else (d.prices + PriceHistory.points(a.lines, a.title, a.date, id)).takeLast(5_000)) }
         PhotoActionKind.EXPENSE to id
     }
@@ -284,6 +310,8 @@ internal fun Store.savePhotoAction(a: PhotoAction): Pair<PhotoActionKind, String
         addShopping(a.title, "")
         PhotoActionKind.SHOPPING to data.value.shopping.first { it.id !in before }.id
     }
+    PhotoActionKind.PANTRY -> a.kind to savePantry(a)
+    PhotoActionKind.RECIPE -> a.kind to saveRecipe(a)
 }
 
 private fun Store.savePhotoShift(a: PhotoAction): String {
@@ -309,8 +337,9 @@ fun Store.undoPhotoBatch(b: PhotoBatch): Pair<Int, Int> {
             PhotoActionKind.TASK -> deleteTask(id)
             PhotoActionKind.SHIFT -> if (data.value.workShifts.any { it.id == id }) deleteShift(id) else deleteTask(id)
             PhotoActionKind.EVENT -> deleteEvent(id)
-            PhotoActionKind.EXPENSE -> { deleteMovement(id); update { d -> d.copy(prices = d.prices.filterNot { it.movementId == id }) } }
+            PhotoActionKind.EXPENSE -> { deleteMovement(id); update { d -> d.copy(prices = d.prices.filterNot { it.movementId == id }) }; b.cars[id]?.let { undoCarCost(it) } }
             PhotoActionKind.SHOPPING -> deleteShopping(id)
+            PhotoActionKind.PANTRY, PhotoActionKind.RECIPE -> deleteRec(id)
         }
         removed++
     }
