@@ -17,7 +17,8 @@ import kotlinx.serialization.Serializable
 data class NetInterface(val name: String, val address: String, val prefix: Int?, val v6: Boolean)
 
 /** Resultado de abrir una conexión TCP: [ok] = aceptada en [ms]; si no, [error] dice si se rechazó o no respondió. */
-data class TcpOutcome(val ok: Boolean, val ms: Long?, val error: String?, val banner: String? = null) {
+/** [localDenied]: iOS rechazó el intento al momento (sin llegar a enviar), como hace cuando falta el permiso de Red local. */
+data class TcpOutcome(val ok: Boolean, val ms: Long?, val error: String?, val banner: String? = null, val localDenied: Boolean = false) {
     /** El equipo contestó que no (RST): el puerto está cerrado. Si no contestó, está filtrado o el equipo no está. */
     val refused: Boolean get() = !ok && error == REFUSED
     internal companion object { const val REFUSED = "Rechazada" }

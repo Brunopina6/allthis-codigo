@@ -61,11 +61,14 @@ class TvEntradaTest {
         System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-entrada").toFile().path)
         AdbKeyStore.keys.clear(); AdbKeyStore.refuse = false
         NetProbe.fakeBrowse = null; NetProbe.fakeTcp = null; NetProbe.tcpLog.clear()
+        // Sin Wi-Fi: aquí solo se prueba Bonjour; el puerto 5555 está en TvRedLocalTest.
+        NetProbe.fakeInterfaces = emptyList()
     }
 
     @After fun cerrar() {
         scope.cancel(); server?.close(); AdbNet.redirect = null
         NetProbe.fakeBrowse = null; NetProbe.fakeTcp = null; NetProbe.tcpLog.clear(); DeviceToolsController.searchMs = 20_000
+        NetProbe.fakeInterfaces = null
     }
 
     private fun tv(): FakeAdbServer = FakeAdbServer().also { s -> server = s; AdbNet.redirect = { _, _ -> "127.0.0.1" to s.port } }
@@ -99,7 +102,7 @@ class TvEntradaTest {
         otra.searchOnOpen(); assertTrue(otra.state.value.discovering)
         otra.allowSearch(false); assertFalse(otra.state.value.discovering)
         DeviceToolsController(st, scope).let { it.searchOnOpen(); assertFalse(it.state.value.discovering) }
-        // Buscar no abre conexiones ni prueba direcciones.
+        // Sin Wi-Fi, buscar no abre conexiones ni prueba direcciones.
         assertTrue(NetProbe.tcpLog.isEmpty())
     }
 

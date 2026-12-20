@@ -16,7 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
@@ -36,7 +38,8 @@ internal data class InvRow(val pkg: String, val enabled: Boolean, val c: Classif
  * Un equipo encontrado por Bonjour. [tls] = «Depuración inalámbrica» (`_adb-tls-connect._tcp`, puerto de conexión TLS);
  * [pairing] = diálogo «Vincular con código» abierto en el TV (`_adb-tls-pairing._tcp`, puerto de vinculación).
  */
-internal data class Discovered(val name: String, val endpoint: LanEndpoint?, val tls: Boolean, val pairing: Boolean = false)
+/** [portOnly]: solo se sabe que tiene abierto el puerto 5555 (no se anuncia): es un candidato, no un TV confirmado. */
+internal data class Discovered(val name: String, val endpoint: LanEndpoint?, val tls: Boolean, val pairing: Boolean = false, val portOnly: Boolean = false)
 
 /** Lo que se sabe de un equipo guardado sin conectar con él. */
 internal enum class Reach(val label: String) {
@@ -89,6 +92,8 @@ internal data class DevState(
     val discoverError: String? = null,
     /** Ya ha terminado alguna búsqueda desde que se abrió. */
     val searched: Boolean = false,
+    /** Búsqueda del puerto 5555 en la Wi-Fi: progreso y cómo acabó. */
+    val scan: LanScan? = null,
     /** Resultado de «Comprobar» en cada equipo guardado. */
     val checks: Map<String, Reach> = emptyMap(),
     /** El mando, abierto encima de la pestaña en la que se esté. */
@@ -158,6 +163,7 @@ internal class DeviceToolsController(
     private val ops = SupervisorJob()
     private var stopBrowse: (() -> Unit)? = null
     private var searchId = 0
+    private var scanJob: Job? = null
     private val catalog: DebloatCatalog = DebloatCatalog.builtIn
     val extras = TvExtras(this, store, clock)
     val mirror = TvMirror(this, clock)
@@ -263,7 +269,7 @@ internal class DeviceToolsController(
         say("Equipo olvidado y su clave borrada del Llavero.")
     }
 
-    // ---------- Descubrimiento (Bonjour) ----------
+    // ---------- Descubrimiento (Bonjour y puerto 5555) ----------
 
     /** Al entrar: solo busca si la persona ya lo ha aceptado aquí. La primera vez, además, pregunta iOS. */
     fun searchOnOpen() { if (store.data.value.tvAutoSearch == true && !_state.value.discovering && _state.value.activeId == null) search() }
@@ -286,31 +292,67 @@ internal class DeviceToolsController(
         return null
     }
 
+    /**
+     * Busca a la vez de dos formas: escucha los anuncios Bonjour de ADB y mira qué IP de la Wi-Fi tienen abierto el 5555 ([AdbLanScan]),
+     * para los TV que no se anuncian. Nada se envía a los equipos. Solo cuenta lo de la búsqueda en curso: un anuncio, una IP
+     * resuelta o un error que lleguen tarde de una búsqueda anterior se descartan.
+     */
     fun search() {
         stopDiscovery()
         val mine = ++searchId
-        _state.update { it.copy(discovering = true, discovered = emptyList(), discoverError = null, checks = emptyMap()) }
+        val started = TimeSource.Monotonic.markNow()
+        _state.update { it.copy(discovering = true, discovered = emptyList(), discoverError = null, checks = emptyMap(), scan = null) }
         stopBrowse = NetProbe.browse(discoveryTypes, onFound = { svc ->
+            if (searchId != mine) return@browse
             val pairing = svc.type.contains("pairing")
             val tls = svc.type.contains("tls")
             fun show(ips: List<String>) {
+                if (searchId != mine) return
                 val ep = ips.firstNotNullOfOrNull { ip -> LanAddress.fromDiscovered(ip, svc.port ?: LanAddress.defaultPort) }
                 // El nombre del anuncio se guarda para encontrarlo si un día cambia de IP.
                 if (ep != null && !pairing) devices.firstOrNull { it.host == ep.host && it.service.isBlank() }?.let { d -> change(d.id) { it.copy(service = svc.name) } }
                 val item = Discovered(svc.name.take(60), ep, tls, pairing)
-                _state.update { st -> st.copy(discovered = (st.discovered.filterNot { it.name == item.name && it.tls == tls && it.pairing == pairing } + item).take(20)) }
+                // Si ya estaba como «puerto abierto», el anuncio lo confirma y ocupa su sitio.
+                _state.update { st -> st.copy(discovered = (st.discovered.filterNot { it.name == item.name && it.tls == tls && it.pairing == pairing || it.portOnly && ep != null && it.endpoint == ep } + item).take(40)) }
             }
             // La IP ya viene en el anuncio; si no, se pregunta por el nombre del equipo.
             val ip = svc.ip
             val host = svc.host
             if (ip != null) show(listOf(ip)) else if (host != null) NetProbe.resolve(host) { ips, _ -> show(ips.orEmpty()) }
-        }, onError = { e -> _state.update { it.copy(discoverError = e, discovering = false) } })
-        scope.launch { kotlinx.coroutines.delay(searchMs); if (_state.value.discovering && searchId == mine) { stopDiscovery(); _state.update { it.copy(searched = true) } } }
+        }, onError = { e -> if (searchId == mine) _state.update { it.copy(discoverError = e) } })
+        scanJob = scope.launch {
+            AdbLanScan.run(NetProbe.interfaces(), { h, p, t, cb -> NetProbe.tcp(h, p, t, 0, cb) },
+                onUpdate = { sc -> if (searchId == mine) _state.update { it.copy(scan = sc) } },
+                onFound = { ip -> if (searchId == mine) addOpenPort(ip) })
+            // Los anuncios Bonjour pueden tardar un poco más que el barrido: se escuchan al menos [listenMs] desde el principio.
+            delay(listenMs - started.elapsedNow().inWholeMilliseconds)
+            if (searchId == mine) finishSearch()
+        }
+        scope.launch { delay(searchMs); if (searchId == mine && _state.value.discovering) finishSearch() }
+    }
+
+    /** Un equipo con el 5555 abierto, si no se ha anunciado ya con esa misma dirección. */
+    private fun addOpenPort(ip: String) {
+        val ep = LanAddress.fromDiscovered(ip, AdbLanScan.PORT) ?: return
+        _state.update { st ->
+            if (st.discovered.any { it.endpoint == ep && !it.pairing }) st
+            else st.copy(discovered = (st.discovered + Discovered("Equipo en $ip", ep, tls = false, portOnly = true)).take(40))
+        }
+    }
+
+    private fun finishSearch() {
+        stopBrowse?.invoke(); stopBrowse = null
+        scanJob?.cancel(); scanJob = null
+        searchId++
+        _state.update { it.copy(discovering = false, searched = true) }
     }
 
     fun stopDiscovery() {
         stopBrowse?.invoke(); stopBrowse = null
-        _state.update { it.copy(discovering = false) }
+        val wasScanning = scanJob?.isActive == true
+        scanJob?.cancel(); scanJob = null
+        searchId++
+        _state.update { st -> st.copy(discovering = false, searched = st.searched || wasScanning, scan = st.scan?.let { if (it.running) it.copy(end = ScanEnd.CANCELLED) else it }) }
     }
 
     // ---------- Conexión ----------
@@ -811,6 +853,8 @@ internal class DeviceToolsController(
         /** Espera antes de volver a conectar solo tras un corte (las pruebas la acortan). */
         internal var comeBackMs = 1_500L
         internal var searchMs = 20_000L
+        /** Tiempo mínimo escuchando anuncios Bonjour aunque el barrido del 5555 haya acabado antes (las pruebas lo acortan). */
+        internal var listenMs = 5_000L
         /** Espera entre las dos lecturas de /proc/stat (las pruebas la acortan). */
         internal var cpuGapMs = 1_000L
         /** Cada cuánto se refresca el Monitor en automático (las pruebas lo acortan). */

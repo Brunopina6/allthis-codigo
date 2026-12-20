@@ -59,6 +59,9 @@ import platform.posix.AF_INET
 import platform.posix.AF_INET6
 import platform.posix.AF_UNSPEC
 import platform.posix.ECONNREFUSED
+import platform.posix.EACCES
+import platform.posix.EPERM
+import platform.posix.EHOSTUNREACH
 import platform.posix.EINPROGRESS
 import platform.posix.F_GETFL
 import platform.posix.F_SETFL
@@ -263,7 +266,12 @@ actual object NetProbe {
                     val ms = t0.elapsedNow().inWholeMilliseconds
                     return@memScoped TcpOutcome(true, ms, null, readBanner(fd, bannerWaitMs))
                 }
-                if (errno != EINPROGRESS) return@memScoped TcpOutcome(false, null, if (errno == ECONNREFUSED) "Rechazada" else "Sin respuesta")
+                if (errno != EINPROGRESS) {
+                    // Rechazo inmediato, antes de salir nada a la red: es lo que hace iOS sin el permiso de Red local. Un equipo que no
+                    // existe da «no hay ruta» más tarde (al no contestar al ARP), y eso no cuenta como permiso negado.
+                    val e = errno
+                    return@memScoped TcpOutcome(false, null, if (e == ECONNREFUSED) "Rechazada" else "Sin respuesta", localDenied = e == EHOSTUNREACH || e == EPERM || e == EACCES)
+                }
                 val pfd = alloc<pollfd>()
                 pfd.fd = fd
                 pfd.events = POLLOUT.toShort()
