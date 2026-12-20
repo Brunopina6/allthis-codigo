@@ -388,10 +388,19 @@ final class AllThisUITests: XCTestCase {
         XCTAssertFalse(el("cerca-cancelar").exists, "La búsqueda no termina")
         if el("cerca-estado").exists { note("alrededor estado: \(el("cerca-estado").label)") }
         scrollTo("cerca-fuente")
-        note("alrededor fuente: \(el("cerca-fuente").label), \(waited) s")
+        let source = el("cerca-fuente").label
+        note("alrededor fuente: \(source), \(waited) s")
         shot("11 Alrededor")
+        // Lo que se valida es Mapas de Apple: si contestó OpenStreetMap (porque Apple falló), la prueba falla y queda apuntado.
+        XCTAssertTrue(source.hasPrefix("Lugares de Mapas de Apple"), "No contestó Mapas de Apple: \(source)")
         scrollUpTo("cerca-cuantos")
-        note("alrededor: \(el("cerca-cuantos").label)")
-        XCTAssertTrue(el("cerca-cuantos").label.contains("lugar"), "No hay lugares en Vitoria-Gasteiz")
+        let count = el("cerca-cuantos").label
+        note("alrededor: \(count)")
+        // «N lugar(es) · …»: hace falta un número mayor que cero y al menos una fila de lugar de verdad en pantalla.
+        let n = Int(count.prefix(while: { $0.isNumber })) ?? 0
+        XCTAssertGreaterThan(n, 0, "Sin lugares en Vitoria-Gasteiz: \(count)")
+        XCTAssertTrue(el("cerca-lugar").waitForExistence(timeout: 5), "No hay ninguna fila de lugar")
+        scrollTo("cerca-lugar") // falla si no llega a verse
+        shot("12 Alrededor lugar")
     }
 }

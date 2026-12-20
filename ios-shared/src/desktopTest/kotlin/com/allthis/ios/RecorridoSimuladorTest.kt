@@ -195,7 +195,9 @@ class RecorridoSimuladorTest {
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("cerca-cancelar").fetchSemanticsNodes().isEmpty() }
             assertTrue(onAllNodesWithTag("cerca-estado").fetchSemanticsNodes().isEmpty())
             ver("cerca-fuente"); onNodeWithTag("cerca-fuente").assertTextContains("Mapas de Apple", substring = true)
-            ver("cerca-cuantos"); onNodeWithTag("cerca-cuantos").assertTextContains("lugar", substring = true)
+            ver("cerca-fuente"); onNodeWithTag("cerca-fuente").assertTextContains("Lugares de Mapas de Apple", substring = true)
+            ver("cerca-cuantos"); onNodeWithTag("cerca-cuantos").assertTextContains("1 lugar", substring = true)
+            ver("cerca-lugar"); onAllNodesWithTag("cerca-lugar").onFirst().assertExists()
         } finally { com.allthis.ios.data.NativePlaces.reset(); com.allthis.ios.data.PlaceSearch.answer = { emptyList() } }
     }
 
