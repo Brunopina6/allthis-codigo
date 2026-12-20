@@ -4,6 +4,8 @@ import XCTest
 /// Las capturas quedan en los resultados de la prueba (GitHub las sube como artefacto).
 final class AllThisUITests: XCTestCase {
     private var app: XCUIApplication!
+    /// Fin del último deslizamiento: `settle` cuenta desde aquí el margen mínimo antes de tocar.
+    private var lastSwipe: Date?
 
     override func setUp() {
         continueAfterFailure = false
@@ -41,6 +43,7 @@ final class AllThisUITests: XCTestCase {
                 // Arrastre corto (unos 200 puntos), no un deslizamiento entero que lo saque por arriba.
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
                 from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -200)))
+                lastSwipe = Date()
                 sleep(1)
             }
             f.tap()
@@ -55,43 +58,77 @@ final class AllThisUITests: XCTestCase {
         // Si ya existe y está por encima de la pantalla, se sube; si no, se baja.
         let above = el(id).exists && el(id).frame.midY < app.windows.firstMatch.frame.minY + 60
         while !onScreen(el(id)) && tries < 20 {
-            if above { app.swipeDown(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            if above { swipeDown() } else { swipeUp() }
             tries += 1
         }
         // Último intento hacia arriba (Compose puede no tener creado aún el elemento de más arriba).
         tries = 0
-        while !onScreen(el(id)) && tries < 25 { app.swipeDown(velocity: .slow); tries += 1 }
+        while !onScreen(el(id)) && tries < 25 { swipeDown(); tries += 1 }
         XCTAssertTrue(onScreen(el(id)), "No se llega a: \(id)")
-        settle()
+        settle(el(id), id)
     }
 
-    /// Espera a que la lista se pare: mientras desliza o rebota, en iOS el primer toque solo la frena y no pulsa el botón.
-    private func settle() { sleep(2) }
+    private func swipeUp() { app.swipeUp(velocity: .slow); lastSwipe = Date() }
+    private func swipeDown() { app.swipeDown(velocity: .slow); lastSwipe = Date() }
+
+    /// Espera acotada a que la lista se pare: mientras desliza o rebota, en iOS el primer toque solo la frena y no pulsa el botón.
+    /// Pide las dos cosas: 5 s desde el último deslizamiento, y después el marco del objetivo válido e igual en 4 lecturas seguidas.
+    /// Si en 20 s (y al menos 8 lecturas, que en GitHub pueden tardar segundos) no se estabiliza, falla diciéndolo; no toca a ciegas.
+    /// El margen es una HIPÓTESIS de sincronización, no una causa demostrada: en la ejecución 50625173742 el toque en «ir-tareas»,
+    /// 2,9 s después de empezar a deslizar, no abrió Tareas. Por eso el toque no se repite: si la app lo pierde, debe verse.
+    private func settle(_ target: XCUIElement, _ what: String) {
+        if let last = lastSwipe {
+            let left = 5 - Date().timeIntervalSince(last)
+            if left > 0 { Thread.sleep(forTimeInterval: left) }
+        }
+        let limit = Date().addingTimeInterval(20)
+        var previous: CGRect?
+        var equal = 0 // lecturas seguidas con el mismo marco, contando la primera
+        var reads = 0
+        while Date() < limit || reads < 8 {
+            reads += 1
+            let now = visibleFrame(target)
+            if let a = previous, let b = now, sameFrame(a, b) { equal += 1 } else { equal = now == nil ? 0 : 1 }
+            if equal >= 4 { return }
+            previous = now
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        let seen = previous.map { String(describing: $0) } ?? "ninguno válido"
+        XCTFail("La lista no se estabiliza en: \(what). Último marco: \(seen)")
+    }
+
+    private func sameFrame(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) < 0.5 && abs(a.minY - b.minY) < 0.5 && abs(a.width - b.width) < 0.5 && abs(a.height - b.height) < 0.5
+    }
 
     /// El Inicio es largo (resumen del día, barra inferior…): desliza hacia arriba hasta que se pueda tocar el texto.
     private func scrollToText(_ text: String) {
         var tries = 0
-        while !onScreen(withText(text)) && tries < 12 { app.swipeUp(velocity: .slow); tries += 1 }
+        while !onScreen(withText(text)) && tries < 12 { swipeUp(); tries += 1 }
+        settle(withText(text), text)
     }
 
     /// `isHittable` falla (no devuelve false) si Compose deja el elemento con un marco no válido fuera de pantalla:
     /// se mira el marco a mano.
-    private func onScreen(_ e: XCUIElement) -> Bool {
-        guard e.exists else { return false }
+    private func onScreen(_ e: XCUIElement) -> Bool { visibleFrame(e) != nil }
+
+    /// Marco del elemento si es válido y queda en la zona que se puede tocar; si no, nil.
+    private func visibleFrame(_ e: XCUIElement) -> CGRect? {
+        guard e.exists else { return nil }
         let f = e.frame
-        guard !f.isEmpty, f.width.isFinite, f.height.isFinite else { return false }
+        guard !f.isEmpty, f.width.isFinite, f.height.isFinite else { return nil }
         // 60 puntos arriba (barra de estado) y 110 abajo (barra de pestañas o la de inicio).
         let w = app.windows.firstMatch.frame
         let kb = app.keyboards.firstMatch
         let bottom = kb.exists ? min(w.maxY - 110, kb.frame.minY - 20) : w.maxY - 110 // nada tapado por el teclado
-        return f.midY > w.minY + 60 && f.midY < bottom && f.midX > w.minX && f.midX < w.maxX
+        return f.midY > w.minY + 60 && f.midY < bottom && f.midX > w.minX && f.midX < w.maxX ? f : nil
     }
 
     /// Vuelve hacia arriba del Inicio hasta que se pueda tocar el elemento.
     private func scrollUpTo(_ id: String) {
         var tries = 0
-        while !onScreen(el(id)) && tries < 12 { app.swipeDown(velocity: .slow); tries += 1 }
-        settle()
+        while !onScreen(el(id)) && tries < 12 { swipeDown(); tries += 1 }
+        settle(el(id), id)
     }
 
     /// Tema en el carrusel de Ajustes (17-dic): se pasa con la flecha hasta verlo y solo cambia al tocar «Aplicar».
@@ -233,7 +270,8 @@ final class AllThisUITests: XCTestCase {
         sleep(2)
         shot("10 Reabierta")
         scrollUpTo("ir-tareas")
-        el("ir-tareas").tap()
+        el("ir-tareas").tap() // un solo toque, a propósito
+        wait(el("tarea-titulo"), "la pantalla Tareas tras reabrir (el toque en «ir-tareas» no la ha abierto)")
         wait(el("Hecha: Llamar al banco"), "la tarea hecha tras reabrir")
     }
 }
