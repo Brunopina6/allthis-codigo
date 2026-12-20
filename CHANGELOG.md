@@ -1,5 +1,9 @@
 # Changelog
 
+## iPhone 0.17.0 (17) · 20-dic-2026 · versión de prueba, sin publicar
+
+Reúne lo de las secciones del 17, 18, 19 y 20 de diciembre de aquí abajo. Sin probar en un iPhone real.
+
 ## 20-dic-2026 · iPhone, prototipo BAT, rama `codex-claude/prototipo-bat` (sin subir)
 
 - **Prototipo BAT.** En Transporte, «Ver el prototipo de recarga (no recarga)». Dice si este iPhone y la firma de la app permiten leer
