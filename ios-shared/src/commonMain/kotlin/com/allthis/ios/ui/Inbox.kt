@@ -332,8 +332,9 @@ fun QuickExpenseScreen(item: Incoming.Expense?, data: AppData, store: Store, onB
     val cents = Format.parseMoney(amount)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Gasto rápido", onBack, icon = AllThisIcons.Wallet)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CardSaveArea { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val refund = item?.refund == true
+            val form = rememberCardForm()
             if (item != null) Hint("Llegó desde un atajo. Revisa los datos: no se guarda nada hasta que pulses «${if (refund) "Guardar devolución" else "Guardar gasto"}».")
             // Revisión del 10-dic: una devolución del aviso se guarda como devolución (resta del gasto), no como gasto.
             if (refund) Text("El aviso es una devolución: se guardará como devolución y restará del gasto de su categoría.", color = AllThisColors.Ink,
@@ -341,7 +342,7 @@ fun QuickExpenseScreen(item: Incoming.Expense?, data: AppData, store: Store, onB
             if (item != null && item.currency.isNotBlank()) Text("El aviso está en ${item.currency} (${item.rawAmount}). AllThis guarda en euros: escribe lo que te ha cobrado el banco en euros.",
                 color = AllThisColors.Danger, modifier = Modifier.testTag("gasto-moneda"))
             else if (item != null && item.cents == null && item.rawAmount.isNotBlank()) Text("No se entiende el importe «${item.rawAmount}»: escríbelo.", color = AllThisColors.Danger, modifier = Modifier.testTag("gasto-importe-raro"))
-            AllThisCard(Modifier.fillMaxWidth()) {
+            AllThisCard(Modifier.fillMaxWidth().cardForm(form)) {
                 AllThisTextField(amount, { amount = it }, "Importe (€)", Modifier.fillMaxWidth().testTag("gasto-importe"), number = true, isError = amount.isNotBlank() && cents == null)
                 AllThisTextField(merchant, { merchant = it.take(IncomingLinks.MAX_MERCHANT) }, "Comercio", Modifier.fillMaxWidth().padding(top = 8.dp).testTag("gasto-comercio"))
                 AllThisTextField(note, { note = it.take(IncomingLinks.MAX_NOTE) }, "Nota (opcional)", Modifier.fillMaxWidth().padding(top = 8.dp))
@@ -350,7 +351,7 @@ fun QuickExpenseScreen(item: Incoming.Expense?, data: AppData, store: Store, onB
                 ChoiceChips(Categories.expense, category, { it }, { category = it })
             }
             if (done == null) {
-                PrimaryButton(if (refund) "Guardar devolución" else "Guardar gasto", {
+                CardSaveButton(form, if (refund) "Guardar devolución" else "Guardar gasto", {
                     if (refund) {
                         store.addRefund(cents!!, category, note.ifBlank { com.allthis.ios.data.Merchant.display(merchant) }.take(IncomingLinks.MAX_NOTE), date)
                         done = "Devolución guardada: ${Format.money(cents)} en $category."
@@ -364,7 +365,7 @@ fun QuickExpenseScreen(item: Incoming.Expense?, data: AppData, store: Store, onB
                 AllThisCard(Modifier.fillMaxWidth().testTag("gasto-hecho")) { Text(done!!, color = AllThisColors.Ink) }
                 SubtleButton("Volver", onBack)
             }
-        }
+        } }
     }
 }
 

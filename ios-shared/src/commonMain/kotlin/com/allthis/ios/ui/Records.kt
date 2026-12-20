@@ -224,7 +224,15 @@ fun RecordEditScreen(
             // 9-dic: se borra al momento (con «Deshacer»).
             if (existing != null) IconButton({ saved = true; onDelete() }) { Icon(AllThisIcons.Delete, "Borrar", tint = AllThisColors.Danger) }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Las tarjetas de la ficha (itinerario, citas, pagos…) tienen su propio botón: mientras se escribe en una, ocupa el sitio de «Guardar».
+        CardSaveArea(bar = {
+            FormSaveBar {
+                PrimaryButton("Guardar", { save(); onBack() }, Modifier.fillMaxWidth().testTag("guardar-registro"), enabled = valid && !badNumbers)
+                if (valid && badNumbers) FieldError("Corrige el número marcado para poder guardar.", Modifier.testTag("registro-error-numeros"))
+                if (!valid) Text("Rellena: " + required.joinToString(", ") { it.label }.ifBlank { "algún dato" }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
+            }
+        }) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             spec.fields.forEach { fs ->
                 val tag = Modifier.fillMaxWidth().testTag("campo-${fs.field.name.lowercase()}")
                 when (fs.field) {
@@ -312,10 +320,6 @@ fun RecordEditScreen(
                 Text(r.history.sortedDescending().take(30).joinToString(" · ") { Format.date(it) }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             }
         }
-        FormSaveBar {
-            PrimaryButton("Guardar", { save(); onBack() }, Modifier.fillMaxWidth().testTag("guardar-registro"), enabled = valid && !badNumbers)
-            if (valid && badNumbers) FieldError("Corrige el número marcado para poder guardar.", Modifier.testTag("registro-error-numeros"))
-            if (!valid) Text("Rellena: " + required.joinToString(", ") { it.label }.ifBlank { "algún dato" }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
         }
     }
     // Como en las notas: al volver con cambios válidos, se guarda solo.

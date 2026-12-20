@@ -88,7 +88,7 @@ fun SinkingFundsScreen(data: AppData, store: Store, onBack: () -> Unit) {
     var confirm by remember { mutableStateOf<SinkingFund?>(null) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Huchas y recibos anuales", onBack, icon = AllThisIcons.Wallet)
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CardSaveArea { LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 AllThisCard(Modifier.fillMaxWidth().testTag("huchas-intro")) {
                     Title("Que el IBI o el seguro no te pillen por sorpresa")
@@ -111,7 +111,7 @@ fun SinkingFundsScreen(data: AppData, store: Store, onBack: () -> Unit) {
             }
             items(funds, key = { "f-" + it.id }) { f -> FundCard(f, data, store, today) { confirm = f } }
             item { NewFundCard(store, today) }
-        }
+        } }
     }
     confirm?.let { f ->
         ConfirmDelete("¿Borrar la hucha «${f.label}» y sus ${f.entries.size} apuntes? Tus movimientos de Finanzas no cambian.", { store.deleteFund(f.id); confirm = null }, { confirm = null })
@@ -183,14 +183,15 @@ private fun NewFundCard(store: Store, today: kotlinx.datetime.LocalDate) {
     var due by remember { mutableStateOf(today.plus(3, DateTimeUnit.MONTH).toString()) }
     var every by remember { mutableStateOf(12) }
     val cents = Format.parseMoney(amount)
-    AllThisCard(Modifier.fillMaxWidth().testTag("hucha-nueva")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("hucha-nueva")) {
         Title("Nueva hucha a mano")
         AllThisTextField(name, { name = it }, "Para qué (Reyes, vuelta al cole…)", Modifier.fillMaxWidth().testTag("hucha-nueva-nombre"))
         AllThisTextField(amount, { amount = it }, "Cuánto necesitas (€)", Modifier.fillMaxWidth().testTag("hucha-nueva-importe"), number = true,
             isError = amount.isNotBlank() && cents == null)
         DateField("Para cuándo", due, { it?.let { d -> due = d } }, Modifier.padding(top = 6.dp))
         ChoiceChips(listOf(12, 6, 0), every, { everyText(it).replaceFirstChar { c -> c.uppercase() } }, { every = it }, Modifier.padding(top = 6.dp))
-        PrimaryButton("Crear hucha", { if (cents != null) { store.addFund(name, cents, due, every); name = ""; amount = "" } },
+        CardSaveButton(form, "Crear hucha", { if (cents != null) { store.addFund(name, cents, due, every); name = ""; amount = "" } },
             Modifier.fillMaxWidth().padding(top = 6.dp).testTag("hucha-nueva-crear"), enabled = name.isNotBlank() && cents != null, icon = AllThisIcons.Add)
     }
 }
@@ -238,7 +239,7 @@ fun SharedSpendScreen(data: AppData, store: Store, onBack: () -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("A medias y Bizum", onBack, icon = AllThisIcons.Handshake)
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        CardSaveArea { LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Title("Gastos a medias")
@@ -277,14 +278,15 @@ fun SharedSpendScreen(data: AppData, store: Store, onBack: () -> Unit) {
             item { Title("Marcar un gasto a medias") }
             if (recent.isEmpty()) item { Soft("No hay gastos en los últimos 90 días.") }
             items(recent, key = { "m-" + it.id }) { m -> ShareEditor(m, data, store, open == m.id) { open = if (open == m.id) null else m.id } }
-        }
+        } }
     }
 }
 
 @Composable
 private fun ShareEditor(m: Movement, data: AppData, store: Store, expanded: Boolean, onToggle: () -> Unit) {
     val shares = data.sharedExpenses.filter { it.movementId == m.id }
-    AllThisCard(Modifier.fillMaxWidth().testTag("medias-gasto-${m.id}"), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), onClick = onToggle) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("medias-gasto-${m.id}"), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), onClick = onToggle) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(Merchant.display(FinMath.merchantOf(m)).ifBlank { m.category }, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -305,7 +307,7 @@ private fun ShareEditor(m: Movement, data: AppData, store: Store, expanded: Bool
             val tooMuch = owed != null && owed > left
             owed?.let { Soft(if (tooMuch) "Es más de lo que queda por repartir de este gasto (${Format.money(left.coerceAtLeast(0))})." else "Te debe ${Format.money(it)}.",
                 Modifier.testTag("medias-debe-${m.id}")) }
-            PrimaryButton("Guardar", { if (owed != null && !tooMuch) { store.markShared(m.id, person, owed); person = "" } },
+            CardSaveButton(form, "Guardar", { if (owed != null && !tooMuch) { store.markShared(m.id, person, owed); person = "" } },
                 Modifier.fillMaxWidth().padding(top = 6.dp).testTag("medias-guardar-${m.id}"), enabled = person.isNotBlank() && owed != null && owed > 0 && !tooMuch, icon = AllThisIcons.Handshake)
         }
     }

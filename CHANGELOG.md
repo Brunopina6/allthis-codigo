@@ -27,6 +27,9 @@
   tenías: no deja guardar y dice qué escribir.
 - **Device Tools, seguridad.** Un aviso que se quedó abierto ya no puede ejecutarse si la conexión se corta o cambias de televisor. El texto
   de un campo solo se lee o se cambia si el TV deja claro que no es una contraseña.
+- **Formularios.** En Garaje, Trabajo, Finanzas y las fichas, el botón de guardar de la tarjeta en la que escribes se queda a la vista con el
+  teclado abierto. En pantallas pequeñas, el título se encoge a una línea para dejar sitio. Al guardar un plus,
+  una multa o un mantenimiento, lo guardado queda a la vista.
 - **Device Tools.** «Copiar o mover» vale también para carpetas enteras: se comprueba archivo a archivo y, ante cualquier duda, el original se
   queda. «Ver iconos» enseña el icono de las aplicaciones del televisor.
 - **Device Tools.** Copiar y mover archivos entre carpetas del televisor y su USB, sin escribir encima y comparando el contenido antes

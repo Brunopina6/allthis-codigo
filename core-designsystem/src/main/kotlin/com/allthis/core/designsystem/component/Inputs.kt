@@ -201,6 +201,9 @@ fun FormSection(title: String, modifier: Modifier = Modifier, content: @Composab
     }
 }
 
+/** Queda poco alto (móvil pequeño con el teclado puesto): el título va en una línea para dejar sitio a lo que se escribe. */
+val LocalLowScreen = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 fun ScreenTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, icon: ImageVector? = null, actions: @Composable () -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(start = if (onBack != null) 8.dp else 2.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -210,7 +213,7 @@ fun ScreenTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modi
             }
         }
         if (icon != null) { Icon(icon, null, tint = AllThisColors.SageDark, modifier = Modifier.size(28.dp)); Spacer(Modifier.width(10.dp)) }
-        FitText(title, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), AllThisColors.Ink, Modifier.weight(1f))
+        FitText(title, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), AllThisColors.Ink, Modifier.weight(1f), oneLine = LocalLowScreen.current)
         actions()
     }
 }

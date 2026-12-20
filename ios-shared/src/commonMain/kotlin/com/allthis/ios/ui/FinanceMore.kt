@@ -464,14 +464,15 @@ fun SplitScreen(data: AppData, store: Store, onBack: () -> Unit) {
         ScreenTopBar(group?.name ?: "Gastos compartidos", if (group != null) ({ openId = null }) else onBack, icon = AllThisIcons.Handshake) {
             if (group != null) IconButton({ confirm = group }) { Icon(AllThisIcons.Delete, "Borrar grupo", tint = AllThisColors.Danger) }
         }
-        if (group == null) LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (group == null) CardSaveArea { LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
-                AllThisCard(Modifier.fillMaxWidth()) {
+                val form = rememberCardForm()
+                AllThisCard(Modifier.fillMaxWidth().cardForm(form)) {
                     Text("Nuevo grupo (piso, viaje, cena…)", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                     AllThisTextField(name, { name = it }, "Nombre del grupo", Modifier.fillMaxWidth().testTag("grupo-nombre"))
                     AllThisTextField(people, { people = it }, "Personas (separadas por comas, tú incluida)", Modifier.fillMaxWidth().testTag("grupo-personas"))
                     val list = people.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-                    PrimaryButton("Crear grupo", { openId = store.saveSplitGroup(SplitGroup("", name.trim(), list)); name = ""; people = "" },
+                    CardSaveButton(form, "Crear grupo", { openId = store.saveSplitGroup(SplitGroup("", name.trim(), list)); name = ""; people = "" },
                         Modifier.fillMaxWidth().testTag("grupo-crear"), enabled = name.isNotBlank() && list.size >= 2)
                 }
             }
@@ -485,7 +486,7 @@ fun SplitScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = if (pending.isEmpty()) AllThisColors.SageDeep else AllThisColors.Ink)
                 }
             }
-        } else SplitGroupDetail(group, store)
+        } } else SplitGroupDetail(group, store)
     }
     confirm?.let { g -> ConfirmDelete("¿Borrar el grupo «${g.name}» con sus ${g.expenses.size} gastos?", { store.deleteSplitGroup(g.id); openId = null; confirm = null }, { confirm = null }) }
 }
@@ -504,7 +505,7 @@ private fun SplitGroupDetail(g: SplitGroup, store: Store) {
     // Borrar un gasto cambia quién paga a quién: se confirma antes (un toque sin querer no debe perderlo).
     var askDelete by remember(g.id) { mutableStateOf<SplitExpense?>(null) }
     askDelete?.let { e -> ConfirmDelete("¿Borrar el gasto «${e.title}» de ${Format.money(e.cents)}?", { store.deleteSplitExpense(g.id, e.id); askDelete = null }, { askDelete = null }) }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    CardSaveArea { LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             AllThisCard(Modifier.fillMaxWidth().testTag("quien-paga")) {
                 Text("Quién paga a quién", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
@@ -514,7 +515,8 @@ private fun SplitGroupDetail(g: SplitGroup, store: Store) {
             }
         }
         item {
-            AllThisCard(Modifier.fillMaxWidth()) {
+            val form = rememberCardForm()
+            AllThisCard(Modifier.fillMaxWidth().cardForm(form)) {
                 Text("Añadir gasto", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                 AllThisTextField(title, { title = it }, "Qué", Modifier.fillMaxWidth().testTag("gasto-que"))
                 AllThisTextField(amount, { amount = it }, "Importe (€)", Modifier.fillMaxWidth().testTag("gasto-importe"), number = true, isError = amount.isNotBlank() && cents == null)
@@ -525,7 +527,7 @@ private fun SplitGroupDetail(g: SplitGroup, store: Store) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     g.people.forEach { p -> SubtleButton((if (p in among) "✓ " else "") + p, { among = if (p in among) among - p else among + p }, color = if (p in among) ThemeState.current.accent else AllThisColors.InkMuted) }
                 }
-                PrimaryButton("Añadir", {
+                CardSaveButton(form, "Añadir", {
                     store.addSplitExpense(g.id, SplitExpense("", day, title.trim().ifBlank { "Gasto" }, cents!!, payer, if (among.size == g.people.size) emptyList() else g.people.filter { it in among }))
                     title = ""; amount = ""
                 }, Modifier.fillMaxWidth().testTag("gasto-anadir"), enabled = cents != null && among.isNotEmpty(), icon = AllThisIcons.Add)
@@ -543,7 +545,7 @@ private fun SplitGroupDetail(g: SplitGroup, store: Store) {
                 }
             }
         }
-    }
+    } }
 }
 
 // ---------------------------------------------------------------- Acciones en la ficha de un registro
@@ -645,7 +647,8 @@ private fun DebtExtras(r: Rec, store: Store) {
     val cents = Format.parseMoney(amount)
     var askDelete by remember(r.id) { mutableStateOf<RecEntry?>(null) }
     askDelete?.let { e -> ConfirmDelete("¿Quitar el pago de ${Format.money(e.cents ?: 0)} del ${Format.date(e.date)}?", { store.removeRecEntry(r.id, e); askDelete = null }, { askDelete = null }) }
-    AllThisCard(Modifier.fillMaxWidth()) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form)) {
         SectionTitle("Pagos")
         Text("Pagado ${Format.money(Debts.paid(r))} · queda ${Format.money(Debts.left(r))}", color = AllThisColors.Ink, modifier = Modifier.testTag("deuda-queda"))
         val total = r.amountCents ?: 0
@@ -659,7 +662,7 @@ private fun DebtExtras(r: Rec, store: Store) {
         if (!r.done) {
             AllThisTextField(amount, { amount = it }, "Pago parcial (€)", Modifier.fillMaxWidth().testTag("pago-importe"), number = true, isError = amount.isNotBlank() && cents == null)
             DateField("Día del pago", day, { if (it != null) day = it })
-            PrimaryButton("Apuntar pago", { store.addDebtPayment(r.id, cents!!, day); amount = "" }, Modifier.fillMaxWidth().testTag("pago-apuntar"), enabled = cents != null)
+            CardSaveButton(form, "Apuntar pago", { store.addDebtPayment(r.id, cents!!, day); amount = "" }, Modifier.fillMaxWidth().testTag("pago-apuntar"), enabled = cents != null)
         }
     }
 }
@@ -711,7 +714,8 @@ private fun LoanExtras(r: Rec, store: Store) {
     var askDelete by remember(r.id) { mutableStateOf<RecEntry?>(null) }
     askDelete?.let { e -> ConfirmDelete("¿Quitar «${e.note.ifBlank { com.allthis.ios.data.LoanEvents.EXTRA }}» del ${Format.date(e.date)}? El cuadro se recalcula sin él.",
         { store.removeRecEntry(r.id, e); askDelete = null }, { askDelete = null }) }
-    AllThisCard(Modifier.fillMaxWidth()) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form)) {
         // Eventos del préstamo, como en Android: amortizaciones (plazo o cuota), cambios de tipo, comisiones y capital del banco.
         SectionTitle("Amortizaciones y cambios")
         r.entries.sortedBy { it.date }.forEach { e ->
@@ -732,11 +736,11 @@ private fun LoanExtras(r: Rec, store: Store) {
             AllThisTextField(amount, { amount = it }, "Importe (€)", Modifier.fillMaxWidth().testTag("prestamo-importe"), number = true, isError = amount.isNotBlank() && entered == null)
         }
         DateField("Día", day, { if (it != null) day = it })
-        SubtleButton("Añadir", {
+        CardSaveButton(form, "Añadir", {
             val e = if (kind == com.allthis.ios.data.LoanEvents.RATE) newRate?.let { RecEntry(day, number = it, note = kind) }
                 else com.allthis.ios.data.LoanInput.cents(kind, amount)?.let { RecEntry(day, it, note = kind) }
             if (e != null) { store.addRecEntry(r.id, e); amount = ""; rate = "" }
-        }, Modifier.testTag("prestamo-anadir"))
+        }, Modifier.testTag("prestamo-anadir"), subtle = true)
         // Simulación sin guardar nada: cuánto se ahorra amortizando ese importe ese día.
         val p = r.amountCents; val months = r.target?.toInt(); val first = com.allthis.ios.data.Days.parse(r.date); val d = com.allthis.ios.data.Days.parse(day)
         if (table != null && p != null && months != null && first != null && d != null && cents != null && cents > 0 &&

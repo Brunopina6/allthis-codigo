@@ -36,6 +36,8 @@ import com.allthis.core.designsystem.component.AllThisCard
 import com.allthis.core.designsystem.component.AllThisThemeBrand
 import com.allthis.core.designsystem.component.ModuleTile
 import com.allthis.core.designsystem.component.Pill
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.CompositionLocalProvider
 import com.allthis.core.designsystem.component.ScreenTopBar
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
@@ -687,7 +689,11 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                 // El margen de la barra se calcula con la pantalla de esta pila ([st]), no con la de arriba: así no salta al animar.
                 val barHere = barOn(st.last())
                 keep(com.allthis.ios.ui.screenKey(st.size, st.last())) {
+                var low by remember { mutableStateOf(false) }
+                val lowLimit = with(androidx.compose.ui.platform.LocalDensity.current) { 400.dp.toPx() }
+                CompositionLocalProvider(com.allthis.core.designsystem.component.LocalLowScreen provides low) {
                 Box(Modifier.fillMaxSize().windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom))
+                    .onSizeChanged { low = it.height < lowLimit }
                     .padding(bottom = if (barHere) com.allthis.ios.ui.tabBarHeight(layout) else 0.dp)) {
                     val top = st.last()
                     // «Hecho hoy» por enlace (9-dic, 2.ª ronda): si el registro es de una sección protegida, también pide Face ID antes.
@@ -859,6 +865,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.CycleSettings -> com.allthis.ios.ui.CycleSettingsScreen(data, store, go, back)
                         Screen.CycleExport -> com.allthis.ios.ui.CycleExportScreen(data, back)
                     }
+                }
                 }
                 }
             }

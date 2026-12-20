@@ -92,7 +92,8 @@ fun WorkScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -> 
     val job = data.jobs.firstOrNull { it.id == jobId } ?: data.jobs.firstOrNull()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Turnos, horas y nóminas", onBack, icon = AllThisIcons.Work)
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("trabajo-lista")) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        CardSaveArea(list = list) { LazyColumn(state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("trabajo-lista")) {
             if (job == null || editJob || creating) item { JobForm(job.takeIf { editJob }, store) { id -> jobId = id; editJob = false; creating = false } }
             if (job != null) {
                 item {
@@ -135,7 +136,7 @@ fun WorkScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -> 
                     }
                 }
             }
-        }
+        } }
     }
 }
 
@@ -149,7 +150,8 @@ private fun JobForm(job: Job?, store: Store, onSaved: (String) -> Unit) {
     var newRate by remember(job?.id) { mutableStateOf("") }
     var extraPays by remember(job?.id) { mutableStateOf(job?.extraPayMonths?.joinToString(", ").orEmpty()) }
     val numbersOk = NumInput.hours(weekly) == null && NumInput.money(base) == null && NumInput.whole(vac) == null && NumInput.months(extraPays) == null && rates.all { NumInput.money(it.second) == null }
-    AllThisCard(Modifier.fillMaxWidth().testTag("empleo")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("empleo")) {
         Text(if (job == null) "Tu empleo" else "Editar empleo", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
         AllThisTextField(name, { name = it }, "Empresa o puesto", Modifier.fillMaxWidth().testTag("empleo-nombre"))
         AllThisTextField(weekly, { weekly = it }, "Horas a la semana", Modifier.fillMaxWidth().testTag("empleo-horas"), number = true, isError = NumInput.hours(weekly) != null, supporting = NumInput.hours(weekly))
@@ -165,13 +167,13 @@ private fun JobForm(job: Job?, store: Store, onSaved: (String) -> Unit) {
             AllThisTextField(newRate, { newRate = it }, "Otro tipo de hora", Modifier.weight(1f))
             SubtleButton("Añadir", { if (newRate.isNotBlank() && rates.none { it.first == newRate.trim() }) { rates = rates + (newRate.trim() to ""); newRate = "" } })
         }
-        PrimaryButton("Guardar empleo", {
+        CardSaveButton(form, "Guardar empleo", {
             val id = store.saveJob((job ?: Job("", "")).copy(
                 name = name.trim(), weeklyHours = parseNum(weekly) ?: 40.0, baseMonthlyCents = Format.parseMoney(base), vacationDays = vac.trim().toIntOrNull(),
                 rates = rates.map { (n, v) -> WorkRate(n, Format.parseMoney(v)) }, extraPayMonths = WorkMore.parseMonths(extraPays),
             ))
             onSaved(id)
-        }, Modifier.fillMaxWidth().testTag("empleo-guardar"), enabled = name.isNotBlank() && numbersOk)
+        }, Modifier.fillMaxWidth().testTag("empleo-guardar"), enabled = name.isNotBlank() && numbersOk, hint = if (numbersOk) null else "Corrige los números marcados para poder guardar.")
         if (!numbersOk) FieldError("Corrige los números marcados para poder guardar.", Modifier.testTag("empleo-error-numeros"))
     }
 }
@@ -285,7 +287,8 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
         ConfirmDelete("¿Borrar $what" + (if (s.endDate != null && s.endDate != s.date) " (hasta el ${Format.date(s.endDate)})" else "") + "?",
             { store.deleteShift(s.id); if (editing?.id == s.id) clear(); askDelete = null }, { askDelete = null })
     }
-    AllThisCard(Modifier.fillMaxWidth().testTag("dia-trabajo")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("dia-trabajo")) {
         Text(Format.longDate(d), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
         here.forEach { s ->
             val hidden = s.sensitive && !revealed
@@ -367,7 +370,7 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
         }
         AllThisTextField(note, { note = it }, "Nota", Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton(if (editing != null) "Guardar cambios" else "Apuntar", {
+            CardSaveButton(form, if (editing != null) "Guardar cambios" else "Apuntar", {
                 val work = kind == WorkCalc.WORK
                 val useTimes = work && a != null && b != null
                 val ot = work && (overtime || rate == "Extra")
@@ -477,7 +480,8 @@ private fun ShiftTypesCard(data: AppData, job: Job, store: Store) {
     val a = WorkCalc.parseTime(start); val b = WorkCalc.parseTime(end)
     var askDelete by remember(job.id) { mutableStateOf<com.allthis.ios.data.ShiftType?>(null) }
     askDelete?.let { t -> ConfirmDelete("¿Borrar el turno tipo «${t.name}»? Los días ya apuntados con él no cambian.", { store.deleteShiftType(t.id); askDelete = null }, { askDelete = null }) }
-    AllThisCard(Modifier.fillMaxWidth().testTag("turnos-tipo")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("turnos-tipo")) {
         Text("Turnos tipo", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
         types.forEach { t ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -492,11 +496,11 @@ private fun ShiftTypesCard(data: AppData, job: Job, store: Store) {
             AllThisTextField(end, { end = it }, "Salida", Modifier.weight(1f).testTag("turno-tipo-salida"), isError = end.isNotBlank() && b == null)
             AllThisTextField(brk, { brk = it }, "Pausa", Modifier.weight(1f), number = true, isError = NumInput.whole(brk) != null, supporting = NumInput.whole(brk))
         }
-        SubtleButton("Guardar turno tipo", {
+        CardSaveButton(form, "Guardar turno tipo", {
             if (name.isNotBlank() && a != null && b != null && a != b && NumInput.whole(brk) == null) {
                 store.saveShiftType(com.allthis.ios.data.ShiftType("", job.id, name.trim().take(30), a, b, brk.trim().toIntOrNull()?.coerceAtLeast(0) ?: 0))
                 name = ""; start = ""; end = ""; brk = ""
             }
-        }, Modifier.testTag("turno-tipo-guardar"))
+        }, Modifier.testTag("turno-tipo-guardar"), subtle = true)
     }
 }

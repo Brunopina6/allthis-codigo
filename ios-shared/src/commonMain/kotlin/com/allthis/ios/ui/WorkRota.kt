@@ -54,7 +54,8 @@ internal fun RotaCard(data: AppData, job: Job, store: Store) {
     var msg by remember(job.id) { mutableStateOf<String?>(null) }
     var last by remember(job.id) { mutableStateOf<RotaBatch?>(null) }
     val types = data.shiftTypes.filter { it.jobId == job.id }
-    AllThisCard(Modifier.fillMaxWidth().testTag("cuadrante")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("cuadrante")) {
         Title("Cuadrante y alarmas")
         val off = Rota.nextOff(data.workShifts, job.id, Format.today())
         Info(if (off.isEmpty()) "No hay días libres apuntados a partir de hoy." else "Próximos días libres: " + off.joinToString(", ") { Format.date(it.toString()) } + ".", "dias-libres")
@@ -84,11 +85,11 @@ internal fun RotaCard(data: AppData, job: Job, store: Store) {
                 Info("${days.size} días: ${days.count { it.kind == WorkCalc.WORK }} de trabajo y ${days.count { it.kind != WorkCalc.WORK }} libres." +
                     if (busy > 0) " $busy ya tienen algo apuntado y no se tocan." else "", "cuadrante-resumen")
             }
-            PrimaryButton("Apuntar el cuadrante", {
+            CardSaveButton(form, "Apuntar el cuadrante", {
                 val b = store.putRota(job.id, days)
                 last = b.takeIf { it.put.isNotEmpty() }
                 msg = "Apuntados ${b.put.size} días." + if (b.skipped > 0) " ${b.skipped} se han dejado como estaban." else ""
-            }, Modifier.fillMaxWidth().testTag("cuadrante-apuntar"), enabled = problem == null)
+            }, Modifier.fillMaxWidth().testTag("cuadrante-apuntar"), short = "Apuntar", enabled = problem == null)
         }
         msg?.let { Info(it, "cuadrante-hecho") }
         last?.let { b ->
@@ -119,12 +120,14 @@ internal fun PlusesCard(job: Job, store: Store) {
     }
     askDelete?.let { p -> ConfirmDelete("¿Borrar el plus «${p.name}»? La estimación de todos los meses dejará de contarlo.", {
         store.saveJob(job.copy(pluses = job.pluses.filter { it.id != p.id })); if (editing?.id == p.id) open = false; askDelete = null }, { askDelete = null }) }
-    AllThisCard(Modifier.fillMaxWidth().testTag("pluses")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("pluses")) {
         Title("Pluses")
         if (job.pluses.isEmpty()) Info("Nocturnidad, fines de semana, festivos… Pon los tuyos y se suman a la estimación.")
         job.pluses.forEach { p ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                Text("${p.name}: ${Pluses.text(p)}", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+            // Los botones van debajo: al lado, con letra grande, partían el nombre.
+            Text("${p.name}: ${Pluses.text(p)}", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 SubtleButton("Cambiar", { load(p) }, Modifier.testTag("plus-cambiar-${p.id}"))
                 SubtleButton("Borrar", { askDelete = p }, Modifier.testTag("plus-borrar-${p.id}"))
             }
@@ -144,11 +147,11 @@ internal fun PlusesCard(job: Job, store: Store) {
             Info("Horas como 22:00. Sin franja, cuenta todo el turno. Los festivos son los días que marques «Festivo» en este calendario.")
             val problem = Pluses.problem(name, cents, from, to)
             if (problem != null && (name.isNotBlank() || amount.isNotBlank())) Info(problem, "plus-falta", danger = true)
-            PrimaryButton(if (editing == null) "Añadir plus" else "Guardar plus", {
+            CardSaveButton(form, if (editing == null) "Añadir plus" else "Guardar plus", {
                 val p = PayPlus(editing?.id ?: com.allthis.ios.data.newKey(), name.trim(), cents!!, per, WorkCalc.parseTime(from), WorkCalc.parseTime(to), whenDays.first, whenDays.second)
                 store.saveJob(job.copy(pluses = if (editing == null) job.pluses + p else job.pluses.map { if (it.id == p.id) p else it }))
                 open = false
-            }, Modifier.fillMaxWidth().testTag("plus-guardar"), enabled = problem == null)
+            }, Modifier.fillMaxWidth().testTag("plus-guardar"), closes = true, enabled = problem == null)
         }
         if (job.pluses.isNotEmpty()) Info("Se suman a la tarifa de cada hora: si ya apuntas horas con la tarifa Nocturna o Festiva, no pongas el mismo dinero aquí. La pausa solo se descuenta si no cabe fuera de la franja.")
     }

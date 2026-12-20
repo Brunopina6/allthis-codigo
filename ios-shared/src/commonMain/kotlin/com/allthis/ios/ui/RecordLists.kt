@@ -103,7 +103,8 @@ private fun TripItinerary(r: Rec, store: Store) {
     var note by remember(r.id) { mutableStateOf("") }
     fun clear() { editing = null; time = ""; what = ""; place = ""; note = "" }
     val badTime = time.isNotBlank() && TripPlan.parseTime(time) == null
-    AllThisCard(Modifier.fillMaxWidth().testTag("itinerario")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("itinerario")) {
         ListTitle(if (stops.isEmpty()) "Itinerario" else "Itinerario: ${stops.size}")
         TripPlan.byDay(stops).forEach { (d, list) ->
             val n = TripPlan.dayNumber(r.date, d)
@@ -130,9 +131,9 @@ private fun TripItinerary(r: Rec, store: Store) {
         AllThisTextField(what, { what = it }, "Qué", Modifier.fillMaxWidth().testTag("itinerario-que"), placeholder = "Vuelo, museo, cena…")
         AllThisTextField(place, { place = it }, "Lugar", Modifier.fillMaxWidth().testTag("itinerario-lugar"))
         AllThisTextField(note, { note = it }, "Nota (reserva, entradas…)", Modifier.fillMaxWidth())
-        PrimaryButton(if (editing == null) "Añadir al itinerario" else "Guardar parada", {
+        CardSaveButton(form, if (editing == null) "Añadir al itinerario" else "Guardar parada", {
             store.saveTripStop(r.id, TripStop(editing?.id.orEmpty(), day, time, what, place, note)); clear()
-        }, Modifier.fillMaxWidth().testTag("itinerario-anadir"), enabled = what.isNotBlank() && !badTime, icon = AllThisIcons.Add)
+        }, Modifier.fillMaxWidth().testTag("itinerario-anadir"), short = if (editing == null) "Añadir" else "Guardar", enabled = what.isNotBlank() && !badTime, icon = AllThisIcons.Add)
         if (editing != null) SubtleButton("Cancelar", { clear() })
         if (TripPlan.remindMinutes(r) != null) Text("Te aviso ${r.x(TripPlan.REMIND).lowercase()} de cada parada con hora.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
     }
@@ -146,7 +147,8 @@ internal fun PetExtras(r: Rec, store: Store) {
     var title by remember(r.id) { mutableStateOf("") }
     var day by remember(r.id) { mutableStateOf<String?>(Format.today().toString()) }
     var notify by remember(r.id) { mutableStateOf(true) }
-    AllThisCard(Modifier.fillMaxWidth().testTag("mascota-citas")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("mascota-citas")) {
         ListTitle("Citas")
         if (all.isEmpty()) Text("Apunta el veterinario, las vacunas y la desparasitación: te aviso el día de cada una.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         all.forEachIndexed { i, e ->
@@ -168,7 +170,7 @@ internal fun PetExtras(r: Rec, store: Store) {
             Text("Avisarme ese día", color = AllThisColors.Ink, modifier = Modifier.weight(1f))
             Switch(notify, { notify = it }, modifier = Modifier.spokenName("Avisarme ese día"))
         }
-        PrimaryButton("Añadir cita", { store.addPetEvent(r.id, PetEvent("", kind, title, day, notify = notify)); title = "" },
+        CardSaveButton(form, "Añadir cita", { store.addPetEvent(r.id, PetEvent("", kind, title, day, notify = notify)); title = "" },
             Modifier.fillMaxWidth().testTag("mascota-cita-anadir"), icon = AllThisIcons.Add)
     }
 }

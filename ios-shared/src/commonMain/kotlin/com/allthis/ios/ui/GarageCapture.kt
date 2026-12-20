@@ -206,7 +206,8 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
             if (busy) Text("Leyendo la notificación…", color = AllThisColors.InkSoft, modifier = Modifier.testTag("multa-leyendo"))
             msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 4.dp).testTag("multa-mensaje")) }
         }
-        if (form) AllThisCard(Modifier.fillMaxWidth().testTag("multa-form")) {
+        val fineForm = rememberCardForm()
+        if (form) AllThisCard(Modifier.fillMaxWidth().cardForm(fineForm).testTag("multa-form")) {
             Text(if (editing != null) "Editar multa" else "Nueva multa", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
             AllThisTextField(concept, { concept = it.take(80) }, "Concepto (p. ej. exceso de velocidad)", Modifier.fillMaxWidth().testTag("multa-concepto"))
             DateField("Fecha de notificación (el día en que la recibiste)", notified, { notified = it })
@@ -227,7 +228,7 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
                     style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("multa-plazo-previo"))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(if (editing != null) "Guardar cambios" else "Guardar multa", {
+                CardSaveButton(fineForm, if (editing != null) "Guardar cambios" else "Guardar multa", {
                     // Revisión 9-dic: al editar se parte de la multa tal como está ahora (si se pagó o recurrió con el formulario abierto, se conserva).
                     val id = store.saveFineForm(editing?.id, v.id, concept, notified, cents, file, authority, plate, infraction, docId)
                     // La notificación queda en Documentos, en «Coche» y enlazada a la multa.
@@ -235,7 +236,7 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
                         if (doc.recId == null) store.saveDoc(doc.copy(recId = id, category = "Coche", title = "Multa " + (file.trim().ifBlank { notified?.let(Format::date).orEmpty() })))
                     }
                     form = false; editing = null; msg = null
-                }, Modifier.weight(1f).testTag("multa-guardar"), enabled = notified != null && (amount.isBlank() || cents != null))
+                }, Modifier.weight(1f).testTag("multa-guardar"), closes = true, enabled = notified != null && (amount.isBlank() || cents != null))
                 SubtleButton("Cancelar", { form = false; editing = null }, Modifier.testTag("multa-cancelar"))
             }
         }
@@ -254,7 +255,8 @@ private fun FineCard(r: Rec, v: Rec, data: AppData, store: Store, today: kotlinx
     val inTime = end != null && today <= end
     var pay by remember(r.id, paying) { mutableStateOf(r.amountCents?.let { if (inTime) Fines.reducedCents(it) else it }?.let { Format.money(it).removeSuffix(" €") }.orEmpty()) }
     var toFin by remember(r.id) { mutableStateOf(true) }
-    AllThisCard(Modifier.fillMaxWidth().testTag("multa-${r.id}")) {
+    val payForm = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(payForm).testTag("multa-${r.id}")) {
         Text(r.title.ifBlank { "Multa" }, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
         Text(listOfNotNull(r.date?.let { "Notificada el ${Format.date(it)}" }, r.amountCents?.let(Format::money), r.place.takeIf { it.isNotBlank() }?.let { "Exp. $it" },
             r.extra[Fines.KEY_AUTHORITY]).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
@@ -273,10 +275,10 @@ private fun FineCard(r: Rec, v: Rec, data: AppData, store: Store, today: kotlinx
         if (paying && Fines.isOpen(r)) {
             val cents = Format.parseMoney(pay)
             AllThisTextField(pay, { pay = it }, "Importe pagado (€)", Modifier.fillMaxWidth().testTag("multa-pago-importe-${r.id}"), number = true, isError = pay.isNotBlank() && cents == null,
-                supporting = if (inTime) "Dentro del plazo: con el 50 % de descuento." else "Fuera del plazo del 50 %: el importe completo.")
+                supporting = if (inTime) "Con el 50 % de descuento." else "Fuera de plazo, sin el 50 %")
             SwitchRow("Apuntar el pago en Finanzas", toFin, { toFin = it }, subtitle = "Como gasto de ${v.title}; pulsar dos veces no lo duplica")
-            PrimaryButton("Guardar pago", { if (cents != null && store.payFine(r.id, cents, toFin)) paying = false },
-                Modifier.fillMaxWidth().testTag("multa-pagar-${r.id}"), enabled = cents != null)
+            CardSaveButton(payForm, "Guardar pago", { if (cents != null && store.payFine(r.id, cents, toFin)) paying = false },
+                Modifier.fillMaxWidth().testTag("multa-pagar-${r.id}"), closes = true, enabled = cents != null)
         }
     }
     if (confirm) ConfirmDelete("¿Borrar la multa «${r.title.ifBlank { "Multa" }}»? Si estaba pagada, el gasto se queda en Finanzas y en los gastos del vehículo; la notificación se queda en Documentos.",

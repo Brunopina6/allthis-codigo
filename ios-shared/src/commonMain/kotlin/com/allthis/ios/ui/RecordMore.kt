@@ -150,7 +150,8 @@ internal fun ErrandHistoryCard(r: Rec, store: Store) {
     val list = ErrandHistory.list(r)
     var day by remember(r.id) { mutableStateOf<String?>(Format.today().toString()) }
     var text by remember(r.id) { mutableStateOf("") }
-    AllThisCard(Modifier.fillMaxWidth().testTag("gestion-historial")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("gestion-historial")) {
         CardTitle("Historial")
         if (list.isEmpty()) Text("Apunta lo que vas haciendo: llamadas, papeles entregados, respuestas… Los cambios de estado se apuntan solos.",
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
@@ -163,10 +164,10 @@ internal fun ErrandHistoryCard(r: Rec, store: Store) {
         }
         DateField("Día", day, { day = it })
         AllThisTextField(text, { text = it }, "Qué ha pasado", Modifier.fillMaxWidth().testTag("gestion-historial-texto"), placeholder = "Llamé y me dicen que…")
-        PrimaryButton("Apuntar en el historial", {
+        CardSaveButton(form, "Apuntar en el historial", {
             val d = day ?: Format.today().toString()
             store.addErrandLog(r.id, d, text); text = ""
-        }, Modifier.fillMaxWidth().testTag("gestion-historial-anadir"), enabled = text.isNotBlank(), icon = AllThisIcons.Add)
+        }, Modifier.fillMaxWidth().testTag("gestion-historial-anadir"), short = "Apuntar", enabled = text.isNotBlank(), icon = AllThisIcons.Add)
     }
 }
 
@@ -191,7 +192,8 @@ internal fun InventoryMaintCard(r: Rec, store: Store) {
         editing = m; tplTitle = InventoryMaint.template(m)?.title ?: InventoryMore.templateOptions.first(); title = m.title
         every = m.every?.toString().orEmpty(); unit = if (m.unit == "Días") "Días" else "Meses"; last = m.last; notify = m.notify; note = m.note
     }
-    AllThisCard(Modifier.fillMaxWidth().testTag("inventario-mantenimientos")) {
+    val form = rememberCardForm()
+    AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("inventario-mantenimientos")) {
         CardTitle("Mantenimientos")
         if (list.isEmpty()) Text("Apunta lo que hay que revisar o limpiar (caldera, filtros, detectores…) y cada cuánto: te aviso cuando toque.",
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
@@ -237,11 +239,11 @@ internal fun InventoryMaintCard(r: Rec, store: Store) {
         AllThisTextField(note, { note = it }, "Nota (empresa, teléfono…)", Modifier.fillMaxWidth().testTag("mantenimiento-nota"))
         val valid = (title.isNotBlank() || tpl != null) && !badEvery
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton(if (editing == null) "Añadir mantenimiento" else "Guardar cambios", {
+            CardSaveButton(form, if (editing == null) "Añadir mantenimiento" else "Guardar cambios", {
                 store.saveInventoryMaint(r.id, (editing ?: Maint("")).copy(title = title, tpl = tpl?.key.orEmpty(), every = every.trim().toIntOrNull(), unit = unit,
                     last = last, notify = notify, note = note))
                 clear()
-            }, Modifier.weight(1f).testTag("mantenimiento-guardar"), enabled = valid, icon = if (editing == null) AllThisIcons.Add else AllThisIcons.Check)
+            }, Modifier.weight(1f).testTag("mantenimiento-guardar"), short = if (editing == null) "Añadir" else "Guardar", enabled = valid, icon = if (editing == null) AllThisIcons.Add else AllThisIcons.Check)
             if (editing != null) SubtleButton("Cancelar", { clear() })
         }
         Text("Las plantillas son orientativas: manda el fabricante o el instalador.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
