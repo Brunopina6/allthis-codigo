@@ -67,7 +67,7 @@ private fun SearchCard(vm: DeviceToolsController, s: DevState, auto: Boolean?, d
     AllThisCard(Modifier.fillMaxWidth().testTag("devtools-red")) {
         TvHead("En tu red")
         if (auto == null) {
-            TvNote("¿Buscar televisores al entrar aquí? Se escuchan los que se anuncian en tu Wi-Fi (Bonjour) y se mira qué direcciones de tu Wi-Fi tienen abierto el puerto 5555 de la depuración por red, sin enviarles nada ni conectar con ninguno. iOS te pedirá permiso para la red local.", Modifier.padding(top = 4.dp))
+            TvNote("¿Buscar televisores al entrar aquí? Se escuchan los que se anuncian en tu Wi-Fi (Bonjour) y se mira qué direcciones de tu Wi-Fi tienen abierto el puerto 5555 de la depuración por red, sin iniciar sesión ADB ni enviarles órdenes. iOS te pedirá permiso para la red local.", Modifier.padding(top = 4.dp))
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 PrimaryButton("Buscar siempre", { vm.allowSearch(true) }, Modifier.testTag("buscar-siempre"))
                 SubtleButton("Solo ahora", vm::search, Modifier.testTag("devtools-buscar"), icon = AllThisIcons.Wifi)
@@ -91,7 +91,7 @@ internal fun searchText(discovering: Boolean, found: Int, searched: Boolean, sca
     discovering && scan != null && scan.total > 0 && scan.running -> "Buscando: anuncios y puerto 5555 en ${scan.subnet} (${scan.done} de ${scan.total} direcciones)…"
     discovering -> "Buscando anuncios en la red…"
     found > 0 -> "Encontrados: $found" + if (scan?.end == ScanEnd.CANCELLED) " (búsqueda parada antes de terminar)" else ""
-    scan?.end == ScanEnd.DENIED -> "iOS no deja buscar en la red local. Acepta el aviso de Red local, o actívalo en Ajustes › Privacidad y seguridad › Red local › AllThis, y vuelve a buscar."
+    scan?.end == ScanEnd.DENIED -> "iOS ha rechazado al momento casi todas las direcciones: puede que el acceso a la red local esté bloqueado. Comprueba el permiso (Ajustes › Privacidad y seguridad › Red local › AllThis) y la conexión Wi-Fi, y vuelve a buscar."
     scan?.end == ScanEnd.NO_LAN -> "Ninguno se anuncia y no se ha podido mirar el puerto 5555: ${scan.note}"
     scan?.end == ScanEnd.CANCELLED -> "Búsqueda parada antes de terminar: hasta entonces no había ninguno."
     scan?.end == ScanEnd.TIMEOUT -> "No dio tiempo a mirar toda la red (${scan.done} de ${scan.total}) y ninguno se anuncia. Vuelve a buscar o añádelo con su IP."

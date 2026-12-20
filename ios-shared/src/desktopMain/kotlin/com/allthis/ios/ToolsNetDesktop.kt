@@ -26,6 +26,8 @@ actual object NetProbe {
     var fakeHead: ((String) -> Int?)? = null
     var fakeTls: ((String, Int) -> TlsRaw?)? = null
     var fakeBrowse: List<BonjourService>? = null
+    /** Aviso de Bonjour de la búsqueda en curso, para mandarle anuncios cuando la prueba quiera (anuncios tardíos). */
+    var browseFound: ((BonjourService) -> Unit)? = null
     val tcpLog = java.util.Collections.synchronizedList(mutableListOf<Pair<String, Int>>())
 
     private fun bg(work: () -> Unit) = Thread(work).apply { isDaemon = true }.start()
@@ -95,6 +97,7 @@ actual object NetProbe {
 
     actual fun browse(types: List<String>, onFound: (BonjourService) -> Unit, onError: (String) -> Unit): () -> Unit {
         val list = fakeBrowse ?: run { onError("Bonjour no está disponible en el ordenador."); return {} }
+        browseFound = onFound
         list.filter { s -> types.any { s.type.startsWith(it) } }.forEach(onFound)
         return {}
     }

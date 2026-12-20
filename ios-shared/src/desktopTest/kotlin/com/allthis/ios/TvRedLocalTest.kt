@@ -65,7 +65,7 @@ class TvRedLocalTest {
         // Las conexiones retenidas se cierran siempre: el límite de sockets es compartido entre pruebas.
         retenidas?.soltar(); retenidas = null
         NetProbe.fakeInterfaces = null; NetProbe.fakeBrowse = null; NetProbe.fakeTcp = null; NetProbe.fakeTcpLater = null; NetProbe.fakeResolve = null
-        NetProbe.fakeResolveLater = null
+        NetProbe.fakeResolveLater = null; NetProbe.browseFound = null
         DeviceToolsController.searchMs = 20_000; DeviceToolsController.listenMs = 5_000; AdbLanScan.totalMs = 15_000
     }
 
@@ -101,13 +101,18 @@ class TvRedLocalTest {
     }
 
     @Test fun elAnuncioQueLlegaDespuesSustituyeAlCandidato() {
+        // Misma búsqueda: primero el barrido encuentra el puerto abierto y después llega el anuncio Bonjour con esa dirección.
+        DeviceToolsController.listenMs = 5_000
         val c = control()
         c.search(); espera("candidato") { c.state.value.discovered.any { it.portOnly } }
-        // Bonjour se escucha con el barrido: aquí se simula que el anuncio llega después, con la misma dirección.
-        NetProbe.fakeBrowse = listOf(BonjourService("adb-firetv", "_adb._tcp.", null, 5555, tele))
-        DeviceToolsController.listenMs = 0
-        val d = control(); d.search(); hasta(d)
-        assertEquals(listOf("adb-firetv"), d.state.value.discovered.map { it.name })
+        assertEquals(listOf("Equipo en $tele"), c.state.value.discovered.map { it.name })
+        assertTrue(c.state.value.discovering)
+        NetProbe.browseFound!!(BonjourService("adb-firetv", "_adb._tcp.", null, 5555, tele))
+        val f = c.state.value.discovered.single()
+        assertEquals("adb-firetv", f.name); assertFalse(f.portOnly); assertEquals("$tele:5555", f.endpoint.toString())
+        c.stopDiscovery()
+        // Y con el anuncio ya puesto, el barrido no vuelve a añadir el candidato.
+        assertEquals(1, c.state.value.discovered.size)
     }
 
     @Test fun guardadoComoFavoritoNoSeDuplica() {
@@ -133,7 +138,7 @@ class TvRedLocalTest {
         val c = control()
         c.search(); hasta(c)
         assertEquals(ScanEnd.DENIED, c.state.value.scan?.end)
-        assertTrue("Red local" in searchText(false, 0, true, c.state.value.scan))
+        assertTrue("puede que el acceso a la red local esté bloqueado" in searchText(false, 0, true, c.state.value.scan))
         // Unas pocas rechazadas no son el permiso.
         NetProbe.fakeTcp = { h, _ -> TcpOutcome(false, null, "Sin respuesta", localDenied = h.endsWith(".2")) }
         val d = control(); d.search(); hasta(d)
