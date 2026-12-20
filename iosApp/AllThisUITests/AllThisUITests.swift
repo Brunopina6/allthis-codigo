@@ -4,7 +4,7 @@ import XCTest
 /// Las capturas quedan en los resultados de la prueba (GitHub las sube como artefacto).
 final class AllThisUITests: XCTestCase {
     private var app: XCUIApplication!
-    /// Fin del último deslizamiento: `settle` cuenta desde aquí el margen mínimo antes de tocar.
+    /// Fin del último deslizamiento (o del arranque): `settle` cuenta desde aquí el margen mínimo antes de tocar.
     private var lastSwipe: Date?
 
     override func setUp() {
@@ -74,8 +74,9 @@ final class AllThisUITests: XCTestCase {
     /// Espera acotada a que la lista se pare: mientras desliza o rebota, en iOS el primer toque solo la frena y no pulsa el botón.
     /// Pide las dos cosas: 5 s desde el último deslizamiento, y después el marco del objetivo válido e igual en las 4 últimas de al menos 8 lecturas.
     /// Si en 20 s no se estabiliza, falla diciéndolo; no toca a ciegas. En GitHub cada lectura puede tardar segundos: las 8 se hacen siempre.
-    /// El margen es una HIPÓTESIS de sincronización, no una causa demostrada: en la ejecución 50625173742 el toque en «ir-tareas»,
-    /// 2,9 s después de empezar a deslizar, no abrió Tareas. Por eso el toque no se repite: si la app lo pierde, debe verse.
+    /// Por qué 5 s: Compose frena la lista en iOS hasta 1 píxel por segundo y, mientras, el toque solo la para. `ToquesTest` lo
+    /// reproduce en el PC (toques perdidos hasta unos 3,5 s tras soltar, con la lista ya casi quieta). Que fuera eso lo que pasó en la
+    /// ejecución 50625173742 con «ir-tareas» encaja, pero NO está demostrado: por eso un toque sin respuesta tiene que verse.
     private func settle(_ target: XCUIElement, _ what: String) {
         if let last = lastSwipe {
             let left = 5 - Date().timeIntervalSince(last)
@@ -104,8 +105,66 @@ final class AllThisUITests: XCTestCase {
     /// El Inicio es largo (resumen del día, barra inferior…): desliza hacia arriba hasta que se pueda tocar el texto.
     private func scrollToText(_ text: String) {
         var tries = 0
-        while !onScreen(withText(text)) && tries < 12 { swipeUp(); tries += 1 }
-        settle(withText(text), text)
+        while visibleText(text) == nil && tries < 12 { swipeUp(); tries += 1 }
+        settle(visibleText(text) ?? withText(text), text)
+    }
+
+    /// Un elemento a la vista con ese texto. Puede haber varios y el primero quedar fuera: en Finanzas, «12,50» sale antes en el
+    /// resumen de arriba que en el movimiento (hasta el 20-dic se gastaban los 12 deslizamientos buscándolo).
+    private func visibleText(_ text: String) -> XCUIElement? {
+        let all = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text))
+        for i in 0..<min(all.count, 12) {
+            let e = all.element(boundBy: i)
+            if onScreen(e) { return e }
+        }
+        return nil
+    }
+
+    private func note(_ text: String) {
+        let line = "DIAGNOSTICO \(ISO8601DateFormatter().string(from: Date())) \(text)"
+        print(line)
+        let a = XCTAttachment(string: line)
+        a.name = "Diagnóstico"
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    private func frameText(_ e: XCUIElement) -> String { visibleFrame(e).map { String(describing: $0) } ?? "sin marco visible" }
+
+    /// Un toque que tiene que abrir otra pantalla. Si la abre, sigue la prueba. Si no, recoge datos, da un segundo toque SOLO para
+    /// saber más y la prueba falla SIEMPRE, responda o no. No dice que el primero «se perdió»: también pudo responder tarde.
+    /// (20-dic: dos ejecuciones tocaron en el punto correcto, «ir-tareas» y «Volver», y la app no cambió de pantalla.)
+    private func tapExpecting(_ id: String, opens target: String, timeout: TimeInterval) {
+        settle(el(id), id)
+        note("toque 1 en «\(id)», marco \(frameText(el(id)))")
+        let first = Date()
+        el(id).tap()
+        let sent = Date()
+        if el(target).waitForExistence(timeout: timeout) { return }
+
+        continueAfterFailure = true // que un fallo al recoger datos no corte el diagnóstico
+        func since(_ d: Date) -> String { String(format: "%.1f s", Date().timeIntervalSince(d)) }
+        let sending = String(format: "%.1f s", sent.timeIntervalSince(first))
+        let waited = since(sent)
+        note("sin «\(target)» \(waited) después del toque 1 (enviarlo tardó \(sending)); «\(id)» \(frameText(el(id)))")
+        shot("Diagnóstico 1 · \(id) sin respuesta")
+        let seen: String
+        if el(target).exists {
+            seen = "«\(target)» apareció solo, tarde, \(since(sent)) después del toque 1 y sin segundo toque"
+        } else if visibleFrame(el(id)) == nil {
+            seen = "«\(id)» ya no está a la vista: no se da el segundo toque"
+        } else {
+            note("toque 2, solo de diagnóstico, en «\(id)», marco \(frameText(el(id)))")
+            el(id).tap()
+            let second = Date()
+            seen = el(target).waitForExistence(timeout: 30)
+                ? "«\(target)» apareció \(since(second)) después del toque 2 y \(since(sent)) después del 1; no se sabe a cuál de los dos responde"
+                : "«\(target)» tampoco apareció en \(since(second)) tras el toque 2"
+        }
+        note(seen)
+        shot("Diagnóstico 2 · \(id) al terminar")
+        continueAfterFailure = false
+        XCTFail("«\(id)» no abrió «\(target)» en \(Int(timeout)) s. Observado: \(seen)")
     }
 
     /// `isHittable` falla (no devuelve false) si Compose deja el elemento con un marco no válido fuera de pantalla:
@@ -158,7 +217,8 @@ final class AllThisUITests: XCTestCase {
         wait(el("asistente-lista"), "el asistente de permisos", timeout: 60)
         sleep(2)
         shot("00 Asistente de permisos")
-        el("Volver").tap()
+        lastSwipe = Date() // margen de arranque: 5 s con el asistente ya en pantalla
+        tapExpecting("Volver", opens: "ir-notas", timeout: 60)
         wait(el("ir-notas"), "Inicio", timeout: 60)
         sleep(2)
         shot("01 Inicio vacío")
@@ -270,7 +330,7 @@ final class AllThisUITests: XCTestCase {
         sleep(2)
         shot("10 Reabierta")
         scrollUpTo("ir-tareas")
-        el("ir-tareas").tap() // un solo toque, a propósito
+        tapExpecting("ir-tareas", opens: "tarea-titulo", timeout: 15)
         wait(el("tarea-titulo"), "la pantalla Tareas tras reabrir (el toque en «ir-tareas» no la ha abierto)")
         wait(el("Hecha: Llamar al banco"), "la tarea hecha tras reabrir")
     }
