@@ -120,7 +120,16 @@ class RecorridoSimuladorTest {
         hasta(el("18:00"), "la hora de los avisos")
         tocar("18:00")
         assertEquals(18, store.data.value.reminderHour)
-        for (id in listOf("copia-clave", "copia-estado", "copia-clave2", "exportar")) hasta(el(id), id)
+        for (id in listOf("copia-clave", "copia-clave2", "exportar")) hasta(el(id), id)
+        // `closeKeyboard` del simulador toca a un 12 % del alto: tiene que quitar el foco (y con él el teclado) sin dárselo al buscador.
+        fun conFoco() = onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Focused, true) and hasSetTextAction()).fetchSemanticsNodes(false).size
+        hasta(el("copia-clave"), "copia-clave"); tocar("copia-clave")
+        assertEquals(1, conFoco())
+        onNodeWithTag("raiz").performTouchInput { val p = Offset(width * 0.5f, height * 0.12f); down(p); up() }
+        waitForIdle()
+        assertEquals(0, conFoco(), "Tocar fuera no quita el foco en Ajustes")
+        val buscador = nodo(el("ajustes-buscar"))!!.boundsInRoot
+        assertTrue(alto * 0.12f < buscador.top, "El punto para cerrar el teclado cae en el buscador: $buscador")
         hasta(el("tema-visto"), "tema-visto")
         var n = 0
         fun visto() = etiqueta(nodo(el("tema-visto"))!!).single()

@@ -56,7 +56,7 @@ final class AllThisUITests: XCTestCase {
     private func scrollTo(_ id: String) {
         var tries = 0
         // Si ya existe y está por encima de la pantalla, se sube; si no, se baja.
-        let above = el(id).exists && el(id).frame.midY < app.windows.firstMatch.frame.minY + 60
+        let above = el(id).exists && el(id).frame.midY < topEdge()
         while !onScreen(el(id)) && tries < 20 {
             if above { swipeDown() } else { swipeUp() }
             tries += 1
@@ -171,16 +171,34 @@ final class AllThisUITests: XCTestCase {
     /// se mira el marco a mano.
     private func onScreen(_ e: XCUIElement) -> Bool { visibleFrame(e) != nil }
 
+    /// Hasta dónde tapa lo de arriba: 60 puntos de barra de estado o, en Ajustes, el buscador fijo. En la ejecución 50640717237
+    /// «copia-estado» quedó justo debajo del buscador: tenía un marco correcto, pero no se podía tocar.
+    private func topEdge() -> CGFloat {
+        let edge = app.windows.firstMatch.frame.minY + 60
+        let search = el("ajustes-buscar")
+        guard search.exists else { return edge }
+        let f = search.frame
+        return f.isEmpty || !f.maxY.isFinite ? edge : max(edge, f.maxY)
+    }
+
+    /// Cierra el teclado como una persona: tocando fuera, en el hueco entre el título y el buscador de Ajustes, y comprueba que se cierra.
+    private func closeKeyboard() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        var tries = 0
+        while app.keyboards.count > 0 && tries < 10 { sleep(1); tries += 1 }
+        XCTAssertEqual(app.keyboards.count, 0, "El teclado no se cierra al tocar fuera en Ajustes")
+    }
+
     /// Marco del elemento si es válido y queda en la zona que se puede tocar; si no, nil.
     private func visibleFrame(_ e: XCUIElement) -> CGRect? {
         guard e.exists else { return nil }
         let f = e.frame
         guard !f.isEmpty, f.width.isFinite, f.height.isFinite else { return nil }
-        // 60 puntos arriba (barra de estado) y 110 abajo (barra de pestañas o la de inicio).
+        // Arriba, lo que tapa la barra de estado o el buscador fijo (`topEdge`); 110 puntos abajo (barra de pestañas o la de inicio).
         let w = app.windows.firstMatch.frame
         let kb = app.keyboards.firstMatch
         let bottom = kb.exists ? min(w.maxY - 110, kb.frame.minY - 20) : w.maxY - 110 // nada tapado por el teclado
-        return f.midY > w.minY + 60 && f.midY < bottom && f.midX > w.minX && f.midX < w.maxX ? f : nil
+        return f.midY > topEdge() && f.midY < bottom && f.midX > w.minX && f.midX < w.maxX ? f : nil
     }
 
     /// Vuelve hacia arriba del Inicio hasta que se pueda tocar el elemento.
@@ -295,10 +313,10 @@ final class AllThisUITests: XCTestCase {
         // Contraseña inventada solo para el simulador (no es de nadie).
         scrollTo("copia-clave")
         type(into: "copia-clave", "simulador-prueba-42")
-        if onScreen(el("copia-estado")) { el("copia-estado").tap(); sleep(1) } // cerrar el teclado antes del segundo campo
+        closeKeyboard() // antes del segundo campo
         scrollTo("copia-clave2")
         type(into: "copia-clave2", "simulador-prueba-42")
-        if onScreen(el("copia-estado")) { el("copia-estado").tap() } // texto sin acción: cierra el teclado
+        closeKeyboard()
         sleep(1)
         scrollTo("exportar")
         el("exportar").tap()
