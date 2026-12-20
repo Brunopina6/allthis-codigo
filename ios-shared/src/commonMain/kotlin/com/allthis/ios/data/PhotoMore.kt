@@ -8,7 +8,10 @@ import kotlinx.datetime.LocalDate
 data class CarUndo(val vehicleId: String, val entry: RecEntry, val kmBefore: Double?)
 
 object PhotoMore {
-    private val plate = Regex("\\b(\\d{4})[\\s-]?([BCDFGHJKLMNPRSTVWXYZ]{3})\\b")
+    /** Matrículas que se reconocen sueltas: la española actual y la antigua (M-1234-AB, M-123456). */
+    private val plate = Regex("\\b(?:\\d{4}[\\s-]?[BCDFGHJKLMNPRSTVWXYZ]{3}|[A-Z]{1,2}[\\s-]?\\d{4}[\\s-]?[A-Z]{1,2}|[A-Z]{1,2}-\\d{4,6})\\b")
+    /** El papel dice que trae una, aunque sea extranjera o no se lea bien. */
+    private val plateWord = Regex("\\b(?:matriculas?|matric|placa|patente|license plate|registration|immatriculation|kennzeichen|targa)\\b")
     private val steps = Regex("^(preparacion|elaboracion|modo de|pasos|instrucciones)\\b")
     private val bullet = Regex("^[-•*·]\\s*")
 
@@ -17,17 +20,24 @@ object PhotoMore {
     private fun compact(s: String) = s.uppercase().filter { it.isLetterOrDigit() }
 
     /**
-     * De qué vehículo es la factura, y qué decir. Con matrícula en el papel, solo vale la que coincide; sin ella, se propone el único
-     * que haya. Con varios y sin matrícula, elige la persona.
+     * De qué vehículo es la factura, y qué decir. Si el papel trae matrícula (o dice que la trae), solo vale el vehículo que la tenga
+     * guardada; un vehículo sin matrícula no se da por bueno. Sin ninguna señal, se propone el único que haya. Si no, elige la persona.
      */
     fun carOf(text: String, d: AppData): Pair<String?, String> {
         val all = cars(d)
         if (all.isEmpty()) return null to ""
-        val read = plate.findAll(text.uppercase()).map { it.groupValues[1] + it.groupValues[2] }.distinct().toList()
-        all.firstOrNull { it.place.isNotBlank() && compact(it.place) in read }?.let { return it.id to "" }
-        if (read.isNotEmpty() && all.any { it.place.isNotBlank() }) return null to "La matrícula ${read.first()} no es la de ninguno de tus vehículos: elige cuál es, si lo es."
+        val up = text.uppercase()
+        val same = all.filter { it.place.isNotBlank() && has(up, compact(it.place)) }
+        if (same.isNotEmpty()) return same.singleOrNull()?.id to if (same.size > 1) "Tienes varios vehículos con esa matrícula: elige cuál es." else ""
+        val read = plate.find(up)?.value?.let(::compact)
+        if (read != null || plateWord.containsMatchIn(TextNorm.normalize(text)))
+            return null to "La matrícula del papel${read?.let { " ($it)" }.orEmpty()} no coincide con ninguna de las que tienes guardadas: elige el vehículo, si es uno de los tuyos."
         return all.singleOrNull()?.id to ""
     }
+
+    /** [code] aparece en el texto como una palabra aparte, con o sin espacios, puntos o guiones en medio. */
+    private fun has(up: String, code: String) = code.length >= 4 &&
+        Regex("(?<![\\p{L}\\d])" + code.map { Regex.escape(it.toString()) }.joinToString("[\\s.·-]?") + "(?![\\p{L}\\d])").containsMatchIn(up)
 
     /** Receta con su lista de ingredientes y su preparación. Sin las dos cosas no se propone (la etiqueta de un producto no es una receta). */
     fun recipe(lines: List<String>): PhotoAction? {

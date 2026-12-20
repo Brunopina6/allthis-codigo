@@ -95,6 +95,26 @@ class FotoMasTest {
         assertNull(PhotoActions.read(tique, now, tienda(coche("a", "")).data.value).actions.single().let { it.vehicleId ?: it.km })
     }
 
+    /** Revisión de Codex: el único coche, sin matrícula guardada, se quedaba con la factura de cualquier otro. */
+    @Test fun conMatriculaEnElPapelNuncaSeSuponeElUnicoCoche() {
+        fun leer(linea: String, placa: String) = PhotoActions.read(factura.replace("Matrícula 1234 BCD", linea), now, tienda(coche("a", placa)).data.value)
+        // Actual, antigua, extranjera, y una que no se lee: con el coche sin matrícula o con otra, elige la persona.
+        for (linea in listOf("Matrícula 1234 BCD", "1234-BCD", "M-1234-AB", "VI 1234 K", "M-123456", "Matrícula: AB-123-CD", "Placa WXY 98", "MATRICULA: ????", "Kennzeichen B MW 1234")) for (placa in listOf("", "9999ZZZ")) {
+            val r = leer(linea, placa)
+            assertNull(r.actions.single().vehicleId, "«$linea» con «$placa»"); assertTrue("elige el vehículo" in r.note, "$linea: ${r.note}")
+        }
+        // Si coincide, sí, también antigua o extranjera y escrita de otra manera.
+        for ((linea, placa) in listOf("1234-BCD" to "1234bcd", "Matrícula M 1234 AB" to "M-1234-AB", "Matrícula: AB-123-CD" to "ab 123 cd", "Kennzeichen B MW 1234" to "B-MW1234"))
+            assertEquals("a", leer(linea, placa).actions.single().vehicleId, "$linea y $placa")
+        // Un trozo de otro número no es la matrícula.
+        assertNull(leer("Matrícula 1234 BCDF", "234BCD").actions.single().vehicleId)
+        // Dos coches con la misma: tampoco se elige solo.
+        assertNull(PhotoActions.read(factura, now, tienda(coche("a", "1234BCD"), coche("b", "1234 BCD")).data.value).actions.single().vehicleId)
+        // Guardar sin elegir: solo el gasto, el coche no se toca.
+        val s = tienda(coche("a", "")); s.applyPhotoActions(PhotoActions.read(factura, now, s.data.value).actions)
+        assertEquals(1, s.data.value.movements.size); assertEquals(coche("a", ""), s.data.value.records.single())
+    }
+
     @Test fun siElCocheYaNoExisteNoSeApuntaAMedias() {
         val s = tienda(coche("b", "1234BCD")); val a = PhotoActions.read(factura, now, s.data.value).actions
         s.update { it.copy(records = emptyList()) }
