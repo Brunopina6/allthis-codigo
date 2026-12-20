@@ -1,5 +1,27 @@
 # Progreso
 
+## 20-dic-2026 · Device Tools: TV sin anuncio Bonjour (rama `codex-claude/tv-red-local`, sin subir)
+
+**Causa.** atvTools encuentra el Fire Stick de Bruno en 1–2 s probando el 5555 en la Wi-Fi; AllThis solo escuchaba Bonjour y el Fire
+Stick no se anuncia (vídeo revisado por Codex). Se retira la regla «no barrer puertos» solo para esto, por encargo de Codex.
+
+**Arreglo.** `adb/AdbLanScan.kt`: subred real de `en0` con su máscara (`LanInventory.plan`: solo IPv4 privada; mayor que /24 → la /24
+del iPhone, y se dice), sin la IP propia, red ni difusión. Solo abre y cierra TCP al 5555 (`NetProbe.tcp`, sin enviar nada), 32 a la
+vez con un semáforo compartido entre búsquedas: el permiso se devuelve cuando el sistema contesta, no al cancelar, así que reiniciar
+no suma sockets; si se cancela antes de abrir, se devuelve en el momento. Plazo total 15 s. Fin: hecho, parado, plazo, permiso negado
+(la mayoría rechazadas al instante con EHOSTUNREACH/EPERM/EACCES en `connect`, nuevo `TcpOutcome.localDenied`) o sin red privada.
+`DeviceToolsController.search`: Bonjour y barrido a la vez; un anuncio confirma y sustituye al candidato de la misma IP:puerto; los
+avisos, resoluciones y errores de una búsqueda anterior se descartan (revisión de Codex). Un puerto abierto es «candidato», nunca
+«TV confirmado». En el PC, `NetProbe.tcp` sin doble ya no intenta IP privadas.
+
+**Pruebas.** `TvRedLocalTest` 15/15 (Fire Stick sin anuncio, con anuncio, anuncio que sustituye, favorito sin duplicar, cero, permiso
+negado y no negado, sin Wi-Fi/CGNAT/pública, máscaras /25 /30 /16, parar con respuestas tardías, reiniciar sin pasar de 32 sockets,
+plazo global y permisos devueltos, resolución Bonjour tardía, progreso, pantalla y 320/430 con letra 100/200 %), repetida 3 veces;
+batería completa 12 tandas, 2094 pruebas OK; compila para iPhone (`compileKotlinIosArm64`). Fallo encontrado y corregido durante
+las pruebas: un permiso del semáforo se perdía si la búsqueda se cancelaba antes de abrir esa conexión.
+
+**Sin probar:** en un iPhone real con el Fire Stick de Bruno. No se ha conectado desde el PC a ningún equipo real.
+
 ## 20-dic-2026 · Toques sin respuesta en el iPhone simulado (rama `codex-claude/diagnostico-toques`, sin subir)
 
 | Punto | Resultado |
