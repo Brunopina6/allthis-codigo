@@ -1,5 +1,17 @@
 # Progreso
 
+## 20-dic-2026 · Prototipo BAT (rama `codex-claude/prototipo-bat`, commit local `64774bb`, sin subir)
+
+| Punto | Resultado |
+|---|---|
+| Firma actual | **Bloquea la lectura NFC.** Apple solo da «NFC Tag Reading» a cuentas de pago (tabla de capacidades de Apple, 20-dic), y LiveContainer no aplica a la app los permisos de la app invitada. Por eso el permiso NFC **no** se añade a la firma: una cuenta gratuita no podría firmar la IPA |
+| Diagnóstico en la app | Distingue iPhone sin NFC, firma sin permiso y lectura posible. Solo mira si el perfil lleva el permiso |
+| Detección | `NFCTagReaderSession` (iOS 13+), solo si la firma lo permite. Da el tipo estándar de tarjeta; no se conecta a ella, no lee su identificador y no guarda nada |
+| Demostración | Importes en múltiplos de 5 (tope de 100 € solo de la demo), cancelar, permiso rechazado, no compatible, tarjeta retirada y reintento. Siempre `isDemo`; no recibe el almacén, así que no toca Finanzas ni saldos |
+| Pruebas | `PrototipoBatTest` 10/10. Batería completa de escritorio: 159 clases, 2.077 pruebas, 0 fallos. Kotlin de iPhone (dispositivo y simulador) compilado en Windows. 20 capturas a 320/430, letra al 100 % y 200 % |
+| Sin probar | Enlazar CoreNFC en macOS, iPhone real y tarjeta real. Sin conectarse a la tarjeta, iOS no avisa de que se ha retirado: ese caso solo está probado con el doble y la demo |
+| Falta para recargar | API o SDK autorizado por el operador, entorno de pruebas oficial y cuenta de Apple de pago. Sin eso no hay cobro ni acreditación |
+
 ## 19-dic-2026 · Bloques de hoy (rama `codex-claude/temas-logo`, commits locales, sin subir)
 
 | Bloque | Commit | Pruebas (escritorio) | Estado |
@@ -118,7 +130,7 @@ presupuesto (no hay precios fiables).
 | Hoja inferior del mapa en A mi alrededor | Hecho (19-dic) | Al tocar un punto se abre su ficha al pie, con rutas y contacto; `AMiAlrededorTest.tocarElMapaAbreLaFichaAlPie` |
 | Resto de formularios con «Guardar» fijo | Hecho en las pantallas de edición (19-dic) | Fichaje, temporizador, lugar, tique, nómina, 10-T, ciclo y documento: `FormulariosTest` 12/12 (antes de cambiarlo no se veía «Guardar» con teclado en 5 de los 6 que se pudieron medir). Los que van dentro de una tarjeta en una lista, hechos el 20-dic: `FormulariosTarjetaTest` 26/26 |
 | Pluses, alarmas y días libres del cuadrante | Hecho (19-dic) | Tarjetas «Cuadrante y alarmas» y «Pluses» en Trabajo; falta oír la alarma en un iPhone |
-| Recarga BAT por NFC en iPhone | Bloqueado | No hay app oficial para iPhone (Ayuntamiento de Vitoria, comprobado el 19-dic). Se enlazan los puntos oficiales: tranvía, BEI y cajeros de Kutxabank |
+| Recarga BAT por NFC en iPhone | Bloqueado; prototipo sin recarga (20-dic, arriba) | No hay app oficial para iPhone (Ayuntamiento de Vitoria, comprobado el 19-dic). Se enlazan los puntos oficiales: tranvía, BEI y cajeros de Kutxabank |
 | Recarga BAT en Android | Acceso a la app oficial hecho (19-dic) | Movilidad › Tarjetas abre «BAT NFC» (`eus.ctb.batnfcapp`) o su ficha de Google Play. AllThis no lee la tarjeta, ni el saldo, ni paga. `TransportCardsTest` 4/4; falta verlo en un móvil |
 
 - **Logos y temas (commit propio).** Datos: `Models.logo` (por defecto 1; los datos antiguos sin el campo se leen igual), tema y logo

@@ -1,5 +1,11 @@
 # Changelog
 
+## 20-dic-2026 · iPhone, prototipo BAT, rama `codex-claude/prototipo-bat` (sin subir)
+
+- **Prototipo BAT.** En Transporte, «Ver el prototipo de recarga (no recarga)». Dice si este iPhone y la firma de la app permiten leer
+  tarjetas y, si no, por qué. Incluye una demostración rotulada para probar los importes (múltiplos de 5) y los resultados posibles.
+  **No recarga, no cobra, no escribe en la tarjeta y no muestra ningún saldo.** Nada de la demostración llega a Finanzas.
+
 ## 19-dic-2026 · iPhone, rama `codex-claude/temas-logo` (sin subir)
 
 - **Cabecera de Inicio.** El logo elegido y «AllThis» se leen enteros al tamaño de la 0.16.0 en todos los temas. En pantallas
