@@ -72,8 +72,8 @@ final class AllThisUITests: XCTestCase {
     private func swipeDown() { app.swipeDown(velocity: .slow); lastSwipe = Date() }
 
     /// Espera acotada a que la lista se pare: mientras desliza o rebota, en iOS el primer toque solo la frena y no pulsa el botón.
-    /// Pide las dos cosas: 5 s desde el último deslizamiento, y después el marco del objetivo válido e igual en 4 lecturas seguidas.
-    /// Si en 20 s (y al menos 8 lecturas, que en GitHub pueden tardar segundos) no se estabiliza, falla diciéndolo; no toca a ciegas.
+    /// Pide las dos cosas: 5 s desde el último deslizamiento, y después el marco del objetivo válido e igual en las 4 últimas de al menos 8 lecturas.
+    /// Si en 20 s no se estabiliza, falla diciéndolo; no toca a ciegas. En GitHub cada lectura puede tardar segundos: las 8 se hacen siempre.
     /// El margen es una HIPÓTESIS de sincronización, no una causa demostrada: en la ejecución 50625173742 el toque en «ir-tareas»,
     /// 2,9 s después de empezar a deslizar, no abrió Tareas. Por eso el toque no se repite: si la app lo pierde, debe verse.
     private func settle(_ target: XCUIElement, _ what: String) {
@@ -89,7 +89,7 @@ final class AllThisUITests: XCTestCase {
             reads += 1
             let now = visibleFrame(target)
             if let a = previous, let b = now, sameFrame(a, b) { equal += 1 } else { equal = now == nil ? 0 : 1 }
-            if equal >= 4 { return }
+            if reads >= 8 && equal >= 4 { return }
             previous = now
             Thread.sleep(forTimeInterval: 0.3)
         }
