@@ -94,6 +94,20 @@ final class AllThisUITests: XCTestCase {
         settle()
     }
 
+    /// Tema en el carrusel de Ajustes (17-dic): se pasa con la flecha hasta verlo y solo cambia al tocar «Aplicar».
+    private func applyTheme(_ key: String, _ name: String) {
+        scrollTo("tema-visto")
+        var tries = 0
+        while el("tema-visto").label != name && tries < 25 { el("tema-siguiente").tap(); sleep(1); tries += 1 }
+        XCTAssertEqual(el("tema-visto").label, name, "El carrusel no llega al tema")
+        wait(el("tema-\(key)"), "la vista previa del tema \(name)")
+        scrollTo("tema-aplicar")
+        el("tema-aplicar").tap()
+        wait(withText("· en uso"), "el tema \(name) en uso")
+        XCTAssertEqual(el("tema-visto").label, name, "Se ha aplicado otro tema")
+        XCTAssertFalse(el("tema-aplicar").exists, "«Aplicar» sigue ahí: el tema no ha cambiado")
+    }
+
     private func swipeBackFromEdge() {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
@@ -113,9 +127,9 @@ final class AllThisUITests: XCTestCase {
         shot("01 Inicio vacío")
 
         // Nota nueva con Guardar
-        el("Nueva nota").tap()
+        el("Nota rápida").tap()
         // El primer toque tras arrancar a veces se pierde (Compose aún pinta): se repite una vez.
-        if !el("nota-titulo").waitForExistence(timeout: 6) { el("Nueva nota").tap() }
+        if !el("nota-titulo").waitForExistence(timeout: 6) { el("Nota rápida").tap() }
         type(into: "nota-titulo", "Prueba iPhone")
         type(into: "nota-texto", "Escrita en el simulador")
         shot("02 Nota escribiendo")
@@ -124,10 +138,10 @@ final class AllThisUITests: XCTestCase {
         wait(withText("Prueba iPhone"), "la nota en el Inicio")
         sleep(1)
         shot("03 Inicio con nota")
-        scrollUpTo("Nueva nota")
+        scrollUpTo("Nota rápida")
 
         // Nota nueva que se guarda sola al volver deslizando desde el borde
-        el("Nueva nota").tap()
+        el("Nota rápida").tap()
         type(into: "nota-titulo", "Guardada al deslizar")
         swipeBackFromEdge()
         wait(el("ir-notas"), "volver al Inicio deslizando desde el borde")
@@ -158,6 +172,7 @@ final class AllThisUITests: XCTestCase {
         // Desde la 0.9 el formulario es más largo (estado, devolución…): el botón puede quedar bajo el borde.
         scrollTo("guardar-movimiento")
         el("guardar-movimiento").tap()
+        scrollToText("12,50") // el movimiento sale debajo del formulario
         wait(withText("12,50"), "el gasto guardado")
         sleep(1)
         shot("07 Finanzas con gasto")
@@ -168,10 +183,13 @@ final class AllThisUITests: XCTestCase {
         el("Ajustes").tap()
 
         // Avisos: el permiso de iOS y la hora
+        scrollTo("avisos") // debajo de «Tu perfil» y «Organización»
         wait(el("avisos"), "el interruptor de avisos")
         el("avisos").tap()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for label in ["Allow", "Permitir"] where springboard.buttons[label].waitForExistence(timeout: 4) { springboard.buttons[label].tap(); break }
+        _ = el("18:00").waitForExistence(timeout: 5)
+        scrollTo("18:00")
         wait(el("18:00"), "la hora de los avisos (avisos activados)")
         el("18:00").tap()
         shot("08a Avisos activados")
@@ -199,8 +217,7 @@ final class AllThisUITests: XCTestCase {
         sleep(1)
         wait(el("exportar"), "volver a Ajustes tras compartir")
 
-        scrollTo("tema-neon")
-        el("tema-neon").tap()
+        applyTheme("neon", "Neón")
         sleep(1)
         shot("08c Ajustes Neón")
         el("Volver").tap()
