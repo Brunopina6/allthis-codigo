@@ -217,6 +217,9 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; p=[x for x in c if 'Pro Max' in x['name']] or c; print(p[-1]['udid'])")
           xcrun simctl list devices available | grep "$UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          # Arrancado y listo antes de las pruebas (21-dic, 50764906457: la primera apertura de la app agotó el plazo de Xcode con el
+          # simulador recién creado). Sin reintentos: si no arranca, el paso falla aquí y se ve.
+          xcrun simctl bootstatus "$UDID" -b
       - name: Probar en el iPhone simulado
         run: |
           cd iosApp
@@ -236,6 +239,11 @@ jobs:
           xcrun xcresulttool export attachments --path Resultados.xcresult --output-path capturas || true
           ls -la capturas
           cp ~/Library/Logs/DiagnosticReports/AllThis* fallos/ 2>/dev/null || true
+          # Para un arranque fallido: estado del simulador, si la app está instalada y el registro del sistema sobre ella.
+          xcrun simctl list devices | grep "${{ steps.sim.outputs.udid }}" > fallos/simulador.txt 2>&1 || true
+          xcrun simctl listapps "${{ steps.sim.outputs.udid }}" > fallos/apps.txt 2>&1 || true
+          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 30m --style compact \
+            --predicate 'process == "AllThis" OR eventMessage CONTAINS "com.allthis.ios"' > fallos/registro.txt 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
