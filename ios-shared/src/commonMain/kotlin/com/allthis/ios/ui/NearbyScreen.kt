@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -70,6 +71,7 @@ import com.allthis.ios.data.PlaceSearch
 import com.allthis.ios.data.Time
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val RADII = listOf(250, 500, 1000, 2000, 5000, 10_000)
@@ -108,6 +110,19 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
     // Última elección de sitio (ubicación, zona, opción o mapa): una respuesta de ubicación o de zona que llegue después de otra
     // elección no cambia el centro ni busca.
     var pick by remember { mutableStateOf(0) }
+    // Zona escrita que el iPhone está buscando (21-dic: en GitHub no contestó en 16 s y la pantalla no decía nada). Se ve, tiene
+    // plazo ([NearbyRepo.zoneMs]) y se puede cancelar; cualquier otra elección la corta y su respuesta tardía se descarta.
+    var zoneAsked by remember { mutableStateOf<String?>(null) }
+    var zoneCancel by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var zoneTimer by remember { mutableStateOf<Job?>(null) }
+    fun dropZone() {
+        zoneTimer?.cancel(); zoneTimer = null
+        zoneCancel?.invoke(); zoneCancel = null
+        zoneAsked = null
+    }
+    /** Nueva elección de sitio: corta la zona que se estuviera buscando. */
+    fun newPick(): Int { dropZone(); return ++pick }
+    DisposableEffect(Unit) { onDispose { dropZone() } }
 
     /** Una búsqueda a la vez: la nueva corta la anterior, y solo la última toca la pantalla, también si acaba mal. */
     fun launchSearch(block: suspend (Long) -> NearbyResult) {
@@ -147,7 +162,7 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
     }
 
     fun run(c: LatLon) {
-        pick++
+        newPick()
         movedTo = null
         sheet = false
         center = c
@@ -175,7 +190,7 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SubtleButton("Usar mi ubicación", {
                             status = null
-                            val mine = ++pick
+                            val mine = newPick()
                             Location.current { pos, why ->
                                 if (mine == pick) {
                                     if (pos == null) status = why ?: "No se ha podido saber dónde estás. Puedes escribir una zona o elegirla en el mapa."
@@ -188,17 +203,38 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
                         label = { Text("Zona o dirección (p. ej. Vitoria-Gasteiz)") }, singleLine = true)
                     SubtleButton("Buscar zona", {
                         status = null
-                        val mine = ++pick
+                        val mine = newPick()
                         val asked = query
-                        PlaceSearch.find(query) { found ->
-                            if (mine == pick) when {
-                                found == null -> status = "No se ha podido buscar la zona (sin conexión)."
-                                found.isEmpty() -> status = "No se ha encontrado «$asked»."
-                                found.size == 1 -> { centerLabel = found.single().label; hits = emptyList(); run(found.single().position) }
-                                else -> hits = found.take(5)
+                        hits = emptyList()
+                        zoneAsked = asked
+                        zoneTimer = scope.launch {
+                            delay(NearbyRepo.zoneMs)
+                            if (mine == pick) {
+                                zoneTimer = null
+                                pick++
+                                dropZone()
+                                status = "No se ha encontrado la zona en ${NearbyRepo.zoneMs / 1000} s. Comprueba la conexión y vuelve a pulsar «Buscar zona»."
                             }
                         }
+                        val cancel = PlaceSearch.find(asked) { found ->
+                            if (mine == pick) {
+                                zoneTimer?.cancel(); zoneTimer = null; zoneCancel = null; zoneAsked = null
+                                when {
+                                    found == null -> status = "No se ha podido buscar la zona (sin conexión)."
+                                    found.isEmpty() -> status = "No se ha encontrado «$asked»."
+                                    found.size == 1 -> { centerLabel = found.single().label; run(found.single().position) }
+                                    else -> hits = found.take(5)
+                                }
+                            }
+                        }
+                        // Si ya contestó (o se eligió otra cosa), no queda nada que cancelar.
+                        if (mine == pick && zoneAsked != null) zoneCancel = cancel
                     }, Modifier.testTag("cerca-buscar-zona-boton"))
+                    zoneAsked?.let { z ->
+                        Text("Buscando la zona «$z»…", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft,
+                            modifier = Modifier.padding(top = 4.dp).testTag("cerca-zona-buscando").semantics { liveRegion = LiveRegionMode.Polite })
+                        SubtleButton("Cancelar", { pick++; dropZone(); status = "Búsqueda de la zona cancelada." }, Modifier.testTag("cerca-zona-cancelar"))
+                    }
                     hits.forEach { h -> SubtleButton(h.label, { centerLabel = h.label; hits = emptyList(); run(h.position) }, Modifier.testTag("cerca-zona-opcion")) }
                 }
             }
@@ -278,11 +314,12 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
             items(rows, key = { it.place.id }) { r -> PlaceRow(r, r.place.id == selected && !sheet) { selected = r.place.id; sheet = false } }
             item(key = "transporte") { TransitSection(center) }
             item(key = "tarjetas") { TransitCardsCard(onBat) }
-            item { Text(when (source) {
+            // De dónde salen los lugares: solo cuando un buscador ha contestado (antes de buscar no se atribuye nada a nadie).
+            source?.let { s -> item { Text(when (s) {
                 NearbySource.APPLE -> "Lugares de Mapas de Apple. Puede no tenerlos todos. Sin valoraciones."
                 NearbySource.BOTH -> "Lugares de Mapas de Apple. ${NearbyOsm.ATTRIBUTION}. Puede no tenerlos todos. Sin valoraciones."
-                else -> NearbyOsm.ATTRIBUTION + ". Sin valoraciones: OpenStreetMap no las tiene."
-            }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("cerca-fuente")) }
+                NearbySource.OSM -> NearbyOsm.ATTRIBUTION + ". Sin valoraciones: OpenStreetMap no las tiene."
+            }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("cerca-fuente")) } }
         }
         rows.firstOrNull { sheet && it.place.id == selected }?.let { r ->
             // Cada lugar con su propia ficha: si no, la nueva se abriría desplazada como se dejó la anterior y sin verse el nombre.

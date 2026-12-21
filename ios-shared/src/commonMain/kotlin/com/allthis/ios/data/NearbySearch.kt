@@ -45,6 +45,9 @@ object NearbyRepo {
     var osmMs = OSM_MS
     var appleMs = APPLE_MS
     var retryMs = listOf(0L, 4_000L, 10_000L)
+    /** Plazo para que el iPhone encuentre la zona escrita (21-dic: en GitHub no contestó en 16 s y la pantalla no decía nada). */
+    const val ZONE_MS = 20_000L
+    var zoneMs = ZONE_MS
 
     private fun path() = AppDisk.caches() + "/nearby/ultima.json"
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }

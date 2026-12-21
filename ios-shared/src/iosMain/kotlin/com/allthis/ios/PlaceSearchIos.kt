@@ -11,8 +11,8 @@ actual object PlaceSearch {
     // Se guarda mientras responde: si se libera antes, iOS cancela la petición.
     private val pending = mutableSetOf<CLGeocoder>()
 
-    actual fun find(text: String, onResult: (List<PlaceHit>?) -> Unit) {
-        if (text.isBlank()) { onResult(emptyList()); return }
+    actual fun find(text: String, onResult: (List<PlaceHit>?) -> Unit): () -> Unit {
+        if (text.isBlank()) { onResult(emptyList()); return {} }
         val g = CLGeocoder()
         pending += g
         g.geocodeAddressString(text) { marks, error ->
@@ -26,5 +26,7 @@ actual object PlaceSearch {
                 PlaceHit(label.ifBlank { text }, LatLon(lat, lon))
             })
         }
+        // `cancelGeocode` (iOS 5+): si aún está pendiente, la corta y llama al bloque con error; si ya contestó, no hace nada.
+        return { g.cancelGeocode() }
     }
 }

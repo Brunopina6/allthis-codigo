@@ -262,6 +262,10 @@ data class PlaceHit(val label: String, val position: LatLon)
 
 /** Buscar una zona o dirección escrita («Vitoria», «calle Dato 10»): Apple CLGeocoder, gratis, con red. */
 expect object PlaceSearch {
-    /** [onResult] llega en el hilo principal: los sitios encontrados, vacío si no hay, o null si falló (sin conexión). */
-    fun find(text: String, onResult: (List<PlaceHit>?) -> Unit)
+    /**
+     * [onResult] llega en el hilo principal: los sitios encontrados, vacío si no hay, o null si falló (sin conexión).
+     * Devuelve con qué cancelar la petición (si ya contestó, no hace nada). Tras cancelar puede llegar aún una respuesta: quien
+     * llama la descarta.
+     */
+    fun find(text: String, onResult: (List<PlaceHit>?) -> Unit): () -> Unit
 }

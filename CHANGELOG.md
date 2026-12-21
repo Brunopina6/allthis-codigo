@@ -1,10 +1,17 @@
 # Changelog
 
-## iPhone 0.17.1 (18) · 20-dic-2026 · versión de prueba, sin publicar
+## iPhone 0.17.1 (19) · 21-dic-2026 · versión de prueba, sin publicar
 
 Corrige dos fallos de la 0.17.0 vistos por Bruno: «A mi alrededor» sin resultados y Device Tools sin encontrar su TV. Reúne las dos
 secciones del 20 de diciembre de aquí abajo («A mi alrededor» y «Device Tools»). No incluye el diagnóstico NFC. Sin probar en un
 iPhone real: Mapas de Apple y la búsqueda del puerto 5555 solo se pueden comprobar allí.
+
+Respecto a la 0.17.1 (18), que no se entregó:
+
+- **Buscar una zona escrita ya no se queda callado.** Mientras el iPhone la busca se ve «Buscando la zona…» con «Cancelar»; si en
+  20 s no contesta, lo dice y se puede volver a pulsar «Buscar zona». Una respuesta que llega tarde, o de una búsqueda cancelada o
+  sustituida, no cambia el sitio elegido.
+- **La atribución del pie solo sale cuando ha contestado un buscador.** Antes de buscar ya no ponía «Datos © OpenStreetMap».
 
 ## iPhone 0.17.0 (17) · 20-dic-2026 · versión de prueba, sin publicar
 

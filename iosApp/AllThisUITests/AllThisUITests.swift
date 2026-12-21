@@ -79,14 +79,22 @@ final class AllThisUITests: XCTestCase {
         return "\(target); ventana \(w.exists ? String(describing: w.frame) : "no existe"); topEdge \(topEdge()); \(keyboard)"
     }
 
-    /// Texto que solo se lee, no se toca (como la atribución del pie): basta con que exista para leer su etiqueta. No usa
-    /// `visibleFrame`, que exige la zona donde se puede tocar; los botones siguen pasando por `scrollTo`.
+    /// Texto que solo se lee, no se toca (como la atribución del pie): tiene que estar dentro de la ventana, pero no en la franja
+    /// donde se puede tocar (`visibleFrame`); los botones siguen pasando por `scrollTo`. Que exista no basta: Compose crea elementos
+    /// por debajo de la pantalla (50764906457: «cerca-fuente» en y=1611 con una ventana de 956, leído antes de buscar).
     private func readText(_ id: String) -> String {
         var tries = 0
-        while !el(id).exists && tries < 25 { swipeUp(); tries += 1 }
-        XCTAssertTrue(el(id).exists, "No aparece: \(id). \(rawState(el(id)))")
+        while !inWindow(el(id)) && tries < 25 { swipeUp(); tries += 1 }
         note("«\(id)»: \(rawState(el(id)))")
+        XCTAssertTrue(inWindow(el(id)), "No se ve: \(id). \(rawState(el(id)))")
         return el(id).label
+    }
+
+    private func inWindow(_ e: XCUIElement) -> Bool {
+        guard e.exists else { return false }
+        let f = e.frame
+        let w = app.windows.firstMatch.frame
+        return !f.isEmpty && f.midY.isFinite && f.midY > w.minY && f.midY < w.maxY
     }
 
     private func swipeUp() { app.swipeUp(velocity: .slow); lastSwipe = Date() }
@@ -411,14 +419,26 @@ final class AllThisUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         sleep(1)
         scrollTo("cerca-buscar-zona-boton")
-        el("cerca-buscar-zona-boton").tap()
+        // El toque tiene que dar un resultado de ESA petición: el centro elegido, varias zonas o un error (la app corta a los 20 s).
+        // Si no llega, diagnóstico y fallo; nunca se pasa a mirar Mapas de Apple sin haber buscado (50764906457).
+        let zone = app.descendants(matching: .any).matching(NSPredicate(format:
+            "identifier == 'cerca-zona-opcion' OR identifier == 'cerca-estado' OR label BEGINSWITH 'Buscando alrededor de'")).firstMatch
+        tapExpecting("cerca-buscar-zona-boton", shows: zone, named: "la zona (centro, opciones o error)", timeout: 30)
+        if el("cerca-estado").exists && !el("cerca-zona-opcion").exists {
+            shot("11 Alrededor sin zona")
+            XCTFail("La zona no se ha encontrado: \(el("cerca-estado").label)")
+            return
+        }
         // Si el iPhone da varias zonas con ese nombre, se elige la primera.
-        if el("cerca-zona-opcion").waitForExistence(timeout: 10) { el("cerca-zona-opcion").tap() }
-        // Mientras busca está «Cancelar la búsqueda»; Apple suele tardar segundos y OpenStreetMap, hasta un minuto.
-        sleep(2)
+        if el("cerca-zona-opcion").exists {
+            let center = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Buscando alrededor de'")).firstMatch
+            tapExpecting("cerca-zona-opcion", shows: center, named: "el centro elegido", timeout: 15)
+        }
+        // Buscando: «Buscando…» y «Cancelar la búsqueda»; Apple suele tardar segundos y OpenStreetMap, hasta un minuto.
         var waited = 0
-        while el("cerca-cancelar").exists && waited < 75 { sleep(1); waited += 1 }
+        while (el("cerca-cancelar").exists || el("cerca-buscar").label != "Buscar aquí") && waited < 90 { sleep(1); waited += 1 }
         XCTAssertFalse(el("cerca-cancelar").exists, "La búsqueda no termina")
+        XCTAssertEqual(el("cerca-buscar").label, "Buscar aquí", "La búsqueda no termina: \(rawState(el("cerca-buscar")))")
         if el("cerca-estado").exists { note("alrededor estado: \(el("cerca-estado").label)") }
         // La atribución es texto del pie, no se toca: basta con leerla (50748765162: se veía en el vídeo y `scrollTo` la rechazaba).
         let source = readText("cerca-fuente")

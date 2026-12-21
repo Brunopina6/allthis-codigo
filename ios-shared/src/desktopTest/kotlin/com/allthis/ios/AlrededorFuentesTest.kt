@@ -9,6 +9,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.allthis.ios.data.Chargers
 import com.allthis.ios.data.LatLon
 import com.allthis.ios.data.NativePlaces
@@ -70,6 +72,7 @@ class AlrededorFuentesTest {
         NearbyRepo.fetch = NearbyRepo.realFetch; NearbyRepo.osmMs = NearbyRepo.OSM_MS; NearbyRepo.appleMs = NearbyRepo.APPLE_MS
         NearbyRepo.retryMs = listOf(0L, 4_000L, 10_000L); NativePlaces.reset(); PlaceSearch.answer = { emptyList() }; Net.fake = null
         PlaceSearch.later = null; com.allthis.ios.data.Location.later = null; com.allthis.ios.data.Location.fake = null
+        PlaceSearch.cancelled = 0; NearbyRepo.zoneMs = NearbyRepo.ZONE_MS
     }
 
     private fun buscar() = runBlocking { NearbyRepo.search(centro, 1000, rest, 1_000L) }
@@ -225,7 +228,9 @@ class AlrededorFuentesTest {
         respuesta = CompletableDeferred()
         rule.onNodeWithTag("cerca-buscar").performClick(); llega("cerca-cancelar")
         rule.onNodeWithTag("cerca-buscar").assertTextContains("Buscando…")
-        ver("cerca-fuente"); assertFalse(hay("cerca-estado"))
+        // El aviso va justo encima del transporte (sin lugares mientras busca): se lleva allí la lista para que, si siguiera, esté compuesto (21-dic: antes se
+        // bajaba a la atribución, que ahora no sale mientras se busca de nuevo).
+        ver("transporte-operador"); assertFalse(hay("cerca-estado")); assertFalse(hay("cerca-fuente"))
         respuesta.complete(NetReply(osm("Al fin"), 200))
         llega("cerca-cuantos"); assertFalse(hay("cerca-estado"))
     }
@@ -239,6 +244,87 @@ class AlrededorFuentesTest {
         rule.onNodeWithTag("cerca-buscar").assertTextContains("Buscar aquí"); assertFalse(hay("cerca-cancelar"))
     }
     private class AssertionErrorEnPrueba : RuntimeException()
+
+    // ── La zona escrita (21-dic, ejecución 50764906457: no contestó en 16 s y la pantalla no decía nada) ──
+
+    private fun abrirConZona(texto: String = "Zona") {
+        rule.setContent { AllThisIosApp(Store(), Screen.Nearby) }
+        rule.onNodeWithTag("cerca-buscar-zona").performTextInput(texto)
+    }
+    private fun pulsarZona() { rule.onNodeWithTag("cerca-buscar-zona-boton").performScrollTo().performClick(); rule.waitForIdle() }
+    private fun centroDice(t: String) = rule.onNodeWithTag("cerca-centro").assertTextContains(t, substring = true)
+
+    @Test fun mientrasBuscaLaZonaSeVeYSePuedeCancelar() {
+        var respuesta: ((List<PlaceHit>?) -> Unit)? = null
+        PlaceSearch.later = { _, cb -> respuesta = cb }
+        abrirConZona(); pulsarZona()
+        rule.onNodeWithTag("cerca-zona-buscando").assertTextContains("Buscando la zona «Zona»…")
+        rule.onNodeWithTag("cerca-zona-cancelar").performClick(); rule.waitForIdle()
+        assertEquals(1, PlaceSearch.cancelled)
+        assertFalse(hay("cerca-zona-buscando")); llega("cerca-estado")
+        rule.onNodeWithTag("cerca-estado").assertTextContains("Búsqueda de la zona cancelada.")
+        // iOS puede contestar igual tras cancelar: no cambia nada.
+        rule.runOnIdle { respuesta!!(listOf(PlaceHit("Tarde", centro))) }; rule.waitForIdle()
+        centroDice("Usa tu ubicación"); assertFalse(hay("cerca-cancelar"))
+    }
+
+    @Test fun laZonaQueNoContestaTienePlazoYSePuedeReintentar() {
+        var respuesta: ((List<PlaceHit>?) -> Unit)? = null
+        NearbyRepo.zoneMs = 300
+        PlaceSearch.later = { _, cb -> respuesta = cb }
+        abrirConZona(); pulsarZona()
+        rule.waitUntil(5_000) { hay("cerca-estado") }
+        rule.onNodeWithTag("cerca-estado").assertTextContains("No se ha encontrado la zona en 0 s", substring = true)
+        assertEquals(1, PlaceSearch.cancelled); assertFalse(hay("cerca-zona-buscando"))
+        rule.runOnIdle { respuesta!!(listOf(PlaceHit("Tarde", LatLon(41.0, 2.0)))) }; rule.waitForIdle()
+        centroDice("Usa tu ubicación")
+        // Reintento: ahora contesta y se busca ahí.
+        PlaceSearch.later = null; PlaceSearch.answer = { listOf(PlaceHit("Zona", centro)) }
+        NativePlaces.on = true; NativePlaces.answer = { _, _, _ -> NativeReply(listOf(lugar("Casa Prueba"))) }
+        pulsarZona()
+        centroDice("Buscando alrededor de: Zona"); assertFalse(hay("cerca-estado"))
+        llega("cerca-cuantos"); Thread.sleep(500); rule.waitForIdle(); assertFalse(hay("cerca-estado"))
+    }
+
+    @Test fun volverAPulsarCortaLaZonaAnteriorYSuRespuestaTardiaNoCuenta() {
+        val respuestas = mutableListOf<(List<PlaceHit>?) -> Unit>()
+        PlaceSearch.later = { _, cb -> respuestas += cb }
+        NativePlaces.on = true; NativePlaces.answer = { _, _, _ -> NativeReply(listOf(lugar("Casa Prueba"))) }
+        abrirConZona(); pulsarZona(); pulsarZona()
+        assertEquals(2, respuestas.size); assertEquals(1, PlaceSearch.cancelled)
+        rule.runOnIdle { respuestas[0](listOf(PlaceHit("Vieja", LatLon(41.0, 2.0)))) }; rule.waitForIdle()
+        centroDice("Usa tu ubicación"); rule.onNodeWithTag("cerca-zona-buscando").assertExists()
+        rule.runOnIdle { respuestas[1](listOf(PlaceHit("Nueva", centro))) }; rule.waitForIdle()
+        centroDice("Nueva"); assertFalse(hay("cerca-zona-buscando")); llega("cerca-cuantos")
+        // Una ya contestada no se cancela.
+        assertEquals(1, PlaceSearch.cancelled)
+    }
+
+    @Test fun zonaSinResultadosOSinConexionLoDiceYNoSeQuedaBuscando() {
+        PlaceSearch.answer = { emptyList() }
+        abrirConZona("Inventada"); pulsarZona()
+        llega("cerca-estado"); rule.onNodeWithTag("cerca-estado").assertTextContains("No se ha encontrado «Inventada».")
+        assertFalse(hay("cerca-zona-buscando"))
+        PlaceSearch.answer = { null }
+        pulsarZona()
+        llega("cerca-estado"); rule.onNodeWithTag("cerca-estado").assertTextContains("No se ha podido buscar la zona (sin conexión).")
+        assertFalse(hay("cerca-zona-buscando")); assertEquals(0, PlaceSearch.cancelled)
+        // Varias zonas: se ofrecen, sin dejar «Buscando la zona».
+        PlaceSearch.answer = { listOf(PlaceHit("Una", centro), PlaceHit("Otra", LatLon(41.0, 2.0))) }
+        pulsarZona(); assertEquals(2, rule.onAllNodesWithTag("cerca-zona-opcion").fetchSemanticsNodes().size)
+        assertFalse(hay("cerca-zona-buscando")); assertFalse(hay("cerca-estado"))
+    }
+
+    @Test fun laAtribucionSoloSaleCuandoHaContestadoUnBuscador() {
+        NativePlaces.on = true; NativePlaces.answer = { _, _, _ -> NativeReply(listOf(lugar("Casa Prueba"))) }
+        PlaceSearch.answer = { listOf(PlaceHit("Zona", centro)) }
+        abrirConZona()
+        // Hasta el final de la lista: no hay atribución antes de buscar.
+        repeat(8) { rule.onNodeWithTag("cerca-lista").performTouchInput { swipeUp() }; rule.waitForIdle() }
+        rule.onNodeWithTag("tarjeta-barik").assertExists(); assertFalse(hay("cerca-fuente"))
+        pulsarZona(); llega("cerca-cuantos")
+        ver("cerca-fuente"); rule.onNodeWithTag("cerca-fuente").assertTextContains("Lugares de Mapas de Apple", substring = true)
+    }
 
     @Test fun cancelarYUnaRespuestaTardiaNoTocanLaPantalla() {
         val tarde = CompletableDeferred<NativeReply>()

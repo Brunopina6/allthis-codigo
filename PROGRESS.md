@@ -1,5 +1,26 @@
 # Progreso
 
+## 21-dic-2026 · Zona escrita sin respuesta y prueba del simulador (rama `codex-claude/zona-0171`, sin subir)
+
+**Ejecución 50764906457** (`3ecc023`, solo simulador): `testUsoCompleto` no llegó a abrir la app («Timed out while launching
+application via Xcode» a los 67 s; vídeo: pantalla de inicio sin AllThis; sin informes de fallo). `testZAlrededorConRedReal` tocó
+«Buscar zona» y en 16 s la zona no apareció, sin aviso ni error en pantalla; con la evidencia no se distingue un toque perdido de un
+CLGeocoder lento. La prueba leyó entonces «cerca-fuente» compuesto fuera de la ventana (y=1611 de 956) con el texto por defecto de
+OpenStreetMap y dijo «No contestó Mapas de Apple»: fallo de la prueba de `ff4f828`.
+
+| Cambio | Detalle |
+|---|---|
+| App: zona escrita | «Buscando la zona «…»…» con «Cancelar» (`cerca-zona-buscando`, `cerca-zona-cancelar`), plazo `NearbyRepo.zoneMs` 20 s con aviso y reintento, `PlaceSearch.find` devuelve cómo cancelar (`CLGeocoder.cancelGeocode`, iOS 5+). Cualquier otra elección de sitio la corta; respuestas tardías descartadas |
+| App: atribución | `cerca-fuente` solo con una fuente real (`source != null`) |
+| Prueba Swift | Tras «Buscar zona» exige centro elegido, opciones o error de esa petición (si no, diagnóstico, 2.º toque solo de diagnóstico y fallo); espera a que acabe la búsqueda («Buscar aquí» sin «Cancelar la búsqueda»); lee la atribución dentro de la ventana |
+| Flujo iOS | `simctl bootstatus -b` antes de las pruebas (sin reintentos) y, al final, estado del simulador, apps instaladas y registro de AllThis en `fallos/` |
+| Versión | 0.17.1 (19): la app cambia, la IPA (18) no vale como equivalente |
+
+**Pruebas (PC):** `AlrededorFuentesTest` 22/22 (5 nuevas: ver y cancelar, plazo y reintento, segunda pulsación y respuesta tardía,
+sin resultados / sin conexión / varias, atribución), `AMiAlrededorTest` 12/12, `RecorridoSimuladorTest` 3/3, `ToquesTest` 2/2;
+`compileKotlinIosArm64` código 0. Con la pantalla anterior fallan 4 de las 5 nuevas (la de sin resultados ya pasaba).
+`check_ios_workflow_markers.py` 26/26. **Sin probar:** Swift y flujo (solo en GitHub), CLGeocoder real.
+
 ## 21-dic-2026 · Revisión de pruebas del simulador 0.17.1
 
 Codex revisó `ff4f828`: solo cambian la prueba Swift y el cruce de nombres de `RecorridoSimuladorTest`; la app es idéntica a `03743c6`, cuya IPA ya compiló. Repetidos `RecorridoSimuladorTest` y `ToquesTest`: 5 pruebas, 0 fallos, código 0 (148,81 s); marcas del workflow: 26 casos, 0 fallos. La atribución de Apple se lee como texto sin exigir zona táctil; siguen siendo obligatorios fuente Apple, número mayor que cero y una fila visible. Si «Aplicar Neón» no responde al primer toque, el segundo sirve solo para diagnóstico y la prueba falla siempre. La causa del toque sin respuesta sigue sin confirmar. Se solicita únicamente otra prueba de simulador, sin recompilar la IPA.

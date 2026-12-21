@@ -6,5 +6,15 @@ actual object PlaceSearch {
     /** Si está puesta, la respuesta llega cuando la prueba quiera (respuestas tardías). */
     var later: ((String, (List<PlaceHit>?) -> Unit) -> Unit)? = null
 
-    actual fun find(text: String, onResult: (List<PlaceHit>?) -> Unit) { later?.let { it(text, onResult); return }; onResult(answer(text)) }
+    /** Cuántas peticiones se han cancelado (las pruebas lo miran). */
+    var cancelled = 0
+
+    actual fun find(text: String, onResult: (List<PlaceHit>?) -> Unit): () -> Unit {
+        var done = false
+        val cancel = { if (!done) { done = true; cancelled++ } }
+        later?.let { it(text) { r -> done = true; onResult(r) }; return cancel }
+        done = true
+        onResult(answer(text))
+        return cancel
+    }
 }

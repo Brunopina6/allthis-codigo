@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -194,6 +195,8 @@ class RecorridoSimuladorTest {
             ver("cerca-zona-opcion"); onAllNodesWithTag("cerca-zona-opcion").onFirst().performClick()
             waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("cerca-cancelar").fetchSemanticsNodes().isEmpty() }
             assertTrue(onAllNodesWithTag("cerca-estado").fetchSemanticsNodes().isEmpty())
+            onNodeWithTag("cerca-centro").assertTextContains("Buscando alrededor de", substring = true)
+            ver("cerca-buscar"); onNodeWithTag("cerca-buscar").assertTextEquals("Buscar aquí")
             ver("cerca-fuente"); onNodeWithTag("cerca-fuente").assertTextContains("Mapas de Apple", substring = true)
             ver("cerca-fuente"); onNodeWithTag("cerca-fuente").assertTextContains("Lugares de Mapas de Apple", substring = true)
             ver("cerca-cuantos"); onNodeWithTag("cerca-cuantos").assertTextContains("1 lugar", substring = true)
