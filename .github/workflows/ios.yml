@@ -217,14 +217,26 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; p=[x for x in c if 'Pro Max' in x['name']] or c; print(p[-1]['udid'])")
           xcrun simctl list devices available | grep "$UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          # Arrancado y listo antes de las pruebas (21-dic, 50764906457: la primera apertura de la app agotó el plazo de Xcode con el
-          # simulador recién creado). Sin reintentos: si no arranca, el paso falla aquí y se ve.
-          xcrun simctl bootstatus "$UDID" -b
+      # Compilar y probar van por separado (21-dic, 50764906457: la primera apertura de la app agotó el plazo de Xcode). Así el
+      # simulador se arranca cuando Kotlin (-Xmx6g en una máquina de 7 GB) ya ha terminado, y no a la vez.
+      - name: Compilar para el iPhone simulado
+        run: |
+          cd iosApp
+          if ! xcodebuild build-for-testing -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
+               -derivedDataPath build -skipMacroValidation -skipPackagePluginValidation \
+               CODE_SIGNING_ALLOWED=NO >xcodebuild-compilar.log 2>&1; then
+            grep -E "error|failed" xcodebuild-compilar.log | tail -40
+            tail -60 xcodebuild-compilar.log
+            exit 1
+          fi
+      # Arrancado y listo antes de las pruebas. Sin reintentos: si no arranca, el paso falla aquí y se ve.
+      - name: Arrancar el iPhone simulado
+        run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
       - name: Probar en el iPhone simulado
         run: |
           cd iosApp
-          if ! xcodebuild test -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-               -derivedDataPath build -resultBundlePath Resultados.xcresult -skipMacroValidation -skipPackagePluginValidation \
+          if ! xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
+               -derivedDataPath build -resultBundlePath Resultados.xcresult \
                CODE_SIGNING_ALLOWED=NO >xcodebuild.log 2>&1; then
             grep -E "error|failed|No aparece|XCTAssert" xcodebuild.log | tail -40
             tail -60 xcodebuild.log
@@ -251,5 +263,6 @@ jobs:
           path: |
             iosApp/capturas
             iosApp/fallos
+            iosApp/xcodebuild-compilar.log
             iosApp/xcodebuild.log
           retention-days: 14
