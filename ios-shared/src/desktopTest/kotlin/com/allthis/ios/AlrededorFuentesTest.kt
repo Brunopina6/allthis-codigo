@@ -72,7 +72,7 @@ class AlrededorFuentesTest {
         NearbyRepo.fetch = NearbyRepo.realFetch; NearbyRepo.osmMs = NearbyRepo.OSM_MS; NearbyRepo.appleMs = NearbyRepo.APPLE_MS
         NearbyRepo.retryMs = listOf(0L, 4_000L, 10_000L); NativePlaces.reset(); PlaceSearch.answer = { emptyList() }; Net.fake = null
         PlaceSearch.later = null; com.allthis.ios.data.Location.later = null; com.allthis.ios.data.Location.fake = null
-        PlaceSearch.cancelled = 0; NearbyRepo.zoneMs = NearbyRepo.ZONE_MS
+        PlaceSearch.cancelled = 0; PlaceSearch.onCancelAnswer = null; NearbyRepo.zoneMs = NearbyRepo.ZONE_MS
     }
 
     private fun buscar() = runBlocking { NearbyRepo.search(centro, 1000, rest, 1_000L) }
@@ -298,6 +298,49 @@ class AlrededorFuentesTest {
         centroDice("Nueva"); assertFalse(hay("cerca-zona-buscando")); llega("cerca-cuantos")
         // Una ya contestada no se cancela.
         assertEquals(1, PlaceSearch.cancelled)
+    }
+
+    /**
+     * Revisión de Codex: `cancelGeocode` llama al bloque de la petición cancelada, y no se sabe cuándo. Con un doble que lo llama en
+     * el acto (con error y con éxito), cancelar, agotar el plazo, volver a pulsar o usar la ubicación no pisan nada ni buscan.
+     */
+    @Test fun laRespuestaDeUnaZonaCanceladaNoPisaNiBusca() {
+        val buscados = java.util.Collections.synchronizedList(mutableListOf<LatLon>())
+        NativePlaces.on = true; NativePlaces.answer = { c, _, _ -> buscados += c; NativeReply(listOf(lugar("Casa Prueba"))) }
+        val pendientes = mutableListOf<(List<PlaceHit>?) -> Unit>()
+        PlaceSearch.later = { _, cb -> pendientes += cb }
+        var abierta by androidx.compose.runtime.mutableStateOf(true)
+        rule.setContent { if (abierta) AllThisIosApp(Store(), Screen.Nearby) }
+        rule.onNodeWithTag("cerca-buscar-zona").performTextInput("Zona")
+        for (respuesta in listOf<List<PlaceHit>?>(null, listOf(PlaceHit("Cancelada", LatLon(41.0, 2.0))))) {
+            PlaceSearch.onCancelAnswer = { respuesta }
+            // «Cancelar»
+            pulsarZona(); rule.onNodeWithTag("cerca-zona-cancelar").performClick(); rule.waitForIdle()
+            rule.onNodeWithTag("cerca-estado").assertTextContains("Búsqueda de la zona cancelada.")
+            centroDice("Usa tu ubicación"); assertFalse(hay("cerca-zona-buscando"))
+            // Plazo agotado
+            NearbyRepo.zoneMs = 300
+            pulsarZona(); rule.waitUntil(5_000) { !hay("cerca-zona-buscando") }
+            rule.onNodeWithTag("cerca-estado").assertTextContains("No se ha encontrado la zona en", substring = true)
+            centroDice("Usa tu ubicación")
+            NearbyRepo.zoneMs = NearbyRepo.ZONE_MS
+            // Volver a pulsar: la primera se cancela; queda buscando la segunda.
+            pulsarZona(); pulsarZona()
+            rule.onNodeWithTag("cerca-zona-buscando").assertExists(); assertFalse(hay("cerca-estado")); centroDice("Usa tu ubicación")
+            // La segunda se cancela para la vuelta siguiente (o, en la última, la cortará la ubicación).
+            if (respuesta == null) { rule.onNodeWithTag("cerca-zona-cancelar").performClick(); rule.waitForIdle() }
+        }
+        assertEquals(7, PlaceSearch.cancelled); assertTrue(buscados.isEmpty())
+        // Usar la ubicación corta la zona pendiente (que «contesta» con éxito al cancelarse); se busca solo donde estás.
+        com.allthis.ios.data.Location.fake = LatLon(42.85, -2.67)
+        rule.onNodeWithTag("cerca-ubicacion").performScrollTo().performClick()
+        rule.waitUntil(5_000) { buscados.isNotEmpty() }; rule.waitForIdle(); Thread.sleep(200); rule.waitForIdle()
+        centroDice("tu ubicación"); assertFalse(hay("cerca-zona-buscando")); assertFalse(hay("cerca-estado"))
+        assertEquals(listOf(LatLon(42.85, -2.67)), buscados.toList()); assertEquals(8, PlaceSearch.cancelled)
+        // Al salir de la pantalla con una zona pendiente, también se cancela sin tocar nada.
+        pulsarZona(); rule.onNodeWithTag("cerca-zona-buscando").assertExists()
+        abierta = false; rule.waitForIdle(); Thread.sleep(200); rule.waitForIdle()
+        assertEquals(9, PlaceSearch.cancelled); assertEquals(1, buscados.size)
     }
 
     @Test fun zonaSinResultadosOSinConexionLoDiceYNoSeQuedaBuscando() {

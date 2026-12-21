@@ -117,12 +117,15 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
     var zoneTimer by remember { mutableStateOf<Job?>(null) }
     fun dropZone() {
         zoneTimer?.cancel(); zoneTimer = null
-        zoneCancel?.invoke(); zoneCancel = null
+        val cancel = zoneCancel; zoneCancel = null; cancel?.invoke()
         zoneAsked = null
     }
-    /** Nueva elección de sitio: corta la zona que se estuviera buscando. */
-    fun newPick(): Int { dropZone(); return ++pick }
-    DisposableEffect(Unit) { onDispose { dropZone() } }
+    /**
+     * Nueva elección de sitio: primero invalida la anterior y luego corta la zona pendiente. En ese orden porque cancelar puede
+     * llamar al bloque de la petición cancelada (revisión de Codex): esa respuesta ya no es la última y se descarta.
+     */
+    fun newPick(): Int { val mine = ++pick; dropZone(); return mine }
+    DisposableEffect(Unit) { onDispose { pick++; dropZone() } }
 
     /** Una búsqueda a la vez: la nueva corta la anterior, y solo la última toca la pantalla, también si acaba mal. */
     fun launchSearch(block: suspend (Long) -> NearbyResult) {
