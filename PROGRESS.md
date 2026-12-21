@@ -1,5 +1,9 @@
 # Progreso
 
+## 21-dic-2026 · Revisión independiente de 0.17.1 (19)
+
+Codex revisó `a744e60`, incluida la invalidación previa a cancelar de `119682c` y la separación `build-for-testing` → arranque → `test-without-building`. Sobre el árbol final, `desktopTestClasses` y `compileKotlinIosArm64`: código 0. JUnit independiente: `AlrededorFuentesTest`, `AMiAlrededorTest`, `RecorridoSimuladorTest` y `ArquitecturaTest`, 41 pruebas, 0 fallos (43,99 s), código 0. YAML válido, 15 guiones con `bash -n` sin errores, marcas del flujo 26/26, privacidad del origen 4 categorías correctas. Repositorio público ID 1483085336 verificado, sin ejecuciones activas antes del envío. La IPA de build 18 no es equivalente a esta app; se solicita IPA y simulador de build 19. Sigue pendiente validación macOS, MapKit/CLGeocoder real, toques en iOS y Fire Stick real.
+
 ## 21-dic-2026 · Zona escrita sin respuesta y prueba del simulador (rama `codex-claude/zona-0171`, sin subir)
 
 **Ejecución 50764906457** (`3ecc023`, solo simulador): `testUsoCompleto` no llegó a abrir la app («Timed out while launching
