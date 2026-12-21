@@ -1,5 +1,9 @@
 # Progreso
 
+## 21-dic-2026 · Revisión independiente de la integración 0.17.1
+
+Codex verificó `646aec8`: `desktopTestClasses` y `compileKotlinIosArm64`, código 0; nueve clases JUnit de lugares, detección TV, entrada, herramientas, optimización, recorrido del simulador, arquitectura y flujo iOS, 116 pruebas y 0 fallos (84,188 s). Marcas del workflow: 26 casos y 0 fallos; privacidad del origen: 4 categorías correctas. Sin cambios de Codemagic ni archivos ajenos en la integración. GitHub confirma `allthis-codigo`, ID 1483085336, público y sin ejecuciones activas; el workflow usa máquinas estándar. Sigue pendiente compilar y ejecutar Swift/MapKit en macOS, validar la IPA nueva y probar el Fire Stick y el icono en el iPhone real.
+
 ## 20-dic-2026 · Integración 0.17.1 (18) (rama `codex-claude/integracion-0.17.1`, sin subir)
 
 Desde `origin/ios` `a372427`: une `codex-claude/alrededor` (`0db6ae1`, `598aa9d`, `801d71e`) y `codex-claude/tv-red-local`
