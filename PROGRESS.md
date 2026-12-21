@@ -21,9 +21,19 @@ compiló (21 min) y arrancó el iPhone 18 Pro Max con iOS 27.0. Dos fallos:
   solo el código y una vez por cambio. Que fuera este el motivo en el simulador NO está demostrado: lo dirá ese registro en la
   próxima ejecución.
 
-Pruebas en el PC, en serie: `AsistentePermisosTest` 19/19 (2 nuevas en rojo antes del arreglo), `ArquitecturaTest`,
-`RecorridoSimuladorTest`, `Arreglos014Test`, `ToquesTest` y 13 clases consumidoras más, todas OK; `compileKotlinIosArm64` código 0.
-Sin probar: la prueba Swift y el arreglo en iOS (hace falta macOS), Neón. La app cambia: al cerrar el bloque irá como build 20.
+**Revisión de Codex de `dd67c61`:** la lectura de permisos es asíncrona y cancelar el `LaunchedEffect` no cancelaba su respuesta, que
+podía abrir el asistente tras pasar detrás, bloquearse o empezar otra evaluación. Ahora el efecto espera la respuesta con
+`suspendCancellableCoroutine` (si se cancela, no sigue), cada evaluación tiene su turno (`PermissionGuideGate.begin`/`end`; una
+respuesta de otro turno da `anticuado`) y, al llegar, `after` vuelve a mirar bloqueo (`AppLockGate.locked` del momento), primer plano,
+datos legibles y versión vista antes de abrir. Face ID no cambia. `rememberActivations` pasa a `ui/PermissionGuide.kt`: la puerta de
+`data/` queda sin Compose. Regresiones nuevas con la lectura retenida (`PermissionProbe.hold`, solo en el escritorio):
+`respuestaTardiaNoLoAbreSiLaAppPasoDetras`, `…SiSeBloqueo` y `respuestaTardiaDeOtraEvaluacionNoLoAbre` fallaban antes del ajuste
+(23 pruebas, 3 fallos: el registro decía `asistente · abre`); también `respuestaTardiaNoLoAbreSiYaSeVio` y la prueba pura
+`respuestaDeUnaEvaluacionAnteriorNoVale`. Build 20 (`project.yml`) y nota en CHANGELOG.
+
+Pruebas en el PC, en serie: `AsistentePermisosTest` 24/24, `ArquitecturaTest`, `RecorridoSimuladorTest`, `Arreglos014Test`,
+`ToquesTest` y las clases consumidoras, todas OK; `compileKotlinIosArm64` código 0 (detalle en el mensaje del commit). Sin probar: la
+prueba Swift y el arreglo en iOS (hace falta macOS), Neón. Causa en iOS aún no demostrada.
 
 ## 21-dic-2026 · Simulador en otra etiqueta estándar gratuita
 

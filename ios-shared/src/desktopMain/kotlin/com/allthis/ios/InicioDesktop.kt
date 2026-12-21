@@ -59,7 +59,18 @@ actual object PermissionProbe {
     /** Cuántas veces se ha preguntado (para comprobar que no se vuelve a pedir lo ya decidido). */
     var asked = 0
 
-    actual fun read(onResult: (PermSnapshot) -> Unit) = onResult(snapshot)
+    /** Pruebas: con true, la lectura no contesta hasta [release] (iOS contesta tarde y de forma asíncrona). */
+    var hold = false
+    private val held = mutableListOf<() -> Unit>()
+    /** Pruebas: cuántas lecturas esperan respuesta. */
+    val waiting: Int get() = held.size
+
+    actual fun read(onResult: (PermSnapshot) -> Unit) { if (hold) held += { onResult(snapshot) } else onResult(snapshot) }
+
+    /** Pruebas: contesta las [count] lecturas más antiguas, con lo que «diga iOS» en ese momento. */
+    fun release(count: Int = Int.MAX_VALUE) {
+        val now = held.take(count); repeat(now.size) { held.removeAt(0) }; now.forEach { it() }
+    }
     actual fun requestLocation(onResult: (PermState) -> Unit) {
         asked++; snapshot = snapshot.copy(location = answer, precise = if (answer == PermState.GRANTED) true else null); onResult(answer)
     }
@@ -70,6 +81,6 @@ actual object PermissionProbe {
     fun reset() {
         snapshot = PermSnapshot(notify = PermState.NOT_ASKED, location = PermState.NOT_ASKED, camera = PermState.NOT_ASKED,
             microphone = PermState.NOT_ASKED, speech = PermState.NOT_ASKED)
-        answer = PermState.GRANTED; asked = 0
+        answer = PermState.GRANTED; asked = 0; hold = false; held.clear()
     }
 }

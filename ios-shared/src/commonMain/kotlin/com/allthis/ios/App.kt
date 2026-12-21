@@ -469,15 +469,24 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     LaunchedEffect(data.lockOn) { lockGate.settle(store.data.value, store.readable) }
     // Asistente de permisos: una vez por iPhone, con la app delante, desbloqueada y en el Inicio (no tapa un enlace que se acaba de abrir).
     // Se vuelve a mirar también cada vez que la app pasa a activa: una app con escenas arranca en segundo plano (21-dic).
-    val activations = com.allthis.ios.data.rememberActivations()
+    // La respuesta de iOS llega cuando quiere: si la evaluación ya se canceló no sigue, y si sigue se vuelve a mirar todo (21-dic).
+    val activations = com.allthis.ios.ui.rememberActivations()
     if (guide) LaunchedEffect(locked, lockAsks, activations) {
         val gate = com.allthis.ios.data.PermissionGuideGate
-        gate.before(store.data.value, store.readable, locked, Biometrics.inForeground())?.let { gate.note(it); return@LaunchedEffect }
-        com.allthis.ios.data.Permissions.snapshot { s ->
+        val turn = gate.begin()
+        try {
+            gate.before(store.data.value, store.readable, locked, Biometrics.inForeground())?.let { gate.note(it); return@LaunchedEffect }
+            val s = kotlinx.coroutines.suspendCancellableCoroutine<com.allthis.ios.data.PermSnapshot> { c ->
+                com.allthis.ios.data.Permissions.snapshot { if (c.isActive) c.resumeWith(Result.success(it)) }
+            }
             val h = runCatching { com.allthis.ios.data.HostEnv.info() }.getOrNull()
-            val r = gate.after(store.data.value, store.readable, stack.size == 1 && stack.last() == Screen.Home, s, h)
+            val d = store.data.value
+            val r = gate.after(turn, d, store.readable, lockGate.locked(d, store.readable, Biometrics.kind() != null), Biometrics.inForeground(),
+                stack.size == 1 && stack.last() == Screen.Home, s, h)
             gate.note(r)
             if (r == gate.OPEN) stack.add(Screen.PermissionGuide(auto = true))
+        } finally {
+            gate.end(turn)
         }
     }
     androidx.compose.runtime.DisposableEffect(Unit) {

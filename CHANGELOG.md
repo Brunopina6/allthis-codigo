@@ -1,5 +1,18 @@
 # Changelog
 
+## iPhone 0.17.1 (20) · 21-dic-2026 · versión de prueba, sin publicar
+
+Respecto a la 0.17.1 (19): misma app con un cambio en el asistente de permisos y otro en la prueba del simulador. Sin probar en un
+iPhone real ni todavía en el simulador.
+
+- **El asistente de permisos se vuelve a mirar cuando la app pasa a activa.** En el simulador no salió en la primera apertura. Una
+  app como esta arranca en segundo plano y antes solo se volvía a mirar al volver del segundo plano. Las condiciones no cambian:
+  datos leídos, sin bloqueo de Face ID pendiente, delante, en el Inicio y con algo por decidir. Que esa fuera la causa en iOS **no
+  está demostrado**: el registro técnico apunta ahora el motivo cuando no sale (solo un código, sin datos tuyos).
+- **Una respuesta de iOS que llega tarde ya no lo abre a destiempo.** Si mientras iOS contestaba la app pasó detrás, se bloqueó o
+  empezó otra comprobación, esa respuesta se descarta y todo se vuelve a mirar con el estado de ese momento.
+- **Prueba del simulador:** en «A mi alrededor» vale cualquier fila de lugar que se vea, no solo la primera, que salía recortada.
+
 ## iPhone 0.17.1 (19) · 21-dic-2026 · versión de prueba, sin publicar
 
 Corrige dos fallos de la 0.17.0 vistos por Bruno: «A mi alrededor» sin resultados y Device Tools sin encontrar su TV. Reúne las dos

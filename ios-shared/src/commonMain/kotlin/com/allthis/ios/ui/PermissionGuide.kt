@@ -15,6 +15,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -168,3 +169,17 @@ internal fun FeatureLine(r: PermRow, data: AppData, store: Store, info: HostInfo
 /** El gesto de volver también cuenta como visto: no reaparece en cada apertura. */
 @Composable
 private fun OverrideGuideBack(finish: () -> Unit) = com.allthis.ios.OverrideBack(onBack = finish)
+
+/**
+ * Cuántas veces ha pasado la app a activa mientras se ve esta pantalla, también la primera tras abrirse. El asistente se vuelve a
+ * mirar con cada una ([com.allthis.ios.data.PermissionGuideGate]): una app con escenas arranca en segundo plano (21-dic).
+ */
+@Composable
+fun rememberActivations(): Int {
+    var n by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) {
+        val stop = Biometrics.onActive { n++ }
+        onDispose { stop() }
+    }
+    return n
+}

@@ -188,6 +188,86 @@ class AsistentePermisosTest {
         assertTrue(hay("asistente-lista"))
     }
 
+    // ───────────── Respuesta de iOS que llega tarde (revisión de Codex, 21-dic) ─────────────
+    // La lectura de permisos contesta cuando iOS quiere. Si entretanto la app pasó detrás, se bloqueó o empezó otra evaluación,
+    // esa respuesta ya no puede abrir el asistente.
+
+    private fun abiertoSegunRegistro() = "asistente · abre" in TechLogDisk.read()
+
+    @Test fun respuestaTardiaNoLoAbreSiLaAppPasoDetras() {
+        PermissionProbe.hold = true
+        abrir(Store())
+        assertEquals(1, PermissionProbe.waiting)
+        rule.runOnIdle { Biometrics.appInForeground = false; PermissionProbe.release() }
+        rule.waitForIdle()
+        assertFalse(hay("asistente-lista"))
+        assertFalse(abiertoSegunRegistro(), TechLogDisk.read())
+        assertTrue("asistente · detras" in TechLogDisk.read(), TechLogDisk.read())
+        // Al volver a estar activa se mira de nuevo y entonces sí sale.
+        PermissionProbe.hold = false
+        activa()
+        assertTrue(hay("asistente-lista"))
+    }
+
+    @Test fun respuestaTardiaNoLoAbreSiSeBloqueo() {
+        PermissionProbe.hold = true
+        val store = Store()
+        abrir(store)
+        assertEquals(1, PermissionProbe.waiting)
+        // Se activa el bloqueo, la app sale y vuelve: queda cerrada hasta Face ID (Face ID no se toca: no se contesta).
+        rule.runOnIdle { store.update { it.copy(lockOn = true) } }
+        rule.waitForIdle()
+        rule.runOnIdle { Biometrics.appInForeground = false; Biometrics.background?.invoke() }
+        rule.waitForIdle()
+        rule.runOnIdle { Biometrics.appInForeground = true; Biometrics.foreground?.invoke() }
+        rule.waitForIdle()
+        assertTrue("asistente · bloqueado" in TechLogDisk.read(), TechLogDisk.read())
+        rule.runOnIdle { PermissionProbe.release(1) }
+        rule.waitForIdle()
+        assertFalse(abiertoSegunRegistro(), TechLogDisk.read())
+    }
+
+    @Test fun respuestaTardiaDeOtraEvaluacionNoLoAbre() {
+        PermissionProbe.hold = true
+        abrir(Store())
+        activa() // otra evaluación: la primera respuesta ya no vale
+        assertEquals(2, PermissionProbe.waiting)
+        rule.runOnIdle { PermissionProbe.release(1) }
+        rule.waitForIdle()
+        assertFalse(hay("asistente-lista"))
+        assertFalse(abiertoSegunRegistro(), TechLogDisk.read())
+        // La de la evaluación vigente sí lo abre (y la pantalla del asistente lee los permisos sin esperar).
+        rule.runOnIdle { PermissionProbe.hold = false; PermissionProbe.release() }
+        rule.waitForIdle()
+        assertTrue(abiertoSegunRegistro(), TechLogDisk.read())
+        assertEquals(1, rule.onAllNodesWithTag("asistente-lista").fetchSemanticsNodes().size, TechLogDisk.read() + " espera=" + PermissionProbe.waiting)
+    }
+
+    @Test fun respuestaTardiaNoLoAbreSiYaSeVio() {
+        PermissionProbe.hold = true
+        val store = Store()
+        abrir(store)
+        rule.runOnIdle { store.update { it.copy(permGuide = PermissionManager.GUIDE_VERSION) }; PermissionProbe.release() }
+        rule.waitForIdle()
+        assertFalse(hay("asistente-lista"))
+        assertFalse(abiertoSegunRegistro(), TechLogDisk.read())
+    }
+
+    @Test fun respuestaDeUnaEvaluacionAnteriorNoVale() {
+        val a = PermissionGuideGate.begin()
+        val b = PermissionGuideGate.begin()
+        assertEquals("anticuado", PermissionGuideGate.after(a, AppData(), true, false, true, true, nada, direct))
+        assertEquals(PermissionGuideGate.OPEN, PermissionGuideGate.after(b, AppData(), true, false, true, true, nada, direct))
+        PermissionGuideGate.end(b)
+        assertEquals("anticuado", PermissionGuideGate.after(b, AppData(), true, false, true, true, nada, direct))
+        // Al llegar se vuelve a mirar todo: detrás, bloqueada, datos sin leer o ya visto.
+        val c = PermissionGuideGate.begin()
+        assertEquals("detras", PermissionGuideGate.after(c, AppData(), true, false, false, true, nada, direct))
+        assertEquals("bloqueado", PermissionGuideGate.after(c, AppData(), true, true, true, true, nada, direct))
+        assertEquals("ilegible", PermissionGuideGate.after(c, AppData(), false, false, true, true, nada, direct))
+        assertEquals("visto", PermissionGuideGate.after(c, AppData(permGuide = PermissionManager.GUIDE_VERSION), true, false, true, true, nada, direct))
+    }
+
     @Test fun activarseNoLoSacaSiYaSeVio() {
         val store = Store().apply { update { it.copy(permGuide = PermissionManager.GUIDE_VERSION) } }
         abrir(store)
