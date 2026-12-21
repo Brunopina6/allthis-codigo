@@ -1,5 +1,11 @@
 # Progreso
 
+## 21-dic-2026 · Simulador en otra etiqueta estándar gratuita
+
+Los dos intentos del simulador de `50786264396` se cancelaron sin ejecutar pasos ni asignar máquina por falta de capacidad de macOS arm64. La IPA 0.17.1 (19) pasó y se conserva. Codex revisó `3044f97`: solo cambia el trabajo del simulador a `xcode-27`, con Xcode 27.1 estable seleccionado y comprobaciones tempranas. GitHub documenta esa etiqueta como estándar gratuita en repositorios públicos. Se descartó `macos-15`: su Xcode 26.3 incluye Swift 6.2.3 y mlx-swift 0.33.1 exige Swift 6.3.
+
+Validación independiente: YAML correcto, 16 guiones `bash -n` sin errores, selector real ejecutado con cuatro SDK y selección compatible en 4/4 casos, marcas del flujo 26/26, diff sin cambios de app, paquetes ni IPA. Sigue sin probarse la compatibilidad real de Kotlin/MLX con Xcode 27.1 ni la disponibilidad de máquinas. Se solicita una única ejecución de simulador; si se cancela otra vez por capacidad, se para tras el tercer intento del mismo bloqueo.
+
 ## 21-dic-2026 · Revisión independiente de 0.17.1 (19)
 
 Codex revisó `a744e60`, incluida la invalidación previa a cancelar de `119682c` y la separación `build-for-testing` → arranque → `test-without-building`. Sobre el árbol final, `desktopTestClasses` y `compileKotlinIosArm64`: código 0. JUnit independiente: `AlrededorFuentesTest`, `AMiAlrededorTest`, `RecorridoSimuladorTest` y `ArquitecturaTest`, 41 pruebas, 0 fallos (43,99 s), código 0. YAML válido, 15 guiones con `bash -n` sin errores, marcas del flujo 26/26, privacidad del origen 4 categorías correctas. Repositorio público ID 1483085336 verificado, sin ejecuciones activas antes del envío. La IPA de build 18 no es equivalente a esta app; se solicita IPA y simulador de build 19. Sigue pendiente validación macOS, MapKit/CLGeocoder real, toques en iOS y Fire Stick real.
