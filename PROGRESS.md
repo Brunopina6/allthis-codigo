@@ -1,5 +1,9 @@
 # Progreso
 
+## 21-dic-2026 · Revisión de pruebas del simulador 0.17.1
+
+Codex revisó `ff4f828`: solo cambian la prueba Swift y el cruce de nombres de `RecorridoSimuladorTest`; la app es idéntica a `03743c6`, cuya IPA ya compiló. Repetidos `RecorridoSimuladorTest` y `ToquesTest`: 5 pruebas, 0 fallos, código 0 (148,81 s); marcas del workflow: 26 casos, 0 fallos. La atribución de Apple se lee como texto sin exigir zona táctil; siguen siendo obligatorios fuente Apple, número mayor que cero y una fila visible. Si «Aplicar Neón» no responde al primer toque, el segundo sirve solo para diagnóstico y la prueba falla siempre. La causa del toque sin respuesta sigue sin confirmar. Se solicita únicamente otra prueba de simulador, sin recompilar la IPA.
+
 ## 21-dic-2026 · Revisión independiente de la integración 0.17.1
 
 Codex verificó `646aec8`: `desktopTestClasses` y `compileKotlinIosArm64`, código 0; nueve clases JUnit de lugares, detección TV, entrada, herramientas, optimización, recorrido del simulador, arquitectura y flujo iOS, 116 pruebas y 0 fallos (84,188 s). Marcas del workflow: 26 casos y 0 fallos; privacidad del origen: 4 categorías correctas. Sin cambios de Codemagic ni archivos ajenos en la integración. GitHub confirma `allthis-codigo`, ID 1483085336, público y sin ejecuciones activas; el workflow usa máquinas estándar. Sigue pendiente compilar y ejecutar Swift/MapKit en macOS, validar la IPA nueva y probar el Fire Stick y el icono en el iPhone real.
