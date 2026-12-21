@@ -190,11 +190,34 @@ jobs:
     needs: pruebas
     if: ${{ inputs.simulador || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') }}
     # En arm64, como el iPhone. Si GitHub no tiene máquinas libres se cancela a los 15 min sin empezar: se relanza solo este trabajo.
-    # macos-26 (Xcode 26): mlx-swift-lm 3.x necesita Swift 6.2 (swift-tools-version 6.2).
-    runs-on: macos-26
+    # 21-dic: macos-26 se canceló dos veces seguidas por capacidad (50786264396, sin empezar). Se usa la etiqueta estándar y
+    # gratuita xcode-27 (arm64, 3 núcleos M1, 7 GB, como macos-26), con Xcode 27.1 estable fijado: no la RC ni el que traiga por
+    # defecto. macos-15 no sirve: su Xcode no llega a las swift-tools que pide mlx-swift. La IPA sigue en macos-26-intel.
+    runs-on: xcode-27
     timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
+      # Antes de gastar tiempo en Kotlin: que la máquina y el Xcode sean los esperados y que Metal compile (la misma prueba que la IPA).
+      - name: Comprobar la máquina, Xcode 27.1 y Metal
+        timeout-minutes: 25
+        run: |
+          [ "$(uname -m)" = arm64 ] || { echo "::error::Se esperaba arm64 y es $(uname -m)"; exit 1; }
+          [ -d "$DEVELOPER_DIR" ] || { echo "::error::No existe $DEVELOPER_DIR"; ls -d /Applications/Xcode*; exit 1; }
+          echo "Máquina: $(uname -m), $(( $(sysctl -n hw.memsize) / 1073741824 )) GB, $(sysctl -n hw.ncpu) procesadores"
+          xcodebuild -version | tee "$RUNNER_TEMP/xcode.txt"
+          head -1 "$RUNNER_TEMP/xcode.txt" | grep -qx 'Xcode 27\.1' || { echo "::error::Se esperaba Xcode 27.1"; exit 1; }
+          xcrun swift --version
+          echo "SDK del simulador: $(xcrun --sdk iphonesimulator --show-sdk-version)"
+          printf '#include <metal_stdlib>\nusing namespace metal;\nkernel void prueba(device float *a [[buffer(0)]], uint i [[thread_position_in_grid]]) { a[i] += 1; }\n' > "$RUNNER_TEMP/prueba.metal"
+          listo() { xcrun -sdk iphoneos metal -c -target air64-apple-ios17.0 "$RUNNER_TEMP/prueba.metal" -o "$RUNNER_TEMP/prueba.air"; }
+          for intento in 1 2 3; do
+            if listo; then echo "Metal listo"; exit 0; fi
+            echo "Falta Metal: descarga $intento"
+            xcodebuild -downloadComponent MetalToolchain || sleep 20
+          done
+          listo || { echo "::error::No se ha podido instalar el componente Metal de Xcode"; exit 1; }
       - name: Más memoria para Kotlin/Native (solo en esta máquina de CI)
         run: sed -i '' 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' gradle.properties
       - uses: actions/setup-java@v4
@@ -214,7 +237,21 @@ jobs:
       - name: Elegir el iPhone simulado
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; p=[x for x in c if 'Pro Max' in x['name']] or c; print(p[-1]['udid'])")
+          # Solo sistemas iOS que este Xcode sabe probar (no más nuevos que su SDK): la imagen trae también los de Xcode 27.2 y 27.3.
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          UDID=$(xcrun simctl list devices available -j | SDK="$SDK" python3 -c "
+          import json, os, re, sys
+          sdk = (tuple(int(n) for n in os.environ['SDK'].split('.')) + (0,))[:2]
+          d = json.load(sys.stdin)['devices']
+          c = []
+          for k, v in d.items():
+              m = re.search(r'iOS-(\d+)-(\d+)', k)
+              if m and (int(m[1]), int(m[2])) <= sdk:
+                  c += [((int(m[1]), int(m[2])), x) for x in v if x['name'].startswith('iPhone')]
+          c.sort(key=lambda t: t[0])
+          p = [t for t in c if 'Pro Max' in t[1]['name']] or c
+          print(p[-1][1]['udid'])
+          ")
           xcrun simctl list devices available | grep "$UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
       # Compilar y probar van por separado (21-dic, 50764906457: la primera apertura de la app agotó el plazo de Xcode). Así el
