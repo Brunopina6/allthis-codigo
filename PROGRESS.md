@@ -1,5 +1,30 @@
 # Progreso
 
+## 21-dic-2026 · Asistente en la primera apertura y fila visible (rama `codex-claude/asistente-fila`, sin subir)
+
+**Ejecución 50818565362** (`35ef465`, solo simulador, `xcode-27`): Xcode 27.1 (27A9275), Swift 6.4, SDK 27.1, Metal listo;
+compiló (21 min) y arrancó el iPhone 18 Pro Max con iOS 27.0. Dos fallos:
+
+- `testZAlrededorConRedReal`: el recorrido de MapKit funcionó (zona escrita, «Lugares de Mapas de Apple…» en 1 s, 49 lugares). Falló
+  la última línea: la primera «cerca-lugar» del árbol era una fila recortada de 7 pt en el borde inferior (y=939 de 956) mientras el
+  vídeo enseñaba filas en mitad de la pantalla. Fallo de la prueba. Arreglo: `scrollToVisible` acepta cualquier «cerca-lugar» en la
+  franja tocable y, si ninguna llega, apunta los marcos de las candidatas. Fuente de Apple, N > 0 y la captura de la fila se mantienen;
+  los botones siguen con `scrollTo`.
+- `testUsoCompleto`: en la primera apertura el asistente de permisos no salió en 60 s; en la segunda apertura (en `testZ`) sí salió.
+  La app tardó 13 s en pasar a activa. Según Apple (`UIApplication.applicationState`), una app con escenas, como esta (SwiftUI),
+  arranca en segundo plano. El asistente solo se volvía a mirar al volver del segundo plano, así que si se miraba con la app aún
+  «detrás» (o sin poder leer el entorno) no se volvía a mirar. Reproducido en el PC: `saleCuandoLaAppPasaAActivaTrasArrancarDetras`
+  y `siNoSePudoLeerElEntornoSeVuelveAMirarAlActivarse` fallaban antes del arreglo (19 pruebas, 2 fallos). Arreglo mínimo:
+  `Biometrics.onActive` (`UIApplicationDidBecomeActiveNotification`) y `PermissionGuideGate` (archivo nuevo, fuera de `App.kt`),
+  que vuelve a mirar el asistente cada vez que la app pasa a activa, con las mismas condiciones (`shouldGuide`, Face ID, datos
+  legibles, Inicio). Cada motivo para no enseñarlo queda en el registro técnico (`asistente · detras`, `sin-entorno`, `no-inicio`…),
+  solo el código y una vez por cambio. Que fuera este el motivo en el simulador NO está demostrado: lo dirá ese registro en la
+  próxima ejecución.
+
+Pruebas en el PC, en serie: `AsistentePermisosTest` 19/19 (2 nuevas en rojo antes del arreglo), `ArquitecturaTest`,
+`RecorridoSimuladorTest`, `Arreglos014Test`, `ToquesTest` y 13 clases consumidoras más, todas OK; `compileKotlinIosArm64` código 0.
+Sin probar: la prueba Swift y el arreglo en iOS (hace falta macOS), Neón. La app cambia: al cerrar el bloque irá como build 20.
+
 ## 21-dic-2026 · Simulador en otra etiqueta estándar gratuita
 
 Los dos intentos del simulador de `50786264396` se cancelaron sin ejecutar pasos ni asignar máquina por falta de capacidad de macOS arm64. La IPA 0.17.1 (19) pasó y se conserva. Codex revisó `3044f97`: solo cambia el trabajo del simulador a `xcode-27`, con Xcode 27.1 estable seleccionado y comprobaciones tempranas. GitHub documenta esa etiqueta como estándar gratuita en repositorios públicos. Se descartó `macos-15`: su Xcode 26.3 incluye Swift 6.2.3 y mlx-swift 0.33.1 exige Swift 6.3.

@@ -6,8 +6,13 @@ package com.allthis.ios.data
 actual object HostEnv {
     /** En las pruebas: la instalación que «detecta» la app. */
     var current = HostInfo(InstallMode.DIRECT, iosVersion = "27.0", declared = InstallModes.keysOfInterest.toSet())
-    actual fun info(): HostInfo = current
-    fun reset() { current = HostInfo(InstallMode.DIRECT, iosVersion = "27.0", declared = InstallModes.keysOfInterest.toSet()) }
+    /** En las pruebas: cuántas lecturas seguidas fallan (como si iOS no dejara leer el entorno en ese instante). */
+    var failures = 0
+    actual fun info(): HostInfo {
+        if (failures > 0) { failures--; error("entorno no disponible") }
+        return current
+    }
+    fun reset() { current = HostInfo(InstallMode.DIRECT, iosVersion = "27.0", declared = InstallModes.keysOfInterest.toSet()); failures = 0 }
 }
 
 actual object TechLogDisk {

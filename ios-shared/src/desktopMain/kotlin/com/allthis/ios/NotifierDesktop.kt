@@ -210,6 +210,10 @@ actual object Biometrics {
     actual fun onBackground(f: () -> Unit): () -> Unit { bgListeners += f; return { bgListeners.remove(f) } }
     val foreground: (() -> Unit)? get() = if (fgListeners.isEmpty()) null else ({ fgListeners.toList().forEach { it() } })
     actual fun onForeground(f: () -> Unit): () -> Unit { fgListeners += f; return { fgListeners.remove(f) } }
+    private val activeListeners = mutableListOf<() -> Unit>()
+    /** Pruebas: la app pasa a activa (también la primera vez tras abrirse). */
+    val active: (() -> Unit)? get() = if (activeListeners.isEmpty()) null else ({ activeListeners.toList().forEach { it() } })
+    actual fun onActive(f: () -> Unit): () -> Unit { activeListeners += f; return { activeListeners.remove(f) } }
     /** Pruebas: cuántos escuchan la vuelta a primer plano. */
     val foregroundListeners: Int get() = fgListeners.size
     /** Pruebas: false simula que iOS arrancó la app en segundo plano. */

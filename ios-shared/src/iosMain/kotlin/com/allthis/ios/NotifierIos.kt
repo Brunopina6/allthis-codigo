@@ -465,6 +465,12 @@ actual object Biometrics {
         return { nc.removeObserver(token) }
     }
 
+    actual fun onActive(f: () -> Unit): () -> Unit {
+        val nc = platform.Foundation.NSNotificationCenter.defaultCenter
+        val token = nc.addObserverForName(platform.UIKit.UIApplicationDidBecomeActiveNotification, `object` = null, queue = platform.Foundation.NSOperationQueue.mainQueue) { _ -> f() }
+        return { nc.removeObserver(token) }
+    }
+
     // Al abrirse delante, iOS dice «inactiva» hasta que termina de abrir; arrancada en segundo plano (Atajos, Wallet, BGTask), «background».
     actual fun inForeground(): Boolean =
         UIApplication.sharedApplication.applicationState != platform.UIKit.UIApplicationState.UIApplicationStateBackground

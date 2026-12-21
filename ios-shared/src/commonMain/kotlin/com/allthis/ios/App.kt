@@ -468,11 +468,16 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     val locked = lockGate.locked(data, store.readable, Biometrics.kind() != null, lockOpen)
     LaunchedEffect(data.lockOn) { lockGate.settle(store.data.value, store.readable) }
     // Asistente de permisos: una vez por iPhone, con la app delante, desbloqueada y en el Inicio (no tapa un enlace que se acaba de abrir).
-    if (guide) LaunchedEffect(locked, lockAsks) {
-        if (locked || !store.readable || store.data.value.permGuide >= com.allthis.ios.data.PermissionManager.GUIDE_VERSION || !Biometrics.inForeground()) return@LaunchedEffect
+    // Se vuelve a mirar también cada vez que la app pasa a activa: una app con escenas arranca en segundo plano (21-dic).
+    val activations = com.allthis.ios.data.rememberActivations()
+    if (guide) LaunchedEffect(locked, lockAsks, activations) {
+        val gate = com.allthis.ios.data.PermissionGuideGate
+        gate.before(store.data.value, store.readable, locked, Biometrics.inForeground())?.let { gate.note(it); return@LaunchedEffect }
         com.allthis.ios.data.Permissions.snapshot { s ->
-            val h = runCatching { com.allthis.ios.data.HostEnv.info() }.getOrNull() ?: return@snapshot
-            if (stack.size == 1 && stack.last() == Screen.Home && com.allthis.ios.data.PermissionManager.shouldGuide(store.data.value, store.readable, s, h)) stack.add(Screen.PermissionGuide(auto = true))
+            val h = runCatching { com.allthis.ios.data.HostEnv.info() }.getOrNull()
+            val r = gate.after(store.data.value, store.readable, stack.size == 1 && stack.last() == Screen.Home, s, h)
+            gate.note(r)
+            if (r == gate.OPEN) stack.add(Screen.PermissionGuide(auto = true))
         }
     }
     androidx.compose.runtime.DisposableEffect(Unit) {

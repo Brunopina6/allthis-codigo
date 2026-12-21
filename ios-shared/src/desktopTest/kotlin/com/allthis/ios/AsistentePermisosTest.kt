@@ -28,11 +28,14 @@ import com.allthis.ios.data.PermSnapshot
 import com.allthis.ios.data.PermState
 import com.allthis.ios.data.PermissionAsk
 import com.allthis.ios.data.PermissionFeatures
+import com.allthis.ios.data.PermissionGuideGate
 import com.allthis.ios.data.PermissionManager
 import com.allthis.ios.data.PermissionProbe
 import com.allthis.ios.data.PhotoAccess
 import com.allthis.ios.data.PhotoLibrary
 import com.allthis.ios.data.Links
+import com.allthis.ios.data.Biometrics
+import com.allthis.ios.data.TechLogDisk
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.disableAppleReminders
 import com.allthis.ios.data.setAppleCalendar
@@ -59,6 +62,7 @@ class AsistentePermisosTest {
     private fun reset() {
         HostEnv.reset(); PermissionProbe.reset(); AppleCalendar.reset(); AppleReminders.reset(); MotionActivity.reset(); PhotoLibrary.reset(); SystemAlarms.reset()
         Notifier.granted = true; Notifier.permissionState = true; Notifier.resetReliable()
+        Biometrics.appInForeground = true; TechLogDisk.reset(); PermissionGuideGate.forget()
     }
 
     @Before fun antes() {
@@ -150,6 +154,44 @@ class AsistentePermisosTest {
     @Test fun noSaleSiYaSeVio() {
         val store = Store().apply { update { it.copy(permGuide = PermissionManager.GUIDE_VERSION) } }
         abrir(store)
+        assertFalse(hay("asistente-lista"))
+    }
+
+    // ───────────── Primera apertura (21-dic, ejecución 50818565362) ─────────────
+    // iPhone 18 Pro Max con iOS 27.0 simulado: en la primera apertura el asistente no salió en 60 s (la app tardó 13 s en pasar a
+    // activa) y en la segunda sí. Una app con escenas, como esta (SwiftUI), arranca en segundo plano (`applicationState`, documentación
+    // de Apple): si el asistente se evalúa entonces, no sale, y no se volvía a mirar hasta una vuelta del segundo plano.
+
+    private fun activa() { rule.runOnIdle { Biometrics.appInForeground = true; Biometrics.active?.invoke() }; rule.waitForIdle() }
+
+    @Test fun saleCuandoLaAppPasaAActivaTrasArrancarDetras() {
+        Biometrics.appInForeground = false
+        abrir(Store())
+        assertFalse(hay("asistente-lista"))
+        // El motivo queda en el registro técnico, solo el código.
+        assertTrue("asistente · detras" in TechLogDisk.read(), TechLogDisk.read())
+        activa()
+        assertTrue(hay("asistente-lista"))
+        assertTrue("asistente · abre" in TechLogDisk.read(), TechLogDisk.read())
+        assertEquals(1, rule.onAllNodesWithTag("asistente-lista").fetchSemanticsNodes().size)
+        // Otra activación con el asistente delante (p. ej. tras la pregunta de iOS) no lo abre dos veces.
+        activa()
+        assertEquals(1, rule.onAllNodesWithTag("asistente-lista").fetchSemanticsNodes().size)
+    }
+
+    @Test fun siNoSePudoLeerElEntornoSeVuelveAMirarAlActivarse() {
+        HostEnv.failures = 1
+        abrir(Store())
+        assertFalse(hay("asistente-lista"))
+        assertTrue("asistente · sin-entorno" in TechLogDisk.read(), TechLogDisk.read())
+        activa()
+        assertTrue(hay("asistente-lista"))
+    }
+
+    @Test fun activarseNoLoSacaSiYaSeVio() {
+        val store = Store().apply { update { it.copy(permGuide = PermissionManager.GUIDE_VERSION) } }
+        abrir(store)
+        activa()
         assertFalse(hay("asistente-lista"))
     }
 
