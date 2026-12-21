@@ -209,7 +209,7 @@ class RecorridoSimuladorTest {
         val raiz = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "iosApp/AllThisUITests/AllThisUITests.swift").exists() }
         val swift = File(raiz, "iosApp/AllThisUITests/AllThisUITests.swift").readText()
         val aqui = File(raiz, "ios-shared/src/desktopTest/kotlin/com/allthis/ios/RecorridoSimuladorTest.kt").readText()
-        val nombres = Regex("""(?:\bel|scrollTo|scrollUpTo|scrollToText|withText|readText|type\(into:)\s*\(?"([^"\\]+)"""").findAll(swift).map { it.groupValues[1] }.toSet()
+        val nombres = Regex("""(?:\bel|scrollToVisible|scrollTo|scrollUpTo|scrollToText|withText|readText|type\(into:)\s*\(?"([^"\\]+)"""").findAll(swift).map { it.groupValues[1] }.toSet()
         assertTrue(nombres.size > 20, "Se han encontrado pocos nombres: $nombres")
         // El asistente de permisos tiene su propia prueba (AsistentePermisosTest).
         assertEquals(emptySet(), nombres.filter { it != "asistente-lista" && "\"$it\"" !in aqui }.toSet())

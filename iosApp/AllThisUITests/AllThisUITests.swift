@@ -69,6 +69,32 @@ final class AllThisUITests: XCTestCase {
         settle(el(id), id)
     }
 
+    /// Para filas de una lista con la misma etiqueta: vale cualquiera con el centro en la franja tocable (`onScreen`), no solo la
+    /// primera del árbol. En la ejecución 50818565362 la primera «cerca-lugar» era una fila recortada de 7 pt en el borde de abajo
+    /// (y=939) mientras otras filas se veían en mitad de la pantalla: `scrollTo` miraba solo esa y fallaba.
+    private func visibleMatch(_ id: String) -> XCUIElement? {
+        app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex.first { onScreen($0) }
+    }
+
+    /// Como `scrollTo`, pero para una fila repetida: se desliza hasta que alguna de ellas se vea. Si no, apunta los marcos de las
+    /// candidatas (como mucho 12) y falla. Devuelve la fila que se ve, ya quieta. Los botones siguen con `scrollTo`.
+    @discardableResult
+    private func scrollToVisible(_ id: String) -> XCUIElement? {
+        var tries = 0
+        while visibleMatch(id) == nil && tries < 20 { swipeUp(); tries += 1 }
+        tries = 0
+        while visibleMatch(id) == nil && tries < 25 { swipeDown(); tries += 1 }
+        guard let row = visibleMatch(id) else {
+            let all = app.descendants(matching: .any).matching(identifier: id).allElementsBoundByIndex
+            let frames = all.prefix(12).map { String(describing: $0.frame) }.joined(separator: "; ")
+            note("scrollToVisible «\(id)» sin llegar: \(all.count) candidatas: \(frames); \(rawState(app.windows.firstMatch))")
+            XCTFail("No se llega a ver ninguna: \(id)")
+            return nil
+        }
+        settle(row, id)
+        return row
+    }
+
     /// Datos en bruto para saber por qué `visibleFrame` rechaza un elemento: su marco, la ventana, el borde de arriba y el teclado.
     /// (Ejecución 50748765162: «cerca-fuente» existía y se veía en el vídeo, pero no pasaba el filtro y no quedó apuntado su marco.)
     private func rawState(_ e: XCUIElement) -> String {
@@ -453,7 +479,9 @@ final class AllThisUITests: XCTestCase {
         let n = Int(count.prefix(while: { $0.isNumber })) ?? 0
         XCTAssertGreaterThan(n, 0, "Sin lugares en Vitoria-Gasteiz: \(count)")
         XCTAssertTrue(el("cerca-lugar").waitForExistence(timeout: 5), "No hay ninguna fila de lugar")
-        scrollTo("cerca-lugar") // falla si no llega a verse
+        // Una fila de verdad en la franja tocable (falla si ninguna llega a verse).
+        guard let row = scrollToVisible("cerca-lugar") else { return }
+        note("alrededor fila en pantalla: marco \(row.frame)")
         shot("12 Alrededor lugar")
     }
 }
