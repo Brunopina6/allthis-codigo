@@ -1,5 +1,9 @@
 # Progreso
 
+## 21-dic-2026 · Revisión independiente de la compilación 20
+
+Codex revisó `4e4f5c1`: espera cancelable de permisos, turno de evaluación, comprobación del bloqueo y primer plano al responder, y activaciones separadas en `ui/`. JUnit independiente sobre el árbol final: AsistentePermisos, Arquitectura, RecorridoSimulador, Arreglos014, SeguridadPremium y BovedaCierre, 65 pruebas, 0 fallos (86,701 s), código 0. Marcas del flujo: 26 casos, 0 fallos; diff sin errores. La causa del fallo inicial en iOS sigue sin demostrarse y el diagnóstico debe contrastarse en macOS. Se solicita IPA 0.17.1 (20) y simulador sobre el mismo código; la IPA 19 ya no es equivalente.
+
 ## 21-dic-2026 · Asistente en la primera apertura y fila visible (rama `codex-claude/asistente-fila`, sin subir)
 
 **Ejecución 50818565362** (`35ef465`, solo simulador, `xcode-27`): Xcode 27.1 (27A9275), Swift 6.4, SDK 27.1, Metal listo;
