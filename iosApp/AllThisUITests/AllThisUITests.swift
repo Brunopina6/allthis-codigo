@@ -64,8 +64,29 @@ final class AllThisUITests: XCTestCase {
         // Último intento hacia arriba (Compose puede no tener creado aún el elemento de más arriba).
         tries = 0
         while !onScreen(el(id)) && tries < 25 { swipeDown(); tries += 1 }
+        if !onScreen(el(id)) { note("scrollTo «\(id)» sin llegar: \(rawState(el(id)))") }
         XCTAssertTrue(onScreen(el(id)), "No se llega a: \(id)")
         settle(el(id), id)
+    }
+
+    /// Datos en bruto para saber por qué `visibleFrame` rechaza un elemento: su marco, la ventana, el borde de arriba y el teclado.
+    /// (Ejecución 50748765162: «cerca-fuente» existía y se veía en el vídeo, pero no pasaba el filtro y no quedó apuntado su marco.)
+    private func rawState(_ e: XCUIElement) -> String {
+        let w = app.windows.firstMatch
+        let kb = app.keyboards.firstMatch
+        let target = e.exists ? "existe, marco \(e.frame)" : "no existe"
+        let keyboard = kb.exists ? "teclado \(kb.frame)" : "sin teclado"
+        return "\(target); ventana \(w.exists ? String(describing: w.frame) : "no existe"); topEdge \(topEdge()); \(keyboard)"
+    }
+
+    /// Texto que solo se lee, no se toca (como la atribución del pie): basta con que exista para leer su etiqueta. No usa
+    /// `visibleFrame`, que exige la zona donde se puede tocar; los botones siguen pasando por `scrollTo`.
+    private func readText(_ id: String) -> String {
+        var tries = 0
+        while !el(id).exists && tries < 25 { swipeUp(); tries += 1 }
+        XCTAssertTrue(el(id).exists, "No aparece: \(id). \(rawState(el(id)))")
+        note("«\(id)»: \(rawState(el(id)))")
+        return el(id).label
     }
 
     private func swipeUp() { app.swipeUp(velocity: .slow); lastSwipe = Date() }
@@ -135,21 +156,32 @@ final class AllThisUITests: XCTestCase {
     /// saber más y la prueba falla SIEMPRE, responda o no. No dice que el primero «se perdió»: también pudo responder tarde.
     /// (20-dic: dos ejecuciones tocaron en el punto correcto, «ir-tareas» y «Volver», y la app no cambió de pantalla.)
     private func tapExpecting(_ id: String, opens target: String, timeout: TimeInterval) {
+        tapExpecting(id, shows: el(target), named: target, timeout: timeout)
+    }
+
+    /// Igual, pero lo esperado es cualquier elemento (p. ej. el texto «· en uso» del tema), no solo una marca de prueba.
+    /// Antes del toque deja su marco y una captura; si no responde, también el árbol de accesibilidad.
+    private func tapExpecting(_ id: String, shows targetElement: XCUIElement, named target: String, timeout: TimeInterval) {
         settle(el(id), id)
-        note("toque 1 en «\(id)», marco \(frameText(el(id)))")
+        note("toque 1 en «\(id)», marco \(frameText(el(id))); \(rawState(el(id)))")
+        shot("Antes del toque · \(id)")
         let first = Date()
         el(id).tap()
         let sent = Date()
-        if el(target).waitForExistence(timeout: timeout) { return }
+        if targetElement.waitForExistence(timeout: timeout) { return }
 
         continueAfterFailure = true // que un fallo al recoger datos no corte el diagnóstico
         func since(_ d: Date) -> String { String(format: "%.1f s", Date().timeIntervalSince(d)) }
         let sending = String(format: "%.1f s", sent.timeIntervalSince(first))
         let waited = since(sent)
-        note("sin «\(target)» \(waited) después del toque 1 (enviarlo tardó \(sending)); «\(id)» \(frameText(el(id)))")
+        note("sin «\(target)» \(waited) después del toque 1 (enviarlo tardó \(sending)); «\(id)» \(frameText(el(id))); \(rawState(el(id)))")
         shot("Diagnóstico 1 · \(id) sin respuesta")
+        let tree = XCTAttachment(string: app.debugDescription)
+        tree.name = "Árbol tras el toque 1 · \(id)"
+        tree.lifetime = .keepAlways
+        add(tree)
         let seen: String
-        if el(target).exists {
+        if targetElement.exists {
             seen = "«\(target)» apareció solo, tarde, \(since(sent)) después del toque 1 y sin segundo toque"
         } else if visibleFrame(el(id)) == nil {
             seen = "«\(id)» ya no está a la vista: no se da el segundo toque"
@@ -157,14 +189,14 @@ final class AllThisUITests: XCTestCase {
             note("toque 2, solo de diagnóstico, en «\(id)», marco \(frameText(el(id)))")
             el(id).tap()
             let second = Date()
-            seen = el(target).waitForExistence(timeout: 30)
+            seen = targetElement.waitForExistence(timeout: 30)
                 ? "«\(target)» apareció \(since(second)) después del toque 2 y \(since(sent)) después del 1; no se sabe a cuál de los dos responde"
                 : "«\(target)» tampoco apareció en \(since(second)) tras el toque 2"
         }
         note(seen)
         shot("Diagnóstico 2 · \(id) al terminar")
         continueAfterFailure = false
-        XCTFail("«\(id)» no abrió «\(target)» en \(Int(timeout)) s. Observado: \(seen)")
+        XCTFail("«\(id)» no llevó a «\(target)» en \(Int(timeout)) s. Observado: \(seen)")
     }
 
     /// `isHittable` falla (no devuelve false) si Compose deja el elemento con un marco no válido fuera de pantalla:
@@ -228,8 +260,9 @@ final class AllThisUITests: XCTestCase {
         XCTAssertTrue(onScreen(preview), "No se ve la vista previa del tema \(name)")
         settle(preview, "la vista previa del tema \(name)")
         scrollTo("tema-aplicar")
-        el("tema-aplicar").tap()
-        wait(withText("· en uso"), "el tema \(name) en uso")
+        // 50748765162: el toque cayó en el centro de «Aplicar Neón» y 16 s después nada había cambiado. Si vuelve a pasar,
+        // se recogen datos y un segundo toque solo de diagnóstico, y la prueba falla igual.
+        tapExpecting("tema-aplicar", shows: withText("· en uso"), named: "el tema \(name) en uso", timeout: 15)
         XCTAssertEqual(el("tema-visto").label, name, "Se ha aplicado otro tema")
         XCTAssertFalse(el("tema-aplicar").exists, "«Aplicar» sigue ahí: el tema no ha cambiado")
     }
@@ -387,8 +420,8 @@ final class AllThisUITests: XCTestCase {
         while el("cerca-cancelar").exists && waited < 75 { sleep(1); waited += 1 }
         XCTAssertFalse(el("cerca-cancelar").exists, "La búsqueda no termina")
         if el("cerca-estado").exists { note("alrededor estado: \(el("cerca-estado").label)") }
-        scrollTo("cerca-fuente")
-        let source = el("cerca-fuente").label
+        // La atribución es texto del pie, no se toca: basta con leerla (50748765162: se veía en el vídeo y `scrollTo` la rechazaba).
+        let source = readText("cerca-fuente")
         note("alrededor fuente: \(source), \(waited) s")
         shot("11 Alrededor")
         // Lo que se valida es Mapas de Apple: si contestó OpenStreetMap (porque Apple falló), la prueba falla y queda apuntado.
