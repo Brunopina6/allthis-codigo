@@ -1,5 +1,21 @@
 # Progreso
 
+## 22-dic-2026 · Espera del asistente en la primera apertura (rama `codex-claude/espera-asistente`, solo prueba)
+
+**Ejecución 50911827092** (`5893d19`, build 20): `testZAlrededorConRedReal` pasa entera (268,9 s). `testUsoCompleto` falla en la
+espera del asistente. El registro técnico de la primera apertura solo tiene `asistente · abre`, a las 22:53:51.252, sin ningún otro
+código de `PermissionGuideGate`: la puerta no lo bloqueó, abrió tarde. La app ya estaba activa a las 22:52:33.9. Pidió
+`getNotificationSettings` a las 22:52:30.1 y a las 22:52:34.0, y la respuesta llegó entre las 22:53:32.6 y las 22:53:33.2, unos 60 s
+después. Mientras tanto, SpringBoard no escribió nada durante 56 s y la app registró 37.351 líneas, casi todas consultas de
+accesibilidad de XCTest. La última consulta ocupó el hilo principal de la app 16 s y el asistente salió 0,3 s después de rendirse la
+prueba. En la segunda apertura salió en 0,9 s. La hipótesis de «arranca detrás» no fue la causa en esta ejecución.
+
+Cambio, solo en la prueba (opción A, revisada por Codex): la espera inicial del asistente en `testUsoCompleto` pasa a `waitSpaced`.
+Hace una consulta de existencia cada 3 s, hasta 150 s, y apunta cuánto tardó. Si no aparece, apunta el diagnóstico (tiempo,
+consultas, estado de la app, si se ve el Inicio y el marco) y falla. La app no cambia: sigue siendo la build 20. No se añade ningún
+marcador, no se abre el asistente a mano y no hay reintentos. Pruebas en el PC: `RecorridoSimuladorTest` 3/3 y `ArquitecturaTest`
+3/3, código 0; marcas del flujo 26/26, código 0. Sin compilar el Swift (hace falta macOS).
+
 ## 21-dic-2026 · Revisión independiente de la compilación 20
 
 Codex revisó `4e4f5c1`: espera cancelable de permisos, turno de evaluación, comprobación del bloqueo y primer plano al responder, y activaciones separadas en `ui/`. JUnit independiente sobre el árbol final: AsistentePermisos, Arquitectura, RecorridoSimulador, Arreglos014, SeguridadPremium y BovedaCierre, 65 pruebas, 0 fallos (86,701 s), código 0. Marcas del flujo: 26 casos, 0 fallos; diff sin errores. La causa del fallo inicial en iOS sigue sin demostrarse y el diagnóstico debe contrastarse en macOS. Se solicita IPA 0.17.1 (20) y simulador sobre el mismo código; la IPA 19 ya no es equivalente.

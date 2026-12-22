@@ -31,6 +31,27 @@ final class AllThisUITests: XCTestCase {
         XCTAssertTrue(e.waitForExistence(timeout: timeout), "No aparece: \(what)")
     }
 
+    /// Espera larga y espaciada: una sola consulta de existencia cada [every] s hasta [limit] s. Apunta cuánto tardó o, si no
+    /// aparece, el diagnóstico, y falla igual que `wait`. En la ejecución 50911827092 (primera apertura tras instalar) el simulador
+    /// tardó unos 60 s en contestar `getNotificationSettings` y la espera de 60 s con consultas seguidas ocupaba el hilo principal
+    /// de la app: el asistente salió 0,3 s después de rendirse la prueba.
+    private func waitSpaced(_ e: XCUIElement, _ what: String, limit: TimeInterval, every: UInt32 = 3) {
+        let start = Date()
+        var checks = 0
+        while true {
+            checks += 1
+            if e.exists {
+                note("\(what): aparece a los \(Int(Date().timeIntervalSince(start))) s (\(checks) consultas)")
+                return
+            }
+            if Date().timeIntervalSince(start) >= limit { break }
+            sleep(every)
+        }
+        let home = el("ir-notas").exists ? "Inicio visible" : "sin Inicio"
+        note("\(what): no aparece en \(Int(Date().timeIntervalSince(start))) s (\(checks) consultas); estado de la app \(app.state.rawValue); \(home); \(rawState(e))")
+        XCTFail("No aparece: \(what)")
+    }
+
     private func type(into id: String, _ text: String) {
         let f = el(id)
         wait(f, id)
@@ -311,7 +332,9 @@ final class AllThisUITests: XCTestCase {
     func testUsoCompleto() {
         app.launch()
         // La primera vez sale el asistente de permisos encima del Inicio: se deja para luego (no se concede nada).
-        wait(el("asistente-lista"), "el asistente de permisos", timeout: 60)
+        // En la primera apertura tras instalar puede tardar: el asistente espera a que iOS diga cómo están los avisos (50911827092:
+        // unos 60 s en el simulador). Hasta 150 s, mirando cada 3 s; si no sale, falla.
+        waitSpaced(el("asistente-lista"), "el asistente de permisos", limit: 150)
         sleep(2)
         shot("00 Asistente de permisos")
         lastSwipe = Date() // margen de arranque: 5 s con el asistente ya en pantalla
