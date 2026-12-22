@@ -68,7 +68,10 @@ fun TransitSection(center: LatLon?) {
     var request by remember(center) { mutableStateOf(0) }
     var feed by remember(center) { mutableStateOf<com.allthis.ios.data.GtfsFeed?>(null) }
     var open by remember(center) { mutableStateOf<Departure?>(null) }
-    /** La carga en curso: «Cancelar», otro operador u otra zona la cortan de verdad (también la descarga), no solo la ignoran. */
+    /**
+     * La carga en curso: «Cancelar», otro operador u otra zona la cortan, no solo la ignoran. La descarga también se corta: la de
+     * Transporte cancela su petición de red (`TransitNet`, en el iPhone `URLSessionTask.cancel()`).
+     */
     val loading = remember(center) { mutableStateOf<Job?>(null) }
     DisposableEffect(center) { onDispose { loading.value?.cancel() } }
     var showAll by remember { mutableStateOf(false) }
@@ -175,7 +178,7 @@ fun TransitSection(center: LatLon?) {
 
     AllThisCard(Modifier.fillMaxWidth().testTag("transporte")) {
         Text("Transporte público cerca", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
-        Text("Autobús, metro, tren y tranvía de Euskadi. Se descargan los horarios del operador que elijas (1–5 MB) solo al pedirlo.",
+        Text("Autobús, metro, tren y tranvía de Euskadi. Se descargan los horarios del operador que elijas (hasta 25 MB) solo al pedirlo.",
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         AllThisTextField(query, { query = it }, "Operador (Tuvisa, BilboBus, Metro Bilbao…)", Modifier.fillMaxWidth().padding(top = 8.dp).testTag("transporte-operador"))
         val list = feeds

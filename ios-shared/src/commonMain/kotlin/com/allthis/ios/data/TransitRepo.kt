@@ -13,6 +13,16 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDateTime
+import kotlin.coroutines.resume
+
+/**
+ * Descarga binaria de Transporte que se puede cortar: lo que devuelve cancela la petición de red de verdad (en el iPhone,
+ * `URLSessionTask.cancel()`), no solo deja de esperarla. [onResult] llega en el hilo principal: los bytes con un código
+ * 200–299 y como mucho [maxBytes], o null. Tras cancelar, no llega nada que cuente. Solo para Transporte: `Http` no cambia.
+ */
+expect object TransitNet {
+    fun bytes(url: String, timeoutSeconds: Int, maxBytes: Int, onResult: (ByteArray?) -> Unit): () -> Unit
+}
 
 /**
  * Descargas de Moveuskadi. Los horarios de cada operador se guardan en memoria mientras la app está abierta (1–25 MB el ZIP);
@@ -35,12 +45,25 @@ object TransitRepo {
     class FeedAnswer(val feed: GtfsFeed?, val problem: Problem?)
     class IndexAnswer(val feeds: List<TransitIndex.Feed>, val slow: Boolean)
 
-    var getText: suspend (String) -> String? = { url -> Net.fetch(url) }
-    var getBytes: suspend (String) -> ByteArray? = { url ->
-        suspendCancellableCoroutine { c ->
-            Http.request("GET", url, emptyMap(), null) { code, body -> if (c.isActive) c.resumeWith(Result.success(if (code in 200..299) body else null)) }
-        }
+    /** Tope de tamaño: el ZIP más grande del índice (Bizkaibus) pesa 25 MB; un archivo de tiempo real, unos cientos de KB. */
+    private const val MAX_BYTES = 64 * 1024 * 1024
+
+    /** Cómo se empieza una petición; devuelve con qué cortarla. Solo las pruebas lo cambian, para contar peticiones vivas. */
+    internal var startBytes: (String, Int, Int, (ByteArray?) -> Unit) -> (() -> Unit) = TransitNet::bytes
+    internal var startText: (String, Int, (String?) -> Unit) -> (() -> Unit) = { url, s, done -> Net.request(url, s) { done(it.text) } }
+
+    /** Espera una petición de [start]; si a quien espera lo cancelan (Cancelar, plazo, otra zona), la petición se corta. */
+    private suspend fun <T> call(start: ((T?) -> Unit) -> (() -> Unit)): T? = suspendCancellableCoroutine { c ->
+        val cut = start { v -> if (c.isActive) c.resume(v) }
+        c.invokeOnCancellation { cut() }
     }
+
+    /** Descarga cancelable de verdad. iOS corta tras 60 s sin recibir nada; el plazo total lo pone quien llama. */
+    suspend fun download(url: String): ByteArray? = call { done -> startBytes(url, 60, MAX_BYTES, done) }
+    suspend fun downloadText(url: String): String? = call { done -> startText(url, 20, done) }
+
+    var getText: suspend (String) -> String? = { url -> downloadText(url) }
+    var getBytes: suspend (String) -> ByteArray? = { url -> download(url) }
     /** Lee el ZIP ya descargado. Solo se cambia en las pruebas (para ver en qué hilo se hace). */
     internal var parse: (ByteArray) -> GtfsFeed? = { Transit.load(it) }
     private val loaded = HashMap<String, GtfsFeed>()

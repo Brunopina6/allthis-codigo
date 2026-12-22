@@ -52,6 +52,26 @@ válidos de Tuvisa, BilboBus, Bizkaibus y AlavaBus.
 - `TransitRepo` pasa a `data/TransitRepo.kt`, porque Transit.kt ya era grande.
 - No cambia `Http` ni los criterios de frescura del tiempo real.
 
+**Tercer commit: descarga que se corta de verdad.** Codex vio que el comentario «corta la descarga» era falso: `Http.request` no
+cancelaba la petición de iOS. Ahora Transporte tiene su propia descarga, `TransitNet` (expect en `TransitRepo.kt`):
+- En el iPhone usa `URLSessionTask.cancel()` (iOS 7+, comprobado con sosumi) enlazado a `invokeOnCancellation`.
+- Tiene un tope de 64 MB y un plazo total que pone quien llama. La lista de operadores usa `Net.request`, que ya se podía cortar.
+- Drive y `Http` no cambian.
+
+Prueba `cancelarCortaLaPeticionDeRed`:
+- Hace dos cancelaciones y tres intentos; al final queda 1 petición viva, no 3.
+- Las respuestas tardías de las cortadas no cuentan.
+- Roja sin `invokeOnCancellation` (quedaba 1 petición viva al cancelar).
+
+Otros cambios:
+- El texto «(1–5 MB)» pasa a «(hasta 25 MB)», porque el ZIP de Bizkaibus pesa 25 MB.
+- Con una frase más larga, dos pruebas de RecorridosTest a 320 px fallaban porque el botón quedaba fuera de la vista. Por eso la
+  frase se ha dejado corta.
+- MODULOS.txt: movilidad ya no depende de copias.
+
+Pruebas: TransporteTest 32/32, Recorridos 12, RecorridoSimulador 3, AlrededorFuentes 23 y Arquitectura 3, todas EXIT 0.
+compileKotlinIosArm64 EXIT 0. Sin probar en un iPhone.
+
 **Falta, sin presentarlo como hecho:** las posiciones de los vehículos **no se pintan en el mapa**. La pantalla solo cuenta los que
 están a menos de 1 km. Pintarlas va aparte: primero un análisis del impacto sobre NativeMap.
 

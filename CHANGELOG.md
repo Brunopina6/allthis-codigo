@@ -17,6 +17,7 @@
 - Botón «Cancelar». Elegir otro operador o cambiar de zona también corta la carga anterior.
 - Un error inesperado se dice y se puede reintentar.
 - «Ver los N operadores» enseña la lista entera.
+- «Cancelar» corta también la descarga de internet, no solo la espera.
 - Los vehículos todavía no se pintan en el mapa: solo se cuentan los que hay a menos de 1 km.
 
 ## iPhone 0.17.1 (20) · 21-dic-2026 · versión de prueba, sin publicar

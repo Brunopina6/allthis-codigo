@@ -38,6 +38,7 @@ class TransporteTest {
     @get:Rule val rule = createComposeRule()
 
     private val reloj = Transit.clock
+    private val arranque = TransitRepo.startBytes
     private val center = LatLon(42.8467, -2.6716)
 
     private fun gtfs(withCalendar: Boolean = true, calendarDates: String = "", extraTrip: String = "", extraStop: String = "") = ZipWriter.write(listOfNotNull(
@@ -73,7 +74,7 @@ class TransporteTest {
     }
 
     @Before fun antes() { TransitRepo.forget() }
-    @After fun despues() { Transit.clock = reloj; TransitRepo.getText = { null }; TransitRepo.getBytes = { null }; TransitRepo.parse = { Transit.load(it) }; TransitRepo.limits = TransitRepo.Limits(); TransitRepo.forget() }
+    @After fun despues() { Transit.clock = reloj; TransitRepo.getText = { null }; TransitRepo.getBytes = { null }; TransitRepo.parse = { Transit.load(it) }; TransitRepo.limits = TransitRepo.Limits(); TransitRepo.startBytes = arranque; TransitRepo.forget() }
 
     @Test fun indiceOficialConYSinTiempoReal() {
         val g = """{"data":{"Tuvisa":[{"format":"GTFS","url":"https://x/tuvisa/gtfs_tuvisa.zip"}],"Irunbus":[{"url":"https://x/irun.zip"}],"Roto":[{"url":"no-zip"}]}}"""
@@ -519,6 +520,37 @@ class TransporteTest {
             assertNotNull(TransitRepo.feed(f).feed)
             assertEquals(2, descargas)
         }
+    }
+
+    /**
+     * «Cancelar» corta la petición de red, no solo la espera: no quedan peticiones vivas acumuladas, y la respuesta de una
+     * cortada que llega tarde no cuenta. (Con la descarga real de Transporte, no con un doble de getBytes.)
+     */
+    @Test fun cancelarCortaLaPeticionDeRed() {
+        Transit.clock = { Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0)) }
+        conTuvisa()
+        TransitRepo.getBytes = { TransitRepo.download(it) }
+        var vivas = 0
+        val respuestas = mutableListOf<(ByteArray?) -> Unit>()
+        TransitRepo.startBytes = { url, _, max, done ->
+            if (url.endsWith("t.zip")) { assertTrue(max >= 25 * 1024 * 1024); vivas++; respuestas += done; { vivas-- } } else { done(null); {} }
+        }
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        assertEquals(1, vivas)
+        rule.onNodeWithTag("transporte-cancelar").performClick(); rule.waitForIdle()
+        assertEquals(0, vivas)
+        rule.onNodeWithTag("transporte-actualizar").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("transporte-cancelar").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("transporte-actualizar").performClick(); rule.waitForIdle()
+        assertEquals(1, vivas)
+        assertEquals(3, respuestas.size)
+        // Las dos cortadas contestan tarde: no cuentan.
+        respuestas[0](gtfs()); respuestas[1](gtfs()); rule.waitForIdle()
+        assertEquals(0, salidas())
+        rule.onNodeWithTag("transporte-estado").assertTextContains("Descargando", substring = true)
+        respuestas[2](gtfs())
+        rule.waitUntil(5_000) { salidas() == 3 }
     }
 
     @Test fun sinZonaPideElegirla() {
