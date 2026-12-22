@@ -1,5 +1,17 @@
 # Changelog
 
+## Sin versión · Relaciones entre datos · 22-dic-2026 · sin publicar
+
+- **«Relacionado» en la ficha de cada registro y documento.** Une una persona, un vehículo, un gasto, un documento, una nota o una
+  tarea sin copiarlos, y dice por qué están relacionados:
+  - «Enlazado por ti».
+  - «Repostajes de este vehículo».
+  - «Misma persona».
+  - «El documento menciona…».
+- «Enlazar con…» busca con el buscador de siempre. «Quitar» tiene «Deshacer», y quitar un enlace o borrar un dato nunca borra el otro.
+- Los datos de salud, ciclo, ficha de emergencia, aparcamiento y trayectos nunca aparecen, ni lo de una sección protegida.
+- Los enlaces van en las copias. Una copia antigua se lee igual.
+
 ## Sin versión · Transporte · 22-dic-2026 · sin publicar
 
 - **Transporte ya no se queda «pensando» sin fin.** Cada paso tiene un plazo:

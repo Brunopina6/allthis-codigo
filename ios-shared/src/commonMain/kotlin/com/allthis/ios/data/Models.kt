@@ -472,7 +472,16 @@ data class AppData(
     val cycleMethod: String = "",
     /** Tarjeta «Protege esta sección» del ciclo descartada («Ahora no»). */
     val cycleLockTipHidden: Boolean = false,
+    /**
+     * Enlaces que pone la persona entre dos datos (registro, documento, movimiento, nota, tarea, cuenta atrás), ver [Relations].
+     * Borrar uno de los dos no borra el otro; el enlace se deja de enseñar mientras falte (y vuelve si se restaura de la papelera).
+     */
+    val links: List<DataLink> = emptyList(),
 )
+
+/** Enlace entre dos datos: «tipo:id» de cada lado ([Relations.Ref.key]), en el orden en que se enlazaron. */
+@Serializable
+data class DataLink(val a: String, val b: String, val at: Long = 0)
 
 @kotlinx.serialization.Serializable
 data class ClockEntry(

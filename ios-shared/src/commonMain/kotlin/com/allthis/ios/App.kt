@@ -807,7 +807,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.Cert10T -> com.allthis.ios.ui.Cert10TScreen(data, store, back)
                         Screen.Shortcuts -> com.allthis.ios.ui.ShortcutsScreen(back, store)
                         is Screen.Incoming -> com.allthis.ios.ui.IncomingScreen(s.item, data, store, go, back)
-                        is Screen.Documents -> com.allthis.ios.ui.DocumentsScreen(data, store, go, back, s.openId)
+                        is Screen.Documents -> com.allthis.ios.ui.DocumentsScreen(data, store, go, back, s.openId, related = visible)
                         Screen.Vault -> com.allthis.ios.ui.VaultScreen(data, store, back)
                         Screen.Insurance -> com.allthis.ios.ui.InsuranceScreen(visible, go, back)
                         Screen.LostPhone -> com.allthis.ios.ui.LostPhoneScreen(data, store, back)
@@ -856,7 +856,14 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                             RecordEditScreen(spec, data.records.firstOrNull { it.id == s.id },
                                 onSave = { store.saveRec(it) }, onDelete = { s.id?.let(store::deleteRec); back() },
                                 onToggleDone = { s.id?.let(store::toggleRecDone) }, onBack = back,
-                                extra = { com.allthis.ios.ui.RecExtras(it, store, go); com.allthis.ios.ui.DoneShortcutCard(it) { go(Screen.Shortcuts) } }, initialDate = s.date)
+                                extra = {
+                                    com.allthis.ios.ui.RecExtras(it, store, go); com.allthis.ios.ui.DoneShortcutCard(it) { go(Screen.Shortcuts) }
+                                }, initialDate = s.date,
+                                // Relacionado, al final: con los datos ya sin las secciones protegidas.
+                                footer = {
+                                    if (it.kind !in com.allthis.ios.data.DataSearch.notSearchable)
+                                        com.allthis.ios.ui.RelatedCard(com.allthis.ios.data.Relations.Ref(com.allthis.ios.data.DataSearch.Target.REC, it.id), visible, store, go)
+                                })
                         }
                         Screen.Settings -> SettingsScreen(data, store, back, go)
                         Screen.CustomizeHome -> com.allthis.ios.ui.CustomizeHomeScreen(data, store, back)

@@ -1,5 +1,38 @@
 # Progreso
 
+
+## 22-dic-2026 · Relaciones entre datos (encargo ampliado de Codex)
+
+Investigación previa: fuentes oficiales de DEVONthink, Obsidian, PDF Expert, Things, Atajos, Raycast y Alfred, y de Paperless-ngx
+(GPL-3.0), consultadas el 22-dic. No se ha copiado código ni diseño. Ya existían el buscador universal (con el texto OCR de los
+documentos), los atajos propios, unir PDF y los duplicados de archivos. No existía ningún enlace genérico entre datos.
+
+Qué hace:
+- `DataLink` en `AppData.links`:
+  - Tiene valor por defecto vacío, así que la migración no pierde nada y una copia antigua se lee igual.
+  - Guarda los dos lados como «tipo:id».
+  - Borrar un dato no borra el enlace: se deja de enseñar y vuelve si el dato se restaura.
+- `Relations` (módulo asistente): enlaces propios y motivos deducidos.
+  - Vehículo (`extra["vehicle"]`).
+  - Persona: el campo Persona coincide con una ficha de Personas o Familia.
+  - Mención: palabras enteras de 4 letras o más en el título, la nota, la referencia o el OCR del documento.
+  - Sin duplicados, sin enlazar un dato consigo mismo y como mucho 30 enlaces por dato.
+  - Nada de `DataSearch.notSearchable` (salud, ciclo, ficha, aparcamiento, trayectos).
+  - Recibe los datos ya sin las secciones protegidas (`NodeLock.mask`).
+- `ui/Related.kt`: la tarjeta «Relacionado» va al final de la ficha de registro (nuevo `footer` de `RecordEditScreen`) y en la de
+  documento. «Enlazar con…» usa `DataSearch`; «Quitar» tiene «Deshacer».
+- Fallo propio corregido antes del commit: con la tarjeta en `extra`, el interruptor «Gastado» quedaba fuera de la pantalla y
+  `RecordsTest.editarYMarcarComoGastado` fallaba. Se comprobó quitando la tarjeta. Ahora la tarjeta va al final.
+
+Pruebas:
+- RelacionesTest 8/8: enlazar sin duplicar, motivos, borrar y restaurar, sección protegida, ida y vuelta de la copia, ficha con
+  Deshacer, ficha real y ciclo.
+- Fase roja: sin el filtro de privacidad o sin palabras enteras, falla la prueba correspondiente.
+- 37 clases afectadas (registros, documentos, copias, familia, formularios, seguridad, todas las pantallas…): 576 pruebas, todas
+  EXIT 0.
+- compileKotlinIosArm64 EXIT 0.
+- Sin probar en el simulador ni en un iPhone.
+
 ## 22-dic-2026 · Transporte «no muestra nada y se queda pensando» (rama `codex-claude/transporte`, sin subir)
 
 **Fuentes oficiales medidas hoy desde el PC** (Moveuskadi, sin ubicación): los dos índices responden 301 hacia

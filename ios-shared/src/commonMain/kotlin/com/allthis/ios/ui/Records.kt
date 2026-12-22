@@ -176,6 +176,8 @@ fun RecordEditScreen(
     extra: @Composable (Rec) -> Unit = {},
     /** Día con el que empieza un registro nuevo (p. ej. el que se toca en el calendario del ciclo). */
     initialDate: String? = null,
+    /** Al final de la ficha, tras «hecho» y el historial («Relacionado»). Solo con el registro ya guardado. */
+    footer: @Composable (Rec) -> Unit = {},
 ) {
     var r by remember {
         mutableStateOf(existing ?: Rec(
@@ -319,6 +321,7 @@ fun RecordEditScreen(
                 Text("Historial", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
                 Text(r.history.sortedDescending().take(30).joinToString(" · ") { Format.date(it) }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             }
+            if (existing != null) footer(existing)
         }
         }
     }

@@ -80,7 +80,9 @@ import kotlinx.coroutines.withContext
  * (también las traídas de Android) se siguen viendo abajo.
  */
 @Composable
-fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: () -> Unit, openId: String? = null) {
+fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: () -> Unit, openId: String? = null,
+    /** Datos sin las secciones protegidas, para «Relacionado»; null = no se enseña. */
+    related: AppData? = null) {
     var open by remember { mutableStateOf(openId) }
     var msg by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -99,7 +101,7 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
     LaunchedEffect(importDone) { importDone?.let { r -> busy = false; msg = r.msg; if (r.open != null) open = r.open } }
 
     // Abierto desde el buscador: «Volver» regresa al buscador.
-    data.docs.firstOrNull { it.id == open }?.let { d -> DocDetailScreen(d, store, onBack = { if (d.id == openId) onBack() else open = null }, go = go); return }
+    data.docs.firstOrNull { it.id == open }?.let { d -> DocDetailScreen(d, store, onBack = { if (d.id == openId) onBack() else open = null }, go = go, data = related); return }
 
     /** Importa uno o varios archivos; [cleanup] borra las copias temporales (nunca el original). */
     fun importAll(paths: List<Pair<String, String>>, source: String, recId: String? = null, cleanup: Boolean = true) {
@@ -282,7 +284,7 @@ private fun DocRow(d: DocItem, today: kotlinx.datetime.LocalDate, onOpen: () -> 
 }
 
 @Composable
-private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (Screen) -> Unit = {}) {
+private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (Screen) -> Unit = {}, data: AppData? = null) {
     // PDF con contraseña (11-dic): «Leer texto» la pide en vez de decir solo que no se pudo leer.
     var askPassword by remember(d.id) { mutableStateOf(false) }
     var passwordTriedSaved by remember(d.id) { mutableStateOf(false) }
@@ -487,6 +489,8 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                     SubtleButton("Mover a la bóveda", { confirmVault = true }, Modifier.testTag("mover-boveda"), icon = AllThisIcons.Vault)
                 }
             }
+            // Relaciones con registros, gastos, notas… (con el motivo de cada una).
+            data?.let { all -> item { RelatedCard(com.allthis.ios.data.Relations.Ref(com.allthis.ios.data.DataSearch.Target.DOC, d.id), all, store, go) } }
             item { SubtleButton("Borrar de AllThis", { confirm = true }, Modifier.testTag("borrar-documento"), color = AllThisColors.Danger, icon = AllThisIcons.Delete) }
         }
         // Solo con algo que guardar: al consultar un documento no hace falta la barra. Lo guardado se dice en el mismo sitio.

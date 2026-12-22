@@ -18,7 +18,7 @@ automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch Autom
 copias: Backup BackupStream AutoBackup DriveSync GoogleDrive AndroidImport
 herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots PhotoActions PhotoMore CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderSources FinderTerms FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
 seguridad: CyberDiag CyberFiles CyberLab CyberLan CyberLookups CyberNet CyberPasswords CyberTools CyberUrl PwnedCheck NetPath SafetyCheck
-asistente: Assistant LlmPrompts LocalLlm
+asistente: Assistant LlmPrompts LocalLlm Relations
 inicio: HomeReview PlanInicio Summary SummaryMore Recent WeekReview GoTo IncomingLinks SharedIntake ShowMode
 ajustes: PermissionManager PermissionGuideGate PermissionFeatures PermissionAsk AppUpdates Licenses
 
