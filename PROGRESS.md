@@ -1,6 +1,15 @@
 # Progreso
 
 
+## 22-dic-2026 · Estudio de diseño, entrega D1 (en curso: solo la base)
+
+- Modelo del lienzo, dibujo único para pantalla y exportación, PNG, JPEG y PDF propio. **Aún no hay pantallas ni sale en la app.**
+- DisenoTest 10/10. El lienzo capturado y el archivo exportado difieren menos de 2 niveles de 255 de media. El PDF se abre con un
+  lector ajeno.
+- Fase roja: 9 fallos metidos, 7 detectados. Para otro se añadió una comprobación; el último cambia por igual pantalla y archivo.
+- `compileKotlinIosArm64` EXIT 0. Sin probar en simulador ni en iPhone.
+- Lo que falta está en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md`, «Punto de reanudación».
+
 ## 22-dic-2026 · Editor de fotos, bloque 1b (fidelidad del original)
 
 - **Original exacto.** `PhotoPicker` (PHPicker, representación actual) copia el archivo elegido sin abrirlo: mismos bytes, formato y

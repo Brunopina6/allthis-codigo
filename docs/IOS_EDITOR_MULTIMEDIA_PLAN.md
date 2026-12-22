@@ -191,7 +191,7 @@ medicamentos; 5) mi alquiler.
 | 1 | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 1b. Fidelidad del original | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 2–8 | Pendientes |
-| Estudio de diseño D1–D7 | **D1 es lo siguiente** |
+| Estudio de diseño D1–D7 | **D1 en curso**: base hecha y probada en el PC, sin pantallas; no aparece en la app |
 
 Nada está verificado en un iPhone.
 
@@ -203,8 +203,15 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
 
 **Orden a partir de aquí:**
 1. **1b. Fidelidad: hecho** (PROGRESS, «bloque 1b»). Añade `data/PhotoPicker.kt` y `PhotoProjects.renderSmall`.
-2. **D1 del estudio de diseño**, sobre el mismo motor, y **bloque 2** (color avanzado y máscaras). Después, el resto de las dos tablas.
-3. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
+2. **D1 del estudio de diseño, en curso.**
+   - Hecho: `data/Design.kt` (objetos, capas, bloqueo, ajuste a guías, historial, tamaños), `ui/DesignDraw.kt` (un solo dibujo para el
+     lienzo y para exportar, con Skia en iPhone y PC), `ui/ImageCodec.kt` (PNG y JPEG) y `data/PdfPages.kt` (PDF propio). `DisenoTest`.
+   - Decisión: el PDF lleva cada página como imagen, porque Skiko 0.9.22.2 no incluye PDF. El texto no se puede seleccionar y hay que
+     decirlo al exportar.
+   - Falta: guardar proyectos en su carpeta (con las mismas garantías que las fotos y protegidos en CleanThis), pantalla de inicio,
+     lienzo con gestos y controles, añadir imágenes con `PhotoPicker`, exportar, accesibilidad, capturas y consumidores.
+3. **Bloque 2** (color avanzado y máscaras) y el resto de las dos tablas.
+4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 
 **Límites conocidos del bloque 1:**
