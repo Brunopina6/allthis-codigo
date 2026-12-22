@@ -315,6 +315,27 @@ object Zip {
         }
     }
 
+    /**
+     * Una entrada guardada aún comprimida, sin el resto del ZIP (para no retener el archivo entero en memoria).
+     * [open] la descomprime cuando hace falta.
+     */
+    class Packed internal constructor(private val data: ByteArray, private val method: Int, val size: Int) {
+        val compressedSize: Int get() = data.size
+        fun open(): ByteArray = when (method) {
+            0 -> data.copyOf()
+            8 -> Inflate(data, 0, data.size, size).run()
+            else -> throw AndroidImportException("La copia usa una compresión desconocida.")
+        }
+    }
+
+    fun pack(z: ByteArray, e: Entry): Packed {
+        val p = e.offset
+        if (p + 30 > z.size || le32(z, p) != 0x04034b50) throw AndroidImportException("Una entrada del ZIP está dañada.")
+        val start = p + 30 + le16(z, p + 26) + le16(z, p + 28)
+        if (start + e.compressed > z.size) throw AndroidImportException("Una entrada del ZIP está incompleta.")
+        return Packed(z.copyOfRange(start, start + e.compressed), e.method, e.size)
+    }
+
     private fun le16(b: ByteArray, o: Int) = (b[o].toInt() and 0xff) or ((b[o + 1].toInt() and 0xff) shl 8)
     private fun le32(b: ByteArray, o: Int) = le16(b, o) or (le16(b, o + 2) shl 16)
 }

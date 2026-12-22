@@ -23,7 +23,8 @@
   - Se actualiza cada 20 s solo mientras lo ves, durante 10 minutos como mucho; luego pide «Actualizar».
   - La app no mueve los autobuses por su cuenta ni dibuja rutas inventadas. Si el directo falla, el autobús se queda donde
     estaba y a los 2 minutos se quita. Las paradas y los horarios siguen.
-  - Aún no se dibuja el trazado de las líneas.
+- **Trazado oficial de la línea.** Al abrir una salida se dibuja en el mapa el recorrido que publica el operador. Si no lo publica,
+  no se dibuja nada y se dice: se ve solo la lista de paradas. La app nunca une paradas en línea recta.
 
 ## iPhone 0.17.1 (20) · 21-dic-2026 · versión de prueba, sin publicar
 

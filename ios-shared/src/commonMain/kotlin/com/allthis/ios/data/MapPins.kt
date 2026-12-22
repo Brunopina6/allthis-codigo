@@ -22,6 +22,9 @@ data class MapPin(
     val radiusMeters: Int? = null,
 )
 
+/** Línea del mapa. Solo para trazados oficiales (shapes.txt): nunca para unir paradas en línea recta. */
+data class MapLine(val id: String, val points: List<LatLon>, val tone: PinTone)
+
 /** Encuadre del mapa: centro y alto/ancho en grados (como MKCoordinateRegion). */
 data class MapFrame(val center: LatLon, val latSpan: Double, val lonSpan: Double)
 

@@ -85,14 +85,31 @@ compileKotlinIosArm64 EXIT 0. Sin probar en un iPhone.
 - `TransitSection`: refresco cada 20 s mientras la tarjeta está compuesta (al salir, otra carga u otra zona se cancela). Hace
   una petición tras otra, como mucho 30 veces (10 min), y luego pide «Actualizar». Si falla, se queda la última posición sin
   moverla y al caducar se quita. Paradas y horarios siguen.
-- **Sin trazado:** los GTFS de Tuvisa, Bilbobus, Bizkaibus y Alavabus traen shapes.txt, pero AllThis aún no lo lee. Por eso no se
-  dibuja ninguna línea entre paradas: el recorrido sigue siendo la lista de paradas.
+- En este commit todavía no hay trazado (va en el quinto).
 
 Pruebas del cuarto commit:
 - TransporteMapaTest 5/5 (nueva): pines, movimiento con el mismo id, caducidad, no solapar con tope y no refrescar fuera de
   pantalla. Roja con el filtro de frescura quitado y sin refresco: fallan 3 de 5.
 - TransporteTest 32, Recorridos 12, RecorridoSimulador 3, AlrededorFuentes 23, Arquitectura 3, Mapas 7, MapaElegir 8 y
   RecargaFiltros 15, todas EXIT 0. compileKotlinIosArm64 EXIT 0.
+
+**Quinto commit: trazado oficial (shapes.txt).** Al abrir una salida se dibuja su shape en el mapa.
+- `TransitShapes` (movilidad) guarda shapes.txt comprimido y suelto, con `Zip.pack`/`Zip.Packed`, sin retener el ZIP entero. Tope:
+  48 MB sin comprimir. Lo lee al pedirlo, en bytes, buscando solo ese shape_id. Recuerda los 6 últimos.
+- Se lee fuera del hilo de la pantalla y de uno en uno (`TransitRepo.shape`, Mutex), con el plazo de las salidas.
+- Medido en el PC con los archivos reales del 22-dic:
+  - Tuvisa: 85 ms la primera vez (267 puntos).
+  - Bizkaibus: 454 ms (1.613 puntos; 16,6 MB comprimido).
+  - Desde la caché: 0 ms.
+  - En el iPhone no está medido.
+- Sin shape_id o sin shapes.txt no se dibuja ninguna línea y se dice «no publica el trazado de este viaje».
+- El mapa común acepta `lines`. En el iPhone son `MKPolyline(coordinates:count:)` (iOS 4+, copia los puntos) y
+  `MKPolylineRenderer` (iOS 7+), comprobados con sosumi.
+- Pruebas:
+  - TransporteMapaTest 8/8 con 3 nuevas: lectura por bytes, S1 frente a S10, comillas, otro orden de columnas, con y sin trazado.
+  - Fase roja: sin dibujar la línea o sin comprobar el id con comillas falla la prueba correspondiente.
+  - Además, los mismos consumidores que el cuarto commit, AndroidImport 12 y OptimizarTv 34 (usan Zip): todas EXIT 0.
+  - compileKotlinIosArm64 EXIT 0.
 
 **Pruebas del segundo commit:**
 - TransporteTest 31/31, con 8 nuevas.

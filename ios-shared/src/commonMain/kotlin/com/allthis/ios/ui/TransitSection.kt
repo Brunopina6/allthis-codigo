@@ -75,6 +75,9 @@ fun TransitSection(center: LatLon?) {
     var cars by remember(center) { mutableStateOf<List<VehiclePos>>(emptyList()) }
     var live by remember(center) { mutableStateOf<TransitIndex.Feed?>(null) }
     var stopped by remember(center) { mutableStateOf(false) }
+    /** Trazado oficial de la salida abierta (vacío si no hay) y qué se dice de él. */
+    var shape by remember(center) { mutableStateOf<List<LatLon>>(emptyList()) }
+    var shapeNote by remember(center) { mutableStateOf<String?>(null) }
     /**
      * La carga en curso: «Cancelar», otro operador u otra zona la cortan, no solo la ignoran. La descarga también se corta: la de
      * Transporte cancela su petición de red (`TransitNet`, en el iPhone `URLSessionTask.cancel()`).
@@ -207,6 +210,22 @@ fun TransitSection(center: LatLon?) {
         stopped = true
     }
 
+    // Al abrir una salida se pide su trazado oficial (shapes.txt). Sin él no se dibuja nada: queda la lista de paradas.
+    LaunchedEffect(open, feed) {
+        shape = emptyList(); shapeNote = null
+        val d = open ?: return@LaunchedEffect
+        val g = feed ?: return@LaunchedEffect
+        if (!g.hasShape(d.tripId)) { shapeNote = "$chosen no publica el trazado de este viaje: se ve solo la lista de paradas."; return@LaunchedEffect }
+        shapeNote = "Cargando el trazado oficial…"
+        val pts = try { TransitRepo.shape(g, d.tripId) } catch (e: Throwable) { if (e is CancellationException) throw e; null }
+        shape = pts.orEmpty().takeIf { it.size >= 2 }.orEmpty()
+        shapeNote = when {
+            pts == null -> "El trazado está tardando demasiado: se ve solo la lista de paradas."
+            shape.isEmpty() -> "No se ha podido leer el trazado de este viaje: se ve solo la lista de paradas."
+            else -> "Trazado oficial de la línea ${d.line} en el mapa, según $chosen."
+        }
+    }
+
     fun cancel() {
         stop(); busy = false
         status = "Cancelado." + if (feeds != null && chosen.isNotBlank()) " Pulsa «Actualizar $chosen» para volver a intentarlo." else ""
@@ -262,11 +281,14 @@ fun TransitSection(center: LatLon?) {
             ofStop.forEach { d ->
                 val mine = open?.let { it.tripId == d.tripId && it.stop.id == d.stop.id && it.scheduled == d.scheduled } == true
                 DepartureRow(d, Transit.minutesText(d, now), center?.let { LeaveBy.text(d, it, now) }) { open = if (mine) null else d }
-                if (mine) feed?.let { g -> TransitPath(remember(g, d.tripId, d.scheduled) { g.path(d) }) }
+                if (mine) feed?.let { g ->
+                    TransitPath(remember(g, d.tripId, d.scheduled) { g.path(d) })
+                    shapeNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(start = 12.dp, top = 2.dp).testTag("transporte-trazado")) }
+                }
             }
         }
         vehicles?.takeIf { vehiclesAt?.let { t -> Transit.fresh(t, epoch) } ?: true }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vehiculos")) }
-        feed?.let { g -> if (center != null && !busy) TransitMap(g, center, cars, epoch, chosen, live?.positions != null, stopped) }
+        feed?.let { g -> if (center != null && !busy) TransitMap(g, center, cars, epoch, chosen, live?.positions != null, stopped, shape) }
         feed?.let { g ->
             TransitPlanner(chosen, g)
             Text(Transit.validityText(g.validity, now.date), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vigencia"))

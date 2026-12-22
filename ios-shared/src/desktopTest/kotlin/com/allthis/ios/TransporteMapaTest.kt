@@ -45,10 +45,13 @@ class TransporteMapaTest {
     private val e = Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0))
     private var ahora = e
 
-    private fun gtfs() = ZipWriter.write(listOf(
+    private val trazado = "shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\r\nS1,42.8470,-2.6720,2\r\nS10,40.0,-3.0,1\r\nS1,42.8468,-2.6716,1\r\nS1,42.8900,-2.6990,3\r\n"
+
+    private fun gtfs(shapes: Boolean = false) = ZipWriter.write(listOfNotNull(
         "stops.txt" to "stop_id,stop_name,stop_lat,stop_lon\nP1,Parada Ejemplo,42.8468,-2.6716\nP2,Parada Lejos,42.9,-2.7\n".encodeToByteArray(),
         "routes.txt" to "route_id,route_short_name,route_long_name,route_color\nR1,5,Ejemplo - Centro,ffdd00\nR2,,Circular larga,00aa00\n".encodeToByteArray(),
-        "trips.txt" to "route_id,service_id,trip_id,trip_headsign\nR1,LAB,T1,CENTRO\n".encodeToByteArray(),
+        "trips.txt" to "route_id,service_id,trip_id,trip_headsign,shape_id\nR1,LAB,T1,CENTRO,S1\n".encodeToByteArray(),
+        if (shapes) "shapes.txt" to trazado.encodeToByteArray() else null,
         "calendar.txt" to "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nLAB,1,1,1,1,1,0,0,20260101,20271231\n".encodeToByteArray(),
         "stop_times.txt" to "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,10:05:00,10:05:00,P1,1\nT1,10:20:00,10:20:00,P2,2\n".encodeToByteArray(),
     ))
@@ -119,6 +122,54 @@ class TransporteMapaTest {
         // Ninguno de los pines dibuja recorrido: sin círculos ni líneas.
         assertTrue(p.all { it.radiusMeters == null })
     }
+
+    /** shapes.txt se lee por bytes: solo el shape_id pedido (S1, no S10), en el orden de shape_pt_sequence. */
+    @Test fun trazadoOficialDelArchivo() {
+        val b = ("\uFEFF" + trazado).encodeToByteArray()
+        assertEquals(listOf(42.8468, 42.8470, 42.8900), com.allthis.ios.data.TransitShapes.scan(b, "S1").map { it.lat })
+        assertEquals(1, com.allthis.ios.data.TransitShapes.scan(b, "S10").size)
+        assertTrue(com.allthis.ios.data.TransitShapes.scan(b, "S").isEmpty())
+        // Otro orden de columnas y comillas.
+        val q = "shape_pt_sequence,shape_id,shape_pt_lon,shape_pt_lat\n2,\"A,1\",-2.0,42.1\n1,\"A,1\",-2.1,42.0\n3,\"B\",-2.2,42.2\n".encodeToByteArray()
+        assertEquals(listOf(42.0, 42.1), com.allthis.ios.data.TransitShapes.scan(q, "A,1").map { it.lat })
+        // Sin columnas de trazado, nada.
+        assertTrue(com.allthis.ios.data.TransitShapes.scan("a,b\n1,2\n".encodeToByteArray(), "1").isEmpty())
+        val con = Transit.load(gtfs(shapes = true))!!
+        assertTrue(con.hasShape("T1"))
+        assertEquals(3, kotlinx.coroutines.runBlocking { TransitRepo.shape(con, "T1") }!!.size)
+        val sin = Transit.load(gtfs())!!
+        assertFalse(sin.hasShape("T1"))
+        assertEquals(emptyList(), kotlinx.coroutines.runBlocking { TransitRepo.shape(sin, "T1") })
+    }
+
+    private fun abrirSalida(conTrazado: Boolean) {
+        TransitRepo.getText = { url -> if (url == TransitIndex.GTFS_INDEX) """{"data":{"Tuvisa":[{"url":"https://x/t.zip"}]}}""" else null }
+        TransitRepo.getBytes = { url -> if (url.endsWith("t.zip")) gtfs(shapes = conTrazado) else null }
+        rule.setContent { TransitSection(center) }
+        pedir()
+        esperar { rule.onAllNodesWithTag("transporte-salida").fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithTag("transporte-salida")[0].performClick()
+        esperar { rule.onAllNodesWithTag("transporte-trazado").fetchSemanticsNodes().isNotEmpty() && !hayTexto("Cargando el trazado") }
+    }
+
+    /** Abrir una salida dibuja su trazado oficial; al cerrarla se quita. */
+    @Test fun abrirSalidaDibujaElTrazadoOficial() {
+        abrirSalida(conTrazado = true)
+        esperar { MapDesktop.lastLines.size == 1 }
+        assertEquals(3, MapDesktop.lastLines.single().points.size)
+        rule.onNodeWithTag("transporte-trazado").assertTextContains("Trazado oficial", substring = true)
+        rule.onAllNodesWithTag("transporte-salida")[0].performClick()
+        esperar { MapDesktop.lastLines.isEmpty() }
+    }
+
+    /** Sin trazado publicado no se dibuja ninguna línea (tampoco paradas unidas en recto) y se dice. */
+    @Test fun sinTrazadoNoSeDibujaLinea() {
+        abrirSalida(conTrazado = false)
+        assertTrue(MapDesktop.lastLines.isEmpty())
+        rule.onNodeWithTag("transporte-trazado").assertTextContains("no publica el trazado", substring = true)
+    }
+
+    private fun hayTexto(s: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(s, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun elVehiculoSeMueveConLosDatosYLoCaducadoSeQuita() {
         var pos: ByteArray? = posiciones(coche("v1", "T1", "R1", 42.8469f, -2.6717f, e))

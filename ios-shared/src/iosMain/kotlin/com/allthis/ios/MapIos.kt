@@ -8,12 +8,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.UIKitView
 import com.allthis.ios.data.LatLon
 import com.allthis.ios.data.MapFrame
+import com.allthis.ios.data.MapLine
 import com.allthis.ios.data.MapPin
 import com.allthis.ios.data.PinTone
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCAction
 import kotlinx.cinterop.ObjCSignatureOverride
+import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.cValue
+import kotlinx.cinterop.get
+import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.useContents
 import platform.CoreLocation.CLLocationCoordinate2D
 import platform.Foundation.NSSelectorFromString
@@ -28,6 +32,8 @@ import platform.MapKit.MKMarkerAnnotationView
 import platform.MapKit.MKOverlayProtocol
 import platform.MapKit.MKOverlayRenderer
 import platform.MapKit.MKPointAnnotation
+import platform.MapKit.MKPolyline
+import platform.MapKit.MKPolylineRenderer
 import platform.MapKit.addOverlay
 import platform.MapKit.overlays
 import platform.MapKit.removeOverlays
@@ -62,6 +68,8 @@ private class MapDelegate : NSObject(), MKMapViewDelegateProtocol {
     var onMoved: ((LatLon) -> Unit)? = null
     /** Color de cada círculo (el del lugar, el del radio de búsqueda…). Se compara por identidad. */
     val circleTones = mutableListOf<Pair<MKCircle, PinTone>>()
+    /** Color de cada trazado oficial. Se compara por identidad. */
+    val lineTones = mutableListOf<Pair<MKPolyline, PinTone>>()
 
     /** mapView(_:regionDidChangeAnimated:) (iOS 3+): el mapa terminó de moverse; se pasa su centro. */
     @ObjCSignatureOverride
@@ -92,6 +100,11 @@ private class MapDelegate : NSObject(), MKMapViewDelegateProtocol {
 
     @ObjCSignatureOverride
     override fun mapView(mapView: MKMapView, rendererForOverlay: MKOverlayProtocol): MKOverlayRenderer {
+        (rendererForOverlay as? MKPolyline)?.let { l ->
+            // MKPolylineRenderer (iOS 7+): solo trazados oficiales.
+            val tone = lineTones.firstOrNull { it.first === l }?.second ?: PinTone.VEHICLE
+            return MKPolylineRenderer(polyline = l).apply { strokeColor = pinColor(tone).ui(0.85f); lineWidth = 4.0 }
+        }
         val c = rendererForOverlay as? MKCircle ?: return MKOverlayRenderer(overlay = rendererForOverlay)
         val tone = circleTones.firstOrNull { it.first === c }?.second ?: PinTone.PLACE
         return MKCircleRenderer(circle = c).apply {
@@ -128,13 +141,14 @@ private class MapHolder {
     var me: LatLon? = null
     /** Círculos dibujados (id, centro, radio): solo se rehacen si cambian. */
     var circles: List<Triple<String, LatLon, Int>>? = null
+    var lines: List<MapLine>? = null
     var frame: MapFrame? = null
     val annotations = mutableMapOf<String, PinAnnotation>()
 }
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, onPinTap: (String) -> Unit, modifier: Modifier, me: LatLon?, onPick: ((LatLon) -> Unit)?, onMoved: ((LatLon) -> Unit)?) {
+actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, onPinTap: (String) -> Unit, modifier: Modifier, me: LatLon?, onPick: ((LatLon) -> Unit)?, onMoved: ((LatLon) -> Unit)?, lines: List<MapLine>) {
     val holder = remember { MapHolder() }
     val tap = rememberUpdatedState(onPinTap)
     val pick = rememberUpdatedState(onPick)
@@ -158,7 +172,7 @@ actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, o
         modifier = modifier,
         update = { map ->
             holder.longPress?.enabled = onPick != null
-            if (holder.pins != pins || holder.me != me) {
+            if (holder.pins != pins || holder.me != me || holder.lines != lines) {
                 holder.pins = pins; holder.me = me
                 // Se actualiza por id (antes se quitaba y ponía todo): un vehículo con el mismo id se desplaza a su nueva posición
                 // (MKAnnotation.coordinate es observable, iOS 4+) sin parpadeo ni perder la selección. Cambiar color o globo lo rehace.
@@ -178,10 +192,21 @@ actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, o
                     if (holder.annotations[p.id] == null) { holder.annotations[p.id] = a; map.addAnnotation(a) }
                 }
                 val circles = pins.mapNotNull { p -> p.radiusMeters?.let { Triple(p.id, p.position, it) } }
-                if (circles != holder.circles) {
-                    holder.circles = circles
+                if (circles != holder.circles || lines != holder.lines) {
+                    holder.circles = circles; holder.lines = lines
                     map.removeOverlays(map.overlays)
                     holder.delegate.circleTones.clear()
+                    holder.delegate.lineTones.clear()
+                    lines.filter { it.points.size >= 2 }.forEach { l ->
+                        // MKPolyline(coordinates:count:) (iOS 4+) copia los puntos: el bloque memScoped puede liberarlos después.
+                        val poly = memScoped {
+                            val arr = allocArray<CLLocationCoordinate2D>(l.points.size)
+                            l.points.forEachIndexed { i, p -> arr[i].latitude = p.lat; arr[i].longitude = p.lon }
+                            MKPolyline.polylineWithCoordinates(arr, l.points.size.toULong())
+                        }
+                        holder.delegate.lineTones += poly to l.tone
+                        map.addOverlay(poly)
+                    }
                     pins.forEach { p ->
                         p.radiusMeters?.let { r ->
                             val c = MKCircle.circleWithCenterCoordinate(coord(p.position), r.toDouble())

@@ -12,6 +12,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDateTime
 import kotlin.coroutines.resume
 
@@ -147,6 +148,20 @@ object TransitRepo {
         val (list, slow) = within(limits.departuresMs) { awaitWork(job) }
         if (slow) { job.cancel(); TechLog.event("transporte", "salidas-plazo") }
         return list
+    }
+
+    private val shapeLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Trazado oficial de un viaje, leído fuera del hilo de la pantalla y de uno en uno. Vacío si el operador no lo publica;
+     * null si tarda más de [Limits.departuresMs].
+     */
+    suspend fun shape(feed: GtfsFeed, tripId: String): List<LatLon>? {
+        if (!feed.hasShape(tripId)) return emptyList()
+        val job = work.async { shapeLock.withLock { feed.shape(tripId) } }
+        val (pts, slow) = within(limits.departuresMs) { awaitWork(job) }
+        if (slow) { job.cancel(); TechLog.event("transporte", "trazado-plazo") }
+        return pts
     }
 
     /** Un archivo de tiempo real; null si no llega a tiempo o falla (los horarios se quedan como «Horario»). */

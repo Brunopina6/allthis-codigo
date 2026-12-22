@@ -25,6 +25,8 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.data.GtfsFeed
 import com.allthis.ios.data.LatLon
 import com.allthis.ios.data.Links
+import com.allthis.ios.data.MapLine
+import com.allthis.ios.data.MapPin
 import com.allthis.ios.data.MapPins
 import com.allthis.ios.data.PinTone
 import com.allthis.ios.data.TransitRepo
@@ -36,16 +38,22 @@ import com.allthis.ios.data.VehiclePos
  * línea y, si el viaje está en el horario, su destino; tocar una parada, cómo llegar andando con Mapas.
  */
 @Composable
-internal fun TransitMap(feed: GtfsFeed, center: LatLon, cars: List<VehiclePos>, now: Long, name: String, publishes: Boolean, stopped: Boolean) {
+internal fun TransitMap(feed: GtfsFeed, center: LatLon, cars: List<VehiclePos>, now: Long, name: String, publishes: Boolean, stopped: Boolean,
+    shape: List<LatLon> = emptyList()) {
     val near = remember(feed, center) { feed.nearStops(center, 500) }
     if (near.isEmpty()) return
     val pins = remember(feed, near, cars, now) { MapPins.transit(feed, near, cars, center, now) }
     // El encuadre sale de las paradas y del punto buscado: no salta cada vez que llega una posición.
-    val frame = remember(feed, near, center) { MapPins.frame(MapPins.transit(feed, near, emptyList(), center, now), center) }
+    // Con un trazado abierto se encuadra el trazado entero (lo ha pedido quien lo abre).
+    val frame = remember(feed, near, center, shape) {
+        if (shape.size >= 2) MapPins.frame(shape.map { MapPin("", it, "") }, center)
+        else MapPins.frame(MapPins.transit(feed, near, emptyList(), center, now), center)
+    }
+    val lines = remember(shape) { if (shape.size >= 2) listOf(MapLine("trazado", shape, PinTone.VEHICLE)) else emptyList() }
     var selected by remember(feed, center) { mutableStateOf<String?>(null) }
     val current = pins.firstOrNull { it.id == selected }
     Column(Modifier.fillMaxWidth().padding(top = 10.dp).testTag("transporte-mapa")) {
-        AllThisMap(pins, frame, current?.id, { selected = it }, Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(22.dp)))
+        AllThisMap(pins, frame, current?.id, { selected = it }, Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(22.dp)), lines = lines)
         val n = pins.count { it.tone == PinTone.VEHICLE }
         val minutes = TransitRepo.limits.refreshRounds * TransitRepo.limits.refreshMs / 60_000
         val note = when {

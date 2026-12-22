@@ -75,7 +75,7 @@ object GtfsCsv {
 
 data class TransitStop(val id: String, val name: String, val lat: Double, val lon: Double)
 data class TransitRoute(val id: String, val short: String, val long: String, val color: String)
-data class TransitTrip(val id: String, val routeId: String, val serviceId: String, val headsign: String)
+data class TransitTrip(val id: String, val routeId: String, val serviceId: String, val headsign: String, val shapeId: String = "")
 
 /** Una salida: hora del horario y, si llega, el retraso del operador (segundos; negativo = adelantado). */
 data class Departure(
@@ -133,6 +133,8 @@ class GtfsFeed internal constructor(
     private val rawTransfers: List<RawTransfer>,
     /** Último día que cubre el archivo según el operador (feed_info.txt), «AAAAMMDD». */
     private val feedEnd: String,
+    /** Trazados oficiales (shapes.txt), si el operador los publica. */
+    private val shapes: TransitShapes? = null,
     stopTimes: () -> ByteArray,
 ) {
     internal data class Weekly(val days: BooleanArray, val start: String, val end: String)
@@ -176,6 +178,15 @@ class GtfsFeed internal constructor(
     internal fun serviceDays(today: LocalDate) = listOf(today.minus(1, DateTimeUnit.DAY), today, today.plus(1, DateTimeUnit.DAY))
 
     fun plan(from: TransitPlace, to: TransitPlace, now: LocalDateTime): List<TransitJourney> = planner.plan(from, to, now)
+
+    /** ¿Publica el operador el trazado de este viaje? */
+    fun hasShape(tripId: String): Boolean = shapes != null && trips[tripId]?.shapeId?.isNotBlank() == true
+
+    /** Trazado oficial del viaje; vacío si no lo hay. Lee el archivo: llamarlo fuera del hilo de la pantalla ([TransitRepo.shape]). */
+    internal fun shape(tripId: String): List<LatLon> {
+        val id = trips[tripId]?.shapeId?.takeIf { it.isNotBlank() } ?: return emptyList()
+        return shapes?.of(id).orEmpty()
+    }
 
     /** Paradas que quedan de una salida, con su hora, empezando por donde se sube. */
     fun path(d: Departure): List<TransitCall> {
@@ -325,9 +336,11 @@ object Transit {
             val id = r["route_id"].orEmpty()
             id to TransitRoute(id, r["route_short_name"].orEmpty(), r["route_long_name"].orEmpty(), r["route_color"].orEmpty())
         }
+        val shapeIds = HashMap<String, String>()
         val trips = GtfsCsv.rows(text("trips.txt") ?: return null).associate { r ->
             val id = r["trip_id"].orEmpty()
-            id to TransitTrip(id, r["route_id"].orEmpty(), r["service_id"].orEmpty(), r["trip_headsign"].orEmpty())
+            val shape = r["shape_id"].orEmpty().let { s -> shapeIds.getOrPut(s) { s } }
+            id to TransitTrip(id, r["route_id"].orEmpty(), r["service_id"].orEmpty(), r["trip_headsign"].orEmpty(), shape)
         }
         val names = listOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
         val weekly = GtfsCsv.rows(text("calendar.txt").orEmpty()).associate { r ->
@@ -340,7 +353,8 @@ object Transit {
         val transfers = GtfsCsv.rows(text("transfers.txt").orEmpty()).filter { it["from_trip_id"].isNullOrEmpty() && it["from_route_id"].isNullOrEmpty() && it["to_route_id"].isNullOrEmpty() }
             .map { GtfsFeed.RawTransfer(it["from_stop_id"].orEmpty(), it["to_stop_id"].orEmpty(), it["transfer_type"]?.toIntOrNull() ?: 0, it["min_transfer_time"]?.toIntOrNull()) }
         val end = GtfsCsv.rows(text("feed_info.txt").orEmpty()).firstOrNull()?.get("feed_end_date").orEmpty()
-        GtfsFeed(stops, routes, trips, weekly, exceptions, parents, transfers, end) { Zip.read(zip, st) }
+        val shapes = entries["shapes.txt"]?.let { TransitShapes.of(zip, it) }
+        GtfsFeed(stops, routes, trips, weekly, exceptions, parents, transfers, end, shapes) { Zip.read(zip, st) }
     }.getOrNull()
 
     /** Pone el retraso del operador en cada salida que lo tenga; las demás siguen siendo «Horario». */
