@@ -1,5 +1,42 @@
 # Progreso
 
+## 22-dic-2026 · Transporte «no muestra nada y se queda pensando» (rama `codex-claude/transporte`, sin subir)
+
+**Fuentes oficiales medidas hoy desde el PC** (Moveuskadi, sin ubicación): los dos índices responden 301 hacia
+`s3.itbatera.euskadi.eus` y luego 200 en 0,2–0,3 s (8,6 y 17 KB; 35 operadores con horario, 28 con algún archivo en directo). ZIP de
+Tuvisa 1,3 MB en 0,6 s (stop_times 6 MB descomprimido), AlavaBus 1,9 MB, BilboBus 3,5 MB (15 MB), Bizkaibus 25 MB en 1,1 s (76 MB).
+Certificados TLS 1.3 válidos (Izenpe), con SCT. Con esos archivos, en el PC, la cadena entera funciona: Tuvisa da 21 salidas
+cerca del centro de Vitoria y las 21 con retraso en directo; 68 posiciones actuales.
+
+**Horario y tiempo real son cosas distintas, por operador:** Tuvisa publica retrasos por parada y posiciones al día (unos 60 s).
+Bizkaibus solo da el retraso del viaje entero y su cabecera llega con unos 93 s de antigüedad, así que con el límite de 120 s a menudo
+queda como «Horario». El archivo de retrasos de Metro Bilbao llega sin ningún retraso. El de posiciones de BilboBus llegó vacío
+(0 bytes). Siete operadores no publican tiempo real.
+
+**Causa en el iPhone de Bruno: no demostrada** (no hay iPhone ni macOS aquí). Defectos demostrados con pruebas rojas, que
+encajan con el síntoma:
+- Sin plazo total. iOS solo corta tras 60 s sin recibir nada, así que una descarga lenta dejaba «Descargando…» sin fin y sin botón para
+  reintentar.
+- El ZIP (1–25 MB) se leía en el hilo de la pantalla: la prueba vio `main`.
+- «Ver operadores» no decía nada mientras esperaba.
+- Un stop_times.txt dañado lanzaba una excepción sin capturar al buscar salidas.
+- Un archivo de posiciones vacío se presentaba como «Ningún vehículo a menos de 1 km».
+
+**Cambio:**
+- Plazos: lista de operadores 20 s, ZIP 150 s, prepararlo 90 s y cada archivo en directo 20 s. Al agotarse, un mensaje distinto
+  para cada caso y «Actualizar».
+- La lectura del ZIP, con stop_times incluido, se hace en segundo plano. Si se deja de esperar, «Actualizar» recoge ese mismo
+  trabajo.
+- Una respuesta que llega tarde se descarta.
+- La caché solo guarda horarios leídos enteros.
+- El registro técnico apunta cada paso sin ubicación (`transporte · zip tuvisa 1269kb 0s`, `preparado`, `danado`, `zip-plazo`…).
+
+**Pruebas:** TransporteTest 23/23 (5 nuevas, rojas antes), RecorridosTest 12, AlrededorFuentesTest 23, ArquitecturaTest 3 y
+RecorridoSimuladorTest 3, todas con EXIT 0. compileKotlinIosArm64 EXIT 0. Con los ZIP oficiales reales, el nuevo camino da horarios
+válidos de Tuvisa, BilboBus, Bizkaibus y AlavaBus.
+
+**Sin probar:** el simulador, un iPhone real y la velocidad de Kotlin/Native al leer los ZIP grandes.
+
 ## 22-dic-2026 · Espera del asistente en la primera apertura (rama `codex-claude/espera-asistente`, solo prueba)
 
 **Ejecución 50911827092** (`5893d19`, build 20): `testZAlrededorConRedReal` pasa entera (268,9 s). `testUsoCompleto` falla en la

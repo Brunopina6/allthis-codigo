@@ -1,5 +1,19 @@
 # Changelog
 
+## Sin versión · Transporte · 22-dic-2026 · sin publicar
+
+- **Transporte ya no se queda «pensando» sin fin.** Cada paso tiene un plazo:
+  - lista de operadores: 20 s;
+  - descarga de horarios: 150 s;
+  - prepararlos: 90 s;
+  - cada dato en directo: 20 s.
+
+  Si se pasa, dice qué ha ocurrido y deja pulsar «Actualizar».
+- Los horarios se preparan sin parar la pantalla. «Ver operadores» dice que está buscando.
+- Un horario dañado se dice en vez de fallar.
+- Si un operador manda las posiciones vacías, se dice que no está enviando posiciones, no que no hay vehículos cerca.
+- La causa en tu iPhone no está demostrada. El registro técnico apunta ahora cada paso (tamaño y segundos, sin ubicación).
+
 ## iPhone 0.17.1 (20) · 21-dic-2026 · versión de prueba, sin publicar
 
 Respecto a la 0.17.1 (19): misma app con un cambio en el asistente de permisos y otro en la prueba del simulador. Sin probar en un

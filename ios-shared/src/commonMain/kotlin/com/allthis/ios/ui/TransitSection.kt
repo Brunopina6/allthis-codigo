@@ -63,7 +63,9 @@ fun TransitSection(center: LatLon?) {
     var open by remember(center) { mutableStateOf<Departure?>(null) }
 
     /** La lista de operadores solo se guarda si se ha podido leer: una vacía por falta de conexión se vuelve a pedir. */
-    suspend fun index() = feeds ?: TransitRepo.index().also { if (it.isNotEmpty()) feeds = it }
+    suspend fun index(): TransitRepo.IndexAnswer = feeds?.let { TransitRepo.IndexAnswer(it, false) } ?: TransitRepo.index().also { if (it.feeds.isNotEmpty()) feeds = it.feeds }
+    fun noIndex(slow: Boolean) = if (slow) "Moveuskadi no responde: la lista de operadores no ha llegado en ${TransitRepo.limits.indexMs / 1000} s. Comprueba la conexión y vuelve a pulsar «Ver operadores»."
+        else "No se ha podido leer la lista de operadores de Moveuskadi. Comprueba la conexión."
 
     fun load(name: String) {
         val c = center ?: run { status = "Elige primero una zona o usa tu ubicación."; return }
@@ -71,12 +73,22 @@ fun TransitSection(center: LatLon?) {
         busy = true; status = "Descargando los horarios de $name…"; deps = emptyList(); vehicles = null; vehiclesAt = null; feed = null; open = null
         scope.launch {
             val all = index()
-            val f = all.firstOrNull { it.name == name }
+            val f = all.feeds.firstOrNull { it.name == name }
             if (mine != request) return@launch
-            if (f == null) { busy = false; status = if (all.isEmpty()) "No se ha podido leer la lista de operadores de Moveuskadi. Comprueba la conexión." else "Ese operador ya no está en Moveuskadi."; return@launch }
-            val got = TransitRepo.feed(f)
+            if (f == null) { busy = false; status = if (all.feeds.isEmpty()) noIndex(all.slow) else "Ese operador ya no está en Moveuskadi."; return@launch }
+            val answer = TransitRepo.feed(f) { if (mine == request) status = "Preparando los horarios de $name…" }
             if (mine != request) return@launch
-            if (got == null) { busy = false; status = "No se han podido descargar o leer los horarios de $name. Comprueba la conexión."; return@launch }
+            val got = answer.feed
+            if (got == null) {
+                busy = false
+                status = when (answer.problem) {
+                    TransitRepo.Problem.SLOW_DOWNLOAD -> "La descarga de los horarios de $name ha tardado demasiado (más de ${TransitRepo.limits.zipMs / 1000} s). Comprueba la conexión y pulsa «Actualizar $name»."
+                    TransitRepo.Problem.SLOW_PREPARE -> "Preparar los horarios de $name está tardando más de ${TransitRepo.limits.prepareMs / 1000} s. Pulsa «Actualizar $name» para seguir esperando."
+                    TransitRepo.Problem.BROKEN -> "El archivo de horarios de $name ha llegado dañado o incompleto. Pulsa «Actualizar $name» para descargarlo otra vez."
+                    else -> "No se han podido descargar los horarios de $name. Comprueba la conexión y pulsa «Actualizar $name»."
+                }
+                return@launch
+            }
             feed = got
             val near = got.nearStops(c, 500)
             if (near.isEmpty()) { busy = false; status = "$name no tiene paradas a menos de 500 m de este punto."; return@launch }
@@ -95,6 +107,7 @@ fun TransitSection(center: LatLon?) {
                 f.positions == null -> "$name no publica posiciones en directo."
                 fresh == null -> "No se han podido leer las posiciones en directo ahora."
                 fresh.isEmpty() && pos.isNotEmpty() -> "$name no confirma que sus posiciones en directo estén al día."
+                pos.isEmpty() -> "$name no está enviando posiciones en directo ahora."
                 else -> fresh.count { Geo.distanceMeters(c, LatLon(it.lat, it.lon)) <= 1000 }.let { n ->
                     if (n == 0) "Ningún vehículo de $name en directo a menos de 1 km." else "$n vehículo${if (n == 1) "" else "s"} de $name en directo a menos de 1 km."
                 }
@@ -117,12 +130,13 @@ fun TransitSection(center: LatLon?) {
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         AllThisTextField(query, { query = it }, "Operador (Tuvisa, BilboBus, Metro Bilbao…)", Modifier.fillMaxWidth().padding(top = 8.dp).testTag("transporte-operador"))
         val list = feeds
-        if (list == null) SubtleButton("Ver operadores", {
-            scope.launch {
+        if (list == null) SubtleButton(if (busy) "Buscando operadores…" else "Ver operadores", {
+            if (!busy) scope.launch {
                 busy = true
+                status = "Buscando operadores en Moveuskadi…"
                 val l = index()
                 busy = false
-                status = if (l.isEmpty()) "No se ha podido leer la lista de operadores de Moveuskadi. Comprueba la conexión." else null
+                status = if (l.feeds.isEmpty()) noIndex(l.slow) else null
             }
         }, Modifier.testTag("transporte-ver-operadores"), icon = AllThisIcons.Search)
         else {

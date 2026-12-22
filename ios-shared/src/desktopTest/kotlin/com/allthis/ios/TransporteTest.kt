@@ -72,7 +72,7 @@ class TransporteTest {
     }
 
     @Before fun antes() { TransitRepo.forget() }
-    @After fun despues() { Transit.clock = reloj; TransitRepo.getText = { null }; TransitRepo.getBytes = { null }; TransitRepo.forget() }
+    @After fun despues() { Transit.clock = reloj; TransitRepo.getText = { null }; TransitRepo.getBytes = { null }; TransitRepo.parse = { Transit.load(it) }; TransitRepo.limits = TransitRepo.Limits(); TransitRepo.forget() }
 
     @Test fun indiceOficialConYSinTiempoReal() {
         val g = """{"data":{"Tuvisa":[{"format":"GTFS","url":"https://x/tuvisa/gtfs_tuvisa.zip"}],"Irunbus":[{"url":"https://x/irun.zip"}],"Roto":[{"url":"no-zip"}]}}"""
@@ -343,6 +343,70 @@ class TransporteTest {
         rule.waitForIdle()
         rule.onNodeWithTag("transporte-estado").assertTextContains("Moveuskadi", substring = true)
         rule.onAllNodesWithTag("transporte-salida").assertCountEquals(0)
+    }
+
+    // ── 22-dic: Bruno ve que Transporte «no muestra nada y se queda pensando» ──
+
+    /** Una descarga de horarios que no termina no deja «Descargando…» para siempre: acaba con un aviso y se puede reintentar. */
+    @Test fun descargaQueNoTerminaAcabaConAvisoYReintento() {
+        conTuvisa()
+        TransitRepo.getBytes = { url -> if (url.endsWith("t.zip")) kotlinx.coroutines.awaitCancellation() else null }
+        assertEquals(150_000, TransitRepo.limits.zipMs)
+        TransitRepo.limits = TransitRepo.Limits(zipMs = 1_500)
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.onNodeWithTag("transporte-estado").assertTextContains("Descargando", substring = true)
+        rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("tardado demasiado", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("transporte-estado").assertTextContains("tardado demasiado", substring = true)
+        rule.onNodeWithTag("transporte-actualizar").assertExists()
+    }
+
+    /** La lista de operadores dice que se está buscando y, si Moveuskadi no contesta, lo dice en un plazo y deja volver a pedirla. */
+    @Test fun listaDeOperadoresQueNoLlegaAcabaConAviso() {
+        TransitRepo.getText = { kotlinx.coroutines.awaitCancellation() }
+        assertEquals(20_000, TransitRepo.limits.indexMs)
+        TransitRepo.limits = TransitRepo.Limits(indexMs = 1_500)
+        rule.setContent { TransitSection(center) }
+        rule.onNodeWithTag("transporte-ver-operadores").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("transporte-estado").assertTextContains("Buscando operadores", substring = true)
+        rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("no responde", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("transporte-estado").assertTextContains("no responde", substring = true)
+        rule.onNodeWithTag("transporte-ver-operadores").assertExists()
+    }
+
+    /** Leer el ZIP (1–25 MB en los operadores reales) no se hace en el hilo de la pantalla, que se quedaría parada. */
+    @Test fun horarioSePreparaFueraDelHiloDeLaPantalla() {
+        Transit.clock = { Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0)) }
+        conTuvisa()
+        var hilo = ""
+        TransitRepo.parse = { hilo = Thread.currentThread().name; Transit.load(it) }
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.waitUntil(5_000) { hilo.isNotEmpty() }
+        assertTrue(hilo.startsWith("DefaultDispatcher"), hilo)
+    }
+
+    /** Un horario con stop_times.txt dañado se dice en pantalla; no cierra la app ni deja la carga a medias. */
+    @Test fun horarioDanadoLoDiceSinCerrarse() {
+        Transit.clock = { Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0)) }
+        val zip = gtfs()
+        val e = com.allthis.ios.data.Zip.entries(zip).first { it.name == "stop_times.txt" }
+        zip[e.offset] = 0 // firma de la entrada rota: el índice del ZIP se lee, pero los horarios no
+        conTuvisa(zip)
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.waitUntil(5_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("dañado", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("transporte-estado").assertTextContains("dañado", substring = true)
+        rule.onNodeWithTag("transporte-actualizar").assertExists()
+    }
+
+    /** Un archivo de posiciones vacío (BilboBus lo publica así a veces) no es «ningún vehículo cerca»: el operador no está enviando nada. */
+    @Test fun posicionesVaciasNoSonNingunVehiculoCerca() {
+        Transit.clock = { Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0)) }
+        conTuvisa { url -> if (url.endsWith("positions.pb")) ByteArray(0) else null }
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.onNodeWithTag("transporte-vehiculos").assertTextContains("no está enviando", substring = true)
     }
 
     @Test fun sinZonaPideElegirla() {
