@@ -18,6 +18,7 @@ import com.allthis.ios.data.TransitIndex
 import com.allthis.ios.data.TransitRepo
 import com.allthis.ios.data.ZipWriter
 import com.allthis.ios.ui.TransitSection
+import kotlinx.coroutines.async
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import org.junit.After
@@ -252,7 +253,7 @@ class TransporteTest {
         rule.onNodeWithTag("transporte-vehiculos").assertTextContains("1 vehículo", substring = true)
     }
 
-    private fun conTuvisa(zip: ByteArray = gtfs(), rt: (String) -> ByteArray? = { null }) {
+    private fun conTuvisa(zip: ByteArray = gtfs(), rt: suspend (String) -> ByteArray? = { null }) {
         TransitRepo.getText = { url ->
             when (url) {
                 TransitIndex.GTFS_INDEX -> """{"data":{"Tuvisa":[{"url":"https://x/t.zip"}]}}"""
@@ -407,6 +408,117 @@ class TransporteTest {
         rule.setContent { TransitSection(center) }
         pedirTuvisa()
         rule.onNodeWithTag("transporte-vehiculos").assertTextContains("no está enviando", substring = true)
+    }
+
+    // ── 22-dic, revisión de Codex: horarios antes que el tiempo real, Cancelar, errores inesperados y lista completa ──
+
+    private fun hay(texto: String) = rule.onAllNodes(androidx.compose.ui.test.hasText(texto, substring = true)).fetchSemanticsNodes().isNotEmpty()
+    private fun salidas() = rule.onAllNodesWithTag("transporte-salida").fetchSemanticsNodes().size
+
+    /** Los horarios se enseñan en cuanto están calculados; el tiempo real (hasta 20 s por archivo) llega después. */
+    @Test fun horariosSalenAntesDelTiempoReal() {
+        Transit.clock = { Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0)) }
+        conTuvisa { kotlinx.coroutines.awaitCancellation() }
+        assertEquals(20_000, TransitRepo.limits.rtMs)
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.waitUntil(5_000) { salidas() == 3 }
+        rule.onNodeWithTag("transporte-estado").assertTextContains("Consultando el tiempo real", substring = true)
+        rule.onNodeWithTag("transporte-cancelar").assertExists()
+    }
+
+    /** Si el tiempo real falla con un error, los horarios se quedan y la pantalla dice que las horas son las del horario. */
+    @Test fun tiempoRealQueFallaConservaHorarios() {
+        Transit.clock = { Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0)) }
+        conTuvisa { throw IllegalStateException("sin red") }
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.waitUntil(5_000) { hay("no responde ahora") }
+        assertEquals(3, salidas())
+        rule.onNodeWithTag("transporte-actualizar").assertExists()
+    }
+
+    /** Un error inesperado al descargar no deja la carga a medias: se avisa, se puede reintentar y no queda «Cancelar». */
+    @Test fun errorInesperadoAvisaYLibera() {
+        conTuvisa()
+        TransitRepo.getBytes = { url -> if (url.endsWith("t.zip")) throw IllegalStateException("roto") else null }
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.waitUntil(5_000) { hay("ha fallado") }
+        rule.onNodeWithTag("transporte-actualizar").assertExists()
+        rule.onAllNodesWithTag("transporte-cancelar").assertCountEquals(0)
+    }
+
+    /** «Ver operadores» con un error inesperado tampoco se queda en «Buscando operadores…». */
+    @Test fun verOperadoresConErrorLibera() {
+        TransitRepo.getText = { throw IllegalStateException("roto") }
+        rule.setContent { TransitSection(center) }
+        rule.onNodeWithTag("transporte-ver-operadores").performClick()
+        rule.waitUntil(5_000) { hay("No se ha podido leer la lista") }
+        assertTrue(!hay("Buscando operadores"))
+        rule.onNodeWithTag("transporte-ver-operadores").assertExists()
+    }
+
+    /** «Cancelar» corta la descarga de verdad, deja de esperar y permite volver a pedirla. */
+    @Test fun cancelarTerminaLaEspera() {
+        var cortada = false
+        conTuvisa()
+        TransitRepo.getBytes = { url -> if (url.endsWith("t.zip")) try { kotlinx.coroutines.awaitCancellation() } finally { cortada = true } else null }
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.onNodeWithTag("transporte-estado").assertTextContains("Descargando", substring = true)
+        rule.onNodeWithTag("transporte-cancelar").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("transporte-estado").assertTextContains("Cancelado", substring = true)
+        rule.onNodeWithTag("transporte-actualizar").assertExists()
+        assertTrue(cortada)
+    }
+
+    /** Elegir otro operador mientras el primero descarga corta la primera descarga; su respuesta ya no cuenta. */
+    @Test fun otroOperadorCortaElAnterior() {
+        Transit.clock = { Transit.epoch(LocalDateTime(2026, 12, 18, 10, 0)) }
+        var cortada = false
+        TransitRepo.getText = { url -> if (url == TransitIndex.GTFS_INDEX) """{"data":{"Tuvisa":[{"url":"https://x/t.zip"}],"Bizkaibus":[{"url":"https://x/b.zip"}]}}""" else null }
+        val zip = gtfs()
+        TransitRepo.getBytes = { url -> when { url.endsWith("t.zip") -> try { kotlinx.coroutines.awaitCancellation() } finally { cortada = true }; url.endsWith("b.zip") -> zip; else -> null } }
+        rule.setContent { TransitSection(center) }
+        pedirTuvisa()
+        rule.onNodeWithTag("transporte-op-Bizkaibus").performClick()
+        rule.waitUntil(5_000) { salidas() == 3 }
+        assertTrue(cortada)
+    }
+
+    /** Con la búsqueda vacía se ven 6 operadores, pero se pueden ver todos: Tuvisa no queda escondida entre los 35 del índice. */
+    @Test fun verTodosLosOperadores() {
+        val nombres = (1..7).map { "Linea$it" } + "Tuvisa"
+        TransitRepo.getText = { url -> if (url == TransitIndex.GTFS_INDEX) nombres.joinToString(",", """{"data":{""", "}}") { "\"$it\":[{\"url\":\"https://x/$it.zip\"}]" } else null }
+        rule.setContent { TransitSection(center) }
+        rule.onNodeWithTag("transporte-ver-operadores").performClick(); rule.waitForIdle()
+        rule.onAllNodesWithTag("transporte-op-Tuvisa").assertCountEquals(0)
+        rule.onNodeWithTag("transporte-ver-todos").assertTextContains("8", substring = true).performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("transporte-op-Tuvisa").assertExists()
+    }
+
+    /** Un horario que se preparaba antes de [TransitRepo.forget] no se guarda después ni quita el trabajo nuevo. */
+    @Test fun olvidarNoGuardaTrabajoAntiguo() {
+        val suelta = java.util.concurrent.CountDownLatch(1)
+        var descargas = 0
+        val zip = gtfs()
+        TransitRepo.getBytes = { descargas++; zip }
+        TransitRepo.parse = { suelta.await(); Transit.load(it) }
+        val f = TransitIndex.Feed("Tuvisa", "https://x/t.zip")
+        kotlinx.coroutines.runBlocking {
+            val viejo = async { TransitRepo.feed(f) }
+            while (descargas == 0) kotlinx.coroutines.delay(10)
+            kotlinx.coroutines.delay(100)
+            TransitRepo.forget()
+            TransitRepo.parse = { Transit.load(it) }
+            suelta.countDown()
+            assertNull(viejo.await().feed)
+            assertNotNull(TransitRepo.feed(f).feed)
+            assertEquals(2, descargas)
+            assertNotNull(TransitRepo.feed(f).feed)
+            assertEquals(2, descargas)
+        }
     }
 
     @Test fun sinZonaPideElegirla() {

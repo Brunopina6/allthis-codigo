@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,12 +34,18 @@ import com.allthis.ios.data.Format
 import com.allthis.ios.data.Geo
 import com.allthis.ios.data.LatLon
 import com.allthis.ios.data.LeaveBy
+import com.allthis.ios.data.TechLog
 import com.allthis.ios.data.Links
 import com.allthis.ios.data.Transit
 import com.allthis.ios.data.TransitCards
 import com.allthis.ios.data.TransitIndex
 import com.allthis.ios.data.TransitRepo
 import com.allthis.ios.ui.SpacesLayout
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /**
@@ -61,67 +68,109 @@ fun TransitSection(center: LatLon?) {
     var request by remember(center) { mutableStateOf(0) }
     var feed by remember(center) { mutableStateOf<com.allthis.ios.data.GtfsFeed?>(null) }
     var open by remember(center) { mutableStateOf<Departure?>(null) }
+    /** La carga en curso: «Cancelar», otro operador u otra zona la cortan de verdad (también la descarga), no solo la ignoran. */
+    val loading = remember(center) { mutableStateOf<Job?>(null) }
+    DisposableEffect(center) { onDispose { loading.value?.cancel() } }
+    var showAll by remember { mutableStateOf(false) }
 
     /** La lista de operadores solo se guarda si se ha podido leer: una vacía por falta de conexión se vuelve a pedir. */
     suspend fun index(): TransitRepo.IndexAnswer = feeds?.let { TransitRepo.IndexAnswer(it, false) } ?: TransitRepo.index().also { if (it.feeds.isNotEmpty()) feeds = it.feeds }
     fun noIndex(slow: Boolean) = if (slow) "Moveuskadi no responde: la lista de operadores no ha llegado en ${TransitRepo.limits.indexMs / 1000} s. Comprueba la conexión y vuelve a pulsar «Ver operadores»."
         else "No se ha podido leer la lista de operadores de Moveuskadi. Comprueba la conexión."
 
-    fun load(name: String) {
-        val c = center ?: run { status = "Elige primero una zona o usa tu ubicación."; return }
-        val mine = ++request
-        busy = true; status = "Descargando los horarios de $name…"; deps = emptyList(); vehicles = null; vehiclesAt = null; feed = null; open = null
-        scope.launch {
-            val all = index()
-            val f = all.feeds.firstOrNull { it.name == name }
-            if (mine != request) return@launch
-            if (f == null) { busy = false; status = if (all.feeds.isEmpty()) noIndex(all.slow) else "Ese operador ya no está en Moveuskadi."; return@launch }
-            val answer = TransitRepo.feed(f) { if (mine == request) status = "Preparando los horarios de $name…" }
-            if (mine != request) return@launch
-            val got = answer.feed
-            if (got == null) {
-                busy = false
-                status = when (answer.problem) {
-                    TransitRepo.Problem.SLOW_DOWNLOAD -> "La descarga de los horarios de $name ha tardado demasiado (más de ${TransitRepo.limits.zipMs / 1000} s). Comprueba la conexión y pulsa «Actualizar $name»."
-                    TransitRepo.Problem.SLOW_PREPARE -> "Preparar los horarios de $name está tardando más de ${TransitRepo.limits.prepareMs / 1000} s. Pulsa «Actualizar $name» para seguir esperando."
-                    TransitRepo.Problem.BROKEN -> "El archivo de horarios de $name ha llegado dañado o incompleto. Pulsa «Actualizar $name» para descargarlo otra vez."
-                    else -> "No se han podido descargar los horarios de $name. Comprueba la conexión y pulsa «Actualizar $name»."
-                }
-                return@launch
-            }
-            feed = got
-            val near = got.nearStops(c, 500)
-            if (near.isEmpty()) { busy = false; status = "$name no tiene paradas a menos de 500 m de este punto."; return@launch }
-            val now = Transit.now()
-            // Fuera del hilo de la pantalla: la primera vez hay que leer el horario entero.
-            val list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { got.departures(near.map { it.first.id }.toSet(), now) }
-            if (mine != request) return@launch
-            val rt = TransitRepo.delays(f, list)
-            val pos = TransitRepo.positions(f)
-            if (mine != request) return@launch
-            val at = Transit.clock()
-            deps = Transit.withDelays(list, rt)
-            val fresh = pos?.filter { Transit.fresh(it.at, at) }
-            if (!fresh.isNullOrEmpty()) vehiclesAt = fresh.minOf { it.at!! }
-            vehicles = when {
-                f.positions == null -> "$name no publica posiciones en directo."
-                fresh == null -> "No se han podido leer las posiciones en directo ahora."
-                fresh.isEmpty() && pos.isNotEmpty() -> "$name no confirma que sus posiciones en directo estén al día."
-                pos.isEmpty() -> "$name no está enviando posiciones en directo ahora."
-                else -> fresh.count { Geo.distanceMeters(c, LatLon(it.lat, it.lon)) <= 1000 }.let { n ->
-                    if (n == 0) "Ningún vehículo de $name en directo a menos de 1 km." else "$n vehículo${if (n == 1) "" else "s"} de $name en directo a menos de 1 km."
-                }
-            }
+    /** Descarga, prepara y calcula las salidas de [name]. Solo escribe en pantalla mientras sea la carga vigente ([mine]). */
+    suspend fun fetch(name: String, c: LatLon, mine: Int) {
+        val all = index()
+        val f = all.feeds.firstOrNull { it.name == name }
+        if (mine != request) return
+        if (f == null) { busy = false; status = if (all.feeds.isEmpty()) noIndex(all.slow) else "Ese operador ya no está en Moveuskadi."; return }
+        val answer = TransitRepo.feed(f) { if (mine == request) status = "Preparando los horarios de $name…" }
+        if (mine != request) return
+        val got = answer.feed
+        if (got == null) {
             busy = false
-            status = when {
-                list.isEmpty() && got.validity.let { it == null || now.date !in it.first..it.second } -> "No hay salidas: ${Transit.validityText(got.validity, now.date).replaceFirstChar { it.lowercase() }}"
-                list.isEmpty() -> "No hay salidas en las próximas 2 horas en las paradas cercanas."
-                f.tripUpdates == null -> "$name no publica tiempo real: las horas son las del horario."
-                rt == null -> "El tiempo real de $name no responde ahora: las horas son las del horario."
-                rt.stale -> "$name no confirma que su tiempo real esté al día: las horas son las del horario."
-                else -> null
+            status = when (answer.problem) {
+                TransitRepo.Problem.SLOW_DOWNLOAD -> "La descarga de los horarios de $name ha tardado demasiado (más de ${TransitRepo.limits.zipMs / 1000} s). Comprueba la conexión y pulsa «Actualizar $name»."
+                TransitRepo.Problem.SLOW_PREPARE -> "Preparar los horarios de $name está tardando más de ${TransitRepo.limits.prepareMs / 1000} s. Pulsa «Actualizar $name» para seguir esperando."
+                TransitRepo.Problem.BROKEN -> "El archivo de horarios de $name ha llegado dañado o incompleto. Pulsa «Actualizar $name» para descargarlo otra vez."
+                else -> "No se han podido descargar los horarios de $name. Comprueba la conexión y pulsa «Actualizar $name»."
+            }
+            return
+        }
+        feed = got
+        val near = got.nearStops(c, 500)
+        if (near.isEmpty()) { busy = false; status = "$name no tiene paradas a menos de 500 m de este punto."; return }
+        val now = Transit.now()
+        // Fuera del hilo de la pantalla: la primera vez hay que leer el horario entero.
+        val list = TransitRepo.departures(got, near.map { it.first.id }.toSet(), now)
+        if (mine != request) return
+        if (list == null) { status = "Calcular las salidas de $name está tardando más de ${TransitRepo.limits.departuresMs / 1000} s. Pulsa «Actualizar $name»."; return }
+        // Los horarios se ven ya. El tiempo real (hasta 20 s por archivo, los dos a la vez) llega después y, si falla, se quedan como «Horario».
+        deps = list
+        if (f.tripUpdates != null || f.positions != null) status = "Horarios listos. Consultando el tiempo real de $name…"
+        val (rt, pos) = coroutineScope {
+            val d = async { TransitRepo.delays(f, list) }
+            val p = async { TransitRepo.positions(f) }
+            d.await() to p.await()
+        }
+        if (mine != request) return
+        val at = Transit.clock()
+        deps = Transit.withDelays(list, rt)
+        val fresh = pos?.filter { Transit.fresh(it.at, at) }
+        if (!fresh.isNullOrEmpty()) vehiclesAt = fresh.minOf { it.at!! }
+        vehicles = when {
+            f.positions == null -> "$name no publica posiciones en directo."
+            fresh == null -> "No se han podido leer las posiciones en directo ahora."
+            fresh.isEmpty() && pos.isNotEmpty() -> "$name no confirma que sus posiciones en directo estén al día."
+            pos.isEmpty() -> "$name no está enviando posiciones en directo ahora."
+            else -> fresh.count { Geo.distanceMeters(c, LatLon(it.lat, it.lon)) <= 1000 }.let { n ->
+                if (n == 0) "Ningún vehículo de $name en directo a menos de 1 km." else "$n vehículo${if (n == 1) "" else "s"} de $name en directo a menos de 1 km."
             }
         }
+        busy = false
+        status = when {
+            list.isEmpty() && got.validity.let { it == null || now.date !in it.first..it.second } -> "No hay salidas: ${Transit.validityText(got.validity, now.date).replaceFirstChar { it.lowercase() }}"
+            list.isEmpty() -> "No hay salidas en las próximas 2 horas en las paradas cercanas."
+            f.tripUpdates == null -> "$name no publica tiempo real: las horas son las del horario."
+            rt == null -> "El tiempo real de $name no responde ahora: las horas son las del horario."
+            rt.stale -> "$name no confirma que su tiempo real esté al día: las horas son las del horario."
+            else -> null
+        }
+    }
+
+    /** Corta la carga en curso; lo que llegue de ella ya no cuenta. */
+    fun stop() { loading.value?.cancel(); loading.value = null; request++ }
+
+    /**
+     * Lanza [step] como la única carga en curso. Un error inesperado se dice en pantalla y nunca deja la carga a medias; la
+     * cancelación (Cancelar, otro operador, otra zona) no se toma por un error.
+     */
+    fun start(failure: String, step: suspend (Int) -> Unit) {
+        stop()
+        val mine = request
+        busy = true
+        loading.value = scope.launch {
+            try {
+                step(mine)
+            } catch (e: Throwable) {
+                if (e is CancellationException) ensureActive()
+                TechLog.event("transporte", "fallo", e::class.simpleName ?: "")
+                if (mine == request) status = failure
+            } finally {
+                if (mine == request) { busy = false; loading.value = null }
+            }
+        }
+    }
+
+    fun load(name: String) {
+        val c = center ?: run { status = "Elige primero una zona o usa tu ubicación."; return }
+        status = "Descargando los horarios de $name…"; deps = emptyList(); vehicles = null; vehiclesAt = null; feed = null; open = null
+        start("Algo ha fallado al leer los horarios de $name. Pulsa «Actualizar $name» para volver a intentarlo.") { mine -> fetch(name, c, mine) }
+    }
+
+    fun cancel() {
+        stop(); busy = false
+        status = "Cancelado." + if (feeds != null && chosen.isNotBlank()) " Pulsa «Actualizar $chosen» para volver a intentarlo." else ""
     }
 
     AllThisCard(Modifier.fillMaxWidth().testTag("transporte")) {
@@ -131,22 +180,26 @@ fun TransitSection(center: LatLon?) {
         AllThisTextField(query, { query = it }, "Operador (Tuvisa, BilboBus, Metro Bilbao…)", Modifier.fillMaxWidth().padding(top = 8.dp).testTag("transporte-operador"))
         val list = feeds
         if (list == null) SubtleButton(if (busy) "Buscando operadores…" else "Ver operadores", {
-            if (!busy) scope.launch {
-                busy = true
+            if (!busy) {
                 status = "Buscando operadores en Moveuskadi…"
-                val l = index()
-                busy = false
-                status = if (l.feeds.isEmpty()) noIndex(l.slow) else null
+                start(noIndex(false)) { mine ->
+                    val l = index()
+                    if (mine == request) status = if (l.feeds.isEmpty()) noIndex(l.slow) else null
+                }
             }
         }, Modifier.testTag("transporte-ver-operadores"), icon = AllThisIcons.Search)
         else {
-            val matches = list.filter { SpacesLayout.matches(it.name, query) }.take(if (query.isBlank()) 6 else 10)
+            // Sin buscar se ven 6 de los 35 operadores; «Ver los N operadores» enseña la lista entera (Tuvisa no queda escondida).
+            val matches = list.filter { SpacesLayout.matches(it.name, query) }
+            val shown = if (query.isBlank() && !showAll) matches.take(6) else matches
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                matches.forEach { f ->
+                shown.forEach { f ->
                     SubtleButton(f.name + if (f.tripUpdates != null) " · directo" else "", { chosen = f.name; load(f.name) }, Modifier.testTag("transporte-op-${f.name}"))
                 }
             }
+            if (shown.size < matches.size) SubtleButton("Ver los ${matches.size} operadores", { showAll = true }, Modifier.testTag("transporte-ver-todos"))
         }
+        if (busy) SubtleButton("Cancelar", { cancel() }, Modifier.testTag("transporte-cancelar"), icon = AllThisIcons.Close)
         if (chosen.isNotBlank() && !busy) SubtleButton("Actualizar $chosen", { load(chosen) }, Modifier.testTag("transporte-actualizar"), icon = AllThisIcons.Restore)
         status?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("transporte-estado")) }
         if (chosen.isNotBlank() && !busy && status == null && deps.isEmpty()) Text("Pulsa «Actualizar $chosen» para ver las salidas de esta zona.",

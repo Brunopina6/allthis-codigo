@@ -37,6 +37,29 @@ válidos de Tuvisa, BilboBus, Bizkaibus y AlavaBus.
 
 **Sin probar:** el simulador, un iPhone real y la velocidad de Kotlin/Native al leer los ZIP grandes.
 
+**Revisión de Codex (segundo commit, mismo día).** Defectos que quedaban, cada uno con prueba roja antes del cambio (8 rojas):
+- La pantalla esperaba los retrasos y luego las posiciones, uno detrás de otro, antes de enseñar horarios ya calculados: hasta 40 s
+  sin ver nada. Ahora los horarios salen en cuanto están y el estado dice «Consultando el tiempo real…». Los dos archivos en directo
+  se piden a la vez. Si fallan, los horarios se quedan como «Horario».
+- No había «Cancelar». Ahora lo hay. Corta la descarga de verdad, no solo la ignora. Elegir otro operador o cambiar de zona también
+  corta la carga anterior.
+- Un error inesperado (de la descarga, del índice o al calcular salidas) dejaba la carga a medias para siempre. Ahora se dice en
+  pantalla y se puede reintentar. Una cancelación no se toma por un error.
+- Las salidas se calculan fuera del hilo de la pantalla, con plazo de 30 s.
+- Con la búsqueda vacía solo se veían 6 de los 35 operadores y Tuvisa no estaba. Ahora hay un botón «Ver los N operadores».
+- `TransitRepo.forget()` no cancelaba los horarios que se estaban preparando, así que uno empezado antes podía guardarse después. Ya
+  no se guarda, ni borra el trabajo de otra petición.
+- `TransitRepo` pasa a `data/TransitRepo.kt`, porque Transit.kt ya era grande.
+- No cambia `Http` ni los criterios de frescura del tiempo real.
+
+**Falta, sin presentarlo como hecho:** las posiciones de los vehículos **no se pintan en el mapa**. La pantalla solo cuenta los que
+están a menos de 1 km. Pintarlas va aparte: primero un análisis del impacto sobre NativeMap.
+
+**Pruebas del segundo commit:**
+- TransporteTest 31/31, con 8 nuevas.
+- RecorridosTest 12, RecorridoSimuladorTest 3, AlrededorFuentesTest 23 y ArquitecturaTest 3.
+- Todas con EXIT 0. compileKotlinIosArm64 EXIT 0.
+
 ## 22-dic-2026 · Espera del asistente en la primera apertura (rama `codex-claude/espera-asistente`, solo prueba)
 
 **Ejecución 50911827092** (`5893d19`, build 20): `testZAlrededorConRedReal` pasa entera (268,9 s). `testUsoCompleto` falla en la

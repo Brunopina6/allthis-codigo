@@ -13,6 +13,11 @@
 - Un horario dañado se dice en vez de fallar.
 - Si un operador manda las posiciones vacías, se dice que no está enviando posiciones, no que no hay vehículos cerca.
 - La causa en tu iPhone no está demostrada. El registro técnico apunta ahora cada paso (tamaño y segundos, sin ubicación).
+- Los horarios salen en cuanto están. El tiempo real llega después y, si falla, los horarios se quedan.
+- Botón «Cancelar». Elegir otro operador o cambiar de zona también corta la carga anterior.
+- Un error inesperado se dice y se puede reintentar.
+- «Ver los N operadores» enseña la lista entera.
+- Los vehículos todavía no se pintan en el mapa: solo se cuentan los que hay a menos de 1 km.
 
 ## iPhone 0.17.1 (20) · 21-dic-2026 · versión de prueba, sin publicar
 

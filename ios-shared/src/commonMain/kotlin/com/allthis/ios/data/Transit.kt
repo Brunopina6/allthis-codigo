@@ -8,7 +8,6 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.coroutines.async
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -500,95 +499,4 @@ object TransitCards {
         Card("BAT", "Araba", "https://www.vitoria-gasteiz.org/wb021/was/contenidoAction.do?idioma=es&uid=68c4dcac_123ef6ff96d__7fb5",
             "En iPhone: máquinas de las paradas del tranvía y del BEI, y cajeros habilitados de Kutxabank (página del Ayuntamiento de Vitoria-Gasteiz). La recarga por NFC con el móvil, con la app oficial BAT NFC, solo existe en Android."),
     )
-}
-
-/**
- * Descargas de Moveuskadi. Los horarios de cada operador se guardan en memoria mientras la app está abierta (1–25 MB el ZIP);
- * los de tiempo real se piden cada vez. Sin conexión o con un archivo roto se devuelve null y la pantalla lo explica.
- *
- * 22-dic (Bruno: «se queda pensando»): cada paso tiene un plazo. iOS solo corta una descarga tras 60 s sin recibir nada, así que
- * una que avanza muy despacio podía dejar «Descargando…» indefinidamente. El ZIP se lee fuera del hilo de la pantalla.
- */
-object TransitRepo {
-    /**
-     * Plazos de la lista de operadores, del ZIP de horarios (25 MB el de Bizkaibus), de prepararlo y de cada archivo de tiempo real.
-     * Solo las pruebas los acortan (el reloj de las pruebas de pantalla no adelanta estos plazos).
-     */
-    class Limits(val indexMs: Long = 20_000, val zipMs: Long = 150_000, val prepareMs: Long = 90_000, val rtMs: Long = 20_000)
-    var limits = Limits()
-        internal set
-
-    enum class Problem { SLOW_DOWNLOAD, NO_DOWNLOAD, BROKEN, SLOW_PREPARE }
-    class FeedAnswer(val feed: GtfsFeed?, val problem: Problem?)
-    class IndexAnswer(val feeds: List<TransitIndex.Feed>, val slow: Boolean)
-
-    var getText: suspend (String) -> String? = { url -> Net.fetch(url) }
-    var getBytes: suspend (String) -> ByteArray? = { url ->
-        kotlinx.coroutines.suspendCancellableCoroutine { c ->
-            Http.request("GET", url, emptyMap(), null) { code, body -> if (c.isActive) c.resumeWith(Result.success(if (code in 200..299) body else null)) }
-        }
-    }
-    /** Lee el ZIP ya descargado. Solo se cambia en las pruebas (para ver en qué hilo se hace). */
-    internal var parse: (ByteArray) -> GtfsFeed? = { Transit.load(it) }
-    private val loaded = HashMap<String, GtfsFeed>()
-    /** Horarios que se están preparando. Si la pantalla deja de esperar (plazo, otra zona), «Actualizar» recoge el mismo trabajo. */
-    private val preparing = HashMap<String, kotlinx.coroutines.Deferred<GtfsFeed?>>()
-    private val work = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
-
-    /** El valor y si se acabó el plazo (que no es lo mismo que una respuesta vacía). */
-    private suspend fun <T> within(ms: Long, get: suspend () -> T?): Pair<T?, Boolean> {
-        var done = false
-        val v = kotlinx.coroutines.withTimeoutOrNull(ms) { get().also { done = true } }
-        return v to !done
-    }
-
-    /** Código del operador para el registro técnico («tuvisa», «bizkaibus»…), sacado de su dirección oficial. */
-    private fun code(f: TransitIndex.Feed) = f.gtfs.substringAfterLast('/').removePrefix("gtfs_").removeSuffix(".zip").lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }.take(30)
-
-    suspend fun index(): IndexAnswer {
-        val (g, slow) = within(limits.indexMs) { getText(TransitIndex.GTFS_INDEX) }
-        if (g == null) { TechLog.event("transporte", if (slow) "indice-plazo" else "indice-falla"); return IndexAnswer(emptyList(), slow) }
-        return IndexAnswer(TransitIndex.parse(g, within(limits.indexMs) { getText(TransitIndex.RT_INDEX) }.first), false)
-    }
-
-    /**
-     * Horarios del operador: de memoria si ya se bajaron en esta sesión. [preparing] avisa cuando el ZIP ya ha llegado y empieza a
-     * leerse. Se lee entero (también stop_times.txt) antes de darlo por bueno: uno dañado se dice aquí, no al buscar salidas.
-     */
-    suspend fun feed(f: TransitIndex.Feed, onPreparing: () -> Unit = {}): FeedAnswer {
-        loaded[f.gtfs]?.let { return FeedAnswer(it, null) }
-        val job = preparing[f.gtfs] ?: run {
-            val t0 = kotlin.time.TimeSource.Monotonic.markNow()
-            val (bytes, slow) = within(limits.zipMs) { getBytes(f.gtfs) }
-            if (bytes == null) {
-                TechLog.event("transporte", if (slow) "zip-plazo" else "zip-falla", code(f))
-                return FeedAnswer(null, if (slow) Problem.SLOW_DOWNLOAD else Problem.NO_DOWNLOAD)
-            }
-            TechLog.event("transporte", "zip", "${code(f)} ${bytes.size / 1024}kb ${t0.elapsedNow().inWholeSeconds}s")
-            onPreparing()
-            work.async {
-                val t1 = kotlin.time.TimeSource.Monotonic.markNow()
-                val g = runCatching { parse(bytes)?.takeIf { it.table != null } }.getOrNull()
-                TechLog.event("transporte", if (g == null) "danado" else "preparado", "${code(f)} ${t1.elapsedNow().inWholeSeconds}s")
-                g
-            }.also { preparing[f.gtfs] = it }
-        }
-        val (g, slow) = within(limits.prepareMs) { job.await() }
-        if (slow) { TechLog.event("transporte", "preparar-plazo", code(f)); return FeedAnswer(null, Problem.SLOW_PREPARE) }
-        preparing.remove(f.gtfs)
-        if (g == null) return FeedAnswer(null, Problem.BROKEN)
-        loaded[f.gtfs] = g
-        return FeedAnswer(g, null)
-    }
-
-    fun forget() { loaded.clear(); preparing.clear() }
-
-    /** Retrasos del operador para estas salidas, o null si no publica tiempo real o no responde. */
-    suspend fun delays(f: TransitIndex.Feed, list: List<Departure>): RtDelays? {
-        val url = f.tripUpdates ?: return null
-        val sched = list.associate { (it.tripId to it.stop.id) to Transit.epoch(it.scheduled) }
-        return within(limits.rtMs) { getBytes(url) }.first?.let { b -> GtfsRt.delays(b, Transit.clock()) { trip, stop -> sched[trip to stop] } }
-    }
-
-    suspend fun positions(f: TransitIndex.Feed): List<VehiclePos>? = f.positions?.let { u -> within(limits.rtMs) { getBytes(u) }.first }?.let(GtfsRt::positions)
 }
