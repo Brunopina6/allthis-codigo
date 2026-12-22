@@ -14,19 +14,21 @@ import platform.CoreImage.CIImage
 import platform.CoreImage.CIVector
 import platform.CoreImage.kCIContextWorkingColorSpace
 import platform.CoreImage.kCIImageApplyOrientationProperty
+import platform.ImageIO.kCGImageDestinationLossyCompressionQuality
+import platform.CoreFoundation.CFRetain
+import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSNull
 import platform.Foundation.NSURL
 
 /**
  * Motor del iPhone: Core Image (CIImage con la orientación EXIF aplicada, transformación afín, CIColorMatrix + CIColorClamp y
- * escritura JPEG directa con CIContext). Sin gestión de color en el contexto para que la matriz actúe sobre los mismos valores que
- * en el ordenador. PENDIENTE de comprobar en simulador/iPhone: compila, pero Windows no ejecuta Core Image.
+ * escritura JPEG directa con CIContext). El contexto trabaja en sRGB (con su curva, no en luz lineal) para que la matriz actúe sobre
+ * los mismos valores que en el ordenador; así las fotos Display P3 del iPhone se convierten en vez de reinterpretarse. PENDIENTE de comprobar en simulador/iPhone: compila, pero Windows no ejecuta Core Image.
  */
 @OptIn(ExperimentalForeignApi::class)
 actual object PhotoEngine {
     // Un solo contexto para toda la app (crearlo es caro).
-    private val context: CIContext by lazy { CIContext.contextWithOptions(mapOf<Any?, Any?>(kCIContextWorkingColorSpace to NSNull())) }
+    private val context: CIContext by lazy { CIContext.contextWithOptions(mapOf<Any?, Any?>(kCIContextWorkingColorSpace to CFBridgingRelease(CGColorSpaceCreateWithName(kCGColorSpaceSRGB)))) }
 
     private fun open(path: String): CIImage? =
         CIImage.imageWithContentsOfURL(NSURL.fileURLWithPath(path), options = mapOf<Any?, Any?>(kCIImageApplyOrientationProperty to true))
@@ -41,7 +43,8 @@ actual object PhotoEngine {
         val clean = src.imageBySettingProperties(emptyMap<Any?, Any?>())
         val (ox, oy, h) = clean.extent.useContents { Triple(origin.x, origin.y, size.height) }
         val p = plan.bottomLeft(h.toInt())
-        val moved = clean.imageByApplyingTransform(CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -ox, -oy))
+        // El borde se prolonga antes de transformar: si no, el último píxel sale mezclado con transparente. Se recorta al final.
+        val moved = clean.imageByApplyingTransform(CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -ox, -oy)).imageByClampingToExtent()
             .imageByApplyingTransform(CGAffineTransformMake(p.a, p.b, p.c, p.d, p.tx, p.ty), highQualityDownsample = true)
         val m = plan.color
         val colored = if (m.contentEquals(PhotoColor.identity)) moved else {
@@ -60,7 +63,7 @@ actual object PhotoEngine {
         val tmp = "$out.part"
         fm.removeItemAtPath(tmp, error = null)
         val ok = context.writeJPEGRepresentationOfImage(img, toURL = NSURL.fileURLWithPath(tmp), colorSpace = cs,
-            options = mapOf<Any?, Any?>("kCGImageDestinationLossyCompressionQuality" to quality.toDouble()), error = null)
+            options = mapOf<Any?, Any?>(CFBridgingRelease(CFRetain(kCGImageDestinationLossyCompressionQuality)) to quality.toDouble()), error = null)
         CGColorSpaceRelease(cs)
         if (!ok) { fm.removeItemAtPath(tmp, error = null); return@autoreleasepool "No se pudo escribir la imagen (¿falta espacio?)." }
         fm.removeItemAtPath(out, error = null)

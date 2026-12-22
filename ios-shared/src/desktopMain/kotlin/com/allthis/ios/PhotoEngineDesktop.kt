@@ -12,6 +12,8 @@ import javax.imageio.ImageWriteParam
 actual object PhotoEngine {
     /** Para probar fallos: si no es null, render() falla con este motivo. */
     var failWith: String? = null
+    /** Para probar cancelaciones: se llama antes de escribir cada archivo. */
+    var wait: (String) -> Unit = {}
 
     actual fun size(path: String): Pair<Int, Int>? = runCatching {
         ImageIO.createImageInputStream(File(path)).use { s ->
@@ -21,6 +23,7 @@ actual object PhotoEngine {
     }.getOrNull()
 
     actual fun render(path: String, plan: RenderPlan, quality: Float, out: String): String? {
+        wait(out)
         failWith?.let { return it }
         val src = runCatching { ImageIO.read(File(path)) }.getOrNull() ?: return "No se puede leer la foto."
         val dst = BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_RGB)

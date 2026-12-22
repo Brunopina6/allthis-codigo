@@ -38,14 +38,31 @@ data class PhotoEdit(
 ) {
     /** Recorta los valores a sus límites (un proyecto dañado o antiguo no puede pedir algo imposible). */
     fun clamped() = copy(
-        turns = ((turns % 4) + 4) % 4, straighten = straighten.coerceIn(-45f, 45f), aspect = aspect?.takeIf { PhotoGeometry.ratio(it) != null },
-        zoom = zoom.coerceIn(1f, 5f), cx = cx.coerceIn(0f, 1f), cy = cy.coerceIn(0f, 1f),
-        exposure = exposure.coerceIn(-2f, 2f), contrast = contrast.coerceIn(-1f, 1f), saturation = saturation.coerceIn(-1f, 1f),
-        warmth = warmth.coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = amount.coerceIn(0f, 1f),
+        turns = ((turns % 4) + 4) % 4, straighten = ok(straighten).coerceIn(-45f, 45f), aspect = aspect?.takeIf { PhotoGeometry.ratio(it) != null },
+        zoom = ok(zoom, 1f).coerceIn(1f, 5f), cx = ok(cx, 0.5f).coerceIn(0f, 1f), cy = ok(cy, 0.5f).coerceIn(0f, 1f),
+        exposure = ok(exposure).coerceIn(-2f, 2f), contrast = ok(contrast).coerceIn(-1f, 1f), saturation = ok(saturation).coerceIn(-1f, 1f),
+        warmth = ok(warmth).coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = ok(amount, 1f).coerceIn(0f, 1f),
     )
 
+    /** NaN no se deja recortar: vale lo de siempre. */
+    private fun ok(v: Float, or: Float = 0f) = if (v.isNaN()) or else v
+
     val isOriginal: Boolean get() = clamped() == PhotoEdit()
+
+    /** Un cuarto de vuelta de lo que se ve; el trozo elegido con el recorte gira con la foto. */
+    fun turned(right: Boolean): PhotoEdit =
+        if (right) copy(turns = turns + 1, cx = 1 - cy, cy = cx).clamped() else copy(turns = turns - 1, cx = cy, cy = 1 - cx).clamped()
+
+    /** Espejo de izquierda a derecha de lo que se ve (también con la foto girada o enderezada). */
+    fun mirrored(): PhotoEdit = copy(flip = !flip, turns = -turns, straighten = -straighten, cx = 1 - cx).clamped()
+
+    /** Lo mismo sin color, y al revés: para empezar de cero solo una parte. */
+    fun withoutColor() = copy(exposure = 0f, contrast = 0f, saturation = 0f, warmth = 0f)
+    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount)
 }
+
+/** Marco de la foto ya girada ([fw]×[fh]) y trozo que se queda ([cw]×[ch], con su esquina), en píxeles de la foto. */
+data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Double, val left: Double, val top: Double)
 
 /**
  * Plan de dibujo: matriz afín (de un punto de la foto, origen arriba a la izquierda, a uno del resultado), tamaño del resultado y
@@ -77,25 +94,35 @@ object PhotoGeometry {
         return max(c + s * h / w, c + s * w / h)
     }
 
+    /** Recorte: el rectángulo más grande de esa proporción dentro del marco, dividido por el zoom y llevado a su sitio. */
+    fun frame(w: Int, h: Int, e0: PhotoEdit): CropFrame {
+        val e = e0.clamped()
+        val odd = e.turns % 2 == 1
+        val fw = if (odd) h.toDouble() else w.toDouble()
+        val fh = if (odd) w.toDouble() else h.toDouble()
+        val r = e.aspect?.let { ratio(it) } ?: (fw / fh)
+        var cw = fw; var ch = fw / r
+        if (ch > fh) { ch = fh; cw = fh * r }
+        cw /= e.zoom; ch /= e.zoom
+        return CropFrame(fw, fh, cw, ch, ((fw - cw) * e.cx).coerceIn(0.0, fw - cw), ((fh - ch) * e.cy).coerceIn(0.0, fh - ch))
+    }
+
+    /** Arrastrar la foto [dx], [dy] (partes del ancho y del alto que se ven): lo que se ve sigue al dedo hasta el borde. */
+    fun moved(w: Int, h: Int, e: PhotoEdit, dx: Float, dy: Float): PhotoEdit {
+        val f = frame(w, h, e)
+        fun go(c: Float, d: Float, crop: Double, room: Double) = if (room < 0.5) c else (c - d * (crop / room)).toFloat()
+        return e.copy(cx = go(e.cx, dx, f.cw, f.fw - f.cw), cy = go(e.cy, dy, f.ch, f.fh - f.ch)).clamped()
+    }
+
     /**
      * Plan para una foto de [w]×[h] (ya orientada) con [e], reducido para que el lado mayor no pase de [maxSide] (0 = sin límite).
      * Orden: voltear → girar 90° → enderezar → recortar → reducir.
      */
     fun plan(w: Int, h: Int, e0: PhotoEdit, maxSide: Int = 0): RenderPlan {
         val e = e0.clamped()
-        val odd = e.turns % 2 == 1
-        val fw = if (odd) h.toDouble() else w.toDouble()
-        val fh = if (odd) w.toDouble() else h.toDouble()
-        // Recorte: el rectángulo más grande de esa proporción dentro del marco, dividido por el zoom y movido a su centro.
-        val r = e.aspect?.let { ratio(it) } ?: (fw / fh)
-        var cw = fw; var ch = fw / r
-        if (ch > fh) { ch = fh; cw = fh * r }
-        cw /= e.zoom; ch /= e.zoom
-        val left = ((fw - cw) * e.cx).coerceIn(0.0, fw - cw)
-        val top = ((fh - ch) * e.cy).coerceIn(0.0, fh - ch)
-        val outW0 = cw; val outH0 = ch
-        val k = if (maxSide > 0) min(1.0, maxSide / max(outW0, outH0)) else 1.0
-        val outW = max(1, (outW0 * k).roundToInt()); val outH = max(1, (outH0 * k).roundToInt())
+        val (fw, fh, cw, ch, left, top) = frame(w, h, e)
+        val k = if (maxSide > 0) min(1.0, maxSide / max(cw, ch)) else 1.0
+        val outW = max(1, (cw * k).roundToInt()); val outH = max(1, (ch * k).roundToInt())
         val s = cover(fw, fh, e.straighten.toDouble())
         val th = (e.turns * 90.0 + e.straighten) * PI / 180
         val co = cos(th); val si = sin(th)

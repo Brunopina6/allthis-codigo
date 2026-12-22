@@ -1,0 +1,48 @@
+package com.allthis.ios.data
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * Crear y borrar proyectos del editor. Vive fuera de la pantalla: el bloqueo de la app (que puede saltar con el selector de fotos
+ * abierto) o salir de la lista no pierden la foto elegida ni dejan a medias un borrado ya confirmado.
+ */
+internal object PhotoShelf {
+    /** [created]: recién creado, para abrirlo si la lista sigue a la vista. [changes] sube cada vez que hay que volver a leer la lista. */
+    data class State(val creating: Boolean = false, val deleting: Set<String> = emptySet(), val created: String? = null, val message: String? = null, val changes: Int = 0)
+
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    fun say(message: String?) = _state.update { it.copy(message = message) }
+    /** La lista ya ha abierto el proyecto nuevo, o ya no toca abrirlo. */
+    fun seen() = _state.update { it.copy(created = null) }
+
+    fun create(path: String, name: String, ui: CoroutineContext) {
+        if (_state.value.creating) return
+        _state.update { it.copy(creating = true, created = null, message = null) }
+        work.launch(ui) {
+            val r = try { PhotoRenders.one { PhotoProjects.create(path, name) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
+            _state.update { it.copy(creating = false, created = r.getOrNull()?.id, message = r.exceptionOrNull()?.let { e -> e.message ?: "No se ha podido abrir esa foto." }, changes = it.changes + 1) }
+        }
+    }
+
+    /** Desde aquí el proyecto deja de salir en la lista. Va en la cola de los dibujos: uno a medias no puede volver a crear la carpeta. */
+    fun delete(id: String, ui: CoroutineContext) {
+        if (id in _state.value.deleting) return
+        PhotoExporter.forget(id); PhotoProjects.dropUnsaved(id)
+        _state.update { it.copy(deleting = it.deleting + id, message = null) }
+        work.launch(ui) {
+            val ok = try { PhotoRenders.one { PhotoProjects.delete(id) } } catch (e: Exception) { false }
+            _state.update { it.copy(deleting = it.deleting - id, message = if (ok) it.message else "No se ha podido borrar del todo. Vuelve a intentarlo.", changes = it.changes + 1) }
+        }
+    }
+}

@@ -201,6 +201,9 @@ sealed interface Screen {
     /** Garaje › «Aparcar y trayectos automáticos» con Atajos (10-dic, plan 3.5). */
     data object CarAuto : Screen
     data object CleanThis : Screen
+    /** Editor de fotos (22-dic): elegir foto y proyectos; [PhotoProject] abre uno. */
+    data object PhotoEditor : Screen
+    data class PhotoProject(val id: String) : Screen
     data object DeviceTools : Screen
     // Captura: tiques, nóminas, Atajos y enlaces allthis://
     data object Receipt : Screen
@@ -320,6 +323,8 @@ object IosAvailability {
             com.allthis.ios.data.OwnNodes.SHORTCUTS to Screen.Automations,
             // Comparador inteligente (17-dic): nodo solo del iPhone en Compras.
             com.allthis.ios.data.OwnNodes.COMPARE to Screen.PriceCompare,
+            // Editor de fotos (22-dic): nodo solo del iPhone en Herramientas.
+            com.allthis.ios.data.OwnNodes.EDITOR to Screen.PhotoEditor,
             // «Gastos desde avisos del banco» (0.14): en el iPhone es la captura automática con Apple Pay y Atajos (antes decía «No en iOS»).
             "finance.bank" to Screen.BankCapture)
 
@@ -876,6 +881,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.BatPrototype -> com.allthis.ios.ui.BatPrototypeScreen(back)
                         is Screen.PhotoActions -> com.allthis.ios.ui.PhotoActionsScreen(store, back, s.sharedPath)
                         Screen.PriceCompare -> com.allthis.ios.ui.PriceCompareScreen(store, go, back)
+                        Screen.PhotoEditor -> com.allthis.ios.ui.PhotoEditorHomeScreen({ go(Screen.PhotoProject(it)) }, back)
+                        is Screen.PhotoProject -> com.allthis.ios.ui.PhotoEditorScreen(s.id, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)
                         Screen.Received -> com.allthis.ios.ui.ReceivedListScreen(data, store, go, back)
                         Screen.Permissions -> com.allthis.ios.ui.PermissionsScreen(data, store, back) { go(Screen.PermissionGuide()) }

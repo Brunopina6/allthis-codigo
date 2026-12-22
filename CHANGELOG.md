@@ -1,5 +1,16 @@
 # Changelog
 
+## Sin versión · Editor de fotos · 22-dic-2026 · sin publicar
+
+- **Editor de fotos nuevo**, en Herramientas › Fotos:
+  - recortar, girar, espejo y enderezar;
+  - luz, contraste, saturación y temperatura;
+  - 8 filtros con intensidad.
+- **La foto de tu fototeca no cambia.** Se trabaja con una copia y el resultado se guarda como una foto nueva, sin ubicación.
+- **Se guarda solo.** Puedes salir, volver otro día, deshacer y rehacer. Los proyectos no van en las copias de AllThis.
+- **Exportar** a Fotos o a la hoja de compartir, con tamaño y calidad. Si sales a mitad, sigue; si falla, lo dice y se puede reintentar.
+- Pendiente de probar en un iPhone.
+
 ## Sin versión · Buscador con operadores · 22-dic-2026 · sin publicar
 
 - **El buscador entiende operadores:**

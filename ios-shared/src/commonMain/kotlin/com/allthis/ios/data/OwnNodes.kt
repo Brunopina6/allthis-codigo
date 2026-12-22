@@ -16,6 +16,8 @@ object OwnNodes {
     internal const val SHORTCUTS = "auto.shortcuts"
     /** Comparador inteligente (17-dic): código de barras o nombre → precios de fuentes abiertas. Va justo detrás de la lista de la compra. */
     internal const val COMPARE = "shopping.compare"
+    /** Editor de fotos (22-dic). Solo se anuncia lo que ya funciona; el vídeo llegará con su bloque. */
+    internal const val EDITOR = "tools.editor"
 
     val all: List<NodeEntry> = listOf(
         NodeEntry(
@@ -27,6 +29,11 @@ object OwnNodes {
             COMPARE, "NODE-CMP", "Comparar precios", NodeKind.SUBNODE, NodeIds.AREA_SHOPPING, ModuleStatus.IMPLEMENTED,
             functions = listOf("Escanear código o foto", "Buscar por nombre", "Mínimo, media y máximo con su tienda"),
             target = NodeTarget("shopping"), version = "iPhone 0.15",
+        ),
+        NodeEntry(
+            EDITOR, "NODE-FOT", "Editor de fotos", NodeKind.SUBNODE, NodeIds.AREA_TOOLS, ModuleStatus.IMPLEMENTED,
+            functions = listOf("Recortar, girar y enderezar", "Luz, color y filtros con intensidad", "Deshacer siempre y exportar sin tocar la original"),
+            target = NodeTarget("editor"), version = "iPhone 0.16",
         ),
     )
 

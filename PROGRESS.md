@@ -1,6 +1,44 @@
 # Progreso
 
 
+## 22-dic-2026 · Editor de fotos, bloque 1 (proyectos, edición básica y exportar)
+
+Está en Herramientas › Fotos y en el buscador; no añade botones al Inicio. Plan, criterios de calidad, estudio de diseño e ideas
+investigadas: `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md`.
+
+Qué hace:
+- Recortar con proporciones, girar, espejo, enderezar, luz, contraste, saturación, temperatura y 8 filtros propios con intensidad.
+- Antes/después, deshacer y rehacer. Se guarda solo al soltar cada control.
+- Exporta un JPEG nuevo a Fotos o a la hoja de compartir, con tamaño, calidad, cancelar y reintentar.
+
+Cómo está hecho:
+- `PhotoEdit` (geometría y color), `PhotoProjects` (disco), `PhotoEngine` (Core Image en iPhone, Java2D en el PC).
+- `PhotoRenders`: los dibujos van en cola, de uno en uno.
+- `PhotoExporter` y `PhotoShelf`: exportar, crear y borrar siguen aunque la pantalla se cierre o se bloquee la app.
+- Lo que el disco no admite se conserva en memoria hasta volver al proyecto. Si AllThis se cierra del todo antes, se pierde.
+
+Dos revisiones independientes del código (22 hallazgos). Corregidos antes del commit, entre otros:
+- cancelar y reintentar acumulaba dibujos en memoria;
+- salir durante la exportación la cortaba sin avisar;
+- reintentar un «Compartir» cancelado guardaba en Fotos;
+- la miniatura podía ser de otra edición;
+- un borrado confirmado podía no hacerse al salir de la lista;
+- el botón «Quitar» de la intensidad la subía al 100 % (ahora dice «Al 100 %»).
+
+Pruebas (22-dic):
+- EditorFotoTest 25/25, EditorFotoPantallaTest 19/19, CapturasEditorTest 2/2 y ArquitecturaTest 3/3, sobre el código final.
+- Fase roja del motor: 11 fallos metidos a la vez, 14 de 21 pruebas fallan. De recorridos y correcciones: 18 fallos metidos, 16
+  detectados; los otros 2 no cambian el resultado en el PC.
+- Consumidores sobre el código final: 10 clases, 161 pruebas, EXIT 0. Otras 11 clases (herramientas, copias, buscador, IA local)
+  pasaron antes de las últimas correcciones, que solo tocan archivos del editor y `UiContext.kt`.
+- `compileKotlinIosArm64` EXIT 0.
+- 46 capturas ficticias fuera del repositorio: 320 y 430, letra 100/150/200 % y los 15 temas.
+
+Pendiente:
+- **Nada probado en simulador ni en iPhone:** Core Image, orientación EXIF, fotos Display P3, memoria con 48 MP, VoiceOver y permiso de Fotos.
+- El selector entrega la foto recodificada (JPEG 92 %, sin GPS), la descodifica antes de mirar su tamaño, usa un archivo temporal
+  de nombre fijo y no avisa mientras baja de iCloud. Es lo primero del siguiente bloque.
+
 ## 22-dic-2026 · Buscador universal con operadores y búsquedas guardadas
 
 `SearchQuery` (módulo asistente) entiende estos operadores:
@@ -465,7 +503,7 @@ presupuesto (no hay precios fiables).
 
 | Tema | Estado | Motivo |
 |---|---|---|
-| Plan del 22-dic (encargos ampliados de Codex) | En curso, por bloques completos | Orden: 1) buscador universal con operadores — hecho `7832f63`; 2) **editor de fotos y vídeo**, capacidades gratuitas y premium de las referencias con medios propios o con licencia compatible, plan y matriz en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md` (8 bloques; empieza por la base de proyectos y exportación; Windows no valida AVFoundation, así que cada bloque queda pendiente de simulador/iPhone); 3) comparar dos versiones de un contrato o factura; 4) panel de acciones y multiselección; 5) menús y recorridos; 6) seguridad defensiva y privacidad; 7) reglas dentro de la app; después, lo pendiente de la lista de 20 (CSV de luz, deudas, sobres…). Hecho: vehículos en el mapa `b881281`, trazado oficial `e59e15a`, relaciones `c193cc6` |
+| Plan del 22-dic (encargos ampliados de Codex) | En curso, por bloques completos | Orden: 1) buscador universal con operadores — hecho `7832f63`; 2) **editor de fotos y vídeo** (bloque 1 hecho en el PC, sin probar en iPhone; siguen la fidelidad del original, los bloques 2–8 y el estudio de diseño D1–D7), capacidades gratuitas y premium de las referencias con medios propios o con licencia compatible, plan y matriz en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md` (8 bloques; empieza por la base de proyectos y exportación; Windows no valida AVFoundation, así que cada bloque queda pendiente de simulador/iPhone); 3) comparar dos versiones de un contrato o factura; 4) panel de acciones y multiselección; 5) menús y recorridos; 6) seguridad defensiva y privacidad; 7) reglas dentro de la app; después, lo pendiente de la lista de 20 (CSV de luz, deudas, sobres…). Hecho: vehículos en el mapa `b881281`, trazado oficial `e59e15a`, relaciones `c193cc6` |
 | Enlazar la app y probar en el iPhone todo lo de hoy | Pendiente | El Kotlin de iPhone compila en Windows; enlazar y el Swift necesitan macOS / GitHub Actions; sin gasto ni subida |
 | Suite de escritorio completa | Hecha (19-dic, sobre `7fd32d7`) | 154 clases en 12 grupos en serie: 2.004 pruebas, 0 fallos. Antes, sobre `46b0e2d`: 1.996. Antes, sobre `a458c5f`: 151 clases en 12 grupos en serie: 1.955 pruebas, 0 fallos. Antes, sobre `91c0065`: 149 clases en 12 grupos en serie: 1.931 pruebas, 0 fallos (un corte por memoria paró el grupo 1, que se repitió entero). Antes, sobre `1b7948b`: 1.912. Después cambió solo el mover archivos de Device Tools: repetidas las 4 clases que usan el TV simulado y `ArquitecturaTest`. Una omitida a propósito: `BuscadorArchivosTest.redReal` (necesita Internet, `ALLTHIS_RED=1`). Segundos por grupo (0–11): 47, 42, 46, 38, 46, 123, 93, 156, 56, 51, 23, 56 |
 | Compilar Android tras tocar archivos compartidos (`HomeDecor.kt`, `Inputs.kt`) | Hecho (19-dic) | `:app:assembleDebug` sin conexión con el botón nuevo y la pestaña Tarjetas, salida 0. Falta verlo en un móvil |
@@ -480,7 +518,7 @@ presupuesto (no hay precios fiables).
 | Hoja inferior del mapa en A mi alrededor | Hecho (19-dic) | Al tocar un punto se abre su ficha al pie, con rutas y contacto; `AMiAlrededorTest.tocarElMapaAbreLaFichaAlPie` |
 | Resto de formularios con «Guardar» fijo | Hecho en las pantallas de edición (19-dic) | Fichaje, temporizador, lugar, tique, nómina, 10-T, ciclo y documento: `FormulariosTest` 12/12 (antes de cambiarlo no se veía «Guardar» con teclado en 5 de los 6 que se pudieron medir). Los que van dentro de una tarjeta en una lista, hechos el 20-dic: `FormulariosTarjetaTest` 26/26 |
 | Pluses, alarmas y días libres del cuadrante | Hecho (19-dic) | Tarjetas «Cuadrante y alarmas» y «Pluses» en Trabajo; falta oír la alarma en un iPhone |
-| Recarga BAT por NFC en iPhone | Bloqueado; prototipo sin recarga (20-dic, arriba) | No hay app oficial para iPhone (Ayuntamiento de Vitoria, comprobado el 19-dic). Se enlazan los puntos oficiales: tranvía, BEI y cajeros de Kutxabank |
+| Recarga BAT por NFC en iPhone | Bloqueado; prototipo sin recarga (20-dic, arriba) | No hay app oficial para iPhone (Ayuntamiento de Vitoria, comprobado el 19-dic). Fuentes públicas reunidas por Codex (22-dic): Euskotren dice que BAT NFC usa tecnología del CTB (euskotren.eus/es/node/9609) y el CTB le cedió su uso (ctb.eus); la documentación técnica de BAT la tiene Euskotren; no se ha localizado SDK ni API pública. El CTB sí tiene Barik Mobile para iPhone (ctb.eus/es/barikmobile): demuestra una vía oficial para Barik, **no** que sirva para BAT. La petición técnica iría a Euskotren/AMA y, si procede, al CTB; no se envía ningún correo sin orden de Bruno. Se enlazan los puntos oficiales: tranvía, BEI y cajeros de Kutxabank |
 | Recarga BAT en Android | Acceso a la app oficial hecho (19-dic) | Movilidad › Tarjetas abre «BAT NFC» (`eus.ctb.batnfcapp`) o su ficha de Google Play. AllThis no lee la tarjeta, ni el saldo, ni paga. `TransportCardsTest` 4/4; falta verlo en un móvil |
 
 - **Logos y temas (commit propio).** Datos: `Models.logo` (por defecto 1; los datos antiguos sin el campo se leen igual), tema y logo

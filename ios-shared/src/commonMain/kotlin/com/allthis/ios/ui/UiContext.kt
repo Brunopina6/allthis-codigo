@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.allthis.ios.data.MainPost
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -14,6 +16,10 @@ import kotlin.coroutines.EmptyCoroutineContext
  * quedarse con el contenido de antes. Las pruebas ponen aquí el hilo de Swing.
  */
 internal val LocalUiContext = staticCompositionLocalOf<CoroutineContext> { EmptyCoroutineContext }
+
+/** El hilo de la interfaz para trabajos que siguen vivos al cerrarse la pantalla (no pueden usar el ámbito de Compose). */
+@Composable
+internal fun mainContext(): CoroutineContext = LocalUiContext.current.let { if (it[ContinuationInterceptor] == null) MainPost else it }
 
 /** `collectAsState` en el hilo de la interfaz, para estados que cambian desde otros hilos. */
 @Composable

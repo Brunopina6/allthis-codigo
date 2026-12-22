@@ -72,6 +72,42 @@ Dirección artística (encargo de Codex del 22-dic, para el editor y el resto de
   - Las capturas son ficticias y quedan fuera del repositorio.
   - Lo que solo se puede ver en un iPhone real se declara pendiente.
 
+## Criterios de calidad profesional (encargo de Codex, 22-dic)
+
+Se comprueban en cada bloque. Nunca se dice «el mejor» ni «perfecto»; tampoco «mejor que Canva» antes de demostrarlo.
+
+| Criterio | Qué se exige | Cómo se comprueba |
+|---|---|---|
+| Fidelidad | Separar archivo original exacto, copia para la vista previa y exportaciones. Conservar bytes, orientación y formato. Quitar la ubicación solo al exportar. RAW, HEIC y HDR se anuncian solo cuando se hayan probado | Huella del original antes y después; fotos de prueba por formato |
+| Vista previa = exportación | Las mismas operaciones, en el mismo orden, en los dos motores; el resultado final sale del original, nunca de una miniatura | Patrones de color, orientación, transparencia, máscaras y bordes, con tolerancia justificada |
+| Controles precisos | Intensidad editable, restablecer por herramienta, ampliar y mover la vista, antes/después, capas y máscaras editables, historial recuperable | Recorridos de interfaz |
+| Efectos y transiciones | Tiempos y bordes correctos, sin fotogramas negros, sin variantes casi iguales, ejemplos propios | Fotogramas exportados comparados |
+| Vídeo y audio | Varias pistas, máscaras, fotogramas clave, subtítulos editables, mezcla. Un cambio de velocidad no estropea el audio en silencio | Sincronía, fotogramas variables, orientación y formatos |
+| Robustez | Memoria y tiempo medidos, trabajo fuera del hilo principal, cancelar, recuperar y reintentar. Nunca un vídeo entero en memoria | Medidas en un dispositivo |
+| Evidencia | Estado separado: PC, simulador, iPhone | Tabla «Estado» |
+
+## Estudio de diseño (encargo de Bruno, 22-dic)
+
+Referencias de uso: canva.com y canva.com/visual-suite. No se copian recursos, marca, plantillas ni servicios. Usa el **mismo** motor
+de foto, máscaras y vídeo: no habrá tres editores incompatibles. Sin cuentas, compras ni subidas, y sin botones vacíos.
+
+| Entrega | Contenido completo |
+|---|---|
+| D1. Lienzo | Tamaños habituales y propios. Texto, imágenes y formas: mover, cambiar tamaño, girar, orden de capas, bloquear, duplicar. Guías y ajuste. Guardado automático, deshacer y recuperación. Exportar PNG (con transparencia), JPEG y PDF |
+| D2. Tipografía y color | Fuentes del sistema o con licencia, espaciado y alineación; paletas, degradados y estilos reutilizables; agrupar, alinear y distribuir |
+| D3. Plantillas propias | Cartel, invitación, tarjeta, publicación e historia, collage. Favoritas y búsqueda. Cambiar foto y texto sin romper la composición |
+| D4. Varias páginas | Documentos y presentaciones, duplicar páginas, PDF de varias páginas. PPTX no se promete sin un motor probado |
+| D5. Mi estilo | Logos, colores y fuentes propios, guardados en el iPhone |
+| D6. Adaptar formato | Pasar un diseño a otro tamaño con una vista previa que se revisa antes de aceptar |
+| D7. Diseño con movimiento | Exportar a vídeo cuando exista el motor de vídeo (bloques 3–5) |
+
+Prueba de cada entrega: abrir plantilla → cambiar texto y foto → alinear → duplicar → cerrar y reabrir → exportar, a 320 y 430 y con
+letra grande, comparando el archivo exportado con el lienzo.
+
+Comparación con Canva, con los mismos cuatro trabajos (invitación, cartel, publicación, presentación). Se apunta lo que gana y lo que
+falta: número de pasos, precisión de los controles en el iPhone, fidelidad de lo exportado, recuperación del proyecto, uso sin
+conexión y reutilización de estilos. **Sin medir todavía.**
+
 ## Matriz inicial (fuentes oficiales y sosumi, consultadas el 22-dic-2026)
 
 En la columna «Nivel»: G = gratis, P = premium según la página oficial, ¿? = la página no lo dice.
@@ -103,6 +139,34 @@ En la columna «Nivel»: G = gratis, P = premium según la página oficial, ¿? 
 | Mejorar, superresolución, ruido | Picsart (P), KineMaster | CINoiseReduction, CISharpenLuminance | Clásico; superresolución con IA **pendiente** |
 | Plantillas en la nube, créditos IA, nube | CapCut (P), KineMaster (P) | — | **Bloqueado** (servicios); alternativa: plantillas locales |
 
+## Investigación adicional (22-dic-2026)
+
+Ideas comprobadas en fuentes públicas. **Ninguna está hecha.** Todas funcionan sin cuenta ni pago. Imp/Esf = impacto y esfuerzo de 1 a 5
+(estimación propia). «Red» indica si necesita conexión.
+
+| Idea | Antes → después | Imp/Esf | iOS y privacidad | Cómo probarla | Fuente |
+|---|---|---|---|---|---|
+| **Vigilar una baja o devolución** | Pides una baja y te siguen cobrando → al entrar el cargo en Finanzas, avisa | 5/2 | Sin red. Solo sirve si los cargos llegan a Finanzas | Baja con y sin cargo posterior; fecha corregida | Quejas públicas en ocu.org/reclamar («cobros indebidos tras baja») |
+| **Tapar datos antes de compartir** | Envías el DNI entero → barras opacas sobre lo que marcas o se detecta | 5/3 | Vision (caras, iOS 11; texto). En el iPhone | Volver a leer el texto de lo exportado: no debe salir | Recomendaciones de la AEPD y la OCU |
+| **«Que pese menos de X MB»** y nombre de archivo válido | La web rechaza el PDF → se reduce avisando de lo que se pierde (texto, firma) | 5/3 | Sin red | Límites exactos; PDF firmado | juntaex.es/w/5262 (10 MB), universidades.sede.gob.es (5 MB) |
+| **Reclamaciones con plazos**, dentro de «Gestiones» | Notas sueltas → pasos, pruebas y días hábiles | 5/3 | Sin red | Festivos y cambio de año | dsca.gob.es, cómo reclamar |
+| **Mi alquiler** | Cálculo a mano → subida con el índice oficial, preavisos, fianza y acta | 5/3 | Red solo para el índice (INE, sin clave) | Contratos antes y después del cambio de ley | BOE-A-1994-26003, INE serie IRAV1 |
+| **Faltas de medicamentos** | Te enteras en la farmacia → aviso oficial en Medicación | 4/2 | Red: consulta pública de la AEMPS con el código nacional | Con falta, sin falta, sin red | cima.aemps.es/cima/rest/psuministro |
+| **Enderezar la foto de un papel ya hecha** | Repetir la foto → arreglarla desde Documentos | 4/2 | VNDetectDocumentSegmentationRequest, iOS 15. Demanda sin demostrar | Fotos torcidas; ninguna hoja | Documentación de Apple |
+| **«Esto no te puede avisar: le falta un dato»** | Aviso que nunca llega → como mucho 3 tarjetas que dicen qué falta | 4/2 | Sin red | Dato puesto: desaparece | Queja en 1password.community |
+| **Alertas de alimentos** | Buscar en la web → últimas alertas y tus alérgenos | 4/3 | Red: AESAN | Sin red; formato cambiado | aesan.gob.es/alertas |
+| **Golpe con el coche** | Buscar qué hacer → guía paso a paso y PDF | 4/3 | Sin red | Recorrido con letra grande | dgt.es, BOE-A-1980-22501 |
+| **Vídeo que quepa** conservando la fecha | Otra app → límite de tamaño | 4/3 | AVAssetExportSession `fileLengthLimit` | Solo en un dispositivo | Documentación de Apple |
+| **Foto antes/después con el mismo encuadre** | Fotos que no se pueden comparar → silueta de la primera | 4/3 | Cámara | Solo en un dispositivo | ocu.org, entrega de llaves |
+| **Garantía en pausa durante la reparación** | Fecha mal calculada → días añadidos | 3/2 | Sin red | Varias reparaciones | Portal del CEC, garantías |
+| **Revisión de la hipoteca** | Esperar a la carta → cuota estimada | 3/2 | Red: Banco de España | Comparar con su ejemplo | clientebancario.bde.es |
+
+Descartadas: medir con una tarjeta en la foto, avisos de ayudas públicas, asistentes de «vendo el coche» y «cambio de banco», y
+limpieza de avisos (ya existe).
+
+**Favoritas, en este orden:** 1) vigilar una baja; 2) tapar datos (aprovecha el editor); 3) que pese menos de X MB; 4) faltas de
+medicamentos; 5) mi alquiler.
+
 ## Bloques
 
 1. **Base de foto y exportación.**
@@ -124,66 +188,32 @@ En la columna «Nivel»: G = gratis, P = premium según la página oficial, ¿? 
 
 | Bloque | Estado |
 |---|---|
-| 1 | **En curso** (ver «Punto de reanudación») |
+| 1 | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
+| 1b. Fidelidad del original | **Siguiente** |
 | 2–8 | Pendientes |
+| Estudio de diseño D1–D7 | Pendiente. D1 después de 1b |
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (22-dic-2026, antes del cambio de modelo)
+## Punto de reanudación (22-dic-2026, bloque 1 terminado en el PC)
 
-**Hecho, y compila en iPhone y en PC** (`compileKotlinIosArm64` EXIT 0; ArquitecturaTest 3/3):
-- `data/PhotoEdit.kt`, módulo nuevo `multimedia` en MODULOS.txt:
-  - `PhotoEdit`: giros, enderezar, voltear, proporción, zoom y centro del recorte, exposición, contraste, saturación, temperatura, filtro e intensidad, con `clamped()`.
-  - `PhotoGeometry.plan` → `RenderPlan`: matriz afín con origen arriba a la izquierda, `bottomLeft()` para Core Image y tamaño final.
-  - `PhotoColor`: una sola matriz de color 4×5.
-  - `PhotoFilters`: 8 filtros propios.
-  - `EditHistory`: deshacer y rehacer, con un máximo de 100 estados.
-- `data/PhotoProjects.kt`:
-  - `expect PhotoEngine` (`size`, `render`).
-  - Proyecto en `Documentos/editor/<id>/`: `original.jpg`, `proyecto.json` con guardado atómico y `vista.jpg`.
-  - Huella SHA-256 de la copia de trabajo.
-  - Un proyecto ilegible sale como dañado: no se toma por vacío ni se sobrescribe.
-  - `PhotoExport.render`: comprueba el espacio libre, admite cancelar, escribe en un archivo nuevo y verifica tamaño y medidas.
-- `desktopMain/PhotoEngineDesktop.kt`: Java2D. Tiene `failWith` para probar fallos.
-- `iosMain/PhotoEngineIos.kt`:
-  - Core Image con la orientación EXIF aplicada y sin metadatos.
-  - Transformación afín con `highQualityDownsample`.
-  - CIColorMatrix y CIColorClamp mediante `imageByApplyingFilter`.
-  - `writeJPEGRepresentationOfImage` en un archivo `.part` que luego se mueve.
-  - Contexto sin gestión de color.
-  - **Sin probar en simulador ni en iPhone.**
+Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
+`PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
+`PhotoEngine`. Pruebas: `EditorFotoTest`, `EditorFotoPantallaTest`, `CapturasEditorTest`.
 
-**Falta, en este orden:**
-1. **Pruebas de escritorio** (`EditorFotoTest`):
-   - geometría (identidad, giro de 90° con medidas cambiadas, volteo, enderezar sin esquinas, proporción, reducción, `bottomLeft`);
-   - matriz de color (identidad, B/N gris, intensidad);
-   - historial (deshacer, rehacer, rama nueva, tope);
-   - proyectos (crear, guardar, recargar; ilegible = dañado, sin tocarlo);
-   - exportación (medidas, cancelar, fallo del motor, falta de espacio con `fakeSpace`; el original no cambia de huella).
-   Fase roja de cada una.
-2. **Pantallas.**
-   - `ui/PhotoEditorHome.kt`: proyectos recientes con miniatura, «Editar una foto» con `Device.photoWithoutLocation` y borrar proyecto con confirmación.
-   - `ui/PhotoEditor.kt`: vista previa protagonista (render a 1600 px fuera del hilo principal, con espera breve).
-     - Arriba: volver, deshacer, rehacer y «Antes».
-     - Abajo: grupos con nombre (Editar, Color, Efectos, Exportar). Solo foto; sin Texto ni Audio hasta que existan.
-     - Deslizadores que guardan al soltar.
-     - Exportar a Fotos (`MediaSave.toPhotos`, solo añadir) o compartir/Archivos (`Device.share`), con progreso, cancelar y reintento.
-3. **Conexión.**
-   - `Screen.PhotoEditor` y `Screen.PhotoProject(id)` en App.kt.
-   - Nodo propio `tools.editor` en OwnNodes, palabras en GoTo y grupo en Spaces.
-   - Que salga en el buscador y en Herramientas, sin botones nuevos en Inicio.
-4. **Comprobación final.**
-   - Pruebas de interfaz del recorrido abrir → editar → deshacer → reabrir → exportar, cancelar y fallar.
-   - Capturas ficticias fuera del repositorio a 320/430 y letra 100/150/200 %, en todos los temas.
-   - Consumidores (TodasLasPantallas, Arquitectura, Copias…), iOS, PROGRESS y CHANGELOG, commit.
-5. **Después:** bloque 2 y siguientes de esta tabla. Luego, la cola de PROGRESS «Plan del 22-dic»:
-   - comparar dos versiones de un contrato o factura;
-   - panel de acciones y selección múltiple;
-   - menús y recorridos;
-   - seguridad y privacidad;
-   - reglas;
-   - las 20 mejoras.
+**Orden a partir de aquí:**
+1. **1b. Fidelidad.** Selector propio del editor:
+   - guarda los bytes originales tal cual, con su orientación y su formato;
+   - mira las medidas antes de descodificar;
+   - usa un nombre único y avisa mientras baja de iCloud;
+   - quita la ubicación solo al exportar;
+   - los proyectos ya creados se siguen abriendo;
+   - patrones de color, orientación y transparencia para comparar vista previa y exportación.
+2. **D1 del estudio de diseño**, sobre el mismo motor, y **bloque 2** (color avanzado y máscaras). Después, el resto de las dos tablas.
+3. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
+   recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 
 **Límites conocidos del bloque 1:**
-- La copia de trabajo viene del selector ya recodificada (JPEG 92 %, sin GPS): se pierde una generación de calidad.
+- La copia de trabajo llega recodificada (JPEG 92 %, sin GPS): se pierde una generación de calidad.
 - El tope de 50 MP está por medir en un dispositivo.
+- Mientras se exporta, la vista previa espera su turno.
