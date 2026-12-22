@@ -27,10 +27,9 @@ Dos revisiones independientes del código (22 hallazgos). Corregidos antes del c
 
 Pruebas (22-dic):
 - EditorFotoTest 25/25, EditorFotoPantallaTest 19/19, CapturasEditorTest 2/2 y ArquitecturaTest 3/3, sobre el código final.
-- Fase roja del motor: 11 fallos metidos a la vez, 14 de 21 pruebas fallan. De recorridos y correcciones: 18 fallos metidos, 16
-  detectados; los otros 2 no cambian el resultado en el PC.
-- Consumidores sobre el código final: 10 clases, 161 pruebas, EXIT 0. Otras 11 clases (herramientas, copias, buscador, IA local)
-  pasaron antes de las últimas correcciones, que solo tocan archivos del editor y `UiContext.kt`.
+- Fase roja del motor: 11 fallos metidos a la vez, 14 de 21 pruebas fallan. De recorridos y correcciones: 18 fallos metidos en tres
+  tandas; 15 los detecta su prueba, 1 cae en la misma prueba que otro y no se vio por separado, y 2 no cambian el resultado en el PC.
+- Consumidores sobre el código final: 20 clases, 309 pruebas, EXIT 0.
 - `compileKotlinIosArm64` EXIT 0.
 - 46 capturas ficticias fuera del repositorio: 320 y 430, letra 100/150/200 % y los 15 temas.
 

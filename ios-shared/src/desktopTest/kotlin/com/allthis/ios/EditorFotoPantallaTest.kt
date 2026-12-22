@@ -268,7 +268,8 @@ class EditorFotoPantallaTest {
         Device.photo = FotoFicticia.archivo(); toca("editor-elegir")
         rule.runOnIdle { visible = false }; rule.waitForIdle()
         puerta.countDown(); dibujo.join()
-        rule.waitUntil(15_000) { !File(PhotoProjects.dir(p.id)).exists() && PhotoProjects.list().singleOrNull()?.problem == null && PhotoProjects.list().size == 1 }
+        rule.waitUntil(15_000) { com.allthis.ios.data.PhotoShelf.state.value.let { !it.creating && it.deleting.isEmpty() } }
+        assertFalse(File(PhotoProjects.dir(p.id)).exists()); assertEquals(null, PhotoProjects.list().single().problem)
         assertTrue(PhotoProjects.save(p).isFailure); assertFalse(File(PhotoProjects.dir(p.id)).exists(), "un guardado tardío no resucita lo borrado")
         rule.runOnIdle { visible = true }; espera("editor-proyecto-${PhotoProjects.list().single().id}")
         assertTrue(abiertos.isEmpty(), "no se abre sola más tarde")

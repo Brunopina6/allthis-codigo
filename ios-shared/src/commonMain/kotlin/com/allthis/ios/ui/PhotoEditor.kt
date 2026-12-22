@@ -269,7 +269,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         title = { Text("No se han podido guardar los últimos cambios") },
         text = { Text("${saveError.orEmpty()} Si sales ahora, se pierde lo que has cambiado desde el último guardado. La foto original está intacta.") },
         confirmButton = { TextButton({ askLeave = false; store(project); if (saveError == null) onBack() }, Modifier.testTag("editor-salir-reintentar")) { Text("Volver a intentarlo") } },
-        dismissButton = { TextButton({ 
+        dismissButton = { TextButton({
             // Se vuelve a lo guardado: al reabrir enseguida se reutiliza esta misma pantalla.
             askLeave = false; live = null; project = PhotoProjects.load(id).project ?: loaded; saveError = null
             PhotoProjects.dropUnsaved(id); onBack()
