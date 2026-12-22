@@ -74,6 +74,7 @@ import com.allthis.ios.data.PhotoExportRecord
 import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.PhotoFilter
 import com.allthis.ios.data.PhotoFilters
+import com.allthis.ios.data.PhotoFormats
 import com.allthis.ios.data.PhotoGeometry
 import com.allthis.ios.data.PhotoProject
 import com.allthis.ios.data.PhotoProjects
@@ -109,7 +110,7 @@ private fun signed(n: Int) = if (n > 0) "+$n" else if (n < 0) "−${abs(n)}" els
 /** Dibuja [e] a un JPEG pequeño en Caché y lo devuelve listo para enseñar; o el motivo de que no se pueda. */
 private suspend fun preview(p: PhotoProject, e: PhotoEdit, side: Int, name: String): Pair<ImageBitmap?, String?> = PhotoRenders.one {
     val out = AppDisk.caches() + "/editor-$name.jpg"
-    val err = PhotoEngine.render(PhotoProjects.original(p.id), PhotoGeometry.plan(p.width, p.height, e, side), 0.9f, out)
+    val err = PhotoProjects.renderSmall(p, e, side, 0.9f, out)
     val img = if (err == null) PhotoProjects.bytesOf(out)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } else null
     AppDisk.delete(out)
     img to (err ?: if (img == null) "No se puede enseñar la vista previa." else null)
@@ -316,8 +317,7 @@ private fun EffectsPanel(p: PhotoProject, e: PhotoEdit, retry: Int, change: (Pho
     val samples by produceState(emptyMap<String, ImageBitmap>(), p.id, retry) { withContext(ui) {
         val base = AppDisk.caches() + "/editor-base-${p.id}-${Random.nextInt(1_000_000)}.jpg"
         val size = PhotoRenders.one {
-            val plan = PhotoGeometry.plan(p.width, p.height, PhotoEdit(aspect = "1:1"), 160)
-            if (PhotoEngine.render(PhotoProjects.original(p.id), plan, 0.85f, base) == null) plan.width to plan.height else null
+            if (PhotoProjects.renderSmall(p, PhotoEdit(aspect = "1:1"), 160, 0.85f, base) == null) PhotoEngine.size(base) else null
         } ?: return@withContext
         try {
             (listOf<String?>(null) + PhotoFilters.all.map { it.id }).forEach { f ->
@@ -378,6 +378,7 @@ private fun ExportPanel(p: PhotoProject, state: ExportState?, busy: Boolean, req
         ChoiceChips(ExportSize.entries, size, { it.label }, { onRequest(request.copy(size = it)) })
         Text("Calidad del JPEG", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
         ChoiceChips(ExportQuality.entries, quality, { it.label }, { onRequest(request.copy(quality = it)) })
+        if (PhotoFormats.mayBeTransparent(p.file)) Text("El JPEG no admite transparencia: las partes transparentes salen en blanco.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("editor-aviso-transparencia"))
         Text("Se crea una foto nueva, sin la ubicación ni los datos de la cámara.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
     }
 }

@@ -8,6 +8,7 @@ import platform.CoreGraphics.CGColorSpaceCreateWithName
 import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.kCGColorSpaceSRGB
+import platform.CoreImage.CIColor
 import platform.CoreImage.CIContext
 import platform.CoreImage.writeJPEGRepresentationOfImage
 import platform.CoreImage.CIImage
@@ -46,6 +47,8 @@ actual object PhotoEngine {
         // El borde se prolonga antes de transformar: si no, el último píxel sale mezclado con transparente. Se recorta al final.
         val moved = clean.imageByApplyingTransform(CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -ox, -oy)).imageByClampingToExtent()
             .imageByApplyingTransform(CGAffineTransformMake(p.a, p.b, p.c, p.d, p.tx, p.ty), highQualityDownsample = true)
+            // Lo transparente, sobre blanco y antes del color, igual que en el ordenador: un JPEG no guarda transparencia.
+            .imageByCompositingOverImage(CIImage.imageWithColor(CIColor.whiteColor))
         val m = plan.color
         val colored = if (m.contentEquals(PhotoColor.identity)) moved else {
             fun v(i: Int) = CIVector.vectorWithX(m[i * 5].toDouble(), Y = m[i * 5 + 1].toDouble(), Z = m[i * 5 + 2].toDouble(), W = m[i * 5 + 3].toDouble())

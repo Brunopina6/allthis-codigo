@@ -15,8 +15,8 @@ import kotlin.coroutines.CoroutineContext
  * abierto) o salir de la lista no pierden la foto elegida ni dejan a medias un borrado ya confirmado.
  */
 internal object PhotoShelf {
-    /** [created]: recién creado, para abrirlo si la lista sigue a la vista. [changes] sube cada vez que hay que volver a leer la lista. */
-    data class State(val creating: Boolean = false, val deleting: Set<String> = emptySet(), val created: String? = null, val message: String? = null, val changes: Int = 0)
+    /** [receiving]: hay foto elegida y se está trayendo. [created]: recién creado, para abrirlo si la lista sigue a la vista. [changes] sube cada vez que hay que volver a leer la lista. */
+    data class State(val receiving: Boolean = false, val creating: Boolean = false, val deleting: Set<String> = emptySet(), val created: String? = null, val message: String? = null, val changes: Int = 0)
 
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
@@ -26,11 +26,22 @@ internal object PhotoShelf {
     /** La lista ya ha abierto el proyecto nuevo, o ya no toca abrirlo. */
     fun seen() = _state.update { it.copy(created = null) }
 
+    /** Elegir una foto y crear su proyecto. La respuesta del selector llega aunque la lista ya no esté. */
+    fun pick(ui: CoroutineContext, name: () -> String) {
+        if (_state.value.receiving || _state.value.creating) return
+        say(null)
+        PhotoPicker.pick({ _state.update { it.copy(receiving = true) } }) { path, err ->
+            _state.update { it.copy(receiving = false, message = err) }
+            if (path != null) create(path, name(), ui)
+        }
+    }
+
     fun create(path: String, name: String, ui: CoroutineContext) {
         if (_state.value.creating) return
         _state.update { it.copy(creating = true, created = null, message = null) }
         work.launch(ui) {
             val r = try { PhotoRenders.one { PhotoProjects.create(path, name) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
+            PhotoExport.discard(path)
             _state.update { it.copy(creating = false, created = r.getOrNull()?.id, message = r.exceptionOrNull()?.let { e -> e.message ?: "No se ha podido abrir esa foto." }, changes = it.changes + 1) }
         }
     }

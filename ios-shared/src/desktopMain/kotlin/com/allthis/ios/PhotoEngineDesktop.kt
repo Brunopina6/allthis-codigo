@@ -31,6 +31,7 @@ actual object PhotoEngine {
         try {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
             g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+            if (src.colorModel.hasAlpha()) { g.color = java.awt.Color.WHITE; g.fillRect(0, 0, plan.width, plan.height) }
             g.drawImage(src, AffineTransform(plan.a, plan.b, plan.c, plan.d, plan.tx, plan.ty), null)
         } finally { g.dispose() }
         val m = plan.color

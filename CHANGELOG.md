@@ -8,6 +8,7 @@
   - 8 filtros con intensidad.
 - **La foto de tu fototeca no cambia.** Se trabaja con una copia y el resultado se guarda como una foto nueva, sin ubicación.
 - **Se guarda solo.** Puedes salir, volver otro día, deshacer y rehacer. Los proyectos no van en las copias de AllThis.
+- **Guarda el archivo original exacto** (JPEG, HEIC, PNG, WebP o TIFF) y exporta siempre desde él. RAW y animaciones, todavía no.
 - **Exportar** a Fotos o a la hoja de compartir, con tamaño y calidad. Si sales a mitad, sigue; si falla, lo dice y se puede reintentar.
 - Pendiente de probar en un iPhone.
 

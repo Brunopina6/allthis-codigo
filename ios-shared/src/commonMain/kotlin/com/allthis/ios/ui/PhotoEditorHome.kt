@@ -51,10 +51,11 @@ import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
-import com.allthis.ios.data.Device
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoExport
 import com.allthis.ios.data.PhotoExporter
+import com.allthis.ios.data.PhotoFormats
+import com.allthis.ios.data.PhotoPicker
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import com.allthis.ios.data.PhotoShelf
@@ -88,11 +89,7 @@ fun PhotoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
         }
     }.joinToString("\n").ifEmpty { null }
 
-    fun pick() {
-        if (shelf.creating) return
-        PhotoShelf.say(null)
-        Device.photoWithoutLocation { path, err -> if (path == null) PhotoShelf.say(err) else PhotoShelf.create(path, "Foto · ${formatMillis(Store.now())}", main) }
-    }
+    val busy = shelf.receiving || shelf.creating
 
     val columns = if (LocalDensity.current.fontScale >= 1.4f) 1 else 2
     Column(Modifier.fillMaxSize()) {
@@ -100,8 +97,9 @@ fun PhotoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
         LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton(if (shelf.creating) "Abriendo la foto…" else "Elegir una foto", ::pick, Modifier.fillMaxWidth().testTag("editor-elegir"), enabled = !shelf.creating, icon = AllThisIcons.Add)
-                    Text("Se trabaja con una copia: la foto de tu fototeca no cambia. Todo se queda en este iPhone.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
+                    PrimaryButton(if (shelf.receiving) "Trayendo la foto…" else if (shelf.creating) "Abriendo la foto…" else "Elegir una foto", { PhotoShelf.pick(main) { "Foto · ${formatMillis(Store.now())}" } }, Modifier.fillMaxWidth().testTag("editor-elegir"), enabled = !busy, icon = AllThisIcons.Add)
+                    if (shelf.receiving) SubtleButton("Cancelar", { PhotoPicker.cancel() }, Modifier.testTag("editor-cancelar-foto"))
+                    Text("Se trabaja con una copia exacta: la foto de tu fototeca no cambia. Todo se queda en este iPhone. La copia conserva la ubicación; lo que exportes, no.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
                     exportText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-exportacion")) }
                     shelf.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-mensaje")) }
                 }
@@ -150,7 +148,7 @@ private fun ProjectCard(e: ProjectEntry, onOpen: () -> Unit, onDelete: () -> Uni
             else Icon(if (p == null) AllThisIcons.Warning else AllThisIcons.Photo, null, tint = AllThisColors.InkMuted, modifier = Modifier.size(32.dp))
         }
         Text(e.project?.name ?: "Proyecto sin abrir", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(e.problem ?: "${p!!.width} × ${p.height}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        Text(e.problem ?: "${p!!.width} × ${p.height} · ${PhotoFormats.label(p.file)}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         SubtleButton("Borrar", onDelete, Modifier.semantics { contentDescription = "Borrar ${e.project?.name ?: "el proyecto que no se abre"}" }.testTag("editor-borrar-${e.id}"), icon = AllThisIcons.Delete)
     }
 }

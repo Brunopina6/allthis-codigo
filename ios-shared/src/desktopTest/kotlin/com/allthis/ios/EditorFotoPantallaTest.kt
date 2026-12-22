@@ -35,6 +35,7 @@ import com.allthis.ios.data.MediaSave
 import com.allthis.ios.data.OwnNodes
 import com.allthis.ios.data.PhotoEngine
 import com.allthis.ios.data.PhotoExporter
+import com.allthis.ios.data.PhotoPicker
 import com.allthis.ios.data.PhotoProject
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.Store
@@ -58,7 +59,7 @@ class EditorFotoPantallaTest {
         PhotoEngine.failWith = null; AppDisk.fakeSpace = null; MediaSave.saved.clear(); MediaSave.refuse = null; Device.photo = null; Device.shared = null
     }
     private fun olvida() = PhotoExporter.states.value.keys.forEach(PhotoExporter::forget)
-    @After fun despues() { PhotoEngine.wait = {}; olvida(); PhotoEngine.failWith = null; MediaSave.refuse = null; Device.photo = null }
+    @After fun despues() { PhotoEngine.wait = {}; PhotoPicker.hold = false; olvida(); PhotoEngine.failWith = null; MediaSave.refuse = null; Device.photo = null }
 
     private fun abre(s: Screen, size: DpSize = DpSize(390.dp, 740.dp), font: Float = 1f) {
         val store = Store()
@@ -305,6 +306,18 @@ class EditorFotoPantallaTest {
         assertTrue(File(listo(a)!!.path).exists()); assertEquals(2, temporales())
         ui { PhotoExporter.shared(listo(a)!!); PhotoExporter.start(a, r, HiloInterfaz) }; rule.waitUntil(15_000) { listo(a) != null }
         assertEquals(2, temporales(), "lo compartido antes se ha quitado")
+    }
+
+    /** Una foto de iCloud tarda: se dice, se puede cancelar, y si falla se explica. */
+    @Test fun traerLaFotoAvisaSeCancelaYExplicaElFallo() {
+        Device.photo = FotoFicticia.archivo(); PhotoPicker.hold = true
+        abre(Screen.PhotoEditor); espera("editor-vacio")
+        toca("editor-elegir"); rule.onNodeWithText("Trayendo la foto…").assertExists(); rule.onNodeWithTag("editor-elegir").assertIsNotEnabled()
+        toca("editor-cancelar-foto"); rule.onNodeWithTag("editor-elegir").assertIsEnabled(); assertTrue(PhotoProjects.list().isEmpty())
+        toca("editor-elegir"); rule.runOnIdle { PhotoPicker.deliver("No se ha podido traer esa foto. Si está en iCloud, hace falta conexión.") }
+        rule.onNodeWithTag("editor-mensaje").assertTextContains("iCloud", substring = true)
+        toca("editor-elegir"); rule.runOnIdle { PhotoPicker.deliver() }; espera("editor-vista")
+        assertEquals(1, PhotoProjects.list().size)
     }
 
     /** Si el disco no deja guardar, se dice, no se pierde lo hecho y no se sale sin avisar. */

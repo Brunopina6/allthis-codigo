@@ -1,6 +1,24 @@
 # Progreso
 
 
+## 22-dic-2026 · Editor de fotos, bloque 1b (fidelidad del original)
+
+- **Original exacto.** `PhotoPicker` (PHPicker, representación actual) copia el archivo elegido sin abrirlo: mismos bytes, formato y
+  metadatos. Admite JPEG, HEIC/HEIF, PNG, WebP y TIFF. RAW y animaciones se rechazan con una explicación. HDR: no se conserva al exportar.
+- **Tres archivos separados:** original, copia reducida de 2400 px en Caché (solo para la vista previa) y exportación, que siempre sale
+  del original. Si el recorte pide más detalle del que tiene la copia, la vista previa vuelve al original.
+- Las medidas se miran antes de descodificar. La foto que baja de iCloud lo dice y se puede cancelar.
+- La copia conserva la ubicación dentro de AllThis y la pantalla lo dice; al exportar se quita.
+- Lo transparente sale en blanco en el JPEG, y se avisa al exportar. PNG con transparencia: entrega D1.
+- Los proyectos sin el campo nuevo se abren igual.
+
+Pruebas:
+- EditorFotoTest 31/31 y EditorFotoPantallaTest 20/20. Vista previa y exportación comparadas con un patrón de 3600 × 2400 y 4
+  ediciones: diferencia media menor de 3 niveles de 255.
+- Fase roja: 7 fallos metidos. Al principio se escaparon 2; se reforzaron sus pruebas y ahora se detectan los 7.
+- Consumidores: 9 clases, 129 pruebas, EXIT 0. `compileKotlinIosArm64` EXIT 0.
+- **Sin probar en simulador ni en iPhone:** el selector, HEIC, orientación EXIF, Display P3, iCloud y la memoria.
+
 ## 22-dic-2026 · Editor de fotos, bloque 1 (proyectos, edición básica y exportar)
 
 Está en Herramientas › Fotos y en el buscador; no añade botones al Inicio. Plan, criterios de calidad, estudio de diseño e ideas
@@ -35,8 +53,7 @@ Pruebas (22-dic):
 
 Pendiente:
 - **Nada probado en simulador ni en iPhone:** Core Image, orientación EXIF, fotos Display P3, memoria con 48 MP, VoiceOver y permiso de Fotos.
-- El selector entrega la foto recodificada (JPEG 92 %, sin GPS), la descodifica antes de mirar su tamaño, usa un archivo temporal
-  de nombre fijo y no avisa mientras baja de iCloud. Es lo primero del siguiente bloque.
+- El selector que recodificaba la foto se sustituyó en el bloque 1b.
 
 ## 22-dic-2026 · Buscador universal con operadores y búsquedas guardadas
 
@@ -502,7 +519,7 @@ presupuesto (no hay precios fiables).
 
 | Tema | Estado | Motivo |
 |---|---|---|
-| Plan del 22-dic (encargos ampliados de Codex) | En curso, por bloques completos | Orden: 1) buscador universal con operadores — hecho `7832f63`; 2) **editor de fotos y vídeo** (bloque 1 hecho en el PC, sin probar en iPhone; siguen la fidelidad del original, los bloques 2–8 y el estudio de diseño D1–D7), capacidades gratuitas y premium de las referencias con medios propios o con licencia compatible, plan y matriz en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md` (8 bloques; empieza por la base de proyectos y exportación; Windows no valida AVFoundation, así que cada bloque queda pendiente de simulador/iPhone); 3) comparar dos versiones de un contrato o factura; 4) panel de acciones y multiselección; 5) menús y recorridos; 6) seguridad defensiva y privacidad; 7) reglas dentro de la app; después, lo pendiente de la lista de 20 (CSV de luz, deudas, sobres…). Hecho: vehículos en el mapa `b881281`, trazado oficial `e59e15a`, relaciones `c193cc6` |
+| Plan del 22-dic (encargos ampliados de Codex) | En curso, por bloques completos | Orden: 1) buscador universal con operadores — hecho `7832f63`; 2) **editor de fotos y vídeo** (bloque 1 hecho en el PC, sin probar en iPhone; 1b, fidelidad del original, hecho en el PC; siguen el estudio D1, los bloques 2–8 y el estudio de diseño D1–D7), capacidades gratuitas y premium de las referencias con medios propios o con licencia compatible, plan y matriz en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md` (8 bloques; empieza por la base de proyectos y exportación; Windows no valida AVFoundation, así que cada bloque queda pendiente de simulador/iPhone); 3) comparar dos versiones de un contrato o factura; 4) panel de acciones y multiselección; 5) menús y recorridos; 6) seguridad defensiva y privacidad; 7) reglas dentro de la app; después, lo pendiente de la lista de 20 (CSV de luz, deudas, sobres…). Hecho: vehículos en el mapa `b881281`, trazado oficial `e59e15a`, relaciones `c193cc6` |
 | Enlazar la app y probar en el iPhone todo lo de hoy | Pendiente | El Kotlin de iPhone compila en Windows; enlazar y el Swift necesitan macOS / GitHub Actions; sin gasto ni subida |
 | Suite de escritorio completa | Hecha (19-dic, sobre `7fd32d7`) | 154 clases en 12 grupos en serie: 2.004 pruebas, 0 fallos. Antes, sobre `46b0e2d`: 1.996. Antes, sobre `a458c5f`: 151 clases en 12 grupos en serie: 1.955 pruebas, 0 fallos. Antes, sobre `91c0065`: 149 clases en 12 grupos en serie: 1.931 pruebas, 0 fallos (un corte por memoria paró el grupo 1, que se repitió entero). Antes, sobre `1b7948b`: 1.912. Después cambió solo el mover archivos de Device Tools: repetidas las 4 clases que usan el TV simulado y `ArquitecturaTest`. Una omitida a propósito: `BuscadorArchivosTest.redReal` (necesita Internet, `ALLTHIS_RED=1`). Segundos por grupo (0–11): 47, 42, 46, 38, 46, 123, 93, 156, 56, 51, 23, 56 |
 | Compilar Android tras tocar archivos compartidos (`HomeDecor.kt`, `Inputs.kt`) | Hecho (19-dic) | `:app:assembleDebug` sin conexión con el botón nuevo y la pestaña Tarjetas, salida 0. Falta verlo en un móvil |

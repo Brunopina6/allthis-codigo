@@ -11,6 +11,7 @@ import com.allthis.ios.data.PhotoColor
 import com.allthis.ios.data.PhotoEdit
 import com.allthis.ios.data.PhotoEngine
 import com.allthis.ios.data.PhotoExport
+import com.allthis.ios.data.PhotoFormats
 import com.allthis.ios.data.PhotoFilters
 import com.allthis.ios.data.PhotoGeometry
 import com.allthis.ios.data.PhotoProject
@@ -224,7 +225,7 @@ class EditorFotoTest {
         val e = PhotoProjects.list().single()
         assertNull(e.project); assertTrue("dañado" in e.problem!!)
         assertEquals("{ esto no es", f.readText())
-        assertTrue(File(PhotoProjects.original(p.id)).exists())
+        assertTrue(File(PhotoProjects.original(p)).exists())
         f.delete()
         assertNotNull(PhotoProjects.load(p.id).problem, "sin archivo no es un proyecto vacío")
         assertNotNull(PhotoProjects.load("../../algo").problem); assertFalse(PhotoProjects.delete("../algo"))
@@ -233,7 +234,7 @@ class EditorFotoTest {
 
     @Test fun siFaltaLaFotoSeDiceYLoDemasSigue() {
         val p = nuevo()
-        File(PhotoProjects.original(p.id)).delete()
+        File(PhotoProjects.original(p)).delete()
         val e = PhotoProjects.load(p.id)
         assertEquals(p.id, e.project?.id); assertTrue("Falta" in e.problem!!)
     }
@@ -280,7 +281,7 @@ class EditorFotoTest {
 
     @Test fun siCambiaLaCopiaDeLaFotoNoSeExporta() {
         val p = nuevo()
-        File(FotoFicticia.archivo(200, 200, "otra")).copyTo(File(PhotoProjects.original(p.id)), overwrite = true)
+        File(FotoFicticia.archivo(200, 200, "otra")).copyTo(File(PhotoProjects.original(p)), overwrite = true)
         assertTrue("ha cambiado" in export(p).error!!); assertTrue(tmpExports().isEmpty())
     }
 
@@ -296,6 +297,87 @@ class EditorFotoTest {
         val p = nuevo()
         assertNotNull(CleanThis.protectedReason(DiskArea.DOCS, "editor/${p.id}/original.jpg"))
         assertTrue(CleanThis.scan().filter { "/editor/" in it.path }.let { l -> l.isNotEmpty() && l.none { it.selectable } })
+    }
+
+    // ── Fidelidad ──
+
+    /** Un PNG con la mitad transparente y otra de color, y un patrón grande para comparar vista previa y exportación. */
+    private fun png(): String = File(AppDisk.temp(), "t-${System.nanoTime()}.png").also { f ->
+        val i = java.awt.image.BufferedImage(200, 100, java.awt.image.BufferedImage.TYPE_INT_ARGB); val g = i.createGraphics()
+        g.color = Color(200, 30, 30); g.fillRect(0, 0, 100, 100); g.dispose(); ImageIO.write(i, "png", f)
+    }.path.replace('\\', '/')
+    private fun patron(w: Int, h: Int): String = File(AppDisk.temp(), "p-${System.nanoTime()}.png").also { f ->
+        val i = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until h) for (x in 0 until w) i.setRGB(x, y, Color(x * 255 / w, y * 255 / h, if ((x / 300 + y / 300) % 2 == 0) 60 else 190).rgb)
+        ImageIO.write(i, "png", f)
+    }.path.replace('\\', '/')
+
+    @Test fun elOriginalSeGuardaByteABYteConSuFormato() {
+        val f = png(); val antes = File(f).readBytes()
+        val p = PhotoProjects.create(f, "Con transparencia", 1000).getOrThrow()
+        assertEquals("original.png", p.file)
+        val e = p.copy(history = p.history.push(PhotoEdit(turns = 1, exposure = 1f)), updatedAt = 2000).also { PhotoProjects.save(it).getOrThrow() }
+        assertNull(export(e).error); assertNotNull(PhotoProjects.thumbBytes(e))
+        assertTrue(antes.contentEquals(File(PhotoProjects.original(p)).readBytes()), "editar y exportar no cambia ni un byte")
+        assertEquals("original.png", PhotoProjects.load(p.id).project!!.file)
+        assertTrue(PhotoProjects.delete(p.id)); assertFalse(File(PhotoProjects.dir(p.id)).exists())
+    }
+
+    @Test fun losProyectosDeAntesSeAbrenYUnNombreRaroNo() {
+        val p = nuevo(); val f = File(PhotoProjects.dir(p.id), PhotoProjects.FILE); val texto = f.readText()
+        val viejo = texto.replace(Regex(",\"file\":\"[^\"]*\""), ""); assertFalse(viejo == texto); f.writeText(viejo)
+        assertEquals(p, PhotoProjects.load(p.id).project); assertNull(PhotoProjects.load(p.id).problem)
+        f.writeText(texto.replace("original.jpg", "../../otro.jpg"))
+        assertTrue("dañado" in PhotoProjects.load(p.id).problem!!)
+    }
+
+    @Test fun seEligeElFormatoOriginalYNoSePrometeRaw() {
+        assertEquals("public.heic" to "heic", PhotoFormats.choose(listOf("com.apple.live-photo-bundle", "public.heic", "public.jpeg")))
+        assertEquals("public.jpeg" to "jpg", PhotoFormats.choose(listOf("com.adobe.raw-image", "public.jpeg")))
+        assertNull(PhotoFormats.choose(listOf("com.adobe.raw-image"))); assertNull(PhotoFormats.choose(listOf("com.compuserve.gif")))
+    }
+
+    @Test fun loTransparenteSaleEnBlanco() {
+        val p = PhotoProjects.create(png(), "Con transparencia", 1000).getOrThrow()
+        listOf(ImageIO.read(File(export(p).path!!)), ImageIO.read(PhotoProjects.thumbBytes(p)!!.inputStream())).forEach { i ->
+            val c = Color(i.getRGB(i.width * 3 / 4, i.height / 2)); assertTrue(minOf(c.red, c.green, c.blue) > 245, "$c")
+            val r = Color(i.getRGB(i.width / 4, i.height / 2)); assertTrue(r.red > 180 && r.green < 60, "$r")
+        }
+    }
+
+    /** La vista previa sale de la copia reducida; la exportación, del original. Tienen que enseñar lo mismo. */
+    @Test fun laVistaPreviaYLaExportacionSonIguales() {
+        val p = PhotoProjects.create(patron(3600, 2400), "Patrón", 1000).getOrThrow()
+        val out = AppDisk.caches() + "/vista.jpg"
+        listOf(PhotoEdit(), PhotoEdit(turns = 1, exposure = 0.4f, contrast = 0.3f), PhotoEdit(flip = true, straighten = 7f, aspect = "4:5", filter = "calido", amount = 0.8f),
+            PhotoEdit(aspect = "1:1", zoom = 4f, cx = 0.2f, cy = 0.9f, saturation = -0.5f)).forEach { e ->
+            assertNull(PhotoProjects.renderSmall(p, e, 1200, 0.95f, out))
+            val a = ImageIO.read(File(out)); val x = export(p.copy(history = p.history.push(e)))
+            assertNull(x.error); val b = ImageIO.read(File(x.path!!))
+            val real = PhotoGeometry.plan(p.width, p.height, e, 1200)
+            assertTrue(kotlin.math.abs(a.width - real.width) <= 1 && kotlin.math.abs(a.height - real.height) <= 1, "$e: la vista previa pierde detalle, ${a.width}×${a.height} y no ${real.width}×${real.height}")
+            var peor = 0; var suma = 0L; var n = 0
+            for (iy in 1..39) for (ix in 1..39) {
+                val c = Color(a.getRGB(a.width * ix / 40, a.height * iy / 40)); val d = Color(b.getRGB(b.width * ix / 40, b.height * iy / 40))
+                val m = maxOf(kotlin.math.abs(c.red - d.red), kotlin.math.abs(c.green - d.green), kotlin.math.abs(c.blue - d.blue)); suma += m; n++; if (m > 24) peor++
+            }
+            // Dos JPEG y dos reducciones distintas: 3 niveles de media de 255, y casi ningún punto suelto (justo en el borde de un cuadro).
+            assertTrue(suma.toDouble() / n < 3.0, "$e: media ${suma.toDouble() / n}"); assertTrue(peor < n / 50, "$e: $peor de $n")
+            PhotoExport.discard(x.path!!)
+        }
+        assertTrue(File(PhotoProjects.proxy(p.id)).exists())
+        // Con la copia hecha, la vista previa ya no necesita volver a leer el original entero.
+        File(PhotoProjects.original(p)).renameTo(File(AppDisk.temp(), "aparte.png"))
+        assertNull(PhotoProjects.renderSmall(p, PhotoEdit(contrast = 0.2f), 1200, 0.9f, out))
+        assertTrue(PhotoProjects.delete(p.id)); assertFalse(File(PhotoProjects.proxy(p.id)).exists())
+    }
+
+    @Test fun quitarUnTemporalNuncaSeLlevaLaCarpetaDeTodos() {
+        // Una carpeta vacía salvo por el archivo: si se intentara borrar, en el ordenador también desaparecería.
+        val comun = File(AppDisk.temp(), "comun").apply { mkdirs() }; val suelto = File(comun, "suelto.jpg").apply { writeText("x") }
+        PhotoExport.discard(suelto.path.replace('\\', '/')); assertFalse(suelto.exists()); assertTrue(comun.exists())
+        val propia = File(AppDisk.temp(), "compartir-editor-1/foto.heic").apply { parentFile.mkdirs(); writeText("x") }
+        PhotoExport.discard(propia.path.replace('\\', '/')); assertFalse(propia.parentFile.exists())
     }
 
     // ── Exportar ──
@@ -314,7 +396,7 @@ class EditorFotoTest {
         // Girada a la derecha: lo azul (abajo a la izquierda) queda arriba a la izquierda y lo rojo, arriba a la derecha.
         val tl = Color(img.getRGB(40, 40)); val tr = Color(img.getRGB(260, 40))
         assertTrue(tl.blue > 150 && tl.red < 90, "$tl"); assertTrue(tr.red > 150 && tr.blue < 90, "$tr")
-        assertTrue(PhotoProjects.intact(p)); assertFalse(r.path == PhotoProjects.original(p.id))
+        assertTrue(PhotoProjects.intact(p)); assertFalse(r.path == PhotoProjects.original(p))
     }
 
     @Test fun losBordesNoSalenOscurosAlEnderezar() {

@@ -189,9 +189,9 @@ medicamentos; 5) mi alquiler.
 | Bloque | Estado |
 |---|---|
 | 1 | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
-| 1b. Fidelidad del original | **Siguiente** |
+| 1b. Fidelidad del original | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 2–8 | Pendientes |
-| Estudio de diseño D1–D7 | Pendiente. D1 después de 1b |
+| Estudio de diseño D1–D7 | **D1 es lo siguiente** |
 
 Nada está verificado en un iPhone.
 
@@ -202,18 +202,12 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
 `PhotoEngine`. Pruebas: `EditorFotoTest`, `EditorFotoPantallaTest`, `CapturasEditorTest`.
 
 **Orden a partir de aquí:**
-1. **1b. Fidelidad.** Selector propio del editor:
-   - guarda los bytes originales tal cual, con su orientación y su formato;
-   - mira las medidas antes de descodificar;
-   - usa un nombre único y avisa mientras baja de iCloud;
-   - quita la ubicación solo al exportar;
-   - los proyectos ya creados se siguen abriendo;
-   - patrones de color, orientación y transparencia para comparar vista previa y exportación.
+1. **1b. Fidelidad: hecho** (PROGRESS, «bloque 1b»). Añade `data/PhotoPicker.kt` y `PhotoProjects.renderSmall`.
 2. **D1 del estudio de diseño**, sobre el mismo motor, y **bloque 2** (color avanzado y máscaras). Después, el resto de las dos tablas.
 3. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 
 **Límites conocidos del bloque 1:**
-- La copia de trabajo llega recodificada (JPEG 92 %, sin GPS): se pierde una generación de calidad.
+- Se exporta solo en JPEG y en sRGB; HDR y transparencia no se conservan. RAW no se admite.
 - El tope de 50 MP está por medir en un dispositivo.
 - Mientras se exporta, la vista previa espera su turno.
