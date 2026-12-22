@@ -1,0 +1,62 @@
+package com.allthis.ios.data
+
+import java.awt.RenderingHints
+import java.awt.geom.AffineTransform
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.IIOImage
+import javax.imageio.ImageIO
+import javax.imageio.ImageWriteParam
+
+/** Motor del ordenador (pruebas y escritorio): Java2D con interpolación bilineal y la misma matriz de color por píxel. Sin EXIF. */
+actual object PhotoEngine {
+    /** Para probar fallos: si no es null, render() falla con este motivo. */
+    var failWith: String? = null
+
+    actual fun size(path: String): Pair<Int, Int>? = runCatching {
+        ImageIO.createImageInputStream(File(path)).use { s ->
+            val r = ImageIO.getImageReaders(s).asSequence().firstOrNull() ?: return null
+            try { r.input = s; r.getWidth(0) to r.getHeight(0) } finally { r.dispose() }
+        }
+    }.getOrNull()
+
+    actual fun render(path: String, plan: RenderPlan, quality: Float, out: String): String? {
+        failWith?.let { return it }
+        val src = runCatching { ImageIO.read(File(path)) }.getOrNull() ?: return "No se puede leer la foto."
+        val dst = BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_RGB)
+        val g = dst.createGraphics()
+        try {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+            g.drawImage(src, AffineTransform(plan.a, plan.b, plan.c, plan.d, plan.tx, plan.ty), null)
+        } finally { g.dispose() }
+        val m = plan.color
+        if (!m.contentEquals(PhotoColor.identity)) {
+            val row = IntArray(plan.width)
+            for (y in 0 until plan.height) {
+                dst.getRGB(0, y, plan.width, 1, row, 0, plan.width)
+                for (x in row.indices) {
+                    val p = row[x]
+                    val (r, gg, b) = PhotoColor.apply(m, ((p shr 16) and 255) / 255f, ((p shr 8) and 255) / 255f, (p and 255) / 255f)
+                    row[x] = (0xFF shl 24) or ((r * 255 + 0.5f).toInt() shl 16) or ((gg * 255 + 0.5f).toInt() shl 8) or (b * 255 + 0.5f).toInt()
+                }
+                dst.setRGB(0, y, plan.width, 1, row, 0, plan.width)
+            }
+        }
+        // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
+        val target = File(out); target.parentFile?.mkdirs()
+        val tmp = File(out + ".part")
+        return runCatching {
+            val w = ImageIO.getImageWritersByFormatName("jpg").next()
+            ImageIO.createImageOutputStream(tmp).use { os ->
+                w.output = os
+                val p = w.defaultWriteParam.apply { compressionMode = ImageWriteParam.MODE_EXPLICIT; compressionQuality = quality.coerceIn(0.1f, 1f) }
+                w.write(null, IIOImage(dst, null, null), p)
+                w.dispose()
+            }
+            target.delete()
+            if (!tmp.renameTo(target)) error("rename")
+            null
+        }.getOrElse { tmp.delete(); "No se pudo escribir la imagen." }
+    }
+}

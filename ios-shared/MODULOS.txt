@@ -20,6 +20,7 @@ herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots PhotoActi
 seguridad: CyberDiag CyberFiles CyberLab CyberLan CyberLookups CyberNet CyberPasswords CyberTools CyberUrl PwnedCheck NetPath SafetyCheck
 asistente: Assistant LlmPrompts LocalLlm Relations SearchQuery
 inicio: HomeReview PlanInicio Summary SummaryMore Recent WeekReview GoTo IncomingLinks SharedIntake ShowMode
+multimedia: PhotoEdit PhotoProjects
 ajustes: PermissionManager PermissionGuideGate PermissionFeatures PermissionAsk AppUpdates Licenses
 
 base -> agenda, ajustes, asistente, automatizaciones, avisos, compras, copias, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad, trabajo
@@ -39,4 +40,5 @@ herramientas -> agenda, asistente, avisos, base, copias, documentos, finanzas, g
 seguridad -> asistente, avisos, base, copias, documentos, finanzas, herramientas, inicio, registros
 asistente -> avisos, base, documentos, herramientas, inicio, registros, seguridad
 inicio -> agenda, ajustes, asistente, automatizaciones, avisos, base, compras, copias, documentos, finanzas, garaje, herramientas, movilidad, registros
+multimedia -> base
 ajustes -> agenda, avisos, base, finanzas, garaje, herramientas, inicio

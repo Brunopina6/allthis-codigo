@@ -1,0 +1,211 @@
+package com.allthis.ios.data
+
+import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Editor de fotos, bloque 1 (plan en docs/IOS_EDITOR_MULTIMEDIA_PLAN.md): la edición es una descripción, nunca se toca el original.
+ * Aquí está el modelo (qué se ha cambiado) y las cuentas que lo convierten en un plan de dibujo ([RenderPlan]) que siguen igual el
+ * motor del iPhone (Core Image) y el del ordenador. Todas las cuentas están en Kotlin común para poder probarlas.
+ */
+@Serializable
+data class PhotoEdit(
+    /** Giros de 90° en el sentido de las agujas del reloj (0–3). */
+    val turns: Int = 0,
+    /** Enderezar: grados (−45…45), con zoom para que no queden esquinas vacías. */
+    val straighten: Float = 0f,
+    val flip: Boolean = false,
+    /** Proporción del recorte: null = la de la foto; si no, «1:1», «4:5», «3:4», «16:9», «9:16»… */
+    val aspect: String? = null,
+    /** Zoom del recorte (1 = lo más grande posible) y su centro (0–1 dentro de lo que queda tras girar). */
+    val zoom: Float = 1f,
+    val cx: Float = 0.5f,
+    val cy: Float = 0.5f,
+    /** Pasos de exposición (−2…2), y contraste, saturación y temperatura (−1…1). */
+    val exposure: Float = 0f,
+    val contrast: Float = 0f,
+    val saturation: Float = 0f,
+    val warmth: Float = 0f,
+    /** Filtro de [PhotoFilters] y su intensidad (0–1). */
+    val filter: String? = null,
+    val amount: Float = 1f,
+) {
+    /** Recorta los valores a sus límites (un proyecto dañado o antiguo no puede pedir algo imposible). */
+    fun clamped() = copy(
+        turns = ((turns % 4) + 4) % 4, straighten = straighten.coerceIn(-45f, 45f), aspect = aspect?.takeIf { PhotoGeometry.ratio(it) != null },
+        zoom = zoom.coerceIn(1f, 5f), cx = cx.coerceIn(0f, 1f), cy = cy.coerceIn(0f, 1f),
+        exposure = exposure.coerceIn(-2f, 2f), contrast = contrast.coerceIn(-1f, 1f), saturation = saturation.coerceIn(-1f, 1f),
+        warmth = warmth.coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = amount.coerceIn(0f, 1f),
+    )
+
+    val isOriginal: Boolean get() = clamped() == PhotoEdit()
+}
+
+/**
+ * Plan de dibujo: matriz afín (de un punto de la foto, origen arriba a la izquierda, a uno del resultado), tamaño del resultado y
+ * matriz de color 4×5 por filas (R, G, B, A; cuatro factores y el desplazamiento, valores de 0 a 1).
+ */
+data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray) {
+    /** x' = a·x + c·y + tx; y' = b·x + d·y + ty (el mismo orden que CGAffineTransform y AffineTransform de Java). */
+    fun map(x: Double, y: Double) = Pair(a * x + c * y + tx, b * x + d * y + ty)
+
+    /** La misma matriz con el origen abajo a la izquierda (Core Image), para una foto de alto [srcH]. */
+    fun bottomLeft(srcH: Int): RenderPlan {
+        // F_out ∘ M ∘ F_in, con F(y) = H − y.
+        return copy(b = -b, c = -c, tx = tx + c * srcH, ty = height - (ty + d * srcH))
+    }
+}
+
+object PhotoGeometry {
+    val aspects = listOf("1:1", "4:5", "3:4", "2:3", "16:9", "9:16")
+
+    fun ratio(a: String): Double? {
+        val (w, h) = a.split(':').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size == 2 } ?: return null
+        return if (w > 0 && h > 0) w / h else null
+    }
+
+    /** Zoom mínimo para que una foto de w×h girada [deg] grados cubra todo su marco. */
+    fun cover(w: Double, h: Double, deg: Double): Double {
+        val r = abs(deg) * PI / 180
+        val c = cos(r); val s = sin(r)
+        return max(c + s * h / w, c + s * w / h)
+    }
+
+    /**
+     * Plan para una foto de [w]×[h] (ya orientada) con [e], reducido para que el lado mayor no pase de [maxSide] (0 = sin límite).
+     * Orden: voltear → girar 90° → enderezar → recortar → reducir.
+     */
+    fun plan(w: Int, h: Int, e0: PhotoEdit, maxSide: Int = 0): RenderPlan {
+        val e = e0.clamped()
+        val odd = e.turns % 2 == 1
+        val fw = if (odd) h.toDouble() else w.toDouble()
+        val fh = if (odd) w.toDouble() else h.toDouble()
+        // Recorte: el rectángulo más grande de esa proporción dentro del marco, dividido por el zoom y movido a su centro.
+        val r = e.aspect?.let { ratio(it) } ?: (fw / fh)
+        var cw = fw; var ch = fw / r
+        if (ch > fh) { ch = fh; cw = fh * r }
+        cw /= e.zoom; ch /= e.zoom
+        val left = ((fw - cw) * e.cx).coerceIn(0.0, fw - cw)
+        val top = ((fh - ch) * e.cy).coerceIn(0.0, fh - ch)
+        val outW0 = cw; val outH0 = ch
+        val k = if (maxSide > 0) min(1.0, maxSide / max(outW0, outH0)) else 1.0
+        val outW = max(1, (outW0 * k).roundToInt()); val outH = max(1, (outH0 * k).roundToInt())
+        val s = cover(fw, fh, e.straighten.toDouble())
+        val th = (e.turns * 90.0 + e.straighten) * PI / 180
+        val co = cos(th); val si = sin(th)
+        // M = K · T(−left, −top) · T(fw/2, fh/2) · R(th) · S(s) · Flip · T(−w/2, −h/2)
+        val fx = if (e.flip) -1.0 else 1.0
+        // Parte lineal: K · R · S · Flip
+        val a = k * co * s * fx; val b = k * si * s * fx
+        val c = k * -si * s; val d = k * co * s
+        // Desplazamiento: K · (R·S·Flip·(−w/2, −h/2) + (fw/2 − left, fh/2 − top))
+        val px = -w / 2.0; val py = -h / 2.0
+        val tx = k * (co * s * fx * px - si * s * py + fw / 2 - left)
+        val ty = k * (si * s * fx * px + co * s * py + fh / 2 - top)
+        // Que las cuentas no dejen −0.0 ni restos ínfimos que cambien un píxel.
+        fun z(v: Double) = if (abs(v) < 1e-9) 0.0 else v
+        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.matrix(e))
+    }
+}
+
+object PhotoColor {
+    val identity = floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)
+
+    /** Producto de matrices de color 4×5 (primero [m], después [n]). */
+    fun then(m: FloatArray, n: FloatArray): FloatArray {
+        val out = FloatArray(20)
+        for (i in 0 until 4) {
+            for (j in 0 until 4) out[i * 5 + j] = (0 until 4).sumOf { k -> (n[i * 5 + k] * m[k * 5 + j]).toDouble() }.toFloat()
+            out[i * 5 + 4] = n[i * 5 + 4] + (0 until 4).sumOf { k -> (n[i * 5 + k] * m[k * 5 + 4]).toDouble() }.toFloat()
+        }
+        return out
+    }
+
+    fun mix(a: FloatArray, b: FloatArray, t: Float) = FloatArray(20) { a[it] + (b[it] - a[it]) * t }
+
+    private fun scale(r: Float, g: Float, b: Float, off: Float = 0f) = floatArrayOf(r, 0f, 0f, 0f, off, 0f, g, 0f, 0f, off, 0f, 0f, b, 0f, off, 0f, 0f, 0f, 1f, 0f)
+
+    /** Saturación con luminancia Rec. 709 (s = 0: gris, 1: igual, 2: doble). */
+    fun saturation(s: Float): FloatArray {
+        val lr = 0.2126f; val lg = 0.7152f; val lb = 0.0722f
+        val i = 1 - s
+        return floatArrayOf(
+            lr * i + s, lg * i, lb * i, 0f, 0f,
+            lr * i, lg * i + s, lb * i, 0f, 0f,
+            lr * i, lg * i, lb * i + s, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f,
+        )
+    }
+
+    /** Toda la edición de color en una sola matriz: exposición, contraste, saturación, temperatura y filtro con su intensidad. */
+    fun matrix(e: PhotoEdit): FloatArray {
+        val gain = pow2(e.exposure)
+        var m = scale(gain, gain, gain)
+        val c = 1 + e.contrast * 0.6f
+        m = then(m, scale(c, c, c, 0.5f * (1 - c)))
+        m = then(m, saturation(1 + e.saturation))
+        m = then(m, scale(1 + 0.12f * e.warmth, 1f, 1 - 0.12f * e.warmth))
+        e.filter?.let(PhotoFilters::byId)?.let { f -> m = then(m, mix(identity, f.matrix, e.amount)) }
+        return m
+    }
+
+    private fun pow2(x: Float): Float = kotlin.math.exp(x * kotlin.math.ln(2f))
+
+    /** Aplica la matriz a un color (0–1), recortando al final: lo que hace cada motor por píxel. */
+    fun apply(m: FloatArray, r: Float, g: Float, b: Float): Triple<Float, Float, Float> {
+        fun row(i: Int) = (m[i * 5] * r + m[i * 5 + 1] * g + m[i * 5 + 2] * b + m[i * 5 + 3] + m[i * 5 + 4]).coerceIn(0f, 1f)
+        return Triple(row(0), row(1), row(2))
+    }
+}
+
+/** Filtro propio: una matriz de color con nombre. Sin LUT ni preajustes de terceros. */
+data class PhotoFilter(val id: String, val name: String, val matrix: FloatArray)
+
+object PhotoFilters {
+    private fun m(vararg v: Float) = floatArrayOf(*v)
+    val all: List<PhotoFilter> = listOf(
+        PhotoFilter("calido", "Cálido", m(1.08f, 0.02f, 0f, 0f, 0.02f, 0f, 1.02f, 0f, 0f, 0.01f, 0f, 0f, 0.88f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)),
+        PhotoFilter("frio", "Frío", m(0.9f, 0f, 0f, 0f, 0f, 0f, 1.0f, 0.03f, 0f, 0.01f, 0f, 0.02f, 1.1f, 0f, 0.02f, 0f, 0f, 0f, 1f, 0f)),
+        PhotoFilter("vivo", "Vivo", PhotoColor.then(PhotoColor.saturation(1.35f), m(1.06f, 0f, 0f, 0f, -0.03f, 0f, 1.06f, 0f, 0f, -0.03f, 0f, 0f, 1.06f, 0f, -0.03f, 0f, 0f, 0f, 1f, 0f))),
+        PhotoFilter("suave", "Suave", PhotoColor.then(PhotoColor.saturation(0.85f), m(0.86f, 0f, 0f, 0f, 0.08f, 0f, 0.86f, 0f, 0f, 0.08f, 0f, 0f, 0.86f, 0f, 0.09f, 0f, 0f, 0f, 1f, 0f))),
+        PhotoFilter("byn", "Blanco y negro", PhotoColor.saturation(0f)),
+        PhotoFilter("byn-contraste", "B/N con contraste", PhotoColor.then(PhotoColor.saturation(0f), m(1.3f, 0f, 0f, 0f, -0.15f, 0f, 1.3f, 0f, 0f, -0.15f, 0f, 0f, 1.3f, 0f, -0.15f, 0f, 0f, 0f, 1f, 0f))),
+        PhotoFilter("sepia", "Sepia", m(0.393f, 0.769f, 0.189f, 0f, 0f, 0.349f, 0.686f, 0.168f, 0f, 0f, 0.272f, 0.534f, 0.131f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)),
+        PhotoFilter("mate", "Mate", m(0.82f, 0.04f, 0.02f, 0f, 0.1f, 0.03f, 0.82f, 0.03f, 0f, 0.1f, 0.02f, 0.04f, 0.8f, 0f, 0.12f, 0f, 0f, 0f, 1f, 0f)),
+    )
+
+    fun byId(id: String) = all.firstOrNull { it.id == id }
+}
+
+/**
+ * Deshacer y rehacer: la lista de estados y en cuál se está. Un cambio nuevo borra lo que se podía rehacer. Se guarda con el proyecto,
+ * así que sobrevive a cerrar la app. Como mucho [MAX] estados (se olvidan los más antiguos).
+ */
+@Serializable
+data class EditHistory(val states: List<PhotoEdit> = listOf(PhotoEdit()), val at: Int = 0) {
+    val current: PhotoEdit get() = states.getOrNull(at) ?: PhotoEdit()
+    val canUndo: Boolean get() = at > 0
+    val canRedo: Boolean get() = at < states.size - 1
+
+    fun push(e: PhotoEdit): EditHistory {
+        val next = e.clamped()
+        if (next == current) return this
+        val kept = states.take(at + 1) + next
+        val trimmed = kept.takeLast(MAX)
+        return EditHistory(trimmed, trimmed.size - 1)
+    }
+
+    fun undo() = if (canUndo) copy(at = at - 1) else this
+    fun redo() = if (canRedo) copy(at = at + 1) else this
+
+    /** Un historial leído de disco que no cuadra se arregla sin perder los estados. */
+    fun sane(): EditHistory = if (states.isEmpty()) EditHistory() else copy(at = at.coerceIn(0, states.size - 1))
+
+    companion object { const val MAX = 100 }
+}

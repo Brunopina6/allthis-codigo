@@ -38,6 +38,40 @@ Las marcas solo sirven para saber qué capacidad existe: no se copia código, di
   - Cada bloque queda «pendiente de simulador/iPhone» hasta probarlo allí, con material ficticio: editar, exportar, cerrar y reabrir, cancelar, disco lleno, orientación, vídeo con audio y tamaños distintos.
   - Compilar Kotlin no basta para llamarlo funcional.
 
+## Menú y recorridos (encargo de Codex del 22-dic; CapCut como referencia de facilidad, con diseño propio)
+
+Se aplica mientras se construye cada bloque, no al final:
+- La vista previa es la protagonista.
+- **Herramientas abajo, agrupadas por tarea y con nombre:** Editar, Color, Efectos, Texto, Audio y Exportar.
+  - Solo salen las que sirven para foto o para vídeo, y solo las que ya funcionan. Nada de grupos vacíos.
+  - Acceso rápido a las herramientas frecuentes, sin una barra interminable de iconos sin nombre.
+- Al seleccionar un elemento, salen sus opciones.
+- Deshacer, rehacer y antes/después siempre a mano.
+- Al volver atrás no se pierden los ajustes: el proyecto se guarda solo.
+- Los proyectos recientes se pueden recuperar, y exportar se encuentra fácil.
+- En vídeo, la línea de tiempo y los controles no compiten por el espacio ni se tapan.
+- Todos los temas, notch y Dynamic Island, teclado, VoiceOver y letra grande.
+- Los recorridos completos se comprueban a 320 y 430 de ancho con letra grande.
+
+Dirección artística (encargo de Codex del 22-dic, para el editor y el resto de AllThis, sin perder la identidad de cada tema):
+- **Sistema visual coherente.**
+  - Jerarquía clara.
+  - Tipografía y tamaños aprobados.
+  - Espaciado constante.
+  - Iconos siempre con etiqueta.
+  - Buen contraste.
+  - El cristal no puede dificultar la lectura.
+  - Animaciones discretas que respetan «Reducir movimiento».
+- **Estados completos.** Carga, error, cancelación y reintento. Las acciones destructivas piden confirmación. Nada queda tapado por el teclado ni por las zonas seguras.
+- **Recorrido que hay que comprobar.** Abrir proyecto → editar → deshacer → guardar → reabrir → exportar, incluido cancelar y fallar una exportación.
+- **Condiciones de la comprobación.**
+  - Todos los temas.
+  - 320 y 430 de ancho.
+  - Letra al 100, 150 y 200 %.
+  - VoiceOver y teclado.
+  - Las capturas son ficticias y quedan fuera del repositorio.
+  - Lo que solo se puede ver en un iPhone real se declara pendiente.
+
 ## Matriz inicial (fuentes oficiales y sosumi, consultadas el 22-dic-2026)
 
 En la columna «Nivel»: G = gratis, P = premium según la página oficial, ¿? = la página no lo dice.
@@ -90,7 +124,66 @@ En la columna «Nivel»: G = gratis, P = premium según la página oficial, ¿? 
 
 | Bloque | Estado |
 |---|---|
-| 1 | Por empezar (tras cerrar el buscador con operadores) |
+| 1 | **En curso** (ver «Punto de reanudación») |
 | 2–8 | Pendientes |
 
 Nada está verificado en un iPhone.
+
+## Punto de reanudación (22-dic-2026, antes del cambio de modelo)
+
+**Hecho, y compila en iPhone y en PC** (`compileKotlinIosArm64` EXIT 0; ArquitecturaTest 3/3):
+- `data/PhotoEdit.kt`, módulo nuevo `multimedia` en MODULOS.txt:
+  - `PhotoEdit`: giros, enderezar, voltear, proporción, zoom y centro del recorte, exposición, contraste, saturación, temperatura, filtro e intensidad, con `clamped()`.
+  - `PhotoGeometry.plan` → `RenderPlan`: matriz afín con origen arriba a la izquierda, `bottomLeft()` para Core Image y tamaño final.
+  - `PhotoColor`: una sola matriz de color 4×5.
+  - `PhotoFilters`: 8 filtros propios.
+  - `EditHistory`: deshacer y rehacer, con un máximo de 100 estados.
+- `data/PhotoProjects.kt`:
+  - `expect PhotoEngine` (`size`, `render`).
+  - Proyecto en `Documentos/editor/<id>/`: `original.jpg`, `proyecto.json` con guardado atómico y `vista.jpg`.
+  - Huella SHA-256 de la copia de trabajo.
+  - Un proyecto ilegible sale como dañado: no se toma por vacío ni se sobrescribe.
+  - `PhotoExport.render`: comprueba el espacio libre, admite cancelar, escribe en un archivo nuevo y verifica tamaño y medidas.
+- `desktopMain/PhotoEngineDesktop.kt`: Java2D. Tiene `failWith` para probar fallos.
+- `iosMain/PhotoEngineIos.kt`:
+  - Core Image con la orientación EXIF aplicada y sin metadatos.
+  - Transformación afín con `highQualityDownsample`.
+  - CIColorMatrix y CIColorClamp mediante `imageByApplyingFilter`.
+  - `writeJPEGRepresentationOfImage` en un archivo `.part` que luego se mueve.
+  - Contexto sin gestión de color.
+  - **Sin probar en simulador ni en iPhone.**
+
+**Falta, en este orden:**
+1. **Pruebas de escritorio** (`EditorFotoTest`):
+   - geometría (identidad, giro de 90° con medidas cambiadas, volteo, enderezar sin esquinas, proporción, reducción, `bottomLeft`);
+   - matriz de color (identidad, B/N gris, intensidad);
+   - historial (deshacer, rehacer, rama nueva, tope);
+   - proyectos (crear, guardar, recargar; ilegible = dañado, sin tocarlo);
+   - exportación (medidas, cancelar, fallo del motor, falta de espacio con `fakeSpace`; el original no cambia de huella).
+   Fase roja de cada una.
+2. **Pantallas.**
+   - `ui/PhotoEditorHome.kt`: proyectos recientes con miniatura, «Editar una foto» con `Device.photoWithoutLocation` y borrar proyecto con confirmación.
+   - `ui/PhotoEditor.kt`: vista previa protagonista (render a 1600 px fuera del hilo principal, con espera breve).
+     - Arriba: volver, deshacer, rehacer y «Antes».
+     - Abajo: grupos con nombre (Editar, Color, Efectos, Exportar). Solo foto; sin Texto ni Audio hasta que existan.
+     - Deslizadores que guardan al soltar.
+     - Exportar a Fotos (`MediaSave.toPhotos`, solo añadir) o compartir/Archivos (`Device.share`), con progreso, cancelar y reintento.
+3. **Conexión.**
+   - `Screen.PhotoEditor` y `Screen.PhotoProject(id)` en App.kt.
+   - Nodo propio `tools.editor` en OwnNodes, palabras en GoTo y grupo en Spaces.
+   - Que salga en el buscador y en Herramientas, sin botones nuevos en Inicio.
+4. **Comprobación final.**
+   - Pruebas de interfaz del recorrido abrir → editar → deshacer → reabrir → exportar, cancelar y fallar.
+   - Capturas ficticias fuera del repositorio a 320/430 y letra 100/150/200 %, en todos los temas.
+   - Consumidores (TodasLasPantallas, Arquitectura, Copias…), iOS, PROGRESS y CHANGELOG, commit.
+5. **Después:** bloque 2 y siguientes de esta tabla. Luego, la cola de PROGRESS «Plan del 22-dic»:
+   - comparar dos versiones de un contrato o factura;
+   - panel de acciones y selección múltiple;
+   - menús y recorridos;
+   - seguridad y privacidad;
+   - reglas;
+   - las 20 mejoras.
+
+**Límites conocidos del bloque 1:**
+- La copia de trabajo viene del selector ya recodificada (JPEG 92 %, sin GPS): se pierde una generación de calidad.
+- El tope de 50 MP está por medir en un dispositivo.
