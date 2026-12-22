@@ -60,6 +60,8 @@ fun pinColor(t: PinTone): Color = when (t) {
     PinTone.CHARGER -> Color(0xFF2E9C9A)
     PinTone.FAST_CHARGER -> Color(0xFF5B5FD6)
     PinTone.PICK -> Color(0xFFE07A3A)
+    PinTone.STOP -> Color(0xFF5E6B7D)
+    PinTone.VEHICLE -> Color(0xFFB8327A)
 }
 
 /** Pines que solo marcan una posición (tú, el punto elegido): no abren tarjeta. */

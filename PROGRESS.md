@@ -72,8 +72,27 @@ Otros cambios:
 Pruebas: TransporteTest 32/32, Recorridos 12, RecorridoSimulador 3, AlrededorFuentes 23 y Arquitectura 3, todas EXIT 0.
 compileKotlinIosArm64 EXIT 0. Sin probar en un iPhone.
 
-**Falta, sin presentarlo como hecho:** las posiciones de los vehículos **no se pintan en el mapa**. La pantalla solo cuenta los que
-están a menos de 1 km. Pintarlas va aparte: primero un análisis del impacto sobre NativeMap.
+**Cuarto commit: vehículos en el mapa** (antes solo se contaban). Impacto revisado antes de tocar el mapa común:
+- `MapIos` quitaba y volvía a poner todas las anotaciones y círculos en cada cambio. Ahora actualiza por id: el pin con el mismo id
+  se desplaza con `setCoordinate` (MKAnnotation.coordinate es observable; MKPointAnnotation, iOS 4+, comprobado con sosumi).
+  Cambiar color o globo rehace ese pin; los círculos solo se rehacen si cambian. Lo usan también gasolineras, recarga, lugares y
+  aparcamiento: MapasTest 7, MapaElegirTest 8 y RecargaFiltrosTest 15 siguen en verde. **Sin probar en el simulador ni en un iPhone.**
+- Globo del vehículo: la línea si tiene 3 letras o menos (`glyphText`, iOS 11+).
+- `MapPins.transit` (movilidad): paradas a 500 m y vehículos frescos (2 min) a 1 km con id estable (vehicle.id o, si falta, su
+  rótulo); sin id no se pintan. La línea sale de route_id o de su viaje. El destino solo sale si el viaje está en el horario.
+- Datos reales de Tuvisa del 22-dic: vehicle.id «v-…», route_id igual que routes.txt y trip_id distinto del horario, así que no
+  hay destino.
+- `TransitSection`: refresco cada 20 s mientras la tarjeta está compuesta (al salir, otra carga u otra zona se cancela). Hace
+  una petición tras otra, como mucho 30 veces (10 min), y luego pide «Actualizar». Si falla, se queda la última posición sin
+  moverla y al caducar se quita. Paradas y horarios siguen.
+- **Sin trazado:** los GTFS de Tuvisa, Bilbobus, Bizkaibus y Alavabus traen shapes.txt, pero AllThis aún no lo lee. Por eso no se
+  dibuja ninguna línea entre paradas: el recorrido sigue siendo la lista de paradas.
+
+Pruebas del cuarto commit:
+- TransporteMapaTest 5/5 (nueva): pines, movimiento con el mismo id, caducidad, no solapar con tope y no refrescar fuera de
+  pantalla. Roja con el filtro de frescura quitado y sin refresco: fallan 3 de 5.
+- TransporteTest 32, Recorridos 12, RecorridoSimulador 3, AlrededorFuentes 23, Arquitectura 3, Mapas 7, MapaElegir 8 y
+  RecargaFiltros 15, todas EXIT 0. compileKotlinIosArm64 EXIT 0.
 
 **Pruebas del segundo commit:**
 - TransporteTest 31/31, con 8 nuevas.

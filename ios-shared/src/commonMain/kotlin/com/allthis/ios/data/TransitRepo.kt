@@ -37,7 +37,11 @@ object TransitRepo {
      * Plazos de la lista de operadores, del ZIP de horarios (25 MB el de Bizkaibus), de prepararlo, de cada archivo de tiempo real
      * y de calcular las salidas. Solo las pruebas los acortan (el reloj de las pruebas de pantalla no adelanta estos plazos).
      */
-    class Limits(val indexMs: Long = 20_000, val zipMs: Long = 150_000, val prepareMs: Long = 90_000, val rtMs: Long = 20_000, val departuresMs: Long = 30_000)
+    class Limits(
+        val indexMs: Long = 20_000, val zipMs: Long = 150_000, val prepareMs: Long = 90_000, val rtMs: Long = 20_000, val departuresMs: Long = 30_000,
+        /** Posiciones en el mapa: se piden otra vez cada [refreshMs] mientras se ve, como mucho [refreshRounds] veces (10 min). */
+        val refreshMs: Long = 20_000, val refreshRounds: Int = 30,
+    )
     var limits = Limits()
         internal set
 

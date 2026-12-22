@@ -6,7 +6,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Qué representa un pin; de ello sale su color en el mapa (ver `pinColor` en la interfaz). */
-enum class PinTone { CHEAP, MID, EXPENSIVE, PARKING, PLACE, ME, CHARGER, FAST_CHARGER, PICK }
+enum class PinTone { CHEAP, MID, EXPENSIVE, PARKING, PLACE, ME, CHARGER, FAST_CHARGER, PICK, STOP, VEHICLE }
 
 /**
  * Un punto del mapa propio de AllThis.
@@ -79,6 +79,40 @@ object MapPins {
             ).joinToString(" · "),
             tone = if ((kw ?: 0.0) >= fastKw) PinTone.FAST_CHARGER else PinTone.CHARGER,
         )
+    }
+
+    /** Distancia a la que se enseñan vehículos en directo (la misma que cuenta el texto de Transporte). */
+    const val VEHICLE_RADIUS_M = 1000
+
+    /**
+     * Transporte: las paradas [near] y los vehículos en directo a menos de 1 km de [center], tal como los manda el operador.
+     * Solo vehículos con identificador estable (el del vehículo o, si no hay, su rótulo) y con posición actual según [now]:
+     * nada caducado ni movido por la app. La línea sale de la ruta del dato o de su viaje; el destino, solo si el viaje
+     * está en el horario. Sin línea conocida se dice. No se dibuja ninguna línea entre paradas.
+     */
+    fun transit(feed: GtfsFeed, near: List<Pair<TransitStop, Int>>, cars: List<VehiclePos>, center: LatLon, now: Long): List<MapPin> {
+        val stops = near.map { (s, m) ->
+            MapPin("parada-${s.id}", LatLon(s.lat, s.lon), s.name, subtitle = "Parada a ${Geo.distanceText(m.toDouble())}", tone = PinTone.STOP)
+        }
+        val seen = HashSet<String>()
+        val vehicles = cars.mapNotNull { v ->
+            val key = v.id.ifBlank { v.label.takeIf { it.isNotBlank() }?.let { "r-$it" }.orEmpty() }
+            val p = LatLon(v.lat, v.lon)
+            if (key.isBlank() || !p.valid || !Transit.fresh(v.at, now) || !seen.add(key)) return@mapNotNull null
+            if (Geo.distanceMeters(center, p) > VEHICLE_RADIUS_M) return@mapNotNull null
+            val trip = feed.trips[v.tripId]
+            val line = (feed.routes[v.routeId] ?: trip?.let { feed.routes[it.routeId] })?.let { it.short.ifBlank { it.long } }.orEmpty()
+            val age = (now - v.at!!).coerceAtLeast(0)
+            MapPin("vehiculo-$key", p, if (line.isNotBlank()) "Línea $line" else "Sin línea indicada por el operador",
+                label = line.takeIf { it.length <= 3 }.orEmpty(),
+                subtitle = listOfNotNull(
+                    trip?.headsign?.takeIf { it.isNotBlank() }?.let { "Hacia $it" },
+                    v.label.takeIf { it.isNotBlank() }?.let { "Vehículo $it" },
+                    "posición de hace ${if (age < 60) "$age s" else "${age / 60} min"}",
+                ).joinToString(" · "),
+                tone = PinTone.VEHICLE)
+        }
+        return stops + vehicles
     }
 
     /** El punto elegido en el mapa, con el círculo del radio de búsqueda. */

@@ -18,7 +18,12 @@
 - Un error inesperado se dice y se puede reintentar.
 - «Ver los N operadores» enseña la lista entera.
 - «Cancelar» corta también la descarga de internet, no solo la espera.
-- Los vehículos todavía no se pintan en el mapa: solo se cuentan los que hay a menos de 1 km.
+- **Autobuses en el mapa de Transporte.** Se ven las paradas cercanas y los vehículos en directo a menos de 1 km, donde los
+  sitúa el operador. Tocar uno dice su línea y, si el operador lo da, su destino; tocar una parada abre cómo llegar andando.
+  - Se actualiza cada 20 s solo mientras lo ves, durante 10 minutos como mucho; luego pide «Actualizar».
+  - La app no mueve los autobuses por su cuenta ni dibuja rutas inventadas. Si el directo falla, el autobús se queda donde
+    estaba y a los 2 minutos se quita. Las paradas y los horarios siguen.
+  - Aún no se dibuja el trazado de las líneas.
 
 ## iPhone 0.17.1 (20) · 21-dic-2026 · versión de prueba, sin publicar
 

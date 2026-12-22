@@ -36,8 +36,18 @@ import platform.UIKit.UIGestureRecognizerStateBegan
 import platform.UIKit.UILongPressGestureRecognizer
 import platform.darwin.NSObject
 
-/** Pin de AllThis dentro de MapKit: recuerda su id y su color. */
-private class PinAnnotation(val pinId: String, val tone: PinTone) : MKPointAnnotation()
+/** Pin de AllThis dentro de MapKit: recuerda su id, su color y el texto del globo (línea del vehículo). */
+private class PinAnnotation(val pinId: String, val tone: PinTone, val glyph: String? = null) : MKPointAnnotation()
+
+/** Texto dentro del globo: un punto en los que solo marcan una posición, la línea (3 letras como mucho) en los vehículos. */
+private fun glyphOf(p: MapPin): String? = when {
+    isMarkerOnly(p.tone) -> "•"
+    p.tone == PinTone.VEHICLE -> p.label.takeIf { it.isNotBlank() && it.length <= 3 }
+    else -> null
+}
+
+/** Id del pin de [AllThisMap]'s `me` dentro de [MapHolder.annotations]: no choca con ningún id de pin. */
+private const val ME_KEY = "\u0000yo"
 
 private fun Color.ui(alpha: Float = this.alpha): UIColor =
     UIColor.colorWithRed(red.toDouble(), green.toDouble(), blue.toDouble(), alpha.toDouble())
@@ -67,7 +77,7 @@ private class MapDelegate : NSObject(), MKMapViewDelegateProtocol {
             ?: MKMarkerAnnotationView(annotation = a, reuseIdentifier = "pin")
         v.annotation = a
         v.markerTintColor = pinColor(a.tone).ui()
-        v.glyphText = if (isMarkerOnly(a.tone)) "•" else null
+        v.glyphText = a.glyph
         v.displayPriority = 1000f // siempre visibles: son pocos y el precio importa
         v.canShowCallout = false
         return v
@@ -116,6 +126,8 @@ private class MapHolder {
     var longPress: UILongPressGestureRecognizer? = null
     var pins: List<MapPin>? = null
     var me: LatLon? = null
+    /** Círculos dibujados (id, centro, radio): solo se rehacen si cambian. */
+    var circles: List<Triple<String, LatLon, Int>>? = null
     var frame: MapFrame? = null
     val annotations = mutableMapOf<String, PinAnnotation>()
 }
@@ -148,28 +160,35 @@ actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, o
             holder.longPress?.enabled = onPick != null
             if (holder.pins != pins || holder.me != me) {
                 holder.pins = pins; holder.me = me
-                map.removeAnnotations(map.annotations)
-                map.removeOverlays(map.overlays)
-                holder.annotations.clear()
-                holder.delegate.circleTones.clear()
-                pins.forEach { p ->
-                    val a = PinAnnotation(p.id, p.tone)
+                // Se actualiza por id (antes se quitaba y ponía todo): un vehículo con el mismo id se desplaza a su nueva posición
+                // (MKAnnotation.coordinate es observable, iOS 4+) sin parpadeo ni perder la selección. Cambiar color o globo lo rehace.
+                val want = LinkedHashMap<String, MapPin>()
+                pins.forEach { want[it.id] = it }
+                me?.let { want[ME_KEY] = MapPin(ME_KEY, it, "Tú", tone = PinTone.ME) }
+                holder.annotations.entries.toList().forEach { (id, a) ->
+                    val p = want[id]
+                    if (p == null || p.tone != a.tone || glyphOf(p) != a.glyph) { map.removeAnnotation(a); holder.annotations.remove(id) }
+                }
+                want.values.forEach { p ->
+                    val a = holder.annotations[p.id] ?: PinAnnotation(p.id.takeIf { it != ME_KEY }.orEmpty(), p.tone, glyphOf(p))
                     a.setCoordinate(coord(p.position))
                     // El título se lee bajo el pin: en las gasolineras, el precio; en la recarga, la potencia.
-                    a.setTitle(p.label.ifBlank { p.title })
-                    a.setSubtitle(if (p.label.isNotBlank()) p.title else null)
-                    holder.annotations[p.id] = a
-                    map.addAnnotation(a)
-                    p.radiusMeters?.let { r ->
-                        val c = MKCircle.circleWithCenterCoordinate(coord(p.position), r.toDouble())
-                        holder.delegate.circleTones += c to p.tone
-                        map.addOverlay(c)
-                    }
+                    a.setTitle(if (p.tone == PinTone.VEHICLE) p.title else p.label.ifBlank { p.title })
+                    a.setSubtitle(if (p.tone != PinTone.VEHICLE && p.label.isNotBlank()) p.title else null)
+                    if (holder.annotations[p.id] == null) { holder.annotations[p.id] = a; map.addAnnotation(a) }
                 }
-                me?.let { m ->
-                    val a = PinAnnotation("", PinTone.ME)
-                    a.setCoordinate(coord(m)); a.setTitle("Tú")
-                    map.addAnnotation(a)
+                val circles = pins.mapNotNull { p -> p.radiusMeters?.let { Triple(p.id, p.position, it) } }
+                if (circles != holder.circles) {
+                    holder.circles = circles
+                    map.removeOverlays(map.overlays)
+                    holder.delegate.circleTones.clear()
+                    pins.forEach { p ->
+                        p.radiusMeters?.let { r ->
+                            val c = MKCircle.circleWithCenterCoordinate(coord(p.position), r.toDouble())
+                            holder.delegate.circleTones += c to p.tone
+                            map.addOverlay(c)
+                        }
+                    }
                 }
             }
             if (frame != null && frame != holder.frame) {
@@ -181,7 +200,7 @@ actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, o
                 }
                 map.setRegion(map.regionThatFits(region), animated = !first)
             }
-            val want = selected?.let { holder.annotations[it] }
+            val want = selected?.takeIf { it != ME_KEY }?.let { holder.annotations[it] }
             map.selectedAnnotations.filterIsInstance<PinAnnotation>().filter { it !== want }.forEach { map.deselectAnnotation(it, false) }
             if (want != null && map.selectedAnnotations.none { it === want }) map.selectAnnotation(want, true)
         },
