@@ -1,5 +1,19 @@
 # Changelog
 
+## Sin versión · Buscador con operadores · 22-dic-2026 · sin publicar
+
+- **El buscador entiende operadores:**
+  - `"frase exacta"`.
+  - `-palabra` para quitarla.
+  - `luz OR agua`.
+  - `tipo:documentos` (o notas, tareas, finanzas, registros…).
+  - `desde:` y `hasta:` con fecha.
+
+  Escribir como siempre sigue funcionando igual.
+- **Debajo dice en palabras qué está buscando**, y avisa si algo no se entiende.
+- **«Guardar esta búsqueda».** Las guardadas salen al abrir el buscador, se repiten de un toque y se quitan ahí mismo (hasta 20,
+  van en las copias).
+
 ## Sin versión · Relaciones entre datos · 22-dic-2026 · sin publicar
 
 - **«Relacionado» en la ficha de cada registro y documento.** Une una persona, un vehículo, un gasto, un documento, una nota o una

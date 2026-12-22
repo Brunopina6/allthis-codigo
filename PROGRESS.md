@@ -1,6 +1,33 @@
 # Progreso
 
 
+## 22-dic-2026 · Buscador universal con operadores y búsquedas guardadas
+
+`SearchQuery` (módulo asistente) entiende estos operadores:
+- `"frase"`;
+- `-palabra` (solo al principio de una palabra: «Coca-Cola» se busca entera);
+- `a OR b` (OR en mayúsculas, porque «o» es palabra normal);
+- `tipo:` (sección);
+- `desde:` y `hasta:` (AAAA-MM-DD o D/M/AAAA).
+
+Cómo se aplica:
+- `DataSearch.search` los aplica como filtros exactos (sin tolerancia a erratas) sobre la búsqueda de siempre. Una búsqueda sin
+  operadores no cambia.
+- Si `tipo:` choca con el filtro de la pantalla, no sale nada; no se mezclan secciones.
+- Lo que no se entiende se dice en «explicar búsqueda» y no se ignora en silencio.
+
+Búsquedas guardadas:
+- `AppData.savedQueries` tiene valor por defecto vacío y entra en las copias.
+- Sin repetir y con un tope de 20.
+
+Pruebas:
+- BuscadorOperadoresTest 4/4: análisis, filtros, guardadas con ida y vuelta de la copia, y pantalla (explica, guarda, repite y quita).
+- Fase roja: sin aplicar los filtros fallan 2 de 4.
+- 24 clases consumidoras (asistente, documentos, registros, familia, inicio, herramientas, IA local, copias, todas las pantallas):
+  403 pruebas, todas EXIT 0.
+- compileKotlinIosArm64 EXIT 0.
+- Sin probar en un iPhone.
+
 ## 22-dic-2026 · Relaciones entre datos (encargo ampliado de Codex)
 
 Investigación previa: fuentes oficiales de DEVONthink, Obsidian, PDF Expert, Things, Atajos, Raycast y Alfred, y de Paperless-ngx

@@ -477,6 +477,8 @@ data class AppData(
      * Borrar uno de los dos no borra el otro; el enlace se deja de enseñar mientras falte (y vuelve si se restaura de la papelera).
      */
     val links: List<DataLink> = emptyList(),
+    /** Búsquedas guardadas del buscador universal ([SavedQueries]). */
+    val savedQueries: List<SavedQuery> = emptyList(),
 )
 
 /** Enlace entre dos datos: «tipo:id» de cada lado ([Relations.Ref.key]), en el orden en que se enlazaron. */

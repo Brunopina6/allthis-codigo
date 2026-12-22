@@ -44,6 +44,8 @@ import com.allthis.ios.data.NodeLock
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.clearSearchHistory
 import com.allthis.ios.data.rememberSearch
+import com.allthis.ios.data.saveQuery
+import com.allthis.ios.data.deleteQuery
 import com.allthis.ios.data.GoTo
 import com.allthis.ios.data.Recent
 import com.allthis.ios.data.clearRecent
@@ -164,6 +166,18 @@ fun SearchScreen(data: AppData, go: (Screen) -> Unit, onBack: () -> Unit, store:
                     })
             }
             voice.message?.let { m -> item { Text(m, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("buscar-voz-estado")) } }
+            // Operadores: la búsqueda dicha en palabras, para ver que se ha entendido; y guardarla para repetirla de un toque.
+            if (q.isNotBlank()) item {
+                val explained = remember(q) { com.allthis.ios.data.SearchQuery.explain(q) }
+                Column {
+                    explained?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("buscar-explicacion")) }
+                    if (store != null) {
+                        val already = data.savedQueries.any { it.query == q.trim() }
+                        SubtleButton(if (already) "Búsqueda guardada" else "Guardar esta búsqueda", { if (!already) store.saveQuery("", q) },
+                            Modifier.testTag("buscar-guardar"), icon = AllThisIcons.Star)
+                    }
+                }
+            }
             item { ChoiceChips(listOf("Todo") + DataSearch.groups, group, { it }, { SearchMemory.group = it }) }
             // Autocompletado (como Android): palabras de tus títulos que empiezan por lo último que has escrito.
             if (completions.isNotEmpty()) item {
@@ -202,6 +216,20 @@ fun SearchScreen(data: AppData, go: (Screen) -> Unit, onBack: () -> Unit, store:
             if (q.isBlank()) {
                 // 9-dic: lo último abierto, para volver de un toque (sin lo protegido y cerrado).
                 if (recents.isNotEmpty() && store != null) item { RecentRow(recents, data, go, { store.clearRecent() }) }
+                // Búsquedas guardadas: se repiten de un toque y se quitan aquí mismo.
+                val saved = store?.let { data.savedQueries }.orEmpty()
+                if (saved.isNotEmpty()) item {
+                    AllThisCard(Modifier.fillMaxWidth().testTag("busquedas-guardadas")) {
+                        Text("Búsquedas guardadas", style = MaterialTheme.typography.titleSmall, color = AllThisColors.InkMuted)
+                        saved.forEachIndexed { i, s ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(s.name, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink,
+                                    modifier = Modifier.weight(1f).clickable(onClickLabel = "Buscar «${s.name}»") { SearchMemory.query = s.query }.padding(vertical = 8.dp).testTag("guardada-$i"))
+                                SubtleButton("Quitar", { store?.deleteQuery(s.query) }, Modifier.testTag("quitar-guardada-$i"))
+                            }
+                        }
+                    }
+                }
                 // Búsquedas recientes (solo en este iPhone), como Android; se borran aquí mismo.
                 val history = store?.let { data.searchHistory }.orEmpty()
                 if (history.isNotEmpty()) item {

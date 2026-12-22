@@ -207,6 +207,19 @@ object DataSearch {
         }
     }
 
+    /** Lo que exigen los operadores: frases y palabras de «OR» tal cual (sin erratas), nada de lo excluido y fechas en el intervalo. */
+    private fun passes(item: Item, q: SearchQuery): Boolean {
+        if (!q.hasOperators) return true
+        if (q.phrases.any { !item.norm.contains(it) }) return false
+        if (q.excluded.any { item.norm.contains(it) }) return false
+        if (q.anyOf.any { alt -> alt.none { item.norm.contains(it) } }) return false
+        if (q.from != null || q.to != null) {
+            val days = item.dates.filter { it.length >= 10 }.map { it.take(10) }
+            if (days.none { (q.from == null || it >= q.from) && (q.to == null || it <= q.to) }) return false
+        }
+        return true
+    }
+
     private fun items(d: AppData): List<Item> {
         val out = mutableListOf<Item>()
         fun day(ms: Long) = if (ms > 0) Format.dayOf(ms) else null
@@ -312,9 +325,14 @@ object DataSearch {
      * todos, se enseñan los que cumplen alguno (salvo con [strictAll]: entonces nada). Sin él se ordena por cuántos términos coinciden. [group] filtra por sección.
      */
     fun search(d: AppData, query: String, max: Int = 40, group: String? = null, requireAll: Boolean = false, strictAll: Boolean = false): List<Hit> {
-        val ts = terms(query)
-        if (ts.isEmpty()) return emptyList()
-        val scored = items(d).filter { group == null || it.hit.group == group }.mapNotNull { item ->
+        // Operadores ([SearchQuery]): frases, -excluir, OR, tipo:, desde:/hasta:. Sin ellos, todo sigue igual que antes.
+        val sq = SearchQuery.parse(query)
+        val ts = terms(if (sq.hasOperators) sq.plain else query)
+        if (ts.isEmpty() && !sq.hasOperators) return emptyList()
+        val inGroup = sq.group ?: group
+        if (sq.group != null && group != null && sq.group != group) return emptyList()
+        val scored = items(d).filter { inGroup == null || it.hit.group == inGroup }.filter { passes(it, sq) }.mapNotNull { item ->
+            if (ts.isEmpty()) return@mapNotNull Triple(item, 0, 1)
             val per = ts.map { score(item, it) }
             val total = per.sum()
             if (total == 0) null else Triple(item, per.count { it > 0 }, total)
