@@ -128,7 +128,7 @@ internal object PhotoBacks {
     fun pick(id: String, spot: BackSpot, ui: CoroutineContext) {
         if (_state.value.adding != null || PhotoShelf.state.value.receiving || DesignShelf.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null); target = spot
-        PhotoPicker.pick({ _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
+        PhotoPicker.pick(false, { _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             _state.update { it.copy(adding = if (path == null) null else id, receiving = false) }
             if (path == null) say(id, err) else work.launch(ui) {
                 val r = try { PhotoRenders.one { PhotoProjects.bringBack(id, path) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }

@@ -30,22 +30,30 @@ internal object PhotoShelf {
 
     /** Elegir una foto y crear su proyecto. La respuesta del selector llega aunque la lista ya no esté. */
     fun pick(ui: CoroutineContext, name: () -> String) {
-        if (_state.value.receiving || _state.value.creating) return
-        if (DesignShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say("Ya se está trayendo otra foto. Espera a que termine.")
-        say(null)
-        PhotoPicker.pick({ _state.update { it.copy(receiving = true) } }) { path, err ->
+        if (!free()) return
+        PhotoPicker.pick(true, { _state.update { it.copy(receiving = true) } }) { path, err ->
             _state.update { it.copy(receiving = false, message = err) }
-            if (path != null) create(path, name(), ui)
+            if (path != null) create(path, name(), ui, err)
         }
     }
 
-    fun create(path: String, name: String, ui: CoroutineContext) {
+    /** Lo mismo con un archivo de Archivos. */
+    fun pickFile(ui: CoroutineContext, name: () -> String) { if (free()) PhotoPicker.pickFile { path, err -> say(err); if (path != null) create(path, name(), ui) } }
+
+    private fun free(): Boolean {
+        if (_state.value.receiving || _state.value.creating) return false
+        if (DesignShelf.state.value.receiving || PhotoBacks.state.value.receiving) { say("Ya se está trayendo otra foto. Espera a que termine."); return false }
+        say(null); return true
+    }
+
+    /** Con [note] no se abre solo: hay algo que leer antes. */
+    fun create(path: String, name: String, ui: CoroutineContext, note: String? = null) {
         if (_state.value.creating) return
         _state.update { it.copy(creating = true, created = null, message = null) }
         work.launch(ui) {
             val r = try { PhotoRenders.one { PhotoProjects.create(path, name) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
             PhotoExport.discard(path)
-            _state.update { it.copy(creating = false, created = r.getOrNull()?.id, message = r.exceptionOrNull()?.let { e -> e.message ?: "No se ha podido abrir esa foto." }, changes = it.changes + 1) }
+            _state.update { it.copy(creating = false, created = r.getOrNull()?.id.takeIf { note == null }, message = r.exceptionOrNull()?.let { e -> e.message ?: "No se ha podido abrir esa foto." } ?: note, changes = it.changes + 1) }
         }
     }
 

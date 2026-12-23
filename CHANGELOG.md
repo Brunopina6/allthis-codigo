@@ -27,6 +27,7 @@
   - recortar, girar, espejo y enderezar;
   - corrige la perspectiva: pon rectas las líneas de un edificio o un cuadro;
   - marca las cuatro esquinas de una hoja, un cuadro o una pantalla y se ven de frente;
+  - abre fotos RAW, desde Fotos o Archivos, y revélalas: luz, temperatura, tinte, sombras y ruido (sin probar aún en iPhone);
   - luz, contraste, saturación, viveza, temperatura y tinte;
   - altas luces, sombras, blancos y negros;
   - curvas (general y por canal), ocho colores por separado y tinte de sombras y luces;

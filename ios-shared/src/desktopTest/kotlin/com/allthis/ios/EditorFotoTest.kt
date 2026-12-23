@@ -331,7 +331,7 @@ class EditorFotoTest {
         assertTrue("dañado" in PhotoProjects.load(p.id).problem!!)
     }
 
-    @Test fun seEligeElFormatoOriginalYNoSePrometeRaw() {
+    @Test fun seEligeElFormatoOriginal() {
         assertEquals("public.heic" to "heic", PhotoFormats.choose(listOf("com.apple.live-photo-bundle", "public.heic", "public.jpeg")))
         assertEquals("public.jpeg" to "jpg", PhotoFormats.choose(listOf("com.adobe.raw-image", "public.jpeg")))
         assertNull(PhotoFormats.choose(listOf("com.adobe.raw-image"))); assertNull(PhotoFormats.choose(listOf("com.compuserve.gif")))

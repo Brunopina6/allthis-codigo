@@ -195,7 +195,7 @@ medicamentos; 5) mi alquiler.
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloques 1 y 2a–2f, y D1–D6 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloques 1 y 2a–2g, y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -235,11 +235,13 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - 2f (1 de 2), perspectiva con mandos: hecho en el PC. `data/PhotoTilt.kt`; `EditorPerspectivaTest`.
    - 2f (2 de 2), cuatro esquinas de una hoja o un cuadro: hecho en el PC, sin ver el resultado real de la búsqueda con Vision.
      `data/PhotoSheet.kt`, `ui/PhotoCornersPanel.kt`; `EditorEsquinasTest`.
-   - Sigue RAW (`CIRAWFilter`, iOS 15). El PC no puede revelar uno de verdad: hará falta un iPhone para comprobarlo.
+   - 2g, RAW con `CIRAWFilter` (iOS 15): hecho en el PC, sin haber revelado ninguno de verdad. `data/PhotoRaw.kt`, `ui/PhotoRawPanel.kt`,
+     `PhotoRaw*.kt`; qué se trae de Fotos, en `PhotoArrival`; `EditorRawTest`.
+   - Sigue elegir un solo objeto con un toque. Después, el bloque 3 (base de vídeo).
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 
 **Límites conocidos del bloque 1:**
-- Se exporta en sRGB: JPEG, o PNG si hay partes quitadas. No se conservan el HDR ni lo que ya era transparente en la foto. RAW no se admite.
+- Se exporta en sRGB: JPEG, o PNG si hay partes quitadas. No se conservan el HDR ni lo que ya era transparente en la foto. El RAW se revela en sRGB, sin HDR, y no se puede poner en una zona ni en un diseño.
 - El tope de 50 MP está por medir en un dispositivo.
 - Mientras se exporta, la vista previa espera su turno.

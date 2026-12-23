@@ -84,6 +84,8 @@ import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.PhotoFilter
 import com.allthis.ios.data.PhotoFilters
 import com.allthis.ios.data.PhotoFormats
+import com.allthis.ios.data.PhotoRaw
+import com.allthis.ios.data.RawInfo
 import com.allthis.ios.data.PhotoGeometry
 import com.allthis.ios.data.PhotoProject
 import com.allthis.ios.data.PhotoProjects
@@ -158,6 +160,8 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
     var shape by remember(id) { mutableStateOf(ShapeTool.CROP) }
     val corners = remember(id) { CornersUi() }
+    /** Null, aún no se sabe; dentro, null si no se puede revelar. */
+    var raw by remember(id) { mutableStateOf<Result<RawInfo?>?>(null) }
     var image by remember(id) { mutableStateOf<ImageBitmap?>(null) }
     /** La edición que enseña [image]. */
     var drawn by remember(id) { mutableStateOf<PhotoEdit?>(null) }
@@ -237,6 +241,9 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         find.kind = null
     } }
     FindSheet(loaded, corners)
+    // De dónde parte el revelado: se lee una vez, sin parar los dibujos.
+    val isRaw = PhotoFormats.isRaw(loaded.file)
+    LaunchedEffect(id, retry) { if (isRaw) withContext(ui) { raw = PhotoRenders.look { Result.success(runCatching { PhotoRaw.info(PhotoProjects.original(loaded)) }.getOrNull()) } } }
     val main = mainContext()
     val exports by PhotoExporter.states.collectOnUi()
     val export = exports[id]
@@ -285,7 +292,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
             Column(m.verticalScroll(key(tab) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (tab) {
                     "editar" -> ShapePanel(loaded, edit, shape, { corners.stop(); shape = it }, corners, ::change, ::commit)
-                    "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit)
+                    "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit, isRaw, raw, { raw = null; retry++ })
                     "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it; brush = brush.copy(move = false) }, brush, { brush = it }, find, { commit(); PhotoBacks.pick(id, BackSpot(project.history.current, it.n, it.behind), main) }, ::change, ::commit)
                     "efectos" -> {
                         EffectSections(edit, effect) { effect = it }
@@ -367,7 +374,7 @@ private val FILTER_SAMPLES = (listOf<String?>(null) + PhotoFilters.all.map { it.
 
 @Composable
 private fun EffectsPanel(p: PhotoProject, e: PhotoEdit, retry: Int, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
-    val samples by rememberSamples(p, retry, FILTER_SAMPLES)
+    val samples by rememberSamples(p, retry, FILTER_SAMPLES, e.raw)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         (listOf<PhotoFilter?>(null) + PhotoFilters.all).forEach { f ->
             val sel = e.filter == f?.id

@@ -54,6 +54,8 @@ import com.allthis.ios.data.CurveStart
 import com.allthis.ios.data.HueBand
 import com.allthis.ios.data.PhotoEdit
 import com.allthis.ios.data.PhotoTone
+import com.allthis.ios.data.RawInfo
+import com.allthis.ios.data.RawLook
 import com.allthis.ios.data.ToneCurve
 import com.allthis.ios.data.ToneMap
 import com.allthis.ios.data.ToneTint
@@ -78,7 +80,7 @@ internal enum class ColorTool(val label: String, val limit: Float, val get: (Pho
     fun percent(e: PhotoEdit): Int = (get(e) / limit * 100).roundToInt()
 }
 
-internal enum class ColorSection(val label: String) { BASIC("Ajustes"), CURVES("Curvas"), BANDS("Por color"), SPLIT("Sombras y luces") }
+internal enum class ColorSection(val label: String) { RAW("Revelado"), BASIC("Ajustes"), CURVES("Curvas"), BANDS("Por color"), SPLIT("Sombras y luces") }
 
 /** Margen de la curva por dentro: sin él, los extremos salen cortados y no se pueden coger. */
 internal val CurveInset = 14.dp
@@ -87,19 +89,20 @@ internal val CurveInset = 14.dp
 private val DRAG_SLOP = 4.dp
 
 /** Qué se está tocando del panel de color. [point]: el punto elegido de la curva. */
-internal data class ColorView(val section: ColorSection = ColorSection.BASIC, val tool: ColorTool = ColorTool.EXPOSURE, val channel: CurveChannel = CurveChannel.ALL, val point: Int = 0, val band: HueBand = HueBand.RED, val lights: Boolean = false)
+internal data class ColorView(val section: ColorSection = ColorSection.BASIC, val tool: ColorTool = ColorTool.EXPOSURE, val channel: CurveChannel = CurveChannel.ALL, val point: Int = 0, val band: HueBand = HueBand.RED, val lights: Boolean = false, val raw: RawTool = RawTool.EXPOSURE)
 
 internal fun signed(n: Int) = if (n > 0) "+$n" else if (n < 0) "−${abs(n)}" else "0"
 
 private fun percent(v: Float) = (v * 100).roundToInt()
 
 @Composable
-internal fun ColorPanel(e: PhotoEdit, view: ColorView, onView: (ColorView) -> Unit, room: Dp, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
+internal fun ColorPanel(e: PhotoEdit, view: ColorView, onView: (ColorView) -> Unit, room: Dp, change: (PhotoEdit) -> Unit, commit: () -> Unit, isRaw: Boolean = false, raw: Result<RawInfo?>? = null, retryRaw: () -> Unit = {}) {
     fun tone(t: PhotoTone) = change(e.copy(tone = t))
     // Un punto en el nombre: ahí hay algo cambiado.
-    fun touched(s: ColorSection) = when (s) { ColorSection.BASIC -> ColorTool.entries.any { it.get(e) != 0f }; ColorSection.CURVES -> CurveChannel.entries.any { e.tone.of(it).isNotEmpty() }; ColorSection.BANDS -> e.tone.bands.isNotEmpty(); ColorSection.SPLIT -> e.tone.inShadows.amount + e.tone.inLights.amount > 0 }
-    ToolChips(ColorSection.entries, view.section, { if (touched(it)) "${it.label} •" else it.label }, { "editor-color-${it.name.lowercase()}" }, { onView(view.copy(section = it)) })
+    fun touched(s: ColorSection) = when (s) { ColorSection.RAW -> e.raw != RawLook(); ColorSection.BASIC -> ColorTool.entries.any { it.get(e) != 0f }; ColorSection.CURVES -> CurveChannel.entries.any { e.tone.of(it).isNotEmpty() }; ColorSection.BANDS -> e.tone.bands.isNotEmpty(); ColorSection.SPLIT -> e.tone.inShadows.amount + e.tone.inLights.amount > 0 }
+    ToolChips(ColorSection.entries.filter { isRaw || it != ColorSection.RAW }, view.section, { if (touched(it)) "${it.label} •" else it.label }, { "editor-color-${it.name.lowercase()}" }, { onView(view.copy(section = it)) })
     when (view.section) {
+        ColorSection.RAW -> RawPanel(e, view.raw, { onView(view.copy(raw = it)) }, raw, retryRaw, change, commit)
         ColorSection.BASIC -> {
             val tool = view.tool
             ToolChips(ColorTool.entries, tool, { t -> t.percent(e).let { if (it == 0) t.label else "${t.label} ${signed(it)}" } }, { "editor-${it.name.lowercase()}" }, { onView(view.copy(tool = it)) })

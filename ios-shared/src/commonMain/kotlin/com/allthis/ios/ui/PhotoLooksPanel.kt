@@ -64,6 +64,7 @@ import com.allthis.ios.data.PhotoLooks
 import com.allthis.ios.data.PhotoProject
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
+import com.allthis.ios.data.RawLook
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.random.Random
@@ -73,14 +74,14 @@ internal fun samplePlan(base: Pair<Int, Int>, p: PhotoProject, e: PhotoEdit) = P
 
 /** Muestras de unos ajustes sobre la propia foto, dibujadas a partir de una reducción (no de la foto entera cada vez). */
 @Composable
-internal fun rememberSamples(p: PhotoProject, retry: Int, looks: List<Pair<String, PhotoEdit>>): State<Map<String, ImageBitmap>> {
+internal fun rememberSamples(p: PhotoProject, retry: Int, looks: List<Pair<String, PhotoEdit>>, raw: RawLook = RawLook()): State<Map<String, ImageBitmap>> {
     val ui = LocalUiContext.current
-    return produceState(emptyMap(), p.id, retry, looks) { withContext(ui) {
+    return produceState(emptyMap(), p.id, retry, looks, raw) { withContext(ui) {
         if (looks.isEmpty()) return@withContext
         val base = AppDisk.caches() + "/editor-base-${p.id}-${Random.nextInt(1_000_000)}.jpg"
         try {
             val size = PhotoRenders.one {
-                if (PhotoProjects.renderSmall(p, PhotoEdit(aspect = "1:1"), 160, 0.85f, base) == null) PhotoEngine.size(base) else null
+                if (PhotoProjects.renderSmall(p, PhotoEdit(aspect = "1:1", raw = raw), 160, 0.85f, base) == null) PhotoEngine.size(base) else null
             } ?: return@withContext
             looks.forEach { (key, e) ->
                 val img = PhotoRenders.one {
@@ -127,7 +128,7 @@ internal fun LooksPanel(p: PhotoProject, e: PhotoEdit, retry: Int, on: LooksUi, 
     on.news?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-ajustes-aviso")) }
     val list = looks.getOrNull().orEmpty()
     if (list.isEmpty() && looks.isSuccess) Text("Guarda el color, el filtro y los efectos de esta foto para usarlos en otras. El recorte y las zonas no cambian.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-ajustes-vacio"))
-    val samples by rememberSamples(p, retry, remember(list) { list.map { "${it.id}" to it.edit } })
+    val samples by rememberSamples(p, retry, remember(list) { list.map { "${it.id}" to it.edit } }, e.raw)
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         list.forEach { l -> val worn = l.edit == mine
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md)).background(if (worn) AllThisColors.SageContainer else AllThisColors.Surface).border(1.dp, if (worn) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.md)), verticalAlignment = Alignment.CenterVertically) {

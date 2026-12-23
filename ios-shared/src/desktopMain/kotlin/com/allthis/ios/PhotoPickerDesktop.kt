@@ -4,11 +4,22 @@ package com.allthis.ios.data
 internal actual object PhotoPicker {
     var hold = false
     private var waiting: ((String?, String?) -> Unit)? = null
-    actual fun pick(onStart: () -> Unit, onResult: (String?, String?) -> Unit) {
+    /** Si el último en elegir quería el RAW. */
+    var raw = false
+    actual fun pick(raw: Boolean, onStart: () -> Unit, onResult: (String?, String?) -> Unit) {
+        this.raw = raw
+        offer?.let { o ->
+            val a = PhotoArrival(o.keys.toList(), raw) { t -> if ("raw" in t) o.getValue(t).first else null }
+            if (a.now == null) return onResult(null, a.nothing)
+            onStart(); while (true) { val f = o.getValue(a.now!!.first).second; if (a.take(f)) return onResult(f, if (f == null) a.missing else a.note) }
+        }
         if (Device.photo == null) return onResult(null, null)
         onStart()
         if (hold) waiting = onResult else onResult(Device.photo, null)
     }
+    /** Lo que ofrece la foto elegida: cada tipo, con su extensión y el archivo que se entrega (null: no se entrega). */
+    var offer: Map<String, Pair<String, String?>>? = null
+    actual fun pickFile(onResult: (String?, String?) -> Unit) { val f = Device.photo ?: return onResult(null, null); if (PhotoFormats.ofFile(f) == null) onResult(null, NOT_A_PHOTO) else onResult(f, null) }
     actual fun cancel() { waiting?.invoke(null, null); waiting = null }
     fun deliver(error: String? = null) { waiting?.invoke(if (error == null) Device.photo else null, error); waiting = null }
 }

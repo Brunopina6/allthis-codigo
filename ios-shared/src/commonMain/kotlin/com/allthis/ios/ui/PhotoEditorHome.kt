@@ -123,6 +123,7 @@ fun PhotoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Eligiendo varias, aquí arriba solo quedan los avisos: las fotos tienen que verse.
                     if (picked == null) PrimaryButton(if (shelf.receiving) "Trayendo la foto…" else if (shelf.creating) "Abriendo la foto…" else "Elegir una foto", { PhotoShelf.pick(main) { "Foto · ${formatMillis(Store.now())}" } }, Modifier.fillMaxWidth().testTag("editor-elegir"), enabled = !busy, icon = AllThisIcons.Add)
+                    if (picked == null && !busy) SubtleButton("Abrir desde Archivos", { PhotoShelf.pickFile(main) { "Foto · ${formatMillis(Store.now())}" } }, Modifier.heightIn(min = 48.dp).testTag("editor-archivos"))
                     if (shelf.receiving) SubtleButton("Cancelar", { PhotoPicker.cancel() }, Modifier.testTag("editor-cancelar-foto"))
                     if (picked == null) Text("Se trabaja con una copia exacta: la foto de tu fototeca no cambia. Todo se queda en este iPhone. La copia conserva la ubicación; lo que exportes, no.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
                     exportText?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-exportacion")) }

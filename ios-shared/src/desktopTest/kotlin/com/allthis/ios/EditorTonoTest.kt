@@ -133,6 +133,6 @@ class EditorTonoTest {
         c.forEachIndexed { i, x -> val v = sale(e, x.red / 255f, x.green / 255f, x.blue / 255f); val q = Color(r.getRGB(i * 200 + 100, 150)); listOf(q.red, q.green, q.blue).forEachIndexed { k, n -> assertEquals(v[k] * 255, n.toFloat(), 4f, "color $i, canal $k") } }
         val q = p.copy(history = p.history.push(e)); PhotoProjects.save(q).getOrThrow(); assertEquals(q, PhotoProjects.load(p.id).project)
         // Un proyecto de antes no lleva color avanzado y se abre igual.
-        val doc = File(PhotoProjects.dir(p.id), PhotoProjects.FILE); val viejo = doc.readText().replace(Regex(",\"tone\":\\{.*?\"inLights\":\\{[^}]*\\}\\}"), ""); assertTrue("tone" !in viejo); doc.writeText(viejo); assertEquals(PhotoTone(), assertNotNull(PhotoProjects.load(p.id).project).history.current.tone)
+        val doc = File(PhotoProjects.dir(p.id), PhotoProjects.FILE); val viejo = doc.readText().replace(Regex(",\"tone\":\\{.*?\"inLights\":\\{[^}]*\\}\\}"), ""); assertTrue("\"tone\":{" !in viejo && "highlights" !in viejo); doc.writeText(viejo); assertEquals(PhotoTone(), assertNotNull(PhotoProjects.load(p.id).project).history.current.tone)
     }
 }

@@ -64,13 +64,18 @@ object PhotoProjects {
     fun original(p: PhotoProject) = dir(p.id) + "/" + p.file
     /** Copia reducida solo para la vista previa y las miniaturas. Va en Caché: iOS puede quitarla y se rehace. Nunca se exporta de ella. */
     fun proxy(id: String) = AppDisk.caches() + "/editor-copia-" + id + ".jpg"
+    /** La de un RAW con su revelado; al lado, cuál es. La de [proxy] es la del revelado de la cámara. */
+    private fun developed(id: String, ext: String = "jpg") = AppDisk.caches() + "/editor-copia-" + id + "-raw." + ext
     /** La de una foto de zona. */
     private fun proxy(id: String, file: String) = AppDisk.caches() + "/editor-copia-" + id + "-" + file.substringBeforeLast('.') + ".jpg"
-    private fun safeFile(f: String) = f.startsWith("original.") && f.removePrefix("original.") in PhotoFormats.extensions
+    private fun safeFile(f: String) = f.startsWith("original.") && f.removePrefix("original.").let { it in PhotoFormats.extensions || it in PhotoFormats.raws }
     /** La miniatura lleva en el nombre qué edición enseña: una hecha tarde no pasa por la última. */
     fun thumb(p: PhotoProject) = dir(p.id) + "/" + THUMB + p.updatedAt + ".jpg"
 
     private fun safeId(id: String) = id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '-' }
+
+    /** Se puede leer y no es demasiado grande: serviría para un proyecto. */
+    fun fits(path: String): Boolean = PhotoEngine.size(path)?.let { (w, h) -> w.toLong() * h <= MAX_PIXELS } == true
 
     /** SHA-256 leyendo a trozos (nunca la foto entera en memoria). */
     fun hashOf(path: String): String? = Digests.fileSha256(path)
@@ -81,10 +86,10 @@ object PhotoProjects {
      * La foto de la fototeca no se toca nunca.
      */
     fun create(tempPath: String, name: String, now: Long = Store.now()): Result<PhotoProject> {
-        val (w, h) = PhotoEngine.size(tempPath) ?: return Result.failure(IllegalStateException("No se puede leer esa imagen."))
+        val (w, h) = PhotoEngine.size(tempPath) ?: return Result.failure(IllegalStateException(if (PhotoFormats.isRaw(tempPath)) "Este iPhone no puede revelar ese RAW. Prueba con su versión JPEG o HEIC." else "No se puede leer esa imagen."))
         if (w.toLong() * h > MAX_PIXELS) return Result.failure(IllegalStateException("Es demasiado grande (${w}×$h). Por ahora, hasta ${MAX_PIXELS / 1_000_000} megapíxeles."))
         val id = "p$now-" + (1000..9999).random()
-        val file = "original." + (tempPath.substringAfterLast('.').lowercase().takeIf { it in PhotoFormats.extensions } ?: "jpg")
+        val file = "original." + (PhotoFormats.ofFile(tempPath) ?: "jpg")
         val target = dir(id) + "/" + file
         if (!AppDisk.move(tempPath, target)) return Result.failure(IllegalStateException("No hay sitio para copiar la foto."))
         val hash = hashOf(target) ?: run { delete(id); return Result.failure(IllegalStateException("No se pudo leer la copia.")) }
@@ -143,7 +148,7 @@ object PhotoProjects {
         if (!safeId(id)) return false
         // Primero lo de dentro (una carpeta con archivos no se borra de golpe en todos los sistemas).
         AppDisk.list(dir(id)).forEach { AppDisk.delete(it.path); it.path.substringAfterLast('/').let { f -> if (f.startsWith(ZonePhoto.PREFIX)) AppDisk.delete(proxy(id, f)) } }
-        AppDisk.delete(dir(id)); AppDisk.delete(proxy(id))
+        AppDisk.delete(dir(id)); AppDisk.delete(proxy(id)); AppDisk.delete(developed(id)); AppDisk.delete(developed(id, "txt"))
         return AppDisk.list(dir(id)).isEmpty()
     }
 
@@ -199,15 +204,24 @@ object PhotoProjects {
     })
 
     private fun smallSource(p: PhotoProject, e: PhotoEdit, side: Int): Pair<String, Pair<Int, Int>> {
-        val whole = original(p) to (p.width to p.height)
-        val k = PROXY_SIDE.toDouble() / maxOf(p.width, p.height)
-        if (k >= 1) return whole
+        val whole = original(p) to (p.width to p.height); val raw = PhotoFormats.isRaw(p.file)
+        // Un RAW siempre necesita su copia: revelarlo en cada dibujo tardaría, y al buscar en la foto no se sabe leer.
+        val k = minOf(1.0, PROXY_SIDE.toDouble() / maxOf(p.width, p.height))
+        if (k >= 1 && !raw) return whole
         val f = PhotoGeometry.frame(p.width, p.height, e)
         // Con perspectiva, donde más se amplía manda.
         val seen = maxOf(f.cw, f.ch) / if (e.clamped().tilted) PhotoGeometry.plan(p.width, p.height, e).sharpest else PhotoGeometry.cover(f.fw, f.fh, e.clamped().straighten.toDouble())
         if (seen * k < minOf(side.toDouble(), seen)) return whole
-        val plan = PhotoGeometry.plan(p.width, p.height, PhotoEdit(), PROXY_SIDE)
+        val look = if (raw) e.raw.clamped() else RawLook(); val own = look != RawLook()
+        val plan = PhotoGeometry.plan(p.width, p.height, PhotoEdit(raw = look), PROXY_SIDE)
         val size = plan.width to plan.height
+        if (own) {
+            val copy = developed(p.id); val which = developed(p.id, "txt")
+            if (AppDisk.readText(which) == look.toString() && PhotoEngine.size(copy) == size) return copy to size
+            // Primero se quita el nombre: si se corta a medias, no pasa por la que no es.
+            AppDisk.delete(which); if (PhotoEngine.render(original(p), plan, 0.95f, copy) == null) { AppDisk.writeText(which, look.toString()); return copy to size }
+            return whole
+        }
         if (PhotoEngine.size(proxy(p.id)) == size || PhotoEngine.render(original(p), plan, 0.95f, proxy(p.id)) == null) return proxy(p.id) to size
         return whole
     }

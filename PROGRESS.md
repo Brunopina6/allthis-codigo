@@ -1,5 +1,25 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2g: RAW (hecho en el PC; ningún RAW de verdad revelado todavía)
+
+- Se abre un RAW desde Fotos o con «Abrir desde Archivos», que también sirve para fotos normales. El archivo se guarda tal cual.
+- En Color, «Revelado»: luz, temperatura en kelvin, tinte, sombras, contraste por zonas y ruido. Parte de lo que propone cada foto y solo
+  enseña lo que esa foto admite. Va antes que los demás ajustes y se hace siempre desde el RAW.
+- Si Fotos no entrega el RAW, o el iPhone no lo sabe abrir, se abre la versión normal si la hay y se dice por qué.
+- El revelado es de cada foto: copiar los ajustes a otra no lo lleva. Los proyectos de antes se abren igual.
+
+Pruebas, con un revelado ficticio porque el PC no tiene otro:
+- Batería de 79 clases: 78 bien y 1 mal (EditorTonoTest). Era la prueba, que confundía un campo nuevo con otro de igual nombre; precisada, pasa.
+  Desde la batería solo han cambiado pruebas. Nueva: EditorRawTest (15). Compila para iPhone (EXIT 0).
+- La vista reducida y lo exportado se diferencian menos de 0,5 niveles de 255 de media. Cambiar otros ajustes no vuelve a revelar.
+- Dos revisiones independientes: 3 y 1 defectos, corregidos y con prueba, salvo la parte que solo existe en iOS. La corrección del último no ha
+  tenido otra lectura.
+- Fase roja: 38 fallos metidos y 38 detectados, dos de ellos después de reforzar las pruebas.
+- Capturas a 320 y 430 con letra 100, 150 y 200 % y en todos los temas; miradas doce.
+
+Sin probar en iPhone: el revelado real y sus colores, qué cámaras admite, que Fotos entregue el RAW (hay desarrolladores que dicen que a veces no),
+el selector de Archivos, el tiempo de cada cambio y la memoria con 48 megapíxeles.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2f (2 de 2): cuatro esquinas (hecho en el PC)
 
 - En Perspectiva, «Marcar cuatro esquinas»: se pone un punto en cada esquina de una hoja, un cuadro o una pantalla y al enderezar se ve de

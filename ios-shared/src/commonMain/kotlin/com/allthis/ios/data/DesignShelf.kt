@@ -57,7 +57,7 @@ internal object DesignShelf {
     fun pick(id: String, ui: CoroutineContext, into: DesignSpot? = null) {
         if (_state.value.receiving || PhotoShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null)
-        PhotoPicker.pick({ _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
+        PhotoPicker.pick(false, { _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             if (path == null) { _state.update { it.copy(adding = null, receiving = false) }; say(id, err); return@pick }
             _state.update { it.copy(adding = id, receiving = false) }
             work.launch(ui) { settle(id, into) { DesignProjects.addImage(id, path) }; PhotoExport.discard(path) }
@@ -91,7 +91,7 @@ internal object DesignShelf {
         val id = DesignKit.ID
         if (_state.value.adding != null || PhotoShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null)
-        PhotoPicker.pick({ _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
+        PhotoPicker.pick(false, { _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             if (path == null) { _state.update { it.copy(adding = null, receiving = false) }; say(id, err); return@pick }
             _state.update { it.copy(adding = id, receiving = false) }
             work.launch(ui) {

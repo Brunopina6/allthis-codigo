@@ -51,6 +51,7 @@ actual object PhotoEngine {
         CIImage.imageWithContentsOfURL(NSURL.fileURLWithPath(path), options = mapOf<Any?, Any?>(kCIImageApplyOrientationProperty to true))
 
     actual fun size(path: String): Pair<Int, Int>? = autoreleasepool {
+        if (PhotoFormats.isRaw(path)) return@autoreleasepool PhotoRaw.size(path)
         open(path)?.extent?.useContents { if (size.width > 0 && size.height > 0) size.width.toInt() to size.height.toInt() else null }
     }
 
@@ -89,8 +90,11 @@ actual object PhotoEngine {
     }
 
     /** La foto colocada y con el color de toda ella; null si no se puede leer. */
-    private fun picture(path: String, plan: RenderPlan): CIImage? {
-        val src = open(path) ?: return null
+    private fun picture(path: String, whole: RenderPlan): CIImage? {
+        // Un RAW sale revelado, y ya reducido si no hace falta tanto. Lo que se pase de blanco o de negro se corta aquí: la vista previa parte
+        // de una copia que ya no lo tiene, y lo exportado tiene que salir igual.
+        val (src, plan) = if (PhotoFormats.isRaw(path)) PhotoRaw.develop(path, whole.raw, minOf(1.0, whole.sharpest))?.let { (img, kx, ky) -> img.imageByApplyingFilter("CIColorClamp", withInputParameters = emptyMap<Any?, Any?>()) to whole.reduced(kx, ky) } ?: return null
+        else (open(path) ?: return null) to whole
         // Sin metadatos: la orientación ya está aplicada y no debe volver a escribirse.
         val clean = src.imageBySettingProperties(emptyMap<Any?, Any?>())
         val (ox, oy, h) = clean.extent.useContents { Triple(origin.x, origin.y, size.height) }

@@ -15,7 +15,7 @@ actual object PhotoEngine {
     /** Para probar cancelaciones: se llama antes de escribir cada archivo. */
     var wait: (String) -> Unit = {}
 
-    actual fun size(path: String): Pair<Int, Int>? = runCatching {
+    actual fun size(path: String): Pair<Int, Int>? = if (PhotoFormats.isRaw(path) && PhotoRaw.fake == null) null else runCatching {
         ImageIO.createImageInputStream(File(path)).use { s ->
             val r = ImageIO.getImageReaders(s).asSequence().firstOrNull() ?: return null
             try { r.input = s; r.getWidth(0) to r.getHeight(0) } finally { r.dispose() }
@@ -54,7 +54,8 @@ actual object PhotoEngine {
 
     /** La foto colocada y con el color de toda ella; null si no se puede leer. */
     private fun picture(path: String, plan: RenderPlan): BufferedImage? {
-        val src = runCatching { ImageIO.read(File(path)) }.getOrNull() ?: return null
+        if (PhotoFormats.isRaw(path) && PhotoRaw.fake == null) return null
+        val src = (runCatching { ImageIO.read(File(path)) }.getOrNull() ?: return null).let { if (PhotoFormats.isRaw(path)) PhotoRaw.develop(it, plan.raw) else it }
         val dst = BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_RGB)
         val g = dst.createGraphics()
         try {
