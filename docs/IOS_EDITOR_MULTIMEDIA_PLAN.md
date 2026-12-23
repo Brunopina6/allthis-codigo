@@ -195,7 +195,7 @@ medicamentos; 5) mi alquiler.
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloques 1 y 2a–2c y D1–D6 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloques 1, 2a–2c y 2d-1, y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -224,7 +224,10 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
      `EditorDetalleTest`, `EditorDetallePantallaTest`.
    - 2c, ajustes propios, copiar y pegar, y lotes: hecho en el PC. `data/PhotoLooks.kt`, `data/PhotoLots.kt`, `ui/PhotoLooksPanel.kt`;
      `EditorLotesTest`.
-   - Sigue 2d: ajustes por zonas y máscaras (Vision). Después: fondo, RAW y perspectiva.
+   - 2d (1 de 3), zonas en óvalo y en degradado: hecho en el PC. `data/PhotoZones.kt`, `ui/PhotoZonesPanel.kt`; `EditorZonasTest`,
+     `EditorZonasPantallaTest`.
+   - Sigue 2d (2 de 3): pincel. Luego (3 de 3): sujeto (VNGenerateForegroundInstanceMaskRequest, iOS 17) y persona
+     (VNGeneratePersonSegmentationRequest, iOS 15). Después: fondo, RAW y perspectiva.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 

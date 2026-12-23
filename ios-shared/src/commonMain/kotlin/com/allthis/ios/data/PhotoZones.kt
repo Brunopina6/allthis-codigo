@@ -1,0 +1,163 @@
+package com.allthis.ios.data
+
+import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+// Editor de fotos, bloque 2d: ajustes solo en una parte de la foto. Las zonas van ancladas a la foto (no al recorte): girarla o
+// recortarla después no las mueve de sitio. La cuenta está aquí y la siguen igual el iPhone y el ordenador.
+
+/** Algo que se hace sobre los píxeles ya dibujados, fila a fila y en orden. [read] y [write] pueden ir sobre la misma memoria. */
+interface PixelPass { fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) }
+
+@Serializable
+enum class ZoneKind(val label: String) { OVAL("Óvalo"), FADE("Degradado") }
+
+@Serializable
+data class PhotoZone(
+    val kind: ZoneKind = ZoneKind.OVAL,
+    /** El centro, en partes del ancho y del alto de la foto entera. */
+    val x: Float = 0.5f, val y: Float = 0.5f,
+    /** Medio ancho y medio alto del óvalo, en partes del lado mayor. En el degradado, [w] es la mitad de lo que ocupa el paso. */
+    val w: Float = 0.25f, val h: Float = 0.25f,
+    /** Grados, en el sentido de las agujas del reloj sobre la foto. El degradado actúa entero hacia arriba. */
+    val angle: Float = 0f,
+    /** Lo suave que es el borde del óvalo, de 0 a 1. */
+    val soft: Float = 0.5f,
+    val invert: Boolean = false,
+    /** Lo que se cambia dentro, con las mismas medidas que en la foto entera. */
+    val exposure: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f, val warmth: Float = 0f, val highlights: Float = 0f, val shadows: Float = 0f,
+) {
+    fun clamped(): PhotoZone {
+        fun ok(v: Float, lo: Float, hi: Float, or: Float) = if (v.isNaN()) or else v.coerceIn(lo, hi)
+        val oval = kind == ZoneKind.OVAL
+        val turn = if (angle.isNaN() || angle.isInfinite()) 0f else ((((angle + 180) % 360) + 360) % 360 - 180).let { if (it == -180f) 180f else it }
+        // Lo que un degradado no usa queda siempre igual: dos zonas que se ven igual tienen que ser iguales.
+        return PhotoZone(kind, ok(x, 0f, 1f, 0.5f), ok(y, 0f, 1f, 0.5f), ok(w, MIN, MAX, 0.25f), if (oval) ok(h, MIN, MAX, 0.25f) else 0.25f, turn, if (oval) ok(soft, 0f, 1f, 0.5f) else 0.5f, invert,
+            ok(exposure, -2f, 2f, 0f), ok(contrast, -1f, 1f, 0f), ok(saturation, -1f, 1f, 0f), ok(warmth, -1f, 1f, 0f), ok(highlights, -1f, 1f, 0f), ok(shadows, -1f, 1f, 0f))
+    }
+
+    /** Solo su color, como una edición de la foto entera. */
+    internal fun color() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, tone = PhotoTone(highlights = highlights, shadows = shadows))
+    /** Cambia algo de la foto. */
+    val acts: Boolean get() = color() != PhotoEdit()
+
+    companion object {
+        const val MIN = 0.02f; const val MAX = 1.5f
+        /** Zonas por foto: cada una es otra pasada por todos los píxeles. */
+        const val LIMIT = 8
+    }
+}
+
+/** Las zonas sobre un dibujo concreto: [a]…[ty] es la matriz que lleva de la foto ([srcW] × [srcH]) al resultado. */
+class ZoneMap private constructor(private val zones: List<PhotoZone>, private val srcW: Int, private val srcH: Int, private val a: Double, private val b: Double, private val c: Double, private val d: Double, private val tx: Double, private val ty: Double) : PixelPass {
+    fun window(x: Int, y: Int) = ZoneMap(zones, srcW, srcH, a, b, c, d, tx - x, ty - y)
+
+    /** Una zona lista para usar. A lo largo de una fila, el sitio dentro de la zona avanza siempre lo mismo. */
+    private inner class Worker(private val z: PhotoZone) {
+        private val m = PhotoColor.matrix(z.color())
+        /** Luces y sombras: la misma curva en los tres canales, medida de antemano. */
+        private val curve = ToneMap.of(z.color())?.let { t -> val o = FloatArray(3); FloatArray(STEPS + 1) { val v = it / STEPS.toFloat(); t.apply(v, v, v, o); o[0] } }
+        private val co = cos(z.angle * PI / 180); private val si = sin(z.angle * PI / 180); private val long = max(srcW, srcH).toDouble(); private val det = a * d - b * c
+        private fun tone(v: Float): Float { val l = curve ?: return v; val f = v * STEPS; val i = f.toInt().coerceIn(0, STEPS - 1); return l[i] + (l[i + 1] - l[i]) * (f - i) }
+
+        fun row(y: Int, w: Int, px: FloatArray) {
+            // El centro del primer píxel, llevado a la foto y de ahí a los ejes de la zona.
+            val vx = 0.5 - tx; val vy = y + 0.5 - ty
+            val dx = ((d * vx - c * vy) / det - z.x * srcW) / long; val dy = ((-b * vx + a * vy) / det - z.y * srcH) / long; val sx = d / det / long; val sy = -b / det / long
+            var u = co * dx + si * dy; var v = -si * dx + co * dy; val du = co * sx + si * sy; val dv = -si * sx + co * sy
+            var i = 0
+            for (x in 0 until w) {
+                val k = weight(z, u, v)
+                if (k > 0f) {
+                    val r = px[i]; val g = px[i + 1]; val bl = px[i + 2]
+                    fun part(n: Int) = tone((m[n] * r + m[n + 1] * g + m[n + 2] * bl + m[n + 4]).coerceIn(0f, 1f))
+                    px[i] = r + (part(0) - r) * k; px[i + 1] = g + (part(5) - g) * k; px[i + 2] = bl + (part(10) - bl) * k
+                }
+                u += du; v += dv; i += 3
+            }
+        }
+    }
+
+    override fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) {
+        val work = zones.map { Worker(it) }; val row = IntArray(w); val px = FloatArray(w * 3)
+        for (y in 0 until h) {
+            read(y, row)
+            for (x in 0 until w) { val p = row[x]; px[x * 3] = ((p shr 16) and 255) / 255f; px[x * 3 + 1] = ((p shr 8) and 255) / 255f; px[x * 3 + 2] = (p and 255) / 255f }
+            // Una detrás de otra y sin redondear entre medias.
+            work.forEach { it.row(y, w, px) }
+            for (x in 0 until w) row[x] = (0xFF shl 24) or ((px[x * 3] * 255 + 0.5f).toInt() shl 16) or ((px[x * 3 + 1] * 255 + 0.5f).toInt() shl 8) or (px[x * 3 + 2] * 255 + 0.5f).toInt()
+            write(y, row)
+        }
+    }
+
+    companion object {
+        private const val STEPS = 1024
+
+        fun of(e: PhotoEdit, w: Int, h: Int, a: Double, b: Double, c: Double, d: Double, tx: Double, ty: Double): ZoneMap? =
+            e.zones.filter { it.acts }.takeIf { it.isNotEmpty() }?.let { ZoneMap(it, w, h, a, b, c, d, tx, ty) }
+
+        /** Cuánto actúa [z] en un punto de sus ejes (partes del lado mayor, desde su centro), de 0 a 1. */
+        fun weight(z: PhotoZone, u: Double, v: Double): Float {
+            val t = when (z.kind) {
+                ZoneKind.OVAL -> { val r = sqrt((u / z.w) * (u / z.w) + (v / z.h) * (v / z.h)); (1 - r) / max(0.01, z.soft.toDouble()) }
+                ZoneKind.FADE -> 0.5 - v / (2 * z.w)
+            }.coerceIn(0.0, 1.0)
+            val k = (t * t * (3 - 2 * t)).toFloat(); return if (z.invert) 1 - k else k
+        }
+    }
+}
+
+/** Las zonas tal como se ven y se tocan en la foto ya recortada y girada: los sitios van en partes de lo que se ve. */
+class ZoneView(private val w: Int, private val h: Int, private val e: PhotoEdit) {
+    private val p = PhotoGeometry.plan(w, h, e.copy(zones = emptyList())); private val det = p.a * p.d - p.b * p.c; private val long = max(w, h).toFloat()
+    private fun back(x: Double, y: Double) = Pair((p.d * x - p.c * y) / det, (-p.b * x + p.a * y) / det)
+
+    fun toView(x: Float, y: Float): Pair<Float, Float> = p.map(x.toDouble() * w, y.toDouble() * h).let { (a, b) -> (a / p.width).toFloat() to (b / p.height).toFloat() }
+    fun toPhoto(x: Float, y: Float): Pair<Float, Float> = back(x * p.width - p.tx, y * p.height - p.ty).let { (a, b) -> (a / w).toFloat() to (b / h).toFloat() }
+
+    /** Una zona nueva en medio de lo que se ve, ya con algo de luz para que se note dónde está. */
+    fun start(kind: ZoneKind): PhotoZone {
+        val oval = kind == ZoneKind.OVAL; val (x, y) = toPhoto(0.5f, if (oval) 0.5f else 0.4f); val up = back(0.0, -1.0); val k = (sqrt(abs(det)) * long).toFloat()
+        val r = if (oval) 0.3f * min(p.width, p.height) / k else 0.15f * p.height / k
+        return PhotoZone(kind, x, y, r, r, (atan2(up.first, -up.second) * 180 / PI).toFloat(), exposure = 0.5f).clamped()
+    }
+
+    private val quarters = e.clamped().turns; private val lean = quarters * 90 + e.clamped().straighten
+    /** El centro en la foto entera tal como se ve, ya en espejo y girada: la izquierda es la de la pantalla. Va de 0 a 1. */
+    fun seen(z: PhotoZone): Pair<Float, Float> { var q = (if (e.flip) 1 - z.x else z.x) to z.y; repeat(quarters) { q = (1 - q.second) to q.first }; return q }
+    /** Al revés: pone el centro donde se ve [x], [y]. */
+    fun place(z: PhotoZone, x: Float, y: Float): PhotoZone { var q = x to y; repeat(quarters) { q = q.second to (1 - q.first) }; return z.copy(x = if (e.flip) 1 - q.first else q.first, y = q.second).clamped() }
+    /** El giro tal como se ve; 0 es recta en la pantalla. */
+    fun seenAngle(z: PhotoZone): Float = z.copy(angle = lean + if (e.flip) -z.angle else z.angle).clamped().angle.let { if (abs(it) < 0.01f) 0f else if (it < -179.99f) 180f else it }
+    fun turn(z: PhotoZone, seen: Float): PhotoZone = z.copy(angle = (seen - lean).let { if (e.flip) -it else it }).clamped()
+
+    /** Sigue al dedo: [dx], [dy], en partes de lo que se ve. El centro no sale de la foto. */
+    fun move(z: PhotoZone, dx: Float, dy: Float): PhotoZone { val (x, y) = back((dx * p.width).toDouble(), (dy * p.height).toDouble()); return z.copy(x = z.x + (x / w).toFloat(), y = z.y + (y / h).toFloat()).clamped() }
+    /** Dos dedos: más grande o más pequeña, y girada [deg] grados tal como se ve. */
+    fun pinch(z: PhotoZone, zoom: Float, deg: Float) = size(z, zoom).copy(angle = z.angle + if (e.flip) -deg else deg).clamped()
+    /** Cambia el tamaño sin cambiar la forma, tampoco al llegar a un límite. */
+    fun size(z: PhotoZone, zoom: Float): PhotoZone {
+        val lo = if (z.kind == ZoneKind.OVAL) min(z.w, z.h) else z.w; val hi = if (z.kind == ZoneKind.OVAL) max(z.w, z.h) else z.w
+        val k = zoom.coerceIn(PhotoZone.MIN / lo, max(PhotoZone.MIN / lo, PhotoZone.MAX / hi)); return z.copy(w = z.w * k, h = if (z.kind == ZoneKind.OVAL) z.h * k else z.h).clamped()
+    }
+
+    /** Las líneas que la enseñan. En el óvalo, donde acaba y donde ya actúa entera; en el degradado, dónde empieza, el medio y dónde acaba. */
+    fun lines(z: PhotoZone): List<List<Pair<Float, Float>>> {
+        val co = cos(z.angle * PI / 180); val si = sin(z.angle * PI / 180)
+        fun at(u: Double, v: Double): Pair<Float, Float> { val x = (co * u - si * v) * long; val y = (si * u + co * v) * long; return toView((z.x + x / w).toFloat(), (z.y + y / h).toFloat()) }
+        return if (z.kind == ZoneKind.OVAL) listOf(1.0, 1.0 - z.soft).filter { it > 0.02 }.distinct().map { r -> (0..72).map { val t = it * PI / 36; at(cos(t) * z.w * r, sin(t) * z.h * r) } }
+        else listOf(-1.0, 0.0, 1.0).map { listOf(at(-FAR, it * z.w), at(FAR, it * z.w)) }
+    }
+
+    private companion object { const val FAR = 4.0 }
+}
+
+/** «Óvalo 1», «Degradado 1», «Óvalo 2»: cada clase lleva su cuenta. */
+fun zoneNames(l: List<PhotoZone>) = l.mapIndexed { i, z -> "${z.kind.label} ${l.take(i + 1).count { it.kind == z.kind }}" }

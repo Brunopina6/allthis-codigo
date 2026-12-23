@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Ajustes guardados con nombre: el color, el filtro y los efectos de una edición, sin su recorte ni sus giros. */
+/** Ajustes guardados con nombre: el color, el filtro y los efectos de una edición, sin su recorte, sus giros ni sus zonas. */
 @Serializable
 data class PhotoLook(val id: Int, val name: String, val edit: PhotoEdit)
 
@@ -23,11 +23,11 @@ object PhotoLooks {
     private val _copied = MutableStateFlow<PhotoEdit?>(null)
     /** Lo último copiado, para ponerlo en otra foto. Solo mientras la app está abierta. */
     val copied: StateFlow<PhotoEdit?> = _copied.asStateFlow()
-    fun copy(e: PhotoEdit?) { _copied.value = e?.withoutShape()?.clamped() }
+    fun copy(e: PhotoEdit?) { _copied.value = e?.look()?.clamped() }
 
     fun load(): Result<List<PhotoLook>> {
         if (!AppDisk.exists(path())) return Result.success(emptyList())
-        return AppDisk.readText(path())?.let { t -> runCatching { json.decodeFromString<List<PhotoLook>>(t) }.getOrNull() }?.let { l -> Result.success(l.map { it.copy(edit = it.edit.withoutShape().clamped()) }) } ?: Result.failure(IllegalStateException(PROBLEM))
+        return AppDisk.readText(path())?.let { t -> runCatching { json.decodeFromString<List<PhotoLook>>(t) }.getOrNull() }?.let { l -> Result.success(l.map { it.copy(edit = it.edit.look().clamped()) }) } ?: Result.failure(IllegalStateException(PROBLEM))
     }
 
     private fun change(f: (List<PhotoLook>) -> Result<List<PhotoLook>>): Result<List<PhotoLook>> {
@@ -37,7 +37,7 @@ object PhotoLooks {
 
     fun add(name: String, e: PhotoEdit): Result<List<PhotoLook>> = change { l ->
         if (l.size >= MAX) Result.failure(IllegalStateException("Ya hay $MAX ajustes guardados. Quita alguno para guardar otro."))
-        else Result.success(l + PhotoLook((l.maxOfOrNull { it.id } ?: 0) + 1, Designs.cut(name.trim(), 40).ifBlank { "Ajustes" }, e.withoutShape().clamped()))
+        else Result.success(l + PhotoLook((l.maxOfOrNull { it.id } ?: 0) + 1, Designs.cut(name.trim(), 40).ifBlank { "Ajustes" }, e.look().clamped()))
     }
     fun remove(id: Int): Result<List<PhotoLook>> = change { l -> Result.success(l.filter { it.id != id }) }
 }

@@ -30,7 +30,7 @@ data class PhotoDetail(
  * Nitidez, ruido y viñeta para una imagen concreta. [scale]: píxeles del resultado por cada píxel de la foto; el ruido vive en los de la
  * foto y en una reducción ya casi no está. [fullW] × [fullH] es la imagen entera, aunque se dibuje solo la ventana que empieza en [ox], [oy].
  */
-class DetailMap private constructor(private val d: PhotoDetail, private val scale: Float, private val fullW: Int, private val fullH: Int, private val ox: Int, private val oy: Int) {
+class DetailMap private constructor(private val d: PhotoDetail, private val scale: Float, private val fullW: Int, private val fullH: Int, private val ox: Int, private val oy: Int) : PixelPass {
     fun window(x: Int, y: Int) = DetailMap(d, scale, fullW, fullH, ox + x, oy + y)
 
     /** Cuánto se oscurece (o aclara) el borde en un punto de la imagen entera, de 0 a 1. */
@@ -44,7 +44,7 @@ class DetailMap private constructor(private val d: PhotoDetail, private val scal
      * Pasa la imagen de [w] × [h] por aquí. [read] da una fila (0xRRGGBB) y [write] la guarda ya hecha: cada fila se lee una sola vez y
      * antes de escribirla, así que las dos pueden ir sobre la misma memoria.
      */
-    fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) {
+    override fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) {
         // Brillo y color por separado: el ruido de color se quita con más fuerza y la nitidez no saca bordes de colores.
         val levels = if (d.noise == 0f) emptyList() else NOISE.mapNotNull { (s, t) -> kernel(s * scale)?.let { it to t * d.noise * sqrt(d.noise) } }
         val sharp = if (d.sharpen == 0f) null else kernel(maxOf(maxOf(fullW, fullH) / 2400f, 0.6f * scale))

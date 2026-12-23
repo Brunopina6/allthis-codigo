@@ -105,13 +105,13 @@ internal class LooksUi {
     fun done(r: Result<List<PhotoLook>>, ok: String) { news = r.exceptionOrNull()?.message ?: ok; if (r.isSuccess) looks = r }
 }
 
-/** Ajustes propios: copiar los de esta foto, pegarlos en otra o guardarlos con nombre. El recorte y los giros no entran. */
+/** Ajustes propios: copiar los de esta foto, pegarlos en otra o guardarlos con nombre. El recorte, los giros y las zonas no entran. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LooksPanel(p: PhotoProject, e: PhotoEdit, retry: Int, on: LooksUi, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
     val looks = on.looks
     val copied by PhotoLooks.copied.collectOnUi()
-    val mine = e.withoutShape().clamped(); val any = mine != PhotoEdit()
+    val mine = e.look().clamped(); val any = mine != PhotoEdit()
     fun wear(l: PhotoEdit) { on.news = null; change(e.wearing(l)); commit() }
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         SubtleButton("Guardar estos ajustes", { on.naming = "" }, Modifier.heightIn(min = 48.dp).testTag("editor-ajustes-guardar"), icon = AllThisIcons.Add, enabled = any && looks.isSuccess)
@@ -126,7 +126,7 @@ internal fun LooksPanel(p: PhotoProject, e: PhotoEdit, retry: Int, on: LooksUi, 
     }
     on.news?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-ajustes-aviso")) }
     val list = looks.getOrNull().orEmpty()
-    if (list.isEmpty() && looks.isSuccess) Text("Guarda el color, el filtro y los efectos de esta foto para usarlos en otras. El recorte no cambia.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-ajustes-vacio"))
+    if (list.isEmpty() && looks.isSuccess) Text("Guarda el color, el filtro y los efectos de esta foto para usarlos en otras. El recorte y las zonas no cambian.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-ajustes-vacio"))
     val samples by rememberSamples(p, retry, remember(list) { list.map { "${it.id}" to it.edit } })
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         list.forEach { l -> val worn = l.edit == mine
@@ -178,7 +178,7 @@ internal fun BatchLooksDialog(n: Int, onPick: (PhotoEdit) -> Unit, onClose: () -
         title = { Text(if (n == 1) "Ajustes para 1 foto" else "Ajustes para $n fotos") },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Sustituyen el color, el filtro y los efectos de cada foto. El recorte no cambia y se puede deshacer.", style = MaterialTheme.typography.bodyMedium)
+                Text("Sustituyen el color, el filtro y los efectos de cada foto. El recorte y las zonas no cambian, y se puede deshacer.", style = MaterialTheme.typography.bodyMedium)
                 looks.exceptionOrNull()?.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink) }
                 copied?.let { c -> LookChoice("Los copiados", "lote-ajustes-copiados") { onPick(c) } }
                 looks.getOrNull().orEmpty().forEach { l -> LookChoice(l.name, "lote-ajustes-${l.id}") { onPick(l.edit) } }

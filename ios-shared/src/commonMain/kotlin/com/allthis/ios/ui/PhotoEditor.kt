@@ -88,7 +88,7 @@ import kotlin.math.roundToInt
 
 private val photoTabs = listOf(
     EditorTab("editar", "Editar", AllThisIcons.Edit), EditorTab("color", "Color", AllThisIcons.Tune),
-    EditorTab("efectos", "Efectos", AllThisIcons.Photo), EditorTab("exportar", "Exportar", AllThisIcons.Export),
+    EditorTab("zonas", "Zonas", AllThisIcons.MyLocation), EditorTab("efectos", "Efectos", AllThisIcons.Photo), EditorTab("exportar", "Exportar", AllThisIcons.Export),
 )
 
 private enum class ShapeTool(val label: String) { CROP("Recortar"), TURN("Girar"), STRAIGHTEN("Enderezar") }
@@ -140,6 +140,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     /** Vista al 100 % y el punto que se mira. */
     var close by remember(id) { mutableStateOf(false) }
     val looksUi = remember(id) { LooksUi() }
+    var zone by remember(id) { mutableStateOf(0) }
     val spot = remember(id) { mutableStateOf(Offset(0.5f, 0.5f)) }
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
     var shape by remember(id) { mutableStateOf(ShapeTool.CROP) }
@@ -158,7 +159,12 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         if (h != project.history) { PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())) }
     }
     fun change(e: PhotoEdit) { before = false; live = e }
-    fun step(h: com.allthis.ios.data.EditHistory) { live = null; before = false; PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())) }
+    fun step(h: com.allthis.ios.data.EditHistory) {
+        // La zona elegida sigue siendo la misma aunque vuelvan o se vayan otras. Dos pueden ser iguales: solo se busca si ha cambiado de sitio.
+        val zones = project.history.current.zones; val n = zone.coerceAtMost(zones.lastIndex); val was = zones.getOrNull(n); val to = h.current.zones
+        val i = if (to.size == zones.size || to.getOrNull(n) == was) n else to.indexOf(was); if (i >= 0) zone = i
+        live = null; before = false; PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now()))
+    }
     fun leave() {
         commit()
         // Si no se pudo guardar, se intenta otra vez y, si sigue sin poderse, se pregunta antes de salir.
@@ -203,7 +209,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
             Box(Modifier.weight(1f))
             EditorAction(AllThisIcons.Undo, "Deshacer", { step(project.history.undo()) }, Modifier.testTag("editor-deshacer"), enabled = project.history.canUndo)
             EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("editor-rehacer"), enabled = project.history.canRedo, mirrored = true)
-            EditorAction(AllThisIcons.Compare, "Antes", { before = !before }, Modifier.testTag("editor-antes"), enabled = before || !edit.isOriginal, on = before)
+            EditorAction(AllThisIcons.Compare, "Antes", { commit(); before = !before }, Modifier.testTag("editor-antes"), enabled = before || !edit.isOriginal, on = before)
         }
         LooksDialogs(looksUi, edit)
         SaveErrorRow(saveError) { store(project) }
@@ -222,6 +228,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                         }) { commit() }) {
                         Image(img, if (before) "Vista previa de la foto original" else "Vista previa de la foto editada", Modifier.fillMaxSize().testTag("editor-vista"), contentScale = ContentScale.Fit)
                         if (cropping && shape != ShapeTool.TURN) ThirdsGrid(Modifier.fillMaxSize())
+                        if (tab == "zonas" && !before) ZonesOverlay(loaded, edit, zone, { zone = it }, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
                     }
                     imageError == null -> CircularProgressIndicator(Modifier.size(36.dp).testTag("editor-cargando"), color = AllThisColors.Sage)
                 }
@@ -235,6 +242,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 when (tab) {
                     "editar" -> ShapePanel(loaded, edit, shape, { shape = it }, ::change, ::commit)
                     "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit)
+                    "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it }, ::change, ::commit)
                     "efectos" -> {
                         EffectSections(edit, effect) { effect = it }
                         when (effect) {
@@ -248,7 +256,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        val tabs: @Composable () -> Unit = { EditorTabs(photoTabs, tab, { tab = it; before = false }) }
+        val tabs: @Composable () -> Unit = { EditorTabs(photoTabs, tab, { commit(); tab = it; before = false }) }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             // Tumbado (o poca altura): la foto a un lado y las herramientas al otro, para que ninguna tape a la otra.
             if (maxWidth > maxHeight * 1.25f) Row(Modifier.fillMaxSize()) {

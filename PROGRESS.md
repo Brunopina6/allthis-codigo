@@ -1,5 +1,25 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2d (1 de 3): ajustes por zonas (hecho en el PC)
+
+- **Zonas**, grupo nuevo del editor: un óvalo o un degradado donde cambian solo ahí la luz, el contraste, las altas luces, las sombras, la
+  saturación y la temperatura. Hasta 8 por foto; se duplican, se invierten y se quitan.
+- Se mueven con un dedo y, con dos, cambian de tamaño y giran. Todo se puede hacer también con deslizadores y botones.
+- Van ancladas a la foto: recortarla o girarla después no las mueve. Copiar los ajustes a otra foto no las lleva.
+- La cuenta está en `data/PhotoZones.kt`, fila a fila, igual en iPhone y en PC. Actúan después del color y del filtro de la foto entera y
+  antes de la nitidez y la viñeta. En iPhone la imagen pasa por memoria, como en 2b, solo si hay alguna zona. Panel: `ui/PhotoZonesPanel.kt`.
+
+Pruebas:
+- Batería de 71 clases (1031 pruebas), EXIT 0. Nuevas: EditorZonasTest (9) y EditorZonasPantallaTest (8). Compila para iPhone (EXIT 0).
+- Vista previa y trozo al 100 % frente a lo exportado: como mucho 3 niveles de 255 de diferencia en los puntos medidos.
+- Dos revisiones independientes: 5 defectos y luego 2 más, corregidos. El peor: con la foto girada, «Izquierda o derecha» la movía hacia
+  abajo. El último arreglo (dos zonas iguales al rehacer) lo comprueba una prueba, sin otra revisión.
+- Fase roja: 18 fallos metidos y 17 detectados. El otro quita una protección que está dos veces: lo movido se guarda igual.
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, y los 15 temas.
+
+Falta del 2d: pincel, y sujeto y persona con Vision. Sin probar en simulador ni en iPhone: gestos reales, tiempo y memoria con fotos
+grandes, y VoiceOver.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2c: mis ajustes y varias fotos a la vez (hecho en el PC)
 
 - **Mis ajustes**, en Efectos: guarda con nombre el color, el filtro y los efectos de una foto (hasta 50), cópialos y pégalos en otra.
