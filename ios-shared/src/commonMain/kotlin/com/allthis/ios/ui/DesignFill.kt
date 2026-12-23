@@ -66,12 +66,12 @@ internal fun Fill(a: Long?, b: Long?, angle: Float, none: Boolean, used: List<Lo
 
 /** Colores con nombre, combinaciones propias, los del diseño y uno escrito en hexadecimal. */
 @Composable
-private fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: String, onPick: (Long?) -> Unit) {
+internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: String, inDesign: Boolean = true, onPick: (Long?) -> Unit) {
     var own by remember { mutableStateOf<String?>(null) }
     var set by remember { mutableStateOf(ALL) }
     val kit = rememberKit().getOrNull(); val mine = kit?.colors.orEmpty(); var kept by remember { mutableStateOf<String?>(null) }
     if (set == MINE && mine.isEmpty()) set = ALL
-    ToolChips(listOf(ALL, USED) + listOfNotNull(MINE.takeIf { mine.isNotEmpty() }) + Designs.palettes.map { it.first }, set, { it }, { "$tag-paleta-${it.lowercase().replace(' ', '-')}" }, { set = it })
+    ToolChips(listOf(ALL) + listOfNotNull(USED.takeIf { inDesign }) + listOfNotNull(MINE.takeIf { mine.isNotEmpty() }) + Designs.palettes.map { it.first }, set, { it }, { "$tag-paleta-${it.lowercase().replace(' ', '-')}" }, { set = it })
     val colors: List<Pair<String, Long?>> = when (set) { ALL -> Designs.colors; USED -> used.map { Designs.colorName(it) to it }; MINE -> mine.map { Designs.colorName(it) to it }; else -> Designs.palettes.first { it.first == set }.second.map { Designs.colorName(it) to it } }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val list = (if (none) listOf<Pair<String, Long?>>("Transparente" to null) else emptyList()) + colors +

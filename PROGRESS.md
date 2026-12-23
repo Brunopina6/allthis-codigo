@@ -1,5 +1,26 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2e (1 de 3): desenfocar o cambiar de color el fondo (hecho en el PC)
+
+- **Desenfoque**, un mando más en todas las zonas, y **rellenar con un color** liso (los mismos colores que en Diseño).
+- Con el sujeto o la persona encontrados, dos atajos: «Desenfocar el fondo» y «Fondo de un color». Si la zona ya tiene ajustes se respeta y el
+  fondo va en otra; si el fondo ya está hecho, se cambia ese.
+- El color del sujeto no entra en el desenfoque del fondo, así que no deja cerco (`data/PhotoBlur.kt`). La vista al 100 % dibuja el margen que
+  pide el desenfoque.
+
+Pruebas:
+- Batería de 74 clases (1081 pruebas), EXIT 0; después se añadió una prueba más y su clase pasa. Nueva: EditorFondoTest (15). Compila para
+  iPhone (EXIT 0).
+- Comparado con el desenfoque gaussiano calculado píxel a píxel: 6 niveles de 255 como mucho. Un trozo da lo mismo que la imagen entera (1
+  nivel). La vista previa se parece de media en menos de 4 niveles, con una foto de prueba llena de grano.
+- En el PC, unos 130 ms por vista previa de 1600 píxeles.
+- Revisión independiente: 3 defectos, corregidos y con prueba; sin segunda lectura.
+- Fase roja: 15 fallos metidos y 14 detectados. El otro solo calcula de más: la foto sale igual.
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, y los 15 temas; después se subió el mando de desenfoque al primer sitio en los fondos.
+
+Falta: poner otra foto de fondo y guardar con fondo transparente. Es un desenfoque uniforme: no imita la profundidad ni los círculos de luz de
+un objetivo. Sin probar en iPhone: tiempo y memoria.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2d (3 de 3): sujeto y personas (hecho en el PC; sin ver el resultado real)
 
 - **Sujeto** y **Persona**, dos zonas que busca el propio iPhone con Vision, sin red. Los ajustes actúan solo ahí o, con «Actuar en el

@@ -111,9 +111,9 @@ object PhotoGeometry {
     fun corner(c: Float, all: Int, room: Int): Int = if (all <= room) -(room - all) / 2 else (c * all - room / 2f).roundToInt().coerceIn(0, all - room)
     /** El punto que se mira tras avanzar [by] píxeles, sin salirse. */
     fun look(c: Float, by: Float, all: Int, room: Int): Float = (room / 2f / all).let { m -> if (m >= 0.5f) 0.5f else (c.coerceIn(m, 1 - m) + by / all).coerceIn(m, 1 - m) }
-    /** Lo que hay que dibujar para llenar ese hueco, con su margen. */
-    fun around(x: Int, y: Int, w: Int, h: Int, allW: Int, allH: Int): PhotoWindow {
-        val l = max(0, x - AROUND); val t = max(0, y - AROUND); return PhotoWindow(l, t, min(allW, x + w + AROUND) - l, min(allH, y + h + AROUND) - t)
+    /** Lo que hay que dibujar para llenar ese hueco, con su margen; [more], lo que pida un desenfoque ([ZoneMap.reach]). */
+    fun around(x: Int, y: Int, w: Int, h: Int, allW: Int, allH: Int, more: Int = 0): PhotoWindow {
+        val m = AROUND + more; val l = max(0, x - m); val t = max(0, y - m); return PhotoWindow(l, t, min(allW, x + w + m) - l, min(allH, y + h + m) - t)
     }
 
     val aspects = listOf("1:1", "4:5", "3:4", "2:3", "16:9", "9:16")

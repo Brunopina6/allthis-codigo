@@ -51,13 +51,14 @@ internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spo
     var error by remember { mutableStateOf<String?>(null) }
     var retry by remember { mutableStateOf(0) }
     fun all() = PhotoGeometry.plan(p.width, p.height, now).let { IntSize(it.width, it.height) }
+    fun reach() = PhotoGeometry.plan(p.width, p.height, now).zones?.reach ?: 0
     fun corner(all: IntSize) = PhotoGeometry.corner(spot.value.x, all.width, room.width) to PhotoGeometry.corner(spot.value.y, all.height, room.height)
     /** Avanza [x], [y] píxeles sin salirse de la foto. */
     fun move(x: Float, y: Float) { val a = all(); val s = spot.value; spot.value = Offset(PhotoGeometry.look(s.x, x, a.width, room.width), PhotoGeometry.look(s.y, y, a.height, room.height)) }
 
     val ui = LocalUiContext.current
     LaunchedEffect(p.id, retry) { withContext(ui) {
-        snapshotFlow { if (room.width < 8 || room.height < 8) null else { val a = all(); val (x, y) = corner(a); now to PhotoGeometry.around(x, y, room.width, room.height, a.width, a.height) } }.conflate().collect { ask ->
+        snapshotFlow { if (room.width < 8 || room.height < 8) null else { val a = all(); val (x, y) = corner(a); now to PhotoGeometry.around(x, y, room.width, room.height, a.width, a.height, reach()) } }.conflate().collect { ask ->
             val (what, w) = ask ?: return@collect
             val (img, err) = shown("lupa-${p.id}") { PhotoProjects.renderClose(p, what, w, it) }
             if (img != null) shown = img to w

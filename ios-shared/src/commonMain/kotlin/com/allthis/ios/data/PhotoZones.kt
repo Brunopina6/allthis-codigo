@@ -13,7 +13,7 @@ import kotlin.math.sqrt
 // Editor de fotos, bloque 2d: ajustes solo en una parte de la foto. Las zonas van ancladas a la foto (no al recorte): girarla o
 // recortarla después no las mueve de sitio. La cuenta está aquí y la siguen igual el iPhone y el ordenador.
 
-/** Algo que se hace sobre los píxeles ya dibujados, fila a fila y en orden. [read] y [write] pueden ir sobre la misma memoria. */
+/** Algo que se hace sobre los píxeles ya dibujados, fila a fila. Se puede leer varias veces; cada fila, antes de escribirla. [read] y [write] pueden ir sobre la misma memoria. */
 interface PixelPass { fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) }
 
 @Serializable
@@ -39,6 +39,10 @@ data class PhotoZone(
     val invert: Boolean = false,
     /** Lo que se cambia dentro, con las mismas medidas que en la foto entera. */
     val exposure: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f, val warmth: Float = 0f, val highlights: Float = 0f, val shadows: Float = 0f,
+    /** De 0 a 1. */
+    val blur: Float = 0f,
+    /** Un color liso (0xFFRRGGBB) en lugar de lo que hay; entonces lo demás no se nota, pero se guarda por si se quita. */
+    val fill: Long? = null,
     /** Lo pintado con el pincel, en orden. */
     val strokes: List<ZoneStroke> = emptyList(),
     /** Solo en el archivo: qué trazos lleva (los pone y los quita [HistorySerializer]). */
@@ -59,13 +63,16 @@ data class PhotoZone(
 
     private fun colored(z: PhotoZone): PhotoZone {
         fun ok(v: Float, m: Float = 1f) = if (v.isNaN()) 0f else v.coerceIn(-m, m)
-        return copy(exposure = ok(z.exposure, 2f), contrast = ok(z.contrast), saturation = ok(z.saturation), warmth = ok(z.warmth), highlights = ok(z.highlights), shadows = ok(z.shadows))
+        return copy(exposure = ok(z.exposure, 2f), contrast = ok(z.contrast), saturation = ok(z.saturation), warmth = ok(z.warmth), highlights = ok(z.highlights), shadows = ok(z.shadows), blur = ok(z.blur).coerceAtLeast(0f), fill = z.fill?.let { (it and 0xFFFFFF) or 0xFF000000 })
     }
 
     /** Solo su color, como una edición de la foto entera. */
     internal fun color() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, tone = PhotoTone(highlights = highlights, shadows = shadows))
+    val blurs: Boolean get() = blur > 0f && fill == null
+    /** Tiene algún mando puesto. */
+    val changes: Boolean get() = fill != null || blur > 0f || color() != PhotoEdit()
     /** Cambia algo de la foto. */
-    val acts: Boolean get() = color() != PhotoEdit() && (if (kind.found) area?.readable == true else kind != ZoneKind.BRUSH || invert || strokes.isNotEmpty())
+    val acts: Boolean get() = changes && (if (kind.found) area?.readable == true else kind != ZoneKind.BRUSH || invert || strokes.isNotEmpty())
 
     companion object {
         const val MIN = 0.02f; const val MAX = 1.5f
@@ -75,8 +82,12 @@ data class PhotoZone(
 }
 
 /** Las zonas sobre un dibujo concreto: [a]…[ty] es la matriz que lleva de la foto ([srcW] × [srcH]) al resultado. */
-class ZoneMap private constructor(private val zones: List<PhotoZone>, private val srcW: Int, private val srcH: Int, private val a: Double, private val b: Double, private val c: Double, private val d: Double, private val tx: Double, private val ty: Double) : PixelPass {
-    fun window(x: Int, y: Int) = ZoneMap(zones, srcW, srcH, a, b, c, d, tx - x, ty - y)
+class ZoneMap private constructor(private val zones: List<PhotoZone>, private val srcW: Int, private val srcH: Int, private val a: Double, private val b: Double, private val c: Double, private val d: Double, private val tx: Double, private val ty: Double, private val ox: Int = 0, private val oy: Int = 0) : PixelPass {
+    fun window(x: Int, y: Int) = ZoneMap(zones, srcW, srcH, a, b, c, d, tx - x, ty - y, ox + x, oy + y)
+    /** El lado mayor de la foto entera, en píxeles del resultado. */
+    private val long = max(srcW, srcH) * sqrt(abs(a * d - b * c))
+    /** Lo que hay que dibujar alrededor de un trozo para que salga igual que en la imagen entera. */
+    val reach: Int get() = zones.sumOf { if (it.blurs) BlurGrid.reach(it.blur, long) else 0 }
 
     /** Una zona lista para usar. A lo largo de una fila, el sitio dentro de la zona avanza siempre lo mismo. */
     private inner class Worker(private val z: PhotoZone, brushes: Int) {
@@ -93,33 +104,53 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
         private val co = cos(z.angle * PI / 180); private val si = sin(z.angle * PI / 180); private val long = max(srcW, srcH).toDouble(); private val det = a * d - b * c
         private fun tone(v: Float): Float { val l = curve ?: return v; val f = v * STEPS; val i = f.toInt().coerceIn(0, STEPS - 1); return l[i] + (l[i + 1] - l[i]) * (f - i) }
 
-        fun row(y: Int, w: Int, px: FloatArray) {
+        private val fill = z.fill?.let { c -> floatArrayOf(((c shr 16) and 255) / 255f, ((c shr 8) and 255) / 255f, (c and 255) / 255f) }
+        /** Sin cambios de color. */
+        private val plain = z.color() == PhotoEdit()
+
+        /** Cuánto actúa en cada píxel de la fila [y]. */
+        fun weights(y: Int, w: Int, k: FloatArray) {
             // El centro del primer píxel, llevado a la foto y de ahí a los ejes de la zona.
             val vx = 0.5 - tx; val vy = y + 0.5 - ty
             val dx = ((d * vx - c * vy) / det - x0 * srcW) / long; val dy = ((-b * vx + a * vy) / det - y0 * srcH) / long; val sx = d / det / long; val sy = -b / det / long
             var u = co * dx + si * dy; var v = -si * dx + co * dy; val du = co * sx + si * sy; val dv = -si * sx + co * sy
-            var i = 0
+            for (x in 0 until w) { k[x] = if (!z.kind.painted) weight(z, u, v) else drawn(u, v).let { if (z.invert) 1 - it else it }; u += du; v += dv }
+        }
+
+        /** Cambia la fila [px] donde la zona actúa. [soft]: lo de alrededor, si desenfoca. */
+        fun row(y: Int, w: Int, px: FloatArray, k: FloatArray, soft: BlurGrid?) {
+            weights(y, w, k); val c = FloatArray(3); var i = 0
             for (x in 0 until w) {
-                val k = if (!z.kind.painted) weight(z, u, v) else drawn(u, v).let { if (z.invert) 1 - it else it }
-                if (k > 0f) {
+                val q = k[x]
+                if (q > 0f) {
                     val r = px[i]; val g = px[i + 1]; val bl = px[i + 2]
-                    fun part(n: Int) = tone((m[n] * r + m[n + 1] * g + m[n + 2] * bl + m[n + 4]).coerceIn(0f, 1f))
-                    px[i] = r + (part(0) - r) * k; px[i + 1] = g + (part(5) - g) * k; px[i + 2] = bl + (part(10) - bl) * k
+                    if (fill != null) { c[0] = fill[0]; c[1] = fill[1]; c[2] = fill[2] }
+                    else {
+                        if (soft == null || !soft.at(x, y, c)) { c[0] = r; c[1] = g; c[2] = bl }
+                        if (plain) Unit else { val cr = c[0]; val cg = c[1]; val cb = c[2]; for (n in 0..2) c[n] = tone((m[n * 5] * cr + m[n * 5 + 1] * cg + m[n * 5 + 2] * cb + m[n * 5 + 4]).coerceIn(0f, 1f)) }
+                    }
+                    px[i] = r + (c[0] - r) * q; px[i + 1] = g + (c[1] - g) * q; px[i + 2] = bl + (c[2] - bl) * q
                 }
-                u += du; v += dv; i += 3
+                i += 3
             }
         }
     }
 
     override fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) {
-        val brushes = zones.sumOf { z -> if (z.kind == ZoneKind.BRUSH) 1 else if (z.kind.found && z.strokes.isNotEmpty()) 2 else 0 }; val work = zones.map { Worker(it, brushes) }; val row = IntArray(w); val px = FloatArray(w * 3)
-        for (y in 0 until h) {
-            read(y, row)
-            for (x in 0 until w) { val p = row[x]; px[x * 3] = ((p shr 16) and 255) / 255f; px[x * 3 + 1] = ((p shr 8) and 255) / 255f; px[x * 3 + 2] = (p and 255) / 255f }
-            // Una detrás de otra y sin redondear entre medias.
-            work.forEach { it.row(y, w, px) }
-            for (x in 0 until w) row[x] = (0xFF shl 24) or ((px[x * 3] * 255 + 0.5f).toInt() shl 16) or ((px[x * 3 + 1] * 255 + 0.5f).toInt() shl 8) or (px[x * 3 + 2] * 255 + 0.5f).toInt()
-            write(y, row)
+        val brushes = zones.sumOf { z -> if (z.kind == ZoneKind.BRUSH) 1 else if (z.kind.found && z.strokes.isNotEmpty()) 2 else 0 }; val row = IntArray(w); val px = FloatArray(w * 3); val k = FloatArray(w)
+        fun load(y: Int) { read(y, row); for (x in 0 until w) { val p = row[x]; px[x * 3] = ((p shr 16) and 255) / 255f; px[x * 3 + 1] = ((p shr 8) and 255) / 255f; px[x * 3 + 2] = (p and 255) / 255f } }
+        // Una detrás de otra y sin redondear entre medias. La que desenfoca mira alrededor lo que han hecho las anteriores: empieza otra tanda.
+        var from = 0
+        while (from < zones.size) {
+            var to = from + 1; while (to < zones.size && !zones[to].blurs) to++
+            val work = zones.subList(from, to).map { Worker(it, brushes) }
+            val soft = if (!zones[from].blurs) null else BlurGrid.of(zones[from].blur, long, w, h, ox, oy).also { g -> for (y in 0 until h) { load(y); work[0].weights(y, w, k); g.add(y, w, px, k) }; g.finish() }
+            for (y in 0 until h) {
+                load(y); work.forEachIndexed { n, it -> it.row(y, w, px, k, if (n == 0) soft else null) }
+                for (x in 0 until w) row[x] = (0xFF shl 24) or ((px[x * 3] * 255 + 0.5f).toInt() shl 16) or ((px[x * 3 + 1] * 255 + 0.5f).toInt() shl 8) or (px[x * 3 + 2] * 255 + 0.5f).toInt()
+                write(y, row)
+            }
+            from = to
         }
     }
 
