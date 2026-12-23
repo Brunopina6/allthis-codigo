@@ -92,15 +92,15 @@ data class PhotoZone(
     }
 }
 
-/** Las zonas sobre un dibujo concreto: [a]…[ty], con [p] y [q], es la matriz que lleva de la foto ([srcW] × [srcH]) al resultado, como en [RenderPlan]. [size]: lo que amplía, en su centro. */
-class ZoneMap private constructor(private val zones: List<PhotoZone>, private val srcW: Int, private val srcH: Int, private val a: Double, private val b: Double, private val c: Double, private val d: Double, private val tx: Double, private val ty: Double, private val ox: Int = 0, private val oy: Int = 0, private val pics: List<PixelRows> = emptyList(), private val p: Double = 0.0, private val q: Double = 0.0, private val size: Double = sqrt(abs(a * d - b * c))) : PixelPass {
-    fun window(x: Int, y: Int) = ZoneMap(zones, srcW, srcH, a - x * p, b - y * p, c - x * q, d - y * q, tx - x, ty - y, ox + x, oy + y, pics, p, q, size)
+/** Las zonas sobre un dibujo concreto: [a]…[ty], con [p], [q] y [r], es la matriz que lleva de la foto ([srcW] × [srcH]) al resultado, como en [RenderPlan]. [size]: lo que amplía, en su centro. */
+class ZoneMap private constructor(private val zones: List<PhotoZone>, private val srcW: Int, private val srcH: Int, private val a: Double, private val b: Double, private val c: Double, private val d: Double, private val tx: Double, private val ty: Double, private val ox: Int = 0, private val oy: Int = 0, private val pics: List<PixelRows> = emptyList(), private val p: Double = 0.0, private val q: Double = 0.0, private val r: Double = 1.0, private val size: Double = sqrt(abs(a * d - b * c))) : PixelPass {
+    fun window(x: Int, y: Int) = ZoneMap(zones, srcW, srcH, a - x * p, b - y * p, c - x * q, d - y * q, tx - x * r, ty - y * r, ox + x, oy + y, pics, p, q, r, size)
     /** [pics]: las fotos de las zonas que llevan una, dibujadas para este mismo trozo. */
-    fun with(pics: List<PixelRows>) = ZoneMap(zones, srcW, srcH, a, b, c, d, tx, ty, ox, oy, pics, p, q, size)
+    fun with(pics: List<PixelRows>) = ZoneMap(zones, srcW, srcH, a, b, c, d, tx, ty, ox, oy, pics, p, q, r, size)
     /** El lado mayor de la foto entera, en píxeles del resultado. */
     private val long = max(srcW, srcH) * size
     /** Con perspectiva, del resultado a la foto: cada píxel se calcula aparte. */
-    private val back = if (p == 0.0 && q == 0.0) null else Lens(doubleArrayOf(a, c, tx, b, d, ty, p, q, 1.0)).inverse()
+    private val back = if (p == 0.0 && q == 0.0) null else Lens(doubleArrayOf(a, c, tx, b, d, ty, p, q, r)).inverse()
     /** Lo que hay que dibujar alrededor de un trozo para que salga igual que en la imagen entera. */
     val reach: Int get() = zones.sumOf { BlurGrid.reach(it.spread, long) }
 
@@ -252,8 +252,8 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
     companion object {
         private const val STEPS = 1024
 
-        fun of(e: PhotoEdit, w: Int, h: Int, a: Double, b: Double, c: Double, d: Double, tx: Double, ty: Double, p: Double = 0.0, q: Double = 0.0, size: Double = sqrt(abs(a * d - b * c))): ZoneMap? =
-            e.zones.filter { it.acts }.takeIf { it.isNotEmpty() }?.let { ZoneMap(it, w, h, a, b, c, d, tx, ty, p = p, q = q, size = size) }
+        fun of(e: PhotoEdit, w: Int, h: Int, a: Double, b: Double, c: Double, d: Double, tx: Double, ty: Double, p: Double = 0.0, q: Double = 0.0, r: Double = 1.0, size: Double = sqrt(abs(a * d - b * c))): ZoneMap? =
+            e.zones.filter { it.acts }.takeIf { it.isNotEmpty() }?.let { ZoneMap(it, w, h, a, b, c, d, tx, ty, p = p, q = q, r = r, size = size) }
 
         /** Cuánto actúa [z] en un punto de sus ejes (partes del lado mayor, desde su centro), de 0 a 1. */
         fun weight(z: PhotoZone, u: Double, v: Double): Float {
@@ -277,7 +277,13 @@ class ZoneView(private val w: Int, private val h: Int, private val e: PhotoEdit)
     private fun back(x: Double, y: Double) = Pair((p.d * x - p.c * y) / det, (-p.b * x + p.a * y) / det)
 
     fun toView(x: Float, y: Float): Pair<Float, Float> = p.map(x.toDouble() * w, y.toDouble() * h).let { (a, b) -> (a / p.width).toFloat() to (b / p.height).toFloat() }
-    fun toPhoto(x: Float, y: Float): Pair<Float, Float> = (inverse?.map(x.toDouble() * p.width, y.toDouble() * p.height) ?: back(x * p.width - p.tx, y * p.height - p.ty)).let { (a, b) -> (a / w).toFloat() to (b / h).toFloat() }
+    fun toPhoto(x: Float, y: Float): Pair<Float, Float> = (inverse?.let { ahead(it, x.toDouble() * p.width, y.toDouble() * p.height) } ?: back(x * p.width - p.tx, y * p.height - p.ty)).let { (a, b) -> (a / w).toFloat() to (b / h).toFloat() }
+
+    /** Fuera de lo que se ve puede estar el horizonte: se vuelve hacia el centro lo justo para no pasarlo. */
+    private fun ahead(i: Lens, x: Double, y: Double): Pair<Double, Double> {
+        val cx = p.width / 2.0; val cy = p.height / 2.0; val here = i.w(cx, cy); val there = i.w(x, y) / here; if (there >= NEAR) return i.map(x, y)
+        val k = (1 - NEAR) / (1 - there); return i.map(cx + (x - cx) * k, cy + (y - cy) * k)
+    }
 
     /** Una zona nueva en medio de lo que se ve, ya con algo de luz para que se note dónde está. */
     fun start(kind: ZoneKind): PhotoZone {
@@ -309,10 +315,12 @@ class ZoneView(private val w: Int, private val h: Int, private val e: PhotoEdit)
     fun seenAngle(z: PhotoZone): Float = (if (lens != null) z.copy(angle = aim(lens, z.x.toDouble() * w, z.y.toDouble() * h, z.angle)) else z.copy(angle = lean + if (e.flip) -z.angle else z.angle)).clamped().angle.let { if (abs(it) < 0.01f) 0f else if (it < -179.99f) 180f else it }
     fun turn(z: PhotoZone, seen: Float): PhotoZone = if (lens != null) lens.map(z.x.toDouble() * w, z.y.toDouble() * h).let { (x, y) -> z.copy(angle = aim(inverse!!, x, y, seen)).clamped() } else z.copy(angle = (seen - lean).let { if (e.flip) -it else it }).clamped()
 
+    /** Su centro queda detrás de la cámara, fuera de la hoja marcada: no se ve ni hay dedo que seguir. */
+    private fun behind(z: PhotoZone) = p.depth(z.x.toDouble() * w, z.y.toDouble() * h) <= NEAR
     /** Sigue al dedo: [dx], [dy], en partes de lo que se ve. El centro no sale de la foto. */
-    fun move(z: PhotoZone, dx: Float, dy: Float): PhotoZone { if (lens != null) { val (vx, vy) = toView(z.x, z.y); val (x, y) = toPhoto(vx + dx, vy + dy); return z.copy(x = x, y = y).clamped() }; val (x, y) = back((dx * p.width).toDouble(), (dy * p.height).toDouble()); return z.copy(x = z.x + (x / w).toFloat(), y = z.y + (y / h).toFloat()).clamped() }
+    fun move(z: PhotoZone, dx: Float, dy: Float): PhotoZone { if (lens != null) { if (behind(z)) return z; val (vx, vy) = toView(z.x, z.y); val (x, y) = toPhoto(vx + dx, vy + dy); return z.copy(x = x, y = y).clamped() }; val (x, y) = back((dx * p.width).toDouble(), (dy * p.height).toDouble()); return z.copy(x = z.x + (x / w).toFloat(), y = z.y + (y / h).toFloat()).clamped() }
     /** Dos dedos: más grande o más pequeña, y girada [deg] grados tal como se ve. */
-    fun pinch(z: PhotoZone, zoom: Float, deg: Float) = if (lens != null) size(z, zoom).let { if (deg == 0f) it else turn(it, seenAngle(it) + deg) } else size(z, zoom).copy(angle = z.angle + if (e.flip) -deg else deg).clamped()
+    fun pinch(z: PhotoZone, zoom: Float, deg: Float) = if (behind(z)) z else if (lens != null) size(z, zoom).let { if (deg == 0f) it else turn(it, seenAngle(it) + deg) } else size(z, zoom).copy(angle = z.angle + if (e.flip) -deg else deg).clamped()
     /** Cambia el tamaño sin cambiar la forma, tampoco al llegar a un límite. */
     fun size(z: PhotoZone, zoom: Float): PhotoZone {
         val lo = if (z.kind == ZoneKind.OVAL) min(z.w, z.h) else z.w; val hi = if (z.kind == ZoneKind.OVAL) max(z.w, z.h) else z.w
@@ -331,7 +339,8 @@ class ZoneView(private val w: Int, private val h: Int, private val e: PhotoEdit)
                 fun depth(x: Double, y: Double) = p.depth(z.x.toDouble() * w + x, z.y.toDouble() * h + y)
                 val here = depth(x0, y0); val there = depth(x, y); if (there < NEAR && here > NEAR) { val k = (here - NEAR) / (here - there); x = x0 + (x - x0) * k; y = y0 + (y - y0) * k } }
             return toView((z.x + x / w).toFloat(), (z.y + y / h).toFloat()) }
-        if (z.kind.painted) return emptyList()
+        // Fuera de la hoja marcada puede quedar detrás de la cámara: no hay nada que enseñar.
+        if (z.kind.painted || behind(z)) return emptyList()
         return if (z.kind == ZoneKind.OVAL) listOf(1.0, 1.0 - z.soft).filter { it > 0.02 }.distinct().map { r -> (0..72).map { val t = it * PI / 36; at(cos(t) * z.w * r, sin(t) * z.h * r) } }
         else listOf(-1.0, 0.0, 1.0).map { listOf(at(-FAR, it * z.w, v0 = it * z.w), at(FAR, it * z.w, v0 = it * z.w)) }
     }

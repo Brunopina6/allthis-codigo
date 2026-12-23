@@ -24,6 +24,11 @@ import platform.CoreVideo.kCVPixelBufferLock_ReadOnly
 import platform.CoreVideo.kCVPixelFormatType_OneComponent32Float
 import platform.CoreVideo.kCVPixelFormatType_OneComponent8
 import platform.Foundation.NSURL
+import platform.CoreGraphics.CGPoint
+import kotlinx.cinterop.CValue
+import kotlinx.cinterop.useContents
+import platform.Vision.VNDetectDocumentSegmentationRequest
+import platform.Vision.VNRectangleObservation
 import platform.Vision.VNGenerateForegroundInstanceMaskRequest
 import platform.Vision.VNGeneratePersonSegmentationRequest
 import platform.Vision.VNGeneratePersonSegmentationRequestQualityLevelAccurate
@@ -33,7 +38,7 @@ import platform.Vision.VNPixelBufferObservation
 
 /**
  * Vision: el sujeto, con VNGenerateForegroundInstanceMaskRequest (iOS 17), y las personas, con VNGeneratePersonSegmentationRequest
- * (iOS 15). PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
+ * (iOS 15). Una hoja, con VNDetectDocumentSegmentationRequest (iOS 15). PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 actual object PhotoFinder {
@@ -58,6 +63,16 @@ actual object PhotoFinder {
             val area = try { read(buffer) } finally { CVPixelBufferRelease(buffer) }
             area to if (area == null) "No se ha encontrado nada que destaque del fondo." else null
         }
+    }
+
+    actual fun sheet(path: String): Pair<List<Float>?, String?> = autoreleasepool {
+        val img = CIImage.imageWithContentsOfURL(NSURL.fileURLWithPath(path), options = mapOf<Any?, Any?>(kCIImageApplyOrientationProperty to true)) ?: return@autoreleasepool null to "No se puede leer la foto."
+        val req = VNDetectDocumentSegmentationRequest()
+        if (!VNImageRequestHandler(cIImage = img as VisionImage, options = emptyMap<Any?, Any?>()).performRequests(listOf(req), error = null)) return@autoreleasepool null to FAILED
+        val seen = req.results?.firstOrNull() as? VNRectangleObservation ?: return@autoreleasepool null to null
+        // Vision cuenta desde abajo, en partes de la foto.
+        fun at(p: CValue<CGPoint>) = p.useContents { listOf(x.toFloat(), 1 - y.toFloat()) }
+        at(seen.topLeft) + at(seen.topRight) + at(seen.bottomRight) + at(seen.bottomLeft) to null
     }
 
     private fun read(b: CVPixelBufferRef): ZoneArea? {

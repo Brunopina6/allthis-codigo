@@ -44,6 +44,8 @@ data class PhotoEdit(
     /** Perspectiva: grados que se gira la cámara (−25…25), tal como se ve la foto. Positivo ensancha lo de arriba ([tiltV]) o lo de la derecha ([tiltH]). */
     val tiltV: Float = 0f,
     val tiltH: Float = 0f,
+    /** Las cuatro esquinas de una hoja o un cuadro ([PhotoSheet]); vacío, la foto entera. */
+    val corners: List<Float> = emptyList(),
 ) {
     /** Recorta los valores a sus límites (un proyecto dañado o antiguo no puede pedir algo imposible). */
     fun clamped() = copy(
@@ -51,7 +53,7 @@ data class PhotoEdit(
         zoom = ok(zoom, 1f).coerceIn(1f, 5f), cx = ok(cx, 0.5f).coerceIn(0f, 1f), cy = ok(cy, 0.5f).coerceIn(0f, 1f),
         exposure = ok(exposure).coerceIn(-2f, 2f), contrast = ok(contrast).coerceIn(-1f, 1f), saturation = ok(saturation).coerceIn(-1f, 1f),
         warmth = ok(warmth).coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = ok(amount, 1f).coerceIn(0f, 1f), tone = tone.clamped(), detail = detail.clamped(),
-        zones = zones.take(PhotoZone.LIMIT).map { it.clamped() }, tiltV = tilt(tiltV), tiltH = tilt(tiltH),
+        zones = zones.take(PhotoZone.LIMIT).map { it.clamped() }, tiltV = tilt(tiltV), tiltH = tilt(tiltH), corners = PhotoSheet.clean(corners),
     )
 
     /** NaN no se deja recortar: vale lo de siempre. */
@@ -59,7 +61,8 @@ data class PhotoEdit(
 
     /** Un cero negativo no es otro ajuste. */
     private fun tilt(v: Float) = ok(v).coerceIn(-PhotoTilt.MAX, PhotoTilt.MAX) + 0f
-    val tilted: Boolean get() = tiltV != 0f || tiltH != 0f
+    /** Se coloca con perspectiva. */
+    val tilted: Boolean get() = tiltV != 0f || tiltH != 0f || corners.isNotEmpty()
 
     val isOriginal: Boolean get() = clamped() == PhotoEdit()
 
@@ -76,11 +79,11 @@ data class PhotoEdit(
     /** Lo que se puede llevar a otra foto: el color, el filtro y los efectos, sin el recorte ni las zonas. */
     fun look() = withoutShape().copy(zones = emptyList())
     /** Esta misma foto, con su recorte y sus zonas, y el color, el filtro y los efectos de [l]. */
-    fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones, tiltV = tiltV, tiltH = tiltH)
+    fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones, tiltV = tiltV, tiltH = tiltH, corners = corners)
     /** Tiene partes transparentes: se enseña sobre cuadros y se exporta en PNG. */
     val clears: Boolean get() = zones.any { it.clears && it.acts }
     /** Solo el recorte y los giros: el «antes» de una vista ampliada enseña el mismo trozo. */
-    fun onlyShape() = PhotoEdit(turns, straighten, flip, aspect, zoom, cx, cy, tiltV = tiltV, tiltH = tiltH)
+    fun onlyShape() = PhotoEdit(turns, straighten, flip, aspect, zoom, cx, cy, tiltV = tiltV, tiltH = tiltH, corners = corners)
 }
 
 /** Marco de la foto ya girada ([fw]×[fh]) y trozo que se queda ([cw]×[ch], con su esquina), en píxeles de la foto. */
@@ -91,9 +94,9 @@ data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Dou
  * matriz de color 4×5 por filas (R, G, B, A; cuatro factores y el desplazamiento, valores de 0 a 1). [tone]: lo que se hace después de
  * la matriz, con sus colores ya recortados entre 0 y 1. [zones] y [detail]: lo último, en este orden, sobre los píxeles del
  * resultado. [photos]: las fotos de las zonas que llevan una, en su orden. [p] y [q], con perspectiva: lo que da la matriz se divide por
- * 1 + p·x + q·y.
+ * [r] + p·x + q·y, que en el centro del resultado vale 1.
  */
-data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0) {
+data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0, val r: Double = 1.0) {
     /** Lo que se hace píxel a píxel con el dibujo ya hecho. */
     val passes: List<PixelPass> get() = listOfNotNull(zones, detail)
     /** Lo mismo, con las fotos de [photos] ya dibujadas, y al final lo transparente para el archivo [out]: solo un PNG lo guarda. */
@@ -105,14 +108,14 @@ data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double
     }
 
     /** Solo la ventana de [w] × [h] que empieza en [x], [y], sin reducir. */
-    fun window(x: Int, y: Int, w: Int, h: Int) = copy(a = a - x * p, b = b - y * p, c = c - x * q, d = d - y * q, tx = tx - x, ty = ty - y, width = w, height = h, detail = detail?.window(x, y), zones = zones?.window(x, y), photos = photos.map { it.window(x, y, w, h) })
+    fun window(x: Int, y: Int, w: Int, h: Int) = copy(a = a - x * p, b = b - y * p, c = c - x * q, d = d - y * q, tx = tx - x * r, ty = ty - y * r, width = w, height = h, detail = detail?.window(x, y), zones = zones?.window(x, y), photos = photos.map { it.window(x, y, w, h) })
 
     /** x' = a·x + c·y + tx; y' = b·x + d·y + ty (el mismo orden que CGAffineTransform y AffineTransform de Java). */
     fun map(x: Double, y: Double) = depth(x, y).let { Pair((a * x + c * y + tx) / it, (b * x + d * y + ty) / it) }
     /** Sin perspectiva, siempre 1. Por debajo de 0 está detrás de la cámara. */
-    fun depth(x: Double, y: Double) = 1 + p * x + q * y
+    fun depth(x: Double, y: Double) = r + p * x + q * y
     val flat: Boolean get() = p == 0.0 && q == 0.0
-    internal val lens: Lens get() = Lens(doubleArrayOf(a, c, tx, b, d, ty, p, q, 1.0))
+    internal val lens: Lens get() = Lens(doubleArrayOf(a, c, tx, b, d, ty, p, q, r))
     /** Lo que más se amplía la foto en alguna esquina de este dibujo: con perspectiva no es igual en todas partes. */
     val sharpest: Double get() { val l = lens; val i = l.inverse(); return listOf(0 to 0, width to 0, 0 to height, width to height).maxOf { (x, y) -> i.map(x.toDouble(), y.toDouble()).let { (u, v) -> l.grows(u, v).second } } }
 
@@ -157,8 +160,9 @@ object PhotoGeometry {
     fun frame(w: Int, h: Int, e0: PhotoEdit): CropFrame {
         val e = e0.clamped()
         val odd = e.turns % 2 == 1
-        val fw = if (odd) h.toDouble() else w.toDouble()
-        val fh = if (odd) w.toDouble() else h.toDouble()
+        val (bw, bh) = if (e.corners.isEmpty()) w.toDouble() to h.toDouble() else PhotoSheet.of(e.corners, w, h).let { it.w to it.h }
+        val fw = if (odd) bh else bw
+        val fh = if (odd) bw else bh
         val r = e.aspect?.let { ratio(it) } ?: (fw / fh)
         var cw = fw; var ch = fw / r
         if (ch > fh) { ch = fh; cw = fh * r }
@@ -176,7 +180,7 @@ object PhotoGeometry {
     /**
      * Plan para una foto de [w]×[h] (ya orientada) con [e], reducido para que el lado mayor no pase de [maxSide] (0 = sin límite).
      * [whole]: lado mayor de la foto de verdad, si [w]×[h] es una copia reducida.
-     * Orden: voltear → girar 90° → perspectiva → enderezar → recortar → reducir.
+     * Orden: cuatro esquinas → voltear → girar 90° → perspectiva → enderezar → recortar → reducir.
      */
     fun plan(w: Int, h: Int, e0: PhotoEdit, maxSide: Int = 0, whole: Int = max(w, h)): RenderPlan {
         val e = e0.clamped()
@@ -184,13 +188,14 @@ object PhotoGeometry {
         val k = if (maxSide > 0) min(1.0, maxSide / max(cw, ch)) else 1.0
         val outW = max(1, (cw * k).roundToInt()); val outH = max(1, (ch * k).roundToInt())
         if (e.tilted) {
-            var l = Lens.move(-w / 2.0, -h / 2.0); if (e.flip) l = Lens.mirror * l
+            var l = if (e.corners.isEmpty()) Lens.move(-w / 2.0, -h / 2.0) else PhotoSheet.of(e.corners, w, h).let { Lens.move(-it.w / 2, -it.h / 2) * it.lens }; if (e.flip) l = Lens.mirror * l
             // Los cuartos de vuelta, exactos: sin los restos de un coseno.
             repeat(e.turns) { l = Lens(doubleArrayOf(0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0)) * l }
             l = Lens.scale(k) * Lens.move(fw / 2 - left, fh / 2 - top) * PhotoTilt.fill(fw, fh, e.tiltV.toDouble(), e.tiltH.toDouble(), e.straighten.toDouble()) * l
-            val m = DoubleArray(9) { l.m[it] / l.m[8] }; val n = Lens(m)
+            // El centro de lo que se ve queda siempre delante de la cámara; una esquina de la foto, no.
+            val one = l.inverse().map(outW / 2.0, outH / 2.0).let { (x, y) -> l.w(x, y) }; val m = DoubleArray(9) { l.m[it] / one }; val n = Lens(m)
             val size = n.inverse().map(outW / 2.0, outH / 2.0).let { (x, y) -> n.grows(x, y).first }
-            return RenderPlan(m[0], m[3], m[1], m[4], m[2], m[5], outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, size * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, m[0], m[3], m[1], m[4], m[2], m[5], m[6], m[7], size), under(e, outW, outH), m[6], m[7])
+            return RenderPlan(m[0], m[3], m[1], m[4], m[2], m[5], outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, size * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, m[0], m[3], m[1], m[4], m[2], m[5], m[6], m[7], m[8], size), under(e, outW, outH), m[6], m[7], m[8])
         }
         val s = cover(fw, fh, e.straighten.toDouble())
         val th = (e.turns * 90.0 + e.straighten) * PI / 180

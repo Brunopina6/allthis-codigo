@@ -88,4 +88,6 @@ expect object PhotoFinder {
     val available: Boolean
     /** El sujeto que más destaca o, con [person], las personas. Tarda: fuera del hilo principal. Lo encontrado, o por qué no. */
     fun find(path: String, person: Boolean): Pair<ZoneArea?, String?>
+    /** Las cuatro esquinas de una hoja, como en [PhotoSheet], o por qué no. Tarda igual. */
+    fun sheet(path: String): Pair<List<Float>?, String?>
 }

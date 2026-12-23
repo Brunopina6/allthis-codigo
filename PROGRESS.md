@@ -1,5 +1,25 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2f (2 de 2): cuatro esquinas (hecho en el PC)
+
+- En Perspectiva, «Marcar cuatro esquinas»: se pone un punto en cada esquina de una hoja, un cuadro o una pantalla y al enderezar se ve de
+  frente, con sus proporciones. Se arrastra con lupa o se afina con botones. Se puede cambiar, quitar y deshacer.
+- «Buscar la hoja» propone los puntos con Vision, en el iPhone. No se aplica nada hasta tocar «Enderezar».
+- Las esquinas cruzadas, diminutas o casi de canto no se aceptan. Un proyecto dañado se abre con la foto entera.
+- Las zonas, los giros, la perspectiva y el recorte funcionan encima. Copiar los ajustes a otra foto no copia las esquinas.
+
+Pruebas:
+- Batería de 78 clases (1151 pruebas), EXIT 0. Nueva: EditorEsquinasTest (13 en la batería; después se añadieron 2 y vuelve a pasar).
+  Compila para iPhone (EXIT 0).
+- Proporciones recuperadas en seis hojas ficticias inclinadas: menos de un 3 % de diferencia. El trozo al 100 % y lo exportado son idénticos en
+  los 16 trozos probados.
+- Una revisión independiente, con dos revisores: 4 defectos, corregidos y con prueba. Esas correcciones no han tenido otra lectura.
+- Fase roja: 35 fallos metidos y 34 detectados, diez de ellos después de reforzar las pruebas. El otro quita una comprobación repetida al
+  cancelar la búsqueda y no se notó.
+- Capturas a 320 y 430 con letra 100, 150 y 200 % y en todos los temas; miradas seis tras las correcciones.
+
+Sin probar en iPhone: la búsqueda real de la hoja, el dibujo con CIPerspectiveTransform, arrastrar los puntos, la lupa y VoiceOver.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2f (1 de 2): perspectiva con mandos (hecho en el PC)
 
 - En Editar, «Perspectiva»: dos mandos de hasta 25° en cada sentido, con botones de grado en grado. Pone rectas las líneas de un edificio o un
