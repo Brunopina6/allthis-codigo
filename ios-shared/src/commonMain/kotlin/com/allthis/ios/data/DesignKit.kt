@@ -10,15 +10,22 @@ import kotlinx.serialization.json.Json
 
 /** [title] y [body]: letra de los títulos y del resto; null = la que lleve cada diseño. */
 @Serializable
-data class DesignKitData(val colors: List<Long> = emptyList(), val title: DesignFont? = null, val body: DesignFont? = null, val logos: List<DesignImage> = emptyList()) {
+data class DesignKitData(val colors: List<Long> = emptyList(), val title: DesignFont? = null, val body: DesignFont? = null, val logos: List<DesignImage> = emptyList(),
+    /** Letras propias; [titleOwn] y [bodyOwn] son el nombre de una de ellas y mandan sobre [title] y [body]. */
+    val letters: List<DesignLetter> = emptyList(), val titleOwn: String? = null, val bodyOwn: String? = null) {
     /** ¿Hay algo que poner en un diseño? */
-    val dresses get() = colors.isNotEmpty() || title != null || body != null
+    val dresses get() = colors.isNotEmpty() || lettering
+    private val lettering get() = title != null || body != null || titleOwn != null || bodyOwn != null
+    fun letter(name: String?) = letters.firstOrNull { it.name == name }
     /** Cinco tonos para las plantillas. Null si no hay colores. */
     fun tones(): DesignTones? = if (colors.isEmpty()) null else DesignTones(KitColors.five(colors))
 
     /** Un título que se ha encogido para caber en su sitio sigue siendo un título. */
-    private fun lettered(p: DesignPage): DesignPage = if (title == null && body == null) p else p.copy(items = p.items.map { i ->
-        if (i.kind != DesignKind.TEXT || i.locked) i else i.copy(font = (if (big(p, if (i.room > 0f && i.roomFont > 0f) i.roomFont else i.fontSize)) title else body) ?: i.font)
+    private fun lettered(p: DesignPage): DesignPage = if (!lettering) p else p.copy(items = p.items.map { i ->
+        if (i.kind != DesignKind.TEXT || i.locked) return@map i
+        val head = big(p, if (i.room > 0f && i.roomFont > 0f) i.roomFont else i.fontSize)
+        val own = letter(if (head) titleOwn else bodyOwn); val f = if (head) title else body
+        if (own != null) i.copy(own = own) else if (f != null) i.copy(font = f, own = null) else i
     })
 
     /** La plantilla [t] con este estilo. */
@@ -128,7 +135,7 @@ internal object KitColors {
 }
 
 /**
- * «Mi estilo», en Documentos/disenos/mi-estilo/: `estilo.json` y las copias de los logos. Como los estilos y las favoritas: lo que no se
+ * «Mi estilo», en Documentos/disenos/mi-estilo/: `estilo.json` y las copias de los logos y de las letras. Como los estilos y las favoritas: lo que no se
  * puede leer no se toma por vacío ni se pisa. Un diseño lleva su propia copia del logo: quitarlo de aquí no lo cambia.
  */
 object DesignKit {
@@ -136,6 +143,7 @@ object DesignKit {
     const val ID = "mi-estilo"
     const val MAX_COLORS = 12
     const val MAX_LOGOS = 10
+    const val MAX_LETTERS = 10
     private const val PROBLEM = "No se puede leer tu estilo ahora. No se ha borrado nada."
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private fun path() = DesignProjects.path(ID, "estilo.json")
@@ -149,7 +157,8 @@ object DesignKit {
         if (!AppDisk.exists(path())) return Result.success(DesignKitData())
         val k = AppDisk.readText(path())?.let { t -> runCatching { json.decodeFromString<DesignKitData>(t) }.getOrNull() }
         // Un nombre de archivo raro no puede llevar a otra carpeta.
-        if (k == null || k.logos.any { !DesignProjects.safeFile(it.file) || it.width <= 0 || it.height <= 0 }) return Result.failure(IllegalStateException(PROBLEM))
+        if (k == null || k.logos.any { !DesignProjects.safeFile(it.file) || it.width <= 0 || it.height <= 0 } || k.letters.any { !it.safe }) return Result.failure(IllegalStateException(PROBLEM))
+        DesignLetters.saw(ID, k.letters)
         return Result.success(k)
     }
 
@@ -169,7 +178,35 @@ object DesignKit {
         return change { k -> k.copy(colors = if (instead == null) k.colors + c else k.colors.map { if (it == instead) c else it }) }
     }
     fun removeColor(c: Long): String? = change { it.copy(colors = it.colors - c) }
-    fun fonts(title: DesignFont?, body: DesignFont?): String? = change { it.copy(title = title, body = body) }
+    /** Letra de los títulos ([head]) o del resto: una del sistema, una propia o, sin nada, la que lleve cada diseño. */
+    fun font(head: Boolean, f: DesignFont?, own: DesignLetter? = null): String? = change { if (head) it.copy(title = f, titleOwn = own?.name) else it.copy(body = f, bodyOwn = own?.name) }
+
+    /** Lee y copia el archivo de letra [tempPath]. Fuera del hilo principal; hasta [addLetter] no cuenta. El segundo valor son los signos del español que no tiene. */
+    fun bringLetter(tempPath: String): Result<Pair<DesignLetter, String>> {
+        val file = tempPath.substringAfterLast('/').substringAfterLast('\\')
+        fun no(t: String) = Result.failure<Pair<DesignLetter, String>>(IllegalStateException("$file: $t"))
+        val size = AppDisk.size(tempPath) ?: return no("no se puede leer.")
+        if (size > DesignLetters.MAX_BYTES) return no("ocupa demasiado. Hasta ${DesignLetters.MAX_BYTES / 1_000_000} MB.")
+        val b = AppDisk.read(tempPath, 0, size.toInt()) ?: return no("no se puede leer.")
+        val f = LetterFile.read(b, file.substringBeforeLast('.')); val missing = if (f == null) null else letterMissing(b, DesignLetters.SPANISH)
+        if (f == null || missing == null) return no("no es una letra que se pueda usar. Tiene que ser un archivo .ttf u .otf.")
+        val name = "letra-${Store.now()}-${(100_000..999_999).random()}.${f.ext}"
+        return if (AppDisk.move(tempPath, DesignProjects.path(ID, name))) Result.success(DesignLetter(f.name, listOf(DesignFace(name, f.weight, f.italic, f.axis))) to missing) else no("no hay sitio para copiarla.")
+    }
+    /** Apunta una letra ya copiada; si es otra variante de una que ya está (su negrita, su cursiva), se junta con ella. En el hilo de la interfaz. */
+    fun addLetter(l: DesignLetter): String? {
+        val k = load().getOrNull(); val was = k?.letter(l.name); val new = l.faces.single()
+        val problem = when {
+            was != null && was.faces.any { it.italic == new.italic && (it.weight == new.weight || it.axis) } -> "«${l.name}» ya está."
+            was == null && k != null && k.letters.size >= MAX_LETTERS -> "Ya hay $MAX_LETTERS letras. Quita alguna para añadir otra."
+            else -> change { n -> n.copy(letters = if (was == null) n.letters + l else n.letters.map { if (it.name == l.name) it.copy(faces = it.faces + new) else it }) }
+        }
+        if (problem != null) AppDisk.delete(DesignProjects.path(ID, new.file))
+        return problem
+    }
+    /** Los diseños que la usan llevan su copia; para un estilo guardado, el archivo se queda hasta que se quite. */
+    fun removeLetter(l: DesignLetter): String? = change { k -> k.copy(letters = k.letters.filter { it.name != l.name }, titleOwn = k.titleOwn.takeIf { it != l.name }, bodyOwn = k.bodyOwn.takeIf { it != l.name }) }
+        .also { if (it == null) DesignLetters.drop(l) }
 
     /** Copia la foto [tempPath] a la carpeta. Fuera del hilo principal; hasta [addLogo] no cuenta. */
     fun bringLogo(tempPath: String): Result<DesignImage> = DesignProjects.bring(ID, tempPath)

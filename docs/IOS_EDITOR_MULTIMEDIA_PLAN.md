@@ -191,11 +191,11 @@ medicamentos; 5) mi alquiler.
 | 1 | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 1b. Fidelidad del original | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 2–8 | Pendientes |
-| Estudio de diseño D1–D7 | **D1 a D5 hechas en el PC** (sin archivos de letra propios) (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D6 y D7 pendientes |
+| Estudio de diseño D1–D7 | **D1 a D5 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D6 y D7 pendientes |
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloque 1 y D1–D5 terminados en el PC, sin archivos de letra propios)
+## Punto de reanudación (23-dic-2026, bloque 1 y D1–D5 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -213,8 +213,9 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - Por comprobar en un iPhone: un PNG en Display P3 (captura con rojo intenso) puede verse con menos color.
    - Varias páginas: `data/DesignPages.kt` (historial con cada versión de página una sola vez; `pid` es el número propio de la página),
      `ui/DesignPagesPanel.kt` y `data/DesignTemplatesPages.kt`. Pruebas: `DisenoPaginasTest`.
-   - Mi estilo (D5): `data/DesignKit.kt` y `ui/DesignKitScreen.kt`. Prueba: `DisenoMiEstiloTest`. Falta traer archivos de letra.
-   - Siguiente: archivos de letra propios (D5b) y después D6 (adaptar formato).
+   - Mi estilo (D5): `data/DesignKit.kt` y `ui/DesignKitScreen.kt`. Prueba: `DisenoMiEstiloTest`.
+   - Letras propias (D5b): `data/DesignLetters.kt` y los dos `DesignLetters*.kt` de cada plataforma. Prueba: `DisenoLetrasTest`.
+   - Siguiente: D6 (adaptar formato).
 3. **Bloque 2** (color avanzado y máscaras) y el resto de las dos tablas.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.

@@ -121,7 +121,7 @@ class CapturasDisenoTest {
     @Test fun miEstilo() {
         val k = com.allthis.ios.data.DesignKit
         listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l -> captura("estilo_vacio_${w}_letra${(l * 100).toInt()}", "sage", w, h, l, Screen.DesignKit) } }
-        listOf(0xFF7A1FA2, 0xFFF4C430, 0xFF1B2F55, 0xFFFAF1DD).forEach { k.color(it) }; k.fonts(com.allthis.ios.data.DesignFont.GEORGIA, null); repeat(2) { k.addLogo(k.bringLogo(FotoFicticia.archivo(300, 200)).getOrThrow()) }
+        listOf(0xFF7A1FA2, 0xFFF4C430, 0xFF1B2F55, 0xFFFAF1DD).forEach { k.color(it) }; k.font(true, com.allthis.ios.data.DesignFont.GEORGIA); repeat(2) { k.addLogo(k.bringLogo(FotoFicticia.archivo(300, 200)).getOrThrow()) }; LetraFicticia.enMiEstilo("Manuscrita"); k.font(true, null, LetraFicticia.enMiEstilo("Manuscrita", 700))
         listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l ->
             val fin = "${w}_letra${(l * 100).toInt()}"
             captura("estilo_$fin", "sage", w, h, l, Screen.DesignKit); captura("estilo_plantilla_$fin", "sage", w, h, l, Screen.DesignTemplates, listOf(Offset(w * 0.25f, if (l == 1f) 330f else 400f), Offset(if (l == 1f) 170f else 240f, h - 100f)))

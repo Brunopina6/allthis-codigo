@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.AllThisTextField
@@ -45,10 +47,10 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.data.DesignBox
-import com.allthis.ios.data.DesignFont
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.DesignShelf
 import com.allthis.ios.data.DesignStyle
 import com.allthis.ios.data.DesignStyles
 import com.allthis.ios.data.Designs
@@ -68,30 +70,44 @@ import kotlin.math.roundToInt
 // Paneles de la entrega D2: letras, estilos guardados y varios objetos a la vez.
 
 @Composable
-internal fun FontChip(label: String, f: DesignFont?, on: Boolean, tag: String, pick: () -> Unit) = Box(
+internal fun FontChip(label: String, family: FontFamily?, on: Boolean, tag: String, pick: () -> Unit) = Box(
     Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Radii.pill)).background(if (on) AllThisColors.SageContainer else AllThisColors.Surface)
         .border(1.dp, if (on) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable(onClick = pick)
         .semantics { selected = on; role = Role.Button }.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
     contentAlignment = Alignment.Center,
-) { Text(label, style = MaterialTheme.typography.titleMedium.let { s -> if (f == null) s else s.copy(fontFamily = DesignFonts.family(f)) }, color = if (on) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
+) { Text(label, style = MaterialTheme.typography.titleMedium.let { s -> if (family == null) s else s.copy(fontFamily = family) }, color = if (on) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
 
 /** Cada letra se enseña escrita con ella misma. Solo salen las que tiene este aparato. */
 @Composable
 internal fun FontPanel(i: DesignItem, saved: DesignItem, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
-    val fonts = remember { DesignFonts.available() }; val kit = rememberKit().getOrNull()
+    val fonts = remember { DesignFonts.available() }; val kit = rememberKit().getOrNull(); val mine = kit?.letters.orEmpty()
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Primero, las de «Mi estilo».
-        fonts.sortedBy { it != kit?.title && it != kit?.body }.forEach { f -> FontChip(f.label, f, f == i.font, "diseno-letra-${f.name.lowercase()}") { change { it.copy(font = f) }; commit() } }
+        (mine + listOfNotNull(i.own?.takeIf { o -> mine.none { it.name == o.name } })).forEachIndexed { n, l -> FontChip(l.name, DesignFonts.family(l), l.name == i.own?.name, "diseno-letra-propia-$n") { change { it.copy(own = l) }; commit() } }
+        fonts.sortedBy { it != kit?.title && it != kit?.body }.forEach { f -> FontChip(f.label, DesignFonts.family(f), i.own == null && f == i.font, "diseno-letra-${f.name.lowercase()}") { change { it.copy(font = f, own = null) }; commit() } }
     }
-    if (i.font !in fonts) DesignHint("Este texto usa «${i.font.label}», que no está en este aparato: se ve y se exporta con la del sistema.", Modifier.testTag("diseno-letra-falta"))
+    BringLetter(kit != null, i.id)
+    i.own?.let { o -> if (DesignFonts.family(o) == null) DesignHint("No se puede leer el archivo de «${o.name}»: el texto se ve y se exporta con la del sistema.", Modifier.testTag("diseno-letra-falta")) }
+    if (i.own == null && i.font !in fonts) DesignHint("Este texto usa «${i.font.label}», que no está en este aparato: se ve y se exporta con la del sistema.", Modifier.testTag("diseno-letra-falta"))
     EditorSlider("Entre letras", i.spacing, -0.1f..maxOf(0.5f, saved.spacing), "${(i.spacing * 100).roundToInt()} %".replace('-', '−'), 0f, "diseno-separacion", { n -> change { it.copy(spacing = n) } }, commit, reset = "Normal", resetLabel = "Separación normal entre letras", step = 0.01f)
     // 0 es «el de la letra»; el control empieza en 1 para que no haya un salto.
     EditorSlider("Entre líneas", if (i.line == 0f) 1.2f else i.line, 0.7f..3f, if (i.line == 0f) "Normal" else "${(i.line * 100).roundToInt()} %", 1.2f, "diseno-lineas", { n -> change { it.copy(line = n) } }, commit, reset = null, step = 0.05f)
     SubtleButton("Líneas normales", { change { it.copy(line = 0f) }; commit() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-lineas-normal"), enabled = i.line != 0f)
 }
 
+/** Traer archivos de letra a «Mi estilo», y cómo ha ido. Al pasar a otro objeto ([about]) o salir, el aviso ya no viene al caso. */
+@Composable
+internal fun BringLetter(readable: Boolean, about: Int = 0) {
+    DisposableEffect(about) { onDispose { DesignShelf.sayLetter(null) } }
+    val shelf by DesignShelf.state.collectOnUi(); val main = mainContext()
+    if (readable) SubtleButton(if (shelf.lettering) "Trayendo la letra…" else "Traer una letra", { DesignShelf.pickLetters(main) }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("letra-traer"), icon = AllThisIcons.Add, enabled = !shelf.lettering)
+    shelf.letterNews?.let { DesignHint(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("letra-aviso")) }
+}
+
 @Composable
 internal fun StylePanel(i: DesignItem?, apply: (DesignStyle) -> Unit) {
+    // Un estilo puede llevar una letra propia: al leer «Mi estilo» se sabe dónde está.
+    rememberKit()
     var styles by remember { mutableStateOf(DesignStyles.load()) }
     var problem by remember { mutableStateOf<String?>(null) }
     var naming by remember { mutableStateOf<String?>(null) }
@@ -109,7 +125,7 @@ internal fun StylePanel(i: DesignItem?, apply: (DesignStyle) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(Modifier.size(24.dp).clip(CircleShape).background(DesignDraw.brush(s.color, s.color2, s.gradient, Size(48f, 48f))).border(1.dp, AllThisColors.InkMuted, CircleShape))
-                    Text(s.name, style = if (s.kind == DesignKind.TEXT) MaterialTheme.typography.bodyLarge.copy(fontFamily = DesignFonts.family(s.font)) else MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.name, style = if (s.kind == DesignKind.TEXT) MaterialTheme.typography.bodyLarge.copy(fontFamily = s.own?.let(DesignFonts::family) ?: DesignFonts.family(s.font)) else MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box(Modifier.size(48.dp).clip(CircleShape).pressable { toDelete = s }.semantics { contentDescription = "Borrar el estilo ${s.name}"; role = Role.Button }.testTag("diseno-estilo-borrar-${s.id}"), contentAlignment = Alignment.Center) {
                     Icon(AllThisIcons.Delete, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))

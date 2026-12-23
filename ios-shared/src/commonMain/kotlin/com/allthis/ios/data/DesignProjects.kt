@@ -28,8 +28,8 @@ data class DesignImage(val file: String, val width: Int, val height: Int)
 object DesignProjects {
     const val DIR = "disenos"
     const val FILE = "proyecto.json"
-    /** 2 (D2): letras, degradados, separación y grupos. 3 (D3): huecos y encuadre de fotos y textos que encajan. 4 (D4): varias páginas. Los anteriores se abren igual. */
-    const val VERSION = 4
+    /** 2 (D2): letras, degradados, separación y grupos. 3 (D3): huecos y encuadre de fotos y textos que encajan. 4 (D4): varias páginas. 5 (D5): letras propias. Los anteriores se abren igual. */
+    const val VERSION = 5
     /** Un PNG o un WebP se abren enteros (para conservar la transparencia): 16 MP son 64 MB. Los demás formatos se abren ya reducidos. */
     const val MAX_ALPHA_PIXELS = 16_000_000L
     // Sin los valores por defecto: con 100 pasos de historial, el archivo ocupa la tercera parte. Cambiar un valor por defecto en
@@ -53,7 +53,8 @@ object DesignProjects {
     fun create(name: String, pages: List<DesignPage>, now: Long = Store.now()): Result<DesignProject> {
         pages.firstNotNullOfOrNull { Designs.sizeProblem(it.width, it.height) }?.let { return Result.failure(IllegalArgumentException(it)) }
         val p = fresh(name, pages, now)
-        return write(p).map { p }
+        // Si no llega a escribirse, las letras ya copiadas no pueden quedar como un diseño que no se abre.
+        return write(p).map { p }.onFailure { delete(p.id) }
     }
 
     private fun fresh(name: String, pages: List<DesignPage>, now: Long) = DesignProject("d$now-" + (1000..9999).random(), cleanName(name), now, now, DesignHistory(pages, steps = if (pages.size == 1) emptyList() else listOf(DesignStep(pages.indices.toList()))), VERSION)
@@ -61,7 +62,7 @@ object DesignProjects {
     fun cleanName(name: String) = Designs.cut(name.trim(), 60).ifBlank { "Diseño" }
 
     private fun write(p: DesignProject): Result<Unit> =
-        if (AppDisk.writeText(projectFile(p.id), json.encodeToString(DesignProject.serializer(), p.copy(version = VERSION)))) Result.success(Unit)
+        if (DesignLetters.settle(p.id, p.pages, p.history.states) && AppDisk.writeText(projectFile(p.id), json.encodeToString(DesignProject.serializer(), p.copy(version = VERSION)))) Result.success(Unit)
         else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
 
     /** Guardado atómico. No vuelve a crear un diseño que ya se borró. */
@@ -79,6 +80,7 @@ object DesignProjects {
         // Uno de una versión posterior puede llevar cosas que aquí se perderían al guardar.
         if (p.version > VERSION) return DesignEntry(id, null, NEWER)
         val h = sane(p.history) ?: return DesignEntry(id, null, DAMAGED)
+        DesignLetters.saw(id, DesignLetters.used(h.states))
         return DesignEntry(id, p.copy(history = h), null)
     }
 
@@ -94,6 +96,7 @@ object DesignProjects {
         val pages = h.states.map { p ->
             if (Designs.sizeProblem(p.width, p.height) != null || p.items.map { it.id }.let { ids -> ids.toSet().size != ids.size }) return null
             if (p.items.any { i -> i.kind == DesignKind.IMAGE && !i.empty && (!safeFile(i.file!!) || i.fileW <= 0 || i.fileH <= 0) }) return null
+            if (p.items.any { it.own?.safe == false }) return null
             p.copy(items = p.items.map(Designs::sane))
         }
         return h.copy(states = pages)
@@ -103,6 +106,7 @@ object DesignProjects {
     private val unsaved = mutableMapOf<String, DesignProject>()
     fun keepUnsaved(p: DesignProject) { unsaved[p.id] = p }
     fun dropUnsaved(id: String) { unsaved.remove(id) }
+    internal fun waiting(): List<DesignProject> = unsaved.values.toList()
 
     /** Abre [id] con lo que quedara sin guardar. El segundo valor dice por qué sigue sin poderse guardar. */
     fun open(id: String): Pair<DesignEntry, String?> {
@@ -171,14 +175,14 @@ object DesignProjects {
         return save((e.project ?: return e.problem).copy(name = cleanName(name))).exceptionOrNull()?.message
     }
 
-    fun list(): List<DesignEntry> = AppDisk.list(root()).map { it.path.removePrefix(root() + "/").substringBefore('/') }.distinct().filter(::safeId).map { load(it) }
+    fun list(): List<DesignEntry> = AppDisk.list(root()).map { it.path.removePrefix(root() + "/") }.filter { !it.substringAfterLast('/').startsWith("letra-") }.map { it.substringBefore('/') }.distinct().filter(::safeId).map { load(it) }
         .sortedByDescending { it.project?.updatedAt ?: 0L }
 
     /** Borra el diseño y las copias de sus imágenes. La fototeca no se toca. */
     fun delete(id: String): Boolean {
         if (!safeId(id)) return false
         AppDisk.list(dir(id)).forEach { AppDisk.delete(it.path) }
-        AppDisk.delete(dir(id))
+        AppDisk.delete(dir(id)); DesignLetters.erased()
         return AppDisk.list(dir(id)).isEmpty()
     }
 }

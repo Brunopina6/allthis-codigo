@@ -30,7 +30,7 @@ class DisenoMiEstiloTest {
     @Test fun seGuardaConSusTopes() {
         assertEquals(DesignKitData(), kit()); repeat(12) { assertNull(DesignKit.color(0xFF000000 + it)) }; assertTrue("12" in DesignKit.color(0xFFABCDEF)!!); assertNotNull(DesignKit.color(0xFF000003))
         assertNull(DesignKit.color(0xFFABCDEF, instead = 0xFF000003)); assertEquals(0xFFABCDEF, kit().colors[3], "en su mismo sitio"); assertNotNull(DesignKit.color(0xFFABCDEF, instead = 0xFF000004)); assertNull(DesignKit.color(0xFFABCDEF, instead = 0xFFABCDEF)); assertNull(DesignKit.removeColor(0xFFABCDEF)); assertEquals(11, kit().colors.size)
-        assertNull(DesignKit.fonts(DesignFont.DIDOT, null)); assertEquals(DesignFont.DIDOT, kit().title); assertEquals(kit(), DesignKit.state.value.getOrThrow()); assertTrue(DesignProjects.list().isEmpty(), "no es un diseño")
+        assertNull(DesignKit.font(true, DesignFont.DIDOT)); assertEquals(DesignFont.DIDOT, kit().title); assertEquals(kit(), DesignKit.state.value.getOrThrow()); assertTrue(DesignProjects.list().isEmpty(), "no es un diseño")
         repeat(10) { assertNull(DesignKit.addLogo(DesignKit.bringLogo(FotoFicticia.archivo(20, 10)).getOrThrow())) }; val otro = DesignKit.bringLogo(FotoFicticia.archivo(20, 10)).getOrThrow(); assertTrue("10" in DesignKit.addLogo(otro)!!); assertTrue(!AppDisk.exists(DesignProjects.path(DesignKit.ID, otro.file)), "la copia que no entra no se queda")
     }
 

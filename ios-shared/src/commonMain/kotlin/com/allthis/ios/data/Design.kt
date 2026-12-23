@@ -43,6 +43,8 @@ data class DesignItem(
     val room: Float = 0f, val roomFont: Float = 0f,
     /** Al cambiar de alto, el texto conserva su borde de arriba (párrafos bajo un título) en vez de su centro. */
     val top: Boolean = false,
+    /** Letra traída por la persona: manda sobre [font]. */
+    val own: DesignLetter? = null,
 ) {
     /** Hueco de una plantilla que espera una foto. */
     val empty get() = kind == DesignKind.IMAGE && file == null

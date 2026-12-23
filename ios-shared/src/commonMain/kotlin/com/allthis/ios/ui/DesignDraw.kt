@@ -25,7 +25,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +59,7 @@ internal object DesignDraw {
     fun layout(i: DesignItem, m: TextMeasurer): TextLayoutResult = m.measure(
         i.text.ifEmpty { " " },
         // La opacidad va ya en el color: cambiarla al dibujar obligaría a medir otra vez, y al exportar eso sería en otro hilo.
-        TextStyle(color = Color(i.color).let { it.copy(alpha = it.alpha * i.opacity) }, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = DesignFonts.family(i.font) ?: FontFamily.Default,
+        TextStyle(color = Color(i.color).let { it.copy(alpha = it.alpha * i.opacity) }, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = DesignFonts.family(i),
             letterSpacing = if (i.spacing == 0f) TextUnit.Unspecified else i.spacing.em, lineHeight = if (i.line == 0f) TextUnit.Unspecified else i.line.em,
             textAlign = when (i.align) { DesignAlign.LEFT -> TextAlign.Left; DesignAlign.CENTER -> TextAlign.Center; DesignAlign.RIGHT -> TextAlign.Right }),
         constraints = Constraints.fixedWidth(i.w.roundToInt().coerceAtLeast(1)), layoutDirection = LayoutDirection.Ltr, density = unit,

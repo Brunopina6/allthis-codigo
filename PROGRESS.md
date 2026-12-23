@@ -1,5 +1,28 @@
 # Progreso
 
+## 23-dic-2026 · Estudio de diseño, D5b: letras propias (hecha en el PC)
+
+- **Traer archivos .ttf y .otf** desde «Mi estilo» o desde el panel de letra del editor. Hasta 10 letras y 10 MB por archivo. Se elige
+  con el selector de Archivos de iOS (`LetterPicker`); el original no se toca. No se añade ninguna librería.
+- La normal, la negrita y la cursiva de una misma letra **se juntan**. Un archivo variable da también su negrita.
+- Avisa de los signos del español que le falten a una letra («ñ», «€»…): esos salen con otra.
+- **Cada diseño lleva su copia** (`data/DesignLetters.kt`): quitar la letra de «Mi estilo» no cambia los diseños ni los estilos guardados.
+  El archivo se borra cuando ya no lo necesita nadie.
+- Si falta el archivo, el panel lo dice, y el texto se ve y se exporta con la letra del sistema.
+- El proyecto pasa a la versión 5. Los anteriores se abren igual.
+
+Pruebas:
+- 63 clases (931 pruebas), con todas las del estudio y las que usan lo cambiado: EXIT 0. Nueva: DisenoLetrasTest (9).
+- Archivos cortados y estropeados al azar: se rechazan o se leen, sin fallar.
+- Fase roja: 17 fallos metidos. A la primera se detectaron 15; se reforzaron las pruebas y los otros 2 también se detectan.
+- Revisión independiente: 9 hallazgos confirmados (algunos, el mismo por dos caminos) y corregidos. El peor: quitar una letra podía
+  dejar sin ella a un estilo guardado.
+- Capturas miradas: «Mi estilo» en 320 y 430 con letra 100 y 200 % y en los 15 temas, una plantilla y un diseño.
+- Compila para iPhone (compileKotlinIosArm64, EXIT 0).
+
+Sin probar en simulador ni en iPhone: el selector de letras de iOS, la carga de la letra allí y la memoria con archivos grandes. No se
+admiten colecciones (.ttc) ni letras web (.woff). AllThis no comprueba la licencia: se pide usar solo letras con permiso.
+
 ## 23-dic-2026 · Estudio de diseño, entrega D5: «Mi estilo» (hecha en el PC, menos los archivos de letra propios)
 
 - **Mi estilo:** hasta 12 colores, una letra para los títulos y otra para el resto, y hasta 10 logos. Se guarda en el iPhone
@@ -21,7 +44,7 @@ Pruebas:
   15 temas.
 - Compila para iPhone (compileKotlinIosArm64, EXIT 0).
 
-Sin probar en simulador ni en iPhone. Falta: traer archivos de letra propios (hoy se elige entre las del sistema). «Mi estilo» no va en
+Sin probar en simulador ni en iPhone. Los archivos de letra propios se añadieron después (D5b, arriba). «Mi estilo» no va en
 las copias de AllThis, como los diseños.
 
 ## 23-dic-2026 · Estudio de diseño, entrega D4: varias páginas (hecha en el PC)

@@ -8,12 +8,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
 /** Añadir fotos a un diseño y borrar diseños. Como [PhotoShelf], vive fuera de la pantalla: el bloqueo de la app no pierde la foto elegida. */
 internal object DesignShelf {
     /** [adding]: diseño que espera una foto; [receiving]: ya está elegida y se está trayendo. [messages]: lo que hay que decir en cada diseño. */
-    data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val copying: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val listMessage: String? = null, val changes: Int = 0)
+    data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val copying: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val lettering: Boolean = false, val letterNews: String? = null, val listMessage: String? = null, val changes: Int = 0)
 
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
@@ -34,6 +35,7 @@ internal object DesignShelf {
     fun attach(id: String, onImage: (DesignImage, DesignSpot?) -> Unit) { editors[id] = onImage }
     fun detach(id: String, onImage: (DesignImage, DesignSpot?) -> Unit) { if (editors[id] === onImage) editors.remove(id) }
     fun say(id: String, text: String?) = _state.update { it.copy(messages = if (text == null) it.messages - id else it.messages + (id to text)) }
+    fun sayLetter(text: String?) = _state.update { it.copy(letterNews = text) }
     fun sayList(text: String?) = _state.update { it.copy(listMessage = text) }
     fun changed() = _state.update { it.copy(changes = it.changes + 1) }
 
@@ -82,6 +84,23 @@ internal object DesignShelf {
                 val r = try { PhotoRenders.one { DesignKit.bringLogo(path) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
                 val problem = r.fold({ DesignKit.addLogo(it) }, { it.message })
                 PhotoExport.discard(path); _state.update { it.copy(adding = null) }; say(id, problem)
+            }
+        }
+    }
+
+    /** Añade a «Mi estilo» los archivos de letra que se elijan. Su aviso va aparte: a la vez puede estar llegando un logo. */
+    fun pickLetters(ui: CoroutineContext) {
+        if (_state.value.lettering) return
+        sayLetter(null)
+        LetterPicker.pick { paths ->
+            if (paths.isEmpty()) return@pick
+            _state.update { it.copy(lettering = true) }
+            work.launch(ui) {
+                val news = paths.mapNotNull { p ->
+                    val r = withContext(Dispatchers.Default) { try { DesignKit.bringLetter(p) } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa letra.")) } finally { AppDisk.delete(p) } }
+                    r.fold({ (l, missing) -> DesignKit.addLetter(l) ?: if (missing.isEmpty()) null else "A «${l.name}» le faltan estos signos: ${missing.toList().joinToString(" ")}. Saldrán con otra letra." }, { it.message })
+                }.distinct()
+                _state.update { it.copy(lettering = false, letterNews = news.joinToString("\n").ifEmpty { null }) }
             }
         }
     }

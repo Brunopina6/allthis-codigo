@@ -58,6 +58,7 @@ import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignKit
 import com.allthis.ios.data.DesignKitData
+import com.allthis.ios.data.DesignLetter
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignShelf
 import com.allthis.ios.data.DesignTemplates
@@ -77,6 +78,7 @@ fun DesignKitScreen(onBack: () -> Unit) {
     /** Color que se está escribiendo; el segundo es el que se cambia, si ya estaba. */
     var writing by remember { mutableStateOf<Pair<String, Long?>?>(null) }
     var toDelete by remember { mutableStateOf<DesignImage?>(null) }
+    var goodbye by remember { mutableStateOf<DesignLetter?>(null) }
     val kit = read.getOrNull()
     /** Lo que ha pasado con un cambio. El aviso de un logo anterior ya no viene al caso. */
     fun did(e: String?) { problem = e; DesignShelf.say(DesignKit.ID, null) }
@@ -97,8 +99,21 @@ fun DesignKitScreen(onBack: () -> Unit) {
                 if (kit.colors.size < DesignKit.MAX_COLORS) SubtleButton("Añadir color", { writing = "#" to null; problem = null }, Modifier.heightIn(min = 48.dp).testTag("mi-estilo-color-anadir"), icon = AllThisIcons.Add)
             }
 
-            Title("Letra de los títulos"); Fonts(kit.title, "titulo") { did(DesignKit.fonts(it, kit.body)) }
-            Title("Letra del resto"); Fonts(kit.body, "texto") { did(DesignKit.fonts(kit.title, it)) }
+            Title("Letra de los títulos"); Fonts(kit, true) { f, own -> did(DesignKit.font(true, f, own)) }
+            Title("Letra del resto"); Fonts(kit, false) { f, own -> did(DesignKit.font(false, f, own)) }
+
+            Title("Tus letras")
+            kit.letters.forEachIndexed { n, l ->
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}.testTag("mi-estilo-letra-$n")) {
+                        Text(l.name, style = MaterialTheme.typography.titleLarge.copy(fontFamily = DesignFonts.family(l)), color = AllThisColors.Ink)
+                        Text(l.name + " · " + if (DesignFonts.family(l) == null) "no se puede leer su archivo" else l.variants(), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                    }
+                    SubtleButton("Quitar", { goodbye = l }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Quitar la letra ${l.name}" }.testTag("mi-estilo-letra-quitar-$n"), icon = AllThisIcons.Delete)
+                }
+            }
+            BringLetter(true)
+            DesignHint("Archivos .ttf u .otf de tu iPhone, solo de letras que tengas permiso para usar. Si traes también la negrita y la cursiva, se juntan.")
 
             Title("Logos")
             if (shelf.adding == DesignKit.ID) Arriving(shelf.receiving)
@@ -140,6 +155,15 @@ fun DesignKitScreen(onBack: () -> Unit) {
             dismissButton = { TextButton({ writing = null; problem = null }) { Text("Cancelar") } },
         )
     }
+    goodbye?.let { l ->
+        AlertDialog(
+            onDismissRequest = { goodbye = null },
+            title = { Text("¿Quitar «${l.name}»?") },
+            text = { Text("No se puede deshacer. Los diseños y los estilos guardados que ya la usan no cambian.") },
+            confirmButton = { TextButton({ goodbye = null; did(DesignKit.removeLetter(l)) }, Modifier.testTag("mi-estilo-letra-quitar-si")) { Text("Quitar") } },
+            dismissButton = { TextButton({ goodbye = null }) { Text("Cancelar") } },
+        )
+    }
     toDelete?.let { l ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
@@ -163,14 +187,19 @@ private fun Sample(kit: DesignKitData) {
 }
 
 @Composable
-private fun Fonts(now: DesignFont?, tag: String, pick: (DesignFont?) -> Unit) {
+private fun Fonts(kit: DesignKitData, head: Boolean, pick: (DesignFont?, DesignLetter?) -> Unit) {
+    val now = if (head) kit.title else kit.body; val own = kit.letter(if (head) kit.titleOwn else kit.bodyOwn); val tag = if (head) "titulo" else "texto"
     val fonts = remember { DesignFonts.available() }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FontChip("La del diseño", null, now == null, "mi-estilo-$tag-ninguna") { pick(null) }
-        fonts.forEach { f -> FontChip(f.label, f, now == f, "mi-estilo-$tag-${f.name.lowercase()}") { pick(f) } }
+        FontChip("La del diseño", null, now == null && own == null, "mi-estilo-$tag-ninguna") { pick(null, null) }
+        kit.letters.forEachIndexed { n, l -> FontChip(l.name, DesignFonts.family(l), l == own, "mi-estilo-$tag-propia-$n") { pick(null, l) } }
+        fonts.forEach { f -> FontChip(f.label, DesignFonts.family(f), own == null && now == f, "mi-estilo-$tag-${f.name.lowercase()}") { pick(f, null) } }
     }
     if (now != null && now !in fonts) DesignHint("«${now.label}» no está en este aparato: se ve con la del sistema.")
 }
+
+/** Qué trae una letra. */
+private fun DesignLetter.variants() = listOfNotNull("Normal".takeIf { faces.any { !it.italic && it.weight < 600 } }, "negrita".takeIf { faces.any { !it.italic && (it.weight >= 600 || it.axis) } }, "cursiva".takeIf { faces.any { it.italic && it.weight < 600 } }, "negrita cursiva".takeIf { faces.any { it.italic && (it.weight >= 600 || it.axis) } }).joinToString(", ").replaceFirstChar(Char::uppercase)
 
 /** Un logo de «Mi estilo», entero y con cuadros donde es transparente. */
 @Composable

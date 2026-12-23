@@ -541,7 +541,7 @@ class DisenoPantallaTest {
     @Test fun miEstiloCabeEn320Y430ConLetraGrande() {
         val k = com.allthis.ios.data.DesignKit; Designs.palettes.take(3).flatMap { it.second }.distinct().take(12).forEach { k.color(it) }; repeat(3) { k.addLogo(k.bringLogo(FotoFicticia.archivo(200, 100)).getOrThrow()) }; abre(Screen.DesignKit); val bad = mutableListOf<String>()
         for ((w, h) in listOf(320 to 548, 430 to 760)) for (l in listOf(1f, 1.5f, 2f)) { medida = DpSize(w.dp, h.dp); letra = l; rule.waitForIdle()
-            listOf("mi-estilo-color-14505C", "mi-estilo-titulo-ninguna", "mi-estilo-texto-ninguna", "mi-estilo-logo-quitar-2", "mi-estilo-logo-anadir").forEach { t -> if ("ninguna" in t) rule.onNodeWithText(if ("titulo" in t) "Letra del resto" else "Logos").performScrollTo(); rule.onNodeWithTag(t).performScrollTo().assertIsDisplayed().fetchSemanticsNode().let { n -> with(rule.density) { if (minOf(n.size.width, n.size.height).toDp() < 43.5.dp || n.size.width.toDp() > w.dp) bad += "$w/$l: $t mide ${n.size}" } } } }
+            listOf("mi-estilo-color-14505C", "mi-estilo-titulo-ninguna", "mi-estilo-texto-ninguna", "mi-estilo-logo-quitar-2", "mi-estilo-logo-anadir").forEach { t -> if ("ninguna" in t) rule.onNodeWithText(if ("titulo" in t) "Letra del resto" else "Tus letras").performScrollTo(); rule.onNodeWithTag(t).performScrollTo().assertIsDisplayed().fetchSemanticsNode().let { n -> with(rule.density) { if (minOf(n.size.width, n.size.height).toDp() < 43.5.dp || n.size.width.toDp() > w.dp) bad += "$w/$l: $t mide ${n.size}" } } } }
         // El cuadro de un color también se recorre entero.
         medida = DpSize(320.dp, 548.dp); letra = 2f; rule.waitForIdle(); tocaPanel("mi-estilo-color-14505C"); rule.onNodeWithTag("mi-estilo-color-quitar").performScrollTo().assertIsDisplayed(); toca("mi-estilo-color-quitar"); assertEquals(11, k.load().getOrThrow().colors.size)
         assertTrue(bad.isEmpty(), bad.joinToString("\n"))
@@ -559,5 +559,28 @@ class DisenoPantallaTest {
         val cola = Thread { kotlinx.coroutines.runBlocking { com.allthis.ios.data.PhotoRenders.one { suelta.await() } } }.also { it.start() }; Thread.sleep(300)
         s.logo(p.id, l, com.allthis.ios.data.DesignSpot(null, null, 0, logo = true), ui); assertEquals(null, s.removeLogo(l, ui)); assertTrue(k.load().getOrThrow().logos.isEmpty()); suelta.complete(Unit); cola.join()
         rule.waitUntil(15_000) { s.state.value.adding == null && !AppDisk.exists(DesignProjects.path(k.ID, l.file)) }; assertTrue(AppDisk.exists(DesignProjects.path(p.id, disco(p).page.items.last().file!!)))
+    }
+
+    @Test fun traerUnaLetraYUsarla() {
+        val k = { com.allthis.ios.data.DesignKit.load().getOrThrow() }; val picker = com.allthis.ios.data.LetterPicker
+        // Dos variantes y un archivo que no vale: entra lo bueno y se dice lo que no.
+        picker.picked = listOf(LetraFicticia.archivo("Mía"), LetraFicticia.archivo("Mía", 700), File.createTempFile("nota", ".ttf").apply { writeText("hola") }.path); abre(Screen.DesignKit); tocaPanel("letra-traer"); espera("mi-estilo-letra-0"); espera("letra-aviso"); assertTrue(!hay("mi-estilo-problema"))
+        rule.onNodeWithTag("letra-aviso").assertTextContains(".ttf u .otf", substring = true); assertEquals(listOf(400, 700), k().letters.single().faces.map { it.weight }); rule.onNodeWithText("Mía · Normal, negrita").assertExists(); picker.picked.forEach { assertTrue(!File(it).exists(), "no quedan temporales") }
+        tocaPanel("mi-estilo-titulo-propia-0"); assertEquals("Mía", k().titleOwn); assertTrue(hay("mi-estilo-muestra")); tocaPanel("mi-estilo-titulo-georgia"); assertEquals(null, k().titleOwn)
+        // El aviso no sigue en otro sitio.
+        assertTrue(hay("letra-aviso"))
+        // En el editor: se elige, se cambia por una del sistema y se vuelve atrás.
+        val p = con(Designs.text(con().page, "Hola")); pantalla = Screen.Design(p.id); espera("diseno-lienzo"); objeto(p).let { pulsa(p, it.x, it.y) }; herramienta("diseno-h-font"); assertTrue(!hay("letra-aviso")); val alto = objeto(p).h; tocaPanel("diseno-letra-propia-0"); objeto(p).let { assertEquals("Mía", it.own!!.name); assertTrue(it.h != alto) }
+        assertEquals(2, AppDisk.list(DesignProjects.dir(p.id)).count { "/letra-" in it.path.replace('\\', '/') }); tocaPanel("diseno-letra-georgia"); assertEquals(null, objeto(p).own); toca("diseno-deshacer"); assertEquals("Mía", objeto(p).own!!.name)
+        // Quitarla de Mi estilo no la quita del diseño, que la sigue ofreciendo.
+        pantalla = Screen.DesignKit; espera("mi-estilo-letra-0"); tocaPanel("mi-estilo-letra-quitar-0"); toca("mi-estilo-letra-quitar-si"); assertTrue(k().letters.isEmpty()); pantalla = Screen.Design(p.id); espera("diseno-lienzo"); objeto(p).let { pulsa(p, it.x, it.y) }; herramienta("diseno-h-font"); assertTrue(hay("diseno-letra-propia-0")); assertTrue(!hay("diseno-letra-falta"))
+        // Desde el propio editor también se trae; cancelar no dice nada.
+        picker.picked = emptyList(); tocaPanel("letra-traer"); assertTrue(!hay("letra-aviso")); picker.picked = listOf(LetraFicticia.archivo("Otra")); tocaPanel("letra-traer"); rule.waitUntil(15_000) { k().letters.size == 1 }; espera("diseno-letra-propia-1")
+    }
+
+    @Test fun lasLetrasPropiasCabenConLetraGrande() {
+        LetraFicticia.enMiEstilo("Una letra con un nombre muy largo de ver"); abre(Screen.DesignKit)
+        for ((w, h) in listOf(320 to 548, 430 to 760)) for (l in listOf(1f, 2f)) { medida = DpSize(w.dp, h.dp); letra = l; rule.waitForIdle()
+            for (t in listOf("mi-estilo-letra-0", "mi-estilo-letra-quitar-0", "letra-traer")) rule.onNodeWithTag(t).performScrollTo().assertIsDisplayed().fetchSemanticsNode().let { n -> with(rule.density) { assertTrue(n.size.width.toDp() in 60.dp..w.dp && n.size.height.toDp() >= 40.dp, "$w/$l $t ${n.size}") } } }
     }
 }
