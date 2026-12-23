@@ -48,18 +48,21 @@ actual object PhotoEngine {
                 dst.setRGB(0, y, plan.width, 1, row, 0, plan.width)
             }
         }
-        plan.passes.forEach { it.run(plan.width, plan.height, { y, row -> dst.getRGB(0, y, plan.width, 1, row, 0, plan.width) }) { y, row -> dst.setRGB(0, y, plan.width, 1, row, 0, plan.width) } }
+        val png = RenderPlan.png(out); val done = if (png) BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_ARGB) else dst
+        fun pass(p: PixelPass, to: BufferedImage) = p.run(plan.width, plan.height, { y, row -> dst.getRGB(0, y, plan.width, 1, row, 0, plan.width) }) { y, row -> to.setRGB(0, y, plan.width, 1, row, 0, plan.width) }
+        plan.passes.forEach { pass(it, dst) }
+        if (png) done.createGraphics().apply { drawImage(dst, 0, 0, null); dispose() }
+        plan.zones?.cut(png, multiplied = false)?.let { pass(it, done) }
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
         val target = File(out); target.parentFile?.mkdirs()
         val tmp = File(out + ".part")
         return runCatching {
-            val w = ImageIO.getImageWritersByFormatName("jpg").next()
-            ImageIO.createImageOutputStream(tmp).use { os ->
+            if (png) check(ImageIO.write(done, "png", tmp)) else ImageIO.getImageWritersByFormatName("jpg").next().let { w -> ImageIO.createImageOutputStream(tmp).use { os ->
                 w.output = os
                 val p = w.defaultWriteParam.apply { compressionMode = ImageWriteParam.MODE_EXPLICIT; compressionQuality = quality.coerceIn(0.1f, 1f) }
                 w.write(null, IIOImage(dst, null, null), p)
                 w.dispose()
-            }
+            } }
             target.delete()
             if (!tmp.renameTo(target)) error("rename")
             null

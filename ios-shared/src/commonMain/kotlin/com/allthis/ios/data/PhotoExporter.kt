@@ -74,6 +74,8 @@ internal object PhotoExporter {
     /** Lo último que se pasó a la hoja de compartir: se quita al exportar otra vez (iOS no dice cuándo se ha terminado de usar). */
     private var lastShared: List<String> = emptyList()
     private var run: Run? = null
+    /** Lo más que se pasa a Fotos desde la memoria. Las pruebas lo bajan. */
+    internal var whole = PhotoProjects.MAX_READ
     /** Editores abiertos: apuntan ellos la exportación, para no pisar lo que se esté editando. */
     private val editors = mutableMapOf<String, (PhotoExportRecord) -> Unit>()
 
@@ -117,9 +119,11 @@ internal object PhotoExporter {
                     if (skip(paths[n])) { n++; continue }
                     // Varias: una detrás de otra y en orden, con una sola en memoria.
                     if (paths.size > 1 && run === me) put(ExportState.Working(id, "Guardando en Fotos: ${n + 1} de ${paths.size}…", canCancel = false))
-                    val bytes = withContext(Dispatchers.Default) { PhotoProjects.bytesOf(paths[n]) }
-                    err = if (bytes == null) "No se ha podido leer la foto exportada." else suspendCancellableCoroutine<String?> { c ->
-                        MediaSave.toPhotos(bytes, video = false) { e -> if (c.isActive) c.resume(e) }
+                    // Un PNG de una foto grande puede pesar más de lo que conviene tener en memoria: ese lo lee Fotos del archivo.
+                    val big = (AppDisk.size(paths[n]) ?: 0) > whole; val bytes = if (big) null else withContext(Dispatchers.Default) { PhotoProjects.bytesOf(paths[n]) }
+                    err = if (bytes == null && !big) "No se ha podido leer la foto exportada." else suspendCancellableCoroutine<String?> { c ->
+                        val done = { e: String? -> if (c.isActive) c.resume(e) }
+                        if (bytes != null) MediaSave.toPhotos(bytes, video = false, done) else MediaSave.fileToPhotos(paths[n], done)
                     }
                     if (err == null) kept += paths[n++]
                 }

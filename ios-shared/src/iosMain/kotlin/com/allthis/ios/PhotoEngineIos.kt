@@ -21,6 +21,7 @@ import platform.CoreGraphics.kCGColorSpaceSRGB
 import platform.CoreImage.CIColor
 import platform.CoreImage.CIContext
 import platform.CoreImage.writeJPEGRepresentationOfImage
+import platform.CoreImage.writePNGRepresentationOfImage
 import platform.CoreImage.CIImage
 import platform.CoreImage.CIVector
 import platform.CoreImage.kCIContextWorkingColorSpace
@@ -59,7 +60,7 @@ actual object PhotoEngine {
         val px = data.mutableBytes?.reinterpret<UByteVar>() ?: return null
         context.render(img, toBitmap = px, rowBytes = line.convert(), bounds = CGRectMake(0.0, 0.0, w.toDouble(), h.toDouble()), format = kCIFormatRGBA8, colorSpace = cs)
         passes.forEach { d -> d.run(w, h, { y, row -> var i = y * line; for (x in 0 until w) { row[x] = (px[i].toInt() shl 16) or (px[i + 1].toInt() shl 8) or px[i + 2].toInt(); i += 4 } }) { y, row ->
-            var i = y * line; for (x in 0 until w) { val c = row[x]; px[i] = (c shr 16).toUByte(); px[i + 1] = (c shr 8).toUByte(); px[i + 2] = c.toUByte(); px[i + 3] = 255u; i += 4 }
+            var i = y * line; for (x in 0 until w) { val c = row[x]; px[i] = (c shr 16).toUByte(); px[i + 1] = (c shr 8).toUByte(); px[i + 2] = c.toUByte(); px[i + 3] = (c ushr 24).toUByte(); i += 4 }
         } }
         return CIImage.imageWithBitmapData(data, bytesPerRow = line.convert(), size = CGSizeMake(w.toDouble(), h.toDouble()), format = kCIFormatRGBA8, colorSpace = cs)
     }
@@ -91,7 +92,7 @@ actual object PhotoEngine {
         } ?: colored
         val flat = toned.imageByCroppingToRect(CGRectMake(0.0, 0.0, plan.width.toDouble(), plan.height.toDouble()))
         val cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) ?: return@autoreleasepool "Sin espacio de color sRGB."
-        val img = plan.passes.takeIf { it.isNotEmpty() }?.let { l ->
+        val img = plan.passes(out, multiplied = true).takeIf { it.isNotEmpty() }?.let { l ->
             detailed(flat, l, plan.width, plan.height, cs) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para aplicar las zonas, la nitidez, el ruido o la viñeta a este tamaño." }
         } ?: flat
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
@@ -99,7 +100,9 @@ actual object PhotoEngine {
         fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null)
         val tmp = "$out.part"
         fm.removeItemAtPath(tmp, error = null)
-        val ok = context.writeJPEGRepresentationOfImage(img, toURL = NSURL.fileURLWithPath(tmp), colorSpace = cs,
+        // El PNG guarda lo transparente; desde iOS 11.
+        val ok = if (RenderPlan.png(out)) context.writePNGRepresentationOfImage(img, toURL = NSURL.fileURLWithPath(tmp), format = kCIFormatRGBA8, colorSpace = cs, options = emptyMap<Any?, Any?>(), error = null)
+        else context.writeJPEGRepresentationOfImage(img, toURL = NSURL.fileURLWithPath(tmp), colorSpace = cs,
             options = mapOf<Any?, Any?>(CFBridgingRelease(CFRetain(kCGImageDestinationLossyCompressionQuality)) to quality.toDouble()), error = null)
         CGColorSpaceRelease(cs)
         if (!ok) { fm.removeItemAtPath(tmp, error = null); return@autoreleasepool "No se pudo escribir la imagen (¿falta espacio?)." }

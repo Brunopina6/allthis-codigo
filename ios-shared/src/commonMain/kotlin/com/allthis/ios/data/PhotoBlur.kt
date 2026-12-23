@@ -41,7 +41,26 @@ internal class BlurGrid(private val f: Int, private val sigma: Float, w: Int, h:
         out[0] = mix(0) / k; out[1] = mix(1) / k; out[2] = mix(2) / k; return true
     }
 
+    /**
+     * El borde de lo que encuentra el iPhone lleva color de los dos lados. Al cambiar uno de los lados, ese resto se nota como un cerco.
+     * [stays] y [goes]: cómo es el color a cada lado, cerca. Se descuenta lo que pone el lado que se va, sin pasarse nunca del color del
+     * que se queda: si la selección no es exacta, un píxel que ya estaba bien sigue igual.
+     */
+    class Edge(val stays: BlurGrid, val goes: BlurGrid) {
+        private val s = FloatArray(3); private val g = FloatArray(3)
+        /** Limpia el píxel que empieza en [i] de [px]; [k], cuánto se va, de 0 a 1. */
+        fun clean(x: Int, y: Int, k: Float, px: FloatArray, i: Int) {
+            if (k <= 0f || !stays.at(x, y, s)) return
+            // Lo que se va del todo ya no se ve; con el color del que se queda, la nitidez de después no saca su contorno.
+            if (k >= 1f) { px[i] = s[0]; px[i + 1] = s[1]; px[i + 2] = s[2]; return }
+            if (!goes.at(x, y, g)) return
+            for (n in 0..2) { val c = px[i + n]; val v = s[n] + (1 - k) * (c - (1 - k) * s[n] - k * g[n]); px[i + n] = v.coerceIn(min(c, s[n]), max(c, s[n])) }
+        }
+    }
+
     companion object {
+        /** Hasta dónde se mira para limpiar un borde, como un desenfoque de esta fuerza. */
+        const val EDGE = 0.2f
         /** Con el mando al máximo, en partes del lado mayor de la foto. */
         private const val MOST = 0.02f
         /** Cuadros en el lado mayor, como mucho: unos 10 MB por foto. */

@@ -1,5 +1,25 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2e (2 de 3): quitar el fondo y guardar en PNG (hecho en el PC)
+
+- Con el sujeto o la persona encontrados, «Quitar el fondo» en un toque. Cualquier otra zona también puede dejarse transparente.
+- Lo transparente se ve sobre cuadros, también al 100 %. Al exportar se guarda en **PNG**; sin nada transparente sigue siendo JPEG.
+- Lo quitado del todo no queda escondido en el archivo: esos píxeles se guardan vacíos.
+- El borde se limpia del color del fondo que había, también al cambiarlo por un color liso. La nitidez no saca el contorno del fondo quitado.
+- Los archivos de más de 80 MB pasan a Fotos como archivo, sin cargarlos enteros en memoria.
+
+Pruebas:
+- Batería de 75 clases (1101 pruebas), EXIT 0. Nueva: EditorRecorteTest (19); después de la batería se reforzaron tres de sus pruebas y vuelve a
+  pasar. Compila para iPhone (EXIT 0).
+- Resto del color del fondo en el borde, en la foto de prueba: 3 niveles de 255 como mucho (sin limpiar, 64).
+- Vista previa de 1600 píxeles en el PC: unos 275 ms (190 ms con un color liso). Es más lento que antes de limpiar el borde (130 y 115 ms).
+- Dos revisiones independientes: 6 y 2 defectos, corregidos y con prueba. Las correcciones de la segunda no han tenido otra lectura.
+- Fase roja: 21 fallos metidos y 21 detectados, tres de ellos después de reforzar las pruebas.
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, y los 15 temas.
+
+Falta: poner otra foto de fondo. Lo que ya era transparente en la foto original sale en blanco. Sin probar en iPhone: el PNG que escribe
+Core Image, Fotos con archivos grandes, tiempo, memoria y pelo o bordes finos de verdad.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2e (1 de 3): desenfocar o cambiar de color el fondo (hecho en el PC)
 
 - **Desenfoque**, un mando más en todas las zonas, y **rellenar con un color** liso (los mismos colores que en Diseño).

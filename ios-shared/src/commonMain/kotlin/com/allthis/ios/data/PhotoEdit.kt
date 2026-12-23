@@ -71,6 +71,8 @@ data class PhotoEdit(
     /** Esta misma foto, con su recorte y sus zonas, y el color, el filtro y los efectos de [l]. */
     fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones)
     /** Solo el recorte y los giros: el «antes» de una vista ampliada enseña el mismo trozo. */
+    /** Tiene partes transparentes: se enseña sobre cuadros y se exporta en PNG. */
+    val clears: Boolean get() = zones.any { it.clears && it.acts }
     fun onlyShape() = PhotoEdit(turns, straighten, flip, aspect, zoom, cx, cy)
 }
 
@@ -86,6 +88,10 @@ data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Dou
 data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null) {
     /** Lo que se hace píxel a píxel con el dibujo ya hecho. */
     val passes: List<PixelPass> get() = listOfNotNull(zones, detail)
+    /** Lo mismo y, al final, lo transparente para el archivo [out]: solo un PNG lo guarda. */
+    fun passes(out: String, multiplied: Boolean): List<PixelPass> = passes + listOfNotNull(zones?.cut(png(out), multiplied))
+
+    companion object { fun png(out: String) = out.endsWith(".png") }
 
     /** Solo la ventana de [w] × [h] que empieza en [x], [y], sin reducir. */
     fun window(x: Int, y: Int, w: Int, h: Int) = copy(tx = tx - x, ty = ty - y, width = w, height = h, detail = detail?.window(x, y), zones = zones?.window(x, y))

@@ -10,5 +10,8 @@ internal actual object MediaSave {
     /** Pruebas: algo que pasa justo después de guardar una. */
     var onSave: () -> Unit = {}
     actual fun toPhotos(bytes: ByteArray, video: Boolean, done: (String?) -> Unit) { if (room?.let { saved.size >= it } == true) return done("Fotos está llena."); if (refuse == null) { saved += bytes to video; onSave() }; done(refuse) }
+    /** Pruebas: las que han llegado como archivo. */
+    val files = mutableListOf<String>()
+    actual fun fileToPhotos(path: String, done: (String?) -> Unit) { files += path; toPhotos(java.io.File(path).readBytes(), false, done) }
     actual fun copyImage(png: ByteArray) { copied = png }
 }

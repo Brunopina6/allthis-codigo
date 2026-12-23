@@ -6,6 +6,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -65,6 +67,7 @@ internal fun Fill(a: Long?, b: Long?, angle: Float, none: Boolean, used: List<Lo
 }
 
 /** Colores con nombre, combinaciones propias, los del diseño y uno escrito en hexadecimal. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: String, inDesign: Boolean = true, onPick: (Long?) -> Unit) {
     var own by remember { mutableStateOf<String?>(null) }
@@ -88,9 +91,10 @@ internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: Stri
             }
         }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (current == null) "Transparente" else Designs.colorName(current), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("$tag-nombre"))
-        SubtleButton("Otro color", { own = current?.let(Designs::hex) ?: "#" }, Modifier.testTag("$tag-otro"))
+    // Con letra grande, «Otro color» baja a otra línea en vez de partir el nombre.
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(if (current == null) "Transparente" else Designs.colorName(current), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 8.dp).testTag("$tag-nombre"))
+        SubtleButton("Otro color", { own = current?.let(Designs::hex) ?: "#" }, Modifier.heightIn(min = 48.dp).testTag("$tag-otro"))
     }
     if (current != null && kit != null && current !in mine && mine.size < DesignKit.MAX_COLORS) SubtleButton("Guardar en Mi estilo", { kept = DesignKit.color(current) }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).semantics { contentDescription = "Guardar ${Designs.colorName(current)} en Mi estilo" }.testTag("$tag-guardar"), icon = AllThisIcons.Star)
     kept?.let { DesignHint(it) }

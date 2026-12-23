@@ -18,11 +18,18 @@ import platform.UIKit.UIPasteboard
 /** Fotos con permiso solo para añadir (iOS 14) y portapapeles del iPhone. */
 @OptIn(ExperimentalForeignApi::class)
 internal actual object MediaSave {
-    actual fun toPhotos(bytes: ByteArray, video: Boolean, done: (String?) -> Unit) {
+    actual fun toPhotos(bytes: ByteArray, video: Boolean, done: (String?) -> Unit) = allowed(done) { save(bytes, video, done) }
+    actual fun fileToPhotos(path: String, done: (String?) -> Unit) = allowed(done) {
+        PHPhotoLibrary.sharedPhotoLibrary().performChanges({ PHAssetCreationRequest.creationRequestForAsset().addResourceWithType(PHAssetResourceTypePhoto, fileURL = NSURL.fileURLWithPath(path), options = null) }) { ok, _ -> done(if (ok) null else NO) }
+    }
+
+    private const val NO = "Fotos no ha podido guardarlo"
+
+    private fun allowed(done: (String?) -> Unit, go: () -> Unit) {
         HostApp.missing(listOf("NSPhotoLibraryAddUsageDescription"), "Fotos")?.let { return done(it) }
         PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelAddOnly) { st ->
             if (st != PHAuthorizationStatusAuthorized && st != PHAuthorizationStatusLimited) done("Sin permiso para guardar en Fotos. Se puede dar en Ajustes del iPhone, o usa «Compartir».")
-            else save(bytes, video, done)
+            else go()
         }
     }
 
@@ -36,7 +43,7 @@ internal actual object MediaSave {
             if (file != null) r.addResourceWithType(PHAssetResourceTypeVideo, fileURL = file, options = null) else r.addResourceWithType(PHAssetResourceTypePhoto, data = data, options = null)
         }) { ok, _ ->
             if (file != null) NSFileManager.defaultManager.removeItemAtURL(file, error = null)
-            done(if (ok) null else "Fotos no ha podido guardarlo")
+            done(if (ok) null else NO)
         }
     }
 

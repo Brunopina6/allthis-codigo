@@ -206,6 +206,7 @@ internal fun BatchExportDialog(n: Int, onExport: (ExportSize, ExportQuality, Boo
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Tamaño", style = MaterialTheme.typography.titleSmall); ChoiceChips(ExportSize.entries, size, { it.label }, { size = it })
                 Text("Calidad del JPEG", style = MaterialTheme.typography.titleSmall); ChoiceChips(ExportQuality.entries, quality, { it.label }, { quality = it })
+                Text("Las que tengan partes transparentes se guardan en PNG.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                 LookChoice("Guardar en Fotos", "lote-a-fotos") { onExport(size, quality, true) }
                 LookChoice("Compartir o guardar en Archivos", "lote-compartir") { onExport(size, quality, false) }
                 Text("Se crean fotos nuevas, sin la ubicación ni los datos de la cámara.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)

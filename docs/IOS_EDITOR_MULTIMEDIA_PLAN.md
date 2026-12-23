@@ -195,7 +195,7 @@ medicamentos; 5) mi alquiler.
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloques 1, 2a–2d y 2e-1, y D1–D6 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloques 1, 2a–2d, 2e-1 y 2e-2, y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -230,7 +230,8 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - 2d (3 de 3), sujeto y personas con Vision: hecho en el PC, sin ver su resultado real. `data/PhotoAreas.kt`, `PhotoFinder*.kt`;
      `EditorSujetoTest`. Vision devuelve el búfer del sujeto con CF_RETURNS_RETAINED: hay que soltarlo.
    - 2e (1 de 3), desenfocar el fondo o cambiarlo por un color: hecho en el PC. `data/PhotoBlur.kt`; `EditorFondoTest`.
-   - Sigue 2e: (2 de 3) guardar en PNG con fondo transparente; (3 de 3) otra foto de fondo. Después, perspectiva y RAW.
+   - 2e (2 de 3), quitar el fondo y guardar en PNG: hecho en el PC. `PhotoZone.CLEAR`, `ZoneMap.cut`, `BlurGrid.Edge`; `EditorRecorteTest`.
+   - Sigue 2e (3 de 3): otra foto de fondo. Después, perspectiva y RAW.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 

@@ -72,7 +72,7 @@ private fun DrawScope.paper(p: DesignPage, f: DesignFrame, images: (String) -> I
 }
 
 /** Cuadros grises: así se ve qué parte es transparente. */
-private fun DrawScope.checks() = clipRect {
+internal fun DrawScope.checks() = clipRect {
     drawRect(Color.White)
     val s = 8.dp.toPx(); val dark = Color(0xFFDADADA)
     for (r in 0..(size.height / s).toInt()) for (c in 0..(size.width / s).toInt()) if ((r + c) % 2 == 0) drawRect(dark, Offset(c * s, r * s), Size(s, s))

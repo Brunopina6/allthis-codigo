@@ -53,7 +53,7 @@ object PhotoProjects {
     const val PREVIEW_SIDE = 1600
     const val THUMB_SIDE = 480
     const val PROXY_SIDE = 2400
-    /** Lo más que se lee de golpe: una exportación en JPEG para pasarla a Fotos. */
+    /** Lo más que se lee de golpe. Una exportación más grande pasa a Fotos como archivo. */
     const val MAX_READ = 80L * 1024 * 1024
     /** Fotos más grandes no se abren hasta medir la memoria en el iPhone (48 MP ≈ 195 MB sin comprimir). */
     const val MAX_PIXELS = 50_000_000L
@@ -237,7 +237,7 @@ object PhotoExport {
             // La copia de trabajo tiene que ser la que se importó: con otra, el recorte y el giro saldrían mal sin avisar.
             val hash = PhotoProjects.hashOf(PhotoProjects.original(p))
             if (hash != p.hash) return@one ExportResult(null, plan.width, plan.height, 0, if (hash == null) "No se puede leer la copia de la foto ahora. Vuelve a intentarlo." else "La copia de la foto ha cambiado desde que se importó y no se exporta. Tus ajustes siguen guardados.")
-            val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "foto-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "foto" }}-$now.jpg"
+            val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "foto-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "foto" }}-$now.${if (p.history.current.clears) "png" else "jpg"}"
             val err = PhotoEngine.render(PhotoProjects.original(p), plan, quality.q, out)
             if (stop()) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, CANCELLED) }
             if (err != null) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, "$err El proyecto no ha cambiado; puedes reintentarlo.") }

@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -98,10 +99,11 @@ private val photoTabs = listOf(
 private enum class ShapeTool(val label: String) { CROP("Recortar"), TURN("Girar"), STRAIGHTEN("Enderezar") }
 
 /** Dibuja [e] a un JPEG pequeño en Caché y lo devuelve listo para enseñar; o el motivo de que no se pueda. */
-private suspend fun preview(p: PhotoProject, e: PhotoEdit, side: Int, name: String) = shown(name) { PhotoProjects.renderSmall(p, e, side, 0.9f, it) }
+private suspend fun preview(p: PhotoProject, e: PhotoEdit, side: Int, name: String) = shown(name, e.clears) { PhotoProjects.renderSmall(p, e, side, 0.9f, it) }
 
-internal suspend fun shown(name: String, draw: (String) -> String?): Pair<ImageBitmap?, String?> = PhotoRenders.one {
-    val out = AppDisk.caches() + "/editor-$name.jpg"
+/** [clear]: con partes transparentes, que un JPEG no guarda. */
+internal suspend fun shown(name: String, clear: Boolean, draw: (String) -> String?): Pair<ImageBitmap?, String?> = PhotoRenders.one {
+    val out = AppDisk.caches() + "/editor-$name." + if (clear) "png" else "jpg"
     val err = draw(out)
     val img = if (err == null) PhotoProjects.bytesOf(out)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } else null
     AppDisk.delete(out)
@@ -246,6 +248,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                             val now = live ?: project.history.current
                             change(PhotoGeometry.moved(loaded.width, loaded.height, now, dx, dy).let { it.copy(zoom = it.zoom * zoom).clamped() })
                         }) { commit() }) {
+                        if (!before && edit.clears) Canvas(Modifier.fillMaxSize().testTag("editor-cuadros")) { checks() }
                         Image(img, if (before) "Vista previa de la foto original" else "Vista previa de la foto editada", Modifier.fillMaxSize().testTag("editor-vista"), contentScale = ContentScale.Fit)
                         if (cropping && shape != ShapeTool.TURN) ThirdsGrid(Modifier.fillMaxSize())
                         if (tab == "zonas" && !before) ZonesOverlay(loaded, edit, zone, { zone = it }, brush, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
@@ -368,9 +371,10 @@ private fun ExportPanel(p: PhotoProject, state: ExportState?, busy: Boolean, req
         SubtleButton("Compartir o guardar en Archivos", { start(request.copy(toPhotos = false)) }, Modifier.fillMaxWidth().testTag("editor-compartir"), icon = AllThisIcons.Share, enabled = !busy)
         Text("Tamaño: ${plan.width} × ${plan.height} píxeles", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("editor-medidas"))
         ChoiceChips(ExportSize.entries, size, { it.label }, { onRequest(request.copy(size = it)) })
-        Text("Calidad del JPEG", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
-        ChoiceChips(ExportQuality.entries, quality, { it.label }, { onRequest(request.copy(quality = it)) })
-        if (PhotoFormats.mayBeTransparent(p.file)) Text("El JPEG no admite transparencia: las partes transparentes salen en blanco.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("editor-aviso-transparencia"))
+        val clears = p.history.current.clears
+        if (clears) Text("Se guarda en PNG, sin perder calidad y con lo quitado transparente. Algunas apps le ponen un fondo al enviarla: compártela como archivo.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("editor-aviso-png"))
+        else { Text("Calidad del JPEG", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink); ChoiceChips(ExportQuality.entries, quality, { it.label }, { onRequest(request.copy(quality = it)) }) }
+        if (PhotoFormats.mayBeTransparent(p.file)) Text(if (clears) "Lo que ya era transparente en la foto original sale en blanco." else "El JPEG no admite transparencia: las partes transparentes salen en blanco.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("editor-aviso-transparencia"))
         Text("Se crea una foto nueva, sin la ubicación ni los datos de la cámara.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
@@ -60,7 +61,7 @@ internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spo
     LaunchedEffect(p.id, retry) { withContext(ui) {
         snapshotFlow { if (room.width < 8 || room.height < 8) null else { val a = all(); val (x, y) = corner(a); now to PhotoGeometry.around(x, y, room.width, room.height, a.width, a.height, reach()) } }.conflate().collect { ask ->
             val (what, w) = ask ?: return@collect
-            val (img, err) = shown("lupa-${p.id}") { PhotoProjects.renderClose(p, what, w, it) }
+            val (img, err) = shown("lupa-${p.id}", what.clears) { PhotoProjects.renderClose(p, what, w, it) }
             if (img != null) shown = img to w
             error = err
         }
@@ -75,7 +76,7 @@ internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spo
                 // Lo mismo que el dedo, con VoiceOver: media pantalla cada vez.
                 customActions = listOf(Triple("Ver más a la izquierda", -0.5f, 0f), Triple("Ver más a la derecha", 0.5f, 0f), Triple("Ver más arriba", 0f, -0.5f), Triple("Ver más abajo", 0f, 0.5f))
                     .map { (l, x, y) -> CustomAccessibilityAction(l) { move(x * room.width, y * room.height); true } }
-            }.testTag("editor-vista-lupa")) { val (x, y) = corner(all()); drawImage(img, topLeft = Offset((w.x - x).toFloat(), (w.y - y).toFloat())) }
+            }.testTag("editor-vista-lupa")) { val a = all(); val (x, y) = corner(a); if (e.clears) clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { checks() }; drawImage(img, topLeft = Offset((w.x - x).toFloat(), (w.y - y).toFloat())) }
         } else if (error == null) CircularProgressIndicator(Modifier.size(36.dp), color = AllThisColors.Sage)
         error?.let { ViewError(it, Modifier.align(Alignment.BottomCenter)) { error = null; retry++ } }
     }
