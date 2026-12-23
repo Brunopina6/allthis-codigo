@@ -35,13 +35,15 @@ data class PhotoEdit(
     /** Filtro de [PhotoFilters] y su intensidad (0–1). */
     val filter: String? = null,
     val amount: Float = 1f,
+    /** Color avanzado (bloque 2). */
+    val tone: PhotoTone = PhotoTone(),
 ) {
     /** Recorta los valores a sus límites (un proyecto dañado o antiguo no puede pedir algo imposible). */
     fun clamped() = copy(
         turns = ((turns % 4) + 4) % 4, straighten = ok(straighten).coerceIn(-45f, 45f), aspect = aspect?.takeIf { PhotoGeometry.ratio(it) != null },
         zoom = ok(zoom, 1f).coerceIn(1f, 5f), cx = ok(cx, 0.5f).coerceIn(0f, 1f), cy = ok(cy, 0.5f).coerceIn(0f, 1f),
         exposure = ok(exposure).coerceIn(-2f, 2f), contrast = ok(contrast).coerceIn(-1f, 1f), saturation = ok(saturation).coerceIn(-1f, 1f),
-        warmth = ok(warmth).coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = ok(amount, 1f).coerceIn(0f, 1f),
+        warmth = ok(warmth).coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = ok(amount, 1f).coerceIn(0f, 1f), tone = tone.clamped(),
     )
 
     /** NaN no se deja recortar: vale lo de siempre. */
@@ -57,8 +59,8 @@ data class PhotoEdit(
     fun mirrored(): PhotoEdit = copy(flip = !flip, turns = -turns, straighten = -straighten, cx = 1 - cx).clamped()
 
     /** Lo mismo sin color, y al revés: para empezar de cero solo una parte. */
-    fun withoutColor() = copy(exposure = 0f, contrast = 0f, saturation = 0f, warmth = 0f)
-    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount)
+    fun withoutColor() = copy(exposure = 0f, contrast = 0f, saturation = 0f, warmth = 0f, tone = PhotoTone())
+    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone)
 }
 
 /** Marco de la foto ya girada ([fw]×[fh]) y trozo que se queda ([cw]×[ch], con su esquina), en píxeles de la foto. */
@@ -66,9 +68,10 @@ data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Dou
 
 /**
  * Plan de dibujo: matriz afín (de un punto de la foto, origen arriba a la izquierda, a uno del resultado), tamaño del resultado y
- * matriz de color 4×5 por filas (R, G, B, A; cuatro factores y el desplazamiento, valores de 0 a 1).
+ * matriz de color 4×5 por filas (R, G, B, A; cuatro factores y el desplazamiento, valores de 0 a 1). [tone]: lo que se hace después de
+ * la matriz, con sus colores ya recortados entre 0 y 1.
  */
-data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray) {
+data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null) {
     /** x' = a·x + c·y + tx; y' = b·x + d·y + ty (el mismo orden que CGAffineTransform y AffineTransform de Java). */
     fun map(x: Double, y: Double) = Pair(a * x + c * y + tx, b * x + d * y + ty)
 
@@ -137,7 +140,7 @@ object PhotoGeometry {
         val ty = k * (si * s * fx * px + co * s * py + fh / 2 - top)
         // Que las cuentas no dejen −0.0 ni restos ínfimos que cambien un píxel.
         fun z(v: Double) = if (abs(v) < 1e-9) 0.0 else v
-        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.matrix(e))
+        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e))
     }
 }
 
@@ -170,7 +173,10 @@ object PhotoColor {
         )
     }
 
-    /** Toda la edición de color en una sola matriz: exposición, contraste, saturación, temperatura y filtro con su intensidad. */
+    /** La matriz con la que empieza el motor: toda la edición, o todo menos el filtro si detrás va un [ToneMap], que ya lo lleva. */
+    fun first(e: PhotoEdit) = matrix(if (ToneMap.of(e) == null) e else e.copy(filter = null))
+
+    /** Exposición, contraste, saturación, temperatura, tinte y filtro con su intensidad en una sola matriz. */
     fun matrix(e: PhotoEdit): FloatArray {
         val gain = pow2(e.exposure)
         var m = scale(gain, gain, gain)
@@ -178,6 +184,7 @@ object PhotoColor {
         m = then(m, scale(c, c, c, 0.5f * (1 - c)))
         m = then(m, saturation(1 + e.saturation))
         m = then(m, scale(1 + 0.12f * e.warmth, 1f, 1 - 0.12f * e.warmth))
+        if (e.tone.tint != 0f) m = then(m, scale(1 + 0.06f * e.tone.tint, 1 - 0.08f * e.tone.tint, 1 + 0.06f * e.tone.tint))
         e.filter?.let(PhotoFilters::byId)?.let { f -> m = then(m, mix(identity, f.matrix, e.amount)) }
         return m
     }

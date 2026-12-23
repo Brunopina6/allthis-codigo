@@ -1,8 +1,12 @@
 package com.allthis.ios.data
 
+import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.autoreleasepool
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.useContents
+import kotlinx.cinterop.usePinned
 import platform.CoreGraphics.CGAffineTransformMake
 import platform.CoreGraphics.CGColorSpaceCreateWithName
 import platform.CoreGraphics.CGColorSpaceRelease
@@ -18,15 +22,17 @@ import platform.CoreImage.kCIImageApplyOrientationProperty
 import platform.ImageIO.kCGImageDestinationLossyCompressionQuality
 import platform.CoreFoundation.CFRetain
 import platform.Foundation.CFBridgingRelease
+import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
+import platform.Foundation.create
 
 /**
  * Motor del iPhone: Core Image (CIImage con la orientación EXIF aplicada, transformación afín, CIColorMatrix + CIColorClamp y
  * escritura JPEG directa con CIContext). El contexto trabaja en sRGB (con su curva, no en luz lineal) para que la matriz actúe sobre
  * los mismos valores que en el ordenador; así las fotos Display P3 del iPhone se convierten en vez de reinterpretarse. PENDIENTE de comprobar en simulador/iPhone: compila, pero Windows no ejecuta Core Image.
  */
-@OptIn(ExperimentalForeignApi::class)
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 actual object PhotoEngine {
     // Un solo contexto para toda la app (crearlo es caro).
     private val context: CIContext by lazy { CIContext.contextWithOptions(mapOf<Any?, Any?>(kCIContextWorkingColorSpace to CFBridgingRelease(CGColorSpaceCreateWithName(kCGColorSpaceSRGB)))) }
@@ -58,7 +64,12 @@ actual object PhotoEngine {
                 "inputBiasVector" to CIVector.vectorWithX(m[4].toDouble(), Y = m[9].toDouble(), Z = m[14].toDouble(), W = m[19].toDouble()),
             )).imageByApplyingFilter("CIColorClamp", withInputParameters = emptyMap<Any?, Any?>())
         }
-        val img = colored.imageByCroppingToRect(CGRectMake(0.0, 0.0, plan.width.toDouble(), plan.height.toDouble()))
+        // La tabla de color es la misma que lee el ordenador. CIColorCube existe desde iOS 8; actúa en el espacio de trabajo, que aquí es sRGB.
+        val toned = plan.tone?.let { t ->
+            val data = t.table.usePinned { NSData.create(bytes = it.addressOf(0), length = (t.table.size * 4).convert()) }
+            colored.imageByApplyingFilter("CIColorCube", withInputParameters = mapOf<Any?, Any?>("inputCubeDimension" to ToneMap.SIDE, "inputCubeData" to data))
+        } ?: colored
+        val img = toned.imageByCroppingToRect(CGRectMake(0.0, 0.0, plan.width.toDouble(), plan.height.toDouble()))
         val cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) ?: return@autoreleasepool "Sin espacio de color sRGB."
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
         val fm = NSFileManager.defaultManager

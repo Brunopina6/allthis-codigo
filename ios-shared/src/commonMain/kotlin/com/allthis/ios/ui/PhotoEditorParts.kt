@@ -157,7 +157,7 @@ internal fun EditorSlider(
             if (stacked) Spacer(Modifier.weight(1f))
             else Text(label, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
             Text(text, style = MaterialTheme.typography.titleSmall, color = AllThisColors.InkSoft, textAlign = TextAlign.End, modifier = Modifier.testTag("$tag-valor"))
-            if (reset != null) SubtleButton(reset, { onChange(default); onDone() }, Modifier.semantics { contentDescription = resetLabel }.testTag("$tag-quitar"), enabled = enabled && value != default)
+            if (reset != null) SubtleButton(reset, { onChange(default); onDone() }, Modifier.heightIn(min = 44.dp).semantics { contentDescription = resetLabel }.testTag("$tag-quitar"), enabled = enabled && value != default)
         }
         val slider: @Composable (Modifier) -> Unit = { m ->
             Slider(

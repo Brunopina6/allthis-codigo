@@ -1,5 +1,27 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2a: color avanzado (hecho en el PC)
+
+- **Ajustes nuevos:** altas luces, sombras, blancos, negros, viveza y tinte, junto a los cuatro que ya había.
+- **Curvas** general, roja, verde y azul (hasta 10 puntos), con el dedo o con fichas, deslizadores y botones, y cinco curvas de partida.
+- **Por color:** tono, saturación y luminosidad de ocho colores. **Sombras y luces:** un color para cada una.
+- `data/PhotoTone.kt` calcula una tabla de color de 64 × 64 × 64 que leen igual la vista previa y la exportación; en iPhone, con
+  CIColorCube. El panel está en `ui/PhotoColorPanel.kt`. Los proyectos de antes se abren igual.
+- Un filtro puesto encima de otros ajustes actúa ahora sobre colores ya recortados: con mucha luz puede verse distinto que en el bloque 1.
+
+Pruebas:
+- Batería de 66 clases (975 pruebas), con todas las del editor y las que usan lo cambiado: EXIT 0. Nuevas: EditorTonoTest (9) y EditorColorPantallaTest (10).
+- Precisión de la tabla frente a la cuenta exacta: con un solo mando al máximo, menos de 3 niveles de 255. Con 200 ediciones al azar, casi
+  todas exageradas: media 0,08, y 126 de 1.200.000 valores se apartan más de 8; el peor, 33. El límite que se puso primero para el peor
+  caso era 22 y no se cumple: se dejó en 40 y se añadieron los otros dos. Calcular la tabla tarda unos 16 ms en el PC.
+- Fase roja: 12 fallos metidos; 11 detectados. El otro (consumir solo el primer toque sobre la curva) no hizo fallar nada; otro más fuerte en el
+  mismo sitio sí se detecta, pero al añadir un punto: que el panel se desplace desde la curva se comprueba, sin un fallo que lo demuestre.
+- Revisión independiente: 7 defectos confirmados (5 de la app y 2 de las pruebas) y corregidos. El peor: con un filtro y mucha luz, tocar
+  una curva cambiaba el brillo de golpe. Las correcciones no han tenido una segunda revisión.
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, y la curva en los 15 temas. Compila para iPhone (EXIT 0).
+
+Sin probar en simulador ni en iPhone: el resultado de CIColorCube, la fluidez al arrastrar y VoiceOver.
+
 ## 23-dic-2026 · Estudio de diseño: llevar objetos a otra página (hecho en el PC)
 
 - **«Llevar a otra página»** con uno o varios elegidos: mover o copiar, a una página que ya existe (se ven en miniatura) o a una nueva.

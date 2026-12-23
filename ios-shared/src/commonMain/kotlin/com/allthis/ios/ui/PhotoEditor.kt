@@ -29,6 +29,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -83,7 +85,6 @@ import com.allthis.ios.data.Store
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -93,19 +94,6 @@ private val photoTabs = listOf(
 )
 
 private enum class ShapeTool(val label: String) { CROP("Recortar"), TURN("Girar"), STRAIGHTEN("Enderezar") }
-
-/** Ajustes de color: nombre, límite a cada lado (de −limit a +limit) y cómo se lee y se cambia. */
-private enum class ColorTool(val label: String, val limit: Float, val get: (PhotoEdit) -> Float, val set: PhotoEdit.(Float) -> PhotoEdit) {
-    EXPOSURE("Luz", 2f, { it.exposure }, { copy(exposure = it) }),
-    CONTRAST("Contraste", 1f, { it.contrast }, { copy(contrast = it) }),
-    SATURATION("Saturación", 1f, { it.saturation }, { copy(saturation = it) }),
-    WARMTH("Temperatura", 1f, { it.warmth }, { copy(warmth = it) });
-
-    /** De −100 a 100, como lo dicen los demás editores. */
-    fun percent(e: PhotoEdit): Int = (get(e) / limit * 100).roundToInt()
-}
-
-private fun signed(n: Int) = if (n > 0) "+$n" else if (n < 0) "−${abs(n)}" else "0"
 
 /** Dibuja [e] a un JPEG pequeño en Caché y lo devuelve listo para enseñar; o el motivo de que no se pueda. */
 private suspend fun preview(p: PhotoProject, e: PhotoEdit, side: Int, name: String): Pair<ImageBitmap?, String?> = PhotoRenders.one {
@@ -140,7 +128,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     var request by remember(id) { mutableStateOf(ExportRequest()) }
     var askLeave by remember(id) { mutableStateOf(false) }
     var tab by remember(id) { mutableStateOf("editar") }
-    var colorTool by remember(id) { mutableStateOf(ColorTool.EXPOSURE) }
+    var color by remember(id) { mutableStateOf(ColorView()) }
     var shape by remember(id) { mutableStateOf(ShapeTool.CROP) }
     var image by remember(id) { mutableStateOf<ImageBitmap?>(null) }
     var imageError by remember(id) { mutableStateOf<String?>(null) }
@@ -228,11 +216,12 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        val panel: @Composable (Modifier) -> Unit = { m ->
-            Column(m.verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val panel: @Composable (Modifier, Dp) -> Unit = { m, room ->
+            // Cada grupo empieza por arriba, no donde se dejó el anterior.
+            Column(m.verticalScroll(key(tab) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (tab) {
                     "editar" -> ShapePanel(loaded, edit, shape, { shape = it }, ::change, ::commit)
-                    "color" -> ColorPanel(edit, colorTool, { colorTool = it }, ::change, ::commit)
+                    "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit)
                     "efectos" -> EffectsPanel(loaded, edit, retry, ::change, ::commit)
                     else -> ExportPanel(project, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { PhotoExporter.start(project, it, main) }
                 }
@@ -243,12 +232,13 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
             // Tumbado (o poca altura): la foto a un lado y las herramientas al otro, para que ninguna tape a la otra.
             if (maxWidth > maxHeight * 1.25f) Row(Modifier.fillMaxSize()) {
                 canvas(Modifier.weight(1f).fillMaxHeight())
-                Column(Modifier.weight(1f).fillMaxHeight()) { panel(Modifier.weight(1f)); tabs() }
+                Column(Modifier.weight(1f).fillMaxHeight()) { panel(Modifier.weight(1f), this@BoxWithConstraints.maxHeight - 70.dp); tabs() }
             } else {
-                val limit = maxHeight * 0.46f
+                // La curva se maneja con el dedo: tiene que verse entera, aunque la foto ceda un poco.
+                val limit = maxHeight * if (tab == "color" && color.section == ColorSection.CURVES) 0.56f else 0.46f
                 Column(Modifier.fillMaxSize()) {
                     canvas(Modifier.weight(1f).fillMaxWidth())
-                    panel(Modifier.fillMaxWidth().heightIn(max = limit).testTag("editor-panel"))
+                    panel(Modifier.fillMaxWidth().heightIn(max = limit).testTag("editor-panel"), limit)
                     tabs()
                 }
             }
@@ -291,13 +281,6 @@ private fun ShapePanel(p: PhotoProject, e: PhotoEdit, tool: ShapeTool, onTool: (
         ShapeTool.STRAIGHTEN -> EditorSlider("Enderezar", e.straighten, -45f..45f, "${signed(e.straighten.roundToInt())}°", 0f, "editor-enderezar-valor", { change(e.copy(straighten = it)) }, commit)
     }
     SubtleButton("Restablecer recorte y giro", { change(e.withoutShape()); commit() }, Modifier.padding(horizontal = 24.dp).testTag("editor-restablecer-forma"), enabled = e != e.withoutShape())
-}
-
-@Composable
-private fun ColorPanel(e: PhotoEdit, tool: ColorTool, onTool: (ColorTool) -> Unit, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
-    ToolChips(ColorTool.entries, tool, { t -> t.percent(e).let { if (it == 0) t.label else "${t.label} ${signed(it)}" } }, { "editor-${it.name.lowercase()}" }, onTool)
-    EditorSlider(tool.label, tool.get(e), -tool.limit..tool.limit, signed(tool.percent(e)), 0f, "editor-color", { v -> change(tool.set(e, v)) }, commit)
-    SubtleButton("Restablecer color", { change(e.withoutColor()); commit() }, Modifier.padding(horizontal = 24.dp).testTag("editor-restablecer-color"), enabled = e != e.withoutColor())
 }
 
 @Composable

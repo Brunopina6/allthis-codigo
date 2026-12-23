@@ -34,15 +34,16 @@ actual object PhotoEngine {
             if (src.colorModel.hasAlpha()) { g.color = java.awt.Color.WHITE; g.fillRect(0, 0, plan.width, plan.height) }
             g.drawImage(src, AffineTransform(plan.a, plan.b, plan.c, plan.d, plan.tx, plan.ty), null)
         } finally { g.dispose() }
-        val m = plan.color
-        if (!m.contentEquals(PhotoColor.identity)) {
-            val row = IntArray(plan.width)
+        val m = plan.color; val tone = plan.tone
+        if (tone != null || !m.contentEquals(PhotoColor.identity)) {
+            val row = IntArray(plan.width); val c = FloatArray(3)
             for (y in 0 until plan.height) {
                 dst.getRGB(0, y, plan.width, 1, row, 0, plan.width)
                 for (x in row.indices) {
                     val p = row[x]
                     val (r, gg, b) = PhotoColor.apply(m, ((p shr 16) and 255) / 255f, ((p shr 8) and 255) / 255f, (p and 255) / 255f)
-                    row[x] = (0xFF shl 24) or ((r * 255 + 0.5f).toInt() shl 16) or ((gg * 255 + 0.5f).toInt() shl 8) or (b * 255 + 0.5f).toInt()
+                    c[0] = r; c[1] = gg; c[2] = b; tone?.look(r, gg, b, c)
+                    row[x] = (0xFF shl 24) or ((c[0] * 255 + 0.5f).toInt() shl 16) or ((c[1] * 255 + 0.5f).toInt() shl 8) or (c[2] * 255 + 0.5f).toInt()
                 }
                 dst.setRGB(0, y, plan.width, 1, row, 0, plan.width)
             }

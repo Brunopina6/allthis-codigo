@@ -25,7 +25,9 @@
 
 - **Editor de fotos nuevo**, en Herramientas › Fotos:
   - recortar, girar, espejo y enderezar;
-  - luz, contraste, saturación y temperatura;
+  - luz, contraste, saturación, viveza, temperatura y tinte;
+  - altas luces, sombras, blancos y negros;
+  - curvas (general y por canal), ocho colores por separado y tinte de sombras y luces;
   - 8 filtros con intensidad.
 - **La foto de tu fototeca no cambia.** Se trabaja con una copia y el resultado se guarda como una foto nueva, sin ubicación.
 - **Se guarda solo.** Puedes salir, volver otro día, deshacer y rehacer. Los proyectos no van en las copias de AllThis.

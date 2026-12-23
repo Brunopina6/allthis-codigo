@@ -195,7 +195,7 @@ medicamentos; 5) mi alquiler.
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloque 1 y D1–D6 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloques 1 y 2a y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -218,7 +218,9 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - Otro tamaño (D6): `data/DesignAdapt.kt` y `ui/DesignAdaptScreen.kt`. Prueba: `DisenoFormatoTest`.
    - Llevar objetos a otra página: hecho (`DesignHistory.carry`, `CarryDialog`).
    - Falta: comparar con Canva los mismos trabajos, con medidas. D7 espera al motor de vídeo.
-3. **Bloque 2** (color avanzado y máscaras) y el resto de las dos tablas.
+3. **Bloque 2** y el resto de las dos tablas.
+   - 2a, color avanzado: hecho en el PC. `data/PhotoTone.kt`, `ui/PhotoColorPanel.kt`; `EditorTonoTest`, `EditorColorPantallaTest`.
+   - Sigue 2b: nitidez, viñeta y ruido. Después: preajustes y lotes, ajustes por zonas y máscaras (Vision), fondo, RAW y perspectiva.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 
