@@ -18,6 +18,8 @@ object OwnNodes {
     internal const val COMPARE = "shopping.compare"
     /** Editor de fotos (22-dic). Solo se anuncia lo que ya funciona; el vídeo llegará con su bloque. */
     internal const val EDITOR = "tools.editor"
+    /** Estudio de diseño (23-dic): carteles, invitaciones, tarjetas y publicaciones. */
+    internal const val DESIGN = "tools.design"
 
     val all: List<NodeEntry> = listOf(
         NodeEntry(
@@ -33,6 +35,11 @@ object OwnNodes {
         NodeEntry(
             EDITOR, "NODE-FOT", "Editor de fotos", NodeKind.SUBNODE, NodeIds.AREA_TOOLS, ModuleStatus.IMPLEMENTED,
             functions = listOf("Recortar, girar y enderezar", "Luz, color y filtros con intensidad", "Deshacer siempre y exportar sin tocar la original"),
+            target = NodeTarget("editor"), version = "iPhone 0.16",
+        ),
+        NodeEntry(
+            DESIGN, "NODE-DIS", "Estudio de diseño", NodeKind.SUBNODE, NodeIds.AREA_TOOLS, ModuleStatus.IMPLEMENTED,
+            functions = listOf("Carteles, invitaciones, tarjetas y publicaciones", "Textos, fotos y formas con capas y guías", "Exportar en PNG, JPEG o PDF"),
             target = NodeTarget("editor"), version = "iPhone 0.16",
         ),
     )

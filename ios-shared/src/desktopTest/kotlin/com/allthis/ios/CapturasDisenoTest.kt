@@ -1,0 +1,64 @@
+package com.allthis.ios
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.unit.Density
+import com.allthis.ios.data.DesignItem
+import com.allthis.ios.data.DesignKind
+import com.allthis.ios.data.DesignProjects
+import com.allthis.ios.data.DesignShape
+import com.allthis.ios.data.Designs
+import com.allthis.ios.data.Store
+import com.allthis.ios.ui.IosThemes
+import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import kotlin.test.assertTrue
+
+/** Capturas del estudio de diseño con una invitación inventada. Salen en `build/capturas-diseno` (fuera de git), para mirarlas a ojo. */
+class CapturasDisenoTest {
+    private val out = File(System.getProperty("allthis.capturas.dir") ?: "build/capturas-diseno").apply { mkdirs() }
+    private lateinit var id: String
+
+    @Before fun datos() {
+        System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-cap-diseno").toFile().path)
+        val p = DesignProjects.create("Invitación de ejemplo", 1080, 1350, 1000).getOrThrow(); id = p.id
+        val foto = DesignProjects.addImage(id, FotoFicticia.archivo(800, 600)).getOrThrow(); val base = p.page.copy(background = 0xFFFAF1DD)
+        val page = base.plus(Designs.image(base, foto.file, 800, 600).copy(y = 420f, w = 840f, h = 630f))
+            .plus(DesignItem(0, DesignKind.SHAPE, 880f, 180f, 260f, 260f, rotation = 12f, shape = DesignShape.STAR, color = 0xFFF4C430))
+            .plus(Designs.text(base, "Fiesta de verano").copy(y = 900f, h = 130f, fontSize = 104f, w = 980f, color = 0xFF1B2F55))
+            .plus(Designs.text(base, "Sábado a las 19:00\nEjemplo inventado").copy(y = 1080f, h = 140f, fontSize = 52f, bold = false))
+        DesignProjects.save(p.copy(history = p.history.push(page))); DesignProjects.create("Tarjeta en blanco", 1004, 650, 2000)
+    }
+
+    /** [toques]: puntos (en pt) que se tocan antes de la captura. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun captura(nombre: String, tema: String, w: Int, h: Int, letra: Float, pantalla: Screen, toques: List<Offset> = emptyList()) {
+        val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
+        val scene = ImageComposeScene(w * 2, h * 2, Density(2f, letra)) { AllThisIosApp(store, pantalla) }
+        var t = 0L
+        fun corre(ms: Int) { repeat(ms / 50) { t += 50_000_000; scene.render(t).close(); Thread.sleep(20) } }
+        corre(900)
+        toques.forEach { val p = it * 2f; scene.sendPointerEvent(PointerEventType.Press, p); corre(50); scene.sendPointerEvent(PointerEventType.Release, p); corre(500) }
+        val f = File(out, "$nombre.png"); f.writeBytes(scene.render(t + 50_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes); scene.close()
+        assertTrue(f.length() > 8_000, "captura vacía: $nombre")
+    }
+
+    private val grupos = listOf("anadir", "objeto", "capas", "fondo", "exportar")
+    private fun grupo(w: Int, h: Int, n: Int) = Offset(8 + (w - 16) * (n + 0.5f) / 5, h - 26f)
+
+    @Test fun porTamanoYLetra() {
+        listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 1.5f, 2f).forEach { l ->
+            val fin = "${w}_letra${(l * 100).toInt()}"
+            grupos.forEachIndexed { i, g -> captura("${g}_$fin", "sage", w, h, l, Screen.Design(id), listOf(Offset(w / 2f, h * 0.27f), grupo(w, h, i))) }
+            captura("inicio_$fin", "sage", w, h, l, Screen.Designs)
+        } }
+        captura("crear", "sage", 390, 844, 1f, Screen.Designs, listOf(Offset(195f, 95f))); captura("crear_200", "sage", 320, 568, 2f, Screen.Designs, listOf(Offset(160f, 110f)))
+        captura("tumbado", "sage", 844, 390, 1f, Screen.Design(id), listOf(Offset(211f, 150f)))
+    }
+
+    @Test fun enTodosLosTemas() = IosThemes.all.forEach { captura("tema_${it.key}", it.key, 390, 844, 1f, Screen.Design(id), listOf(Offset(195f, 230f))) }
+}

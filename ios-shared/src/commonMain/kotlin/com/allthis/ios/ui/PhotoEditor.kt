@@ -154,10 +154,10 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     fun commit(e: PhotoEdit? = live) {
         live = null
         val h = project.history.push(e ?: return)
-        if (h != project.history) { PhotoExporter.clearDone(id); store(project.copy(history = h, updatedAt = Store.now())) }
+        if (h != project.history) { PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())) }
     }
     fun change(e: PhotoEdit) { before = false; live = e }
-    fun step(h: com.allthis.ios.data.EditHistory) { live = null; before = false; PhotoExporter.clearDone(id); store(project.copy(history = h, updatedAt = Store.now())) }
+    fun step(h: com.allthis.ios.data.EditHistory) { live = null; before = false; PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())) }
     fun leave() {
         commit()
         // Si no se pudo guardar, se intenta otra vez y, si sigue sin poderse, se pregunta antes de salir.
@@ -202,18 +202,8 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
             EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("editor-rehacer"), enabled = project.history.canRedo, mirrored = true)
             EditorAction(AllThisIcons.Compare, "Antes", { before = !before }, Modifier.testTag("editor-antes"), enabled = before || !edit.isOriginal, on = before)
         }
-        saveError?.let {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-sin-guardar"))
-                SubtleButton("Reintentar", { store(project) }, Modifier.testTag("editor-guardar-otra-vez"))
-            }
-        }
-        // El resultado de exportar se dice también con otro grupo abierto (o al volver tras el bloqueo de la app).
-        val outcome = when (export) { is ExportState.Done -> export.text; is ExportState.Failed -> export.text.takeIf { it != PhotoExport.CANCELLED }; else -> null }
-        if (outcome != null && tab != "exportar") Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(outcome, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-resultado"))
-            SubtleButton("Ver", { tab = "exportar"; before = false }, Modifier.semantics { contentDescription = "Ver la exportación" }.testTag("editor-resultado-ver"))
-        }
+        SaveErrorRow(saveError) { store(project) }
+        if (tab != "exportar") ExportOutcomeRow(export) { tab = "exportar"; before = false }
         val canvas: @Composable (Modifier) -> Unit = { m ->
             val cropping = tab == "editar" && !before
             Box(m.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Radii.lg)).background(AllThisColors.SurfaceSubtle), contentAlignment = Alignment.Center) {
@@ -356,22 +346,7 @@ private fun ExportPanel(p: PhotoProject, state: ExportState?, busy: Boolean, req
     val size = request.size; val quality = request.quality
     val plan = remember(p.history, size) { PhotoGeometry.plan(p.width, p.height, p.history.current, size.side) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (busy && state !is ExportState.Working) Text("Se está exportando otro proyecto. Espera a que termine.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-exportando-otro"))
-        when (state) {
-            null, is ExportState.Ready -> Unit
-            is ExportState.Working -> Column(Modifier.fillMaxWidth().testTag("editor-exportando")) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(state.text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
-                    if (state.canCancel) SubtleButton("Cancelar", { PhotoExporter.cancel() }, Modifier.testTag("editor-cancelar"))
-                }
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = AllThisColors.Sage, trackColor = AllThisColors.Outline)
-            }
-            is ExportState.Done -> Text(state.text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.SageDeep, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-exportada"))
-            is ExportState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(state.text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-exportar-fallo"))
-                SubtleButton("Reintentar", { start(state.request) }, Modifier.testTag("editor-exportar-reintentar"), enabled = !busy)
-            }
-        }
+        ExportStatus(state, busy) { start(it as? ExportRequest ?: request) }
         PrimaryButton("Guardar en Fotos", { start(request.copy(toPhotos = true)) }, Modifier.fillMaxWidth().testTag("editor-a-fotos"), enabled = !busy, icon = AllThisIcons.Photo)
         SubtleButton("Compartir o guardar en Archivos", { start(request.copy(toPhotos = false)) }, Modifier.fillMaxWidth().testTag("editor-compartir"), icon = AllThisIcons.Share, enabled = !busy)
         Text("Tamaño: ${plan.width} × ${plan.height} píxeles", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("editor-medidas"))

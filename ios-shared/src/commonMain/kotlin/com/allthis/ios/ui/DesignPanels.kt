@@ -1,0 +1,263 @@
+package com.allthis.ios.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.allthis.core.designsystem.component.AllThisTextField
+import com.allthis.core.designsystem.component.ChoiceChips
+import com.allthis.core.designsystem.component.PrimaryButton
+import com.allthis.core.designsystem.component.SubtleButton
+import com.allthis.core.designsystem.component.pressable
+import com.allthis.core.designsystem.icon.AllThisIcons
+import com.allthis.core.designsystem.theme.AllThisColors
+import com.allthis.core.designsystem.theme.Radii
+import com.allthis.ios.data.DesignAlign
+import com.allthis.ios.data.DesignItem
+import com.allthis.ios.data.DesignKind
+import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.DesignShape
+import com.allthis.ios.data.Designs
+import com.allthis.ios.data.ExportQuality
+import com.allthis.ios.data.ExportState
+import com.allthis.ios.data.PhotoPicker
+import kotlin.math.roundToInt
+
+// Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
+
+internal enum class ItemTool(val label: String) { CONTENT("Contenido"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), OPACITY("Opacidad") }
+
+@Composable
+private fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
+
+@Composable
+internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onShape: (DesignShape) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PrimaryButton("Texto", onText, Modifier.fillMaxWidth().testTag("diseno-anadir-texto"), icon = AllThisIcons.Text)
+        PrimaryButton(if (adding && receiving) "Trayendo la foto…" else if (adding) "Abriendo la foto…" else "Foto", onImage, Modifier.fillMaxWidth().testTag("diseno-anadir-foto"), enabled = !adding, icon = AllThisIcons.Photo)
+        if (adding && receiving) SubtleButton("Cancelar", { PhotoPicker.cancel() }, Modifier.testTag("diseno-cancelar-foto"))
+        Text("Formas", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
+    }
+    ToolChips(DesignShape.entries, null, { it.label }, { "diseno-forma-${it.name.lowercase()}" }, onShape)
+}
+
+@Composable
+internal fun NothingChosen(empty: Boolean) = DesignHint(
+    if (empty) "El lienzo está vacío. En Añadir puedes poner un texto, una foto o una forma."
+    else "Toca un objeto del lienzo, o elígelo en Capas. Arrástralo para moverlo; con dos dedos se amplía y se gira.",
+    Modifier.testTag("diseno-nada-elegido"),
+)
+
+@Composable
+internal fun ItemPanel(
+    /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
+    p: DesignPage, i: DesignItem, saved: DesignItem, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
+        EditorAction(AllThisIcons.Duplicate, "Duplicar", duplicate, Modifier.testTag("diseno-duplicar"))
+        EditorAction(if (i.locked) AllThisIcons.LockOpen else AllThisIcons.Lock, if (i.locked) "Soltar" else "Fijar", { change { it.copy(locked = !it.locked) }; commit() }, Modifier.testTag("diseno-bloquear"))
+        EditorAction(AllThisIcons.Delete, "Quitar", delete, Modifier.testTag("diseno-quitar"), enabled = !i.locked)
+    }
+    if (i.locked) return DesignHint("Está fijado: no se mueve ni se cambia sin querer. Pulsa «Soltar» para editarlo.", Modifier.testTag("diseno-fijado"))
+
+    val tools = ItemTool.entries.filter { i.kind != DesignKind.IMAGE || it != ItemTool.CONTENT && it != ItemTool.COLOR }
+    val t = if (tool in tools) tool else ItemTool.SIZE
+    ToolChips(tools, t, { if (it != ItemTool.CONTENT) it.label else if (i.kind == DesignKind.TEXT) "Texto" else "Forma" }, { "diseno-h-${it.name.lowercase()}" }, onTool)
+    fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
+    when (t) {
+        ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) {
+            SubtleButton("Cambiar el texto", onWrite, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-texto"), icon = AllThisIcons.Edit)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Toggle("Negrita", i.bold, "diseno-negrita") { set { it.copy(bold = !it.bold) } }
+                Toggle("Cursiva", i.italic, "diseno-cursiva") { set { it.copy(italic = !it.italic) } }
+            }
+            ToolChips(DesignAlign.entries, i.align, { it.label }, { "diseno-alinear-${it.name.lowercase()}" }, { a -> set { it.copy(align = a) } })
+        } else ToolChips(DesignShape.entries, i.shape, { it.label }, { "diseno-cambiar-${it.name.lowercase()}" }, { s -> set { it.copy(shape = s) } })
+        ItemTool.COLOR -> Swatches(i.color, false, "diseno-color") { c -> if (c != null) set { it.copy(color = c) } }
+        ItemTool.SIZE -> {
+            val big = maxOf(p.width, p.height) * 2f
+            @Composable fun px(label: String, v: Float, was: Float, max: Float, tag: String, f: DesignItem.(Float) -> DesignItem) =
+                EditorSlider(label, v, minOf(Designs.MIN_ITEM, was)..maxOf(max, was), "${v.roundToInt()} px", v, tag, { n -> change { it.f(n) } }, commit, reset = null, step = 1f)
+            when (i.kind) {
+                DesignKind.TEXT -> {
+                    px("Letra", i.fontSize, saved.fontSize, minOf(p.width, p.height) * 0.5f, "diseno-letra") { copy(fontSize = it) }
+                    px("Ancho del texto", i.w, saved.w, p.width.toFloat(), "diseno-ancho") { copy(w = it) }
+                }
+                DesignKind.SHAPE -> {
+                    px("Ancho", i.w, saved.w, big, "diseno-ancho") { copy(w = it) }
+                    px("Alto", i.h, saved.h, big, "diseno-alto") { copy(h = it) }
+                }
+                DesignKind.IMAGE -> px("Ancho", i.w, saved.w, big, "diseno-ancho") { Designs.scaled(this, it / w) }
+            }
+            EditorSlider("Giro", i.rotation, -179f..180f, "${i.rotation.roundToInt()}°".replace('-', '−'), 0f, "diseno-giro", { n -> change { it.copy(rotation = n) } }, commit, reset = "Recto", resetLabel = "Poner recto", step = 1f)
+        }
+        ItemTool.PLACE -> {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Triple("Izquierda", -1, null), Triple("Centro", 0, null), Triple("Derecha", 1, null), Triple("Arriba", null, -1), Triple("En medio", null, 0), Triple("Abajo", null, 1)).forEachIndexed { n, (label, x, y) ->
+                    Toggle(label, null, "diseno-pegar-$n") { set { Designs.placed(p, it, x, y) } }
+                }
+            }
+            EditorSlider("Izquierda o derecha", i.x, minOf(0f, saved.x)..maxOf(p.width.toFloat(), saved.x), "${i.x.roundToInt()} px", i.x, "diseno-x", { n -> change { it.copy(x = n) } }, commit, reset = null, step = 1f)
+            EditorSlider("Arriba o abajo", i.y, minOf(0f, saved.y)..maxOf(p.height.toFloat(), saved.y), "${i.y.roundToInt()} px", i.y, "diseno-y", { n -> change { it.copy(y = n) } }, commit, reset = null, step = 1f)
+        }
+        ItemTool.OPACITY -> EditorSlider("Opacidad", i.opacity, 0f..1f, "${(i.opacity * 100).roundToInt()} %", 1f, "diseno-opacidad", { n -> change { it.copy(opacity = n) } }, commit, reset = "Al 100 %", resetLabel = "Opacidad al 100 %", step = 0.01f)
+    }
+}
+
+/** Botón redondeado; con [on] no nulo, se enciende y se apaga. */
+@Composable
+private fun Toggle(label: String, on: Boolean?, tag: String, onClick: () -> Unit) = Box(
+    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(Radii.pill)).background(if (on == true) AllThisColors.SageContainer else AllThisColors.Surface)
+        .border(1.dp, if (on == true) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable(onClick = onClick)
+        .semantics { role = Role.Button; if (on != null) { selected = on; stateDescription = if (on) "Activado" else "Desactivado" } }.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
+    contentAlignment = Alignment.Center,
+) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on == true) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
+
+/** Colores con nombre y uno propio escrito en hexadecimal. [none]: se puede dejar transparente. */
+@Composable
+private fun Swatches(current: Long?, none: Boolean, tag: String, onPick: (Long?) -> Unit) {
+    var own by remember { mutableStateOf<String?>(null) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val list = (if (none) listOf<Pair<String, Long?>>("Transparente" to null) else emptyList()) + Designs.colors +
+            if (current != null && Designs.colors.none { it.second == current }) listOf(Designs.hex(current) to current) else emptyList()
+        list.forEach { (name, c) ->
+            val sel = c == current
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).pressable { onPick(c) }.semantics { contentDescription = name; selected = sel; role = Role.Button }.testTag("$tag-${name.lowercase().replace(' ', '-')}").padding(4.dp)
+                    .border(if (sel) 3.dp else 1.dp, if (sel) AllThisColors.SageDeep else AllThisColors.InkMuted, CircleShape).padding(if (sel) 5.dp else 1.dp).clip(CircleShape).background(c?.let { Color(it) } ?: Color.White),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (c == null) Icon(AllThisIcons.Close, null, tint = Color(0xFFC62828), modifier = Modifier.size(20.dp))
+                else if (sel) Icon(AllThisIcons.Check, null, tint = if (Designs.dark(c)) Color.White else Color.Black, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (current == null) "Transparente" else Designs.colorName(current), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("$tag-nombre"))
+        SubtleButton("Otro color", { own = current?.let(Designs::hex) ?: "#" }, Modifier.testTag("$tag-otro"))
+    }
+    own?.let { start ->
+        var text by remember(start) { mutableStateOf(start) }
+        val c = Designs.parseHex(text)
+        AlertDialog(
+            onDismissRequest = { own = null },
+            title = { Text("Otro color") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AllThisTextField(text, { text = it.take(7) }, "Código del color", Modifier.testTag("$tag-codigo"), supporting = "Seis cifras o letras de la A a la F, como #3F6E46.")
+                    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(Radii.md)).background(c?.let { Color(it) } ?: AllThisColors.SurfaceSubtle).border(1.dp, AllThisColors.Outline, RoundedCornerShape(Radii.md)))
+                }
+            },
+            confirmButton = { TextButton({ own = null; onPick(c) }, Modifier.testTag("$tag-codigo-ok"), enabled = c != null) { Text("Usar") } },
+            dismissButton = { TextButton({ own = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+@Composable
+internal fun BackgroundPanel(current: Long?, onPick: (Long?) -> Unit) {
+    Swatches(current, true, "diseno-fondo", onPick)
+    if (current == null) DesignHint("Los cuadros grises no salen: solo indican lo transparente. Se conserva al exportar en PNG.")
+}
+
+@Composable
+internal fun LayersPanel(p: DesignPage, selected: Int?, onSelect: (Int) -> Unit, order: (Int, Boolean) -> Unit, lock: (Int) -> Unit) {
+    if (p.items.isEmpty()) return NothingChosen(true)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("De delante hacia atrás", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(start = 8.dp))
+        val titles = p.titles()
+        p.items.asReversed().forEachIndexed { n, i ->
+            // Con su clave, el foco de VoiceOver sigue al objeto cuando cambia de puesto.
+            key(i.id) { val sel = i.id == selected; val name = titles[i.id].orEmpty()
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md)).background(if (sel) AllThisColors.SageContainer else AllThisColors.Surface), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).heightIn(min = 48.dp).pressable { onSelect(i.id) }.semantics(mergeDescendants = true) { this.selected = sel; role = Role.Button; contentDescription = name; if (i.locked) stateDescription = "Fijado" }.padding(horizontal = 8.dp).testTag("diseno-capa-${i.id}"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (i.kind == DesignKind.IMAGE) Icon(AllThisIcons.Photo, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))
+                    else Box(Modifier.size(20.dp).clip(CircleShape).background(Color(i.color)).border(1.dp, AllThisColors.InkMuted, CircleShape))
+                    // El punto de color ya dice que es un texto: con letra grande, aquí solo caben sus palabras.
+                    Text(if (i.kind == DesignKind.TEXT) Designs.cut(i.text.replace('\n', ' '), 60) else name, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
+                }
+                LayerButton(AllThisIcons.ArrowUp, "Traer adelante: $name", "diseno-subir-${i.id}", n > 0 && !i.locked) { order(i.id, true) }
+                LayerButton(AllThisIcons.ArrowUp, "Llevar atrás: $name", "diseno-bajar-${i.id}", n < p.items.lastIndex && !i.locked, down = true) { order(i.id, false) }
+                LayerButton(if (i.locked) AllThisIcons.Lock else AllThisIcons.LockOpen, if (i.locked) "Soltar: $name" else "Fijar: $name", "diseno-candado-${i.id}", true) { lock(i.id) }
+            } }
+        }
+    }
+}
+
+@Composable
+private fun LayerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, enabled: Boolean, down: Boolean = false, onClick: () -> Unit) = Box(
+    Modifier.size(48.dp).clip(CircleShape).pressable(enabled, onClick).semantics { contentDescription = label; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.testTag(tag), contentAlignment = Alignment.Center,
+) { Icon(icon, null, tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.45f), modifier = Modifier.size(20.dp).then(if (down) Modifier.rotate(180f) else Modifier)) }
+
+@Composable
+internal fun DesignExportPanel(p: DesignPage, state: ExportState?, busy: Boolean, r: DesignExportRequest, onRequest: (DesignExportRequest) -> Unit, start: (DesignExportRequest) -> Unit) {
+    val (w, h) = DesignExport.size(p, r.scale)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ExportStatus(state, busy) { start(it as? DesignExportRequest ?: r) }
+        ToolChipsFlat(DesignFormat.entries, r.format, { it.label }, { "diseno-formato-${it.ext}" }) { onRequest(r.copy(format = it)) }
+        // Fotos no guarda PDF: el botón no sale en vez de fallar.
+        if (r.format != DesignFormat.PDF) PrimaryButton("Guardar en Fotos", { start(r.copy(toPhotos = true)) }, Modifier.fillMaxWidth().testTag("diseno-a-fotos"), enabled = !busy, icon = AllThisIcons.Photo)
+        SubtleButton("Compartir o guardar en Archivos", { start(r.copy(toPhotos = false)) }, Modifier.fillMaxWidth().testTag("diseno-compartir"), icon = AllThisIcons.Share, enabled = !busy)
+        Text("Tamaño: $w × $h píxeles", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("diseno-medidas"))
+        ChoiceChips(DesignExport.scales(p), r.scale, { "$it %" }, { onRequest(r.copy(scale = it)) })
+        if (r.format != DesignFormat.PNG) {
+            Text(if (r.format == DesignFormat.PDF) "Calidad de la página" else "Calidad del JPEG", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
+            ChoiceChips(ExportQuality.entries, r.quality, { it.label }, { onRequest(r.copy(quality = it)) })
+        }
+        val note = listOfNotNull(
+            if (r.format == DesignFormat.PDF) "La página mide ${cm(p.width)} × ${cm(p.height)} cm. Va como una imagen: el texto no se puede seleccionar ni buscar." else null,
+            if (p.background == null && r.format != DesignFormat.PNG) "Lo transparente sale en blanco; para conservarlo, elige PNG." else null,
+        ).joinToString(" ")
+        if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("diseno-nota"))
+    }
+}
+
+/** Centímetros al imprimir, con una cifra decimal. */
+internal fun cm(px: Int): String { val n = (px * 25.4 / DesignExport.PDF_DPI).roundToInt(); return "${n / 10},${n % 10}" }
+
+@Composable
+private fun <T> ToolChipsFlat(options: List<T>, selected: T, label: (T) -> String, tag: (T) -> String, onSelect: (T) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    options.forEach { o -> Toggle(label(o), o == selected, tag(o)) { onSelect(o) } }
+}

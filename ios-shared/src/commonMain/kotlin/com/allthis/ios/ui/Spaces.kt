@@ -44,7 +44,7 @@ import com.allthis.core.common.modules.HomeTile
 object ToolGroups {
     data class Group(val key: String, val title: String, val ids: List<String>)
     val groups = listOf(
-        Group("imagen", "Fotos", listOf(com.allthis.ios.data.OwnNodes.EDITOR)),
+        Group("imagen", "Fotos y diseño", listOf(com.allthis.ios.data.OwnNodes.EDITOR, com.allthis.ios.data.OwnNodes.DESIGN)),
         Group("documentos", "Documentos y archivos", listOf("tools.qr", "tools.qrgen", "tools.pdf", "tools.finder", "tools.cleandroid")),
         Group("texto", "Texto, cálculo y tiempo", listOf("tools.translate", "tools.calc", "tools.timers")),
         Group("aparatos", "Aparatos y redes", listOf("tools.nfc", "tools.device", "tools.iptv", "tools.cyberlab")),

@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -40,15 +42,18 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.FitText
@@ -56,6 +61,10 @@ import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.core.designsystem.component.pressable
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
+import com.allthis.ios.data.ExportAsk
+import com.allthis.ios.data.ExportState
+import com.allthis.ios.data.PhotoExport
+import com.allthis.ios.data.PhotoExporter
 
 // Piezas del editor de fotos (y, más adelante, del de vídeo): todas toman los colores del tema y miden al menos 44 pt al tacto.
 
@@ -78,6 +87,8 @@ internal fun EditorAction(icon: ImageVector, label: String, onClick: () -> Unit,
 }
 
 private const val TAB_MAX_SCALE = 1.25f
+/** Con cinco grupos cada uno tiene menos sitio. */
+private const val TAB_MAX_SCALE_5 = 1.05f
 
 /** Un grupo de herramientas de la barra de abajo. */
 internal data class EditorTab(val key: String, val label: String, val icon: ImageVector)
@@ -97,9 +108,9 @@ internal fun EditorTabs(tabs: List<EditorTab>, selected: String, onSelect: (Stri
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
                 Icon(t.icon, null, tint = tint, modifier = Modifier.size(22.dp))
-                // El nombre crece hasta donde caben los cuatro en 320 pt, todos con el mismo tamaño (como la barra de pestañas del iPhone).
+                // El nombre crece hasta donde caben todos en 320 pt, todos con el mismo tamaño (como la barra de pestañas del iPhone).
                 val d = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(TAB_MAX_SCALE))) {
+                CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(if (tabs.size > 4) TAB_MAX_SCALE_5 else TAB_MAX_SCALE))) {
                     FitText(t.label, MaterialTheme.typography.labelMedium.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium), tint, oneLine = true)
                 }
             }
@@ -134,23 +145,86 @@ internal fun <T> ToolChips(options: List<T>, selected: T?, label: (T) -> String,
 internal fun EditorSlider(
     label: String, value: Float, range: ClosedFloatingPointRange<Float>, text: String, default: Float, tag: String,
     onChange: (Float) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-    reset: String = "Quitar", resetLabel: String = "Quitar $label",
+    reset: String? = "Quitar", resetLabel: String = "Quitar $label",
+    /** Con [step], un botón a cada lado para ir de poco en poco: el dedo no acierta un píxel ni un grado. */
+    step: Float? = null,
 ) {
     // Con letra grande el nombre va en su propia línea: al lado del valor y del botón se partiría por la mitad.
     val stacked = LocalDensity.current.fontScale >= 1.4f
-    Column(modifier.fillMaxWidth().padding(horizontal = 36.dp)) {
+    Column(modifier.fillMaxWidth().padding(horizontal = if (step == null) 36.dp else 20.dp)) {
         if (stacked) Text(label, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (stacked) Spacer(Modifier.weight(1f))
             else Text(label, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
             Text(text, style = MaterialTheme.typography.titleSmall, color = AllThisColors.InkSoft, textAlign = TextAlign.End, modifier = Modifier.testTag("$tag-valor"))
-            SubtleButton(reset, { onChange(default); onDone() }, Modifier.semantics { contentDescription = resetLabel }.testTag("$tag-quitar"), enabled = enabled && value != default)
+            if (reset != null) SubtleButton(reset, { onChange(default); onDone() }, Modifier.semantics { contentDescription = resetLabel }.testTag("$tag-quitar"), enabled = enabled && value != default)
         }
-        Slider(
-            value = value, onValueChange = onChange, onValueChangeFinished = onDone, valueRange = range, enabled = enabled,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = label; stateDescription = text }.testTag(tag),
-            colors = SliderDefaults.colors(thumbColor = AllThisColors.SageDark, activeTrackColor = AllThisColors.Sage, inactiveTrackColor = AllThisColors.Outline),
-        )
+        val slider: @Composable (Modifier) -> Unit = { m ->
+            Slider(
+                value = value, onValueChange = onChange, onValueChangeFinished = onDone, valueRange = range, enabled = enabled,
+                modifier = m.heightIn(min = 44.dp).semantics { contentDescription = label; stateDescription = text }.testTag(tag),
+                colors = SliderDefaults.colors(thumbColor = AllThisColors.SageDark, activeTrackColor = AllThisColors.Sage, inactiveTrackColor = AllThisColors.Outline),
+            )
+        }
+        if (step == null) slider(Modifier.fillMaxWidth())
+        else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StepButton("−", "$label, un poco menos", "$tag-menos", enabled && value > range.start) { onChange((value - step).coerceIn(range)); onDone() }
+            slider(Modifier.weight(1f))
+            StepButton("+", "$label, un poco más", "$tag-mas", enabled && value < range.endInclusive) { onChange((value + step).coerceIn(range)); onDone() }
+        }
+    }
+}
+
+@Composable
+private fun StepButton(sign: String, label: String, tag: String, enabled: Boolean, onClick: () -> Unit) = Box(
+    Modifier.size(44.dp).clip(CircleShape).background(AllThisColors.SurfaceSubtle).pressable(enabled, onClick)
+        .semantics { contentDescription = label; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.testTag(tag),
+    contentAlignment = Alignment.Center,
+) {
+    // El signo no crece con la letra grande: el botón ya mide 44 pt y no cabría.
+    val d = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.25f))) {
+        Text(sign, style = MaterialTheme.typography.titleLarge, color = if (enabled) AllThisColors.SageDeep else AllThisColors.InkMuted.copy(alpha = 0.55f), modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
+/** Aviso de que lo último no se ha podido guardar, siempre a la vista hasta que se guarde. */
+@Composable
+internal fun SaveErrorRow(error: String?, retry: () -> Unit) {
+    if (error != null) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(error, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-sin-guardar"))
+        SubtleButton("Reintentar", retry, Modifier.testTag("editor-guardar-otra-vez"))
+    }
+}
+
+/** El resultado de exportar, dicho también con otro grupo abierto (o al volver tras el bloqueo de la app). */
+@Composable
+internal fun ExportOutcomeRow(state: ExportState?, onSee: () -> Unit) {
+    val outcome = when (state) { is ExportState.Done -> state.text; is ExportState.Failed -> state.text.takeIf { it != PhotoExport.CANCELLED }; else -> null }
+    if (outcome != null) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(outcome, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-resultado"))
+        SubtleButton("Ver", onSee, Modifier.semantics { contentDescription = "Ver la exportación" }.testTag("editor-resultado-ver"))
+    }
+}
+
+/** Cómo va la exportación de lo que está abierto, dentro del grupo Exportar. */
+@Composable
+internal fun ExportStatus(state: ExportState?, busy: Boolean, retry: (ExportAsk) -> Unit) {
+    if (busy && state !is ExportState.Working) Text("Se está exportando otro proyecto. Espera a que termine.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-exportando-otro"))
+    when (state) {
+        null, is ExportState.Ready -> Unit
+        is ExportState.Working -> Column(Modifier.fillMaxWidth().testTag("editor-exportando")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(state.text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+                if (state.canCancel) SubtleButton("Cancelar", { PhotoExporter.cancel() }, Modifier.testTag("editor-cancelar"))
+            }
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = AllThisColors.Sage, trackColor = AllThisColors.Outline)
+        }
+        is ExportState.Done -> Text(state.text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.SageDeep, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-exportada"))
+        is ExportState.Failed -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(state.text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-exportar-fallo"))
+            SubtleButton("Reintentar", { retry(state.request) }, Modifier.testTag("editor-exportar-reintentar"), enabled = !busy)
+        }
     }
 }
 

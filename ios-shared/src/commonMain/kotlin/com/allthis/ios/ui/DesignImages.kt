@@ -1,0 +1,89 @@
+package com.allthis.ios.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.unit.IntSize
+import com.allthis.ios.data.AppDisk
+import com.allthis.ios.data.DesignImage
+import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.DesignProjects
+import com.allthis.ios.data.PhotoEdit
+import com.allthis.ios.data.PhotoEngine
+import com.allthis.ios.data.PhotoGeometry
+import com.allthis.ios.data.PhotoProjects
+import com.allthis.ios.data.PhotoRenders
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.decodeToImageBitmap
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+/** Las imágenes de un diseño, abiertas al tamaño que hace falta y no más. */
+internal object DesignImages {
+    /** Las de [p] y el lado mayor, en píxeles, con el que se ven si el diseño se dibuja a escala [k]. Nunca más que el original. */
+    fun sides(p: DesignPage, k: Float): Map<DesignImage, Int> = p.items.filter { it.file != null }.groupBy { DesignImage(it.file!!, it.fileW, it.fileH) }
+        .mapValues { (f, l) -> ceil(l.maxOf { maxOf(it.w, it.h) } * k).toInt().coerceIn(1, maxOf(f.width, f.height)) }
+
+    /** Abre una con el lado mayor cerca de [side]. Hay que llamarla dentro de [PhotoRenders.one]. Null si no se puede leer. */
+    fun load(id: String, f: DesignImage, side: Int): ImageBitmap? {
+        val path = DesignProjects.path(id, f.file)
+        if (!AppDisk.exists(path)) return null
+        if (DesignProjects.opensWhole(f.file)) {
+            val whole = PhotoProjects.bytesOf(path)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() }
+            // Con otras medidas llevaría un giro apuntado que aquí no se aplica: esa va por el motor de fotos.
+            if (whole != null && whole.width == f.width && whole.height == f.height) return shrink(whole, side)
+        }
+        val out = AppDisk.caches() + "/diseno-$id.jpg"
+        return try {
+            if (PhotoEngine.render(path, PhotoGeometry.plan(f.width, f.height, PhotoEdit(), side), 0.95f, out) != null) null
+            else PhotoProjects.bytesOf(out)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() }
+        } finally { AppDisk.delete(out) }
+    }
+
+    private fun shrink(b: ImageBitmap, side: Int): ImageBitmap {
+        val k = side.toFloat() / maxOf(b.width, b.height)
+        if (k > 0.98f) return b.also { it.freeze() }
+        val size = IntSize((b.width * k).roundToInt().coerceAtLeast(1), (b.height * k).roundToInt().coerceAtLeast(1))
+        return ImageBitmap(size.width, size.height).also { Canvas(it).drawImageRect(b, dstSize = size, paint = Paint().apply { filterQuality = FilterQuality.Medium }); it.freeze(); b.release() }
+    }
+}
+
+/** Las imágenes que se ven en la pantalla. [missing]: las que no se han podido leer. */
+@Stable
+internal class DesignPictures {
+    val bitmaps = mutableStateMapOf<String, ImageBitmap>()
+    var missing by mutableStateOf(emptySet<String>())
+    var attempt by mutableStateOf(0)
+    private val sides = mutableMapOf<String, Int>()
+
+    suspend fun bring(id: String, wanted: Map<DesignImage, Int>) {
+        val names = wanted.keys.map { it.file }.toSet()
+        (bitmaps.keys.toSet() - names).forEach { bitmaps.remove(it); sides.remove(it) }
+        missing = missing intersect names
+        for ((f, side) in wanted) {
+            if ((sides[f.file] ?: 0) >= side) continue
+            val b = PhotoRenders.one { DesignImages.load(id, f, side) }
+            if (b != null) { bitmaps[f.file] = b; sides[f.file] = side; missing = missing - f.file } else if (f.file !in bitmaps) missing = missing + f.file
+        }
+    }
+    fun retry() { missing = emptySet(); attempt++ }
+}
+
+/** Trae las imágenes de [p] para verlo a [width] píxeles de ancho. Van por escalones: agrandar un poco no vuelve a abrir el archivo. */
+@Composable
+internal fun rememberDesignPictures(id: String, p: DesignPage, width: Int): DesignPictures {
+    val pics = remember(id) { DesignPictures() }
+    val ui = LocalUiContext.current
+    val wanted = if (width <= 0) null else DesignImages.sides(p, width.toFloat() / p.width).mapValues { (f, s) -> (if (s <= 512) 512 else if (s <= 1024) 1024 else 2048).coerceAtMost(maxOf(f.width, f.height)) }
+    LaunchedEffect(id, wanted, pics.attempt) { if (wanted != null) withContext(ui) { pics.bring(id, wanted) } }
+    return pics
+}

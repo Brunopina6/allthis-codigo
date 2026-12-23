@@ -1,14 +1,37 @@
 # Progreso
 
 
-## 22-dic-2026 · Estudio de diseño, entrega D1 (en curso: solo la base)
+## 23-dic-2026 · Estudio de diseño, entrega D1 (hecha en el PC)
 
-- Modelo del lienzo, dibujo único para pantalla y exportación, PNG, JPEG y PDF propio. **Aún no hay pantallas ni sale en la app.**
+Está en Herramientas › Fotos y diseño y en el buscador.
+
+- **Lienzo:** 7 tamaños habituales y medida propia. Textos, fotos y formas. Mover con guías, ampliar y girar con tiradores o dos dedos,
+  capas, fijar, duplicar, opacidad, colores con nombre o en hexadecimal. Todo se puede hacer también con controles exactos, sin gestos.
+- **Guardado:** `Documentos/disenos/<id>/`, atómico al soltar, con 100 pasos de historial. Un diseño dañado o de una versión posterior se
+  enseña y no se toca. Lo que no se pudo guardar y el texto a medio escribir vuelven tras el bloqueo de la app. CleanThis no lo ofrece.
+- **Fotos:** copia exacta. PNG y WebP conservan la transparencia; un TIFF transparente sale en blanco y se avisa.
+- **Exportar:** PNG, JPEG o PDF al 50, 100 o 200 % (hasta 16 MP). Usa el mismo dibujo que la pantalla y la misma cola que las fotos.
+  Si falta una imagen no se exporta. El PDF lleva la página como imagen: su texto no se puede seleccionar, y se dice.
+
+Pruebas:
+- DisenoTest 10, DisenoProyectosTest 15, DisenoPantallaTest 17, CapturasDisenoTest 2: EXIT 0.
+- Consumidores: el editor de fotos y las pantallas (6 clases, 69 pruebas) y otras 21 clases (351 pruebas), EXIT 0.
+- Fase roja: 20 fallos metidos, 19 detectados (uno se escapó al principio y se reforzó su prueba). El otro era redundante: el modelo ya
+  impide mover un objeto fijado.
+- Tres lecturas independientes: 21 defectos. 20 corregidos; queda comprobar en un iPhone el color de los PNG en Display P3.
+- Capturas miradas a 320 y 430, letra 100 y 200 %, y en los 15 temas.
+- `compileKotlinIosArm64` EXIT 0. **Sin probar en simulador ni en iPhone:** gestos, VoiceOver, memoria, HEIC, Fotos y compartir.
+
+Límites: las fotos que se quitan de un diseño ocupan sitio hasta borrarlo (así deshacer siempre las encuentra). Los diseños no van en las
+copias de AllThis. Sin agrupar, alinear varios, plantillas ni varias páginas: son las entregas siguientes.
+
+## 22-dic-2026 · Estudio de diseño, base de la entrega D1
+
+- Modelo del lienzo, dibujo único para pantalla y exportación, PNG, JPEG y PDF propio. Las pantallas llegaron el 23-dic.
 - DisenoTest 10/10. El lienzo capturado y el archivo exportado difieren menos de 2 niveles de 255 de media. El PDF se abre con un
   lector ajeno.
 - Fase roja: 9 fallos metidos, 7 detectados. Para otro se añadió una comprobación; el último cambia por igual pantalla y archivo.
 - `compileKotlinIosArm64` EXIT 0. Sin probar en simulador ni en iPhone.
-- Lo que falta está en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md`, «Punto de reanudación».
 
 ## 22-dic-2026 · Editor de fotos, bloque 1b (fidelidad del original)
 
@@ -528,7 +551,7 @@ presupuesto (no hay precios fiables).
 
 | Tema | Estado | Motivo |
 |---|---|---|
-| Plan del 22-dic (encargos ampliados de Codex) | En curso, por bloques completos | Orden: 1) buscador universal con operadores — hecho `7832f63`; 2) **editor de fotos y vídeo** (bloque 1 hecho en el PC, sin probar en iPhone; 1b, fidelidad del original, hecho en el PC; siguen el estudio D1, los bloques 2–8 y el estudio de diseño D1–D7), capacidades gratuitas y premium de las referencias con medios propios o con licencia compatible, plan y matriz en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md` (8 bloques; empieza por la base de proyectos y exportación; Windows no valida AVFoundation, así que cada bloque queda pendiente de simulador/iPhone); 3) comparar dos versiones de un contrato o factura; 4) panel de acciones y multiselección; 5) menús y recorridos; 6) seguridad defensiva y privacidad; 7) reglas dentro de la app; después, lo pendiente de la lista de 20 (CSV de luz, deudas, sobres…). Hecho: vehículos en el mapa `b881281`, trazado oficial `e59e15a`, relaciones `c193cc6` |
+| Plan del 22-dic (encargos ampliados de Codex) | En curso, por bloques completos | Orden: 1) buscador universal con operadores — hecho `7832f63`; 2) **editor de fotos y vídeo** (bloque 1 hecho en el PC, sin probar en iPhone; 1b, fidelidad del original, hecho en el PC; estudio de diseño D1, hecho en el PC el 23-dic; siguen los bloques 2–8 y D2–D7), capacidades gratuitas y premium de las referencias con medios propios o con licencia compatible, plan y matriz en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md` (8 bloques; empieza por la base de proyectos y exportación; Windows no valida AVFoundation, así que cada bloque queda pendiente de simulador/iPhone); 3) comparar dos versiones de un contrato o factura; 4) panel de acciones y multiselección; 5) menús y recorridos; 6) seguridad defensiva y privacidad; 7) reglas dentro de la app; después, lo pendiente de la lista de 20 (CSV de luz, deudas, sobres…). Hecho: vehículos en el mapa `b881281`, trazado oficial `e59e15a`, relaciones `c193cc6` |
 | Enlazar la app y probar en el iPhone todo lo de hoy | Pendiente | El Kotlin de iPhone compila en Windows; enlazar y el Swift necesitan macOS / GitHub Actions; sin gasto ni subida |
 | Suite de escritorio completa | Hecha (19-dic, sobre `7fd32d7`) | 154 clases en 12 grupos en serie: 2.004 pruebas, 0 fallos. Antes, sobre `46b0e2d`: 1.996. Antes, sobre `a458c5f`: 151 clases en 12 grupos en serie: 1.955 pruebas, 0 fallos. Antes, sobre `91c0065`: 149 clases en 12 grupos en serie: 1.931 pruebas, 0 fallos (un corte por memoria paró el grupo 1, que se repitió entero). Antes, sobre `1b7948b`: 1.912. Después cambió solo el mover archivos de Device Tools: repetidas las 4 clases que usan el TV simulado y `ArquitecturaTest`. Una omitida a propósito: `BuscadorArchivosTest.redReal` (necesita Internet, `ALLTHIS_RED=1`). Segundos por grupo (0–11): 47, 42, 46, 38, 46, 123, 93, 156, 56, 51, 23, 56 |
 | Compilar Android tras tocar archivos compartidos (`HomeDecor.kt`, `Inputs.kt`) | Hecho (19-dic) | `:app:assembleDebug` sin conexión con el botón nuevo y la pestaña Tarjetas, salida 0. Falta verlo en un móvil |

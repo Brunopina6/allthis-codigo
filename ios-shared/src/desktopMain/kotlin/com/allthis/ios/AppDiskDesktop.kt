@@ -43,9 +43,11 @@ actual object AppDisk {
     actual fun delete(path: String): Boolean = File(path).delete()
     actual fun readText(path: String): String? = File(path).takeIf { it.isFile }?.readText()
 
-    actual fun writeText(path: String, text: String): Boolean = runCatching {
+    actual fun writeText(path: String, text: String): Boolean = writeBytes(path, text.encodeToByteArray())
+
+    actual fun writeBytes(path: String, bytes: ByteArray): Boolean = runCatching {
         val f = File(path); f.parentFile?.mkdirs()
-        val tmp = File(f.path + ".tmp"); tmp.writeText(text)
+        val tmp = File(f.path + ".tmp"); tmp.writeBytes(bytes)
         if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) } else true
     }.getOrDefault(false)
 

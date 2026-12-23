@@ -79,8 +79,8 @@ fun PhotoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
 
     // Cómo ha acabado una exportación que siguió al salir del editor. Lo terminado se dice una vez.
     val exports by PhotoExporter.states.collectOnUi()
-    DisposableEffect(Unit) { onDispose { PhotoExporter.states.value.keys.forEach(PhotoExporter::clearDone); PhotoShelf.say(null) } }
-    val exportText = exports.values.mapNotNull { s ->
+    DisposableEffect(Unit) { onDispose { PhotoExporter.states.value.keys.filter { it.startsWith("p") }.forEach(PhotoExporter::clearDone); PhotoShelf.say(null) } }
+    val exportText = exports.values.filter { it.id.startsWith("p") }.mapNotNull { s ->
         when (s) {
             is ExportState.Working -> "${s.text} Puedes seguir usando AllThis."
             is ExportState.Ready -> "Hay una foto lista para compartir: abre su proyecto."

@@ -193,7 +193,8 @@ enum class ExportSize(val label: String, val side: Int) { FULL("Original", 0), L
 
 enum class ExportQuality(val label: String, val q: Float) { HIGH("Alta", 0.92f), MEDIUM("Media", 0.8f) }
 
-data class ExportResult(val path: String?, val width: Int, val height: Int, val bytes: Long, val error: String?)
+/** [note]: algo que hay que saber del resultado aunque haya salido bien. */
+data class ExportResult(val path: String?, val width: Int, val height: Int, val bytes: Long, val error: String?, val note: String? = null)
 
 object PhotoExport {
     const val CANCELLED = "Exportación cancelada."
@@ -217,7 +218,7 @@ object PhotoExport {
         PhotoRenders.one {
             val plan = PhotoGeometry.plan(p.width, p.height, p.history.current, size.side)
             val free = AppDisk.space()?.free
-            if (free != null && free < neededBytes(plan.width, plan.height)) return@one ExportResult(null, plan.width, plan.height, 0, "No hay espacio libre suficiente. El proyecto sigue guardado: libera espacio y vuelve a intentarlo.")
+            if (free != null && free < neededBytes(plan.width, plan.height)) return@one ExportResult(null, plan.width, plan.height, 0, "No hay espacio libre suficiente. El proyecto no ha cambiado: libera espacio y vuelve a intentarlo.")
             val stop = { cancelled() || !isActive }
             if (stop()) return@one ExportResult(null, plan.width, plan.height, 0, CANCELLED)
             // La copia de trabajo tiene que ser la que se importó: con otra, el recorte y el giro saldrían mal sin avisar.
@@ -226,13 +227,13 @@ object PhotoExport {
             val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "foto-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "foto" }}-$now.jpg"
             val err = PhotoEngine.render(PhotoProjects.original(p), plan, quality.q, out)
             if (stop()) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, CANCELLED) }
-            if (err != null) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, "$err El proyecto sigue guardado; puedes reintentarlo.") }
+            if (err != null) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, "$err El proyecto no ha cambiado; puedes reintentarlo.") }
             // Comprobar el resultado: existe, no está vacío y tiene el tamaño pedido.
             val bytes = AppDisk.size(out) ?: 0
             val dims = PhotoEngine.size(out)
             if (bytes <= 0 || dims == null || dims != plan.width to plan.height) {
                 discard(out)
-                return@one ExportResult(null, plan.width, plan.height, 0, "El archivo exportado no ha salido bien. El proyecto sigue guardado; puedes reintentarlo.")
+                return@one ExportResult(null, plan.width, plan.height, 0, "El archivo exportado no ha salido bien. El proyecto no ha cambiado; puedes reintentarlo.")
             }
             ExportResult(out, plan.width, plan.height, bytes, null)
         }

@@ -23,6 +23,8 @@ data class DesignItem(
     /** Archivo de la imagen dentro de la carpeta del diseño (copia exacta) y sus medidas. */
     val file: String? = null, val fileW: Int = 0, val fileH: Int = 0,
 ) {
+    fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> "Imagen"; DesignKind.SHAPE -> shape.label }
+
     /** Medio ancho y medio alto del rectángulo recto que lo contiene ya girado. */
     fun halfBounds(): Pair<Float, Float> {
         val r = rotation * PI / 180; val c = abs(cos(r)); val s = abs(sin(r))
@@ -41,6 +43,8 @@ data class DesignItem(
 @Serializable
 data class DesignPage(val width: Int, val height: Int, val background: Long? = 0xFFFFFFFF, val items: List<DesignItem> = emptyList()) {
     fun item(id: Int?) = items.firstOrNull { it.id == id }
+    /** Nombre de cada objeto; los que se llaman igual van numerados, para distinguirlos sin verlos. */
+    fun titles(): Map<Int, String> = items.groupBy { it.title() }.flatMap { (t, l) -> l.sortedBy { it.id }.mapIndexed { n, i -> i.id to if (l.size == 1) t else "$t, ${n + 1} de ${l.size}" } }.toMap()
     private fun nextId() = (items.maxOfOrNull { it.id } ?: 0) + 1
 
     fun plus(i: DesignItem): DesignPage = copy(items = items + i.copy(id = nextId()))
@@ -86,7 +90,10 @@ object Designs {
     const val MIN_SIDE = 64
     /** Más grande no se deja hasta medir la memoria en el iPhone (16 MP son 64 MB al exportar). */
     const val MAX_PIXELS = 16_000_000L
+    /** Lado máximo: un JPEG no admite más de 65 535 y los objetos se colocan hasta 20 000. */
+    const val MAX_SIDE = 16_000
     const val MIN_ITEM = 8f
+    const val MAX_TEXT = 2_000
 
     val sizes = listOf(
         DesignSize("Publicación cuadrada", 1080, 1080), DesignSize("Publicación vertical", 1080, 1350), DesignSize("Historia", 1080, 1920),
@@ -98,9 +105,13 @@ object Designs {
     fun sizeProblem(w: Int?, h: Int?): String? = when {
         w == null || h == null -> "Escribe el ancho y el alto en píxeles."
         w < MIN_SIDE || h < MIN_SIDE -> "Cada lado tiene que medir al menos $MIN_SIDE píxeles."
+        w > MAX_SIDE || h > MAX_SIDE -> "Cada lado puede medir como mucho $MAX_SIDE píxeles."
         w.toLong() * h > MAX_PIXELS -> "Es demasiado grande. Por ahora, hasta ${MAX_PIXELS / 1_000_000} millones de píxeles (por ejemplo, 4000 × 4000)."
         else -> null
     }
+
+    /** Las primeras [max] letras sin partir un emoji: medio emoji no se puede escribir en el iPhone y el diseño no se guardaría. */
+    fun cut(t: String, max: Int): String = t.take(max).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
 
     private fun ok(v: Float, or: Float) = if (v.isNaN() || v.isInfinite()) or else v
 
@@ -108,8 +119,37 @@ object Designs {
     fun sane(i: DesignItem): DesignItem = i.copy(
         x = ok(i.x, 0f).coerceIn(-20_000f, 20_000f), y = ok(i.y, 0f).coerceIn(-20_000f, 20_000f),
         w = ok(i.w, 100f).coerceIn(MIN_ITEM, 20_000f), h = ok(i.h, 100f).coerceIn(MIN_ITEM, 20_000f),
-        rotation = angle(ok(i.rotation, 0f)), opacity = ok(i.opacity, 1f).coerceIn(0f, 1f), fontSize = ok(i.fontSize, 64f).coerceIn(6f, 2_000f), text = i.text.take(2_000),
+        rotation = angle(ok(i.rotation, 0f)), opacity = ok(i.opacity, 1f).coerceIn(0f, 1f), fontSize = ok(i.fontSize, 64f).coerceIn(6f, 2_000f), text = cut(i.text, MAX_TEXT),
     )
+
+    /** [i] a [f] veces su tamaño, sin deformarse aunque llegue a un límite. En un texto crece también la letra. */
+    fun scaled(i: DesignItem, f: Float): DesignItem {
+        var lo = MIN_ITEM / minOf(i.w, i.h); var hi = 20_000f / maxOf(i.w, i.h)
+        if (i.kind == DesignKind.TEXT) { lo = maxOf(lo, 6f / i.fontSize); hi = minOf(hi, 2_000f / i.fontSize) }
+        val k = ok(f, 1f).coerceIn(minOf(lo, 1f), maxOf(hi, 1f))
+        return i.copy(w = i.w * k, h = i.h * k, fontSize = if (i.kind == DesignKind.TEXT) i.fontSize * k else i.fontSize)
+    }
+
+    /** Pega [i] a un lado del lienzo o lo centra; −1, 0 o 1 en cada sentido, null para dejarlo como está. */
+    fun placed(p: DesignPage, i: DesignItem, across: Int? = null, down: Int? = null): DesignItem {
+        val (hw, hh) = i.halfBounds()
+        fun at(side: Int, half: Float, total: Int) = when (side) { -1 -> half; 1 -> total - half; else -> total / 2f }
+        return i.copy(x = across?.let { at(it, hw, p.width) } ?: i.x, y = down?.let { at(it, hh, p.height) } ?: i.y)
+    }
+
+    /** Colores con nombre (el que dice VoiceOver). */
+    val colors: List<Pair<String, Long>> = listOf(
+        "Negro" to 0xFF1A1A1A, "Gris oscuro" to 0xFF555555, "Gris" to 0xFF9A9A9A, "Gris claro" to 0xFFE2E2E2, "Blanco" to 0xFFFFFFFF, "Crema" to 0xFFFAF1DD,
+        "Amarillo" to 0xFFF4C430, "Naranja" to 0xFFEE8434, "Coral" to 0xFFEF6F6C, "Rojo" to 0xFFC62828, "Granate" to 0xFF6D1B2E, "Rosa" to 0xFFF2A7C3,
+        "Violeta" to 0xFF7E57C2, "Azul marino" to 0xFF1B2F55, "Azul" to 0xFF2F6FDE, "Azul claro" to 0xFFA9D3F5, "Turquesa" to 0xFF2A9D8F, "Verde" to 0xFF3F6E46, "Verde claro" to 0xFFBFD8B8, "Marrón" to 0xFF7A5236,
+    )
+
+    fun hex(c: Long) = "#" + (c and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
+    /** «#3F6E46» o «3F6E46»; null si no es un color. */
+    fun parseHex(t: String): Long? = t.trim().removePrefix("#").takeIf { s -> s.length == 6 && s.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' } }?.let { 0xFF000000 or it.toLong(16) }
+    fun colorName(c: Long) = colors.firstOrNull { it.second == c }?.first ?: hex(c)
+    /** ¿Se lee mejor en blanco lo que vaya encima? */
+    fun dark(c: Long) = 0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255) < 140
 
     /** Entre −180 y 180. */
     fun angle(a: Float): Float { val r = ((a % 360) + 360) % 360; return if (r > 180) r - 360 else r }
@@ -136,7 +176,7 @@ object Designs {
     }
 
     /** Objeto nuevo en el centro, con un tamaño proporcionado al lienzo. */
-    fun text(p: DesignPage, text: String): DesignItem { val f = minOf(p.width, p.height) * 0.08f; return DesignItem(0, DesignKind.TEXT, p.width / 2f, p.height / 2f, p.width * 0.8f, f * 1.4f, text = text, fontSize = f, bold = true) }
+    fun text(p: DesignPage, text: String): DesignItem { val f = minOf(p.width, p.height) * 0.08f; return DesignItem(0, DesignKind.TEXT, p.width / 2f, p.height / 2f, p.width * 0.8f, f * 1.4f, text = text, fontSize = f, bold = true, color = if (p.background?.let(::dark) == true) 0xFFFFFFFF else 0xFF1A1A1A) }
     fun shape(p: DesignPage, s: DesignShape): DesignItem { val m = minOf(p.width, p.height) * 0.35f; return DesignItem(0, DesignKind.SHAPE, p.width / 2f, p.height / 2f, if (s == DesignShape.LINE) m * 1.6f else m, if (s == DesignShape.LINE) m * 0.03f + MIN_ITEM else m, shape = s, color = 0xFF3F6E46) }
     fun image(p: DesignPage, file: String, w: Int, h: Int): DesignItem {
         val k = minOf(p.width * 0.7f / w, p.height * 0.7f / h)

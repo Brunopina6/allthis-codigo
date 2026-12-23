@@ -90,6 +90,13 @@ actual object AppDisk {
         return ok
     }
 
+    actual fun writeBytes(path: String, bytes: ByteArray): Boolean {
+        fm.createDirectoryAtPath(path.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null)
+        val ok = bytes.toNSData().writeToFile(path, atomically = true)
+        if (ok) fm.setAttributes(mapOf(NSFileProtectionKey to NSFileProtectionComplete), ofItemAtPath = path, error = null)
+        return ok
+    }
+
     actual fun space(): DiskSpace? {
         val docs = documents()
         val a = fm.attributesOfFileSystemForPath(docs, error = null) ?: return null

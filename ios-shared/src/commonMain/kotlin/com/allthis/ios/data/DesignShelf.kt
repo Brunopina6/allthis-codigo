@@ -1,0 +1,68 @@
+package com.allthis.ios.data
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
+
+/** Añadir fotos a un diseño y borrar diseños. Como [PhotoShelf], vive fuera de la pantalla: el bloqueo de la app no pierde la foto elegida. */
+internal object DesignShelf {
+    /** [adding]: diseño que espera una foto; [receiving]: ya está elegida y se está trayendo. [messages]: lo que hay que decir en cada diseño. */
+    data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val listMessage: String? = null, val changes: Int = 0)
+
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+    /** Editores abiertos: la imagen la ponen ellos, para no pisar lo que se esté cambiando. */
+    private val editors = mutableMapOf<String, (DesignImage) -> Unit>()
+
+    /** Texto a medio escribir de un editor que se cerró solo (bloqueo de la app). [item]: null si era un texto nuevo. */
+    data class Draft(val item: Int?, val text: String)
+    private val drafts = mutableMapOf<String, Draft>()
+    fun keepDraft(id: String, d: Draft) { drafts[id] = d }
+    fun takeDraft(id: String): Draft? = drafts.remove(id)
+
+    fun attach(id: String, onImage: (DesignImage) -> Unit) { editors[id] = onImage }
+    fun detach(id: String, onImage: (DesignImage) -> Unit) { if (editors[id] === onImage) editors.remove(id) }
+    fun say(id: String, text: String?) = _state.update { it.copy(messages = if (text == null) it.messages - id else it.messages + (id to text)) }
+    fun sayList(text: String?) = _state.update { it.copy(listMessage = text) }
+    fun changed() = _state.update { it.copy(changes = it.changes + 1) }
+
+    fun pick(id: String, ui: CoroutineContext) {
+        if (_state.value.receiving || PhotoShelf.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        say(id, null)
+        PhotoPicker.pick({ _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
+            if (path == null) { _state.update { it.copy(adding = null, receiving = false) }; say(id, err); return@pick }
+            _state.update { it.copy(adding = id, receiving = false) }
+            work.launch(ui) {
+                val r = try { PhotoRenders.one { DesignProjects.addImage(id, path) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
+                PhotoExport.discard(path)
+                val img = r.getOrNull()
+                val editor = editors[id]
+                val problem = when {
+                    img == null -> r.exceptionOrNull()?.message ?: "No se ha podido abrir esa foto."
+                    editor != null -> { editor(img); null }
+                    else -> { PhotoExporter.edited(id); DesignProjects.placeImage(id, img) }
+                } ?: img?.takeIf { it.file.endsWith(".tif") }?.let { "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG." }
+                _state.update { it.copy(adding = null, changes = it.changes + 1) }
+                // De un diseño ya borrado no hay nada que decir.
+                if (problem != null && DesignProjects.exists(id)) say(id, problem)
+            }
+        }
+    }
+
+    fun delete(id: String, ui: CoroutineContext) {
+        if (id in _state.value.deleting) return
+        PhotoExporter.forget(id); DesignProjects.dropUnsaved(id); drafts.remove(id)
+        _state.update { it.copy(deleting = it.deleting + id, messages = it.messages - id, listMessage = null) }
+        work.launch(ui) {
+            val ok = try { PhotoRenders.one { DesignProjects.delete(id) } } catch (e: Exception) { false }
+            _state.update { it.copy(deleting = it.deleting - id, listMessage = if (ok) it.listMessage else "No se ha podido borrar del todo. Vuelve a intentarlo.", changes = it.changes + 1) }
+        }
+    }
+}

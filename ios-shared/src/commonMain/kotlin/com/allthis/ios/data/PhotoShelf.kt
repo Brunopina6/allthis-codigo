@@ -29,6 +29,7 @@ internal object PhotoShelf {
     /** Elegir una foto y crear su proyecto. La respuesta del selector llega aunque la lista ya no esté. */
     fun pick(ui: CoroutineContext, name: () -> String) {
         if (_state.value.receiving || _state.value.creating) return
+        if (DesignShelf.state.value.receiving) return say("Ya se está trayendo otra foto. Espera a que termine.")
         say(null)
         PhotoPicker.pick({ _state.update { it.copy(receiving = true) } }) { path, err ->
             _state.update { it.copy(receiving = false, message = err) }

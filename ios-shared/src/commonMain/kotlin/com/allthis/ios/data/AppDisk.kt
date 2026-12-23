@@ -30,5 +30,7 @@ expect object AppDisk {
     fun readText(path: String): String?
     /** Escritura atómica y protegida por iOS. */
     fun writeText(path: String, text: String): Boolean
+    /** Igual que [writeText], con los bytes tal cual. */
+    fun writeBytes(path: String, bytes: ByteArray): Boolean
     fun space(): DiskSpace?
 }

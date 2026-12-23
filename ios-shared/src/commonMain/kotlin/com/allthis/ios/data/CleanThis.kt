@@ -56,6 +56,7 @@ object CleanThis {
             first in setOf("copias", "backups", "copia") || name.endsWith(".allthis") -> "Copia de seguridad"
             first == TRASH.lowercase() -> "Papelera"
             first == PhotoProjects.DIR -> "Proyecto del editor de fotos: bórralo desde el editor"
+            first == DesignProjects.DIR -> "Diseño del estudio: bórralo desde el estudio de diseño"
             name.endsWith(".json") && '/' !in r -> "Datos de AllThis"
             else -> null
         }

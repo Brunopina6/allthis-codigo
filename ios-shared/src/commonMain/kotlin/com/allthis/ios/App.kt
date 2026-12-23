@@ -203,6 +203,9 @@ sealed interface Screen {
     data object CleanThis : Screen
     /** Editor de fotos (22-dic): elegir foto y proyectos; [PhotoProject] abre uno. */
     data object PhotoEditor : Screen
+    /** Estudio de diseño (23-dic): lista y tamaños; [Design] abre uno. */
+    data object Designs : Screen
+    data class Design(val id: String) : Screen
     data class PhotoProject(val id: String) : Screen
     data object DeviceTools : Screen
     // Captura: tiques, nóminas, Atajos y enlaces allthis://
@@ -325,6 +328,7 @@ object IosAvailability {
             com.allthis.ios.data.OwnNodes.COMPARE to Screen.PriceCompare,
             // Editor de fotos (22-dic): nodo solo del iPhone en Herramientas.
             com.allthis.ios.data.OwnNodes.EDITOR to Screen.PhotoEditor,
+            com.allthis.ios.data.OwnNodes.DESIGN to Screen.Designs,
             // «Gastos desde avisos del banco» (0.14): en el iPhone es la captura automática con Apple Pay y Atajos (antes decía «No en iOS»).
             "finance.bank" to Screen.BankCapture)
 
@@ -883,6 +887,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.PriceCompare -> com.allthis.ios.ui.PriceCompareScreen(store, go, back)
                         Screen.PhotoEditor -> com.allthis.ios.ui.PhotoEditorHomeScreen({ go(Screen.PhotoProject(it)) }, back)
                         is Screen.PhotoProject -> com.allthis.ios.ui.PhotoEditorScreen(s.id, back)
+                        Screen.Designs -> com.allthis.ios.ui.DesignHomeScreen({ go(Screen.Design(it)) }, back)
+                        is Screen.Design -> com.allthis.ios.ui.DesignEditorScreen(s.id, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)
                         Screen.Received -> com.allthis.ios.ui.ReceivedListScreen(data, store, go, back)
                         Screen.Permissions -> com.allthis.ios.ui.PermissionsScreen(data, store, back) { go(Screen.PermissionGuide()) }

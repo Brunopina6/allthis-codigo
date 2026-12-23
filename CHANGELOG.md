@@ -1,5 +1,15 @@
 # Changelog
 
+## Sin versión · Estudio de diseño · 23-dic-2026 · sin publicar
+
+- **Estudio de diseño nuevo**, en Herramientas › Fotos y diseño: carteles, invitaciones, tarjetas y publicaciones.
+  - Textos, fotos y formas que se mueven con guías, se amplían, se giran y se ordenan por capas.
+  - Tamaños habituales o la medida que quieras.
+  - Exporta en PNG (con fondo transparente si quieres), JPEG o PDF.
+- **Se guarda solo**, con deshacer y rehacer. Los diseños no van en las copias de AllThis.
+- El PDF lleva la página como imagen: el texto no se puede seleccionar.
+- Pendiente de probar en un iPhone.
+
 ## Sin versión · Editor de fotos · 22-dic-2026 · sin publicar
 
 - **Editor de fotos nuevo**, en Herramientas › Fotos:

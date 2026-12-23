@@ -1,0 +1,136 @@
+package com.allthis.ios.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Un diseño guardado: su historial entero (el lienzo actual es uno de sus pasos). [version] va siempre escrita. */
+@Serializable
+data class DesignProject(val id: String, val name: String, val createdAt: Long, val updatedAt: Long, val history: DesignHistory, val version: Int) {
+    val page: DesignPage get() = history.current
+}
+
+data class DesignEntry(val id: String, val project: DesignProject?, val problem: String?)
+
+/** Una imagen ya copiada a la carpeta de un diseño. */
+data class DesignImage(val file: String, val width: Int, val height: Int)
+
+/**
+ * Diseños en Documentos/disenos/<id>/: `proyecto.json` (guardado atómico) y `img-….<ext>`, copias exactas de las fotos añadidas. Mismas
+ * garantías que [PhotoProjects]: uno que no se puede leer se enseña como dañado, nunca se toma por vacío ni se sobrescribe. Una imagen
+ * que ya no se usa se queda en la carpeta hasta borrar el diseño: así deshacer siempre la encuentra.
+ */
+object DesignProjects {
+    const val DIR = "disenos"
+    const val FILE = "proyecto.json"
+    const val VERSION = 1
+    /** Un PNG o un WebP se abren enteros (para conservar la transparencia): 16 MP son 64 MB. Los demás formatos se abren ya reducidos. */
+    const val MAX_ALPHA_PIXELS = 16_000_000L
+    // Sin los valores por defecto: con 100 pasos de historial, el archivo ocupa la tercera parte. Cambiar un valor por defecto en
+    // Design.kt cambiaría los diseños guardados: hace falta subir [VERSION].
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+    fun root() = AppDisk.documents() + "/" + DIR
+    fun dir(id: String) = root() + "/" + id
+    fun path(id: String, file: String) = dir(id) + "/" + file
+    private fun projectFile(id: String) = dir(id) + "/" + FILE
+    private fun safeId(id: String) = id.startsWith("d") && id.all { it.isLetterOrDigit() || it == '-' }
+    private fun safeFile(f: String) = f.startsWith("img-") && f.substringAfterLast('.') in PhotoFormats.extensions && f.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
+
+    fun exists(id: String) = safeId(id) && AppDisk.exists(projectFile(id))
+
+    fun create(name: String, width: Int, height: Int, now: Long = Store.now()): Result<DesignProject> {
+        Designs.sizeProblem(width, height)?.let { return Result.failure(IllegalArgumentException(it)) }
+        val p = DesignProject("d$now-" + (1000..9999).random(), cleanName(name), now, now, DesignHistory(listOf(DesignPage(width, height))), VERSION)
+        return write(p).map { p }
+    }
+
+    fun cleanName(name: String) = Designs.cut(name.trim(), 60).ifBlank { "Diseño" }
+
+    private fun write(p: DesignProject): Result<Unit> =
+        if (AppDisk.writeText(projectFile(p.id), json.encodeToString(DesignProject.serializer(), p))) Result.success(Unit)
+        else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
+
+    /** Guardado atómico. No vuelve a crear un diseño que ya se borró. */
+    fun save(p: DesignProject): Result<Unit> = when {
+        !safeId(p.id) -> Result.failure(IllegalArgumentException("Diseño no válido"))
+        !AppDisk.exists(projectFile(p.id)) -> Result.failure(IllegalStateException("Este diseño ya no está en el iPhone: no se puede guardar."))
+        else -> write(p)
+    }
+
+    fun load(id: String): DesignEntry {
+        if (!safeId(id)) return DesignEntry(id, null, "Nombre de diseño no válido")
+        val text = AppDisk.readText(projectFile(id)) ?: return DesignEntry(id, null, "No se puede leer el diseño ahora")
+        val p = runCatching { json.decodeFromString(DesignProject.serializer(), text) }.getOrNull() ?: return DesignEntry(id, null, DAMAGED)
+        if (p.id != id) return DesignEntry(id, null, "El diseño no coincide con su carpeta")
+        // Uno de una versión posterior puede llevar cosas que aquí se perderían al guardar.
+        if (p.version > VERSION) return DesignEntry(id, null, "Este diseño se hizo con una versión más nueva de AllThis; no se ha tocado")
+        val h = sane(p.history) ?: return DesignEntry(id, null, DAMAGED)
+        return DesignEntry(id, p.copy(history = h), null)
+    }
+
+    private const val DAMAGED = "El archivo del diseño está dañado; no se ha tocado"
+
+    private fun sane(h: DesignHistory): DesignHistory? {
+        if (h.index !in h.states.indices) return null
+        val pages = h.states.map { p ->
+            if (Designs.sizeProblem(p.width, p.height) != null || p.items.map { it.id }.let { ids -> ids.toSet().size != ids.size }) return null
+            if (p.items.any { i -> i.kind == DesignKind.IMAGE && (i.file == null || !safeFile(i.file) || i.fileW <= 0 || i.fileH <= 0) }) return null
+            p.copy(items = p.items.map(Designs::sane))
+        }
+        return h.copy(states = pages)
+    }
+
+    /** Cambios que no se pudieron guardar y cuya pantalla se cerró sin preguntar. Solo en memoria e hilo de la interfaz. */
+    private val unsaved = mutableMapOf<String, DesignProject>()
+    fun keepUnsaved(p: DesignProject) { unsaved[p.id] = p }
+    fun dropUnsaved(id: String) { unsaved.remove(id) }
+
+    /** Abre [id] con lo que quedara sin guardar. El segundo valor dice por qué sigue sin poderse guardar. */
+    fun open(id: String): Pair<DesignEntry, String?> {
+        val p = unsaved[id] ?: return load(id) to null
+        val err = save(p).exceptionOrNull()?.message
+        if (err == null) dropUnsaved(id)
+        return DesignEntry(id, p, null) to err
+    }
+
+    /** Copia exacta de la foto [tempPath] a la carpeta del diseño. Fuera del hilo principal. */
+    fun addImage(id: String, tempPath: String): Result<DesignImage> {
+        fun no(t: String) = Result.failure<DesignImage>(IllegalStateException(t))
+        if (!safeId(id) || !AppDisk.exists(projectFile(id))) return no("Este diseño ya no está en el iPhone.")
+        val (w, h) = PhotoEngine.size(tempPath) ?: return no("No se puede leer esa imagen.")
+        val ext = tempPath.substringAfterLast('.').lowercase().takeIf { it in PhotoFormats.extensions } ?: "jpg"
+        val max = if (opensWhole(ext)) MAX_ALPHA_PIXELS else PhotoProjects.MAX_PIXELS
+        if (w.toLong() * h > max) return no("Es demasiado grande (${w}×$h). Por ahora, hasta ${max / 1_000_000} megapíxeles en ${PhotoFormats.label(ext)}.")
+        val file = "img-${Store.now()}-${(1000..9999).random()}.$ext"
+        return if (AppDisk.move(tempPath, path(id, file))) Result.success(DesignImage(file, w, h)) else no("No hay sitio para copiar la foto.")
+    }
+
+    /** Formatos con transparencia que se abren enteros, sin pasar por JPEG. */
+    fun opensWhole(file: String) = file.substringAfterLast('.') in setOf("png", "webp")
+
+    /** Pone una imagen en un diseño cuyo editor ya no está abierto. Devuelve el motivo si no se ha podido. */
+    fun placeImage(id: String, img: DesignImage): String? {
+        val e = open(id).first
+        val p = e.project ?: return e.problem
+        val next = p.copy(history = p.history.push(p.page.plus(Designs.image(p.page, img.file, img.width, img.height))), updatedAt = Store.now())
+        val err = save(next).exceptionOrNull()?.message
+        if (err != null && AppDisk.exists(projectFile(id))) keepUnsaved(next)
+        return err
+    }
+
+    fun rename(id: String, name: String): String? {
+        val e = open(id).first
+        return save((e.project ?: return e.problem).copy(name = cleanName(name))).exceptionOrNull()?.message
+    }
+
+    fun list(): List<DesignEntry> = AppDisk.list(root()).map { it.path.removePrefix(root() + "/").substringBefore('/') }.distinct().filter(::safeId).map { load(it) }
+        .sortedByDescending { it.project?.updatedAt ?: 0L }
+
+    /** Borra el diseño y las copias de sus imágenes. La fototeca no se toca. */
+    fun delete(id: String): Boolean {
+        if (!safeId(id)) return false
+        AppDisk.list(dir(id)).forEach { AppDisk.delete(it.path) }
+        AppDisk.delete(dir(id))
+        return AppDisk.list(dir(id)).isEmpty()
+    }
+}

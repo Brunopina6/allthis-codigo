@@ -1,0 +1,305 @@
+package com.allthis.ios
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import com.allthis.core.common.modules.NodeIds
+import com.allthis.ios.data.AppDisk
+import com.allthis.ios.data.DesignAlign
+import com.allthis.ios.data.DesignItem
+import com.allthis.ios.data.DesignKind
+import com.allthis.ios.data.DesignProject
+import com.allthis.ios.data.DesignProjects
+import com.allthis.ios.data.DesignShelf
+import com.allthis.ios.data.Designs
+import com.allthis.ios.data.Device
+import com.allthis.ios.data.GoTo
+import com.allthis.ios.data.MediaSave
+import com.allthis.ios.data.OwnNodes
+import com.allthis.ios.data.PhotoEngine
+import com.allthis.ios.data.PhotoExporter
+import com.allthis.ios.data.PhotoPicker
+import com.allthis.ios.data.Store
+import com.allthis.ios.ui.DesignFrame
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.math.abs
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Recorridos del estudio de diseño en pantalla: crear, tocar el lienzo, controles, capas, fotos, guardar, exportar y fallar. */
+class DisenoPantallaTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Before fun antes() {
+        System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-disenoui").toFile().path)
+        PhotoEngine.failWith = null; AppDisk.fakeSpace = null; MediaSave.saved.clear(); MediaSave.refuse = null; Device.photo = null; Device.shared = null
+    }
+    @After fun despues() { PhotoPicker.cancel(); PhotoPicker.hold = false; PhotoExporter.states.value.keys.forEach(PhotoExporter::forget); PhotoEngine.failWith = null; MediaSave.refuse = null; Device.photo = null }
+
+    private var pantalla by mutableStateOf<Screen>(Screen.Designs)
+    private var letra by mutableStateOf(1f)
+    private var medida by mutableStateOf(DpSize(390.dp, 740.dp))
+    private fun abre(s: Screen) {
+        pantalla = s; val store = Store()
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, letra)) { Box(Modifier.requiredSize(medida)) { EnHiloInterfaz { androidx.compose.runtime.key(pantalla) { AllThisIosApp(store, pantalla) } } } }
+        }
+        rule.waitForIdle()
+    }
+    private fun espera(tag: String) = try { rule.waitUntil(15_000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) {
+        val seen = rule.onAllNodes(SemanticsMatcher("todo") { true }).fetchSemanticsNodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) ?: it.config.getOrNull(SemanticsProperties.Text)?.joinToString() }
+        throw AssertionError("No aparece $tag; se ve: $seen", e)
+    }
+    private fun toca(tag: String) { rule.onNodeWithTag(tag).performClick(); rule.waitForIdle() }
+    private fun tocaPanel(tag: String) { rule.onNodeWithTag(tag).performScrollTo().performClick(); rule.waitForIdle() }
+    /** El panel se desplaza en los dos sentidos: primero arriba del todo y luego de lado hasta la herramienta. */
+    private fun herramienta(tag: String) { rule.onNodeWithTag("diseno-elegido").performScrollTo(); tocaPanel(tag) }
+    private fun pon(tag: String, v: Float) { rule.onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; rule.waitForIdle() }
+    private fun hay(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+
+    private val forma = DesignItem(0, DesignKind.SHAPE, 300f, 300f, 240f, 160f, color = 0xFFCC2020)
+    private fun con(vararg i: DesignItem): DesignProject { val p = DesignProjects.create("Prueba", 1000, 1000, 1000).getOrThrow(); return p.copy(history = p.history.push(i.fold(p.page) { a, b -> a.plus(b) })).also { DesignProjects.save(it).getOrThrow() } }
+    private fun disco(p: DesignProject) = DesignProjects.load(p.id).project!!
+    private fun objeto(p: DesignProject, id: Int = 1) = disco(p).page.item(id)!!
+    private fun abreDiseno(p: DesignProject) { abre(Screen.Design(p.id)); espera("diseno-lienzo") }
+
+    private fun marco(p: DesignProject): DesignFrame { val s = rule.onNodeWithTag("diseno-lienzo").fetchSemanticsNode().size; return DesignFrame(p.page, Size(s.width.toFloat(), s.height.toFloat()), with(rule.density) { 14.dp.toPx() }) }
+    private fun gesto(puntos: List<Offset>) { rule.onNodeWithTag("diseno-lienzo").performTouchInput { down(puntos[0]); puntos.drop(1).forEach { advanceEventTime(16); moveTo(it) }; up() }; rule.waitForIdle() }
+    private fun arrastra(p: DesignProject, x0: Float, y0: Float, x1: Float, y1: Float) { val f = marco(p); val a = f.toScreen(x0, y0); val b = f.toScreen(x1, y1); gesto(listOf(a, a + (b - a) * 0.3f, a + (b - a) * 0.7f, b)) }
+    private fun pulsa(p: DesignProject, x: Float, y: Float) { val f = marco(p); rule.onNodeWithTag("diseno-lienzo").performTouchInput { click(f.toScreen(x, y)) }; rule.waitForIdle() }
+
+    @Test fun crearEscribirMoverSalirYSeguir() {
+        abre(Screen.Designs); espera("diseno-vacio")
+        toca("diseno-crear"); toca("diseno-tamano-1"); toca("diseno-crear-ok"); espera("diseno-lienzo")
+        val p = DesignProjects.list().single().project!!; assertEquals(1080 to 1350, p.page.width to p.page.height); assertEquals("Publicación vertical", p.name)
+        rule.onNodeWithTag("diseno-deshacer").assertIsNotEnabled()
+        toca("diseno-anadir-texto"); rule.onNodeWithTag("diseno-escribir-ok").assertIsNotEnabled()
+        rule.onNodeWithTag("diseno-escribir").performTextInput("Fiesta de verano"); toca("diseno-escribir-ok")
+        val t = objeto(p); assertEquals("Fiesta de verano", t.text); assertTrue(t.h > t.fontSize)
+        rule.onNodeWithTag("diseno-elegido").assertTextContains("Texto: Fiesta de verano")
+        val pasos = disco(p).history.states.size
+        arrastra(p, t.x, t.y, t.x + 13f, 250f)
+        objeto(p).let { assertEquals(540f, it.x, 0.01f, "se pega al centro"); assertEquals(250f, it.y, 8f) }
+        assertEquals(pasos + 1, disco(p).history.states.size, "un gesto, un paso")
+        toca("diseno-deshacer"); assertEquals(t.y, objeto(p).y); toca("diseno-rehacer"); assertEquals(250f, objeto(p).y, 8f)
+        toca("diseno-deshacer"); toca("diseno-volver"); espera("diseno-proyecto-${p.id}")
+        toca("diseno-proyecto-${p.id}"); espera("diseno-lienzo"); toca("diseno-rehacer"); assertEquals(250f, objeto(p).y, 8f)
+    }
+
+    @Test fun elegirSoltarYVolverATocarUnTexto() {
+        val p = con(forma, Designs.text(con().page, "Hola").copy(x = 500f, y = 800f)); abreDiseno(p)
+        pulsa(p, 300f, 300f); rule.onNodeWithTag("diseno-elegido").assertTextContains("Rectángulo")
+        pulsa(p, 900f, 100f); espera("diseno-nada-elegido")
+        val antes = disco(p); arrastra(p, 900f, 100f, 700f, 200f); assertEquals(antes, disco(p), "arrastrar en vacío no cambia nada")
+        pulsa(p, 500f, 800f); assertTrue(!hay("diseno-escribir")); pulsa(p, 500f, 800f); espera("diseno-escribir")
+        rule.onNodeWithTag("diseno-escribir").performTextReplacement("Adiós"); toca("diseno-escribir-ok"); assertEquals("Adiós", objeto(p, 2).text)
+        assertEquals(1, disco(p).page.items.count { it.kind == DesignKind.TEXT })
+    }
+
+    /** Con la foto de fondo elegida, un toque elige lo de encima; arrastrar sigue moviendo lo elegido. */
+    @Test fun seEligeLoQueEstaEncimaDeLoElegido() {
+        val p = con(forma.copy(x = 500f, y = 500f, w = 900f, h = 900f), forma.copy(x = 500f, y = 500f, w = 200f, h = 200f, color = 0xFF2020CC)); abreDiseno(p)
+        pulsa(p, 100f, 500f); rule.onNodeWithTag("diseno-elegido").assertTextContains("1 de 2", substring = true)
+        arrastra(p, 500f, 500f, 500f, 640f); assertEquals(640f, objeto(p).y, 12f); assertEquals(500f, objeto(p, 2).y)
+        pulsa(p, 500f, 500f); rule.onNodeWithTag("diseno-elegido").assertTextContains("2 de 2", substring = true)
+    }
+
+    /** El bloqueo de la app cierra la pantalla: lo que se estaba escribiendo sigue al volver. */
+    @Test fun loQueSeEstabaEscribiendoNoSePierde() {
+        val p = con(Designs.text(con().page, "Hola")); abreDiseno(p); toca("diseno-anadir-texto"); rule.onNodeWithTag("diseno-escribir").performTextInput("Texto a medias")
+        pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("diseno-escribir")
+        rule.onNodeWithTag("diseno-escribir").assertTextContains("Texto a medias"); toca("diseno-escribir-ok"); assertEquals("Texto a medias", objeto(p, 2).text)
+        pulsa(p, 500f, 500f); if (!hay("diseno-escribir")) pulsa(p, 500f, 500f); espera("diseno-escribir")
+        rule.onNodeWithTag("diseno-escribir").performTextReplacement("Cambiado"); pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("diseno-escribir")
+        val n = disco(p).page.items.size; toca("diseno-escribir-ok"); assertEquals(n, disco(p).page.items.size, "cambia el que era, no añade otro"); assertTrue(disco(p).page.items.any { it.text == "Cambiado" })
+        pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("diseno-lienzo"); assertTrue(!hay("diseno-escribir"), "ya usado, no vuelve a salir")
+    }
+
+    /** Un valor fuera de lo normal no hace que el deslizador se suelte a mitad del arrastre. */
+    @Test fun elDeslizadorAguantaElArrastreConValoresGrandes() {
+        val p = con(forma.copy(x = 1600f, w = 1300f)); abreDiseno(p); toca("editor-grupo-capas"); toca("diseno-capa-1"); toca("editor-grupo-objeto"); herramienta("diseno-h-place")
+        val pasos = disco(p).history.states.size
+        rule.onNodeWithTag("diseno-x").performScrollTo().performTouchInput { down(Offset(width * 0.95f, centerY)) }; for (n in 1..10) { rule.onNodeWithTag("diseno-x").performTouchInput { advanceEventTime(16); moveTo(Offset(width * (0.95f - n * 0.07f), centerY)) }; rule.waitForIdle() }; rule.onNodeWithTag("diseno-x").performTouchInput { up() }; rule.waitForIdle()
+        assertTrue(objeto(p).x < 700f, "sigue al dedo hasta el final: ${objeto(p).x}"); assertEquals(pasos + 1, disco(p).history.states.size, "un arrastre, un paso")
+    }
+
+    @Test fun losTiradoresYLosDosDedos() {
+        val p = con(forma); abreDiseno(p); pulsa(p, 300f, 300f)
+        val out = with(rule.density) { 12.dp.toPx() }
+        fun f() = marco(p)
+        fun centro() = objeto(p).let { f().toScreen(it.x, it.y) }
+        val h = f().sizeHandle(objeto(p), out); val c = centro()
+        gesto(listOf(h, h + (h - c) * 0.5f, h + (h - c)))
+        objeto(p).let { assertEquals(480f, it.w, 6f, "el doble de lejos, el doble de grande"); assertEquals(1.5f, it.w / it.h, 0.01f); assertEquals(300f, it.x) }
+        val g = f().turnHandle(objeto(p), out); val r = g - centro()
+        gesto(listOf(g, centro() + Offset(-r.y * 0.5f, r.y * 0.9f), centro() + Offset(-r.y, 0f)))
+        assertEquals(90f, objeto(p).rotation, 0.01f, "de abajo a la izquierda es un cuarto de vuelta")
+        toca("diseno-deshacer"); herramienta("diseno-h-size"); repeat(2) { tocaPanel("diseno-giro-mas") }; assertEquals(2f, objeto(p).rotation)
+        val antes = objeto(p); val m = centro()
+        rule.onNodeWithTag("diseno-lienzo").performTouchInput {
+            down(0, m + Offset(-20f, 0f)); down(1, m + Offset(20f, 0f))
+            for (n in 1..5) { advanceEventTime(16); updatePointerTo(0, m + Offset(-20f - n * 4, 0f)); updatePointerTo(1, m + Offset(20f + n * 4, 0f)); move() }
+            up(0); up(1)
+        }
+        rule.waitForIdle()
+        objeto(p).let { assertEquals(antes.w * 2, it.w, 8f); assertEquals(2f, it.rotation, 0.01f, "ampliar no endereza"); assertEquals(antes.x, it.x, 12f) }
+    }
+
+    @Test fun losControlesHacenLoMismoSinGestos() {
+        val p = con(forma); abreDiseno(p); toca("editor-grupo-capas"); toca("diseno-capa-1"); toca("editor-grupo-objeto")
+        toca("diseno-h-size"); pon("diseno-ancho", 500f); assertEquals(500f, objeto(p).w); tocaPanel("diseno-ancho-mas"); assertEquals(501f, objeto(p).w); assertEquals(160f, objeto(p).h)
+        tocaPanel("diseno-giro-menos"); assertEquals(-1f, objeto(p).rotation); pon("diseno-giro", -179f); rule.onNodeWithTag("diseno-giro-menos").assertIsNotEnabled(); assertEquals(-179f, objeto(p).rotation); tocaPanel("diseno-giro-quitar"); assertEquals(0f, objeto(p).rotation)
+        herramienta("diseno-h-place"); tocaPanel("diseno-pegar-2"); assertEquals(1000f - 501f / 2, objeto(p).x); tocaPanel("diseno-pegar-4"); assertEquals(500f, objeto(p).y); tocaPanel("diseno-x-menos"); assertEquals(1000f - 501f / 2 - 1, objeto(p).x)
+        herramienta("diseno-h-opacity"); pon("diseno-opacidad", 0.5f); assertEquals(0.5f, objeto(p).opacity)
+        herramienta("diseno-h-color"); tocaPanel("diseno-color-azul"); assertEquals(0xFF2F6FDE, objeto(p).color)
+        tocaPanel("diseno-color-otro"); rule.onNodeWithTag("diseno-color-codigo").performTextClearance(); rule.onNodeWithTag("diseno-color-codigo").performTextInput("#12"); rule.onNodeWithTag("diseno-color-codigo-ok").assertIsNotEnabled()
+        rule.onNodeWithTag("diseno-color-codigo").performTextInput("3456"); toca("diseno-color-codigo-ok"); assertEquals(0xFF123456, objeto(p).color)
+        herramienta("diseno-h-content"); tocaPanel("diseno-cambiar-star"); assertEquals("Estrella", objeto(p).shape.label)
+        toca("editor-grupo-fondo"); tocaPanel("diseno-fondo-transparente"); assertNull(disco(p).page.background); rule.onNodeWithTag("diseno-fondo-nombre").assertTextContains("Transparente")
+    }
+
+    @Test fun elTextoCambiaDeLetraYSuCajaSeAjusta() {
+        val p = con(Designs.text(con().page, "Una frase bastante larga para que ocupe dos líneas")); abreDiseno(p); pulsa(p, 500f, 500f)
+        tocaPanel("diseno-cursiva"); tocaPanel("diseno-negrita"); tocaPanel("diseno-alinear-left"); objeto(p).let { assertTrue(it.italic && !it.bold); assertEquals(DesignAlign.LEFT, it.align) }
+        herramienta("diseno-h-size"); val h = objeto(p).h; pon("diseno-letra", 160f); assertTrue(objeto(p).h > h * 1.8f, "${objeto(p).h}"); val h2 = objeto(p).h; pon("diseno-ancho", 300f); assertTrue(objeto(p).h > h2)
+    }
+
+    @Test fun capasDuplicarFijarYQuitar() {
+        val p = con(forma, forma.copy(x = 700f, color = 0xFF2020CC)); abreDiseno(p); pulsa(p, 300f, 300f)
+        toca("diseno-duplicar"); assertEquals(listOf(1, 3, 2), disco(p).page.items.map { it.id }); toca("diseno-bloquear"); assertTrue(objeto(p, 3).locked)
+        rule.onNodeWithTag("diseno-quitar").assertIsNotEnabled(); espera("diseno-fijado")
+        val antes = objeto(p, 3); arrastra(p, antes.x + 110, antes.y + 70, 600f, 900f); assertEquals(antes, objeto(p, 3), "fijado no se mueve")
+        toca("editor-grupo-capas"); tocaPanel("diseno-subir-1"); assertEquals(listOf(3, 1, 2), disco(p).page.items.map { it.id }); tocaPanel("diseno-bajar-2"); assertEquals(listOf(3, 2, 1), disco(p).page.items.map { it.id })
+        tocaPanel("diseno-candado-3"); assertTrue(!objeto(p, 3).locked)
+        tocaPanel("diseno-capa-3"); toca("editor-grupo-objeto"); toca("diseno-quitar"); assertNull(disco(p).page.item(3)); espera("diseno-nada-elegido"); toca("diseno-deshacer"); assertEquals(3, disco(p).page.items.size)
+    }
+
+    @Test fun laFotoElegidaLlegaConElEditorAbiertoOCerrado() {
+        val p = con(); Device.photo = FotoFicticia.archivo(); abreDiseno(p)
+        toca("diseno-anadir-foto"); rule.waitUntil(15_000) { disco(p).page.items.size == 1 }
+        objeto(p).let { assertEquals(400 to 300, it.fileW to it.fileH); assertEquals(500f, it.x) }; espera("diseno-elegido")
+        // La app se bloquea (o se sale) mientras la foto baja de iCloud.
+        Device.photo = FotoFicticia.archivo(600, 300); PhotoPicker.hold = true; toca("editor-grupo-anadir"); toca("diseno-anadir-foto"); espera("diseno-cancelar-foto")
+        pantalla = Screen.PhotoEditor; rule.waitForIdle(); rule.runOnIdle { PhotoPicker.deliver() }
+        rule.waitUntil(15_000) { disco(p).page.items.size == 2 }; assertEquals(600, objeto(p, 2).fileW)
+        pantalla = Screen.Design(p.id); espera("diseno-lienzo"); assertEquals(2, disco(p).page.items.size)
+        // Un fallo se dice y no cambia nada; cancelar no dice nada.
+        toca("diseno-anadir-foto"); rule.runOnIdle { PhotoPicker.deliver("No se ha podido traer esa foto.") }; espera("diseno-mensaje"); assertEquals(2, disco(p).page.items.size)
+        toca("diseno-anadir-foto"); toca("diseno-cancelar-foto"); assertTrue(!hay("diseno-mensaje")); assertNull(DesignShelf.state.value.adding)
+    }
+
+    @Test fun exportarSaleIgualQueElLienzoYSeRecuperaDeUnFallo() {
+        val p = con(forma, forma.copy(x = 700f, y = 700f, rotation = 30f, color = 0xFF2020CC)); abreDiseno(p); toca("editor-grupo-exportar")
+        MediaSave.refuse = "Sin permiso para guardar en Fotos."; tocaPanel("diseno-a-fotos"); espera("editor-exportar-fallo"); MediaSave.refuse = null
+        tocaPanel("editor-exportar-reintentar"); espera("editor-exportada"); rule.onNodeWithTag("editor-exportada").assertTextContains("1000 × 1000", substring = true)
+        val out = ImageIO.read(ByteArrayInputStream(MediaSave.saved.single().first)); assertEquals(1000, out.width)
+        val shot = rule.onNodeWithTag("diseno-lienzo").captureToImage(); val map = IntArray(shot.width * shot.height).also { shot.readPixels(it) }; val f = marco(p)
+        for ((x, y) in listOf(300f to 300f, 700f to 700f, 100f to 900f, 200f to 240f, 780f to 740f)) {
+            val s = f.toScreen(x, y); val a = map[s.y.toInt() * shot.width + s.x.toInt()]; val b = out.getRGB(x.toInt(), y.toInt())
+            for (sh in listOf(0, 8, 16)) assertTrue(abs((a shr sh and 255) - (b shr sh and 255)) < 4, "en $x,$y: ${a.toUInt().toString(16)} y ${b.toUInt().toString(16)}")
+        }
+        tocaPanel("diseno-formato-pdf"); assertTrue(!hay("diseno-a-fotos")); rule.onNodeWithTag("diseno-nota").performScrollTo().assertTextContains("8,5 × 8,5 cm", substring = true)
+        tocaPanel("diseno-compartir"); rule.waitUntil(15_000) { Device.shared != null }; assertTrue(Device.shared!!.endsWith(".pdf"))
+        // Tras cambiar algo, «Guardado» ya no se enseña: no incluiría lo nuevo.
+        toca("editor-grupo-capas"); assertTrue(hay("editor-resultado")); tocaPanel("diseno-candado-1"); assertTrue(!hay("editor-resultado"))
+    }
+
+    /** Lo cambiado mientras se exporta no va en el archivo, y se dice. */
+    @Test fun cambiarMientrasSeExportaSeAvisa() {
+        val p = con(); val img = DesignProjects.addImage(p.id, FotoFicticia.archivo()).getOrThrow(); assertNull(DesignProjects.placeImage(p.id, img)); abreDiseno(p); espera("diseno-lienzo"); rule.waitForIdle()
+        toca("editor-grupo-exportar"); val puerta = java.util.concurrent.CountDownLatch(1); PhotoEngine.wait = { puerta.await(20, java.util.concurrent.TimeUnit.SECONDS) }
+        try { tocaPanel("diseno-a-fotos"); espera("editor-exportando"); toca("editor-grupo-anadir"); tocaPanel("diseno-forma-rect") } finally { puerta.countDown(); PhotoEngine.wait = {} }
+        espera("editor-resultado"); rule.onNodeWithTag("editor-resultado").assertTextContains("No lleva los cambios", substring = true); assertEquals(1, MediaSave.saved.size)
+    }
+
+    @Test fun siNoSePuedeGuardarNoSePierde() {
+        val p = con(forma); abreDiseno(p)
+        val tmp = File(DesignProjects.path(p.id, DesignProjects.FILE) + ".tmp").apply { mkdirs(); File(this, "x").writeText("x") }
+        toca("diseno-forma-ellipse"); espera("editor-sin-guardar"); assertEquals(1, disco(p).page.items.size)
+        toca("diseno-volver"); espera("diseno-salir-reintentar"); toca("diseno-salir-reintentar"); assertTrue(hay("diseno-lienzo"), "sigue aquí")
+        // La pantalla se cierra sola: al volver está lo que no se guardó.
+        pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("diseno-lienzo"); espera("editor-sin-guardar")
+        tmp.deleteRecursively(); toca("editor-guardar-otra-vez"); assertEquals(2, disco(p).page.items.size); assertTrue(!hay("editor-sin-guardar"))
+    }
+
+    @Test fun faltaUnaImagenYSeDice() {
+        val p0 = con(); val img = DesignProjects.addImage(p0.id, FotoFicticia.archivo()).getOrThrow(); assertNull(DesignProjects.placeImage(p0.id, img)); val f = File(DesignProjects.path(p0.id, img.file)); val copia = f.readBytes(); f.delete()
+        abreDiseno(p0); espera("diseno-falta-imagen"); toca("editor-grupo-exportar"); tocaPanel("diseno-a-fotos"); espera("editor-exportar-fallo"); assertTrue(MediaSave.saved.isEmpty())
+        f.writeBytes(copia); rule.onNode(androidx.compose.ui.test.hasText("Reintentar") and androidx.compose.ui.test.hasAnySibling(androidx.compose.ui.test.hasTestTag("diseno-falta-imagen"))).performClick()
+        rule.waitUntil(15_000) { !hay("diseno-falta-imagen") }
+    }
+
+    @Test fun listaNombreBorradoDanadoYMedidaPropia() {
+        val p = con(forma); val malo = con(); File(DesignProjects.path(malo.id, DesignProjects.FILE)).writeText("{roto")
+        abre(Screen.Designs); espera("diseno-proyecto-${p.id}"); espera("diseno-proyecto-${malo.id}")
+        rule.onNodeWithTag("diseno-renombrar-${p.id}").performScrollTo().performClick(); rule.onNodeWithTag("diseno-nombre").performTextReplacement("Cumple"); toca("diseno-nombre-ok"); assertEquals("Cumple", disco(p).name)
+        rule.waitUntil(15_000) { rule.onAllNodes(androidx.compose.ui.test.hasText("Cumple")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("diseno-borrar-${p.id}").performScrollTo().performClick(); assertTrue(DesignProjects.list().size == 2, "antes de confirmar no se borra"); toca("diseno-borrar-si")
+        rule.waitUntil(15_000) { DesignProjects.list().size == 1 }; assertEquals("{roto", File(DesignProjects.path(malo.id, DesignProjects.FILE)).readText())
+        toca("diseno-crear"); tocaPanel("diseno-tamano-propio"); toca("diseno-crear-ok"); espera("diseno-tamano-problema")
+        rule.onNodeWithTag("diseno-propio-ancho").performScrollTo().performTextInput("5000"); rule.onNodeWithTag("diseno-propio-alto").performScrollTo().performTextInput("5000"); toca("diseno-crear-ok"); espera("diseno-tamano-problema")
+        rule.onNodeWithTag("diseno-propio-alto").performScrollTo().performTextReplacement("300"); toca("diseno-crear-ok"); espera("diseno-lienzo")
+        assertEquals(5000 to 300, DesignProjects.list().mapNotNull { it.project }.single().page.let { it.width to it.height })
+        pantalla = Screen.Design(malo.id); espera("diseno-problema"); pantalla = Screen.Design("no-existe"); espera("diseno-problema")
+    }
+
+    @Test fun cabeEn320Y430ConLetraGrande() {
+        val p = con(forma, Designs.text(con().page, "Un texto")); abreDiseno(p); val bad = mutableListOf<String>()
+        for ((w, h) in listOf(320 to 548, 430 to 760)) for (l in listOf(1f, 1.5f, 2f)) {
+            medida = DpSize(w.dp, h.dp); letra = l; rule.waitForIdle(); var alto = -1
+            listOf("anadir", "objeto", "capas", "fondo", "exportar").forEach { g ->
+                toca("editor-grupo-$g"); if (g == "capas") tocaPanel("diseno-capa-1")
+                val s = rule.onNodeWithTag("diseno-lienzo").fetchSemanticsNode().size; val dp = with(rule.density) { minOf(s.width, s.height).toDp() }
+                if (dp < 150.dp) bad += "$w/$l/$g: el lienzo mide $dp"; if (alto >= 0 && s.height != alto) bad += "$w/$l/$g: el lienzo cambia de alto"; alto = s.height
+                listOf("diseno-volver", "diseno-deshacer", "diseno-rehacer", "editor-grupo-exportar").forEach { t -> runCatching { rule.onNodeWithTag(t).assertIsDisplayed() }.onFailure { bad += "$w/$l/$g: $t no se ve" } }
+            }
+            toca("editor-grupo-objeto"); herramienta("diseno-h-size"); listOf("diseno-ancho-menos", "diseno-ancho-mas", "diseno-giro-mas").forEach { t ->
+                rule.onNodeWithTag(t).performScrollTo().fetchSemanticsNode().boundsInRoot.let { b -> if (with(rule.density) { minOf(b.width, b.height).toDp() } < 43.5.dp) bad += "$w/$l: $t mide $b" } }
+        }
+        assertTrue(bad.isEmpty(), bad.joinToString("\n"))
+    }
+
+    @Test fun saleEnHerramientasYEnElBuscador() {
+        assertEquals(Screen.Designs, IosAvailability.ready[OwnNodes.DESIGN]); assertTrue(OwnNodes.children(NodeIds.AREA_TOOLS).any { it.id == OwnNodes.DESIGN })
+        listOf("diseño", "cartel", "invitación").forEach { q -> assertEquals("nodo:${OwnNodes.DESIGN}", GoTo.search(q, IosAvailability.ready.keys, emptyList()).first().key, q) }
+        // Plantillas, varias páginas y vídeo aún no existen: no se anuncian.
+        val t = OwnNodes.functionsOf(OwnNodes.byId(OwnNodes.DESIGN)!!).joinToString(" ").lowercase(); listOf("plantilla", "página", "vídeo").forEach { assertTrue(it !in t, it) }
+    }
+}

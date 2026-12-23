@@ -47,7 +47,8 @@ internal object DesignDraw {
 
     fun layout(i: DesignItem, m: TextMeasurer): TextLayoutResult = m.measure(
         i.text.ifEmpty { " " },
-        TextStyle(color = Color(i.color), fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = FontFamily.Default,
+        // La opacidad va ya en el color: cambiarla al dibujar obligaría a medir otra vez, y al exportar eso sería en otro hilo.
+        TextStyle(color = Color(i.color).let { it.copy(alpha = it.alpha * i.opacity) }, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = FontFamily.Default,
             textAlign = when (i.align) { DesignAlign.LEFT -> TextAlign.Left; DesignAlign.CENTER -> TextAlign.Center; DesignAlign.RIGHT -> TextAlign.Right }),
         constraints = Constraints.fixedWidth(i.w.roundToInt().coerceAtLeast(1)), layoutDirection = LayoutDirection.Ltr, density = unit,
     )
@@ -55,20 +56,27 @@ internal object DesignDraw {
     /** El alto de un texto es el que ocupa: al cambiar la letra, el ancho o las palabras, la caja se ajusta. */
     fun fitted(i: DesignItem, m: TextMeasurer): DesignItem = if (i.kind != DesignKind.TEXT) i else i.copy(h = layout(i, m).size.height.toFloat())
 
-    /** Pinta [p] ocupando [size]. */
-    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, m: TextMeasurer) {
+    /** Pinta [p] ocupando [size]. [hole]: en la pantalla, color del hueco de una imagen que aún no está (al exportar no puede faltar ninguna). */
+    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color? = null) = page(p, images, hole) { layout(it, m) }
+
+    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, hole: Color?, texts: (DesignItem) -> TextLayoutResult) {
+        // Cada sentido con su escala: al 50 %, una medida impar se redondea y con una sola escala sobraría o faltaría una franja.
         val k = size.width / p.width
-        withTransform({ clipRect(0f, 0f, size.width, size.height); scale(k, k, Offset.Zero) }) {
+        withTransform({ clipRect(0f, 0f, size.width, size.height); scale(k, size.height / p.height, Offset.Zero) }) {
             p.background?.let { drawRect(Color(it), Offset.Zero, Size(p.width.toFloat(), p.height.toFloat())) }
-            p.items.forEach { item(it, images, m) }
+            p.items.forEach { item(it, images, texts, k, hole) }
         }
     }
 
-    private fun DrawScope.item(i: DesignItem, images: (String) -> ImageBitmap?, m: TextMeasurer) = withTransform({ translate(i.x, i.y); rotate(i.rotation, Offset.Zero); translate(-i.w / 2, -i.h / 2) }) {
+    private fun DrawScope.item(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) = withTransform({ translate(i.x, i.y); rotate(i.rotation, Offset.Zero); translate(-i.w / 2, -i.h / 2) }) {
         val box = Size(i.w, i.h); val color = Color(i.color)
         when (i.kind) {
-            DesignKind.TEXT -> drawText(layout(i, m), alpha = i.opacity)
-            DesignKind.IMAGE -> i.file?.let(images)?.let { drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(i.w.roundToInt().coerceAtLeast(1), i.h.roundToInt().coerceAtLeast(1)), alpha = i.opacity, filterQuality = FilterQuality.High) }
+            DesignKind.TEXT -> drawText(texts(i))
+            DesignKind.IMAGE -> i.file?.let(images)?.let {
+                // Reducir mucho con el filtro fino deja dientes de sierra; el medio promedia.
+                val q = if (i.w * k < it.width * 0.7f) FilterQuality.Medium else FilterQuality.High
+                drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(i.w.roundToInt().coerceAtLeast(1), i.h.roundToInt().coerceAtLeast(1)), alpha = i.opacity, filterQuality = q)
+            } ?: hole?.let { drawRect(it, size = box, alpha = i.opacity) }
             DesignKind.SHAPE -> when (i.shape) {
                 DesignShape.RECT, DesignShape.LINE -> drawRect(color, size = box, alpha = i.opacity)
                 DesignShape.ROUND -> drawRoundRect(color, size = box, cornerRadius = CornerRadius(minOf(i.w, i.h) * 0.18f), alpha = i.opacity)
@@ -89,10 +97,12 @@ internal object DesignDraw {
     }
 
     /** El diseño a [w]×[h] píxeles. Con [opaque] (JPEG y PDF), lo transparente queda en blanco. */
-    fun bitmap(p: DesignPage, w: Int, h: Int, opaque: Boolean, images: (String) -> ImageBitmap?, m: TextMeasurer): ImageBitmap {
+    fun bitmap(p: DesignPage, w: Int, h: Int, opaque: Boolean, images: (String) -> ImageBitmap?, m: TextMeasurer): ImageBitmap = bitmap(p, w, h, opaque, images) { layout(it, m) }
+
+    fun bitmap(p: DesignPage, w: Int, h: Int, opaque: Boolean, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult): ImageBitmap {
         val out = ImageBitmap(w, h); val canvas = Canvas(out); val size = Size(w.toFloat(), h.toFloat())
         if (opaque) canvas.drawRect(Rect(Offset.Zero, size), Paint().apply { color = Color.White })
-        CanvasDrawScope().draw(unit, LayoutDirection.Ltr, canvas, size) { page(p, images, m) }
+        CanvasDrawScope().draw(unit, LayoutDirection.Ltr, canvas, size) { page(p, images, null, texts) }
         return out
     }
 }
