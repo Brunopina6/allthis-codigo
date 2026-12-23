@@ -3,6 +3,7 @@ package com.allthis.ios.ui
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -64,22 +66,50 @@ internal object DesignDraw {
     )
 
     /** El alto de un texto es el que ocupa: al cambiar la letra, el ancho o las palabras, la caja se ajusta. */
-    fun fitted(i: DesignItem, m: TextMeasurer): DesignItem = if (i.kind != DesignKind.TEXT) i else i.copy(h = layout(i, m).size.height.toFloat())
+    fun fitted(i: DesignItem, m: TextMeasurer): DesignItem {
+        if (i.kind != DesignKind.TEXT) return i
+        val t = if (i.room <= 0f) i else i.copy(fontSize = fitting(i, m))
+        return t.copy(h = layout(t, m).size.height.toFloat())
+    }
+
+    fun fitted(p: DesignPage, m: TextMeasurer) = p.copy(items = p.items.map { fitted(it, m) })
+
+    /** La letra más grande, sin pasar de la suya, con la que el texto cabe en su sitio y ninguna palabra se parte. */
+    private fun fitting(i: DesignItem, m: TextMeasurer): Float {
+        fun ok(f: Float) = layout(i.copy(fontSize = f), m).let { it.size.height <= i.room + 0.5f && it.multiParagraph.intrinsics.minIntrinsicWidth <= i.w + 0.5f }
+        val top = maxOf(i.roomFont, 6f); if (ok(top)) return top
+        var lo = 6f; var hi = top
+        repeat(12) { val f = (lo + hi) / 2; if (ok(f)) lo = f else hi = f }
+        return lo
+    }
 
     /** Pinta [p] ocupando [size]. [hole]: en la pantalla, color del hueco de una imagen que aún no está (al exportar no puede faltar ninguna). */
-    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color? = null) = page(p, images, hole) { layout(it, m) }
+    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color? = null, slots: Boolean = hole != null) = page(p, images, hole, slots) { layout(it, m) }
 
-    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, hole: Color?, texts: (DesignItem) -> TextLayoutResult) {
+    /** [slots]: enseñar los huecos que esperan una foto. En el archivo exportado no salen. */
+    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, hole: Color?, slots: Boolean, texts: (DesignItem) -> TextLayoutResult) {
         // Cada sentido con su escala: al 50 %, una medida impar se redondea y con una sola escala sobraría o faltaría una franja.
         val k = size.width / p.width
         withTransform({ clipRect(0f, 0f, size.width, size.height); scale(k, size.height / p.height, Offset.Zero) }) {
             val all = Size(p.width.toFloat(), p.height.toFloat())
             p.background?.let { drawRect(brush(it, p.background2, p.gradient, all), Offset.Zero, all) }
-            p.items.forEach { item(it, images, texts, k, hole) }
+            p.items.forEach { if (it.empty) { if (slots) slot(it) } else item(it, images, texts, k, hole) }
         }
     }
 
-    private fun DrawScope.item(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) = withTransform({ translate(i.x, i.y); rotate(i.rotation, Offset.Zero); translate(-i.w / 2, -i.h / 2) }) {
+    private fun DrawScope.place(i: DesignItem, draw: DrawScope.() -> Unit) = withTransform({ translate(i.x, i.y); rotate(i.rotation, Offset.Zero); translate(-i.w / 2, -i.h / 2) }, draw)
+
+    /** El hueco de una foto: gris, con un paisaje dibujado. */
+    private fun DrawScope.slot(i: DesignItem) = place(i) {
+        drawPath(outline(i.shape, Size(i.w, i.h)), Color(0xFFD5DBE1), alpha = i.opacity)
+        val u = minOf(i.w, i.h) * 0.16f; val ink = Color(0xFF8593A0)
+        translate(i.w / 2, i.h / 2) {
+            drawPath(Path().apply { moveTo(-u, u * 0.7f); lineTo(-u * 0.3f, -u * 0.35f); lineTo(u * 0.15f, u * 0.3f); lineTo(u * 0.45f, -u * 0.05f); lineTo(u, u * 0.7f); close() }, ink)
+            drawCircle(ink, u * 0.18f, Offset(u * 0.5f, -u * 0.5f))
+        }
+    }
+
+    private fun DrawScope.item(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) = place(i) {
         val box = Size(i.w, i.h); val color = brush(i.color, i.color2, i.gradient, box)
         when (i.kind) {
             DesignKind.TEXT -> if (i.color2 == null) drawText(texts(i)) else {
@@ -94,8 +124,10 @@ internal object DesignDraw {
             }
             DesignKind.IMAGE -> i.file?.let(images)?.let {
                 // Reducir mucho con el filtro fino deja dientes de sierra; el medio promedia.
-                val q = if (i.w * k < it.width * 0.7f) FilterQuality.Medium else FilterQuality.High
-                drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(i.w.roundToInt().coerceAtLeast(1), i.h.roundToInt().coerceAtLeast(1)), alpha = i.opacity, filterQuality = q)
+                val (s, x, y) = i.crop(); val w = i.fileW * s; val h = i.fileH * s
+                val q = if (w * k < it.width * 0.7f) FilterQuality.Medium else FilterQuality.High
+                fun DrawScope.whole() = drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)), alpha = i.opacity, filterQuality = q)
+                if (i.shape == DesignShape.RECT && w - i.w < 1 && h - i.h < 1) whole() else clipPath(outline(i.shape, box)) { translate(x, y) { whole() } }
             } ?: hole?.let { drawRect(it, size = box, alpha = i.opacity) }
             DesignKind.SHAPE -> when (i.shape) {
                 DesignShape.RECT, DesignShape.LINE -> drawRect(color, size = box, alpha = i.opacity)
@@ -116,6 +148,15 @@ internal object DesignDraw {
 
     /** Signos de siempre que el sistema dibuja como emoji (Emoji_Presentation de Unicode). */
     private const val COLOURED = "\u231A\u231B\u23E9\u23EA\u23EB\u23EC\u23F0\u23F3\u25FD\u25FE\u2614\u2615\u2648\u2649\u264A\u264B\u264C\u264D\u264E\u264F\u2650\u2651\u2652\u2653\u267F\u2693\u26A1\u26AA\u26AB\u26BD\u26BE\u26C4\u26C5\u26CE\u26D4\u26EA\u26F2\u26F3\u26F5\u26FA\u26FD\u2705\u270A\u270B\u2728\u274C\u274E\u2753\u2754\u2755\u2757\u2795\u2796\u2797\u27B0\u27BF\u2B1B\u2B1C\u2B50\u2B55"
+
+    /** El borde de una forma de tamaño [s]: marco de las fotos. */
+    private fun outline(shape: DesignShape, s: Size) = when (shape) {
+        DesignShape.RECT, DesignShape.LINE -> Path().apply { addRect(Rect(Offset.Zero, s)) }
+        DesignShape.ROUND -> Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, s), CornerRadius(minOf(s.width, s.height) * 0.18f))) }
+        DesignShape.ELLIPSE -> Path().apply { addOval(Rect(Offset.Zero, s)) }
+        DesignShape.TRIANGLE -> Path().apply { moveTo(s.width / 2, 0f); lineTo(s.width, s.height); lineTo(0f, s.height); close() }
+        DesignShape.STAR -> star(s)
+    }
 
     /** Un color, o el paso de uno a otro de borde a borde de [s] en la dirección [angle]. */
     fun brush(a: Long, b: Long?, angle: Float, s: Size): Brush {
@@ -140,7 +181,7 @@ internal object DesignDraw {
     fun bitmap(p: DesignPage, w: Int, h: Int, opaque: Boolean, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult): ImageBitmap {
         val out = ImageBitmap(w, h); val canvas = Canvas(out); val size = Size(w.toFloat(), h.toFloat())
         if (opaque) canvas.drawRect(Rect(Offset.Zero, size), Paint().apply { color = Color.White })
-        CanvasDrawScope().draw(unit, LayoutDirection.Ltr, canvas, size) { page(p, images, null, texts) }
+        CanvasDrawScope().draw(unit, LayoutDirection.Ltr, canvas, size) { page(p, images, null, false, texts) }
         return out
     }
 }

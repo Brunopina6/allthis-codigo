@@ -206,6 +206,7 @@ sealed interface Screen {
     /** Estudio de diseño (23-dic): lista y tamaños; [Design] abre uno. */
     data object Designs : Screen
     data class Design(val id: String) : Screen
+    data object DesignTemplates : Screen
     data class PhotoProject(val id: String) : Screen
     data object DeviceTools : Screen
     // Captura: tiques, nóminas, Atajos y enlaces allthis://
@@ -887,7 +888,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.PriceCompare -> com.allthis.ios.ui.PriceCompareScreen(store, go, back)
                         Screen.PhotoEditor -> com.allthis.ios.ui.PhotoEditorHomeScreen({ go(Screen.PhotoProject(it)) }, back)
                         is Screen.PhotoProject -> com.allthis.ios.ui.PhotoEditorScreen(s.id, back)
-                        Screen.Designs -> com.allthis.ios.ui.DesignHomeScreen({ go(Screen.Design(it)) }, back)
+                        Screen.Designs -> com.allthis.ios.ui.DesignHomeScreen({ go(Screen.Design(it)) }, { go(Screen.DesignTemplates) }, back)
+                        Screen.DesignTemplates -> com.allthis.ios.ui.DesignTemplatesScreen({ go(Screen.Design(it)) }, back)
                         is Screen.Design -> com.allthis.ios.ui.DesignEditorScreen(s.id, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)
                         Screen.Received -> com.allthis.ios.ui.ReceivedListScreen(data, store, go, back)

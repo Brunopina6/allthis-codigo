@@ -25,8 +25,8 @@ data class DesignImage(val file: String, val width: Int, val height: Int)
 object DesignProjects {
     const val DIR = "disenos"
     const val FILE = "proyecto.json"
-    /** 2 (D2): letras, degradados, separación y grupos. Los de la 1 se abren igual. */
-    const val VERSION = 2
+    /** 2 (D2): letras, degradados, separación y grupos. 3 (D3): huecos y encuadre de fotos y textos que encajan. Los anteriores se abren igual. */
+    const val VERSION = 3
     /** Un PNG o un WebP se abren enteros (para conservar la transparencia): 16 MP son 64 MB. Los demás formatos se abren ya reducidos. */
     const val MAX_ALPHA_PIXELS = 16_000_000L
     // Sin los valores por defecto: con 100 pasos de historial, el archivo ocupa la tercera parte. Cambiar un valor por defecto en
@@ -42,11 +42,16 @@ object DesignProjects {
 
     fun exists(id: String) = safeId(id) && AppDisk.exists(projectFile(id))
 
-    fun create(name: String, width: Int, height: Int, now: Long = Store.now()): Result<DesignProject> {
-        Designs.sizeProblem(width, height)?.let { return Result.failure(IllegalArgumentException(it)) }
-        val p = DesignProject("d$now-" + (1000..9999).random(), cleanName(name), now, now, DesignHistory(listOf(DesignPage(width, height))), VERSION)
+    fun create(name: String, width: Int, height: Int, now: Long = Store.now()): Result<DesignProject> = create(name, DesignPage(width, height), now)
+
+    /** Empieza con [page] (una plantilla). Es el primer paso: deshacer no la quita. */
+    fun create(name: String, page: DesignPage, now: Long = Store.now()): Result<DesignProject> {
+        Designs.sizeProblem(page.width, page.height)?.let { return Result.failure(IllegalArgumentException(it)) }
+        val p = fresh(name, page, now)
         return write(p).map { p }
     }
+
+    private fun fresh(name: String, page: DesignPage, now: Long) = DesignProject("d$now-" + (1000..9999).random(), cleanName(name), now, now, DesignHistory(listOf(page)), VERSION)
 
     fun cleanName(name: String) = Designs.cut(name.trim(), 60).ifBlank { "Diseño" }
 
@@ -81,7 +86,7 @@ object DesignProjects {
         if (h.index !in h.states.indices) return null
         val pages = h.states.map { p ->
             if (Designs.sizeProblem(p.width, p.height) != null || p.items.map { it.id }.let { ids -> ids.toSet().size != ids.size }) return null
-            if (p.items.any { i -> i.kind == DesignKind.IMAGE && (i.file == null || !safeFile(i.file) || i.fileW <= 0 || i.fileH <= 0) }) return null
+            if (p.items.any { i -> i.kind == DesignKind.IMAGE && !i.empty && (!safeFile(i.file!!) || i.fileW <= 0 || i.fileH <= 0) }) return null
             p.copy(items = p.items.map(Designs::sane))
         }
         return h.copy(states = pages)
@@ -116,13 +121,28 @@ object DesignProjects {
     fun opensWhole(file: String) = file.substringAfterLast('.') in setOf("png", "webp")
 
     /** Pone una imagen en un diseño cuyo editor ya no está abierto. Devuelve el motivo si no se ha podido. */
-    fun placeImage(id: String, img: DesignImage): String? {
+    fun placeImage(id: String, img: DesignImage, into: DesignSpot? = null): String? {
         val e = open(id).first
         val p = e.project ?: return e.problem
-        val next = p.copy(history = p.history.push(p.page.plus(Designs.image(p.page, img.file, img.width, img.height))), updatedAt = Store.now())
+        val next = p.copy(history = p.history.push(p.page.photo(img, into)), updatedAt = Store.now())
         val err = save(next).exceptionOrNull()?.message
         if (err != null && AppDisk.exists(projectFile(id))) keepUnsaved(next)
         return err
+    }
+
+    /** Otro diseño igual, con sus propias copias de las fotos. Empieza sin historial. Fuera del hilo principal. */
+    fun duplicate(p: DesignProject, now: Long = Store.now()): Result<DesignProject> {
+        // Primero las fotos, en una carpeta que la lista no mira; el proyecto se escribe al final. Si la app se cierra a mitad, no queda
+        // un diseño al que le faltan fotos.
+        val half = root() + "/copia-a-medias"
+        fun clean() = AppDisk.list(half).forEach { AppDisk.delete(it.path) }
+        clean()
+        val copy = fresh(Designs.cut(p.name, 52) + " (copia)", p.page, now)
+        val files = p.page.items.mapNotNull { it.file }.distinct()
+        val ok = files.all { AppDisk.copy(path(p.id, it), "$half/$it") } && files.all { AppDisk.move("$half/$it", path(copy.id, it)) } && write(copy).isSuccess
+        if (ok) return Result.success(copy)
+        clean(); delete(copy.id)
+        return Result.failure(IllegalStateException("No se ha podido copiar el diseño: falta espacio o una de sus fotos no se puede leer. El original no ha cambiado."))
     }
 
     fun rename(id: String, name: String): String? {

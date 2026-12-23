@@ -9,6 +9,9 @@
   - Letras del sistema, hueco entre letras y líneas, degradados y combinaciones de colores.
   - Guarda estilos con nombre y úsalos en cualquier diseño.
   - Elige varios objetos para agruparlos, alinearlos, repartirlos, ampliarlos o girarlos a la vez.
+  - 24 plantillas propias con 8 combinaciones de color, buscador y favoritas.
+  - Rellena una plantilla desde una lista: las fotos se ajustan a su marco y los textos largos no pisan lo demás.
+  - Duplica un diseño con sus fotos.
 - **Se guarda solo**, con deshacer y rehacer. Los diseños no van en las copias de AllThis.
 - El PDF lleva la página como imagen: el texto no se puede seleccionar.
 - Pendiente de probar en un iPhone.

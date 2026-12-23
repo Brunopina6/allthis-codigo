@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
@@ -41,6 +42,7 @@ import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.DesignProjects
+import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.DesignShelf
 import com.allthis.ios.data.Designs
 import com.allthis.ios.data.Device
@@ -357,6 +359,54 @@ class DisenoPantallaTest {
         pulsa(q, 500f, 500f); herramienta("diseno-h-style"); tocaPanel("diseno-estilo-1"); objeto(q, 2).let { assertEquals("Otro", it.text); assertEquals(com.allthis.ios.data.DesignFont.GEORGIA, it.font) }
         tocaPanel("diseno-estilo-borrar-1"); assertTrue(hay("diseno-estilo-1"), "antes de confirmar no se borra"); toca("diseno-estilo-borrar-si"); espera("diseno-estilo-vacio"); assertEquals(0xFF2F6FDE, objeto(q).color2, "lo que lo usaba no cambia")
         toca("editor-grupo-fondo"); tocaPanel("diseno-fondo-degradado"); assertTrue(disco(q).page.background2 != null); tocaPanel("diseno-fondo-uno"); tocaPanel("diseno-fondo-transparente"); assertNull(disco(q).page.background2)
+    }
+
+    /** Entrega D3: buscar una plantilla, marcarla, elegir colores, rellenarla sin buscar nada en el lienzo y duplicarla. */
+    @Test fun unaPlantillaSeRellenaYSeDuplica() {
+        abre(Screen.Designs); espera("diseno-vacio"); toca("diseno-plantillas"); espera("plantillas-buscar"); tocaPanel("plantillas-favoritas"); espera("plantillas-vacio"); tocaPanel("plantillas-todas")
+        rule.onNodeWithTag("plantillas-buscar").performTextInput("mascota"); espera("plantilla-se-busca"); assertTrue(!hay("plantilla-boda")); toca("plantilla-favorita-se-busca"); tocaPanel("plantillas-favoritas"); espera("plantilla-se-busca")
+        toca("plantilla-se-busca"); espera("plantilla-vista"); assertTrue(DesignProjects.list().isEmpty(), "mirar no crea nada"); tocaPanel("plantilla-color-mar"); toca("plantilla-usar"); espera("diseno-lienzo")
+        val p = DesignProjects.list().single().project!!; assertEquals("Se busca", p.name); val hueco = p.page.items.single { it.empty }; val nombre = p.page.items.first { it.text == "Nombre" }; assertEquals(0xFF1D3F66, nombre.color)
+        rule.onNodeWithTag("diseno-deshacer").assertIsNotEnabled()
+        tocaPanel("diseno-rellenar-${nombre.id}"); rule.onNodeWithTag("diseno-escribir").performTextReplacement("Se llama Tomás y contesta a su nombre"); toca("diseno-escribir-ok"); objeto(p, nombre.id).let { assertTrue(it.fontSize < nombre.fontSize && it.h <= it.room + 1); assertEquals(nombre.y, it.y) }
+        toca("editor-grupo-exportar"); rule.onNodeWithTag("diseno-nota").performScrollTo().assertTextContains("un hueco sin foto", substring = true)
+        Device.photo = FotoFicticia.archivo(600, 300); toca("editor-grupo-objeto"); pulsa(p, 40f, 3000f)
+        disco(p).page.item(hueco.id)!!.let { pulsa(p, it.x, it.y); espera("diseno-cambiar-foto"); pulsa(p, it.x, it.y) }; rule.waitUntil(15_000) { !objeto(p, hueco.id).empty }
+        objeto(p, hueco.id).let { assertEquals(600, it.fileW); assertEquals(listOf(hueco.x, hueco.y, hueco.w, hueco.h), listOf(it.x, it.y, it.w, it.h)) }; assertEquals(p.page.items.size, disco(p).page.items.size)
+        toca("editor-grupo-exportar"); assertTrue(!hay("diseno-nota")); toca("editor-grupo-objeto")
+        tocaPanel("diseno-marco-ellipse"); assertEquals(DesignShape.ELLIPSE, objeto(p, hueco.id).shape); rule.onNodeWithTag("diseno-foto-y").assertIsNotEnabled(); pon("diseno-foto-x", -1f); assertEquals(-1f, objeto(p, hueco.id).panX); pon("diseno-foto-zoom", 2f); assertEquals(2f, objeto(p, hueco.id).zoom); rule.onNodeWithTag("diseno-foto-y").assertIsEnabled()
+        // Otra foto en el mismo marco: conserva la forma y vuelve a centrarse.
+        Device.photo = FotoFicticia.archivo(300, 500); rule.onNodeWithTag("diseno-elegido").performScrollTo(); tocaPanel("diseno-cambiar-foto"); rule.waitUntil(15_000) { objeto(p, hueco.id).fileW == 300 }; objeto(p, hueco.id).let { assertEquals(DesignShape.ELLIPSE, it.shape); assertEquals(1f, it.zoom); assertEquals(0f, it.panX); assertEquals(hueco.w, it.w) }
+        herramienta("diseno-h-size"); pon("diseno-marco-h", 900f); objeto(p, hueco.id).let { assertEquals(900f, it.h, 1f); assertEquals(hueco.w, it.w) }
+        pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Designs; espera("diseno-copiar-${p.id}"); rule.onNodeWithTag("diseno-copiar-${p.id}").performScrollTo().performClick(); rule.waitUntil(15_000) { DesignProjects.list().size == 2 }; assertEquals(1, DesignProjects.list().map { it.project!!.page }.toSet().size)
+    }
+
+    /** Desde la lista se rellena todo seguido; la foto en camino se ve y se cancela, y arrastrar mientras llega no la pierde. */
+    @Test fun lasFotosDeLaListaVanSeguidas() {
+        val t = com.allthis.ios.data.DesignTemplates.get("cuatro")!!; val p = DesignProjects.create(t.name, t.page()).getOrThrow(); val h = p.page.items.filter { it.empty }.map { it.id }; abreDiseno(p)
+        Device.photo = FotoFicticia.archivo(); tocaPanel("diseno-rellenar-${h[0]}"); rule.waitUntil(15_000) { !objeto(p, h[0]).empty }; espera("diseno-nada-elegido")
+        PhotoPicker.hold = true; Device.photo = FotoFicticia.archivo(600, 300); tocaPanel("diseno-rellenar-${h[1]}"); espera("diseno-llegando"); toca("diseno-llegando-cancelar"); assertTrue(!hay("diseno-llegando")); assertTrue(objeto(p, h[1]).empty)
+        tocaPanel("diseno-rellenar-${h[1]}"); espera("diseno-llegando"); val f = marco(p); val o = objeto(p, h[3]); val a = f.toScreen(o.x + 100, o.y + 100)
+        rule.onNodeWithTag("diseno-lienzo").performTouchInput { down(a); moveTo(a + Offset(-30f, -30f)) }; rule.runOnIdle { PhotoPicker.deliver() }
+        rule.waitUntil(15_000) { DesignShelf.state.value.adding == null }; assertTrue(objeto(p, h[1]).empty, "espera a que se suelte")
+        rule.onNodeWithTag("diseno-lienzo").performTouchInput { moveTo(a + Offset(-60f, -60f)); up() }; rule.waitForIdle(); assertEquals(600, objeto(p, h[1]).fileW); assertTrue(objeto(p, h[3]).x < o.x - 20)
+        rule.onNodeWithTag("diseno-ver-lista").performScrollTo().performClick(); espera("diseno-nada-elegido")
+    }
+
+    /** Duplicar incluye lo que quedó sin guardar; si sigue sin caber, lo dice y no copia. */
+    @Test fun duplicarIncluyeLoQueNoSeGuardo() {
+        val p = con(forma); val q = p.copy(history = p.history.push(p.page.plus(forma.copy(x = 700f)))); DesignProjects.keepUnsaved(q)
+        val tmp = File(DesignProjects.path(p.id, DesignProjects.FILE) + ".tmp").apply { mkdirs(); File(this, "x").writeText("x") }
+        abre(Screen.Designs); espera("diseno-copiar-${p.id}"); rule.onNodeWithTag("diseno-copiar-${p.id}").performScrollTo().performClick(); espera("diseno-lista-aviso"); assertEquals(1, DesignProjects.list().size); tmp.deleteRecursively()
+        rule.onNodeWithTag("diseno-copiar-${p.id}").performScrollTo().performClick(); rule.waitUntil(15_000) { DesignProjects.list().size == 2 }; DesignProjects.list().forEach { assertEquals(2, it.project!!.page.items.size) }
+        rule.waitForIdle(); rule.onNodeWithTag("diseno-lista-aviso").assertTextContains("Copia creada", substring = true)
+    }
+
+    @Test fun elTextoEncajaSoloSiSePide() {
+        val p = con(Designs.text(con().page, "Hola")); abreDiseno(p); pulsa(p, 500f, 500f); val f = objeto(p).fontSize
+        tocaPanel("diseno-encajar"); assertTrue(objeto(p).room > 0); toca("diseno-cambiar-texto"); rule.onNodeWithTag("diseno-escribir").performTextReplacement("Hola a todo el mundo que ha venido esta tarde a la plaza"); toca("diseno-escribir-ok"); assertTrue(objeto(p).fontSize < f && objeto(p).h <= objeto(p).room + 1)
+        // Poner la letra a mano manda sobre el ajuste.
+        herramienta("diseno-h-size"); pon("diseno-letra", 90f); objeto(p).let { assertEquals(90f, it.fontSize); assertEquals(0f, it.room); assertTrue(it.h > 200) }
     }
 
     @Test fun saleEnHerramientasYEnElBuscador() {

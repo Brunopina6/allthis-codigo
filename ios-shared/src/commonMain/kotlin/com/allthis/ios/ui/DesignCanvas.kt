@@ -63,11 +63,11 @@ internal fun DesignPreview(p: DesignPage, images: (String) -> ImageBitmap?, modi
     Canvas(modifier) { paper(p, DesignFrame(p, size, 0f), images, m, hole) }
 }
 
-private fun DrawScope.paper(p: DesignPage, f: DesignFrame, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color) {
+private fun DrawScope.paper(p: DesignPage, f: DesignFrame, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color, slots: Boolean = true) {
     val w = p.width * f.k; val h = p.height * f.k
     inset(f.left, f.top, size.width - f.left - w, size.height - f.top - h) {
         if (p.background == null) checks()
-        page(p, images, m, hole)
+        page(p, images, m, hole, slots)
     }
 }
 
@@ -84,20 +84,19 @@ private enum class Grip { MOVE, SIZE, TURN }
 
 /**
  * El lienzo que se toca: un toque elige; arrastrar mueve (con guías), dos dedos amplían y giran, y los tiradores hacen lo mismo con uno.
- * [onLive] recibe la página tal y como queda y lo que se está cambiando, contado siempre desde el principio del gesto, y las guías; [onDone], al soltar.
+ * [onLive] recibe la página tal y como queda y lo que se está cambiando, contado siempre desde el principio del gesto, y las guías; [onDone], al soltar. [onTouch]: hay un dedo puesto.
  */
 @Composable
 internal fun DesignCanvas(
     p: DesignPage, selected: Set<Int>, guides: Pair<Float?, Float?>, images: (String) -> ImageBitmap?, measurer: TextMeasurer, margin: Dp,
-    onTap: (DesignItem?) -> Unit, onLive: (DesignPage, Set<Int>, Pair<Float?, Float?>) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier,
+    onTap: (DesignItem?) -> Unit, onLive: (DesignPage, Set<Int>, Pair<Float?, Float?>) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, slots: Boolean = true, onTouch: (Boolean) -> Unit = {},
 ) {
     val page by rememberUpdatedState(p); val now by rememberUpdatedState(selected)
-    val tap by rememberUpdatedState(onTap); val live by rememberUpdatedState(onLive); val done by rememberUpdatedState(onDone)
+    val tap by rememberUpdatedState(onTap); val live by rememberUpdatedState(onLive); val done by rememberUpdatedState(onDone); val touch by rememberUpdatedState(onTouch)
     val hole = AllThisColors.Outline; val accent = AllThisColors.SageDark; val edge = AllThisColors.Outline
     Canvas(modifier.pointerInput(Unit) {
         val slop = viewConfiguration.touchSlop; val out = handleOut.toPx(); val reach = handleTouch.toPx()
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false).position
+        awaitEachGesture { val down = awaitFirstDown(requireUnconsumed = false).position; touch(true); try {
             val start = page; val f = DesignFrame(start, Size(size.width.toFloat(), size.height.toFloat()), margin.toPx())
             val at = f.toDesign(down); val picked = now
             val sel = start.marked(picked)?.takeIf { !it.locked }
@@ -159,10 +158,10 @@ internal fun DesignCanvas(
             if (moving) done()
             // Se arrastra lo ya elegido, pero un toque elige lo que está encima: si no, una foto de fondo taparía todo lo demás.
             else if (!cut && fingers == 1 && grip == Grip.MOVE) tap(touched ?: start.chosen(picked).lastOrNull { inside && it.hits(at.x, at.y) })
-        }
+        } finally { touch(false) } }
     }) {
         val f = DesignFrame(p, size, margin.toPx())
-        paper(p, f, images, measurer, hole)
+        paper(p, f, images, measurer, hole, slots)
         drawRect(edge, Offset(f.left, f.top), Size(p.width * f.k, p.height * f.k), style = Stroke(1.dp.toPx()))
         guides.first?.let { val x = f.toScreen(it, 0f).x; line(Offset(x, 0f), Offset(x, size.height), accent) }
         guides.second?.let { val y = f.toScreen(0f, it).y; line(Offset(0f, y), Offset(size.width, y), accent) }

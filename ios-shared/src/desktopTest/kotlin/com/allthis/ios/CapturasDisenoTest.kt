@@ -75,5 +75,29 @@ class CapturasDisenoTest {
         } }
     }
 
+    /** Entrega D3: el catálogo entero, una plantilla en todos sus colores y la pantalla. */
+    @Test fun plantillas() {
+        lateinit var m: androidx.compose.ui.text.TextMeasurer
+        val s = ImageComposeScene(10, 10, Density(1f)) { m = androidx.compose.ui.text.rememberTextMeasurer() }; s.render().close()
+        fun hoja(p: com.allthis.ios.data.DesignPage, f: String) { val h = 700; val b = com.allthis.ios.ui.DesignDraw.fitted(p, m); val w = h * p.width / p.height
+            val out2 = androidx.compose.ui.graphics.ImageBitmap(w, h); val c = androidx.compose.ui.graphics.Canvas(out2)
+            androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr, c, androidx.compose.ui.geometry.Size(w.toFloat(), h.toFloat())) { with(com.allthis.ios.ui.DesignDraw) { page(b, { null }, m, androidx.compose.ui.graphics.Color.Gray) } }
+            File(out, "$f.png").writeBytes(com.allthis.ios.ui.encodeImage(out2, true, 100)!!) }
+        com.allthis.ios.data.DesignTemplates.all.forEach { hoja(it.page(), "plantilla_${it.id}") }
+        Designs.palettes.forEach { (n, _) -> listOf("concierto", "cumple", "novedad").forEach { t -> hoja(com.allthis.ios.data.DesignTemplates.get(t)!!.page(n), "color_${t}_$n") } }
+        s.close()
+        listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l ->
+            val fin = "${w}_letra${(l * 100).toInt()}"
+            captura("plantillas_$fin", "sage", w, h, l, Screen.DesignTemplates); captura("vista_$fin", "sage", w, h, l, Screen.DesignTemplates, listOf(Offset(w * 0.25f, if (l == 1f) 330f else 400f)))
+        } }
+        val t = com.allthis.ios.data.DesignTemplates.get("se-busca")!!; val p = DesignProjects.create(t.name, com.allthis.ios.ui.DesignDraw.fitted(t.page(), m)).getOrThrow()
+        val q = DesignProjects.create("Con foto", p.page).getOrThrow(); DesignProjects.placeImage(q.id, DesignProjects.addImage(q.id, FotoFicticia.archivo(800, 600)).getOrThrow(), com.allthis.ios.data.DesignSpot(p.page.items.first { it.empty }.id, null))
+        listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l ->
+            val fin = "${w}_letra${(l * 100).toInt()}"
+            captura("rellenar_$fin", "sage", w, h, l, Screen.Design(p.id)); captura("marco_$fin", "sage", w, h, l, Screen.Design(q.id), listOf(Offset(w / 2f, h * 0.24f)))
+        } }
+        IosThemes.all.forEach { captura("plantillas_tema_${it.key}", it.key, 390, 844, 1f, Screen.DesignTemplates) }
+    }
+
     @Test fun enTodosLosTemas() = IosThemes.all.forEach { captura("tema_${it.key}", it.key, 390, 844, 1f, Screen.Design(id), listOf(Offset(195f, 230f))) }
 }

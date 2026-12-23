@@ -40,6 +40,11 @@ actual object AppDisk {
         return src.renameTo(dst)
     }
 
+    actual fun copy(from: String, to: String): Boolean = runCatching {
+        val src = File(from); val dst = File(to)
+        if (!src.isFile || dst.exists()) false else { dst.parentFile?.mkdirs(); src.copyTo(dst); true }
+    }.getOrDefault(false)
+
     actual fun delete(path: String): Boolean = File(path).delete()
     actual fun readText(path: String): String? = File(path).takeIf { it.isFile }?.readText()
 

@@ -13,13 +13,13 @@ import kotlin.coroutines.CoroutineContext
 /** Añadir fotos a un diseño y borrar diseños. Como [PhotoShelf], vive fuera de la pantalla: el bloqueo de la app no pierde la foto elegida. */
 internal object DesignShelf {
     /** [adding]: diseño que espera una foto; [receiving]: ya está elegida y se está trayendo. [messages]: lo que hay que decir en cada diseño. */
-    data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val listMessage: String? = null, val changes: Int = 0)
+    data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val copying: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val listMessage: String? = null, val changes: Int = 0)
 
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
     /** Editores abiertos: la imagen la ponen ellos, para no pisar lo que se esté cambiando. */
-    private val editors = mutableMapOf<String, (DesignImage) -> Unit>()
+    private val editors = mutableMapOf<String, (DesignImage, DesignSpot?) -> Unit>()
 
     /** Texto a medio escribir de un editor que se cerró solo (bloqueo de la app). [item]: null si era un texto nuevo. */
     data class Draft(val item: Int?, val text: String)
@@ -27,13 +27,14 @@ internal object DesignShelf {
     fun keepDraft(id: String, d: Draft) { drafts[id] = d }
     fun takeDraft(id: String): Draft? = drafts.remove(id)
 
-    fun attach(id: String, onImage: (DesignImage) -> Unit) { editors[id] = onImage }
-    fun detach(id: String, onImage: (DesignImage) -> Unit) { if (editors[id] === onImage) editors.remove(id) }
+    fun attach(id: String, onImage: (DesignImage, DesignSpot?) -> Unit) { editors[id] = onImage }
+    fun detach(id: String, onImage: (DesignImage, DesignSpot?) -> Unit) { if (editors[id] === onImage) editors.remove(id) }
     fun say(id: String, text: String?) = _state.update { it.copy(messages = if (text == null) it.messages - id else it.messages + (id to text)) }
     fun sayList(text: String?) = _state.update { it.copy(listMessage = text) }
     fun changed() = _state.update { it.copy(changes = it.changes + 1) }
 
-    fun pick(id: String, ui: CoroutineContext) {
+    /** [into]: el marco que espera la foto; null para añadirla como un objeto nuevo. */
+    fun pick(id: String, ui: CoroutineContext, into: DesignSpot? = null) {
         if (_state.value.receiving || PhotoShelf.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null)
         PhotoPicker.pick({ _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
@@ -46,13 +47,26 @@ internal object DesignShelf {
                 val editor = editors[id]
                 val problem = when {
                     img == null -> r.exceptionOrNull()?.message ?: "No se ha podido abrir esa foto."
-                    editor != null -> { editor(img); null }
-                    else -> { PhotoExporter.edited(id); DesignProjects.placeImage(id, img) }
+                    editor != null -> { editor(img, into); null }
+                    else -> { PhotoExporter.edited(id); DesignProjects.placeImage(id, img, into) }
                 } ?: img?.takeIf { it.file.endsWith(".tif") }?.let { "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG." }
                 _state.update { it.copy(adding = null, changes = it.changes + 1) }
                 // De un diseño ya borrado no hay nada que decir.
                 if (problem != null && DesignProjects.exists(id)) say(id, problem)
             }
+        }
+    }
+
+    fun duplicate(id: String, ui: CoroutineContext) {
+        if (id in _state.value.copying) return
+        // Con lo que quedara sin guardar: si no, la copia saldría sin los últimos cambios.
+        val (e, unsaved) = DesignProjects.open(id)
+        val p = e.project ?: return sayList(e.problem)
+        if (unsaved != null) return sayList("Este diseño tiene cambios sin guardar, así que no se ha duplicado. $unsaved")
+        _state.update { it.copy(copying = it.copying + id, listMessage = null) }
+        work.launch(ui) {
+            val r = try { PhotoRenders.one { DesignProjects.duplicate(p) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido duplicar el diseño. El original no ha cambiado.")) }
+            _state.update { it.copy(copying = it.copying - id, listMessage = r.fold({ c -> "Copia creada: ${c.name}." }, { e -> e.message }), changes = it.changes + 1) }
         }
     }
 

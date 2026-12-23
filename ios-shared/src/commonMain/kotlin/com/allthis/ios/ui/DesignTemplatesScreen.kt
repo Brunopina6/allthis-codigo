@@ -1,0 +1,168 @@
+package com.allthis.ios.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import com.allthis.core.designsystem.component.AllThisCard
+import com.allthis.core.designsystem.component.AllThisTextField
+import com.allthis.core.designsystem.component.EmptyState
+import com.allthis.core.designsystem.component.PrimaryButton
+import com.allthis.core.designsystem.component.ScreenTopBar
+import com.allthis.core.designsystem.component.SubtleButton
+import com.allthis.core.designsystem.component.pressable
+import com.allthis.core.designsystem.icon.AllThisIcons
+import com.allthis.core.designsystem.theme.AllThisColors
+import com.allthis.core.designsystem.theme.Radii
+import com.allthis.ios.OverrideBack
+import com.allthis.ios.data.DesignCategory
+import com.allthis.ios.data.DesignFavourites
+import com.allthis.ios.data.DesignProjects
+import com.allthis.ios.data.DesignShelf
+import com.allthis.ios.data.DesignTemplate
+import com.allthis.ios.data.DesignTemplates
+import com.allthis.ios.data.Designs
+
+private const val ALL = "Todas"
+private const val FAVS = "Favoritas"
+
+/** Plantillas propias del estudio: buscar, marcar, probar colores y empezar un diseño con una. */
+@Composable
+fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(ALL) }
+    var favs by remember { mutableStateOf(DesignFavourites.load()) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var chosen by remember { mutableStateOf<DesignTemplate?>(null) }
+    val measurer = rememberTextMeasurer(cacheSize = 32)
+    val grid = rememberLazyGridState()
+    val marked = favs.getOrNull().orEmpty()
+    fun star(t: DesignTemplate) { val r = DesignFavourites.toggle(t.id); problem = r.exceptionOrNull()?.message; if (r.isSuccess) favs = r }
+
+    chosen?.let { t ->
+        OverrideBack { chosen = null }
+        return TemplatePreview(t, t.id in marked, measurer, problem, { star(t) }, { chosen = null; problem = null }) { palette ->
+            val r = DesignProjects.create(t.name, DesignDraw.fitted(t.page(palette), measurer))
+            problem = r.exceptionOrNull()?.message
+            r.getOrNull()?.let { DesignShelf.changed(); open(it.id) }
+        }
+    }
+
+    val list = DesignTemplates.find(query, DesignCategory.entries.firstOrNull { it.label == filter }).filter { filter != FAVS || it.id in marked }
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar("Plantillas", onBack, icon = AllThisIcons.Image)
+        LazyVerticalGrid(GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.4f) 1 else 2), Modifier.fillMaxSize().testTag("plantillas-lista"), grid, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "buscar", span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AllThisTextField(query, { query = it.take(60) }, "Buscar", Modifier.fillMaxWidth().testTag("plantillas-buscar"), placeholder = "boda, se vende, receta…", leading = AllThisIcons.Search)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (listOf(ALL, FAVS) + DesignCategory.entries.map { it.label }).forEach { f -> Toggle(f, f == filter, "plantillas-${DesignTemplates.plain(f)}") { filter = f } }
+                    }
+                    (problem ?: favs.exceptionOrNull()?.message)?.let { Problem(it) }
+                }
+            }
+            if (list.isEmpty()) item(key = "nada", span = { GridItemSpan(maxLineSpan) }) {
+                if (filter == FAVS && favs.isFailure) SubtleButton("Volver a leer las favoritas", { favs = DesignFavourites.load(); problem = null }, Modifier.testTag("plantillas-releer"))
+                else if (filter == FAVS && query.isBlank()) EmptyState(AllThisIcons.Star, "Aún no hay favoritas", "Toca la estrella de una plantilla para tenerla aquí.", Modifier.fillMaxWidth().testTag("plantillas-vacio"))
+                else EmptyState(AllThisIcons.Search, "Ninguna coincide", "Prueba con otra palabra o elige «Todas».", Modifier.fillMaxWidth().testTag("plantillas-vacio"))
+            }
+            items(list, key = { it.id }) { t ->
+                AllThisCard(Modifier.fillMaxWidth().testTag("plantilla-${t.id}"), contentPadding = PaddingValues(10.dp), onClick = { chosen = t; problem = null }) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.SurfaceSubtle).padding(8.dp)) {
+                        DesignPreview(remember(t) { DesignDraw.fitted(t.page(), measurer) }, { null }, Modifier.fillMaxSize())
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(t.name, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 2)
+                            Text(t.category.label, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                        }
+                        Star(t, t.id in marked) { star(t) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Problem(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("plantillas-problema"))
+
+@Composable
+private fun Star(t: DesignTemplate, on: Boolean, toggle: () -> Unit) = Box(
+    Modifier.size(44.dp).clip(CircleShape).pressable(onClick = toggle).semantics { role = Role.Button; selected = on; contentDescription = if (on) "Quitar ${t.name} de favoritas" else "Marcar ${t.name} como favorita" }.testTag("plantilla-favorita-${t.id}"),
+    contentAlignment = Alignment.Center,
+) { Icon(if (on) AllThisIcons.StarFilled else AllThisIcons.Star, null, tint = if (on) AllThisColors.SageDark else AllThisColors.InkMuted, modifier = Modifier.size(22.dp)) }
+
+/** La plantilla en grande, con las combinaciones de color. Hasta pulsar «Usar» no se crea nada. */
+@Composable
+private fun TemplatePreview(t: DesignTemplate, fav: Boolean, measurer: TextMeasurer, problem: String?, star: () -> Unit, close: () -> Unit, use: (String) -> Unit) {
+    var palette by remember { mutableStateOf(t.palette) }
+    val page = remember(palette) { DesignDraw.fitted(t.page(palette), measurer) }
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar(t.name, close)
+        DesignPreview(page, { null }, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = "Vista previa de ${t.name} con los colores $palette" }.testTag("plantilla-vista"))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            val n = t.photos
+            Text("${t.category.label} · ${t.width} × ${t.height}" + (if (n == 0) "" else if (n == 1) " · 1 foto" else " · $n fotos"), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f))
+            Star(t, fav, star)
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Primero la suya: así se ve cuál está puesta.
+            Designs.palettes.sortedBy { it.first != t.palette }.forEach { (name, colors) ->
+                val on = name == palette
+                Column(
+                    Modifier.clip(RoundedCornerShape(Radii.md)).background(if (on) AllThisColors.SageContainer else AllThisColors.Surface).border(if (on) 2.dp else 1.dp, if (on) AllThisColors.SageDeep else AllThisColors.Outline, RoundedCornerShape(Radii.md))
+                        .pressable { palette = name }.semantics(mergeDescendants = true) { role = Role.Button; selected = on }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("plantilla-color-${DesignTemplates.plain(name)}"),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row { colors.forEach { Box(Modifier.size(14.dp).background(Color(it))) } }
+                    Text(name, style = MaterialTheme.typography.labelMedium, color = if (on) AllThisColors.SageDeep else AllThisColors.InkSoft)
+                }
+            }
+        }
+        problem?.let { Box(Modifier.padding(horizontal = 16.dp)) { Problem(it) } }
+        PrimaryButton("Usar esta plantilla", { use(palette) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("plantilla-usar"), icon = AllThisIcons.Edit)
+    }
+}

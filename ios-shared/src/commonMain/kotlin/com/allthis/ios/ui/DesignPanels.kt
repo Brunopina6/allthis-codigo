@@ -28,11 +28,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -80,18 +83,47 @@ internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, o
     ToolChips(DesignShape.entries, null, { it.label }, { "diseno-forma-${it.name.lowercase()}" }, onShape)
 }
 
+/** Una foto en camino: se dice y, mientras baja, se puede cancelar. */
 @Composable
-internal fun NothingChosen(empty: Boolean) = DesignHint(
-    if (empty) "El lienzo está vacío. En Añadir puedes poner un texto, una foto o una forma."
-    else "Toca un objeto del lienzo, o elígelo en Capas. Arrástralo para moverlo; con dos dedos se amplía y se gira.",
-    Modifier.testTag("diseno-nada-elegido"),
-)
+internal fun Arriving(receiving: Boolean) = Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(if (receiving) "Trayendo la foto…" else "Abriendo la foto…", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-llegando"))
+    if (receiving) SubtleButton("Cancelar", { PhotoPicker.cancel() }, Modifier.testTag("diseno-llegando-cancelar"))
+}
+
+@Composable
+internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) -> Unit, onPhoto: (DesignItem) -> Unit) {
+    // Todo lo que se puede rellenar, en el orden en que se lee: así no hay que buscarlo en el lienzo.
+    val fill = p.items.filter { !it.locked && it.kind != DesignKind.SHAPE }.sortedWith(compareBy({ it.y }, { it.x }))
+    if (fill.isNotEmpty()) {
+        Text("Cambiar textos y fotos", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp))
+        val names = p.titles()
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            fill.forEach { i ->
+                val photo = i.kind == DesignKind.IMAGE; val on = !photo || !adding
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).alpha(if (on) 1f else 0.5f).pressable(on) { if (photo) onPhoto(i) else onText(i) }
+                        .semantics(mergeDescendants = true) { role = Role.Button; if (!on) stateDescription = "Espera a que llegue la otra foto" }.padding(horizontal = 12.dp, vertical = 8.dp).testTag("diseno-rellenar-${i.id}"),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(if (photo) AllThisIcons.Photo else AllThisIcons.Text, null, tint = AllThisColors.SageDark, modifier = Modifier.size(20.dp))
+                    Text(names[i.id].orEmpty().removePrefix("Texto: "), style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (i.empty) Text("Elegir", style = MaterialTheme.typography.labelLarge, color = AllThisColors.SageDark)
+                }
+            }
+        }
+    }
+    DesignHint(
+        if (p.items.isEmpty()) "El lienzo está vacío. En Añadir puedes poner un texto, una foto o una forma."
+        else "Toca un objeto del lienzo, o elígelo en Capas. Arrástralo para moverlo; con dos dedos se amplía y se gira.",
+        Modifier.testTag("diseno-nada-elegido"),
+    )
+}
 
 @Composable
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onPhoto: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -103,18 +135,30 @@ internal fun ItemPanel(
     p.withGroup(i.id).size.let { n -> if (n > 1) SubtleButton("Solo este. Elegir el grupo de $n", wholeGroup, Modifier.padding(horizontal = 12.dp).testTag("diseno-grupo-entero")) }
     if (i.locked) return DesignHint("Está fijado: no se mueve ni se cambia sin querer. Pulsa «Soltar» para editarlo.", Modifier.testTag("diseno-fijado"))
 
-    val tools = ItemTool.entries.filter { t -> when (t) { ItemTool.FONT -> i.kind == DesignKind.TEXT; ItemTool.CONTENT, ItemTool.COLOR, ItemTool.STYLE -> i.kind != DesignKind.IMAGE; else -> true } }
+    val tools = ItemTool.entries.filter { t -> when (t) { ItemTool.FONT -> i.kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> i.kind != DesignKind.IMAGE; else -> true } }
     val t = if (tool in tools) tool else ItemTool.SIZE
-    ToolChips(tools, t, { if (it != ItemTool.CONTENT) it.label else if (i.kind == DesignKind.TEXT) "Texto" else "Forma" }, { "diseno-h-${it.name.lowercase()}" }, onTool)
+    ToolChips(tools, t, { if (it != ItemTool.CONTENT) it.label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> "Forma" } }, { "diseno-h-${it.name.lowercase()}" }, onTool)
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     when (t) {
-        ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) {
+        ItemTool.CONTENT -> if (i.kind == DesignKind.IMAGE) {
+            SubtleButton(if (adding) "Trayendo la foto…" else if (i.empty) "Elegir una foto" else "Cambiar la foto", { if (!adding) onPhoto() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-foto"), icon = AllThisIcons.Photo)
+            ToolChips(DesignShape.entries - DesignShape.LINE, i.shape, { it.label }, { "diseno-marco-${it.name.lowercase()}" }, { s -> set { it.copy(shape = s) } })
+            if (!i.empty) {
+                EditorSlider("Acercar", i.zoom, 1f..5f, "${(i.zoom * 100).roundToInt()} %", 1f, "diseno-foto-zoom", { n -> change { it.copy(zoom = n) } }, commit, reset = "Al 100 %", resetLabel = "Quitar el acercamiento", step = 0.05f)
+                // Solo se puede mover hacia donde sobra foto.
+                val (s, _, _) = i.crop()
+                EditorSlider("Encuadre, a los lados", i.panX, -1f..1f, "${(i.panX * 100).roundToInt()} %".replace('-', '−'), 0f, "diseno-foto-x", { n -> change { it.copy(panX = n) } }, commit, reset = "Centro", resetLabel = "Centrar a los lados", step = 0.05f, enabled = i.fileW * s - i.w > 0.5f)
+                EditorSlider("Encuadre, arriba y abajo", i.panY, -1f..1f, "${(i.panY * 100).roundToInt()} %".replace('-', '−'), 0f, "diseno-foto-y", { n -> change { it.copy(panY = n) } }, commit, reset = "Centro", resetLabel = "Centrar de arriba abajo", step = 0.05f, enabled = i.fileH * s - i.h > 0.5f)
+            }
+        } else if (i.kind == DesignKind.TEXT) {
             SubtleButton("Cambiar el texto", onWrite, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-texto"), icon = AllThisIcons.Edit)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Toggle("Negrita", i.bold, "diseno-negrita") { set { it.copy(bold = !it.bold) } }
                 Toggle("Cursiva", i.italic, "diseno-cursiva") { set { it.copy(italic = !it.italic) } }
+                Toggle("Encajar en su sitio", i.room > 0, "diseno-encajar") { set { if (it.room > 0) it.copy(room = 0f, roomFont = 0f) else it.copy(room = it.h, roomFont = it.fontSize) } }
             }
             ToolChips(DesignAlign.entries, i.align, { it.label }, { "diseno-alinear-${it.name.lowercase()}" }, { a -> set { it.copy(align = a) } })
+            if (i.room > 0) DesignHint("Si escribes más, la letra baja para no invadir lo demás.")
         } else ToolChips(DesignShape.entries, i.shape, { it.label }, { "diseno-cambiar-${it.name.lowercase()}" }, { s -> set { it.copy(shape = s) } })
         ItemTool.FONT -> FontPanel(i, saved, change, commit)
         ItemTool.STYLE -> StylePanel(i) { s -> set(s::on) }
@@ -125,14 +169,18 @@ internal fun ItemPanel(
                 EditorSlider(label, v, minOf(Designs.MIN_ITEM, was)..maxOf(max, was), "${v.roundToInt()} px", v, tag, { n -> change { it.f(n) } }, commit, reset = null, step = 1f)
             when (i.kind) {
                 DesignKind.TEXT -> {
-                    px("Tamaño de letra", i.fontSize, saved.fontSize, minOf(p.width, p.height) * 0.5f, "diseno-letra") { copy(fontSize = it) }
+                    px("Tamaño de letra", i.fontSize, saved.fontSize, minOf(p.width, p.height) * 0.5f, "diseno-letra") { copy(fontSize = it, room = 0f, roomFont = 0f) }
                     px("Ancho del texto", i.w, saved.w, p.width.toFloat(), "diseno-ancho") { copy(w = it) }
                 }
                 DesignKind.SHAPE -> {
                     px("Ancho", i.w, saved.w, big, "diseno-ancho") { copy(w = it) }
                     px("Alto", i.h, saved.h, big, "diseno-alto") { copy(h = it) }
                 }
-                DesignKind.IMAGE -> px("Ancho", i.w, saved.w, big, "diseno-ancho") { Designs.scaled(this, it / w) }
+                DesignKind.IMAGE -> {
+                    px("Tamaño", i.w, saved.w, big, "diseno-ancho") { Designs.scaled(this, it / w) }
+                    px("Ancho del marco", i.w, saved.w, big, "diseno-marco-w") { copy(w = it) }
+                    px("Alto del marco", i.h, saved.h, big, "diseno-marco-h") { copy(h = it) }
+                }
             }
             EditorSlider("Giro", i.rotation, -179f..180f, "${i.rotation.roundToInt()}°".replace('-', '−'), 0f, "diseno-giro", { n -> change { it.copy(rotation = n) } }, commit, reset = "Recto", resetLabel = "Poner recto", step = 1f)
         }
@@ -160,7 +208,7 @@ internal fun Toggle(label: String, on: Boolean?, tag: String, onClick: () -> Uni
 
 @Composable
 internal fun LayersPanel(p: DesignPage, selected: Set<Int>, onSelect: (Int) -> Unit, order: (Int, Boolean) -> Unit, lock: (Int) -> Unit) {
-    if (p.items.isEmpty()) return NothingChosen(true)
+    if (p.items.isEmpty()) return NothingChosen(p, false, {}) {}
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("De delante hacia atrás", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(start = 8.dp))
         val titles = p.titles()
@@ -206,7 +254,9 @@ internal fun DesignExportPanel(p: DesignPage, state: ExportState?, busy: Boolean
             Text(if (r.format == DesignFormat.PDF) "Calidad de la página" else "Calidad del JPEG", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
             ChoiceChips(ExportQuality.entries, r.quality, { it.label }, { onRequest(r.copy(quality = it)) })
         }
+        val holes = p.items.count { it.empty }
         val note = listOfNotNull(
+            if (holes > 0) (if (holes == 1) "Queda un hueco sin foto: no sale en el archivo." else "Quedan $holes huecos sin foto: no salen en el archivo.") else null,
             if (r.format == DesignFormat.PDF) "La página mide ${cm(p.width)} × ${cm(p.height)} cm. Va como una imagen: el texto no se puede seleccionar ni buscar." else null,
             if (p.background == null && r.format != DesignFormat.PNG) "Lo transparente sale en blanco; para conservarlo, elige PNG." else null,
         ).joinToString(" ")

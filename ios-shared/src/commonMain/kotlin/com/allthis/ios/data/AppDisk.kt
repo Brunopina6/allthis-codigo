@@ -25,6 +25,8 @@ expect object AppDisk {
     fun exists(path: String): Boolean
     /** Mueve (crea la carpeta de destino). No sobrescribe: falla si [to] ya existe. */
     fun move(from: String, to: String): Boolean
+    /** Copia exacta sin abrirla en memoria. Tampoco sobrescribe. */
+    fun copy(from: String, to: String): Boolean
     /** Borra un archivo o una carpeta vacía. */
     fun delete(path: String): Boolean
     fun readText(path: String): String?

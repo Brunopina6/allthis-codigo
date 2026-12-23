@@ -78,6 +78,14 @@ actual object AppDisk {
         return fm.moveItemAtPath(from, toPath = to, error = null)
     }
 
+    actual fun copy(from: String, to: String): Boolean {
+        if (!fm.fileExistsAtPath(from) || fm.fileExistsAtPath(to)) return false
+        fm.createDirectoryAtPath(to.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null)
+        val ok = fm.copyItemAtPath(from, toPath = to, error = null)
+        if (ok) fm.setAttributes(mapOf(NSFileProtectionKey to NSFileProtectionComplete), ofItemAtPath = to, error = null) else fm.removeItemAtPath(to, error = null)
+        return ok
+    }
+
     actual fun delete(path: String): Boolean = fm.removeItemAtPath(path, error = null)
 
     actual fun readText(path: String): String? = NSString.stringWithContentsOfFile(path, NSUTF8StringEncoding, null)

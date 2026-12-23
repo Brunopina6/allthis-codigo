@@ -1,5 +1,29 @@
 # Progreso
 
+## 23-dic-2026 · Estudio de diseño, entrega D3: plantillas propias (hecha en el PC)
+
+- **24 plantillas originales**, cuatro por tipo: cartel, invitación, tarjeta, publicación, historia y collage. Están dibujadas en el
+  código (`data/DesignTemplates.kt`), sin imágenes de otros ni descargas, y cada una admite las 8 combinaciones de color.
+- **Buscar** con frases normales («invitación de boda»), filtrar por tipo y marcar favoritas. Mirar una no crea nada.
+- **Rellenar:** una lista con todos los textos y fotos, sin buscarlos en el lienzo.
+- **Fotos en su marco:** llenan el hueco sin deformarse, con forma, acercamiento y encuadre. Cambiar la foto conserva el marco.
+- **Textos que encajan:** si se escribe más, la letra baja y no pisa lo demás. Se puede quitar o poner en cualquier texto.
+- **Duplicar un diseño** con sus fotos. Un hueco sin foto no sale al exportar, y se avisa.
+- El proyecto pasa a la versión 3. Los anteriores se abren igual.
+
+Pruebas:
+- Estudio: DisenoTest 10, DisenoProyectosTest 15, DisenoEstiloTest 12, DisenoPlantillasTest 6, DisenoPantallaTest 26 y
+  CapturasDisenoTest 4 (73): EXIT 0. Otras 22 clases que usan lo cambiado (365 pruebas): EXIT 0.
+- Calidad de las 24 plantillas en las 8 combinaciones: contraste de 3 (letra grande) o 4,5, sin textos encimados ni fuera de margen.
+  Al principio fallaban 5 plantillas y se corrigieron.
+- Fase roja: 10 fallos metidos, 10 detectados.
+- Revisión independiente: 12 defectos, los 12 corregidos (duplicar no llevaba lo que quedó sin guardar, una foto que llegaba durante un
+  arrastre se perdía, el buscador fallaba con «de»...).
+- Capturas miradas: las 24 plantillas, 320 y 430 con letra 100 y 200 %, y el catálogo en los 15 temas. Son anteriores a las últimas
+  correcciones, que añaden un aviso y un botón.
+- `compileKotlinIosArm64` EXIT 0. **Sin probar en simulador ni en iPhone:** el aspecto con las letras del iPhone (en el PC se
+  sustituyen varias), la fluidez del catálogo, la memoria con fotos acercadas y VoiceOver.
+
 ## 23-dic-2026 · Estudio de diseño, entrega D2 (hecha en el PC)
 
 - **Letras:** hasta 13 del sistema (solo salen las que tiene el aparato; no se incluye ninguna), hueco entre letras y entre líneas.

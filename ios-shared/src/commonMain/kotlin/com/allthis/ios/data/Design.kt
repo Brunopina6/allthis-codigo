@@ -37,8 +37,24 @@ data class DesignItem(
     val spacing: Float = 0f, val line: Float = 0f,
     /** Los del mismo número se eligen y se mueven juntos; 0 = suelto. */
     val group: Int = 0,
+    /** Encuadre de una foto en su marco: siempre lo llena; [zoom] la acerca y [panX], [panY] (−1 a 1) eligen qué parte se ve. */
+    val zoom: Float = 1f, val panX: Float = 0f, val panY: Float = 0f,
+    /** Texto que se queda en su sitio: alto que puede ocupar y letra que lleva si cabe. Con más texto, la letra baja. 0 = crece lo que haga falta. */
+    val room: Float = 0f, val roomFont: Float = 0f,
 ) {
-    fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> "Imagen"; DesignKind.SHAPE -> shape.label }
+    /** Hueco de una plantilla que espera una foto. */
+    val empty get() = kind == DesignKind.IMAGE && file == null
+
+    /** Escala de la foto y dónde cae su esquina respecto a la del marco. Sin recortar, la foto y el marco coinciden. */
+    fun crop(): Triple<Float, Float, Float> {
+        val s = maxOf(w / maxOf(1, fileW), h / maxOf(1, fileH)) * zoom
+        return Triple(s, -(fileW * s - w) / 2 * (1 + panX), -(fileH * s - h) / 2 * (1 + panY))
+    }
+
+    /** Otra foto en el mismo marco, centrada. */
+    fun with(img: DesignImage) = copy(file = img.file, fileW = img.width, fileH = img.height, zoom = 1f, panX = 0f, panY = 0f)
+
+    fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> if (empty) "Hueco de foto" else "Imagen"; DesignKind.SHAPE -> shape.label }
 
     /** Medio ancho y medio alto del rectángulo recto que lo contiene ya girado. */
     fun halfBounds(): Pair<Float, Float> {
@@ -54,6 +70,9 @@ data class DesignItem(
     }
 }
 
+/** Marco que espera una foto. [file]: la que tiene al pedirla; los números se reutilizan, y así no se confunde con otro. */
+data class DesignSpot(val id: Int, val file: String?)
+
 /** El lienzo. [background] null = transparente. La lista va de atrás hacia delante. */
 @Serializable
 data class DesignPage(val width: Int, val height: Int, val background: Long? = 0xFFFFFFFF, val items: List<DesignItem> = emptyList(),
@@ -67,6 +86,9 @@ data class DesignPage(val width: Int, val height: Int, val background: Long? = 0
     fun plus(i: DesignItem): DesignPage = copy(items = items + i.copy(id = nextId()))
     /** Cambia un objeto. Uno bloqueado solo se puede desbloquear. */
     fun edit(id: Int, f: (DesignItem) -> DesignItem): DesignPage = copy(items = items.map { if (it.id != id) it else if (it.locked) it.copy(locked = f(it).locked) else Designs.sane(f(it).copy(id = id)) })
+    /** Pone una foto: en el marco [into] si sigue ahí, con la foto que tenía, y no está fijado; si no, como objeto nuevo. */
+    fun photo(img: DesignImage, into: DesignSpot?): DesignPage = if (into != null && holds(into)) edit(into.id) { it.with(img) } else plus(Designs.image(this, img.file, img.width, img.height))
+    fun holds(s: DesignSpot) = item(s.id)?.let { it.kind == DesignKind.IMAGE && !it.locked && it.file == s.file } == true
     fun minus(id: Int): DesignPage = if (item(id)?.locked == true) this else copy(items = items.filter { it.id != id }).tidy()
     fun duplicate(id: Int): DesignPage = item(id)?.let { i ->
         val d = minOf(width, height) * 0.04f
@@ -140,6 +162,7 @@ object Designs {
         w = ok(i.w, 100f).coerceIn(MIN_ITEM, 20_000f), h = ok(i.h, 100f).coerceIn(MIN_ITEM, 20_000f),
         rotation = angle(ok(i.rotation, 0f)), opacity = ok(i.opacity, 1f).coerceIn(0f, 1f), fontSize = ok(i.fontSize, 64f).coerceIn(6f, 2_000f), text = cut(i.text, MAX_TEXT),
         gradient = angle(ok(i.gradient, 0f)), spacing = ok(i.spacing, 0f).coerceIn(-0.1f, 1f), line = ok(i.line, 0f).let { if (it <= 0f) 0f else it.coerceIn(0.7f, 3f) }, group = maxOf(0, i.group),
+        zoom = ok(i.zoom, 1f).coerceIn(1f, 5f), panX = ok(i.panX, 0f).coerceIn(-1f, 1f), panY = ok(i.panY, 0f).coerceIn(-1f, 1f), room = ok(i.room, 0f).coerceIn(0f, 20_000f), roomFont = ok(i.roomFont, 0f).coerceIn(0f, 2_000f),
     )
 
     /** [i] a [f] veces su tamaño, sin deformarse aunque llegue a un límite. En un texto crece también la letra. */
@@ -147,7 +170,7 @@ object Designs {
         var lo = MIN_ITEM / minOf(i.w, i.h); var hi = 20_000f / maxOf(i.w, i.h)
         if (i.kind == DesignKind.TEXT) { lo = maxOf(lo, 6f / i.fontSize); hi = minOf(hi, 2_000f / i.fontSize) }
         val k = ok(f, 1f).coerceIn(minOf(lo, 1f), maxOf(hi, 1f))
-        return i.copy(w = i.w * k, h = i.h * k, fontSize = if (i.kind == DesignKind.TEXT) i.fontSize * k else i.fontSize)
+        return if (i.kind == DesignKind.TEXT) i.copy(w = i.w * k, h = i.h * k, fontSize = i.fontSize * k, room = i.room * k, roomFont = i.roomFont * k) else i.copy(w = i.w * k, h = i.h * k)
     }
 
     /** Pega [i] a un lado del lienzo o lo centra; −1, 0 o 1 en cada sentido, null para dejarlo como está. */

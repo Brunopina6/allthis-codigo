@@ -191,11 +191,11 @@ medicamentos; 5) mi alquiler.
 | 1 | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 1b. Fidelidad del original | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 2–8 | Pendientes |
-| Estudio de diseño D1–D7 | **D1 y D2 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D3–D7 pendientes |
+| Estudio de diseño D1–D7 | **D1, D2 y D3 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D4–D7 pendientes |
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloque 1, D1 y D2 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloque 1 y D1–D3 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -203,7 +203,7 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
 
 **Orden a partir de aquí:**
 1. **1b. Fidelidad: hecho** (PROGRESS, «bloque 1b»). Añade `data/PhotoPicker.kt` y `PhotoProjects.renderSmall`.
-2. **D1 y D2 del estudio de diseño: hechos en el PC** (PROGRESS, 23-dic).
+2. **D1, D2 y D3 del estudio de diseño: hechos en el PC** (PROGRESS, 23-dic).
    - Hecho: `data/Design.kt` (objetos, capas, bloqueo, ajuste a guías, historial, tamaños), `ui/DesignDraw.kt` (un solo dibujo para el
      lienzo y para exportar, con Skia en iPhone y PC), `ui/ImageCodec.kt` (PNG y JPEG) y `data/PdfPages.kt` (PDF propio). `DisenoTest`.
    - Decisión: el PDF lleva cada página como imagen, porque Skiko 0.9.22.2 no incluye PDF. El texto no se puede seleccionar y hay que
@@ -211,7 +211,7 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - Guardado: `data/DesignProjects.kt` y `DesignShelf.kt`. Pantallas: `ui/DesignHome.kt`, `DesignEditor.kt`, `DesignPanels.kt`,
      `DesignCanvas.kt`. Imágenes y archivo: `ui/DesignImages.kt`, `DesignExport.kt`. La cola de exportación es la de las fotos.
    - Por comprobar en un iPhone: un PNG en Display P3 (captura con rojo intenso) puede verse con menos color.
-   - Siguiente entrega: D3 (plantillas propias).
+   - Siguiente entrega: D4 (varias páginas).
 3. **Bloque 2** (color avanzado y máscaras) y el resto de las dos tablas.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.

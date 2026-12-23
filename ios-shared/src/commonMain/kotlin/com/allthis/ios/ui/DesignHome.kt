@@ -70,7 +70,7 @@ import kotlinx.coroutines.withContext
 
 /** Entrada del estudio de diseño: empezar uno por su tamaño y seguir con los guardados. */
 @Composable
-fun DesignHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
+fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, onBack: () -> Unit) {
     val ui = LocalUiContext.current
     val main = mainContext()
     var list by remember { mutableStateOf<List<DesignEntry>?>(null) }
@@ -90,15 +90,18 @@ fun DesignHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
             is ExportState.Done -> if (s.shared) null else s.text
             is ExportState.Failed -> if (s.text == PhotoExport.CANCELLED) null else "${s.text} Abre el diseño para reintentarlo."
         }
-    } + listOfNotNull(shelf.listMessage) + shelf.messages.values
+    } + shelf.messages.values
 
     val columns = if (LocalDensity.current.fontScale >= 1.4f) 1 else 2
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Estudio de diseño", onBack, icon = AllThisIcons.Image)
+        // Fuera de la lista: si se ha bajado, dentro no se vería.
+        shelf.listMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-lista-aviso")) }
         LazyVerticalGrid(GridCells.Fixed(columns), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton("Crear un diseño", { creating = true }, Modifier.fillMaxWidth().testTag("diseno-crear"), icon = AllThisIcons.Add)
+                    SubtleButton("Empezar con una plantilla", templates, Modifier.fillMaxWidth().testTag("diseno-plantillas"), icon = AllThisIcons.Image)
                     Text("Carteles, invitaciones, tarjetas y publicaciones con textos, fotos y formas. Todo se queda en este iPhone.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
                     news.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-aviso")) }
                 }
@@ -106,10 +109,10 @@ fun DesignHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
             val entries = list?.filter { it.id !in shelf.deleting }
             if (entries == null) item(span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(32.dp), color = AllThisColors.Sage) } }
             else if (entries.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(AllThisIcons.Image, "Aún no hay diseños", "Elige un tamaño, añade lo que quieras y expórtalo en PNG, JPEG o PDF. Se guarda solo mientras trabajas.", Modifier.fillMaxWidth().testTag("diseno-vacio"))
+                EmptyState(AllThisIcons.Image, "Aún no hay diseños", "Elige una plantilla o un tamaño, cambia lo que quieras y expórtalo en PNG, JPEG o PDF. Se guarda solo mientras trabajas.", Modifier.fillMaxWidth().testTag("diseno-vacio"))
             } else {
                 item(span = { GridItemSpan(maxLineSpan) }) { Text("Tus diseños", style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink) }
-                items(entries, key = { it.id }) { e -> DesignCard(e, { open(e.id) }, { toRename = e }) { toDelete = e } }
+                items(entries, key = { it.id }) { e -> DesignCard(e, e.id in shelf.copying, { open(e.id) }, { toRename = e }, { DesignShelf.duplicate(e.id, main) }) { toDelete = e } }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text("Los diseños no van en las copias de AllThis. Para conservar el resultado, expórtalo a Fotos o a Archivos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                 }
@@ -187,7 +190,7 @@ private fun NewDesignDialog(close: () -> Unit, create: (String, Int, Int) -> Str
 }
 
 @Composable
-private fun DesignCard(e: DesignEntry, onOpen: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+private fun DesignCard(e: DesignEntry, copying: Boolean, onOpen: () -> Unit, onRename: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
     val p = e.project
     AllThisCard(Modifier.fillMaxWidth().testTag("diseno-proyecto-${e.id}"), contentPadding = PaddingValues(10.dp), onClick = onOpen) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.SurfaceSubtle).padding(8.dp), contentAlignment = Alignment.Center) {
@@ -198,6 +201,7 @@ private fun DesignCard(e: DesignEntry, onOpen: () -> Unit, onRename: () -> Unit,
         Text(e.problem ?: "${p!!.page.width} × ${p.page.height}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         val who = p?.name ?: "el diseño que no se abre"
         if (p != null) SubtleButton("Nombre", onRename, Modifier.semantics { contentDescription = "Cambiar el nombre de $who" }.testTag("diseno-renombrar-${e.id}"), icon = AllThisIcons.Edit)
+        if (p != null) SubtleButton(if (copying) "Duplicando…" else "Duplicar", { if (!copying) onDuplicate() }, Modifier.semantics { contentDescription = "Duplicar $who" }.testTag("diseno-copiar-${e.id}"), icon = AllThisIcons.Duplicate)
         SubtleButton("Borrar", onDelete, Modifier.semantics { contentDescription = "Borrar $who" }.testTag("diseno-borrar-${e.id}"), icon = AllThisIcons.Delete)
     }
 }

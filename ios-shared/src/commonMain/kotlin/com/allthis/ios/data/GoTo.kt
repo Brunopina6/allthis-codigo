@@ -63,7 +63,7 @@ object GoTo {
         "auto.places" to listOf("lugares", "casa", "domicilio", "ubicacion"),
         "tools.cleandroid" to listOf("limpiar", "limpieza", "espacio", "duplicados"),
         OwnNodes.EDITOR to listOf("editar foto", "editor", "recortar", "enderezar", "girar foto", "filtros", "retocar", "fotos"),
-        OwnNodes.DESIGN to listOf("diseno", "disenar", "cartel", "invitacion", "poster", "crear tarjeta", "publicacion", "historia", "felicitacion"),
+        OwnNodes.DESIGN to listOf("diseno", "disenar", "cartel", "invitacion", "poster", "crear tarjeta", "publicacion", "historia", "felicitacion", "plantilla", "plantillas", "collage", "tarjeta de visita"),
         OwnNodes.SHORTCUTS to listOf("atajos", "atajos de apple", "automatizaciones", "automatizar", "shortcuts", "routinehub", "recetas"),
         "family.people" to listOf("familia", "cumpleanos", "hijos", "pareja", "aniversario", "santo"),
         // 0.14: la captura automática de gastos (Apple Pay y Atajos) es el apartado «Gastos desde avisos del banco».

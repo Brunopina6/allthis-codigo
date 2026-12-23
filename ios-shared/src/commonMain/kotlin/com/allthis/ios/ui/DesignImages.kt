@@ -29,9 +29,9 @@ import kotlin.math.roundToInt
 
 /** Las imágenes de un diseño, abiertas al tamaño que hace falta y no más. */
 internal object DesignImages {
-    /** Las de [p] y el lado mayor, en píxeles, con el que se ven si el diseño se dibuja a escala [k]. Nunca más que el original. */
+    /** Las de [p] y el lado mayor (contando lo que recorta el marco), en píxeles, con el que se ven si el diseño se dibuja a escala [k]. Nunca más que el original. */
     fun sides(p: DesignPage, k: Float): Map<DesignImage, Int> = p.items.filter { it.file != null }.groupBy { DesignImage(it.file!!, it.fileW, it.fileH) }
-        .mapValues { (f, l) -> ceil(l.maxOf { maxOf(it.w, it.h) } * k).toInt().coerceIn(1, maxOf(f.width, f.height)) }
+        .mapValues { (f, l) -> ceil(l.maxOf { maxOf(it.fileW, it.fileH) * it.crop().first } * k).toInt().coerceIn(1, maxOf(f.width, f.height)) }
 
     /** Abre una con el lado mayor cerca de [side]. Hay que llamarla dentro de [PhotoRenders.one]. Null si no se puede leer. */
     fun load(id: String, f: DesignImage, side: Int): ImageBitmap? {
@@ -83,7 +83,11 @@ internal class DesignPictures {
 internal fun rememberDesignPictures(id: String, p: DesignPage, width: Int): DesignPictures {
     val pics = remember(id) { DesignPictures() }
     val ui = LocalUiContext.current
-    val wanted = if (width <= 0) null else DesignImages.sides(p, width.toFloat() / p.width).mapValues { (f, s) -> (if (s <= 512) 512 else if (s <= 1024) 1024 else 2048).coerceAtMost(maxOf(f.width, f.height)) }
+    val wanted = if (width <= 0) null else DesignImages.sides(p, width.toFloat() / p.width).let { sides ->
+        fun steps(top: Int) = sides.mapValues { (f, s) -> listOf(512, 1024, 2048, 4096).first { it >= minOf(s, top) }.coerceAtMost(maxOf(f.width, f.height)) }
+        // Una foto acercada necesita más puntos para no verse borrosa, si caben en la memoria.
+        steps(4096).takeIf { l -> l.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) } <= DesignExport.IMAGE_BUDGET } ?: steps(2048)
+    }
     LaunchedEffect(id, wanted, pics.attempt) { if (wanted != null) withContext(ui) { pics.bring(id, wanted) } }
     return pics
 }
