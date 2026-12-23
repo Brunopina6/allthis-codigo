@@ -13,6 +13,14 @@ import kotlin.math.sin
 @Serializable enum class DesignShape(val label: String) { RECT("Rectángulo"), ROUND("Redondeado"), ELLIPSE("Elipse"), TRIANGLE("Triángulo"), STAR("Estrella"), LINE("Línea") }
 @Serializable enum class DesignAlign(val label: String) { LEFT("Izquierda"), CENTER("Centro"), RIGHT("Derecha") }
 
+/** Letras del sistema del iPhone, con otras parecidas por si falta la primera. Solo se ofrecen las que tenga el aparato. */
+@Serializable enum class DesignFont(val label: String, vararg names: String) {
+    SYSTEM("Del sistema"), AVENIR("Avenir Next", "Avenir Next"), HELVETICA("Helvetica", "Helvetica Neue", "Arial"), FUTURA("Futura", "Futura"), GEORGIA("Georgia", "Georgia"),
+    DIDOT("Didot", "Didot"), BASKERVILLE("Baskerville", "Baskerville"), TYPEWRITER("Máquina de escribir", "American Typewriter", "Courier New"), COPPERPLATE("Copperplate", "Copperplate"),
+    SCRIPT("Caligrafía", "Snell Roundhand", "Segoe Script"), HAND("Escrita a mano", "Noteworthy", "Segoe Print"), MARKER("Rotulador", "Marker Felt"), CHALK("Pizarra", "Chalkboard SE", "Comic Sans MS");
+    val families = names.toList()
+}
+
 /** Un objeto del lienzo. [x], [y] son su centro; todas las medidas, en píxeles del diseño; los colores, ARGB. */
 @Serializable
 data class DesignItem(
@@ -22,6 +30,13 @@ data class DesignItem(
     val shape: DesignShape = DesignShape.RECT,
     /** Archivo de la imagen dentro de la carpeta del diseño (copia exacta) y sus medidas. */
     val file: String? = null, val fileW: Int = 0, val fileH: Int = 0,
+    /** Segundo color de un degradado, que avanza en la dirección [gradient] (grados: 0 = hacia la derecha, 90 = hacia abajo). */
+    val color2: Long? = null, val gradient: Float = 0f,
+    val font: DesignFont = DesignFont.SYSTEM,
+    /** Hueco extra entre letras, en partes de la letra. [line]: alto de línea en veces la letra; 0 = el de la letra elegida. */
+    val spacing: Float = 0f, val line: Float = 0f,
+    /** Los del mismo número se eligen y se mueven juntos; 0 = suelto. */
+    val group: Int = 0,
 ) {
     fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> "Imagen"; DesignKind.SHAPE -> shape.label }
 
@@ -41,7 +56,9 @@ data class DesignItem(
 
 /** El lienzo. [background] null = transparente. La lista va de atrás hacia delante. */
 @Serializable
-data class DesignPage(val width: Int, val height: Int, val background: Long? = 0xFFFFFFFF, val items: List<DesignItem> = emptyList()) {
+data class DesignPage(val width: Int, val height: Int, val background: Long? = 0xFFFFFFFF, val items: List<DesignItem> = emptyList(),
+    /** Segundo color del fondo, si es un degradado. */
+    val background2: Long? = null, val gradient: Float = 90f) {
     fun item(id: Int?) = items.firstOrNull { it.id == id }
     /** Nombre de cada objeto; los que se llaman igual van numerados, para distinguirlos sin verlos. */
     fun titles(): Map<Int, String> = items.groupBy { it.title() }.flatMap { (t, l) -> l.sortedBy { it.id }.mapIndexed { n, i -> i.id to if (l.size == 1) t else "$t, ${n + 1} de ${l.size}" } }.toMap()
@@ -50,7 +67,7 @@ data class DesignPage(val width: Int, val height: Int, val background: Long? = 0
     fun plus(i: DesignItem): DesignPage = copy(items = items + i.copy(id = nextId()))
     /** Cambia un objeto. Uno bloqueado solo se puede desbloquear. */
     fun edit(id: Int, f: (DesignItem) -> DesignItem): DesignPage = copy(items = items.map { if (it.id != id) it else if (it.locked) it.copy(locked = f(it).locked) else Designs.sane(f(it).copy(id = id)) })
-    fun minus(id: Int): DesignPage = if (item(id)?.locked == true) this else copy(items = items.filter { it.id != id })
+    fun minus(id: Int): DesignPage = if (item(id)?.locked == true) this else copy(items = items.filter { it.id != id }).tidy()
     fun duplicate(id: Int): DesignPage = item(id)?.let { i ->
         val d = minOf(width, height) * 0.04f
         val at = items.indexOf(i)
@@ -93,6 +110,8 @@ object Designs {
     /** Lado máximo: un JPEG no admite más de 65 535 y los objetos se colocan hasta 20 000. */
     const val MAX_SIDE = 16_000
     const val MIN_ITEM = 8f
+    /** Hasta dónde se puede llevar un objeto, contado desde la esquina del lienzo. */
+    const val FAR = 20_000f
     const val MAX_TEXT = 2_000
 
     val sizes = listOf(
@@ -117,9 +136,10 @@ object Designs {
 
     /** Límites de cada objeto: un proyecto dañado o un gesto brusco no pueden pedir algo imposible de dibujar. */
     fun sane(i: DesignItem): DesignItem = i.copy(
-        x = ok(i.x, 0f).coerceIn(-20_000f, 20_000f), y = ok(i.y, 0f).coerceIn(-20_000f, 20_000f),
+        x = ok(i.x, 0f).coerceIn(-FAR, FAR), y = ok(i.y, 0f).coerceIn(-FAR, FAR),
         w = ok(i.w, 100f).coerceIn(MIN_ITEM, 20_000f), h = ok(i.h, 100f).coerceIn(MIN_ITEM, 20_000f),
         rotation = angle(ok(i.rotation, 0f)), opacity = ok(i.opacity, 1f).coerceIn(0f, 1f), fontSize = ok(i.fontSize, 64f).coerceIn(6f, 2_000f), text = cut(i.text, MAX_TEXT),
+        gradient = angle(ok(i.gradient, 0f)), spacing = ok(i.spacing, 0f).coerceIn(-0.1f, 1f), line = ok(i.line, 0f).let { if (it <= 0f) 0f else it.coerceIn(0.7f, 3f) }, group = maxOf(0, i.group),
     )
 
     /** [i] a [f] veces su tamaño, sin deformarse aunque llegue a un límite. En un texto crece también la letra. */
@@ -144,10 +164,25 @@ object Designs {
         "Violeta" to 0xFF7E57C2, "Azul marino" to 0xFF1B2F55, "Azul" to 0xFF2F6FDE, "Azul claro" to 0xFFA9D3F5, "Turquesa" to 0xFF2A9D8F, "Verde" to 0xFF3F6E46, "Verde claro" to 0xFFBFD8B8, "Marrón" to 0xFF7A5236,
     )
 
+    /** Combinaciones propias, para no elegir colores a ciegas. */
+    val palettes: List<Pair<String, List<Long>>> = listOf(
+        "Verano" to listOf(0xFFFFF4E0, 0xFFFFC857, 0xFFFF7F51, 0xFF2EC4B6, 0xFF14505C), "Bosque" to listOf(0xFFF3F1E7, 0xFFBFCBA8, 0xFF6B8F5E, 0xFF2F4F3A, 0xFFB5651D),
+        "Mar" to listOf(0xFFEFF7FA, 0xFF9AD1E3, 0xFF3A86B8, 0xFF1D3F66, 0xFFF2C879), "Noche" to listOf(0xFF12122B, 0xFF2E2A5A, 0xFF6C5CB8, 0xFFE6C86E, 0xFFF5F3FF),
+        "Dulce" to listOf(0xFFFFF5F7, 0xFFF9C6D3, 0xFFE58FA8, 0xFF9C5C7C, 0xFF5B3A54), "Tierra" to listOf(0xFFF7EFE5, 0xFFE0BE95, 0xFFC07F4F, 0xFF7B4A2E, 0xFF38302B),
+        "Elegante" to listOf(0xFFFAF8F3, 0xFFD9CBA8, 0xFFB08D46, 0xFF3B3B3B, 0xFF141414), "Fiesta" to listOf(0xFFFFFFFF, 0xFFFFD23F, 0xFFEE4266, 0xFF3BCEAC, 0xFF540D6E),
+    )
+
     fun hex(c: Long) = "#" + (c and 0xFFFFFF).toString(16).uppercase().padStart(6, '0')
     /** «#3F6E46» o «3F6E46»; null si no es un color. */
     fun parseHex(t: String): Long? = t.trim().removePrefix("#").takeIf { s -> s.length == 6 && s.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' } }?.let { 0xFF000000 or it.toLong(16) }
     fun colorName(c: Long) = colors.firstOrNull { it.second == c }?.first ?: hex(c)
+    /** Segundo color de partida para un degradado: el mismo, más claro o más oscuro. */
+    fun partner(c: Long): Long {
+        val to = if (dark(c)) 255 else 0
+        fun mix(shift: Int): Long { val v = ((c shr shift) and 255).toInt(); return (v + (to - v) * 0.45f).toLong() }
+        return 0xFF000000 or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+    }
+
     /** ¿Se lee mejor en blanco lo que vaya encima? */
     fun dark(c: Long) = 0.299 * ((c shr 16) and 255) + 0.587 * ((c shr 8) and 255) + 0.114 * (c and 255) < 140
 
@@ -162,9 +197,13 @@ object Designs {
      * la calcula para que sean siempre los mismos puntos bajo el dedo).
      */
     fun snap(p: DesignPage, id: Int, x: Float, y: Float, tolerance: Float): DesignSnap {
-        val me = p.item(id) ?: return DesignSnap(x, y)
-        val (hw, hh) = me.halfBounds()
-        val others = p.items.filter { it.id != id }
+        val (hw, hh) = p.item(id)?.halfBounds() ?: return DesignSnap(x, y)
+        return snap(p, setOf(id), x, y, hw, hh, tolerance)
+    }
+
+    /** Lo mismo para varios: [x], [y] es el centro del conjunto y [hw], [hh] la mitad de sus medidas. */
+    fun snap(p: DesignPage, ids: Set<Int>, x: Float, y: Float, hw: Float, hh: Float, tolerance: Float): DesignSnap {
+        val others = p.items.filter { it.id !in ids }
         fun best(at: Float, half: Float, lines: List<Float>): Pair<Float, Float?> {
             var move = Float.MAX_VALUE; var line: Float? = null
             for (l in lines) for (edge in floatArrayOf(0f, -half, half)) { val d = l - (at + edge); if (abs(d) <= tolerance && abs(d) < abs(move)) { move = d; line = l } }

@@ -6,6 +6,9 @@
   - Textos, fotos y formas que se mueven con guías, se amplían, se giran y se ordenan por capas.
   - Tamaños habituales o la medida que quieras.
   - Exporta en PNG (con fondo transparente si quieres), JPEG o PDF.
+  - Letras del sistema, hueco entre letras y líneas, degradados y combinaciones de colores.
+  - Guarda estilos con nombre y úsalos en cualquier diseño.
+  - Elige varios objetos para agruparlos, alinearlos, repartirlos, ampliarlos o girarlos a la vez.
 - **Se guarda solo**, con deshacer y rehacer. Los diseños no van en las copias de AllThis.
 - El PDF lleva la página como imagen: el texto no se puede seleccionar.
 - Pendiente de probar en un iPhone.

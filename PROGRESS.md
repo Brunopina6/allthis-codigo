@@ -1,5 +1,25 @@
 # Progreso
 
+## 23-dic-2026 · Estudio de diseño, entrega D2 (hecha en el PC)
+
+- **Letras:** hasta 13 del sistema (solo salen las que tiene el aparato; no se incluye ninguna), hueco entre letras y entre líneas.
+- **Color:** degradado de dos colores con dirección en textos, formas y fondo; 8 combinaciones propias y los colores del propio diseño.
+- **Estilos** con nombre para cualquier diseño, en `Documentos/disenos/estilos.json`. Si no se puede leer, se dice y no se escribe encima.
+- **Varios objetos:** elegir tocando o en Capas, agrupar, alinear, repartir, mover con guías, ampliar y girar, también con controles
+  exactos. Si uno está fijado, no se mueve ninguno.
+- El proyecto pasa a la versión 2. Los de D1 se abren igual.
+
+Pruebas:
+- DisenoTest 10, DisenoProyectosTest 15, DisenoEstiloTest 12, DisenoPantallaTest 22, CapturasDisenoTest 3: EXIT 0.
+- Consumidores: EditorFotoTest 31, EditorFotoPantallaTest 20, CapturasEditorTest 2, TodasLasPantallasTest 3, MisEspaciosTest 10 y
+  ArquitecturaTest 3: EXIT 0. No se han repetido las otras 21 clases de D1.
+- Fase roja: 10 fallos metidos, 10 detectados.
+- Revisión independiente: 8 defectos distintos, los 8 corregidos (el degradado tapaba los emojis, cambiar un color de varios mezclaba
+  los demás, grupos de un solo objeto, sin controles exactos para un grupo...). Las pruebas encontraron otro: al arrastrar algo fijado se
+  movía lo de debajo.
+- Capturas de los paneles nuevos miradas a 320 y 430, letra 100 y 200 %.
+- `compileKotlinIosArm64` EXIT 0. **Sin probar en simulador ni en iPhone:** qué letras salen de verdad, gestos con varios objetos,
+  VoiceOver y fluidez al arrastrar.
 
 ## 23-dic-2026 · Estudio de diseño, entrega D1 (hecha en el PC)
 

@@ -61,6 +61,9 @@ import com.allthis.ios.data.Device
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.Store
+import com.allthis.ios.data.duplicated
+import com.allthis.ios.data.withGroup
+import com.allthis.ios.data.without
 import kotlinx.coroutines.withContext
 
 private val designTabs = listOf(
@@ -93,7 +96,9 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
     /** Lo que se ve mientras se arrastra; al soltar pasa al historial. */
     var live by remember(id) { mutableStateOf<DesignPage?>(null) }
     var guides by remember(id) { mutableStateOf<Pair<Float?, Float?>>(null to null) }
-    var selected by remember(id) { mutableStateOf<Int?>(null) }
+    var selected by remember(id) { mutableStateOf(emptySet<Int>()) }
+    /** Con «Varios», cada toque suma o quita un objeto de la elección. */
+    var several by remember(id) { mutableStateOf(false) }
     var saveError by remember(id) { mutableStateOf(stillUnsaved) }
     var askLeave by remember(id) { mutableStateOf(false) }
     var tab by remember(id) { mutableStateOf("anadir") }
@@ -115,13 +120,17 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
     }
     fun step(h: DesignHistory) {
         live = null; guides = null to null; PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now()))
-        if (h.current.item(selected) == null) selected = null
+        selected = selected.filter { h.current.item(it) != null }.toSet()
     }
-    fun change(item: Int, f: (DesignItem) -> DesignItem) { live = (live ?: project.page).edit(item) { DesignDraw.fitted(f(it), measurer) } }
+    fun fit(p: DesignPage, ids: Set<Int>) = p.copy(items = p.items.map { if (it.id in ids && !it.locked) DesignDraw.fitted(it, measurer) else it })
+    fun change(ids: Set<Int>, f: (DesignItem) -> DesignItem) { live = fit(ids.fold(live ?: project.page) { p, i -> p.edit(i, f) }, ids) }
+    /** Un cambio de una vez, con su paso en el historial. */
+    fun now(f: (DesignPage) -> DesignPage) { commit(); commit(f(project.page)) }
+    fun pick(i: Int, whole: Boolean) { val g = if (whole) project.page.withGroup(i) else setOf(i); selected = if (!several) g else if (i in selected) selected - g else selected + g }
     fun add(i: DesignItem) {
         commit()
         val p = project.page.plus(DesignDraw.fitted(Designs.sane(i), measurer))
-        commit(p); selected = p.items.last().id; tab = "objeto"; tool = ItemTool.CONTENT
+        commit(p); selected = setOf(p.items.last().id); several = false; tab = "objeto"; tool = ItemTool.CONTENT
     }
     fun leave() {
         commit()
@@ -160,6 +169,7 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             EditorAction(AllThisIcons.Back, "Volver", ::leave, Modifier.testTag("diseno-volver"))
             Box(Modifier.weight(1f))
+            EditorAction(AllThisIcons.Tasks, "Varios", { several = !several }, Modifier.testTag("diseno-varios"), enabled = several || page.items.size > 1, on = several)
             EditorAction(AllThisIcons.Undo, "Deshacer", { step(project.history.undo()) }, Modifier.testTag("diseno-deshacer"), enabled = project.history.canUndo)
             EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("diseno-rehacer"), enabled = project.history.canRedo, mirrored = true)
         }
@@ -169,17 +179,22 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
 
         val canvas: @Composable (Modifier) -> Unit = { m ->
             Box(m.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Radii.lg)).background(AllThisColors.SurfaceSubtle).onSizeChanged { area = it }) {
-                val what = page.titles()[selected]?.let { "Elegido: $it" } ?: "Nada elegido"
+                val what = if (selected.size > 1) "${selected.size} elegidos" else page.titles()[selected.firstOrNull()]?.let { "Elegido: $it" } ?: "Nada elegido"
                 DesignCanvas(
                     // Al exportar se ve el resultado, sin marcas encima.
-                    page, selected.takeIf { tab != "exportar" }, guides, pictures.bitmaps::get, measurer, canvasMargin,
+                    page, if (tab == "exportar") emptySet() else selected, guides, pictures.bitmaps::get, measurer, canvasMargin,
                     onTap = { hit ->
-                        // Tocar otra vez un texto ya elegido lo abre para escribir.
-                        if (hit != null && hit.id == selected && tab != "exportar" && hit.kind == DesignKind.TEXT && !hit.locked) writing = Writing(hit.id, hit.text)
-                        selected = hit?.id
+                        val again = hit != null && hit.id in selected && tab != "exportar" && !several
+                        when {
+                            hit == null -> if (!several) selected = emptySet()
+                            // Tocar otra vez un grupo elige solo ese objeto; otra vez un texto, lo abre para escribir.
+                            again && selected.size > 1 -> selected = setOf(hit.id)
+                            again -> if (hit.kind == DesignKind.TEXT && !hit.locked) writing = Writing(hit.id, hit.text)
+                            else -> pick(hit.id, whole = true)
+                        }
                         if (hit != null && tab != "capas") tab = "objeto"
                     },
-                    onLive = { i, g -> if (selected != i.id) { selected = i.id; if (tab != "capas") tab = "objeto" }; change(i.id) { i }; guides = g },
+                    onLive = { p, ids, g -> if (selected != ids) { selected = ids; if (tab != "capas") tab = "objeto" }; live = fit(p, ids); guides = g },
                     onDone = { commit() },
                     Modifier.fillMaxSize().semantics { contentDescription = "Lienzo de ${page.width} por ${page.height}, con ${page.items.size} ${if (page.items.size == 1) "objeto" else "objetos"}. $what. En Capas se elige cada objeto." }.testTag("diseno-lienzo"),
                 )
@@ -192,16 +207,21 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
         val panel: @Composable (Modifier) -> Unit = { m ->
             // Cada grupo y cada herramienta empiezan arriba, no donde se quedó el anterior.
             Column(m.verticalScroll(key(tab, tool) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val item = page.item(selected)
+                val item = selected.singleOrNull()?.let(page::item)
                 when (tab) {
                     "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main) }) { add(Designs.shape(project.page, it)) }
-                    "objeto" -> if (item == null) NothingChosen(page.items.isEmpty()) else ItemPanel(
-                        page, item, project.page.item(item.id) ?: item, tool, { tool = it }, { f -> change(item.id, f) }, { commit() }, { writing = Writing(item.id, item.text) },
-                        duplicate = { commit(); val before = project.page.items.map { it.id }.toSet(); commit(project.page.duplicate(item.id)); selected = project.page.items.first { it.id !in before }.id },
-                        delete = { commit(); commit(project.page.minus(item.id)); selected = null },
+                    "objeto" -> if (selected.size > 1) ManyPanel(
+                        page, project.page, selected, { f -> now(f) }, { f -> change(selected, f) }, { f -> live = fit(f(project.page), selected) }, { commit() },
+                        duplicate = { commit(); val (p, copies) = project.page.duplicated(selected); commit(p); selected = copies },
+                        delete = { now { it.without(selected) }; selected = emptySet() },
+                    ) else if (item == null) NothingChosen(page.items.isEmpty()) else ItemPanel(
+                        page, item, project.page.item(item.id) ?: item, tool, { tool = it }, { f -> change(setOf(item.id), f) }, { commit() }, { writing = Writing(item.id, item.text) },
+                        duplicate = { commit(); val (p, copies) = project.page.duplicated(selected); commit(p); selected = copies },
+                        delete = { now { it.minus(item.id) }; selected = emptySet() },
+                        wholeGroup = { selected = project.page.withGroup(item.id) },
                     )
-                    "capas" -> LayersPanel(page, selected, { selected = it }, { i, up -> commit(); commit(project.page.order(i, up)) }) { i -> commit(); commit(project.page.edit(i) { it.copy(locked = !it.locked) }) }
-                    "fondo" -> BackgroundPanel(page.background) { c -> commit(); commit(project.page.copy(background = c)) }
+                    "capas" -> LayersPanel(page, selected, { pick(it, whole = false) }, { i, up -> now { it.order(i, up) } }) { i -> now { p -> p.edit(i) { it.copy(locked = !it.locked) } } }
+                    "fondo" -> BackgroundPanel(page, { f -> live = f(live ?: project.page) }) { commit() }
                     else -> DesignExportPanel(page, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { commit(); DesignExport.start(project, it, fonts, main) }
                 }
             }
@@ -232,7 +252,7 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
             confirmButton = {
                 TextButton({
                     writing = null
-                    if (w.id == null) add(Designs.text(project.page, w.text)) else { change(w.id) { it.copy(text = w.text) }; commit() }
+                    if (w.id == null) add(Designs.text(project.page, w.text)) else { change(setOf(w.id)) { it.copy(text = w.text) }; commit() }
                 }, Modifier.testTag("diseno-escribir-ok"), enabled = w.text.isNotBlank()) { Text("Listo") }
             },
             dismissButton = { TextButton({ writing = null }) { Text("Cancelar") } },

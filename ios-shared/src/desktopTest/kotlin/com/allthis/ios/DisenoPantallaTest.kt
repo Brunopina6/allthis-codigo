@@ -21,6 +21,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.click
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
@@ -49,6 +51,7 @@ import com.allthis.ios.data.PhotoEngine
 import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.PhotoPicker
 import com.allthis.ios.data.Store
+import com.allthis.ios.data.box
 import com.allthis.ios.ui.DesignFrame
 import org.junit.After
 import org.junit.Before
@@ -290,10 +293,70 @@ class DisenoPantallaTest {
                 if (dp < 150.dp) bad += "$w/$l/$g: el lienzo mide $dp"; if (alto >= 0 && s.height != alto) bad += "$w/$l/$g: el lienzo cambia de alto"; alto = s.height
                 listOf("diseno-volver", "diseno-deshacer", "diseno-rehacer", "editor-grupo-exportar").forEach { t -> runCatching { rule.onNodeWithTag(t).assertIsDisplayed() }.onFailure { bad += "$w/$l/$g: $t no se ve" } }
             }
-            toca("editor-grupo-objeto"); herramienta("diseno-h-size"); listOf("diseno-ancho-menos", "diseno-ancho-mas", "diseno-giro-mas").forEach { t ->
-                rule.onNodeWithTag(t).performScrollTo().fetchSemanticsNode().boundsInRoot.let { b -> if (with(rule.density) { minOf(b.width, b.height).toDp() } < 43.5.dp) bad += "$w/$l: $t mide $b" } }
+            toca("editor-grupo-objeto"); herramienta("diseno-h-size"); listOf("diseno-ancho-menos", "diseno-ancho-mas", "diseno-giro-mas", "diseno-varios").forEach { t ->
+                rule.onNodeWithTag(t).let { n -> if (t == "diseno-varios") n else n.performScrollTo() }.fetchSemanticsNode().boundsInRoot.let { b -> if (with(rule.density) { minOf(b.width, b.height).toDp() } < 43.5.dp) bad += "$w/$l: $t mide $b" } }
         }
         assertTrue(bad.isEmpty(), bad.joinToString("\n"))
+    }
+
+    private val fila = arrayOf(forma.copy(x = 150f, y = 200f, w = 100f, h = 100f), forma.copy(x = 400f, y = 260f, w = 200f, h = 100f), forma.copy(x = 850f, y = 500f, w = 100f, h = 200f))
+
+    /** Elegir varios tocando, alinearlos, repartirlos y agruparlos; un toque de dedo mueve el grupo entero. */
+    @Test fun variosSeAlineanSeRepartenYSeAgrupan() {
+        val p = con(*fila); abreDiseno(p); toca("diseno-varios"); pulsa(p, 150f, 200f); pulsa(p, 400f, 260f); pulsa(p, 850f, 500f)
+        rule.onNodeWithTag("diseno-elegidos").assertTextContains("3 elegidos"); pulsa(p, 400f, 260f); rule.onNodeWithTag("diseno-elegidos").assertTextContains("2 elegidos"); assertTrue(!hay("diseno-repartir-ancho")); pulsa(p, 400f, 260f)
+        val pasos = disco(p).history.states.size
+        tocaPanel("diseno-alinear-3"); assertEquals(listOf(200f, 200f, 250f), disco(p).page.items.map { it.y }); rule.onNodeWithText("Repartir con el mismo hueco").performScrollTo(); rule.onNodeWithTag("diseno-panel").performTouchInput { swipeUp(centerY, centerY - 120f) }; toca("diseno-repartir-ancho"); assertEquals(500f, objeto(p, 2).x, 0.1f)
+        disco(p).page.items.let { (a, b, c) -> assertEquals(b.x - b.w / 2 - (a.x + a.w / 2), c.x - c.w / 2 - (b.x + b.w / 2), 0.1f) }; assertEquals(pasos + 2, disco(p).history.states.size)
+        rule.onNodeWithTag("diseno-elegidos").performScrollTo(); tocaPanel("diseno-agrupar"); rule.onNodeWithTag("diseno-elegidos").assertTextContains("Grupo de 3")
+        toca("diseno-varios"); pulsa(p, 500f, 950f); espera("diseno-nada-elegido")
+        val antes = disco(p).page.items; arrastra(p, antes[0].x, antes[0].y, antes[0].x + 37f, antes[0].y + 300f)
+        disco(p).page.items.zip(antes).forEach { (d, a) -> assertEquals(d.x - antes[0].x, a.x - antes[0].x + (disco(p).page.items[0].x - antes[0].x), 0.1f); assertTrue(d.y > a.y + 250f) }
+        // Un segundo toque entra en el grupo y elige solo ese objeto.
+        disco(p).page.items[0].let { pulsa(p, it.x, it.y) }; espera("diseno-elegido"); toca("diseno-grupo-entero"); espera("diseno-elegidos"); tocaPanel("diseno-desagrupar"); rule.onNodeWithTag("diseno-elegidos").assertTextContains("3 elegidos"); toca("diseno-deshacer")
+        toca("editor-grupo-capas"); assertEquals("En un grupo", rule.onNodeWithTag("diseno-capa-1").fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+    }
+
+    @Test fun variosSeDuplicanSeFijanYSeQuitan() {
+        val p = con(*fila); abreDiseno(p); toca("diseno-varios"); toca("editor-grupo-capas"); tocaPanel("diseno-capa-1"); tocaPanel("diseno-capa-2"); toca("editor-grupo-objeto")
+        toca("diseno-varios-duplicar"); assertEquals(listOf(1, 2, 4, 5, 3), disco(p).page.items.map { it.id }); toca("diseno-varios-fijar"); assertTrue(objeto(p, 4).locked && objeto(p, 5).locked && !objeto(p, 1).locked); espera("diseno-varios-fijado")
+        val antes = disco(p).page; arrastra(p, objeto(p, 4).x + 30, objeto(p, 4).y + 30, 500f, 900f); assertEquals(antes, disco(p).page)
+        toca("diseno-varios-fijar"); toca("diseno-varios-quitar"); assertEquals(listOf(1, 2, 3), disco(p).page.items.map { it.id }); toca("diseno-deshacer"); assertEquals(5, disco(p).page.items.size)
+    }
+
+    /** Lo mismo sin gestos, con medidas exactas (también con VoiceOver), y sin mezclar los colores de cada uno. */
+    @Test fun unGrupoSeColocaConControlesYCadaUnoConservaSuColor() {
+        val p = con(fila[0].copy(group = 1), fila[1].copy(color = 0xFF20CC20, group = 1), fila[2]); abreDiseno(p); pulsa(p, 150f, 200f); rule.onNodeWithTag("diseno-elegidos").assertTextContains("Grupo de 2")
+        fun baja(tag: String) { rule.onNodeWithTag("diseno-elegidos").performScrollTo(); tocaPanel(tag) }
+        fun caja() = disco(p).page.box(setOf(1, 2))!!
+        val pasos = disco(p).history.states.size
+        pon("diseno-varios-x", 500f); assertEquals(500f, caja().x, 0.1f); assertEquals(250f, objeto(p, 2).x - objeto(p, 1).x, 0.1f); tocaPanel("diseno-varios-y-mas"); assertEquals(231f, caja().y, 0.1f); assertEquals(pasos + 2, disco(p).history.states.size)
+        rule.onNodeWithText("En el lienzo").performScrollTo(); toca("diseno-varios-pegar-0"); assertEquals(0f, caja().left, 0.1f)
+        baja("diseno-varios-size"); pon("diseno-varios-ancho", 800f); assertEquals(800f, caja().w, 1f); assertEquals(200f, objeto(p, 1).w, 1f); tocaPanel("diseno-varios-giro-mas-15"); assertEquals(15f, objeto(p, 1).rotation); assertEquals(15f, objeto(p, 2).rotation); assertEquals(0f, objeto(p, 3).rotation)
+        baja("diseno-varios-color"); tocaPanel("diseno-color-degradado"); assertEquals(0xFF20CC20, objeto(p, 2).color); assertTrue(objeto(p, 1).color2 != null && objeto(p, 2).color2 != null); tocaPanel("diseno-color-blanco"); assertEquals(listOf(0xFFCC2020, 0xFF20CC20), listOf(objeto(p, 1).color, objeto(p, 2).color)); assertEquals(0xFFFFFFFF, objeto(p, 2).color2)
+        tocaPanel("diseno-color-degradado"); assertEquals(0xFF20CC20, objeto(p, 2).color); assertNull(objeto(p, 2).color2)
+        baja("diseno-varios-style"); rule.onNodeWithTag("diseno-estilo-vacio").assertTextContains("elige un solo objeto", substring = true)
+        // Solo una parte del grupo: no se llama grupo.
+        toca("editor-grupo-capas"); tocaPanel("diseno-capa-1"); toca("diseno-varios"); tocaPanel("diseno-capa-3"); toca("editor-grupo-objeto"); rule.onNodeWithTag("diseno-elegidos").assertTextContains("2 elegidos")
+    }
+
+    @Test fun variosSeAmplianDesdeElTirador() {
+        val p = con(*fila); abreDiseno(p); toca("diseno-varios"); pulsa(p, 150f, 200f); pulsa(p, 400f, 260f)
+        val b = p.page.box(setOf(1, 2))!!; val f = marco(p); val out = with(rule.density) { 12.dp.toPx() }; val c = f.toScreen(b.x, b.y); val h = f.sizeHandle(DesignItem(0, DesignKind.SHAPE, b.x, b.y, b.w, b.h), out)
+        gesto(listOf(h, h + (h - c) * 0.25f, h + (h - c) * 0.5f)); assertEquals(150f, objeto(p, 1).w, 3f); assertEquals(300f, objeto(p, 2).w, 6f); assertEquals(b.x, disco(p).page.box(setOf(1, 2))!!.x, 1f); assertEquals(100f, objeto(p, 3).w)
+    }
+
+    @Test fun letraSeparacionDegradadoYEstiloGuardado() {
+        val p = con(Designs.text(con().page, "Hola"), forma); abreDiseno(p); pulsa(p, 500f, 500f)
+        herramienta("diseno-h-font"); tocaPanel("diseno-letra-georgia"); assertEquals(com.allthis.ios.data.DesignFont.GEORGIA, objeto(p).font); pon("diseno-separacion", 0.2f); assertEquals(0.2f, objeto(p).spacing); pon("diseno-lineas", 2f); assertEquals(2f, objeto(p).line); tocaPanel("diseno-lineas-normal"); assertEquals(0f, objeto(p).line)
+        herramienta("diseno-h-color"); tocaPanel("diseno-color-degradado"); assertTrue(objeto(p).color2 != null); tocaPanel("diseno-color-azul"); assertEquals(0xFF2F6FDE, objeto(p).color2); val primero = objeto(p).color
+        tocaPanel("diseno-color-uno"); tocaPanel("diseno-color-paleta-mar"); tocaPanel("diseno-color-#f2c879"); assertEquals(0xFFF2C879, objeto(p).color); assertTrue(primero != objeto(p).color); pon("diseno-color-direccion", 90f); assertEquals(90f, objeto(p).gradient)
+        herramienta("diseno-h-style"); tocaPanel("diseno-estilo-guardar"); rule.onNodeWithTag("diseno-estilo-nombre").performTextInput("Título"); toca("diseno-estilo-nombre-ok"); espera("diseno-estilo-1")
+        // En otro diseño y sobre una forma: toma el color, no la letra.
+        val q = con(forma, Designs.text(con().page, "Otro")); pantalla = Screen.Design(q.id); espera("diseno-lienzo"); pulsa(q, 300f, 300f); herramienta("diseno-h-style"); tocaPanel("diseno-estilo-1"); assertEquals(0xFF2F6FDE, objeto(q).color2)
+        pulsa(q, 500f, 500f); herramienta("diseno-h-style"); tocaPanel("diseno-estilo-1"); objeto(q, 2).let { assertEquals("Otro", it.text); assertEquals(com.allthis.ios.data.DesignFont.GEORGIA, it.font) }
+        tocaPanel("diseno-estilo-borrar-1"); assertTrue(hay("diseno-estilo-1"), "antes de confirmar no se borra"); toca("diseno-estilo-borrar-si"); espera("diseno-estilo-vacio"); assertEquals(0xFF2F6FDE, objeto(q).color2, "lo que lo usaba no cambia")
+        toca("editor-grupo-fondo"); tocaPanel("diseno-fondo-degradado"); assertTrue(disco(q).page.background2 != null); tocaPanel("diseno-fondo-uno"); tocaPanel("diseno-fondo-transparente"); assertNull(disco(q).page.background2)
     }
 
     @Test fun saleEnHerramientasYEnElBuscador() {

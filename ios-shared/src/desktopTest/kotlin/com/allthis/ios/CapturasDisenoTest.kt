@@ -60,5 +60,20 @@ class CapturasDisenoTest {
         captura("tumbado", "sage", 844, 390, 1f, Screen.Design(id), listOf(Offset(211f, 150f)))
     }
 
+    /** Entrega D2: letra, color con degradado y varios elegidos. */
+    @Test fun letrasColoresYVarios() {
+        val p = DesignProjects.load(id).project!!; val t = p.page.items.first { it.kind == DesignKind.TEXT }
+        val page = p.page.copy(background2 = 0xFFF9C6D3).edit(t.id) { it.copy(font = com.allthis.ios.data.DesignFont.GEORGIA, color = 0xFFEE4266, color2 = 0xFF540D6E, spacing = 0.04f) }
+        DesignProjects.save(p.copy(history = p.history.push(page)))
+        com.allthis.ios.data.DesignStyles.add("Título de fiesta", page.item(t.id)!!)
+        listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l ->
+            val fin = "${w}_letra${(l * 100).toInt()}"; val y = if (h == 568) 212f else 385f; val panel = if (h == 568) (if (l == 1f) 390f else 398f) else (if (l == 1f) 640f else 648f)
+            val fuera = Offset(w / 2f, y); val chip = Offset(if (l == 1f) 130f else 190f, panel)
+            captura("letra_$fin", "sage", w, h, l, Screen.Design(id), listOf(fuera, chip))
+            captura("varios_$fin", "sage", w, h, l, Screen.Design(id), listOf(Offset(w - (if (l == 1f) 150f else 140f), 28f), fuera, Offset(w / 2f, h * 0.27f)))
+            captura("fondo2_$fin", "sage", w, h, l, Screen.Design(id), listOf(grupo(w, h, 3)))
+        } }
+    }
+
     @Test fun enTodosLosTemas() = IosThemes.all.forEach { captura("tema_${it.key}", it.key, 390, 844, 1f, Screen.Design(id), listOf(Offset(195f, 230f))) }
 }

@@ -1,0 +1,114 @@
+package com.allthis.ios.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.allthis.core.designsystem.component.AllThisTextField
+import com.allthis.core.designsystem.component.SubtleButton
+import com.allthis.core.designsystem.component.pressable
+import com.allthis.core.designsystem.icon.AllThisIcons
+import com.allthis.core.designsystem.theme.AllThisColors
+import com.allthis.core.designsystem.theme.Radii
+import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.Designs
+import com.allthis.ios.data.usedColors
+import kotlin.math.roundToInt
+
+private const val ALL = "Todos"
+private const val USED = "De este diseño"
+
+/** Relleno: un color o un degradado de dos. [none]: se puede dejar transparente. [onAngle] cambia en vivo y [commit] lo apunta.
+ * [onPick] da el cambio sobre los dos colores de cada objeto: con varios elegidos, tocar uno no toca el otro. */
+@Composable
+internal fun Fill(a: Long?, b: Long?, angle: Float, none: Boolean, used: List<Long>, tag: String, onPick: ((Long?, Long?) -> Pair<Long?, Long?>) -> Unit, onAngle: (Float) -> Unit, commit: () -> Unit) {
+    var second by remember { mutableStateOf(false) }
+    val two = second && b != null
+    if (a != null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Toggle("Degradado", b != null, "$tag-degradado") { val on = b == null; second = on; onPick { x, y -> x to if (on) y ?: Designs.partner(x ?: a) else null } }
+        if (b != null) { Toggle("Primer color", !two, "$tag-uno") { second = false }; Toggle("Segundo color", two, "$tag-dos") { second = true } }
+    }
+    Swatches(if (two) b else a, none && !two, used, tag) { c -> if (c == null) onPick { _, _ -> null to null } else if (two) onPick { x, _ -> x to c } else onPick { _, y -> c to y } }
+    if (a != null && b != null) EditorSlider("Dirección", angle, -179f..180f, "${angle.roundToInt()}°".replace('-', '−'), angle, "$tag-direccion", onAngle, commit, reset = null, step = 1f)
+}
+
+/** Colores con nombre, combinaciones propias, los del diseño y uno escrito en hexadecimal. */
+@Composable
+private fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: String, onPick: (Long?) -> Unit) {
+    var own by remember { mutableStateOf<String?>(null) }
+    var set by remember { mutableStateOf(ALL) }
+    ToolChips(listOf(ALL, USED) + Designs.palettes.map { it.first }, set, { it }, { "$tag-paleta-${it.lowercase().replace(' ', '-')}" }, { set = it })
+    val colors: List<Pair<String, Long?>> = when (set) { ALL -> Designs.colors; USED -> used.map { Designs.colorName(it) to it }; else -> Designs.palettes.first { it.first == set }.second.map { Designs.colorName(it) to it } }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val list = (if (none) listOf<Pair<String, Long?>>("Transparente" to null) else emptyList()) + colors +
+            if (current != null && colors.none { it.second == current }) listOf(Designs.colorName(current) to current) else emptyList()
+        list.forEach { (name, c) ->
+            val sel = c == current
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).pressable { onPick(c) }.semantics { contentDescription = name; selected = sel; role = Role.Button }.testTag("$tag-${name.lowercase().replace(' ', '-')}").padding(4.dp)
+                    .border(if (sel) 3.dp else 1.dp, if (sel) AllThisColors.SageDeep else AllThisColors.InkMuted, CircleShape).padding(if (sel) 5.dp else 1.dp).clip(CircleShape).background(c?.let { Color(it) } ?: Color.White),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (c == null) Icon(AllThisIcons.Close, null, tint = Color(0xFFC62828), modifier = Modifier.size(20.dp))
+                else if (sel) Icon(AllThisIcons.Check, null, tint = if (Designs.dark(c)) Color.White else Color.Black, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(if (current == null) "Transparente" else Designs.colorName(current), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("$tag-nombre"))
+        SubtleButton("Otro color", { own = current?.let(Designs::hex) ?: "#" }, Modifier.testTag("$tag-otro"))
+    }
+    own?.let { start ->
+        var text by remember(start) { mutableStateOf(start) }
+        val c = Designs.parseHex(text)
+        AlertDialog(
+            onDismissRequest = { own = null },
+            title = { Text("Otro color") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AllThisTextField(text, { text = it.take(7) }, "Código del color", Modifier.testTag("$tag-codigo"), supporting = "Seis cifras o letras de la A a la F, como #3F6E46.")
+                    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(Radii.md)).background(c?.let { Color(it) } ?: AllThisColors.SurfaceSubtle).border(1.dp, AllThisColors.Outline, RoundedCornerShape(Radii.md)))
+                }
+            },
+            confirmButton = { TextButton({ own = null; onPick(c) }, Modifier.testTag("$tag-codigo-ok"), enabled = c != null) { Text("Usar") } },
+            dismissButton = { TextButton({ own = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+@Composable
+internal fun BackgroundPanel(p: DesignPage, change: ((DesignPage) -> DesignPage) -> Unit, commit: () -> Unit) {
+    Fill(p.background, p.background2, p.gradient, true, p.usedColors(), "diseno-fondo", { f -> change { val (a, b) = f(it.background, it.background2); it.copy(background = a, background2 = b) }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
+    if (p.background == null) DesignHint("Los cuadros grises no salen: solo indican lo transparente. Se conserva al exportar en PNG.")
+}

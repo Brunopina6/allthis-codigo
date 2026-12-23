@@ -55,17 +55,19 @@ import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
+import com.allthis.ios.data.withGroup
 import com.allthis.ios.data.ExportQuality
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoPicker
+import com.allthis.ios.data.usedColors
 import kotlin.math.roundToInt
 
 // Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
 
-internal enum class ItemTool(val label: String) { CONTENT("Contenido"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), OPACITY("Opacidad") }
+internal enum class ItemTool(val label: String) { CONTENT("Contenido"), FONT("Letra"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), OPACITY("Opacidad"), STYLE("Estilo") }
 
 @Composable
-private fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
+internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
 
 @Composable
 internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onShape: (DesignShape) -> Unit) {
@@ -89,7 +91,7 @@ internal fun NothingChosen(empty: Boolean) = DesignHint(
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -97,9 +99,11 @@ internal fun ItemPanel(
         EditorAction(if (i.locked) AllThisIcons.LockOpen else AllThisIcons.Lock, if (i.locked) "Soltar" else "Fijar", { change { it.copy(locked = !it.locked) }; commit() }, Modifier.testTag("diseno-bloquear"))
         EditorAction(AllThisIcons.Delete, "Quitar", delete, Modifier.testTag("diseno-quitar"), enabled = !i.locked)
     }
+    // Se ha entrado en un grupo: se dice, y se puede volver a elegir entero sin tocar el lienzo.
+    p.withGroup(i.id).size.let { n -> if (n > 1) SubtleButton("Solo este. Elegir el grupo de $n", wholeGroup, Modifier.padding(horizontal = 12.dp).testTag("diseno-grupo-entero")) }
     if (i.locked) return DesignHint("Está fijado: no se mueve ni se cambia sin querer. Pulsa «Soltar» para editarlo.", Modifier.testTag("diseno-fijado"))
 
-    val tools = ItemTool.entries.filter { i.kind != DesignKind.IMAGE || it != ItemTool.CONTENT && it != ItemTool.COLOR }
+    val tools = ItemTool.entries.filter { t -> when (t) { ItemTool.FONT -> i.kind == DesignKind.TEXT; ItemTool.CONTENT, ItemTool.COLOR, ItemTool.STYLE -> i.kind != DesignKind.IMAGE; else -> true } }
     val t = if (tool in tools) tool else ItemTool.SIZE
     ToolChips(tools, t, { if (it != ItemTool.CONTENT) it.label else if (i.kind == DesignKind.TEXT) "Texto" else "Forma" }, { "diseno-h-${it.name.lowercase()}" }, onTool)
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
@@ -112,14 +116,16 @@ internal fun ItemPanel(
             }
             ToolChips(DesignAlign.entries, i.align, { it.label }, { "diseno-alinear-${it.name.lowercase()}" }, { a -> set { it.copy(align = a) } })
         } else ToolChips(DesignShape.entries, i.shape, { it.label }, { "diseno-cambiar-${it.name.lowercase()}" }, { s -> set { it.copy(shape = s) } })
-        ItemTool.COLOR -> Swatches(i.color, false, "diseno-color") { c -> if (c != null) set { it.copy(color = c) } }
+        ItemTool.FONT -> FontPanel(i, saved, change, commit)
+        ItemTool.STYLE -> StylePanel(i) { s -> set(s::on) }
+        ItemTool.COLOR -> Fill(i.color, i.color2, i.gradient, false, p.usedColors(), "diseno-color", { f -> set { val (a, b) = f(it.color, it.color2); it.copy(color = a ?: it.color, color2 = b) } }, { g -> change { it.copy(gradient = g) } }, commit)
         ItemTool.SIZE -> {
             val big = maxOf(p.width, p.height) * 2f
             @Composable fun px(label: String, v: Float, was: Float, max: Float, tag: String, f: DesignItem.(Float) -> DesignItem) =
                 EditorSlider(label, v, minOf(Designs.MIN_ITEM, was)..maxOf(max, was), "${v.roundToInt()} px", v, tag, { n -> change { it.f(n) } }, commit, reset = null, step = 1f)
             when (i.kind) {
                 DesignKind.TEXT -> {
-                    px("Letra", i.fontSize, saved.fontSize, minOf(p.width, p.height) * 0.5f, "diseno-letra") { copy(fontSize = it) }
+                    px("Tamaño de letra", i.fontSize, saved.fontSize, minOf(p.width, p.height) * 0.5f, "diseno-letra") { copy(fontSize = it) }
                     px("Ancho del texto", i.w, saved.w, p.width.toFloat(), "diseno-ancho") { copy(w = it) }
                 }
                 DesignKind.SHAPE -> {
@@ -145,78 +151,32 @@ internal fun ItemPanel(
 
 /** Botón redondeado; con [on] no nulo, se enciende y se apaga. */
 @Composable
-private fun Toggle(label: String, on: Boolean?, tag: String, onClick: () -> Unit) = Box(
+internal fun Toggle(label: String, on: Boolean?, tag: String, onClick: () -> Unit) = Box(
     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(Radii.pill)).background(if (on == true) AllThisColors.SageContainer else AllThisColors.Surface)
         .border(1.dp, if (on == true) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable(onClick = onClick)
         .semantics { role = Role.Button; if (on != null) { selected = on; stateDescription = if (on) "Activado" else "Desactivado" } }.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
     contentAlignment = Alignment.Center,
 ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on == true) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
 
-/** Colores con nombre y uno propio escrito en hexadecimal. [none]: se puede dejar transparente. */
 @Composable
-private fun Swatches(current: Long?, none: Boolean, tag: String, onPick: (Long?) -> Unit) {
-    var own by remember { mutableStateOf<String?>(null) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        val list = (if (none) listOf<Pair<String, Long?>>("Transparente" to null) else emptyList()) + Designs.colors +
-            if (current != null && Designs.colors.none { it.second == current }) listOf(Designs.hex(current) to current) else emptyList()
-        list.forEach { (name, c) ->
-            val sel = c == current
-            Box(
-                Modifier.size(48.dp).clip(CircleShape).pressable { onPick(c) }.semantics { contentDescription = name; selected = sel; role = Role.Button }.testTag("$tag-${name.lowercase().replace(' ', '-')}").padding(4.dp)
-                    .border(if (sel) 3.dp else 1.dp, if (sel) AllThisColors.SageDeep else AllThisColors.InkMuted, CircleShape).padding(if (sel) 5.dp else 1.dp).clip(CircleShape).background(c?.let { Color(it) } ?: Color.White),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (c == null) Icon(AllThisIcons.Close, null, tint = Color(0xFFC62828), modifier = Modifier.size(20.dp))
-                else if (sel) Icon(AllThisIcons.Check, null, tint = if (Designs.dark(c)) Color.White else Color.Black, modifier = Modifier.size(18.dp))
-            }
-        }
-    }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (current == null) "Transparente" else Designs.colorName(current), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("$tag-nombre"))
-        SubtleButton("Otro color", { own = current?.let(Designs::hex) ?: "#" }, Modifier.testTag("$tag-otro"))
-    }
-    own?.let { start ->
-        var text by remember(start) { mutableStateOf(start) }
-        val c = Designs.parseHex(text)
-        AlertDialog(
-            onDismissRequest = { own = null },
-            title = { Text("Otro color") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AllThisTextField(text, { text = it.take(7) }, "Código del color", Modifier.testTag("$tag-codigo"), supporting = "Seis cifras o letras de la A a la F, como #3F6E46.")
-                    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(Radii.md)).background(c?.let { Color(it) } ?: AllThisColors.SurfaceSubtle).border(1.dp, AllThisColors.Outline, RoundedCornerShape(Radii.md)))
-                }
-            },
-            confirmButton = { TextButton({ own = null; onPick(c) }, Modifier.testTag("$tag-codigo-ok"), enabled = c != null) { Text("Usar") } },
-            dismissButton = { TextButton({ own = null }) { Text("Cancelar") } },
-        )
-    }
-}
-
-@Composable
-internal fun BackgroundPanel(current: Long?, onPick: (Long?) -> Unit) {
-    Swatches(current, true, "diseno-fondo", onPick)
-    if (current == null) DesignHint("Los cuadros grises no salen: solo indican lo transparente. Se conserva al exportar en PNG.")
-}
-
-@Composable
-internal fun LayersPanel(p: DesignPage, selected: Int?, onSelect: (Int) -> Unit, order: (Int, Boolean) -> Unit, lock: (Int) -> Unit) {
+internal fun LayersPanel(p: DesignPage, selected: Set<Int>, onSelect: (Int) -> Unit, order: (Int, Boolean) -> Unit, lock: (Int) -> Unit) {
     if (p.items.isEmpty()) return NothingChosen(true)
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("De delante hacia atrás", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(start = 8.dp))
         val titles = p.titles()
         p.items.asReversed().forEachIndexed { n, i ->
             // Con su clave, el foco de VoiceOver sigue al objeto cuando cambia de puesto.
-            key(i.id) { val sel = i.id == selected; val name = titles[i.id].orEmpty()
+            key(i.id) { val sel = i.id in selected; val name = titles[i.id].orEmpty()
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md)).background(if (sel) AllThisColors.SageContainer else AllThisColors.Surface), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f).heightIn(min = 48.dp).pressable { onSelect(i.id) }.semantics(mergeDescendants = true) { this.selected = sel; role = Role.Button; contentDescription = name; if (i.locked) stateDescription = "Fijado" }.padding(horizontal = 8.dp).testTag("diseno-capa-${i.id}"),
+                    Modifier.weight(1f).heightIn(min = 48.dp).pressable { onSelect(i.id) }.semantics(mergeDescendants = true) { this.selected = sel; role = Role.Button; contentDescription = name; stateDescription = listOfNotNull("Fijado".takeIf { i.locked }, "En un grupo".takeIf { i.group != 0 }).joinToString() }.padding(horizontal = 8.dp).testTag("diseno-capa-${i.id}"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (i.kind == DesignKind.IMAGE) Icon(AllThisIcons.Photo, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))
                     else Box(Modifier.size(20.dp).clip(CircleShape).background(Color(i.color)).border(1.dp, AllThisColors.InkMuted, CircleShape))
                     // El punto de color ya dice que es un texto: con letra grande, aquí solo caben sus palabras.
-                    Text(if (i.kind == DesignKind.TEXT) Designs.cut(i.text.replace('\n', ' '), 60) else name, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
+                    Text(if (i.kind == DesignKind.TEXT) Designs.cut(i.text.replace('\n', ' '), 60) else name, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {})
+                    if (i.group != 0) Icon(AllThisIcons.Link, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(16.dp))
                 }
                 LayerButton(AllThisIcons.ArrowUp, "Traer adelante: $name", "diseno-subir-${i.id}", n > 0 && !i.locked) { order(i.id, true) }
                 LayerButton(AllThisIcons.ArrowUp, "Llevar atrás: $name", "diseno-bajar-${i.id}", n < p.items.lastIndex && !i.locked, down = true) { order(i.id, false) }

@@ -2,6 +2,9 @@ package com.allthis.ios.data
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** Un diseño guardado: su historial entero (el lienzo actual es uno de sus pasos). [version] va siempre escrita. */
 @Serializable
@@ -22,7 +25,8 @@ data class DesignImage(val file: String, val width: Int, val height: Int)
 object DesignProjects {
     const val DIR = "disenos"
     const val FILE = "proyecto.json"
-    const val VERSION = 1
+    /** 2 (D2): letras, degradados, separación y grupos. Los de la 1 se abren igual. */
+    const val VERSION = 2
     /** Un PNG o un WebP se abren enteros (para conservar la transparencia): 16 MP son 64 MB. Los demás formatos se abren ya reducidos. */
     const val MAX_ALPHA_PIXELS = 16_000_000L
     // Sin los valores por defecto: con 100 pasos de historial, el archivo ocupa la tercera parte. Cambiar un valor por defecto en
@@ -47,7 +51,7 @@ object DesignProjects {
     fun cleanName(name: String) = Designs.cut(name.trim(), 60).ifBlank { "Diseño" }
 
     private fun write(p: DesignProject): Result<Unit> =
-        if (AppDisk.writeText(projectFile(p.id), json.encodeToString(DesignProject.serializer(), p))) Result.success(Unit)
+        if (AppDisk.writeText(projectFile(p.id), json.encodeToString(DesignProject.serializer(), p.copy(version = VERSION)))) Result.success(Unit)
         else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
 
     /** Guardado atómico. No vuelve a crear un diseño que ya se borró. */
@@ -60,14 +64,17 @@ object DesignProjects {
     fun load(id: String): DesignEntry {
         if (!safeId(id)) return DesignEntry(id, null, "Nombre de diseño no válido")
         val text = AppDisk.readText(projectFile(id)) ?: return DesignEntry(id, null, "No se puede leer el diseño ahora")
-        val p = runCatching { json.decodeFromString(DesignProject.serializer(), text) }.getOrNull() ?: return DesignEntry(id, null, DAMAGED)
+        val p = runCatching { json.decodeFromString(DesignProject.serializer(), text) }.getOrNull() ?: return DesignEntry(id, null, if ((versionOf(text) ?: 0) > VERSION) NEWER else DAMAGED)
         if (p.id != id) return DesignEntry(id, null, "El diseño no coincide con su carpeta")
         // Uno de una versión posterior puede llevar cosas que aquí se perderían al guardar.
-        if (p.version > VERSION) return DesignEntry(id, null, "Este diseño se hizo con una versión más nueva de AllThis; no se ha tocado")
+        if (p.version > VERSION) return DesignEntry(id, null, NEWER)
         val h = sane(p.history) ?: return DesignEntry(id, null, DAMAGED)
         return DesignEntry(id, p.copy(history = h), null)
     }
 
+    private const val NEWER = "Este diseño se hizo con una versión más nueva de AllThis; no se ha tocado"
+    /** Uno más nuevo puede llevar valores que aquí no se entienden: no es que esté dañado. */
+    private fun versionOf(text: String): Int? = runCatching { json.parseToJsonElement(text).jsonObject["version"]?.jsonPrimitive?.intOrNull }.getOrNull()
     private const val DAMAGED = "El archivo del diseño está dañado; no se ha tocado"
 
     private fun sane(h: DesignHistory): DesignHistory? {
