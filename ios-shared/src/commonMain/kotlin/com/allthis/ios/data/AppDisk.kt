@@ -34,5 +34,7 @@ expect object AppDisk {
     fun writeText(path: String, text: String): Boolean
     /** Igual que [writeText], con los bytes tal cual. */
     fun writeBytes(path: String, bytes: ByteArray): Boolean
+    /** Añade al final de un archivo que ya existe (temporales grandes que se escriben a trozos). No es atómico. */
+    fun append(path: String, bytes: ByteArray): Boolean
     fun space(): DiskSpace?
 }

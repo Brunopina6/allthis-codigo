@@ -73,7 +73,7 @@ class DisenoPantallaTest {
 
     @Before fun antes() {
         System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-disenoui").toFile().path)
-        PhotoEngine.failWith = null; AppDisk.fakeSpace = null; MediaSave.saved.clear(); MediaSave.refuse = null; Device.photo = null; Device.shared = null
+        PhotoEngine.failWith = null; AppDisk.fakeSpace = null; MediaSave.saved.clear(); MediaSave.refuse = null; MediaSave.room = null; Device.photo = null; Device.shared = null
     }
     @After fun despues() { PhotoPicker.cancel(); PhotoPicker.hold = false; PhotoExporter.states.value.keys.forEach(PhotoExporter::forget); PhotoEngine.failWith = null; MediaSave.refuse = null; Device.photo = null }
 
@@ -414,5 +414,98 @@ class DisenoPantallaTest {
         listOf("diseño", "cartel", "invitación").forEach { q -> assertEquals("nodo:${OwnNodes.DESIGN}", GoTo.search(q, IosAvailability.ready.keys, emptyList()).first().key, q) }
         // Plantillas, varias páginas y vídeo aún no existen: no se anuncian.
         val t = OwnNodes.functionsOf(OwnNodes.byId(OwnNodes.DESIGN)!!).joinToString(" ").lowercase(); listOf("plantilla", "página", "vídeo").forEach { assertTrue(it !in t, it) }
+    }
+
+    private val textoDe = { p: DesignProject, n: Int, s: String -> Designs.text(p.page, s).copy(y = 200f + n) }
+    private fun hoja(n: Int) { rule.onNodeWithTag("diseno-paginas-lista").performScrollTo(); toca("diseno-pagina-$n") }
+    private fun paginas(p: DesignProject) = disco(p).pages.map { l -> l.items.firstOrNull()?.text.orEmpty() }
+    private fun escribe(s: String) { toca("diseno-anadir-texto"); rule.onNodeWithTag("diseno-escribir").performTextInput(s); toca("diseno-escribir-ok") }
+
+    /** D4: añadir, escribir en cada una, ordenar, quitar y deshacer desde el panel de páginas. */
+    @Test fun variasPaginasSeAnadenSeOrdenanYSeQuitan() {
+        val p = con(textoDe(con(), 0, "Uno")); abreDiseno(p); toca("diseno-paginas"); rule.onNodeWithTag("diseno-pagina-actual").assertTextContains("Página 1 de 1"); assertTrue(!hay("diseno-pagina-quitar"))
+        tocaPanel("diseno-pagina-anadir"); rule.onNodeWithTag("diseno-pagina-actual").assertTextContains("Página 2 de 2"); toca("editor-grupo-anadir"); escribe("Dos"); assertEquals(listOf("Uno", "Dos"), paginas(p))
+        toca("diseno-paginas"); tocaPanel("diseno-pagina-duplicar"); assertEquals(listOf("Uno", "Dos", "Dos"), paginas(p)); toca("editor-grupo-anadir"); escribe("Tres"); assertEquals(listOf(1, 1, 2), disco(p).pages.map { it.items.size })
+        toca("diseno-paginas"); tocaPanel("diseno-pagina-antes"); tocaPanel("diseno-pagina-antes"); rule.onNodeWithTag("diseno-pagina-antes").assertIsNotEnabled(); assertEquals(listOf(2, 1, 1), disco(p).pages.map { it.items.size }); rule.onNodeWithTag("diseno-pagina-aviso").assertTextContains("página 1", substring = true)
+        hoja(1); assertEquals(3, disco(p).pages.size); tocaPanel("diseno-pagina-quitar"); assertEquals(listOf("Dos", "Dos"), paginas(p)); rule.onNodeWithTag("diseno-pagina-aviso").assertTextContains("Deshacer", substring = true)
+        // Deshacer algo de otra página la enseña.
+        toca("diseno-deshacer"); assertEquals(listOf("Dos", "Uno", "Dos"), paginas(p)); rule.onNodeWithTag("diseno-pagina-actual").assertTextContains("Página 2 de 3"); hoja(0); toca("diseno-deshacer"); toca("diseno-deshacer"); hoja(0)
+        toca("diseno-deshacer"); rule.onNodeWithTag("diseno-pagina-actual").assertTextContains("Página 3 de 3"); assertEquals(listOf(1, 1, 1), disco(p).pages.map { it.items.size })
+        // Salir y volver sigue en la que se veía.
+        hoja(1); pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("diseno-lienzo"); toca("diseno-paginas"); rule.onNodeWithTag("diseno-pagina-actual").assertTextContains("Página 2 de 3")
+        pantalla = Screen.Designs; espera("diseno-proyecto-${p.id}"); rule.onNodeWithText("3 páginas", substring = true).assertExists()
+    }
+
+    /** La foto y el texto a medias van a la página donde se pidieron, aunque se esté viendo otra. */
+    @Test fun loQueLlegaTardeVaASuPagina() {
+        val p = con(textoDe(con(), 0, "Uno")); Device.photo = FotoFicticia.archivo(); abreDiseno(p); toca("diseno-paginas"); tocaPanel("diseno-pagina-anadir")
+        PhotoPicker.hold = true; toca("editor-grupo-anadir"); toca("diseno-anadir-foto"); toca("diseno-paginas"); hoja(0); rule.runOnIdle { PhotoPicker.deliver() }
+        rule.waitUntil(15_000) { disco(p).pages[1].items.size == 1 }; assertEquals(1, disco(p).pages[0].items.size); espera("diseno-mensaje"); rule.onNodeWithTag("diseno-mensaje").assertTextContains("página 2", substring = true); rule.onNodeWithTag("diseno-pagina-actual").assertTextContains("Página 1 de 2")
+        hoja(1); toca("editor-grupo-anadir"); toca("diseno-anadir-texto"); rule.onNodeWithTag("diseno-escribir").performTextInput("A medias"); pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("diseno-escribir"); toca("diseno-escribir-ok"); assertEquals(listOf(1, 2), disco(p).pages.map { it.items.size })
+    }
+
+    /** Un dedo que sigue en el lienzo al cambiar de página no pinta una encima de la otra. */
+    @Test fun cambiarDePaginaDuranteUnArrastreNoMezcla() {
+        val p0 = con(forma); val p = p0.copy(history = p0.history.insert(0, p0.page.copy(items = emptyList()))).also { DesignProjects.save(it) }; abreDiseno(p); toca("diseno-paginas"); hoja(0); val f = marco(p); val a = f.toScreen(300f, 300f)
+        rule.onNodeWithTag("diseno-lienzo").performTouchInput { down(a); advanceEventTime(16); moveTo(a + Offset(40f, 0f)) }; rule.waitForIdle(); listOf("diseno-paginas", "diseno-pagina-1").forEach { t -> rule.onNodeWithTag(t).performSemanticsAction(SemanticsActions.OnClick); rule.waitForIdle() }
+        rule.onNodeWithTag("diseno-lienzo").performTouchInput { advanceEventTime(16); moveTo(a + Offset(80f, 0f)); up() }; rule.waitForIdle(); assertEquals(listOf(1, 0), disco(p).pages.map { it.items.size }); assertTrue(disco(p).page.items[0].x > 300f, "lo arrastrado antes de cambiar se queda")
+    }
+
+    @Test fun exportarTodasOSoloEsta() {
+        val p0 = con(forma); val p = p0.copy(history = p0.history.insert(0, p0.page).insert(1, p0.page)).also { DesignProjects.save(it) }; abreDiseno(p); toca("editor-grupo-exportar"); toca("diseno-exportar-todas"); rule.onNodeWithTag("diseno-medidas").assertTextContains("3 páginas de", substring = true)
+        // Falla en la tercera: se dice cuántas han llegado y se puede repetir.
+        MediaSave.room = 2; tocaPanel("diseno-a-fotos"); espera("editor-exportar-fallo"); assertEquals(2, MediaSave.saved.size); rule.onNodeWithText("Las 2 primeras de 3", substring = true).assertExists(); MediaSave.room = null; MediaSave.saved.clear()
+        tocaPanel("editor-exportar-reintentar"); espera("editor-exportada"); assertEquals(3, MediaSave.saved.size); rule.onNodeWithTag("editor-exportada").assertTextContains("3 páginas", substring = true)
+        Device.sharedMany = emptyList(); tocaPanel("diseno-compartir"); rule.waitUntil(15_000) { Device.sharedMany.size == 3 }; assertTrue(Device.sharedMany.all { File(it).exists() }); MediaSave.saved.clear()
+        tocaPanel("diseno-exportar-esta"); tocaPanel("diseno-a-fotos"); rule.waitUntil(15_000) { MediaSave.saved.size == 1 }; assertTrue(Device.sharedMany.none { File(it).exists() }, "lo compartido antes se ha quitado")
+        tocaPanel("diseno-formato-pdf"); tocaPanel("diseno-exportar-todas"); tocaPanel("diseno-compartir"); rule.waitUntil(15_000) { Device.shared?.endsWith(".pdf") == true }; assertTrue("/Count 3" in String(File(Device.shared!!).readBytes(), Charsets.ISO_8859_1))
+    }
+
+    /** De una plantilla de varias páginas a un PDF, rellenando página a página. */
+    @Test fun unaPresentacionEnteraDesdeLaPlantilla() {
+        abre(Screen.DesignTemplates); rule.onNodeWithTag("plantillas-buscar").performTextInput("propuesta"); rule.waitForIdle(); toca("plantilla-propuesta"); rule.onNodeWithTag("plantilla-pagina").assertTextContains("1 de 5"); repeat(4) { toca("plantilla-pagina-siguiente") }; rule.onNodeWithTag("plantilla-pagina").assertTextContains("5 de 5"); toca("plantilla-usar"); espera("diseno-lienzo")
+        val p = DesignProjects.list().single().project!!; assertEquals(5, p.pages.size); val t = p.page.items.first { it.text.startsWith("Nombre de la") }; tocaPanel("diseno-rellenar-${t.id}"); rule.onNodeWithTag("diseno-escribir").performTextReplacement("Huerto en la azotea"); toca("diseno-escribir-ok"); assertEquals("Huerto en la azotea", disco(p).page.item(t.id)!!.text)
+        if (hay("diseno-ver-lista")) tocaPanel("diseno-ver-lista"); tocaPanel("diseno-pagina-siguiente"); toca("diseno-paginas"); rule.onNodeWithTag("diseno-pagina-actual").assertTextContains("Página 2 de 5")
+        toca("editor-grupo-fondo"); tocaPanel("diseno-fondo-todas"); assertEquals(1, disco(p).pages.map { it.background }.toSet().size); toca("diseno-deshacer"); assertTrue(disco(p).pages.map { it.background }.toSet().size > 1)
+    }
+
+    @Test fun lasPaginasCabenEn320Y430ConLetraGrande() {
+        val p0 = con(forma); var h = p0.history; repeat(11) { h = h.insert(it, p0.page) }; val p = p0.copy(history = h).also { DesignProjects.save(it) }; abreDiseno(p); toca("diseno-paginas"); val bad = mutableListOf<String>()
+        for ((w, alto) in listOf(320 to 548, 430 to 760)) for (l in listOf(1f, 1.3f, 1.5f, 2f)) {
+            medida = DpSize(w.dp, alto.dp); letra = l; rule.waitForIdle(); val lado = with(rule.density) { w.dp.toPx() }; val x0 = rule.onNodeWithTag("diseno-panel").fetchSemanticsNode().boundsInRoot.left
+            listOf("diseno-volver", "diseno-paginas", "diseno-varios", "diseno-deshacer", "diseno-rehacer").forEach { t -> val n = rule.onNodeWithTag(t).fetchSemanticsNode(); val ancho = with(rule.density) { n.size.width.toDp() }; if (ancho < 47.5.dp) bad += "$w/$l: $t mide $ancho"; if (n.positionInRoot.x + n.size.width > x0 + lado + 1) bad += "$w/$l: $t se sale" }
+            // Un botón más estrecho que su sitio natural corta su nombre.
+            rule.onNodeWithTag("diseno-rehacer").fetchSemanticsNode().size.width.let { r -> val d = rule.onNodeWithTag("diseno-deshacer").fetchSemanticsNode().size.width; if (r < d * 0.85f) bad += "$w/$l: Rehacer sale cortado ($r de $d)" }
+            listOf("diseno-pagina-anadir", "diseno-pagina-duplicar", "diseno-pagina-antes", "diseno-pagina-despues", "diseno-pagina-quitar").forEach { t -> rule.onNodeWithTag(t).performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot.let { b -> if (with(rule.density) { minOf(b.width, b.height).toDp() } < 43.5.dp) bad += "$w/$l: $t mide $b" } }
+        }
+        assertTrue(bad.isEmpty(), bad.joinToString("\n"))
+    }
+
+    /** Los avisos dejan de verse cuando ya no son ciertos, y cambiar de página al deshacer se dice. */
+    @Test fun losAvisosDePaginasNoMienten() {
+        val p = con(textoDe(con(), 0, "Uno")); Device.photo = FotoFicticia.archivo(); abreDiseno(p); toca("diseno-paginas"); tocaPanel("diseno-pagina-anadir"); tocaPanel("diseno-pagina-anadir"); hoja(0)
+        PhotoPicker.hold = true; toca("editor-grupo-anadir"); toca("diseno-anadir-foto"); toca("diseno-paginas"); hoja(2); tocaPanel("diseno-pagina-quitar"); assertTrue(hay("diseno-pagina-aviso"))
+        rule.runOnIdle { PhotoPicker.deliver() }; rule.waitUntil(15_000) { disco(p).pages[0].items.size == 2 }; rule.waitForIdle(); assertTrue(!hay("diseno-pagina-aviso"), "Deshacer ya no trae la página"); assertTrue(hay("diseno-mensaje"))
+        toca("editor-grupo-anadir"); toca("diseno-deshacer"); assertEquals(1, disco(p).pages[0].items.size); rule.onNodeWithTag("diseno-mensaje").assertTextContains("Ahora se ve la página 1.")
+        escribe("Otro"); assertTrue(!hay("diseno-mensaje"))
+        // El fondo de todas se deshace sin salir de la que se ve; los colores de las demás se ofrecen.
+        toca("diseno-paginas"); hoja(0); toca("editor-grupo-fondo"); val azul = 0xFF3A7BD5; val q = disco(p); pantalla = Screen.PhotoEditor; rule.waitForIdle(); DesignProjects.save(q.copy(history = q.history.push(q.pages[0].copy(background = azul), 0))); pantalla = Screen.Design(p.id); espera("diseno-lienzo")
+        toca("editor-grupo-fondo"); tocaPanel("diseno-fondo-todas"); toca("diseno-paginas"); hoja(1); assertEquals(azul, disco(p).pages[1].background); toca("diseno-deshacer"); rule.onNodeWithTag("diseno-pagina-actual").assertTextContains("Página 2 de 2"); assertEquals(0xFFFFFFFF, disco(p).pages[1].background)
+    }
+
+    /** Al seguir con la página siguiente, su lista empieza por el principio. */
+    @Test fun seguirConLaSiguienteEmpiezaArriba() {
+        val t = com.allthis.ios.data.DesignTemplates.get("curriculum")!!; val p = DesignProjects.create(t.name, t.pages()).getOrThrow(); abreDiseno(p); tocaPanel("diseno-pagina-siguiente"); rule.onNodeWithText("Cambiar textos y fotos").assertIsDisplayed()
+    }
+
+    /** Borrar el diseño mientras se guardan sus páginas para el resto; cambiar otra página no da por viejo lo exportado. */
+    @Test fun borrarParaElGuardadoYOtraPaginaNoCuenta() {
+        val p0 = con(forma); val p = p0.copy(history = p0.history.insert(0, p0.page).insert(1, p0.page)).also { DesignProjects.save(it) }; val fs = arrayOfNulls<androidx.compose.ui.text.font.FontFamily.Resolver>(1); rule.setContent { fs[0] = androidx.compose.ui.platform.LocalFontFamilyResolver.current }; rule.waitForIdle()
+        fun ui(f: () -> Unit) = javax.swing.SwingUtilities.invokeAndWait(f)
+        MediaSave.onSave = { if (MediaSave.saved.size == 1) PhotoExporter.forget(p.id) }
+        ui { com.allthis.ios.ui.DesignExport.start(p, com.allthis.ios.ui.DesignExportRequest(all = true), fs[0]!!, HiloInterfaz) }; rule.waitUntil(15_000) { MediaSave.saved.isNotEmpty() }; Thread.sleep(600); MediaSave.onSave = {}
+        assertEquals(1, MediaSave.saved.size); assertNull(PhotoExporter.states.value[p.id]); assertTrue(AppDisk.list(AppDisk.temp()).none { "compartir-diseno" in it.path }); MediaSave.saved.clear()
+        fun exporta(cambia: Set<Int>): String { ui { com.allthis.ios.ui.DesignExport.start(p, com.allthis.ios.ui.DesignExportRequest(page = 0), fs[0]!!, HiloInterfaz); PhotoExporter.edited(p.id, cambia) }; rule.waitUntil(15_000) { PhotoExporter.states.value[p.id] is com.allthis.ios.data.ExportState.Done }; return (PhotoExporter.states.value[p.id] as com.allthis.ios.data.ExportState.Done).text }
+        assertTrue("No lleva" !in exporta(setOf(1))); assertTrue("No lleva" in exporta(setOf(0)))
     }
 }

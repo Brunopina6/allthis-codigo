@@ -62,7 +62,6 @@ import com.allthis.ios.data.locked
 import com.allthis.ios.data.transformed
 import com.allthis.ios.data.ungrouped
 import com.allthis.ios.data.units
-import com.allthis.ios.data.usedColors
 import kotlin.math.roundToInt
 
 // Paneles de la entrega D2: letras, estilos guardados y varios objetos a la vez.
@@ -140,7 +139,7 @@ private enum class ManyTool(val label: String) { PLACE("Colocar"), SIZE("Tamaño
 
 /** Varios elegidos. [now] hace un cambio de una vez; [change] y [commit], uno en vivo sobre cada objeto; [move], uno en vivo sobre la página [saved]. */
 @Composable
-internal fun ManyPanel(p: DesignPage, saved: DesignPage, ids: Set<Int>, now: ((DesignPage) -> DesignPage) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, move: ((DesignPage) -> DesignPage) -> Unit, commit: () -> Unit, duplicate: () -> Unit, delete: () -> Unit) {
+internal fun ManyPanel(p: DesignPage, saved: DesignPage, ids: Set<Int>, used: List<Long>, now: ((DesignPage) -> DesignPage) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, move: ((DesignPage) -> DesignPage) -> Unit, commit: () -> Unit, duplicate: () -> Unit, delete: () -> Unit) {
     val free = p.canMove(ids); val l = p.chosen(ids); val units = p.units(ids).size
     val grouped = p.isGroup(ids)
     var tool by remember { mutableStateOf(ManyTool.PLACE) }
@@ -200,7 +199,7 @@ internal fun ManyPanel(p: DesignPage, saved: DesignPage, ids: Set<Int>, now: ((D
             }
         }
         ManyTool.COLOR -> painted.first().let { i ->
-            Fill(i.color, i.color2, i.gradient, false, p.usedColors(), "diseno-color", { f -> change { if (it.kind == DesignKind.IMAGE) it else { val (a, b) = f(it.color, it.color2); it.copy(color = a ?: it.color, color2 = b) } }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
+            Fill(i.color, i.color2, i.gradient, false, used, "diseno-color", { f -> change { if (it.kind == DesignKind.IMAGE) it else { val (a, b) = f(it.color, it.color2); it.copy(color = a ?: it.color, color2 = b) } }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
         }
         ManyTool.STYLE -> StylePanel(null) { s -> change(s::on); commit() }
     }

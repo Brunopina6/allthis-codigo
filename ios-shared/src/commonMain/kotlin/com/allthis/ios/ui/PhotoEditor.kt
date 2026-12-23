@@ -191,7 +191,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     val export = exports[id]
     LaunchedEffect(export) { withContext(ui) {
         val s = export
-        if (s is ExportState.Ready) { PhotoExporter.shared(s); Device.share(s.path) }
+        if (s is ExportState.Ready) { PhotoExporter.shared(s); Device.share(s.paths.first()) }
     } }
 
     Column(Modifier.fillMaxSize()) {

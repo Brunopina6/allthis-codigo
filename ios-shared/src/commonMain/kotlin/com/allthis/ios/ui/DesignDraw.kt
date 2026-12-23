@@ -69,7 +69,9 @@ internal object DesignDraw {
     fun fitted(i: DesignItem, m: TextMeasurer): DesignItem {
         if (i.kind != DesignKind.TEXT) return i
         val t = if (i.room <= 0f) i else i.copy(fontSize = fitting(i, m))
-        return t.copy(h = layout(t, m).size.height.toFloat())
+        val h = layout(t, m).size.height.toFloat(); if (!i.top) return t.copy(h = h)
+        val d = (h - i.h) / 2; val a = i.rotation * PI / 180
+        return t.copy(h = h, x = i.x - (d * sin(a)).toFloat(), y = i.y + (d * cos(a)).toFloat())
     }
 
     fun fitted(p: DesignPage, m: TextMeasurer) = p.copy(items = p.items.map { fitted(it, m) })

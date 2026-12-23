@@ -56,5 +56,12 @@ actual object AppDisk {
         if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) } else true
     }.getOrDefault(false)
 
+    /** Pruebas: cuántos trozos más se pueden añadir antes de que el disco falle (null = sin límite). */
+    var appendsLeft: Int? = null
+    actual fun append(path: String, bytes: ByteArray): Boolean {
+        appendsLeft?.let { if (it <= 0) return false; appendsLeft = it - 1 }
+        return runCatching { val f = File(path); f.isFile && run { java.io.FileOutputStream(f, true).use { it.write(bytes) }; true } }.getOrDefault(false)
+    }
+
     actual fun space(): DiskSpace? = fakeSpace ?: base.apply { mkdirs() }.let { DiskSpace(it.totalSpace, it.usableSpace, null) }
 }

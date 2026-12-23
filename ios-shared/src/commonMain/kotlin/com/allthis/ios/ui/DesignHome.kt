@@ -102,7 +102,7 @@ fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, onBack: () -
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton("Crear un diseño", { creating = true }, Modifier.fillMaxWidth().testTag("diseno-crear"), icon = AllThisIcons.Add)
                     SubtleButton("Empezar con una plantilla", templates, Modifier.fillMaxWidth().testTag("diseno-plantillas"), icon = AllThisIcons.Image)
-                    Text("Carteles, invitaciones, tarjetas y publicaciones con textos, fotos y formas. Todo se queda en este iPhone.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
+                    Text("Carteles, invitaciones, publicaciones, presentaciones y documentos con textos, fotos y formas. Todo se queda en este iPhone.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
                     news.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-aviso")) }
                 }
             }
@@ -198,7 +198,7 @@ private fun DesignCard(e: DesignEntry, copying: Boolean, onOpen: () -> Unit, onR
             else { val pics = rememberDesignPictures(e.id, p.page, 480); DesignPreview(p.page, pics.bitmaps::get, Modifier.fillMaxSize()) }
         }
         Text(p?.name ?: "Diseño sin abrir", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-        Text(e.problem ?: "${p!!.page.width} × ${p.page.height}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        Text(e.problem ?: (if (p!!.pages.size > 1) "${p.pages.size} páginas · " else "") + "${p.page.width} × ${p.page.height}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         val who = p?.name ?: "el diseño que no se abre"
         if (p != null) SubtleButton("Nombre", onRename, Modifier.semantics { contentDescription = "Cambiar el nombre de $who" }.testTag("diseno-renombrar-${e.id}"), icon = AllThisIcons.Edit)
         if (p != null) SubtleButton(if (copying) "Duplicando…" else "Duplicar", { if (!copying) onDuplicate() }, Modifier.semantics { contentDescription = "Duplicar $who" }.testTag("diseno-copiar-${e.id}"), icon = AllThisIcons.Duplicate)

@@ -29,8 +29,11 @@ import kotlin.math.sqrt
 
 internal enum class DesignFormat(val label: String, val ext: String) { PNG("PNG", "png"), JPEG("JPEG", "jpg"), PDF("PDF", "pdf") }
 
-/** [scale] en tanto por ciento del tamaño del diseño. */
-internal data class DesignExportRequest(override val toPhotos: Boolean = true, val format: DesignFormat = DesignFormat.PNG, val scale: Int = 100, val quality: ExportQuality = ExportQuality.HIGH) : ExportAsk
+/** [scale] en tanto por ciento del tamaño del diseño. [all]: todas las páginas; sin elegirlo, un PDF las lleva todas y una imagen es solo una. [page]: cuál ([DesignPage.pid]), si es una; null, la primera. */
+internal data class DesignExportRequest(override val toPhotos: Boolean = true, val format: DesignFormat = DesignFormat.PNG, val scale: Int = 100, val quality: ExportQuality = ExportQuality.HIGH, val all: Boolean? = null, val page: Int? = null) : ExportAsk {
+    val whole get() = all ?: (format == DesignFormat.PDF)
+    override val only get() = if (whole) null else page
+}
 
 internal object DesignExport {
     /** Puntos por píxel en el PDF: 300 píxeles por pulgada, lo habitual para imprimir. */
@@ -42,7 +45,18 @@ internal object DesignExport {
     /** Escalas que caben en el tope de memoria. */
     fun scales(p: DesignPage) = listOf(50, 100, 200).filter { s -> size(p, s).let { (w, h) -> w.toLong() * h <= Designs.MAX_PIXELS && maxOf(w, h) <= Designs.MAX_SIDE } }
 
+    /** Sitio libre para exportar: el margen de dibujar una página más lo que pueden ocupar todas escritas (un JPEG no llega a un byte por píxel; un PNG, a cuatro). */
+    fun neededBytes(pages: List<DesignPage>, r: DesignExportRequest): Long {
+        val px = pages.map { p -> size(p, r.scale).let { (w, h) -> w.toLong() * h } }
+        return px.max() * 8 + if (pages.size == 1) 0 else px.sum() * (if (r.format == DesignFormat.PNG) 4 else 1)
+    }
+
+    /** Las páginas que pide [r]; vacío si la que pedía ya no está. */
+    fun pages(p: DesignProject, r: DesignExportRequest): List<DesignPage> = if (r.whole) p.pages else listOfNotNull(if (r.page == null) p.page else p.pages.firstOrNull { it.pid == r.page })
+
     private val words = ExportWords("Preparando el diseño…", { "Diseño preparado para compartir ($it)." }, { "Guardado en Fotos como una imagen nueva ($it). El diseño sigue aquí para cambiarlo." })
+
+    private val manyWords = ExportWords("Preparando las páginas…", { "Páginas preparadas para compartir ($it)." }, { "Guardadas en Fotos, una imagen por página ($it). El diseño sigue aquí para cambiarlo." })
 
     /** Los textos ya medidos. En el hilo de la interfaz: las fuentes son las mismas que usa la pantalla y no admiten dos hilos a la vez. */
     fun texts(p: DesignPage, fonts: FontFamily.Resolver): Map<Int, TextLayoutResult> {
@@ -52,42 +66,64 @@ internal object DesignExport {
 
     fun start(p: DesignProject, r: DesignExportRequest, fonts: FontFamily.Resolver, ui: CoroutineContext) {
         if (PhotoExporter.busy) return
-        val texts = texts(p.page, fonts)
-        PhotoExporter.start(p.id, r, ui, words) { cancelled -> render(p, r, texts, cancelled) }
+        val pages = pages(p, r); val texts = pages.associate { it.pid to texts(it, fonts) }
+        PhotoExporter.start(p.id, r, ui, if (pages.size > 1) manyWords else words) { cancelled, say -> render(p, r, texts, cancelled, say = say) }
     }
 
-    /** Dibuja el diseño con el mismo código que la pantalla y lo escribe en un archivo temporal propio. El proyecto no se toca. */
-    suspend fun render(p: DesignProject, r: DesignExportRequest, texts: Map<Int, TextLayoutResult>, cancelled: () -> Boolean = { false }, now: Long = Store.now(), budget: Long = IMAGE_BUDGET): ExportResult = PhotoRenders.one {
-        val page = p.page; val (w, h) = size(page, r.scale)
-        fun no(why: String) = ExportResult(null, w, h, 0, why)
-        val stop = { cancelled() || !isActive }
-        if (r.scale !in scales(page)) return@one no("Ese tamaño es demasiado grande. Elige uno menor.")
-        val free = AppDisk.space()?.free
-        if (free != null && free < PhotoExport.neededBytes(w, h)) return@one no("No hay espacio libre suficiente. El diseño no ha cambiado: libera espacio y vuelve a intentarlo.")
+    /**
+     * Dibuja las páginas pedidas con el mismo código que la pantalla y las escribe en archivos temporales propios: un PDF con todas o una
+     * imagen por página. En memoria solo hay una página a la vez. Si algo falla no queda ningún archivo. El proyecto no se toca.
+     * [texts]: los textos ya medidos de cada página, por su [DesignPage.pid].
+     */
+    suspend fun render(p: DesignProject, r: DesignExportRequest, texts: Map<Int, Map<Int, TextLayoutResult>>, cancelled: () -> Boolean = { false }, now: Long = Store.now(), budget: Long = IMAGE_BUDGET, say: (String) -> Unit = {}): ExportResult = PhotoRenders.one {
+        val pages = pages(p, r); val pdf = r.format == DesignFormat.PDF
+        val (w, h) = pages.firstOrNull()?.let { size(it, r.scale) } ?: return@one ExportResult(null, 0, 0, 0, "Esa página ya no está en el diseño. Elige otra y vuelve a exportar.")
+        val written = mutableListOf<String>()
+        fun no(why: String): ExportResult { written.forEach(PhotoExport::discard); return ExportResult(null, w, h, 0, why) }
+        try {
+            val stop = { cancelled() || !isActive }
+            if (pages.any { r.scale !in scales(it) }) return@one no("Ese tamaño es demasiado grande. Elige uno menor.")
+            val free = AppDisk.space()?.free
+            if (free != null && free < neededBytes(pages, r)) return@one no("No hay espacio libre suficiente. El diseño no ha cambiado: libera espacio y vuelve a intentarlo.")
 
-        val sides = DesignImages.sides(page, r.scale / 100f)
-        val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }
-        val fit = if (pixels > budget) sqrt(budget / pixels) else 1.0
-        val images = mutableMapOf<String, ImageBitmap>()
-        for ((f, s) in sides) {
+            val name = "AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "diseno" }}-$now"
+            // Con ceros delante, Archivos las ordena bien.
+            fun out(n: Int) = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "diseno-$now/$name" + (if (pdf || pages.size == 1) "" else "-" + (n + 1).toString().padStart(2, '0')) + ".${r.format.ext}"
+            val bad = "El archivo exportado no ha salido bien (¿falta espacio?). El diseño no ha cambiado; puedes reintentarlo."
+            val book = if (pdf) PdfPages.Writer(pages.size) { b -> if (written.isEmpty()) { written += out(0); AppDisk.writeBytes(out(0), b) } else AppDisk.append(out(0), b) } else null
+            var bytes = 0L; var reduced = false
+            for ((n, page) in pages.withIndex()) {
+                if (stop()) return@one no(PhotoExport.CANCELLED)
+                val at = if (pages.size > 1) " de la página ${n + 1}" else ""
+                if (pages.size > 1) say("Preparando la página ${n + 1} de ${pages.size}…")
+                val (pw, ph) = size(page, r.scale)
+                val sides = DesignImages.sides(page, r.scale / 100f)
+                val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }
+                val fit = if (pixels > budget) sqrt(budget / pixels) else 1.0
+                reduced = reduced || fit < 1
+                val images = mutableMapOf<String, ImageBitmap>()
+                for ((f, s) in sides) {
+                    if (stop()) return@one no(PhotoExport.CANCELLED)
+                    // Sin una de sus imágenes no se exporta: saldría un hueco sin avisar.
+                    images[f.file] = DesignImages.load(p.id, f, (s * fit).toInt().coerceAtLeast(1)) ?: return@one no("No se puede leer una de las imágenes ${if (at.isEmpty()) "del diseño" else at.trim()}, y sin ella no se exporta. El diseño no ha cambiado.")
+                }
+                if (stop()) return@one no(PhotoExport.CANCELLED)
+                val measured = texts.getValue(page.pid)
+                val drawn = DesignDraw.bitmap(page, pw, ph, opaque = r.format != DesignFormat.PNG, images = images::get) { measured.getValue(it.id) }
+                images.values.forEach { it.release() }; images.clear()
+                if (stop()) return@one no(PhotoExport.CANCELLED)
+                drawn.freeze()
+                val encoded = encodeImage(drawn, png = r.format == DesignFormat.PNG, quality = (r.quality.q * 100).roundToInt()) ?: return@one no("No se ha podido crear el archivo$at. El diseño no ha cambiado; puedes reintentarlo.")
+                drawn.release()
+                if (stop()) return@one no(PhotoExport.CANCELLED)
+                // Comprobar lo escrito: está entero y, si es una imagen, tiene las medidas pedidas.
+                val good = if (book != null) book.page(PdfPages.Page(encoded, pw, ph, page.width * 72.0 / PDF_DPI, page.height * 72.0 / PDF_DPI))
+                else { written += out(n); bytes += encoded.size; AppDisk.writeBytes(out(n), encoded) && AppDisk.size(out(n)) == encoded.size.toLong() && PhotoEngine.size(out(n)) == pw to ph }
+                if (!good) return@one no(bad)
+            }
+            if (book != null) { if (!book.end() || AppDisk.size(out(0)) != book.size) return@one no(bad); bytes = book.size }
             if (stop()) return@one no(PhotoExport.CANCELLED)
-            // Sin una de sus imágenes no se exporta: saldría un hueco sin avisar.
-            images[f.file] = DesignImages.load(p.id, f, (s * fit).toInt().coerceAtLeast(1)) ?: return@one no("No se puede leer una de las imágenes del diseño, y sin ella no se exporta. El diseño no ha cambiado.")
-        }
-        if (stop()) return@one no(PhotoExport.CANCELLED)
-        val drawn = DesignDraw.bitmap(page, w, h, opaque = r.format != DesignFormat.PNG, images = images::get) { texts.getValue(it.id) }
-        images.values.forEach { it.release() }; images.clear()
-        if (stop()) return@one no(PhotoExport.CANCELLED)
-        drawn.freeze()
-        val encoded = encodeImage(drawn, png = r.format == DesignFormat.PNG, quality = (r.quality.q * 100).roundToInt()) ?: return@one no("No se ha podido crear el archivo. El diseño no ha cambiado; puedes reintentarlo.")
-        drawn.release()
-        val bytes = if (r.format == DesignFormat.PDF) PdfPages.build(listOf(PdfPages.Page(encoded, w, h, page.width * 72.0 / PDF_DPI, page.height * 72.0 / PDF_DPI))) else encoded
-        if (stop()) return@one no(PhotoExport.CANCELLED)
-        val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "diseno-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "diseno" }}-$now.${r.format.ext}"
-        // Comprobar lo escrito: está entero y, si es una imagen, tiene las medidas pedidas.
-        val good = AppDisk.writeBytes(out, bytes) && AppDisk.size(out) == bytes.size.toLong() && (r.format == DesignFormat.PDF || PhotoEngine.size(out) == w to h)
-        if (stop()) { PhotoExport.discard(out); return@one no(PhotoExport.CANCELLED) }
-        if (!good) { PhotoExport.discard(out); return@one no("El archivo exportado no ha salido bien (¿falta espacio?). El diseño no ha cambiado; puedes reintentarlo.") }
-        ExportResult(out, w, h, bytes.size.toLong(), null, if (fit < 1) "Las imágenes se han reducido un poco para que quepan en la memoria." else null)
+            ExportResult(written.first(), w, h, bytes, null, if (reduced) "Las imágenes se han reducido un poco para que quepan en la memoria." else null, written.drop(1), pages.size)
+        } catch (e: Exception) { written.forEach(PhotoExport::discard); throw e }
     }
 }

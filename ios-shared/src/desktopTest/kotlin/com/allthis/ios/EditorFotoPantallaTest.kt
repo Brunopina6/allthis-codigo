@@ -303,7 +303,7 @@ class EditorFotoPantallaTest {
         fun ui(f: () -> Unit) = javax.swing.SwingUtilities.invokeAndWait(f)
         ui { PhotoExporter.start(a, r, HiloInterfaz) }; rule.waitUntil(15_000) { listo(a) != null }
         ui { PhotoExporter.start(b, r, HiloInterfaz) }; rule.waitUntil(15_000) { listo(b) != null }
-        assertTrue(File(listo(a)!!.path).exists()); assertEquals(2, temporales())
+        assertTrue(File(listo(a)!!.paths.first()).exists()); assertEquals(2, temporales())
         ui { PhotoExporter.shared(listo(a)!!); PhotoExporter.start(a, r, HiloInterfaz) }; rule.waitUntil(15_000) { listo(a) != null }
         assertEquals(2, temporales(), "lo compartido antes se ha quitado")
     }

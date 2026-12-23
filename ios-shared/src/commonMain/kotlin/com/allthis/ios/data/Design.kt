@@ -41,6 +41,8 @@ data class DesignItem(
     val zoom: Float = 1f, val panX: Float = 0f, val panY: Float = 0f,
     /** Texto que se queda en su sitio: alto que puede ocupar y letra que lleva si cabe. Con más texto, la letra baja. 0 = crece lo que haga falta. */
     val room: Float = 0f, val roomFont: Float = 0f,
+    /** Al cambiar de alto, el texto conserva su borde de arriba (párrafos bajo un título) en vez de su centro. */
+    val top: Boolean = false,
 ) {
     /** Hueco de una plantilla que espera una foto. */
     val empty get() = kind == DesignKind.IMAGE && file == null
@@ -70,14 +72,16 @@ data class DesignItem(
     }
 }
 
-/** Marco que espera una foto. [file]: la que tiene al pedirla; los números se reutilizan, y así no se confunde con otro. */
-data class DesignSpot(val id: Int, val file: String?)
+/** Dónde va una foto que se ha pedido: el marco [id] de la página [page]; con [id] null, un objeto nuevo. [file]: la que tiene el marco al pedirla; los números se reutilizan, y así no se confunde con otro. */
+data class DesignSpot(val id: Int?, val file: String?, val page: Int = 0)
 
 /** El lienzo. [background] null = transparente. La lista va de atrás hacia delante. */
 @Serializable
 data class DesignPage(val width: Int, val height: Int, val background: Long? = 0xFFFFFFFF, val items: List<DesignItem> = emptyList(),
     /** Segundo color del fondo, si es un degradado. */
-    val background2: Long? = null, val gradient: Float = 90f) {
+    val background2: Long? = null, val gradient: Float = 90f,
+    /** Número propio de la página dentro del diseño: no cambia al ordenarlas. */
+    val pid: Int = 0) {
     fun item(id: Int?) = items.firstOrNull { it.id == id }
     /** Nombre de cada objeto; los que se llaman igual van numerados, para distinguirlos sin verlos. */
     fun titles(): Map<Int, String> = items.groupBy { it.title() }.flatMap { (t, l) -> l.sortedBy { it.id }.mapIndexed { n, i -> i.id to if (l.size == 1) t else "$t, ${n + 1} de ${l.size}" } }.toMap()
@@ -87,8 +91,9 @@ data class DesignPage(val width: Int, val height: Int, val background: Long? = 0
     /** Cambia un objeto. Uno bloqueado solo se puede desbloquear. */
     fun edit(id: Int, f: (DesignItem) -> DesignItem): DesignPage = copy(items = items.map { if (it.id != id) it else if (it.locked) it.copy(locked = f(it).locked) else Designs.sane(f(it).copy(id = id)) })
     /** Pone una foto: en el marco [into] si sigue ahí, con la foto que tenía, y no está fijado; si no, como objeto nuevo. */
-    fun photo(img: DesignImage, into: DesignSpot?): DesignPage = if (into != null && holds(into)) edit(into.id) { it.with(img) } else plus(Designs.image(this, img.file, img.width, img.height))
-    fun holds(s: DesignSpot) = item(s.id)?.let { it.kind == DesignKind.IMAGE && !it.locked && it.file == s.file } == true
+    fun photo(img: DesignImage, into: DesignSpot?): DesignPage = if (into?.id != null && holds(into)) edit(into.id) { it.with(img) } else plus(Designs.image(this, img.file, img.width, img.height))
+    /** ¿Sigue aquí el marco [s]? Los números de los objetos se repiten entre páginas: cuenta también la suya. */
+    fun holds(s: DesignSpot) = s.page == pid && item(s.id)?.let { it.kind == DesignKind.IMAGE && !it.locked && it.file == s.file } == true
     fun minus(id: Int): DesignPage = if (item(id)?.locked == true) this else copy(items = items.filter { it.id != id }).tidy()
     fun duplicate(id: Int): DesignPage = item(id)?.let { i ->
         val d = minOf(width, height) * 0.04f
@@ -110,18 +115,6 @@ data class DesignPage(val width: Int, val height: Int, val background: Long? = 0
 
 /** Sitio donde se queda un objeto al moverlo y las guías que hay que pintar. */
 data class DesignSnap(val x: Float, val y: Float, val guideX: Float? = null, val guideY: Float? = null)
-
-/** Deshacer y rehacer, como en las fotos: cada paso es la página entera (los objetos no llevan píxeles). */
-@Serializable
-data class DesignHistory(val states: List<DesignPage>, val index: Int = 0) {
-    val current: DesignPage get() = states[index]
-    val canUndo: Boolean get() = index > 0
-    val canRedo: Boolean get() = index < states.lastIndex
-    fun push(p: DesignPage): DesignHistory = if (p == current) this else (states.take(index + 1) + p).takeLast(MAX).let { DesignHistory(it, it.lastIndex) }
-    fun undo() = if (canUndo) copy(index = index - 1) else this
-    fun redo() = if (canRedo) copy(index = index + 1) else this
-    companion object { const val MAX = 100 }
-}
 
 data class DesignSize(val label: String, val width: Int, val height: Int)
 

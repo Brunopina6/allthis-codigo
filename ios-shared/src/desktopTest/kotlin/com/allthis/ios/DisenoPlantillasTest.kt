@@ -42,7 +42,7 @@ class DisenoPlantillasTest {
     @Test fun elCatalogoEstaEnteroYSeEncuentra() {
         val l = DesignTemplates.all; assertEquals(l.size, l.map { it.id }.toSet().size); assertEquals(l.size, l.map { it.name }.toSet().size)
         DesignCategory.entries.forEach { c -> assertTrue(l.count { it.category == c } >= 4, c.label) }
-        l.forEach { t -> val p = t.page(); assertNull(Designs.sizeProblem(p.width, p.height)); assertTrue(textos(p).isNotEmpty(), t.id); assertTrue(Designs.palettes.any { it.first == t.palette }) }
+        l.forEach { t -> val p = t.page(); assertNull(Designs.sizeProblem(p.width, p.height)); assertTrue(textos(p).isNotEmpty(), t.id); assertEquals(t.count, t.pages().map { it.pid }.toSet().size); assertTrue(t.pages().all { it.width == p.width && it.height == p.height && it.items.isNotEmpty() }); assertTrue(Designs.palettes.any { it.first == t.palette }) }
         assertEquals(listOf("cumple", "felicidades"), DesignTemplates.find("CUMPLEAÑOS").map { it.id }); assertEquals(listOf("cuatro"), DesignTemplates.find("cuadrícula", DesignCategory.COLLAGE).map { it.id }); assertTrue(DesignTemplates.find("xyzzy").isEmpty())
         assertEquals("boda", DesignTemplates.find("invitación de boda").single().id); assertEquals("concierto", DesignTemplates.find("un cartel para el concierto").single().id); assertEquals(4, DesignTemplates.find("carteles").size); assertTrue(DesignTemplates.find("invitaciones").size >= 4 && DesignTemplates.find("viajes").isNotEmpty())
         assertEquals(l, DesignTemplates.find("  ")); assertEquals(5, DesignTemplates.get("mosaico")!!.photos)
@@ -51,12 +51,14 @@ class DisenoPlantillasTest {
     /** En las 8 combinaciones: todo dentro de la hoja, sin textos encimados y con contraste (3 en letra grande, 4,5 en la pequeña). */
     @Test fun todasSeLeenEnTodosLosColores() {
         val m = medidor(); val malas = mutableListOf<String>()
-        for (t in DesignTemplates.all) for ((nombre, _) in Designs.palettes) {
-            val p = DesignDraw.fitted(t.page(nombre), m); val donde = "${t.id}/$nombre"; val margen = minOf(p.width, p.height) * 0.03f
+        for (t in DesignTemplates.all) for ((nombre, _) in Designs.palettes) for (hoja in t.pages(nombre)) {
+            val p = DesignDraw.fitted(hoja, m); val donde = "${t.id}/$nombre/${hoja.pid + 1}"; val margen = minOf(p.width, p.height) * 0.03f
+            // Un documento se lee en papel: 18 de cada 1000 del ancho son 10,7 puntos en un A4.
+            val minima = if (t.category == DesignCategory.DOCUMENT) 0.0179f else 0.03f
             textos(p).forEach { i ->
                 if (i.x - i.w / 2 < margen || i.x + i.w / 2 > p.width - margen || i.y - i.h / 2 < margen || i.y + i.h / 2 > p.height - margen) malas += "$donde: «${i.text}» se sale"
                 if (i.fontSize < i.roomFont * 0.8f) malas += "$donde: «${i.text}» no cabe a su tamaño"
-                if (i.fontSize < minOf(p.width, p.height) * 0.03f) malas += "$donde: «${i.text}» es muy pequeña"
+                if (i.fontSize < minOf(p.width, p.height) * minima) malas += "$donde: «${i.text}» es muy pequeña"
                 textos(p).filter { it.id > i.id && choca(i, it) }.forEach { malas += "$donde: «${i.text}» pisa «${it.text}»" }
                 // Lo que tiene debajo: la última figura que lo contiene entero o, si no hay, el fondo.
                 val debajo = p.items.takeWhile { it.id != i.id }.filter { it.kind != DesignKind.TEXT }.lastOrNull { it.hits(i.x, i.y) && abs(i.y - it.y) < it.h / 2 }
@@ -73,13 +75,16 @@ class DisenoPlantillasTest {
     @Test fun unTextoLargoNoRompeLaPlantilla() {
         val m = medidor()
         DesignTemplates.all.forEach { t ->
-            val p = t.page(); val largo = DesignDraw.fitted(p.copy(items = p.items.map { if (it.kind == DesignKind.TEXT) it.copy(text = it.text.trim().let { s -> "$s extraordinariamente $s" }) else it }), m)
-            textos(largo).forEach { i -> assertTrue(i.h <= i.room + 1, "${t.id}: «${i.text}» ocupa ${i.h} de ${i.room}"); textos(largo).filter { it.id > i.id }.forEach { assertTrue(!choca(i, it), "${t.id}: «${i.text}» pisa «${it.text}»") } }
+            for (p in t.pages()) { val largo = DesignDraw.fitted(p.copy(items = p.items.map { if (it.kind == DesignKind.TEXT) it.copy(text = it.text.trim().let { s -> "$s extraordinariamente $s" }) else it }), m)
+            textos(largo).forEach { i -> assertTrue(i.h <= i.room + 1, "${t.id}: «${i.text}» ocupa ${i.h} de ${i.room}"); textos(largo).filter { it.id > i.id }.forEach { assertTrue(!choca(i, it), "${t.id}: «${i.text}» pisa «${it.text}»") } } }
         }
         // Al volver a un texto corto, la letra recupera su tamaño. Sin sitio fijo, la caja crece.
         val i = DesignItem(1, DesignKind.TEXT, 300f, 300f, 400f, 100f, text = "Hola", fontSize = 60f, room = 100f, roomFont = 60f)
         val largo = DesignDraw.fitted(i.copy(text = "Hola a todas las personas que han venido hoy hasta aquí"), m); assertTrue(largo.fontSize < 40f && largo.h <= 101f); assertEquals(60f, DesignDraw.fitted(largo.copy(text = "Hola"), m).fontSize)
         assertTrue(DesignDraw.fitted(i.copy(text = "Otorrinolaringólogo", w = 200f), m).let { it.fontSize < 30f && it.h < 60f }, "una palabra larga baja la letra en vez de partirse")
+        // Un párrafo bajo un título crece hacia abajo, también girado.
+        i.copy(top = true, room = 0f).let { a -> val b = DesignDraw.fitted(a.copy(text = "Hola\na\ntodas\nlas personas"), m); assertTrue(b.h > a.h); assertEquals(a.y - a.h / 2, b.y - b.h / 2, 0.1f); assertEquals(a.x, b.x)
+            val g = a.copy(rotation = 90f); val c = DesignDraw.fitted(g.copy(text = "Hola\na\ntodas\nlas personas"), m); assertEquals(g.x + g.h / 2, c.x + c.h / 2, 0.1f); assertEquals(g.y, c.y, 0.1f) }
         Designs.scaled(i, 2f).let { assertEquals(200f, it.room); assertEquals(120f, it.roomFont) }
     }
 

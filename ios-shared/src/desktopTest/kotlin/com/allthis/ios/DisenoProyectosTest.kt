@@ -65,7 +65,7 @@ class DisenoProyectosTest {
         // Fondo transparente: null tiene que sobrevivir aunque por defecto sea blanco.
         val t = back.copy(history = back.history.push(back.page.copy(background = null))); DesignProjects.save(t)
         assertNull(DesignProjects.load(p.id).project!!.page.background)
-        assertTrue("\"version\":3" in json(p).readText())
+        assertTrue("\"version\":4" in json(p).readText())
     }
 
     @Test fun unoDanadoSeEnsenaYNoSeToca() {
@@ -78,7 +78,7 @@ class DisenoProyectosTest {
         }
         prueba(ok.dropLast(20), "cortado"); prueba("", "vacío"); prueba(ok.replace("\"width\":400", "\"width\":400000"), "medida imposible")
         prueba(ok.replace("\"index\":1", "\"index\":9"), "paso que no existe"); prueba(ok.replace(p.id, "d1-1"), "otro identificador")
-        prueba(ok.replace("\"version\":3", "\"version\":4"), "de una versión posterior")
+        prueba(ok.replace("\"version\":4", "\"version\":5"), "de una versión posterior")
         val fuera = DesignItem(1, DesignKind.IMAGE, 1f, 1f, 9f, 9f, file = "img-1.png", fileW = 10, fileH = 10)
         DesignProjects.save(p.con(fuera).also { json(p).writeText(ok) }); val conImagen = json(p).readText()
         assertNotNull(DesignProjects.load(p.id).project)
@@ -124,7 +124,7 @@ class DisenoProyectosTest {
     }
 
     private fun fuentes(): FontFamily.Resolver { lateinit var f: FontFamily.Resolver; rule.setContent { f = LocalFontFamilyResolver.current }; rule.waitForIdle(); return f }
-    private fun DesignProject.exporta(r: DesignExportRequest, f: FontFamily.Resolver, budget: Long = DesignExport.IMAGE_BUDGET, para: () -> Boolean = { false }) = runBlocking { DesignExport.render(this@exporta, r, DesignExport.texts(page, f), para, budget = budget) }
+    private fun DesignProject.exporta(r: DesignExportRequest, f: FontFamily.Resolver, budget: Long = DesignExport.IMAGE_BUDGET, para: () -> Boolean = { false }) = runBlocking { DesignExport.render(this@exporta, r, pages.associate { it.pid to DesignExport.texts(it, f) }, para, budget = budget) }
 
     @Test fun exportaPngConTransparenciaJpegYPdf() {
         val f = fuentes(); var p = nuevo(); val img = DesignProjects.addImage(p.id, png()).getOrThrow()

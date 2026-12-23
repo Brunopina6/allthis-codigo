@@ -43,7 +43,6 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.Designs
-import com.allthis.ios.data.usedColors
 import kotlin.math.roundToInt
 
 private const val ALL = "Todos"
@@ -108,7 +107,7 @@ private fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: Strin
 }
 
 @Composable
-internal fun BackgroundPanel(p: DesignPage, change: ((DesignPage) -> DesignPage) -> Unit, commit: () -> Unit) {
-    Fill(p.background, p.background2, p.gradient, true, p.usedColors(), "diseno-fondo", { f -> change { val (a, b) = f(it.background, it.background2); it.copy(background = a, background2 = b) }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
+internal fun BackgroundPanel(p: DesignPage, used: List<Long>, change: ((DesignPage) -> DesignPage) -> Unit, commit: () -> Unit) {
+    Fill(p.background, p.background2, p.gradient, true, used, "diseno-fondo", { f -> change { val (a, b) = f(it.background, it.background2); it.copy(background = a, background2 = b) }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
     if (p.background == null) DesignHint("Los cuadros grises no salen: solo indican lo transparente. Se conserva al exportar en PNG.")
 }

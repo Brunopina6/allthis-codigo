@@ -6,10 +6,12 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Un diseño guardado: su historial entero (el lienzo actual es uno de sus pasos). [version] va siempre escrita. */
+/** Un diseño guardado: su historial entero (lo que se ve es uno de sus pasos). [version] va siempre escrita. */
 @Serializable
 data class DesignProject(val id: String, val name: String, val createdAt: Long, val updatedAt: Long, val history: DesignHistory, val version: Int) {
-    val page: DesignPage get() = history.current
+    val pages: List<DesignPage> get() = history.pages
+    /** La primera, que es la que lo representa en la lista. */
+    val page: DesignPage get() = pages.first()
 }
 
 data class DesignEntry(val id: String, val project: DesignProject?, val problem: String?)
@@ -25,8 +27,8 @@ data class DesignImage(val file: String, val width: Int, val height: Int)
 object DesignProjects {
     const val DIR = "disenos"
     const val FILE = "proyecto.json"
-    /** 2 (D2): letras, degradados, separación y grupos. 3 (D3): huecos y encuadre de fotos y textos que encajan. Los anteriores se abren igual. */
-    const val VERSION = 3
+    /** 2 (D2): letras, degradados, separación y grupos. 3 (D3): huecos y encuadre de fotos y textos que encajan. 4 (D4): varias páginas. Los anteriores se abren igual. */
+    const val VERSION = 4
     /** Un PNG o un WebP se abren enteros (para conservar la transparencia): 16 MP son 64 MB. Los demás formatos se abren ya reducidos. */
     const val MAX_ALPHA_PIXELS = 16_000_000L
     // Sin los valores por defecto: con 100 pasos de historial, el archivo ocupa la tercera parte. Cambiar un valor por defecto en
@@ -42,16 +44,18 @@ object DesignProjects {
 
     fun exists(id: String) = safeId(id) && AppDisk.exists(projectFile(id))
 
-    fun create(name: String, width: Int, height: Int, now: Long = Store.now()): Result<DesignProject> = create(name, DesignPage(width, height), now)
+    fun create(name: String, width: Int, height: Int, now: Long = Store.now()): Result<DesignProject> = create(name, listOf(DesignPage(width, height)), now)
 
-    /** Empieza con [page] (una plantilla). Es el primer paso: deshacer no la quita. */
-    fun create(name: String, page: DesignPage, now: Long = Store.now()): Result<DesignProject> {
-        Designs.sizeProblem(page.width, page.height)?.let { return Result.failure(IllegalArgumentException(it)) }
-        val p = fresh(name, page, now)
+    fun create(name: String, page: DesignPage, now: Long = Store.now()): Result<DesignProject> = create(name, listOf(page), now)
+
+    /** Empieza con [pages] (una plantilla). Es el primer paso: deshacer no las quita. */
+    fun create(name: String, pages: List<DesignPage>, now: Long = Store.now()): Result<DesignProject> {
+        pages.firstNotNullOfOrNull { Designs.sizeProblem(it.width, it.height) }?.let { return Result.failure(IllegalArgumentException(it)) }
+        val p = fresh(name, pages, now)
         return write(p).map { p }
     }
 
-    private fun fresh(name: String, page: DesignPage, now: Long) = DesignProject("d$now-" + (1000..9999).random(), cleanName(name), now, now, DesignHistory(listOf(page)), VERSION)
+    private fun fresh(name: String, pages: List<DesignPage>, now: Long) = DesignProject("d$now-" + (1000..9999).random(), cleanName(name), now, now, DesignHistory(pages, steps = if (pages.size == 1) emptyList() else listOf(DesignStep(pages.indices.toList()))), VERSION)
 
     fun cleanName(name: String) = Designs.cut(name.trim(), 60).ifBlank { "Diseño" }
 
@@ -83,7 +87,9 @@ object DesignProjects {
     private const val DAMAGED = "El archivo del diseño está dañado; no se ha tocado"
 
     private fun sane(h: DesignHistory): DesignHistory? {
-        if (h.index !in h.states.indices) return null
+        if (h.states.isEmpty() || h.index !in 0 until h.size) return null
+        // Cada paso lleva páginas que existen y con números distintos: por ellos se sabe cuál es cuál.
+        if (h.steps.any { s -> s.at !in s.pages.indices || s.pages.any { it !in h.states.indices } || s.pages.map { h.states[it].pid }.let { it.toSet().size != it.size } }) return null
         val pages = h.states.map { p ->
             if (Designs.sizeProblem(p.width, p.height) != null || p.items.map { it.id }.let { ids -> ids.toSet().size != ids.size }) return null
             if (p.items.any { i -> i.kind == DesignKind.IMAGE && !i.empty && (!safeFile(i.file!!) || i.fileW <= 0 || i.fileH <= 0) }) return null
@@ -124,7 +130,7 @@ object DesignProjects {
     fun placeImage(id: String, img: DesignImage, into: DesignSpot? = null): String? {
         val e = open(id).first
         val p = e.project ?: return e.problem
-        val next = p.copy(history = p.history.push(p.page.photo(img, into)), updatedAt = Store.now())
+        val next = p.copy(history = p.history.photo(img, into).first, updatedAt = Store.now())
         val err = save(next).exceptionOrNull()?.message
         if (err != null && AppDisk.exists(projectFile(id))) keepUnsaved(next)
         return err
@@ -137,8 +143,8 @@ object DesignProjects {
         val half = root() + "/copia-a-medias"
         fun clean() = AppDisk.list(half).forEach { AppDisk.delete(it.path) }
         clean()
-        val copy = fresh(Designs.cut(p.name, 52) + " (copia)", p.page, now)
-        val files = p.page.items.mapNotNull { it.file }.distinct()
+        val copy = fresh(Designs.cut(p.name, 52) + " (copia)", p.pages, now)
+        val files = p.pages.flatMap { it.items }.mapNotNull { it.file }.distinct()
         val ok = files.all { AppDisk.copy(path(p.id, it), "$half/$it") } && files.all { AppDisk.move("$half/$it", path(copy.id, it)) } && write(copy).isSuccess
         if (ok) return Result.success(copy)
         clean(); delete(copy.id)

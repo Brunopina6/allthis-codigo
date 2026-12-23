@@ -193,8 +193,10 @@ enum class ExportSize(val label: String, val side: Int) { FULL("Original", 0), L
 
 enum class ExportQuality(val label: String, val q: Float) { HIGH("Alta", 0.92f), MEDIUM("Media", 0.8f) }
 
-/** [note]: algo que hay que saber del resultado aunque haya salido bien. */
-data class ExportResult(val path: String?, val width: Int, val height: Int, val bytes: Long, val error: String?, val note: String? = null)
+/** [note]: algo que hay que saber del resultado aunque haya salido bien. [more]: los demás archivos si son varios (mismas carpeta y medidas); [pages]: páginas que lleva entre todos. */
+data class ExportResult(val path: String?, val width: Int, val height: Int, val bytes: Long, val error: String?, val note: String? = null, val more: List<String> = emptyList(), val pages: Int = 1) {
+    val paths: List<String> get() = listOfNotNull(path) + more
+}
 
 object PhotoExport {
     const val CANCELLED = "Exportación cancelada."

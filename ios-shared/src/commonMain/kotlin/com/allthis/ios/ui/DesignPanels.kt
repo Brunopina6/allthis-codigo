@@ -56,13 +56,13 @@ import com.allthis.ios.data.DesignAlign
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
 import com.allthis.ios.data.withGroup
 import com.allthis.ios.data.ExportQuality
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoPicker
-import com.allthis.ios.data.usedColors
 import kotlin.math.roundToInt
 
 // Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
@@ -122,7 +122,7 @@ internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) 
 @Composable
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
-    p: DesignPage, i: DesignItem, saved: DesignItem, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
+    p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
     onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onPhoto: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -162,7 +162,7 @@ internal fun ItemPanel(
         } else ToolChips(DesignShape.entries, i.shape, { it.label }, { "diseno-cambiar-${it.name.lowercase()}" }, { s -> set { it.copy(shape = s) } })
         ItemTool.FONT -> FontPanel(i, saved, change, commit)
         ItemTool.STYLE -> StylePanel(i) { s -> set(s::on) }
-        ItemTool.COLOR -> Fill(i.color, i.color2, i.gradient, false, p.usedColors(), "diseno-color", { f -> set { val (a, b) = f(it.color, it.color2); it.copy(color = a ?: it.color, color2 = b) } }, { g -> change { it.copy(gradient = g) } }, commit)
+        ItemTool.COLOR -> Fill(i.color, i.color2, i.gradient, false, used, "diseno-color", { f -> set { val (a, b) = f(it.color, it.color2); it.copy(color = a ?: it.color, color2 = b) } }, { g -> change { it.copy(gradient = g) } }, commit)
         ItemTool.SIZE -> {
             val big = maxOf(p.width, p.height) * 2f
             @Composable fun px(label: String, v: Float, was: Float, max: Float, tag: String, f: DesignItem.(Float) -> DesignItem) =
@@ -240,25 +240,28 @@ private fun LayerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 ) { Icon(icon, null, tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.45f), modifier = Modifier.size(20.dp).then(if (down) Modifier.rotate(180f) else Modifier)) }
 
 @Composable
-internal fun DesignExportPanel(p: DesignPage, state: ExportState?, busy: Boolean, r: DesignExportRequest, onRequest: (DesignExportRequest) -> Unit, start: (DesignExportRequest) -> Unit) {
-    val (w, h) = DesignExport.size(p, r.scale)
+internal fun DesignExportPanel(project: DesignProject, here: Int, state: ExportState?, busy: Boolean, r: DesignExportRequest, onRequest: (DesignExportRequest) -> Unit, start: (DesignExportRequest) -> Unit) {
+    // «Esta página» es siempre la que se ve.
+    val ask = r.copy(page = here); val out = DesignExport.pages(project, ask); val p = out.firstOrNull() ?: project.page; val (w, h) = DesignExport.size(p, r.scale); val several = out.size > 1
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ExportStatus(state, busy) { start(it as? DesignExportRequest ?: r) }
+        ExportStatus(state, busy) { start(it as? DesignExportRequest ?: ask) }
         ToolChipsFlat(DesignFormat.entries, r.format, { it.label }, { "diseno-formato-${it.ext}" }) { onRequest(r.copy(format = it)) }
+        if (project.pages.size > 1) ToolChipsFlat(listOf(true, false), r.whole, { if (it) "Las ${project.pages.size} páginas" else "Solo esta" }, { if (it) "diseno-exportar-todas" else "diseno-exportar-esta" }) { onRequest(r.copy(all = it)) }
         // Fotos no guarda PDF: el botón no sale en vez de fallar.
-        if (r.format != DesignFormat.PDF) PrimaryButton("Guardar en Fotos", { start(r.copy(toPhotos = true)) }, Modifier.fillMaxWidth().testTag("diseno-a-fotos"), enabled = !busy, icon = AllThisIcons.Photo)
-        SubtleButton("Compartir o guardar en Archivos", { start(r.copy(toPhotos = false)) }, Modifier.fillMaxWidth().testTag("diseno-compartir"), icon = AllThisIcons.Share, enabled = !busy)
-        Text("Tamaño: $w × $h píxeles", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("diseno-medidas"))
-        ChoiceChips(DesignExport.scales(p), r.scale, { "$it %" }, { onRequest(r.copy(scale = it)) })
+        if (r.format != DesignFormat.PDF) PrimaryButton("Guardar en Fotos", { start(ask.copy(toPhotos = true)) }, Modifier.fillMaxWidth().testTag("diseno-a-fotos"), enabled = !busy, icon = AllThisIcons.Photo)
+        SubtleButton("Compartir o guardar en Archivos", { start(ask.copy(toPhotos = false)) }, Modifier.fillMaxWidth().testTag("diseno-compartir"), icon = AllThisIcons.Share, enabled = !busy)
+        Text((if (several) "${out.size} páginas de " else "Tamaño: ") + "$w × $h píxeles", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("diseno-medidas"))
+        ChoiceChips(out.ifEmpty { listOf(p) }.map(DesignExport::scales).reduce { a, b -> a.filter { it in b } }, r.scale, { "$it %" }, { onRequest(r.copy(scale = it)) })
         if (r.format != DesignFormat.PNG) {
             Text(if (r.format == DesignFormat.PDF) "Calidad de la página" else "Calidad del JPEG", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
             ChoiceChips(ExportQuality.entries, r.quality, { it.label }, { onRequest(r.copy(quality = it)) })
         }
-        val holes = p.items.count { it.empty }
+        val holes = out.sumOf { l -> l.items.count { it.empty } }
         val note = listOfNotNull(
             if (holes > 0) (if (holes == 1) "Queda un hueco sin foto: no sale en el archivo." else "Quedan $holes huecos sin foto: no salen en el archivo.") else null,
-            if (r.format == DesignFormat.PDF) "La página mide ${cm(p.width)} × ${cm(p.height)} cm. Va como una imagen: el texto no se puede seleccionar ni buscar." else null,
-            if (p.background == null && r.format != DesignFormat.PNG) "Lo transparente sale en blanco; para conservarlo, elige PNG." else null,
+            if (several && r.format != DesignFormat.PDF) "Sale una imagen por página, en orden." else null,
+            if (r.format == DesignFormat.PDF) "${if (several) "Cada página" else "La página"} mide ${cm(p.width)} × ${cm(p.height)} cm. Va como una imagen: el texto no se puede seleccionar ni buscar." else null,
+            if (out.any { it.background == null } && r.format != DesignFormat.PNG) "Lo transparente sale en blanco; para conservarlo, elige PNG." else null,
         ).joinToString(" ")
         if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("diseno-nota"))
     }

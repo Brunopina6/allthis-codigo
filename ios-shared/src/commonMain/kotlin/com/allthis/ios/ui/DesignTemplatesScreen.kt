@@ -38,7 +38,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -84,7 +86,7 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
     chosen?.let { t ->
         OverrideBack { chosen = null }
         return TemplatePreview(t, t.id in marked, measurer, problem, { star(t) }, { chosen = null; problem = null }) { palette ->
-            val r = DesignProjects.create(t.name, DesignDraw.fitted(t.page(palette), measurer))
+            val r = DesignProjects.create(t.name, t.pages(palette).map { DesignDraw.fitted(it, measurer) })
             problem = r.exceptionOrNull()?.message
             r.getOrNull()?.let { DesignShelf.changed(); open(it.id) }
         }
@@ -116,7 +118,7 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(t.name, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 2)
-                            Text(t.category.label, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                            Text(t.category.label + (if (t.count > 1) " · ${t.count} páginas" else ""), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                         }
                         Star(t, t.id in marked) { star(t) }
                     }
@@ -135,17 +137,27 @@ private fun Star(t: DesignTemplate, on: Boolean, toggle: () -> Unit) = Box(
     contentAlignment = Alignment.Center,
 ) { Icon(if (on) AllThisIcons.StarFilled else AllThisIcons.Star, null, tint = if (on) AllThisColors.SageDark else AllThisColors.InkMuted, modifier = Modifier.size(22.dp)) }
 
+@Composable
+private fun Turn(icon: ImageVector, says: String, on: Boolean, tag: String, go: () -> Unit) = Box(
+    Modifier.size(48.dp).clip(CircleShape).pressable(on, go).semantics { role = Role.Button; contentDescription = says; if (!on) disabled() }.testTag(tag), contentAlignment = Alignment.Center,
+) { Icon(icon, null, tint = if (on) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.55f), modifier = Modifier.size(24.dp)) }
+
 /** La plantilla en grande, con las combinaciones de color. Hasta pulsar «Usar» no se crea nada. */
 @Composable
 private fun TemplatePreview(t: DesignTemplate, fav: Boolean, measurer: TextMeasurer, problem: String?, star: () -> Unit, close: () -> Unit, use: (String) -> Unit) {
     var palette by remember { mutableStateOf(t.palette) }
-    val page = remember(palette) { DesignDraw.fitted(t.page(palette), measurer) }
+    var n by remember { mutableStateOf(0) }
+    val page = remember(palette, n) { DesignDraw.fitted(t.pages(palette)[n], measurer) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(t.name, close)
-        DesignPreview(page, { null }, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = "Vista previa de ${t.name} con los colores $palette" }.testTag("plantilla-vista"))
+        DesignPreview(page, { null }, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = "Vista previa de ${t.name}" + (if (t.count > 1) ", página ${n + 1} de ${t.count}," else "") + " con los colores $palette" }.testTag("plantilla-vista"))
+        if (t.count > 1) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Turn(AllThisIcons.ChevronLeft, "Página anterior", n > 0, "plantilla-pagina-anterior") { n-- }
+            Text("${n + 1} de ${t.count}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Página ${n + 1} de ${t.count}" }.testTag("plantilla-pagina"))
+            Turn(AllThisIcons.ChevronRight, "Página siguiente", n < t.count - 1, "plantilla-pagina-siguiente") { n++ }
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            val n = t.photos
-            Text("${t.category.label} · ${t.width} × ${t.height}" + (if (n == 0) "" else if (n == 1) " · 1 foto" else " · $n fotos"), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f))
+            Text("${t.category.label} · ${t.width} × ${t.height}" + (if (t.photos == 0) "" else if (t.photos == 1) " · 1 foto" else " · ${t.photos} fotos"), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f))
             Star(t, fav, star)
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

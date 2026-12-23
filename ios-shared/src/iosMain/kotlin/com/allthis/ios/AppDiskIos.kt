@@ -1,6 +1,9 @@
 package com.allthis.ios.data
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.autoreleasepool
+import kotlinx.cinterop.usePinned
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
@@ -30,6 +33,9 @@ import platform.Foundation.seekToFileOffset
 import platform.Foundation.stringWithContentsOfFile
 import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.writeToFile
+import platform.posix.fclose
+import platform.posix.fopen
+import platform.posix.fwrite
 
 @OptIn(ExperimentalForeignApi::class)
 actual object AppDisk {
@@ -55,9 +61,10 @@ actual object AppDisk {
         return out
     }
 
-    actual fun read(path: String, offset: Long, max: Int): ByteArray? {
-        val h = NSFileHandle.fileHandleForReadingAtPath(path) ?: return null
-        return try {
+    // Con su propio pool: al leer muchas fotos seguidas, los datos de cada una se sueltan al terminarla.
+    actual fun read(path: String, offset: Long, max: Int): ByteArray? = autoreleasepool {
+        val h = NSFileHandle.fileHandleForReadingAtPath(path)
+        if (h == null) null else try {
             h.seekToFileOffset(offset.toULong())
             val d: NSData = h.readDataOfLength(max.toULong())
             d.toByteArray()
@@ -103,6 +110,15 @@ actual object AppDisk {
         val ok = bytes.toNSData().writeToFile(path, atomically = true)
         if (ok) fm.setAttributes(mapOf(NSFileProtectionKey to NSFileProtectionComplete), ofItemAtPath = path, error = null)
         return ok
+    }
+
+    actual fun append(path: String, bytes: ByteArray): Boolean {
+        if (!fm.fileExistsAtPath(path)) return false
+        if (bytes.isEmpty()) return true
+        // Con fwrite un disco lleno se nota en lo que devuelve; NSFileHandle.writeData lanzaría una excepción que cierra la app.
+        val f = fopen(path, "ab") ?: return false
+        val n = bytes.usePinned { fwrite(it.addressOf(0), 1u, bytes.size.toULong(), f) }
+        return fclose(f) == 0 && n == bytes.size.toULong()
     }
 
     actual fun space(): DiskSpace? {

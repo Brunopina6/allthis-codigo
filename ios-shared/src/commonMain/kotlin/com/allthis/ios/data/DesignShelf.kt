@@ -21,11 +21,15 @@ internal object DesignShelf {
     /** Editores abiertos: la imagen la ponen ellos, para no pisar lo que se esté cambiando. */
     private val editors = mutableMapOf<String, (DesignImage, DesignSpot?) -> Unit>()
 
-    /** Texto a medio escribir de un editor que se cerró solo (bloqueo de la app). [item]: null si era un texto nuevo. */
-    data class Draft(val item: Int?, val text: String)
+    /** Texto a medio escribir de un editor que se cerró solo (bloqueo de la app). [item]: null si era un texto nuevo; [page]: en qué página. */
+    data class Draft(val item: Int?, val text: String, val page: Int = 0)
     private val drafts = mutableMapOf<String, Draft>()
     fun keepDraft(id: String, d: Draft) { drafts[id] = d }
     fun takeDraft(id: String): Draft? = drafts.remove(id)
+    /** Página que se estaba viendo en cada diseño: al volver tras el bloqueo se sigue en ella. */
+    private val seen = mutableMapOf<String, Int>()
+    fun see(id: String, page: Int) { seen[id] = page }
+    fun lastSeen(id: String): Int? = seen[id]
 
     fun attach(id: String, onImage: (DesignImage, DesignSpot?) -> Unit) { editors[id] = onImage }
     fun detach(id: String, onImage: (DesignImage, DesignSpot?) -> Unit) { if (editors[id] === onImage) editors.remove(id) }
@@ -33,7 +37,7 @@ internal object DesignShelf {
     fun sayList(text: String?) = _state.update { it.copy(listMessage = text) }
     fun changed() = _state.update { it.copy(changes = it.changes + 1) }
 
-    /** [into]: el marco que espera la foto; null para añadirla como un objeto nuevo. */
+    /** [into]: dónde va la foto. */
     fun pick(id: String, ui: CoroutineContext, into: DesignSpot? = null) {
         if (_state.value.receiving || PhotoShelf.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null)
@@ -72,7 +76,7 @@ internal object DesignShelf {
 
     fun delete(id: String, ui: CoroutineContext) {
         if (id in _state.value.deleting) return
-        PhotoExporter.forget(id); DesignProjects.dropUnsaved(id); drafts.remove(id)
+        PhotoExporter.forget(id); DesignProjects.dropUnsaved(id); drafts.remove(id); seen.remove(id)
         _state.update { it.copy(deleting = it.deleting + id, messages = it.messages - id, listMessage = null) }
         work.launch(ui) {
             val ok = try { PhotoRenders.one { DesignProjects.delete(id) } } catch (e: Exception) { false }

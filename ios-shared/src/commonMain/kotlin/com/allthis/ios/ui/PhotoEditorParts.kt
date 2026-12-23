@@ -68,16 +68,16 @@ import com.allthis.ios.data.PhotoExporter
 
 // Piezas del editor de fotos (y, más adelante, del de vídeo): todas toman los colores del tema y miden al menos 44 pt al tacto.
 
-/** Botón de la barra de arriba: icono con su nombre debajo. Con letra muy grande solo cabe el icono; el nombre lo sigue diciendo VoiceOver. */
+/** Botón de la barra de arriba: icono con su nombre debajo ([says]: el que se lee en voz alta, si ha de decir más). Con letra muy grande solo cabe el icono; el nombre lo sigue diciendo VoiceOver. */
 @Composable
-internal fun EditorAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, on: Boolean = false, mirrored: Boolean = false) {
-    val showLabel = LocalDensity.current.fontScale < 1.4f
+internal fun EditorAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, on: Boolean = false, mirrored: Boolean = false, says: String = label, named: Boolean = true) {
+    val showLabel = named && LocalDensity.current.fontScale < 1.4f
     val tint = when { !enabled -> AllThisColors.InkMuted.copy(alpha = 0.55f); on -> AllThisColors.SageDeep; else -> AllThisColors.Ink }
     Column(
         modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(Radii.md))
             .then(if (on) Modifier.background(AllThisColors.SageContainer) else Modifier)
             .pressable(enabled, onClick)
-            .semantics { contentDescription = label; role = Role.Button; if (on) stateDescription = "Activado"; if (!enabled) stateDescription = "No disponible" }
+            .semantics { contentDescription = says; role = Role.Button; if (on) stateDescription = "Activado"; if (!enabled) stateDescription = "No disponible" }
             .padding(horizontal = 6.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {

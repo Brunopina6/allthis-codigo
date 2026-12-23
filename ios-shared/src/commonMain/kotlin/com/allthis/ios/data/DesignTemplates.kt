@@ -8,7 +8,7 @@ import kotlin.math.sin
 // Estudio de diseño, entrega D3: plantillas propias. Están dibujadas aquí con textos, formas y huecos de foto; no hay imágenes ni
 // recursos de otros. Cualquiera se puede pedir con cualquiera de las combinaciones de Designs.palettes.
 
-enum class DesignCategory(val label: String) { POSTER("Cartel"), INVITATION("Invitación"), CARD("Tarjeta"), POST("Publicación"), STORY("Historia"), COLLAGE("Collage") }
+enum class DesignCategory(val label: String) { POSTER("Cartel"), INVITATION("Invitación"), CARD("Tarjeta"), POST("Publicación"), STORY("Historia"), COLLAGE("Collage"), SLIDES("Presentación"), DOCUMENT("Documento") }
 
 /** Los cinco colores de una combinación, repartidos por lo claros que son. Con eso el texto se lee en todas. */
 class DesignTones(colors: List<Long>) {
@@ -31,10 +31,14 @@ class DesignTones(colors: List<Long>) {
     }
 }
 
-/** [height]: alto si el ancho fuera 1000; las plantillas se escriben en esas medidas y se amplían a su tamaño real. */
-class DesignTemplate internal constructor(val id: String, val name: String, val category: DesignCategory, val width: Int, val height: Int, private val words: String, val palette: String, private val draw: Sheet.() -> Unit) {
-    fun page(palette: String = this.palette): DesignPage = Sheet(width, height, DesignTones(Designs.palettes.first { it.first == palette }.second)).apply(draw).page()
-    val photos: Int by lazy { page().items.count { it.empty } }
+/** [more]: las demás páginas, si son varias. Las plantillas se escriben en esas medidas y se amplían a su tamaño real. */
+class DesignTemplate internal constructor(val id: String, val name: String, val category: DesignCategory, val width: Int, val height: Int, private val words: String, val palette: String, private val more: List<Sheet.() -> Unit> = emptyList(), private val draw: Sheet.() -> Unit) {
+    private fun draw(palette: String, d: Sheet.() -> Unit) = Sheet(width, height, DesignTones(Designs.palettes.first { it.first == palette }.second)).apply(d).page()
+    /** La primera. */
+    fun page(palette: String = this.palette): DesignPage = draw(palette, draw)
+    fun pages(palette: String = this.palette): List<DesignPage> = (listOf(draw) + more).mapIndexed { n, d -> draw(palette, d).copy(pid = n) }
+    val count: Int get() = more.size + 1
+    val photos: Int by lazy { pages().sumOf { p -> p.items.count { it.empty } } }
     internal val search by lazy { DesignTemplates.plain("$name ${category.label} $words") }
 }
 
@@ -55,8 +59,8 @@ internal class Sheet(private val width: Int, private val height: Int, val t: Des
     fun frame(m: Float, g: Float, c: Long) { rect(m, m, 1000 - 2 * m, g, c); rect(m, h - m - g, 1000 - 2 * m, g, c); rect(m, m + g, g, h - 2 * m - 2 * g, c); rect(1000 - m - g, m + g, g, h - 2 * m - 2 * g, c) }
     fun photo(x: Float, y: Float, w: Float, h: Float, s: DesignShape = DesignShape.RECT, turn: Float = 0f) = put(DesignItem(0, DesignKind.IMAGE, x, y, w, h, rotation = turn, shape = s))
     /** Texto que se queda dentro de [w]×[h]: si se escribe más, baja la letra. */
-    fun text(s: String, x: Float, y: Float, w: Float, h: Float, size: Float, c: Long, font: DesignFont = DesignFont.AVENIR, bold: Boolean = false, italic: Boolean = false, align: DesignAlign = DesignAlign.CENTER, spacing: Float = 0f, line: Float = 0f, turn: Float = 0f) =
-        put(DesignItem(0, DesignKind.TEXT, x, y, w, h, rotation = turn, color = c, text = s, fontSize = size * k, bold = bold, italic = italic, align = align, font = font, spacing = spacing, line = line, room = h * k, roomFont = size * k))
+    fun text(s: String, x: Float, y: Float, w: Float, h: Float, size: Float, c: Long, font: DesignFont = DesignFont.AVENIR, bold: Boolean = false, italic: Boolean = false, align: DesignAlign = DesignAlign.CENTER, spacing: Float = 0f, line: Float = 0f, turn: Float = 0f, top: Boolean = false) =
+        put(DesignItem(0, DesignKind.TEXT, x, y, w, h, rotation = turn, color = c, text = s, fontSize = size * k, bold = bold, italic = italic, align = align, font = font, spacing = spacing, line = line, room = h * k, roomFont = size * k, top = top))
     fun page() = page
 }
 
@@ -200,7 +204,7 @@ object DesignTemplates {
         },
         DesignTemplate("instantaneas", "Instantáneas", DesignCategory.COLLAGE, 1080, 1350, "polaroid recuerdos amigos viaje vacaciones", "Mar") {
             back(t.soft)
-            listOf(Triple(70f, 60f, -5f), Triple(490f, 190f, 6f), Triple(180f, 610f, 3f)).forEach { (x, y, a) -> 
+            listOf(Triple(70f, 60f, -5f), Triple(490f, 190f, 6f), Triple(180f, 610f, 3f)).forEach { (x, y, a) ->
                 // La foto gira alrededor del centro de su cartulina, no del suyo.
                 val r = a * PI / 180; val up = -30f; rect(x, y, 440f, 500f, t.paper, turn = a)
                 photo(x + 25f - (up * sin(r)).toFloat(), y + 55f + (up * cos(r)).toFloat(), 390f, 390f, turn = a)
@@ -215,7 +219,7 @@ object DesignTemplates {
             photo(30f, 30f, 610f, 560f); photo(660f, 30f, 310f, 270f); photo(660f, 320f, 310f, 270f); photo(30f, 820f, 460f, 400f); photo(510f, 820f, 460f, 400f)
             text("Resumen del mes", 40f, 615f, 920f, 110f, 88f, t.ink, DesignFont.BASKERVILLE, bold = true); text("Un detalle que recordar", 40f, 730f, 920f, 60f, 38f, t.ink)
         },
-    )
+    ) + pagedTemplates
 }
 
 /** Plantillas marcadas, en Documentos/disenos/favoritas.json. Como los estilos: lo que no se puede leer no se pisa. */

@@ -1,5 +1,30 @@
 # Progreso
 
+## 23-dic-2026 · Estudio de diseño, entrega D4: varias páginas (hecha en el PC)
+
+- **Hasta 50 páginas por diseño.** Panel con miniaturas: ver, añadir, duplicar, ordenar y quitar. Todo se deshace con el mismo botón,
+  y deshacer algo de otra página la enseña.
+- **PDF con todas las páginas**, o solo la que se ve. En PNG o JPEG sale una imagen por página, a Fotos o a la hoja de compartir.
+- **Memoria:** al exportar solo hay una página dibujada a la vez y el PDF se escribe por partes (`PdfPages.Writer`, `AppDisk.append`).
+- **8 plantillas originales de varias páginas** (`data/DesignTemplatesPages.kt`): 4 presentaciones y 4 documentos A4. Son 32 en total.
+- El mismo fondo en todas las páginas con un toque.
+- Una foto que tarda en llegar va a la página donde se pidió. Al volver tras el bloqueo se sigue en la página que se veía.
+- El proyecto pasa a la versión 4 (`data/DesignPages.kt`). Los anteriores se abren igual, con su historial.
+
+Pruebas:
+- Estudio: DisenoTest 10, DisenoProyectosTest 15, DisenoEstiloTest 12, DisenoPlantillasTest 6, DisenoPaginasTest 7,
+  DisenoPantallaTest 35 y CapturasDisenoTest 5: EXIT 0. Otras 52 clases que usan lo cambiado (810 pruebas),
+  ArquitecturaTest y CapturasEditorTest: EXIT 0.
+- Calidad de cada página de las 32 plantillas en las 8 combinaciones: contraste, márgenes y textos que no se pisan.
+- Fase roja: 16 fallos metidos, 15 detectados. El otro no cambia el resultado, porque el tamaño del PDF se comprueba además al final.
+- Revisión independiente: 12 defectos confirmados y corregidos. Los peores: una foto tardía podía sustituir la de otra página, y borrar
+  un diseño no paraba el guardado de sus páginas en Fotos.
+- Capturas miradas: las 8 plantillas nuevas; páginas y exportar en 320 y 430 con letra 100 y 200 %, y el panel en 5 de los 15 temas.
+- Compila para iPhone (compileKotlinIosArm64, EXIT 0).
+
+Sin probar en simulador ni en iPhone: memoria con muchas páginas, compartir varios archivos y guardar varias imágenes en Fotos.
+Falta: pasar objetos de una página a otra (hoy se duplica la página). No hay PPTX. No se ha hecho la comparación con Canva.
+
 ## 23-dic-2026 · Estudio de diseño, entrega D3: plantillas propias (hecha en el PC)
 
 - **24 plantillas originales**, cuatro por tipo: cartel, invitación, tarjeta, publicación, historia y collage. Están dibujadas en el

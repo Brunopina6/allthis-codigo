@@ -2,18 +2,19 @@
 
 ## Sin versión · Estudio de diseño · 23-dic-2026 · sin publicar
 
-- **Estudio de diseño nuevo**, en Herramientas › Fotos y diseño: carteles, invitaciones, tarjetas y publicaciones.
+- **Estudio de diseño nuevo**, en Herramientas › Fotos y diseño: carteles, invitaciones, tarjetas, publicaciones, presentaciones y documentos.
   - Textos, fotos y formas que se mueven con guías, se amplían, se giran y se ordenan por capas.
   - Tamaños habituales o la medida que quieras.
   - Exporta en PNG (con fondo transparente si quieres), JPEG o PDF.
   - Letras del sistema, hueco entre letras y líneas, degradados y combinaciones de colores.
   - Guarda estilos con nombre y úsalos en cualquier diseño.
   - Elige varios objetos para agruparlos, alinearlos, repartirlos, ampliarlos o girarlos a la vez.
-  - 24 plantillas propias con 8 combinaciones de color, buscador y favoritas.
+  - Hasta 50 páginas: añádelas, duplícalas y ordénalas. Expórtalas en un PDF o en una imagen por página.
+  - 32 plantillas propias (8 de varias páginas) con 8 combinaciones de color, buscador y favoritas.
   - Rellena una plantilla desde una lista: las fotos se ajustan a su marco y los textos largos no pisan lo demás.
   - Duplica un diseño con sus fotos.
 - **Se guarda solo**, con deshacer y rehacer. Los diseños no van en las copias de AllThis.
-- El PDF lleva la página como imagen: el texto no se puede seleccionar.
+- El PDF lleva cada página como imagen: el texto no se puede seleccionar.
 - Pendiente de probar en un iPhone.
 
 ## Sin versión · Editor de fotos · 22-dic-2026 · sin publicar

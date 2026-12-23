@@ -62,7 +62,10 @@ import com.allthis.ios.data.Device
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.Store
+import com.allthis.ios.data.blank
 import com.allthis.ios.data.duplicated
+import com.allthis.ios.data.usedColors
+import com.allthis.ios.data.withBackground
 import com.allthis.ios.data.withGroup
 import com.allthis.ios.data.without
 import kotlinx.coroutines.withContext
@@ -94,6 +97,13 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
     }
 
     var project by remember(id) { mutableStateOf(loaded) }
+    val draft = remember(id) { DesignShelf.takeDraft(id) }
+    /** La página que se ve, por su número propio: ordenarlas no la cambia. */
+    var shown by remember(id) { mutableStateOf(listOfNotNull(draft?.page, DesignShelf.lastSeen(id)).firstOrNull { loaded.history.where(it) >= 0 } ?: loaded.history.current.pid) }
+    fun here() = maxOf(0, project.history.where(shown))
+    fun base() = project.history.pages[here()]
+    /** Lo último que ha pasado con las páginas. */
+    var pageNews by remember(id) { mutableStateOf<String?>(null) }
     /** Lo que se ve mientras se arrastra; al soltar pasa al historial. */
     var live by remember(id) { mutableStateOf<DesignPage?>(null) }
     var guides by remember(id) { mutableStateOf<Pair<Float?, Float?>>(null to null) }
@@ -105,11 +115,14 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
     var waiting by remember(id) { mutableStateOf(emptyList<Pair<DesignImage, DesignSpot?>>()) }
     var askLeave by remember(id) { mutableStateOf(false) }
     /** Un diseño por rellenar (viene de una plantilla) empieza por la lista de lo que hay que cambiar. */
-    var tab by remember(id) { mutableStateOf(if (loaded.page.items.any { it.empty || it.room > 0 }) "objeto" else "anadir") }
+    var tab by remember(id) { mutableStateOf(if (base().items.any { it.empty || it.room > 0 }) "objeto" else "anadir") }
     var tool by remember(id) { mutableStateOf(ItemTool.CONTENT) }
-    var writing by remember(id) { mutableStateOf(DesignShelf.takeDraft(id)?.let { d -> loaded.page.item(d.item).let { i -> Writing(i?.id, i?.text.orEmpty(), d.text) } }) }
+    var writing by remember(id) { mutableStateOf(draft?.let { d -> base().item(d.item).let { i -> Writing(i?.id, i?.text.orEmpty(), d.text) } }) }
     var request by remember(id) { mutableStateOf(DesignExportRequest()) }
-    val page = live ?: project.page
+    val pages = project.history.pages; val at = here()
+    val page = live ?: pages[at]
+    /** Los colores de la página que se ve y, detrás, los de las demás. */
+    val used = (listOf(page) + pages.filter { it.pid != page.pid }).usedColors()
     val measurer = rememberTextMeasurer(cacheSize = 32)
     val fonts = LocalFontFamilyResolver.current
 
@@ -117,35 +130,57 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
         project = next; saveError = DesignProjects.save(next).exceptionOrNull()?.message
         if (saveError == null) DesignProjects.dropUnsaved(id)
     }
+    /** Guarda [h] y quita los avisos de lo anterior, que ya no serían ciertos. */
+    fun keep(h: DesignHistory) {
+        val was = project.history.pages
+        PhotoExporter.edited(id, ((h.pages - was.toSet()) + (was - h.pages.toSet())).map { it.pid }.toSet())
+        pageNews = null; DesignShelf.say(id, null); store(project.copy(history = h, updatedAt = Store.now()))
+    }
     fun commit(p: DesignPage? = live) {
         live = null; guides = null to null
-        val h = project.history.push(p ?: return)
-        if (h != project.history) { PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())) }
+        val h = project.history.push(p ?: return, here())
+        if (h != project.history) keep(h)
     }
     fun step(h: DesignHistory) {
-        live = null; guides = null to null; PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now()))
-        selected = selected.filter { h.current.item(it) != null }.toSet()
+        live = null; guides = null to null
+        // Deshacer algo de otra página la enseña: si no, parecería que no ha pasado nada. Si cambia la que se ve, no hay que moverse.
+        val stays = project.history.where(shown) >= 0 && h.where(shown).let { it >= 0 && h.pages[it] != base() }
+        val to = if (stays) shown else project.history.shows(h); val moved = to != shown; if (moved) selected = emptySet()
+        keep(h); shown = to; DesignShelf.see(id, to)
+        // Quien no ve el lienzo tiene que enterarse; en el panel de páginas ya se dice.
+        if (moved && tab != "paginas") DesignShelf.say(id, "Ahora se ve la página ${here() + 1}.")
+        selected = selected.filter { base().item(it) != null }.toSet()
+    }
+    fun see(n: Int) { commit(); DesignShelf.say(id, null); shown = project.history.pages[n].pid; selected = emptySet(); several = false; pageNews = null; DesignShelf.see(id, shown) }
+    /** Un cambio en la lista de páginas; se queda a la vista la que ha cambiado. */
+    fun turn(news: String?, f: (DesignHistory) -> DesignHistory) {
+        commit(); val h = f(project.history); if (h == project.history) return
+        keep(h); see(h.at); pageNews = news
     }
     fun fit(p: DesignPage, ids: Set<Int>) = p.copy(items = p.items.map { i ->
         // Mover o girar no cambia el alto de un texto: no hace falta medirlo.
-        val was = project.page.item(i.id)
+        val was = base().item(i.id)
         if (i.id !in ids || i.locked || was != null && i.copy(x = was.x, y = was.y, rotation = was.rotation) == was) i else DesignDraw.fitted(i, measurer)
     })
-    fun change(ids: Set<Int>, f: (DesignItem) -> DesignItem) { live = fit(ids.fold(live ?: project.page) { p, i -> p.edit(i, f) }, ids) }
+    fun change(ids: Set<Int>, f: (DesignItem) -> DesignItem) { live = fit(ids.fold(live ?: base()) { p, i -> p.edit(i, f) }, ids) }
     /** Un cambio de una vez, con su paso en el historial. */
-    fun now(f: (DesignPage) -> DesignPage) { commit(); commit(f(project.page)) }
-    fun pick(i: Int, whole: Boolean) { val g = if (whole) project.page.withGroup(i) else setOf(i); selected = if (!several) g else if (i in selected) selected - g else selected + g }
+    fun now(f: (DesignPage) -> DesignPage) { commit(); commit(f(base())) }
+    fun pick(i: Int, whole: Boolean) { val g = if (whole) base().withGroup(i) else setOf(i); selected = if (!several) g else if (i in selected) selected - g else selected + g }
     fun add(i: DesignItem) {
         commit()
-        val p = project.page.plus(DesignDraw.fitted(Designs.sane(i), measurer))
+        val p = base().plus(DesignDraw.fitted(Designs.sane(i), measurer))
         commit(p); selected = setOf(p.items.last().id); several = false; tab = "objeto"; tool = ItemTool.CONTENT
     }
     fun put(img: DesignImage, into: DesignSpot?) {
         commit()
-        val framed = into != null && project.page.holds(into); val next = project.page.photo(img, into); commit(next)
+        val old = project.history; val (h, n) = old.photo(img, into, or = here())
+        val framed = into != null && old.pages[n].holds(into); val next = h.pages[n]
+        keep(h)
+        // Se pidió en otra página: va allí, sin quitar de la vista la que se está usando.
+        if (next.pid != shown) { DesignShelf.say(id, "La foto se ha puesto en la página ${n + 1}."); return }
         // Pedida desde la lista de lo que hay que cambiar: se queda la lista, para seguir con la siguiente.
         if (framed && selected.isEmpty() && tab == "objeto") return
-        selected = setOf(if (framed) into!!.id else next.items.last().id); several = false; tab = "objeto"; tool = ItemTool.CONTENT
+        selected = setOf(into?.id?.takeIf { framed } ?: next.items.last().id); several = false; tab = "objeto"; tool = ItemTool.CONTENT
     }
     fun arrived() { val l = waiting; waiting = emptyList(); l.forEach { (img, into) -> put(img, into) } }
     fun leave() {
@@ -162,7 +197,7 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
         onDispose {
             DesignShelf.detach(id, place); DesignShelf.say(id, null)
             commit(); arrived()
-            writing?.let { if (it.text != it.before) DesignShelf.keepDraft(id, DesignShelf.Draft(it.id, it.text)) }
+            writing?.let { if (it.text != it.before) DesignShelf.keepDraft(id, DesignShelf.Draft(it.id, it.text, shown)) }; DesignShelf.see(id, shown)
             // La pantalla también se cierra sola (bloqueo de la app, un enlace): lo que no quepa en el disco se guarda para volver.
             if (saveError != null) store(project)
             if (saveError != null) DesignProjects.keepUnsaved(project)
@@ -174,7 +209,7 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
     val export = exports[id]
     LaunchedEffect(export) { withContext(ui) {
         val s = export
-        if (s is ExportState.Ready) { PhotoExporter.shared(s); Device.share(s.path) }
+        if (s is ExportState.Ready) { PhotoExporter.shared(s); if (s.paths.size == 1) Device.share(s.paths.first()) else Device.shareMany(s.paths) }
     } }
     val shelf by DesignShelf.state.collectOnUi()
     var area by remember(id) { mutableStateOf(IntSize.Zero) }
@@ -183,12 +218,16 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
     val pictures = rememberDesignPictures(id, page, width)
 
     Column(Modifier.fillMaxSize()) {
+        // Si los cinco nombres no caben enteros, se quedan los iconos.
+        BoxWithConstraints { val named = maxWidth / LocalDensity.current.fontScale >= 296.dp
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            EditorAction(AllThisIcons.Back, "Volver", ::leave, Modifier.testTag("diseno-volver"))
+            EditorAction(AllThisIcons.Back, "Volver", ::leave, Modifier.testTag("diseno-volver"), named = named)
             Box(Modifier.weight(1f))
-            EditorAction(AllThisIcons.Tasks, "Varios", { several = !several }, Modifier.testTag("diseno-varios"), enabled = several || page.items.size > 1, on = several)
-            EditorAction(AllThisIcons.Undo, "Deshacer", { step(project.history.undo()) }, Modifier.testTag("diseno-deshacer"), enabled = project.history.canUndo)
-            EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("diseno-rehacer"), enabled = project.history.canRedo, mirrored = true)
+            EditorAction(AllThisIcons.Files, if (pages.size == 1) "Páginas" else "${at + 1}/${pages.size}", { tab = "paginas" }, Modifier.testTag("diseno-paginas"), on = tab == "paginas", says = "Páginas: ${at + 1} de ${pages.size}", named = named)
+            EditorAction(AllThisIcons.Tasks, "Varios", { several = !several }, Modifier.testTag("diseno-varios"), enabled = several || page.items.size > 1, on = several, named = named)
+            EditorAction(AllThisIcons.Undo, "Deshacer", { step(project.history.undo()) }, Modifier.testTag("diseno-deshacer"), enabled = project.history.canUndo, named = named)
+            EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("diseno-rehacer"), enabled = project.history.canRedo, mirrored = true, named = named)
+        }
         }
         SaveErrorRow(saveError) { store(project) }
         if (tab != "exportar") ExportOutcomeRow(export) { tab = "exportar" }
@@ -206,14 +245,16 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
                             hit == null -> if (!several) selected = emptySet()
                             // Tocar otra vez un grupo elige solo ese objeto; otra vez un texto, lo abre para escribir; un hueco, pide la foto.
                             again && selected.size > 1 -> selected = setOf(hit.id)
-                            again -> if (hit.kind == DesignKind.TEXT && !hit.locked) writing = Writing(hit.id, hit.text) else if (hit.empty && !hit.locked && shelf.adding != id) DesignShelf.pick(id, main, DesignSpot(hit.id, hit.file))
+                            again -> if (hit.kind == DesignKind.TEXT && !hit.locked) writing = Writing(hit.id, hit.text) else if (hit.empty && !hit.locked && shelf.adding != id) DesignShelf.pick(id, main, DesignSpot(hit.id, hit.file, shown))
                             else -> pick(hit.id, whole = true)
                         }
                         if (hit != null && tab != "capas") tab = "objeto"
+                        if (hit == null && tab == "paginas") tab = "anadir"
                     },
-                    onLive = { p, ids, g -> if (selected != ids) { selected = ids; if (tab != "capas") tab = "objeto" }; live = fit(p, ids); guides = g },
+                    // Un dedo que empezó en otra página ya no cambia nada.
+                    onLive = { p, ids, g -> if (p.pid != shown) return@DesignCanvas; if (selected != ids) { selected = ids; if (tab != "capas") tab = "objeto" }; live = fit(p, ids); guides = g },
                     onDone = { commit() },
-                    Modifier.fillMaxSize().semantics { contentDescription = "Lienzo de ${page.width} por ${page.height}, con ${page.items.size} ${if (page.items.size == 1) "objeto" else "objetos"}. $what. En Capas se elige cada objeto." }.testTag("diseno-lienzo"),
+                    Modifier.fillMaxSize().semantics { contentDescription = (if (pages.size > 1) "Página ${at + 1} de ${pages.size}. " else "") + "Lienzo de ${page.width} por ${page.height}, con ${page.items.size} ${if (page.items.size == 1) "objeto" else "objetos"}. $what. En Capas se elige cada objeto." }.testTag("diseno-lienzo"),
                     slots = tab != "exportar", onTouch = { on -> touching = on; if (!on) arrived() },
                 )
                 if (pictures.missing.isNotEmpty()) Column(Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -224,26 +265,34 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
         }
         val panel: @Composable (Modifier) -> Unit = { m ->
             // Cada grupo y cada herramienta empiezan arriba, no donde se quedó el anterior.
-            Column(m.verticalScroll(key(tab, tool) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(m.verticalScroll(key(tab, tool, if (tab == "objeto") shown else null) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val item = selected.singleOrNull()?.let(page::item)
                 when (tab) {
-                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main) }) { add(Designs.shape(project.page, it)) }
+                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }) { add(Designs.shape(base(), it)) }
                     "objeto" -> { if (shelf.adding == id) Arriving(shelf.receiving)
                     if (selected.size > 1) ManyPanel(
-                        page, project.page, selected, { f -> now(f) }, { f -> change(selected, f) }, { f -> live = fit(f(project.page), selected) }, { commit() },
-                        duplicate = { commit(); val (p, copies) = project.page.duplicated(selected); commit(p); selected = copies },
+                        page, base(), selected, used, { f -> now(f) }, { f -> change(selected, f) }, { f -> live = fit(f(base()), selected) }, { commit() },
+                        duplicate = { commit(); val (p, copies) = base().duplicated(selected); commit(p); selected = copies },
                         delete = { now { it.without(selected) }; selected = emptySet() },
-                    ) else if (item == null) NothingChosen(page, shelf.adding == id, { writing = Writing(it.id, it.text) }) { DesignShelf.pick(id, main, DesignSpot(it.id, it.file)) } else ItemPanel(
-                        page, item, project.page.item(item.id) ?: item, tool, { tool = it }, { f -> change(setOf(item.id), f) }, { commit() }, { writing = Writing(item.id, item.text) },
-                        duplicate = { commit(); val (p, copies) = project.page.duplicated(selected); commit(p); selected = copies },
+                    ) else if (item == null) NothingChosen(page, shelf.adding == id, { writing = Writing(it.id, it.text) }) { DesignShelf.pick(id, main, DesignSpot(it.id, it.file, shown)) } else ItemPanel(
+                        page, item, base().item(item.id) ?: item, used, tool, { tool = it }, { f -> change(setOf(item.id), f) }, { commit() }, { writing = Writing(item.id, item.text) },
+                        duplicate = { commit(); val (p, copies) = base().duplicated(selected); commit(p); selected = copies },
                         delete = { now { it.minus(item.id) }; selected = emptySet() },
-                        wholeGroup = { selected = project.page.withGroup(item.id) }, adding = shelf.adding == id, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file)) },
+                        wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) },
                     )
+                    // Para rellenar una plantilla de varias páginas sin salir de la lista.
+                    if (selected.isEmpty() && at < pages.lastIndex) SubtleButton("Seguir con la página ${at + 2}", { see(at + 1) }, Modifier.padding(horizontal = 12.dp).testTag("diseno-pagina-siguiente"), icon = AllThisIcons.ChevronRight)
                     if (selected.isNotEmpty() && page.items.any { it.kind != DesignKind.SHAPE && !it.locked }) SubtleButton("Ver todos los textos y fotos", { selected = emptySet(); several = false }, Modifier.padding(horizontal = 12.dp).testTag("diseno-ver-lista"))
                     }
                     "capas" -> LayersPanel(page, selected, { pick(it, whole = false) }, { i, up -> now { it.order(i, up) } }) { i -> now { p -> p.edit(i) { it.copy(locked = !it.locked) } } }
-                    "fondo" -> BackgroundPanel(page, { f -> live = f(live ?: project.page) }) { commit() }
-                    else -> DesignExportPanel(page, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { commit(); DesignExport.start(project, it, fonts, main) }
+                    "fondo" -> { BackgroundPanel(page, used, { f -> live = f(live ?: base()) }) { commit() }
+                        if (pages.size > 1) SubtleButton("Poner este fondo en todas las páginas", { turn(null) { it.push(it.pages.withBackground(base()), here()) } }, Modifier.padding(horizontal = 12.dp).testTag("diseno-fondo-todas"), enabled = pages.withBackground(page) != pages)
+                    }
+                    "paginas" -> PagesPanel(
+                        id, pages, at, pageNews, ::see, add = { turn("Página nueva.") { it.insert(at, base().blank()) } }, duplicate = { turn("Página duplicada.") { it.insert(at, base()) } },
+                        move = { by -> turn("Ahora es la página ${at + by + 1}.") { it.move(at, by) } }, remove = { turn("Página ${at + 1} quitada. Con Deshacer vuelve.") { it.remove(at) } },
+                    )
+                    else -> DesignExportPanel(project, page.pid, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { commit(); DesignExport.start(project, it, fonts, main) }
                 }
             }
         }
@@ -273,7 +322,7 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
             confirmButton = {
                 TextButton({
                     writing = null
-                    if (w.id == null) add(Designs.text(project.page, w.text)) else { change(setOf(w.id)) { it.copy(text = w.text) }; commit() }
+                    if (w.id == null) add(Designs.text(base(), w.text)) else { change(setOf(w.id)) { it.copy(text = w.text) }; commit() }
                 }, Modifier.testTag("diseno-escribir-ok"), enabled = w.text.isNotBlank()) { Text("Listo") }
             },
             dismissButton = { TextButton({ writing = null }) { Text("Cancelar") } },
