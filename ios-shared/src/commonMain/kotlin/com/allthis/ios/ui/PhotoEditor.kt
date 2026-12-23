@@ -65,6 +65,8 @@ import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.OverrideBack
 import com.allthis.ios.data.AppDisk
 import com.allthis.ios.data.BrushMask
+import com.allthis.ios.data.ZoneKind
+import com.allthis.ios.data.PhotoZone
 import com.allthis.ios.data.Device
 import com.allthis.ios.data.ExportQuality
 import com.allthis.ios.data.ExportRequest
@@ -83,6 +85,7 @@ import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import com.allthis.ios.data.Store
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.roundToInt
@@ -143,6 +146,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     val looksUi = remember(id) { LooksUi() }
     var zone by remember(id) { mutableStateOf(0) }
     var brush by remember(id) { mutableStateOf(BrushView()) }
+    val find = remember(id) { FindUi() }
     val spot = remember(id) { mutableStateOf(Offset(0.5f, 0.5f)) }
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
     var shape by remember(id) { mutableStateOf(ShapeTool.CROP) }
@@ -168,7 +172,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         live = null; before = false; PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now()))
     }
     fun leave() {
-        commit()
+        commit(); find.stop()
         // Si no se pudo guardar, se intenta otra vez y, si sigue sin poderse, se pregunta antes de salir.
         if (saveError != null) store(project)
         if (saveError != null) askLeave = true else onBack()
@@ -198,6 +202,19 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
             BrushMask.closed()
         }
     }
+    // Buscar el sujeto o las personas. Al cancelar o salir de «Zonas», lo que llegue tarde no se pone.
+    LaunchedEffect(id, find.kind) { val k = find.kind ?: return@LaunchedEffect; withContext(ui) {
+        val path = PhotoRenders.one { runCatching { PhotoProjects.findSource(loaded) }.getOrElse { PhotoProjects.original(loaded) } }
+        val (area, why) = PhotoRenders.look { PhotoProjects.findArea(path, k == ZoneKind.PERSON) }
+        // Con el dedo puesto se espera: ni se corta el trazo ni el mando pasa a mover la zona nueva.
+        snapshotFlow { live }.first { it == null }
+        if (find.kind != k) return@withContext
+        val e = project.history.current
+        if (area == null) find.error = why ?: "No se ha encontrado nada."
+        else if (e.zones.size >= PhotoZone.LIMIT) find.error = "No se ha añadido: ya había ${PhotoZone.LIMIT} zonas."
+        else { change(e.copy(zones = e.zones + PhotoZone(k, exposure = 0.5f, area = area))); commit(); zone = e.zones.size; brush = brush.copy(erase = false) }
+        find.kind = null
+    } }
     val main = mainContext()
     val exports by PhotoExporter.states.collectOnUi()
     val export = exports[id]
@@ -216,7 +233,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         }
         LooksDialogs(looksUi, edit)
         SaveErrorRow(saveError) { store(project) }
-        if (tab != "exportar") ExportOutcomeRow(export) { tab = "exportar"; before = false }
+        if (tab != "exportar") ExportOutcomeRow(export) { commit(); find.stop(); tab = "exportar"; before = false }
         val canvas: @Composable (Modifier) -> Unit = { m ->
             val cropping = tab == "editar" && !before
             Box(m.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Radii.lg)).background(AllThisColors.SurfaceSubtle), contentAlignment = Alignment.Center) {
@@ -245,7 +262,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 when (tab) {
                     "editar" -> ShapePanel(loaded, edit, shape, { shape = it }, ::change, ::commit)
                     "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit)
-                    "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it }, brush, { brush = it }, ::change, ::commit)
+                    "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it }, brush, { brush = it }, find, ::change, ::commit)
                     "efectos" -> {
                         EffectSections(edit, effect) { effect = it }
                         when (effect) {
@@ -259,7 +276,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        val tabs: @Composable () -> Unit = { EditorTabs(photoTabs, tab, { commit(); tab = it; before = false }) }
+        val tabs: @Composable () -> Unit = { EditorTabs(photoTabs, tab, { commit(); find.stop(); tab = it; before = false }) }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             // Tumbado (o poca altura): la foto a un lado y las herramientas al otro, para que ninguna tape a la otra.
             if (maxWidth > maxHeight * 1.25f) Row(Modifier.fillMaxSize()) {

@@ -17,7 +17,13 @@ import kotlin.math.sqrt
 interface PixelPass { fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) }
 
 @Serializable
-enum class ZoneKind(val label: String) { OVAL("Óvalo"), FADE("Degradado"), BRUSH("Pincel") }
+enum class ZoneKind(val label: String) {
+    OVAL("Óvalo"), FADE("Degradado"), BRUSH("Pincel"), SUBJECT("Sujeto"), PERSON("Persona");
+    /** La busca el iPhone; luego se corrige pintando. */
+    val found get() = this == SUBJECT || this == PERSON
+    /** Se pinta con el dedo. */
+    val painted get() = this == BRUSH || found
+}
 
 @Serializable
 data class PhotoZone(
@@ -37,11 +43,14 @@ data class PhotoZone(
     val strokes: List<ZoneStroke> = emptyList(),
     /** Solo en el archivo: qué trazos lleva (los pone y los quita [HistorySerializer]). */
     val marks: List<Int> = emptyList(),
+    /** Lo que encontró el iPhone; los trazos lo corrigen. En el archivo va aparte, y aquí solo su número. */
+    val area: ZoneArea? = null,
+    val areaAt: Int = -1,
 ) {
     fun clamped(): PhotoZone {
         fun ok(v: Float, lo: Float, hi: Float, or: Float) = if (v.isNaN()) or else v.coerceIn(lo, hi)
         // Un pincel solo tiene trazos: su sitio es el de ellos.
-        if (kind == ZoneKind.BRUSH) return PhotoZone(kind, invert = invert, strokes = strokes.take(ZoneStroke.LIMIT).map { it.clamped() }.filter { it.count > 0 }).colored(this)
+        if (kind.painted) return PhotoZone(kind, invert = invert, area = area.takeIf { kind.found }, strokes = strokes.take(ZoneStroke.LIMIT).map { it.clamped() }.filter { it.count > 0 }).colored(this)
         val oval = kind == ZoneKind.OVAL
         val turn = if (angle.isNaN() || angle.isInfinite()) 0f else ((((angle + 180) % 360) + 360) % 360 - 180).let { if (it == -180f) 180f else it }
         // Lo que un degradado no usa queda siempre igual: dos zonas que se ven igual tienen que ser iguales.
@@ -56,7 +65,7 @@ data class PhotoZone(
     /** Solo su color, como una edición de la foto entera. */
     internal fun color() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, tone = PhotoTone(highlights = highlights, shadows = shadows))
     /** Cambia algo de la foto. */
-    val acts: Boolean get() = color() != PhotoEdit() && (kind != ZoneKind.BRUSH || invert || strokes.isNotEmpty())
+    val acts: Boolean get() = color() != PhotoEdit() && (if (kind.found) area?.readable == true else kind != ZoneKind.BRUSH || invert || strokes.isNotEmpty())
 
     companion object {
         const val MIN = 0.02f; const val MAX = 1.5f
@@ -74,9 +83,13 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
         private val m = PhotoColor.matrix(z.color())
         /** Luces y sombras: la misma curva en los tres canales, medida de antemano. */
         private val curve = ToneMap.of(z.color())?.let { t -> val o = FloatArray(3); FloatArray(STEPS + 1) { val v = it / STEPS.toFloat(); t.apply(v, v, v, o); o[0] } }
-        private val mask = if (z.kind == ZoneKind.BRUSH) BrushMask.of(z.strokes, srcW, srcH, brushes) else null
-        /** El pincel se mide desde la esquina de la foto. */
-        private val x0 = if (mask == null) z.x else 0f; private val y0 = if (mask == null) z.y else 0f
+        private val mask = if (z.kind == ZoneKind.BRUSH || z.kind.found && z.strokes.isNotEmpty()) BrushMask.of(z.strokes, srcW, srcH, brushes) else null
+        private val area = z.area?.takeIf { z.kind.found }
+        /** Por dónde ha pasado el dedo, pintando o borrando: ahí lo encontrado deja sitio a lo pintado. */
+        private val over = if (area == null || mask == null) null else if (z.strokes.none { it.erase }) mask else BrushMask.of(z.strokes.map { if (it.erase) it.copy(erase = false) else it }, srcW, srcH, brushes)
+        /** Lo pintado y lo encontrado se miden desde la esquina de la foto. */
+        private val x0 = if (z.kind.painted) 0f else z.x; private val y0 = if (z.kind.painted) 0f else z.y; private val ax = max(srcW, srcH) / srcW.toDouble(); private val ay = max(srcW, srcH) / srcH.toDouble()
+        private fun drawn(u: Double, v: Double): Float { val k = area?.at(u * ax, v * ay) ?: return mask!!.at(u, v); return if (mask == null || over == null) k else k * (1 - over.at(u, v)) + mask.at(u, v) }
         private val co = cos(z.angle * PI / 180); private val si = sin(z.angle * PI / 180); private val long = max(srcW, srcH).toDouble(); private val det = a * d - b * c
         private fun tone(v: Float): Float { val l = curve ?: return v; val f = v * STEPS; val i = f.toInt().coerceIn(0, STEPS - 1); return l[i] + (l[i + 1] - l[i]) * (f - i) }
 
@@ -87,7 +100,7 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
             var u = co * dx + si * dy; var v = -si * dx + co * dy; val du = co * sx + si * sy; val dv = -si * sx + co * sy
             var i = 0
             for (x in 0 until w) {
-                val k = if (mask == null) weight(z, u, v) else mask.at(u, v).let { if (z.invert) 1 - it else it }
+                val k = if (!z.kind.painted) weight(z, u, v) else drawn(u, v).let { if (z.invert) 1 - it else it }
                 if (k > 0f) {
                     val r = px[i]; val g = px[i + 1]; val bl = px[i + 2]
                     fun part(n: Int) = tone((m[n] * r + m[n + 1] * g + m[n + 2] * bl + m[n + 4]).coerceIn(0f, 1f))
@@ -99,7 +112,7 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
     }
 
     override fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) {
-        val brushes = zones.count { it.kind == ZoneKind.BRUSH }; val work = zones.map { Worker(it, brushes) }; val row = IntArray(w); val px = FloatArray(w * 3)
+        val brushes = zones.sumOf { z -> if (z.kind == ZoneKind.BRUSH) 1 else if (z.kind.found && z.strokes.isNotEmpty()) 2 else 0 }; val work = zones.map { Worker(it, brushes) }; val row = IntArray(w); val px = FloatArray(w * 3)
         for (y in 0 until h) {
             read(y, row)
             for (x in 0 until w) { val p = row[x]; px[x * 3] = ((p shr 16) and 255) / 255f; px[x * 3 + 1] = ((p shr 8) and 255) / 255f; px[x * 3 + 2] = (p and 255) / 255f }
@@ -121,7 +134,7 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
             val t = when (z.kind) {
                 ZoneKind.OVAL -> { val r = sqrt((u / z.w) * (u / z.w) + (v / z.h) * (v / z.h)); (1 - r) / max(0.01, z.soft.toDouble()) }
                 ZoneKind.FADE -> 0.5 - v / (2 * z.w)
-                ZoneKind.BRUSH -> 0.0
+                else -> 0.0
             }.coerceIn(0.0, 1.0)
             val k = (t * t * (3 - 2 * t)).toFloat(); return if (z.invert) 1 - k else k
         }
@@ -138,7 +151,7 @@ class ZoneView(private val w: Int, private val h: Int, private val e: PhotoEdit)
 
     /** Una zona nueva en medio de lo que se ve, ya con algo de luz para que se note dónde está. */
     fun start(kind: ZoneKind): PhotoZone {
-        if (kind == ZoneKind.BRUSH) return PhotoZone(kind, exposure = 0.5f)
+        if (kind.painted) return PhotoZone(kind, exposure = 0.5f)
         val oval = kind == ZoneKind.OVAL; val (x, y) = toPhoto(0.5f, if (oval) 0.5f else 0.4f); val up = back(0.0, -1.0); val k = (sqrt(abs(det)) * long).toFloat()
         val r = if (oval) 0.3f * min(p.width, p.height) / k else 0.15f * p.height / k
         return PhotoZone(kind, x, y, r, r, (atan2(up.first, -up.second) * 180 / PI).toFloat(), exposure = 0.5f).clamped()
@@ -171,7 +184,7 @@ class ZoneView(private val w: Int, private val h: Int, private val e: PhotoEdit)
     fun lines(z: PhotoZone): List<List<Pair<Float, Float>>> {
         val co = cos(z.angle * PI / 180); val si = sin(z.angle * PI / 180)
         fun at(u: Double, v: Double): Pair<Float, Float> { val x = (co * u - si * v) * long; val y = (si * u + co * v) * long; return toView((z.x + x / w).toFloat(), (z.y + y / h).toFloat()) }
-        if (z.kind == ZoneKind.BRUSH) return emptyList()
+        if (z.kind.painted) return emptyList()
         return if (z.kind == ZoneKind.OVAL) listOf(1.0, 1.0 - z.soft).filter { it > 0.02 }.distinct().map { r -> (0..72).map { val t = it * PI / 36; at(cos(t) * z.w * r, sin(t) * z.h * r) } }
         else listOf(-1.0, 0.0, 1.0).map { listOf(at(-FAR, it * z.w), at(FAR, it * z.w)) }
     }

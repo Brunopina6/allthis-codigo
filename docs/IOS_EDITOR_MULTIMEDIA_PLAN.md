@@ -195,7 +195,7 @@ medicamentos; 5) mi alquiler.
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloques 1, 2a–2c, 2d-1 y 2d-2, y D1–D6 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloques 1 y 2a–2d, y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -227,8 +227,9 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - 2d (1 de 3), zonas en óvalo y en degradado: hecho en el PC. `data/PhotoZones.kt`, `ui/PhotoZonesPanel.kt`; `EditorZonasTest`,
      `EditorZonasPantallaTest`.
    - 2d (2 de 3), pincel: hecho en el PC. `data/PhotoBrush.kt`; `EditorPincelTest`.
-   - Sigue 2d (3 de 3): sujeto (VNGenerateForegroundInstanceMaskRequest, iOS 17) y persona
-     (VNGeneratePersonSegmentationRequest, iOS 15). Después: fondo, RAW y perspectiva.
+   - 2d (3 de 3), sujeto y personas con Vision: hecho en el PC, sin ver su resultado real. `data/PhotoAreas.kt`, `PhotoFinder*.kt`;
+     `EditorSujetoTest`. Vision devuelve el búfer del sujeto con CF_RETURNS_RETAINED: hay que soltarlo.
+   - Sigue: fondo (quitarlo, desenfocarlo o cambiarlo, con la misma selección), perspectiva y RAW.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 

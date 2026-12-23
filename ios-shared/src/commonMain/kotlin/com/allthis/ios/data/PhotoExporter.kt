@@ -24,6 +24,10 @@ object PhotoRenders {
     private val lock = Mutex()
     /** Espera su turno y ejecuta [block] entero. Si se cancela esperando, no llega a empezar. */
     suspend fun <T> one(block: suspend CoroutineScope.() -> T): T = lock.withLock { try { withContext(Dispatchers.Default, block) } finally { BrushMask.tidy() } }
+
+    private val looking = Mutex()
+    /** Buscar en la foto: de una en una, pero sin parar los dibujos, que mientras tanto se sigue editando. */
+    suspend fun <T> look(block: suspend CoroutineScope.() -> T): T = looking.withLock { withContext(Dispatchers.Default, block) }
 }
 
 /** Lo que se ha pedido exportar, de una foto o de un diseño: reintentar repite exactamente esto. */

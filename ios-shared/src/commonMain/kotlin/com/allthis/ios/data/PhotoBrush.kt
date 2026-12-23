@@ -147,19 +147,19 @@ class BrushMask private constructor(val w: Int, val h: Int, private val v: Float
     }
 }
 
-/** El historial en el archivo: cada trazo se escribe una sola vez y los pasos dicen cuáles llevan. Sin esto, 100 pasos lo repetirían 100 veces. */
+/** El historial en el archivo: cada trazo y cada selección se escriben una sola vez y los pasos dicen cuáles llevan. Sin esto, 100 pasos lo repetirían 100 veces. */
 @Serializable
-private data class SavedHistory(val states: List<PhotoEdit> = listOf(PhotoEdit()), val at: Int = 0, val strokes: List<ZoneStroke> = emptyList())
+private data class SavedHistory(val states: List<PhotoEdit> = listOf(PhotoEdit()), val at: Int = 0, val strokes: List<ZoneStroke> = emptyList(), val areas: List<ZoneArea> = emptyList())
 
 internal object HistorySerializer : KSerializer<EditHistory> {
     override val descriptor: SerialDescriptor get() = SavedHistory.serializer().descriptor
     override fun serialize(encoder: Encoder, value: EditHistory) {
-        val seen = linkedMapOf<ZoneStroke, Int>()
-        val states = value.states.map { e -> if (e.zones.all { it.strokes.isEmpty() }) e else e.copy(zones = e.zones.map { z -> z.copy(strokes = emptyList(), marks = z.strokes.map { s -> seen.getOrPut(s) { seen.size } }) }) }
-        encoder.encodeSerializableValue(SavedHistory.serializer(), SavedHistory(states, value.at, seen.keys.toList()))
+        val seen = linkedMapOf<ZoneStroke, Int>(); val areas = linkedMapOf<ZoneArea, Int>()
+        val states = value.states.map { e -> if (e.zones.all { it.strokes.isEmpty() && it.area == null }) e else e.copy(zones = e.zones.map { z -> z.copy(strokes = emptyList(), marks = z.strokes.map { s -> seen.getOrPut(s) { seen.size } }, area = null, areaAt = z.area?.let { a -> areas.getOrPut(a) { areas.size } } ?: -1) }) }
+        encoder.encodeSerializableValue(SavedHistory.serializer(), SavedHistory(states, value.at, seen.keys.toList(), areas.keys.toList()))
     }
     override fun deserialize(decoder: Decoder): EditHistory {
         val s = decoder.decodeSerializableValue(SavedHistory.serializer()); val strokes = s.strokes.map { it.clamped() }
-        return EditHistory(s.states.map { e -> if (e.zones.all { it.marks.isEmpty() }) e else e.copy(zones = e.zones.map { z -> z.copy(strokes = z.strokes + z.marks.mapNotNull(strokes::getOrNull), marks = emptyList()) }) }, s.at)
+        return EditHistory(s.states.map { e -> if (e.zones.all { it.marks.isEmpty() && it.areaAt < 0 }) e else e.copy(zones = e.zones.map { z -> z.copy(strokes = z.strokes + z.marks.mapNotNull(strokes::getOrNull), marks = emptyList(), area = z.area ?: s.areas.getOrNull(z.areaAt), areaAt = -1) }) }, s.at)
     }
 }

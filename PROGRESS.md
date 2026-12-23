@@ -1,5 +1,26 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2d (3 de 3): sujeto y personas (hecho en el PC; sin ver el resultado real)
+
+- **Sujeto** y **Persona**, dos zonas que busca el propio iPhone con Vision, sin red. Los ajustes actúan solo ahí o, con «Actuar en el
+  fondo», en el resto. Se corrige pintando lo que falte o borrando lo que sobre, con el mismo pincel.
+- Mientras busca se puede seguir editando y cancelar. Si no encuentra nada lo dice y deja reintentar. Donde no hay Vision no se ofrece.
+- La selección se guarda en el proyecto, comprimida y una sola vez (`data/PhotoAreas.kt`, hasta 2048 cuadros de lado): al reabrir no se busca
+  otra vez. Si ese dato se daña, no se aplica, se avisa y no se borra.
+- iPhone: `PhotoFinderIos.kt`, con VNGenerateForegroundInstanceMaskRequest (iOS 17) y VNGeneratePersonSegmentationRequest (iOS 15).
+
+Pruebas:
+- Batería de 73 clases (1067 pruebas), EXIT 0. Nueva: EditorSujetoTest (16), con una silueta de ejemplo en lugar de Vision. Compila para
+  iPhone (EXIT 0).
+- Vista previa frente a lo exportado: 4 niveles de 255 de diferencia como mucho en los puntos medidos.
+- Dos revisiones independientes: 8 defectos y luego 1 más, corregidos. El último, por lectura y con las pruebas pasando, sin una prueba propia.
+- Fase roja: 22 fallos metidos y 21 detectados. El otro quita la comprobación de que no se ha cancelado justo al llegar el resultado: es un
+  instante que no se puede provocar de forma fiable.
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, buscando y con error, y los 15 temas.
+
+**Falta un iPhone** para saber lo bien que recorta, si la silueta cae en su sitio, cuánto tarda, la memoria con una exportación a la vez y qué
+dice VoiceOver. Con varios objetos los toma todos: elegir uno tocándolo no está hecho. Tampoco cambiar o quitar el fondo.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2d (2 de 3): pincel (hecho en el PC)
 
 - **Pincel**, tercera clase de zona: se pinta con el dedo dónde actúan los ajustes y con «Borrar» se quita. Tamaño y borde suave. Cada trazo

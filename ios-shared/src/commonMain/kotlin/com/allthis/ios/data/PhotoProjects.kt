@@ -154,6 +154,13 @@ object PhotoProjects {
         return PhotoEngine.render(path, PhotoGeometry.plan(size.first, size.second, e, side, maxOf(p.width, p.height)), quality, out)
     }
 
+    /** De dónde se busca; prepara la copia reducida si hace falta, así que va en el turno de los dibujos. */
+    fun findSource(p: PhotoProject): String = smallSource(p, PhotoEdit(), PREVIEW_SIDE).first
+
+    /** Lo que se encuentra solo en la foto entera, sin recortes ni giros. [path]: lo que dio [findSource]; aquí no se escribe nada. */
+    fun findArea(path: String, person: Boolean): Pair<ZoneArea?, String?> =
+        runCatching { PhotoFinder.find(path, person) }.getOrElse { null to "No se ha podido analizar la foto." }
+
     /** El trozo [w] del resultado sin reducir, tal como se exportará. */
     fun renderClose(p: PhotoProject, e: PhotoEdit, w: PhotoWindow, out: String): String? =
         PhotoEngine.render(original(p), PhotoGeometry.plan(p.width, p.height, e).window(w.x, w.y, w.w, w.h), 0.95f, out)
