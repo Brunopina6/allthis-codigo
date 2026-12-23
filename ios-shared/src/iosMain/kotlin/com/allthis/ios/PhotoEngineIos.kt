@@ -76,16 +76,28 @@ actual object PhotoEngine {
         }
     }
 
+    /**
+     * Con perspectiva: CIPerspectiveTransform (iOS 5) lleva las esquinas de la imagen a cuatro puntos. Antes se reduce lo que sobre, para no
+     * saltarse píxeles, y se deja un margen del borde prolongado. [img]: sin fin, con la foto de [w] × [h] desde (0, 0).
+     */
+    private fun tilted(img: CIImage, w: Double, h: Double, plan: RenderPlan): CIImage {
+        val k = minOf(1.0, plan.sharpest); val m = 2.0
+        val small = img.imageByApplyingTransform(CGAffineTransformMake(k, 0.0, 0.0, k, 0.0, 0.0), highQualityDownsample = true).imageByCroppingToRect(CGRectMake(-m, -m, w * k + 2 * m, h * k + 2 * m))
+        // Core Image cuenta desde abajo; el plan, desde arriba.
+        fun to(x: Double, y: Double): CIVector { val (u, v) = plan.map(x / k, y / k); return CIVector.vectorWithX(u, Y = plan.height - v) }
+        val r = w * k + m; val b = h * k + m
+        return small.imageByApplyingFilter("CIPerspectiveTransform", withInputParameters = mapOf<Any?, Any?>("inputTopLeft" to to(-m, -m), "inputTopRight" to to(r, -m), "inputBottomRight" to to(r, b), "inputBottomLeft" to to(-m, b)))
+    }
+
     /** La foto colocada y con el color de toda ella; null si no se puede leer. */
     private fun picture(path: String, plan: RenderPlan): CIImage? {
         val src = open(path) ?: return null
         // Sin metadatos: la orientación ya está aplicada y no debe volver a escribirse.
         val clean = src.imageBySettingProperties(emptyMap<Any?, Any?>())
-        val (ox, oy, h) = clean.extent.useContents { Triple(origin.x, origin.y, size.height) }
-        val p = plan.bottomLeft(h.toInt())
+        val (ox, oy, h) = clean.extent.useContents { Triple(origin.x, origin.y, size.height) }; val w = clean.extent.useContents { size.width }
         // El borde se prolonga antes de transformar: si no, el último píxel sale mezclado con transparente. Se recorta al final.
-        val moved = clean.imageByApplyingTransform(CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -ox, -oy)).imageByClampingToExtent()
-            .imageByApplyingTransform(CGAffineTransformMake(p.a, p.b, p.c, p.d, p.tx, p.ty), highQualityDownsample = true)
+        val endless = clean.imageByApplyingTransform(CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -ox, -oy)).imageByClampingToExtent()
+        val moved = (if (plan.flat) plan.bottomLeft(h.toInt()).let { p -> endless.imageByApplyingTransform(CGAffineTransformMake(p.a, p.b, p.c, p.d, p.tx, p.ty), highQualityDownsample = true) } else tilted(endless, w, h, plan))
             // Lo transparente, sobre blanco y antes del color, igual que en el ordenador: un JPEG no guarda transparencia.
             .imageByCompositingOverImage(CIImage.imageWithColor(CIColor.whiteColor))
         val m = plan.color

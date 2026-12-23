@@ -36,6 +36,22 @@ actual object PhotoEngine {
         return write(done, png, quality, out)
     }
 
+    /** Con perspectiva, que Java2D no hace: cada píxel se busca en la foto, mezclando los cuatro más cercanos. */
+    private fun tilted(src: BufferedImage, plan: RenderPlan, dst: BufferedImage) {
+        val w = src.width; val h = src.height; val im = if (src.type == BufferedImage.TYPE_INT_RGB) src else BufferedImage(w, h, BufferedImage.TYPE_INT_RGB).also { it.createGraphics().apply { color = java.awt.Color.WHITE; fillRect(0, 0, w, h); drawImage(src, 0, 0, null); dispose() } }
+        val px = (im.raster.dataBuffer as java.awt.image.DataBufferInt).data; val back = plan.lens.inverse(); val row = IntArray(plan.width)
+        for (y in 0 until plan.height) {
+            for (x in row.indices) {
+                val (sx, sy) = back.map(x + 0.5, y + 0.5); val fx = (sx - 0.5).coerceIn(0.0, w - 1.0); val fy = (sy - 0.5).coerceIn(0.0, h - 1.0)
+                val x0 = fx.toInt(); val y0 = fy.toInt(); val x1 = minOf(x0 + 1, w - 1); val y1 = minOf(y0 + 1, h - 1); val tx = fx - x0; val ty = fy - y0
+                val a = px[y0 * w + x0]; val b = px[y0 * w + x1]; val c = px[y1 * w + x0]; val d = px[y1 * w + x1]
+                fun mix(s: Int): Int { fun v(p: Int): Double { return ((p shr s) and 255).toDouble() }; return ((v(a) * (1 - tx) + v(b) * tx) * (1 - ty) + (v(c) * (1 - tx) + v(d) * tx) * ty + 0.5).toInt() shl s }
+                row[x] = mix(16) or mix(8) or mix(0)
+            }
+            dst.setRGB(0, y, plan.width, 1, row, 0, plan.width)
+        }
+    }
+
     /** La foto colocada y con el color de toda ella; null si no se puede leer. */
     private fun picture(path: String, plan: RenderPlan): BufferedImage? {
         val src = runCatching { ImageIO.read(File(path)) }.getOrNull() ?: return null
@@ -45,7 +61,7 @@ actual object PhotoEngine {
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
             g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
             if (src.colorModel.hasAlpha()) { g.color = java.awt.Color.WHITE; g.fillRect(0, 0, plan.width, plan.height) }
-            g.drawImage(src, AffineTransform(plan.a, plan.b, plan.c, plan.d, plan.tx, plan.ty), null)
+            if (!plan.flat) tilted(src, plan, dst) else g.drawImage(src, AffineTransform(plan.a, plan.b, plan.c, plan.d, plan.tx, plan.ty), null)
         } finally { g.dispose() }
         val m = plan.color; val tone = plan.tone
         if (tone != null || !m.contentEquals(PhotoColor.identity)) {

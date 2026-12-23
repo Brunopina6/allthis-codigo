@@ -203,7 +203,8 @@ object PhotoProjects {
         val k = PROXY_SIDE.toDouble() / maxOf(p.width, p.height)
         if (k >= 1) return whole
         val f = PhotoGeometry.frame(p.width, p.height, e)
-        val seen = maxOf(f.cw, f.ch) / PhotoGeometry.cover(f.fw, f.fh, e.clamped().straighten.toDouble())
+        // Con perspectiva, donde más se amplía manda.
+        val seen = maxOf(f.cw, f.ch) / if (e.clamped().tilted) PhotoGeometry.plan(p.width, p.height, e).sharpest else PhotoGeometry.cover(f.fw, f.fh, e.clamped().straighten.toDouble())
         if (seen * k < minOf(side.toDouble(), seen)) return whole
         val plan = PhotoGeometry.plan(p.width, p.height, PhotoEdit(), PROXY_SIDE)
         val size = plan.width to plan.height

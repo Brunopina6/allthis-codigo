@@ -237,7 +237,7 @@ internal fun ZonesOverlay(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: 
             }
             val c = at(view.toView(z.x, z.y)); drawCircle(Color.Black.copy(alpha = 0.5f), (if (on) 10 else 8).dp.toPx(), c); drawCircle(Color.White, (if (on) 8 else 6).dp.toPx(), c); if (!on) drawCircle(Color.Black.copy(alpha = 0.6f), 4.dp.toPx(), c)
         }
-            finger?.let { f -> val r = view.radius(brush.size ?: view.brush()) * size.width; drawCircle(Color.Black.copy(alpha = 0.45f), r, f, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, f, style = Stroke(1.5.dp.toPx())) }
+            finger?.let { f -> val r = view.radius(brush.size ?: view.brush(), f.x / size.width, f.y / size.height) * size.width; drawCircle(Color.Black.copy(alpha = 0.45f), r, f, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, f, style = Stroke(1.5.dp.toPx())) }
         }
     }
 }

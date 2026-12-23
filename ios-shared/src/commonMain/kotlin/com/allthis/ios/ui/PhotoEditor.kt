@@ -70,6 +70,7 @@ import com.allthis.ios.data.ZoneKind
 import com.allthis.ios.data.PhotoZone
 import com.allthis.ios.data.BackSpot
 import com.allthis.ios.data.PhotoBacks
+import com.allthis.ios.data.PhotoTilt
 import com.allthis.ios.data.ZonePhoto
 import com.allthis.ios.data.Device
 import com.allthis.ios.data.ExportQuality
@@ -100,7 +101,7 @@ private val photoTabs = listOf(
     EditorTab("zonas", "Zonas", AllThisIcons.MyLocation), EditorTab("efectos", "Efectos", AllThisIcons.Photo), EditorTab("exportar", "Exportar", AllThisIcons.Export),
 )
 
-private enum class ShapeTool(val label: String) { CROP("Recortar"), TURN("Girar"), STRAIGHTEN("Enderezar") }
+private enum class ShapeTool(val label: String) { CROP("Recortar"), TURN("Girar"), STRAIGHTEN("Enderezar"), TILT("Perspectiva") }
 
 /** Dibuja [e] a un JPEG pequeño en Caché y lo devuelve listo para enseñar; o el motivo de que no se pueda. */
 private suspend fun preview(p: PhotoProject, e: PhotoEdit, side: Int, name: String) = shown(name, e.clears) { PhotoProjects.renderSmall(p, e, side, 0.9f, it) }
@@ -346,8 +347,14 @@ private fun ShapePanel(p: PhotoProject, e: PhotoEdit, tool: ShapeTool, onTool: (
             SubtleButton("Espejo", { change(e.mirrored()); commit() }, Modifier.testTag("editor-espejo"), icon = AllThisIcons.Swap)
         }
         ShapeTool.STRAIGHTEN -> EditorSlider("Enderezar", e.straighten, -45f..45f, "${signed(e.straighten.roundToInt())}°", 0f, "editor-enderezar-valor", { change(e.copy(straighten = it)) }, commit)
+        ShapeTool.TILT -> {
+            Text("Pon rectas las líneas de un edificio, un cuadro o una hoja. Se recorta lo justo para que no queden esquinas vacías.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp))
+            val max = PhotoTilt.MAX
+            EditorSlider("De arriba abajo", e.tiltV, -max..max, "${signed(e.tiltV.roundToInt())}°", 0f, "editor-perspectiva-v", { change(e.copy(tiltV = it)) }, commit, step = 1f)
+            EditorSlider("De lado a lado", e.tiltH, -max..max, "${signed(e.tiltH.roundToInt())}°", 0f, "editor-perspectiva-h", { change(e.copy(tiltH = it)) }, commit, step = 1f)
+        }
     }
-    SubtleButton("Restablecer recorte y giro", { change(e.withoutShape()); commit() }, Modifier.padding(horizontal = 24.dp).testTag("editor-restablecer-forma"), enabled = e != e.withoutShape())
+    SubtleButton("Restablecer forma", { change(e.withoutShape()); commit() }, Modifier.padding(horizontal = 24.dp).heightIn(min = 48.dp).semantics { contentDescription = "Restablecer recorte, giro y perspectiva" }.testTag("editor-restablecer-forma"), enabled = e != e.withoutShape())
 }
 
 private val FILTER_SAMPLES = (listOf<String?>(null) + PhotoFilters.all.map { it.id }).map { (it ?: "") to PhotoEdit(filter = it) }

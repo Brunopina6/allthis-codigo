@@ -1,5 +1,25 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2f (1 de 2): perspectiva con mandos (hecho en el PC)
+
+- En Editar, «Perspectiva»: dos mandos de hasta 25° en cada sentido, con botones de grado en grado. Pone rectas las líneas de un edificio o un
+  cuadro, como si se girase la cámara. No deja esquinas vacías y recorta poco.
+- Las zonas, lo pintado y las fotos puestas siguen en su sitio, y se pueden mover y girar con la perspectiva puesta. Al girar la foto o ponerla
+  en espejo, la perspectiva va con ella. Copiar los ajustes a otra foto no la copia.
+- Es una sola matriz para la vista, el trozo al 100 % y la exportación. Sin perspectiva, el dibujo usa el mismo camino de antes.
+
+Pruebas:
+- Batería de 77 clases (1136 pruebas), EXIT 0. Nueva: EditorPerspectivaTest (12 en la batería; después se añadieron 2 y vuelve a pasar).
+  Compila para iPhone (EXIT 0).
+- El trozo al 100 % y lo exportado son idénticos en los cuatro casos probados. La vista reducida se diferencia menos de 0,2 niveles de 255 de media.
+- Vista de 1600 píxeles de una foto de 12 megapíxeles en el PC: unos 176 ms (95 ms sin perspectiva).
+- Dos revisiones independientes: 1 defecto (girar una zona con dos dedos), corregido y con prueba.
+- Fase roja: 21 fallos metidos y 21 detectados, seis de ellos después de añadir pruebas.
+- Capturas a 320 y 430 con letra 100, 150 y 200 % y en todos los temas; miradas siete, y otras tres tras acortar el botón de restablecer.
+
+La distancia de la cámara se supone la de la principal de un móvil (26 mm). Con un gran angular o un teleobjetivo las líneas también quedan
+rectas, pero las proporciones pueden variar algo. Sin probar en iPhone: el dibujo con CIPerspectiveTransform, su borde, nitidez y tiempo.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2e (3 de 3): otra foto de fondo (hecho en el PC)
 
 - «Otra foto de fondo» con el sujeto o la persona encontrados, y «Poner otra foto» en cualquier zona. Se coloca con el dedo o con mandos, se

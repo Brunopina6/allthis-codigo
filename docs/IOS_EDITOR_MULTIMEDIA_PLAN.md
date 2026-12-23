@@ -195,7 +195,7 @@ medicamentos; 5) mi alquiler.
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloques 1 y 2a–2e, y D1–D6 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloques 1, 2a–2e y 2f-1, y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -232,7 +232,8 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - 2e (1 de 3), desenfocar el fondo o cambiarlo por un color: hecho en el PC. `data/PhotoBlur.kt`; `EditorFondoTest`.
    - 2e (2 de 3), quitar el fondo y guardar en PNG: hecho en el PC. `PhotoZone.CLEAR`, `ZoneMap.cut`, `BlurGrid.Edge`; `EditorRecorteTest`.
    - 2e (3 de 3), otra foto de fondo o en cualquier zona: hecho en el PC. `data/PhotoBack.kt`, `ui/PhotoBackPanel.kt`; `EditorOtraFotoTest`.
-   - Sigue la perspectiva. Después, RAW.
+   - 2f (1 de 2), perspectiva con mandos: hecho en el PC. `data/PhotoTilt.kt`; `EditorPerspectivaTest`.
+   - Sigue 2f (2 de 2): marcar las cuatro esquinas de una hoja o un cuadro. Después, RAW.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 
