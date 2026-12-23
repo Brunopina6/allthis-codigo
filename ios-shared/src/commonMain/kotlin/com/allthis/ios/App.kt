@@ -424,6 +424,8 @@ internal fun screenNodes(s: Screen): List<String> = when (s) {
  */
 internal class BackOverrides {
     internal val handlers = mutableStateListOf<() -> Unit>()
+    /** El dedo está dibujando o moviendo algo dentro de la pantalla: aunque haya empezado en el borde, no es el gesto de volver. */
+    internal var busy = false
 }
 
 internal val LocalBackOverrides = androidx.compose.runtime.staticCompositionLocalOf { BackOverrides() }
@@ -468,7 +470,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     val overrides = remember { BackOverrides() }
     val gestureBack: () -> Unit = {
         val t = Store.now()
-        if (t - lastBack > 400) { lastBack = t; focus.clearFocus(); overrides.handlers.lastOrNull()?.invoke() ?: back() }
+        if (!overrides.busy && t - lastBack > 400) { lastBack = t; focus.clearFocus(); overrides.handlers.lastOrNull()?.invoke() ?: back() }
     }
     // Bloqueo con Face ID: con el bloqueo activado, solo se enseña algo si en esta sesión de primer plano hubo Face ID, también
     // cuando iOS arrancó la app en segundo plano (modo B) y luego pasa delante (0.14). Sin datos legibles se trata como activado.
@@ -682,12 +684,15 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         if (down.position.x > edge) return@awaitEachGesture
                         var dx = 0f
                         var dy = 0f
+                        // Si en algún momento el dedo fue de la pantalla, ya no es el gesto de volver, aunque la pantalla lo haya soltado.
+                        var taken = false
                         while (true) {
                             val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                            if (overrides.busy) taken = true
                             dx = change.position.x - down.position.x
                             dy = change.position.y - down.position.y
                             if (!change.pressed) {
-                                if (dx > swipe && dx > 2 * abs(dy)) gestureBack()
+                                if (!taken && dx > swipe && dx > 2 * abs(dy)) gestureBack()
                                 break
                             }
                         }

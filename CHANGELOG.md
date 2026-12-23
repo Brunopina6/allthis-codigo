@@ -30,7 +30,7 @@
   - curvas (general y por canal), ocho colores por separado y tinte de sombras y luces;
   - nitidez, quitar ruido y viñeta, con vista al 100 %;
   - 8 filtros con intensidad;
-  - zonas: aclara, oscurece o cambia el color solo en una parte, con un óvalo o un degradado;
+  - zonas: aclara, oscurece o cambia el color solo en una parte, con un óvalo, un degradado o pintando con el dedo;
   - tus propios ajustes: guárdalos con nombre o cópialos de una foto a otra.
 - **Varias fotos a la vez:** ponles los mismos ajustes, deshazlo en todas o expórtalas juntas.
 - **La foto de tu fototeca no cambia.** Se trabaja con una copia y el resultado se guarda como una foto nueva, sin ubicación.

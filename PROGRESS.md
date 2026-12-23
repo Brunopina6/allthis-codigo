@@ -1,5 +1,29 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2d (2 de 3): pincel (hecho en el PC)
+
+- **Pincel**, tercera clase de zona: se pinta con el dedo dónde actúan los ajustes y con «Borrar» se quita. Tamaño y borde suave. Cada trazo
+  se deshace por separado; hasta 200 trazos por pincel.
+- Lo pintado va anclado a la foto y se convierte en una máscara de 1024 cuadros de lado mayor, la misma para la vista previa y para exportar
+  (`data/PhotoBrush.kt`). En una foto de 8000 píxeles, cada cuadro son unos 8: no sirve para bordes de un píxel.
+- En el archivo del proyecto cada trazo se escribe una sola vez, aunque haya 100 pasos. Los proyectos de antes se abren igual.
+- Lo que hace otro dedo mientras se pinta (Deshacer, Quitar, un mando) manda sobre el trazo. Deshacer con un trazo a medias quita solo ese.
+- Pintar o mover una zona desde el borde izquierdo de la foto ya no cuenta como gesto de volver. Desde fuera de la foto sigue igual.
+- Las máscaras guardadas se sueltan al cerrar el editor y tras las miniaturas y los lotes.
+
+Pruebas:
+- Batería de 72 clases (1051 pruebas): 71 a la primera. Falló una prueba de descargas ajena al editor, que miraba la cola un instante antes de
+  vaciarse. Ahora espera la misma condición y la clase pasa. Nueva: EditorPincelTest (20). Compila para iPhone (EXIT 0).
+- Vista previa y trozo al 100 % frente a lo exportado: como mucho 5 y 3 niveles de 255 de diferencia en los puntos medidos.
+- Velocidad de la máscara en el PC: 6,5 ms por movimiento con 199 trazos; 4,6 ms con el pincel más grande y 400 puntos.
+- Dos revisiones independientes: 12 hallazgos (uno repetido) y luego 2 más, corregidos. Los 2 últimos los comprueban pruebas, sin otra revisión.
+- Fase roja: 18 fallos metidos y 16 detectados. Los otros dos son el texto de pincel lleno, porque el cambio metido dejaba igual la parte que
+  se comprueba, y un punto de más dibujado sobre la foto, que no tiene prueba.
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, y, antes de los arreglos (que solo cambiaron textos), los 15 temas.
+
+Falta del 2d: sujeto y persona con Vision. Sin probar en simulador ni en iPhone: pintar con el dedo, tiempo y memoria, el gesto de volver
+del propio iOS mientras se pinta, y VoiceOver (con VoiceOver no se puede pintar; el óvalo y el degradado sí se manejan con mandos).
+
 ## 23-dic-2026 · Editor de fotos, bloque 2d (1 de 3): ajustes por zonas (hecho en el PC)
 
 - **Zonas**, grupo nuevo del editor: un óvalo o un degradado donde cambian solo ahí la luz, el contraste, las altas luces, las sombras, la

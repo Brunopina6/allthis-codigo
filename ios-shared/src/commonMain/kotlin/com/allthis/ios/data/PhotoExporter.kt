@@ -23,7 +23,7 @@ import kotlin.coroutines.resume
 object PhotoRenders {
     private val lock = Mutex()
     /** Espera su turno y ejecuta [block] entero. Si se cancela esperando, no llega a empezar. */
-    suspend fun <T> one(block: suspend CoroutineScope.() -> T): T = lock.withLock { withContext(Dispatchers.Default, block) }
+    suspend fun <T> one(block: suspend CoroutineScope.() -> T): T = lock.withLock { try { withContext(Dispatchers.Default, block) } finally { BrushMask.tidy() } }
 }
 
 /** Lo que se ha pedido exportar, de una foto o de un diseño: reintentar repite exactamente esto. */

@@ -64,6 +64,7 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.OverrideBack
 import com.allthis.ios.data.AppDisk
+import com.allthis.ios.data.BrushMask
 import com.allthis.ios.data.Device
 import com.allthis.ios.data.ExportQuality
 import com.allthis.ios.data.ExportRequest
@@ -141,6 +142,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     var close by remember(id) { mutableStateOf(false) }
     val looksUi = remember(id) { LooksUi() }
     var zone by remember(id) { mutableStateOf(0) }
+    var brush by remember(id) { mutableStateOf(BrushView()) }
     val spot = remember(id) { mutableStateOf(Offset(0.5f, 0.5f)) }
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
     var shape by remember(id) { mutableStateOf(ShapeTool.CROP) }
@@ -186,13 +188,14 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     } }
     DisposableEffect(id) {
         val record: (PhotoExportRecord) -> Unit = { store(project.copy(exports = project.exported(it).exports)) }
-        PhotoExporter.attach(id, record)
+        PhotoExporter.attach(id, record); BrushMask.opened()
         onDispose {
             PhotoExporter.detach(id, record)
             commit()
             // La pantalla también se cierra sola (bloqueo de la app, un enlace): lo que no quepa en el disco se guarda para volver.
             if (saveError != null) store(project)
             if (saveError != null) PhotoProjects.keepUnsaved(project)
+            BrushMask.closed()
         }
     }
     val main = mainContext()
@@ -207,7 +210,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             EditorAction(AllThisIcons.Back, "Volver", ::leave, Modifier.testTag("editor-volver"))
             Box(Modifier.weight(1f))
-            EditorAction(AllThisIcons.Undo, "Deshacer", { step(project.history.undo()) }, Modifier.testTag("editor-deshacer"), enabled = project.history.canUndo)
+            EditorAction(AllThisIcons.Undo, "Deshacer", { commit(); step(project.history.undo()) }, Modifier.testTag("editor-deshacer"), enabled = project.history.canUndo)
             EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("editor-rehacer"), enabled = project.history.canRedo, mirrored = true)
             EditorAction(AllThisIcons.Compare, "Antes", { commit(); before = !before }, Modifier.testTag("editor-antes"), enabled = before || !edit.isOriginal, on = before)
         }
@@ -228,7 +231,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                         }) { commit() }) {
                         Image(img, if (before) "Vista previa de la foto original" else "Vista previa de la foto editada", Modifier.fillMaxSize().testTag("editor-vista"), contentScale = ContentScale.Fit)
                         if (cropping && shape != ShapeTool.TURN) ThirdsGrid(Modifier.fillMaxSize())
-                        if (tab == "zonas" && !before) ZonesOverlay(loaded, edit, zone, { zone = it }, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
+                        if (tab == "zonas" && !before) ZonesOverlay(loaded, edit, zone, { zone = it }, brush, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
                     }
                     imageError == null -> CircularProgressIndicator(Modifier.size(36.dp).testTag("editor-cargando"), color = AllThisColors.Sage)
                 }
@@ -242,7 +245,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 when (tab) {
                     "editar" -> ShapePanel(loaded, edit, shape, { shape = it }, ::change, ::commit)
                     "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit)
-                    "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it }, ::change, ::commit)
+                    "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it }, brush, { brush = it }, ::change, ::commit)
                     "efectos" -> {
                         EffectSections(edit, effect) { effect = it }
                         when (effect) {

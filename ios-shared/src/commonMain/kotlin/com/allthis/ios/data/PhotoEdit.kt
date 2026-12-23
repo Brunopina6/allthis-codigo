@@ -255,7 +255,7 @@ object PhotoFilters {
  * Deshacer y rehacer: la lista de estados y en cuál se está. Un cambio nuevo borra lo que se podía rehacer. Se guarda con el proyecto,
  * así que sobrevive a cerrar la app. Como mucho [MAX] estados (se olvidan los más antiguos).
  */
-@Serializable
+@Serializable(with = HistorySerializer::class)
 data class EditHistory(val states: List<PhotoEdit> = listOf(PhotoEdit()), val at: Int = 0) {
     val current: PhotoEdit get() = states.getOrNull(at) ?: PhotoEdit()
     val canUndo: Boolean get() = at > 0

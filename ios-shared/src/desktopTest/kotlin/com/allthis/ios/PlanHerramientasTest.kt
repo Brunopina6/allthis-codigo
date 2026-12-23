@@ -249,7 +249,8 @@ class PlanHerramientasTest {
         until("guardada") { DownloadQueue.jobs.single().finished }
         assertEquals(DownloadJob.State.DONE, DownloadQueue.jobs.single().state, DownloadQueue.jobs.single().message)
         assertEquals("Descargas/app.zip", store.data.value.finderDownloads.single().path)
-        assertTrue(BgQueue.entries("finder").isEmpty())
+        // Sale de la cola justo después de marcarse como guardada, en el hilo principal.
+        until("fuera de la cola") { BgQueue.entries("finder").isEmpty() }
         // Cancelar una en curso.
         onMain { DownloadQueue.enqueue(store, "u/r", "v1", asset, null) }
         val job = DownloadQueue.jobs.last()
