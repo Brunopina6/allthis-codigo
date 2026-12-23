@@ -1,5 +1,24 @@
 # Progreso
 
+## 24-dic-2026 · Editor de fotos, bloque 2h: elegir un objeto tocándolo (hecho en el PC; sin ver lo que encuentra Vision)
+
+- En Zonas, «Objeto»: el iPhone separa lo que destaca, cada cosa con su contorno y su número. Se tocan una o varias y «Usar» las convierte
+  en una zona. Vale todo lo que ya había: ajustar, desenfocar o quitar el fondo, poner otra foto y corregir con el pincel.
+- También se eligen con botones que dicen dónde está cada una, sin tocar la foto. Hasta «Usar» no cambia nada.
+- Funciona con la foto recortada, girada, en espejo o con perspectiva; lo que queda fuera del recorte no se ofrece.
+- Lo encontrado se recuerda mientras el editor está abierto: elegir otro no vuelve a buscar. Se enseñan hasta doce, los más grandes, y se dice si hay más.
+
+Pruebas, con objetos ficticios porque Vision no existe en el PC:
+- Batería de 80 clases (1187 pruebas), EXIT 0. Nueva: EditorObjetoTest (19). Después solo se han ampliado tres de esas pruebas, y vuelve a pasar.
+  Compila para iPhone (EXIT 0).
+- Dos revisiones independientes: la primera encontró 4 defectos, corregidos y con prueba; la segunda, ninguno. Después se quitaron tres
+  comprobaciones que sobraban, y eso no ha tenido otra lectura.
+- Fase roja: 36 fallos metidos y 34 detectados, cinco de ellos después de reforzar las pruebas. Los otros dos quitan una protección contra
+  resultados que llegan justo al cancelar, y las pruebas no llegan a provocar ese momento.
+- Capturas a 320 y 430 con letra 100, 150 y 200 % y en todos los temas; miradas cinco tras el último cambio de aspecto.
+
+Sin probar en iPhone: qué separa Vision de verdad y si junta a varias personas en una, el tiempo y la memoria con doce objetos, tocar con el dedo y VoiceOver.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2g: RAW (hecho en el PC; ningún RAW de verdad revelado todavía)
 
 - Se abre un RAW desde Fotos o con «Abrir desde Archivos», que también sirve para fotos normales. El archivo se guarda tal cual.

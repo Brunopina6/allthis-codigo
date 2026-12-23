@@ -195,7 +195,7 @@ medicamentos; 5) mi alquiler.
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloques 1 y 2a–2g, y D1–D6 terminados en el PC)
+## Punto de reanudación (24-dic-2026, bloques 1 y 2a–2h, y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -237,7 +237,14 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
      `data/PhotoSheet.kt`, `ui/PhotoCornersPanel.kt`; `EditorEsquinasTest`.
    - 2g, RAW con `CIRAWFilter` (iOS 15): hecho en el PC, sin haber revelado ninguno de verdad. `data/PhotoRaw.kt`, `ui/PhotoRawPanel.kt`,
      `PhotoRaw*.kt`; qué se trae de Fotos, en `PhotoArrival`; `EditorRawTest`.
-   - Sigue elegir un solo objeto con un toque. Después, el bloque 3 (base de vídeo).
+   - 2h, elegir uno o varios objetos tocándolos: hecho en el PC, sin ver lo que encuentra Vision. `data/PhotoThings.kt`,
+     `ui/PhotoThingsPanel.kt`, `PhotoFinder.things`; `EditorObjetoTest`. La rejilla va sobre lo que se ve: tocar, contorno y número salen de ella.
+   - Sigue el bloque 3 (base de vídeo). Decidido:
+     - Tiempo en 1/240000 de segundo: los fotogramas habituales (23,976 a 240 por segundo) son enteros.
+     - Una pista de trozos, uno detrás de otro; recortar o quitar corre los de detrás.
+     - Motor: AVMutableComposition y un compositor propio (AVVideoCompositing, iOS 7). Recibe cada fotograma en su tamaño, así que admite
+       vídeos de distinta orientación, y servirá para capas y transiciones.
+     - Entregas: 3a, proyecto, traer vídeos, ver, recortar, dividir, ordenar y exportar en HEVC; 3b, velocidad, volumen, formato y color.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 

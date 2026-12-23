@@ -35,6 +35,7 @@
   - 8 filtros con intensidad;
   - zonas: aclara, oscurece o cambia el color solo en una parte, con un óvalo, un degradado, pintando con el dedo
     o dejando que el iPhone encuentre el sujeto o las personas (por comprobar en un iPhone);
+  - elige un objeto tocándolo, o varios a la vez, y trabaja solo en ellos (sin probar aún en iPhone);
   - desenfoca una parte de la foto, o cámbiala por un color; con el sujeto encontrado, el fondo en un toque;
   - quita el fondo y guarda el recorte en PNG, con lo quitado transparente;
   - pon otra foto de fondo, o dentro de cualquier zona, y colócala con el dedo;
@@ -42,7 +43,7 @@
 - **Varias fotos a la vez:** ponles los mismos ajustes, deshazlo en todas o expórtalas juntas.
 - **La foto de tu fototeca no cambia.** Se trabaja con una copia y el resultado se guarda como una foto nueva, sin ubicación.
 - **Se guarda solo.** Puedes salir, volver otro día, deshacer y rehacer. Los proyectos no van en las copias de AllThis.
-- **Guarda el archivo original exacto** (JPEG, HEIC, PNG, WebP o TIFF) y exporta siempre desde él. RAW y animaciones, todavía no.
+- **Guarda el archivo original exacto** (JPEG, HEIC, PNG, WebP, TIFF o RAW) y exporta siempre desde él. Animaciones, todavía no.
 - **Exportar** a Fotos o a la hoja de compartir, con tamaño y calidad. Si sales a mitad, sigue; si falla, lo dice y se puede reintentar.
 - Pendiente de probar en un iPhone.
 

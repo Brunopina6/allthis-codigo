@@ -23,6 +23,8 @@ import platform.CoreVideo.CVPixelBufferUnlockBaseAddress
 import platform.CoreVideo.kCVPixelBufferLock_ReadOnly
 import platform.CoreVideo.kCVPixelFormatType_OneComponent32Float
 import platform.CoreVideo.kCVPixelFormatType_OneComponent8
+import platform.Foundation.NSIndexSet
+import platform.Foundation.NSNotFound
 import platform.Foundation.NSURL
 import platform.CoreGraphics.CGPoint
 import kotlinx.cinterop.CValue
@@ -57,12 +59,39 @@ actual object PhotoFinder {
         } else {
             val req = VNGenerateForegroundInstanceMaskRequest()
             if (!handler.performRequests(listOf(req), error = null)) return@autoreleasepool null to FAILED
-            val seen = req.results?.firstOrNull() as? VNInstanceMaskObservation ?: return@autoreleasepool null to "No se ha encontrado nada que destaque del fondo."
+            val seen = req.results?.firstOrNull() as? VNInstanceMaskObservation ?: return@autoreleasepool null to PhotoThings.NOTHING
             // La cabecera de Apple lo marca como CF_RETURNS_RETAINED: hay que soltarlo.
             val buffer = seen.generateScaledMaskForImageForInstances(seen.allInstances, fromRequestHandler = handler, error = null) ?: return@autoreleasepool null to FAILED
             val area = try { read(buffer) } finally { CVPixelBufferRelease(buffer) }
-            area to if (area == null) "No se ha encontrado nada que destaque del fondo." else null
+            area to if (area == null) PhotoThings.NOTHING else null
         }
+    }
+
+    actual fun things(path: String, go: () -> Boolean): Pair<PhotoThings?, String?> = autoreleasepool {
+        val img = CIImage.imageWithContentsOfURL(NSURL.fileURLWithPath(path), options = mapOf<Any?, Any?>(kCIImageApplyOrientationProperty to true)) ?: return@autoreleasepool null to "No se puede leer la foto."
+        val handler = VNImageRequestHandler(cIImage = img as VisionImage, options = emptyMap<Any?, Any?>()); val req = VNGenerateForegroundInstanceMaskRequest()
+        if (!handler.performRequests(listOf(req), error = null)) return@autoreleasepool null to FAILED
+        val seen = req.results?.firstOrNull() as? VNInstanceMaskObservation ?: return@autoreleasepool null to PhotoThings.NOTHING
+        val all = buildList { val s = seen.allInstances; var i = s.firstIndex; while (i != NSNotFound.toULong()) { add(i); i = s.indexGreaterThanIndex(i) } }
+        val some = PhotoThings.biggest(seen.instanceMask?.let { sizes(it, all) } ?: all.map { 0 }).map { all[it] }
+        // Una máscara cada vez: enteras ocupan mucho.
+        var failed = false
+        val areas = some.mapNotNull { i ->
+            if (!go()) return@autoreleasepool null to null
+            autoreleasepool { val b = seen.generateScaledMaskForImageForInstances(NSIndexSet.indexSetWithIndex(i), fromRequestHandler = handler, error = null); if (b == null) { failed = true; null } else try { read(b) } finally { CVPixelBufferRelease(b) } }
+        }
+        if (areas.isEmpty()) null to if (failed) FAILED else PhotoThings.NOTHING
+        else PhotoThings(areas, listOfNotNull(PhotoThings.MORE.takeIf { all.size > some.size }, PhotoThings.PART.takeIf { failed }).joinToString(" ").ifEmpty { null }) to null
+    }
+
+    /** Cuánto ocupa cada objeto: en esa máscara, cada punto lleva el número del suyo. */
+    private fun sizes(b: CVPixelBufferRef, ids: List<ULong>): List<Int>? {
+        if (CVPixelBufferGetPixelFormatType(b) != kCVPixelFormatType_OneComponent8 || CVPixelBufferLockBaseAddress(b, kCVPixelBufferLock_ReadOnly) != 0) return null
+        try {
+            val p = CVPixelBufferGetBaseAddress(b)?.reinterpret<UByteVar>() ?: return null; val row = CVPixelBufferGetBytesPerRow(b).toInt(); val n = IntArray(256)
+            for (y in 0 until CVPixelBufferGetHeight(b).toInt()) for (x in 0 until CVPixelBufferGetWidth(b).toInt()) n[p[y * row + x].toInt()]++
+            return ids.map { n.getOrElse(it.toInt()) { 0 } }
+        } finally { CVPixelBufferUnlockBaseAddress(b, kCVPixelBufferLock_ReadOnly) }
     }
 
     actual fun sheet(path: String): Pair<List<Float>?, String?> = autoreleasepool {

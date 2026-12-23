@@ -76,8 +76,10 @@ private enum class Pen(val label: String, val tag: String) { PAINT("Pintar", "ed
 /** Buscar el sujeto o las personas: [kind] mientras se busca; [error], por qué no se ha podido, y [last], para reintentar. */
 internal class FindUi {
     var kind by mutableStateOf<ZoneKind?>(null); var error by mutableStateOf<String?>(null); var last by mutableStateOf(ZoneKind.SUBJECT)
+    /** Elegir entre los objetos encontrados. */
+    val things = ThingsUi()
     fun start(k: ZoneKind) { last = k; error = null; kind = k }
-    fun stop() { kind = null; error = null }
+    fun stop() { kind = null; error = null; things.stop() }
 }
 
 private const val WHITE = 0xFFFFFFFFL
@@ -91,19 +93,22 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
     val view = remember(p.id, e.onlyShape()) { ZoneView(p.width, p.height, e.onlyShape()) }; val names = zoneNames(e.zones); val n = chosen.coerceAtMost(e.zones.lastIndex); val z = e.zones.getOrNull(n); val room = e.zones.size < PhotoZone.LIMIT
     fun put(l: List<PhotoZone>, at: Int) { change(e.copy(zones = l)); commit(); onChoose(at) }
     fun set(q: PhotoZone) = change(e.with(n, q.clamped()))
+    // Mientras se eligen objetos, solo eso.
+    if (find.things.picking) { ThingsPanel(e, find.things, room); return }
     // En una línea que se desliza: con letra grande, en varias, los mandos quedaban fuera de la vista.
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         // Lo que se encuentra solo va delante, y solo donde el sistema sabe hacerlo.
         ZoneKind.entries.filter { !it.found || PhotoFinder.available }.sortedByDescending { it.found }.forEach { k -> SubtleButton(k.label, {
             // Ya encontrado en esta foto: es lo mismo, no se vuelve a buscar.
             val had = e.zones.firstOrNull { it.kind == k && it.area?.readable == true }?.area
-            if (k.found && had == null) find.start(k) else { find.stop(); put(e.zones + view.start(k).copy(area = had), e.zones.size); if (k.painted) onBrush(brush.copy(erase = false, move = false)) }
+            if (k == ZoneKind.OBJECT) { find.stop(); find.last = k; find.things.found?.let(find.things::begin) ?: find.start(k) }
+            else if (k.found && had == null) find.start(k) else { find.stop(); put(e.zones + view.start(k).copy(area = had), e.zones.size); if (k.painted) onBrush(brush.copy(erase = false, move = false)) }
         }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Añadir ${k.label.lowercase()}" }.testTag("editor-zona-nueva-${k.name.lowercase()}"), icon = AllThisIcons.Add, enabled = room && find.kind == null) }
     }
     // Con letra grande, «Cancelar» baja a otra línea en vez de partir las palabras.
     find.kind?.let { k -> FlowRow(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(Modifier.size(20.dp), color = AllThisColors.Sage, strokeWidth = 2.dp)
-        Text(if (k == ZoneKind.PERSON) "Buscando personas…" else "Buscando el sujeto…", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-zona-buscando"))
+        Text(if (k == ZoneKind.PERSON) "Buscando personas…" else if (k == ZoneKind.OBJECT) "Buscando objetos…" else "Buscando el sujeto…", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-zona-buscando"))
         SubtleButton("Cancelar", find::stop, Modifier.heightIn(min = 48.dp).testTag("editor-zona-buscar-cancelar"))
     } }
     find.error?.let { Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp)) {

@@ -228,7 +228,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         }
     }
     // Buscar el sujeto o las personas. Al cancelar o salir de «Zonas», lo que llegue tarde no se pone.
-    LaunchedEffect(id, find.kind) { val k = find.kind ?: return@LaunchedEffect; withContext(ui) {
+    LaunchedEffect(id, find.kind) { val k = find.kind?.takeIf { it != ZoneKind.OBJECT } ?: return@LaunchedEffect; withContext(ui) {
         val path = PhotoRenders.one { runCatching { PhotoProjects.findSource(loaded) }.getOrElse { PhotoProjects.original(loaded) } }
         val (area, why) = PhotoRenders.look { PhotoProjects.findArea(path, k == ZoneKind.PERSON) }
         // Con el dedo puesto se espera: ni se corta el trazo ni el mando pasa a mover la zona nueva.
@@ -240,6 +240,11 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         else { change(e.copy(zones = e.zones + PhotoZone(k, exposure = 0.5f, area = area))); commit(); zone = e.zones.size; brush = brush.copy(erase = false, move = false) }
         find.kind = null
     } }
+    FindThings(loaded, edit, find, { snapshotFlow { live }.first { it == null } }, { before = false }) { area ->
+        val e = project.history.current
+        if (e.zones.size >= PhotoZone.LIMIT) find.error = "No se ha añadido: ya había ${PhotoZone.LIMIT} zonas."
+        else { change(e.copy(zones = e.zones + PhotoZone(ZoneKind.OBJECT, exposure = 0.5f, area = area))); commit(); zone = e.zones.size; brush = brush.copy(erase = false, move = false) }
+    }
     FindSheet(loaded, corners)
     // De dónde parte el revelado: se lee una vez, sin parar los dibujos.
     val isRaw = PhotoFormats.isRaw(loaded.file)
@@ -279,7 +284,8 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                         Image(img, if (before) "Vista previa de la foto original" else "Vista previa de la foto editada", Modifier.fillMaxSize().testTag("editor-vista"), contentScale = ContentScale.Fit)
                         if (cropping && shape != ShapeTool.TURN) ThirdsGrid(Modifier.fillMaxSize())
                         if (corners.marks != null && drawn == edit.unshaped()) CornersOverlay(loaded, edit, img, corners, Modifier.fillMaxSize())
-                        if (tab == "zonas" && !before) ZonesOverlay(loaded, edit, zone, { zone = it }, brush, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
+                        if (tab == "zonas" && !before && find.things.picking) ThingsOverlay(edit, find.things, Modifier.fillMaxSize())
+                        else if (tab == "zonas" && !before) ZonesOverlay(loaded, edit, zone, { zone = it }, brush, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
                     }
                     imageError == null -> CircularProgressIndicator(Modifier.size(36.dp).testTag("editor-cargando"), color = AllThisColors.Sage)
                 }

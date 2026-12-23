@@ -23,6 +23,12 @@ data class ZoneArea(val w: Int, val h: Int, val data: String) {
     /** En un punto dado en partes del ancho y del alto de la foto. Fuera de ella, lo del borde. */
     fun at(x: Double, y: Double): Float { val d = values ?: return 0f; return smooth(x, y, w, h) { i, j -> (d[j * w + i].toInt() and 255) / 255f } }
 
+    /** Lo mismo que [at] para una sola pasada: no deja los valores en la memoria. Null si está dañado. */
+    internal fun sampler(): ((Double, Double) -> Float)? {
+        val d = (if (w !in 1..SIDE || h !in 1..SIDE) null else unpack(data, w * h)) ?: return null
+        return { x, y -> smooth(x, y, w, h) { i, j -> (d[j * w + i].toInt() and 255) / 255f } }
+    }
+
     companion object {
         /** Lado mayor: en una foto de 8000 píxeles, un cuadro son 4. */
         const val SIDE = 2048
@@ -88,6 +94,8 @@ expect object PhotoFinder {
     val available: Boolean
     /** El sujeto que más destaca o, con [person], las personas. Tarda: fuera del hilo principal. Lo encontrado, o por qué no. */
     fun find(path: String, person: Boolean): Pair<ZoneArea?, String?>
+    /** Lo que destaca, cada cosa por separado, o por qué no. Tarda más. [go]: falso cuando ya no hace falta. */
+    fun things(path: String, go: () -> Boolean): Pair<PhotoThings?, String?>
     /** Las cuatro esquinas de una hoja, como en [PhotoSheet], o por qué no. Tarda igual. */
     fun sheet(path: String): Pair<List<Float>?, String?>
 }

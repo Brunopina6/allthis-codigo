@@ -167,6 +167,10 @@ object PhotoProjects {
     fun findArea(path: String, person: Boolean): Pair<ZoneArea?, String?> =
         runCatching { PhotoFinder.find(path, person) }.getOrElse { null to "No se ha podido analizar la foto." }
 
+    /** Lo mismo, con cada objeto por separado. [go]: falso cuando ya se ha cancelado. */
+    fun findThings(path: String, go: () -> Boolean): Pair<PhotoThings?, String?> =
+        runCatching { PhotoFinder.things(path, go) }.getOrElse { null to "No se ha podido analizar la foto." }.let { (t, why) -> t?.takeIf { it.areas.isNotEmpty() } to why }
+
     /** El trozo [w] del resultado sin reducir, tal como se exportará. */
     fun renderClose(p: PhotoProject, e: PhotoEdit, w: PhotoWindow, out: String): String? =
         drawn { PhotoEngine.render(original(p), sourced(p, PhotoGeometry.plan(p.width, p.height, e).window(w.x, w.y, w.w, w.h)), 0.95f, out) }

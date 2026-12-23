@@ -18,9 +18,9 @@ interface PixelPass { fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, wri
 
 @Serializable
 enum class ZoneKind(val label: String) {
-    OVAL("Óvalo"), FADE("Degradado"), BRUSH("Pincel"), SUBJECT("Sujeto"), PERSON("Persona");
+    OVAL("Óvalo"), FADE("Degradado"), BRUSH("Pincel"), SUBJECT("Sujeto"), PERSON("Persona"), OBJECT("Objeto");
     /** La busca el iPhone; luego se corrige pintando. */
-    val found get() = this == SUBJECT || this == PERSON
+    val found get() = this == SUBJECT || this == PERSON || this == OBJECT
     /** Se pinta con el dedo. */
     val painted get() = this == BRUSH || found
 }
