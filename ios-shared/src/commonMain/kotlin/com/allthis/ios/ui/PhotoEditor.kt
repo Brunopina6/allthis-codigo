@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -96,12 +97,21 @@ private val photoTabs = listOf(
 private enum class ShapeTool(val label: String) { CROP("Recortar"), TURN("Girar"), STRAIGHTEN("Enderezar") }
 
 /** Dibuja [e] a un JPEG pequeño en Caché y lo devuelve listo para enseñar; o el motivo de que no se pueda. */
-private suspend fun preview(p: PhotoProject, e: PhotoEdit, side: Int, name: String): Pair<ImageBitmap?, String?> = PhotoRenders.one {
+private suspend fun preview(p: PhotoProject, e: PhotoEdit, side: Int, name: String) = shown(name) { PhotoProjects.renderSmall(p, e, side, 0.9f, it) }
+
+internal suspend fun shown(name: String, draw: (String) -> String?): Pair<ImageBitmap?, String?> = PhotoRenders.one {
     val out = AppDisk.caches() + "/editor-$name.jpg"
-    val err = PhotoProjects.renderSmall(p, e, side, 0.9f, out)
+    val err = draw(out)
     val img = if (err == null) PhotoProjects.bytesOf(out)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } else null
     AppDisk.delete(out)
     img to (err ?: if (img == null) "No se puede enseñar la vista previa." else null)
+}
+
+/** Por qué no se puede enseñar la foto, con «Reintentar». */
+@Composable
+internal fun ViewError(why: String, modifier: Modifier, onRetry: () -> Unit) = Column(modifier.padding(12.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Text(why, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-vista-error"))
+    SubtleButton("Reintentar", onRetry)
 }
 
 /**
@@ -129,6 +139,11 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     var askLeave by remember(id) { mutableStateOf(false) }
     var tab by remember(id) { mutableStateOf("editar") }
     var color by remember(id) { mutableStateOf(ColorView()) }
+    var effect by remember(id) { mutableStateOf(EffectSection.FILTERS) }
+    /** Vista al 100 % y el punto que se mira. */
+    var close by remember(id) { mutableStateOf(false) }
+    val spot = remember(id) { mutableStateOf(Offset(0.5f, 0.5f)) }
+    fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
     var shape by remember(id) { mutableStateOf(ShapeTool.CROP) }
     var image by remember(id) { mutableStateOf<ImageBitmap?>(null) }
     var imageError by remember(id) { mutableStateOf<String?>(null) }
@@ -157,7 +172,9 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     // Siempre se dibuja lo último: mientras se dibuja una, las intermedias se saltan.
     val ui = LocalUiContext.current
     LaunchedEffect(id, retry) { withContext(ui) {
-        snapshotFlow { if (before) PhotoEdit() else live ?: project.history.current }.conflate().collect { e ->
+        // Con la vista al 100 % puesta, esta no se ve: dibujarla solo haría esperar a la otra.
+        snapshotFlow { if (closer()) null else if (before) PhotoEdit() else live ?: project.history.current }.conflate().collect { e ->
+            if (e == null) return@collect
             val (img, err) = preview(loaded, e, PhotoProjects.PREVIEW_SIDE, "vista-$id")
             if (img != null) image = img
             imageError = err
@@ -196,7 +213,9 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
             val cropping = tab == "editar" && !before
             Box(m.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Radii.lg)).background(AllThisColors.SurfaceSubtle), contentAlignment = Alignment.Center) {
                 val img = image
+                if (closer()) PhotoCloseUp(loaded, edit, before, spot, Modifier.matchParentSize())
                 when {
+                    closer() -> Unit
                     img != null -> Box(Modifier.padding(8.dp).aspectRatio(img.width.toFloat() / img.height, matchHeightConstraintsFirst = false)
                         .cropGestures(cropping && shape == ShapeTool.CROP, { dx, dy, zoom ->
                             val now = live ?: project.history.current
@@ -208,12 +227,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                     imageError == null -> CircularProgressIndicator(Modifier.size(36.dp).testTag("editor-cargando"), color = AllThisColors.Sage)
                 }
                 if (before) Pill("Original", Modifier.align(Alignment.TopStart).padding(12.dp), container = AllThisColors.Surface, content = AllThisColors.Ink)
-                imageError?.let { e ->
-                    Column(Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(e, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-vista-error"))
-                        SubtleButton("Reintentar", { imageError = null; retry++ })
-                    }
-                }
+                if (!closer()) imageError?.let { ViewError(it, Modifier.align(Alignment.BottomCenter)) { imageError = null; retry++ } }
             }
         }
         val panel: @Composable (Modifier, Dp) -> Unit = { m, room ->
@@ -222,7 +236,14 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 when (tab) {
                     "editar" -> ShapePanel(loaded, edit, shape, { shape = it }, ::change, ::commit)
                     "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit)
-                    "efectos" -> EffectsPanel(loaded, edit, retry, ::change, ::commit)
+                    "efectos" -> {
+                        EffectSections(edit, effect) { effect = it }
+                        when (effect) {
+                            EffectSection.FILTERS -> EffectsPanel(loaded, edit, retry, ::change, ::commit)
+                            EffectSection.DETAIL -> DetailPanel(edit, close, { close = it }, ::change, ::commit)
+                            EffectSection.VIGNETTE -> VignettePanel(edit, ::change, ::commit)
+                        }
+                    }
                     else -> ExportPanel(project, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { PhotoExporter.start(project, it, main) }
                 }
             }

@@ -1,5 +1,25 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2b: nitidez, ruido y viñeta (hecho en el PC)
+
+- **Efectos** tiene tres partes: Filtros, Detalle (nitidez y quitar ruido) y Viñeta (oscurecer o aclarar, centro libre y suavidad).
+- **Ver al 100 %:** un píxel de la foto, uno de la pantalla. Se mueve con el dedo o con acciones de VoiceOver, y «Antes» enseña el
+  mismo trozo sin editar. Pieza propia: `ui/PhotoCloseUp.kt`.
+- La cuenta está en `data/PhotoDetail.kt`, fila a fila, y es la misma en iPhone y en PC: Apple no publica la fórmula de sus filtros.
+  En iPhone la imagen pasa por memoria (4 bytes por píxel: unos 200 MB con 50 MP) solo si se usa algo de esto.
+
+Pruebas:
+- Batería de 68 clases (988 pruebas), EXIT 0; después se añadió una prueba más, que pasa. Nuevas: EditorDetalleTest (7) y
+  EditorDetallePantallaTest (7). Compila para iPhone (EXIT 0).
+- En la foto de prueba, la vista previa se aparta de lo exportado 1,2 niveles de 255 de media (27,5 sin aplicar el detalle).
+- Exportar un recorte de 1538 × 2308 con todo puesto tarda cerca de 1 s en el PC.
+- Fase roja: 10 fallos metidos. Uno escapó (la escala del ruido en fotos grandes); con una prueba nueva se detectan los 10.
+- Revisión independiente: 9 defectos confirmados, algunos el mismo por dos caminos, y corregidos. Los peores: dos arrastres seguidos
+  contaban doble y la nitidez no hacía nada en imágenes de menos de 600 px. Las correcciones no han tenido una segunda revisión.
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, y la viñeta en los 15 temas.
+
+Sin probar en simulador ni en iPhone: tiempo y memoria con fotos grandes, el paso de Core Image a memoria y vuelta, y VoiceOver.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2a: color avanzado (hecho en el PC)
 
 - **Ajustes nuevos:** altas luces, sombras, blancos, negros, viveza y tinte, junto a los cuatro que ya había.

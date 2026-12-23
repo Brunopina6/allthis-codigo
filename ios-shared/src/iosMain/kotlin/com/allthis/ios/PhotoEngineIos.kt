@@ -5,11 +5,17 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.convert
+import kotlinx.cinterop.UByteVar
+import kotlinx.cinterop.get
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.set
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import platform.CoreGraphics.CGAffineTransformMake
 import platform.CoreGraphics.CGColorSpaceCreateWithName
+import platform.CoreGraphics.CGColorSpaceRef
 import platform.CoreGraphics.CGColorSpaceRelease
+import platform.CoreGraphics.CGSizeMake
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.kCGColorSpaceSRGB
 import platform.CoreImage.CIColor
@@ -24,6 +30,9 @@ import platform.CoreFoundation.CFRetain
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSMutableData
+import platform.Foundation.dataWithLength
+import platform.CoreImage.kCIFormatRGBA8
 import platform.Foundation.NSURL
 import platform.Foundation.create
 
@@ -42,6 +51,17 @@ actual object PhotoEngine {
 
     actual fun size(path: String): Pair<Int, Int>? = autoreleasepool {
         open(path)?.extent?.useContents { if (size.width > 0 && size.height > 0) size.width.toInt() to size.height.toInt() else null }
+    }
+
+    /** La imagen pasa a memoria (4 bytes por píxel), se trabaja ahí mismo fila a fila con el código común y vuelve a Core Image. */
+    private fun detailed(img: CIImage, d: DetailMap, w: Int, h: Int, cs: CGColorSpaceRef): CIImage? {
+        val line = w * 4L; val data = NSMutableData.dataWithLength((line * h).convert()) ?: return null
+        val px = data.mutableBytes?.reinterpret<UByteVar>() ?: return null
+        context.render(img, toBitmap = px, rowBytes = line.convert(), bounds = CGRectMake(0.0, 0.0, w.toDouble(), h.toDouble()), format = kCIFormatRGBA8, colorSpace = cs)
+        d.run(w, h, { y, row -> var i = y * line; for (x in 0 until w) { row[x] = (px[i].toInt() shl 16) or (px[i + 1].toInt() shl 8) or px[i + 2].toInt(); i += 4 } }) { y, row ->
+            var i = y * line; for (x in 0 until w) { val c = row[x]; px[i] = (c shr 16).toUByte(); px[i + 1] = (c shr 8).toUByte(); px[i + 2] = c.toUByte(); px[i + 3] = 255u; i += 4 }
+        }
+        return CIImage.imageWithBitmapData(data, bytesPerRow = line.convert(), size = CGSizeMake(w.toDouble(), h.toDouble()), format = kCIFormatRGBA8, colorSpace = cs)
     }
 
     actual fun render(path: String, plan: RenderPlan, quality: Float, out: String): String? = autoreleasepool {
@@ -69,8 +89,11 @@ actual object PhotoEngine {
             val data = t.table.usePinned { NSData.create(bytes = it.addressOf(0), length = (t.table.size * 4).convert()) }
             colored.imageByApplyingFilter("CIColorCube", withInputParameters = mapOf<Any?, Any?>("inputCubeDimension" to ToneMap.SIDE, "inputCubeData" to data))
         } ?: colored
-        val img = toned.imageByCroppingToRect(CGRectMake(0.0, 0.0, plan.width.toDouble(), plan.height.toDouble()))
+        val flat = toned.imageByCroppingToRect(CGRectMake(0.0, 0.0, plan.width.toDouble(), plan.height.toDouble()))
         val cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) ?: return@autoreleasepool "Sin espacio de color sRGB."
+        val img = plan.detail?.let { d ->
+            detailed(flat, d, plan.width, plan.height, cs) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para aplicar la nitidez, el ruido o la viñeta a este tamaño." }
+        } ?: flat
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
         val fm = NSFileManager.defaultManager
         fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null)

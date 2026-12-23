@@ -48,6 +48,7 @@ actual object PhotoEngine {
                 dst.setRGB(0, y, plan.width, 1, row, 0, plan.width)
             }
         }
+        plan.detail?.run(plan.width, plan.height, { y, row -> dst.getRGB(0, y, plan.width, 1, row, 0, plan.width) }) { y, row -> dst.setRGB(0, y, plan.width, 1, row, 0, plan.width) }
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
         val target = File(out); target.parentFile?.mkdirs()
         val tmp = File(out + ".part")

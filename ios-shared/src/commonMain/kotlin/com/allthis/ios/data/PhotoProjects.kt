@@ -151,8 +151,12 @@ object PhotoProjects {
      */
     fun renderSmall(p: PhotoProject, e: PhotoEdit, side: Int, quality: Float, out: String): String? {
         val (path, size) = smallSource(p, e, side)
-        return PhotoEngine.render(path, PhotoGeometry.plan(size.first, size.second, e, side), quality, out)
+        return PhotoEngine.render(path, PhotoGeometry.plan(size.first, size.second, e, side, maxOf(p.width, p.height)), quality, out)
     }
+
+    /** El trozo [w] del resultado sin reducir, tal como se exportará. */
+    fun renderClose(p: PhotoProject, e: PhotoEdit, w: PhotoWindow, out: String): String? =
+        PhotoEngine.render(original(p), PhotoGeometry.plan(p.width, p.height, e).window(w.x, w.y, w.w, w.h), 0.95f, out)
 
     private fun smallSource(p: PhotoProject, e: PhotoEdit, side: Int): Pair<String, Pair<Int, Int>> {
         val whole = original(p) to (p.width to p.height)

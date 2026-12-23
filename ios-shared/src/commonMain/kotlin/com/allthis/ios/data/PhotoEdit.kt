@@ -37,13 +37,15 @@ data class PhotoEdit(
     val amount: Float = 1f,
     /** Color avanzado (bloque 2). */
     val tone: PhotoTone = PhotoTone(),
+    /** Nitidez, ruido y viñeta (bloque 2). */
+    val detail: PhotoDetail = PhotoDetail(),
 ) {
     /** Recorta los valores a sus límites (un proyecto dañado o antiguo no puede pedir algo imposible). */
     fun clamped() = copy(
         turns = ((turns % 4) + 4) % 4, straighten = ok(straighten).coerceIn(-45f, 45f), aspect = aspect?.takeIf { PhotoGeometry.ratio(it) != null },
         zoom = ok(zoom, 1f).coerceIn(1f, 5f), cx = ok(cx, 0.5f).coerceIn(0f, 1f), cy = ok(cy, 0.5f).coerceIn(0f, 1f),
         exposure = ok(exposure).coerceIn(-2f, 2f), contrast = ok(contrast).coerceIn(-1f, 1f), saturation = ok(saturation).coerceIn(-1f, 1f),
-        warmth = ok(warmth).coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = ok(amount, 1f).coerceIn(0f, 1f), tone = tone.clamped(),
+        warmth = ok(warmth).coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = ok(amount, 1f).coerceIn(0f, 1f), tone = tone.clamped(), detail = detail.clamped(),
     )
 
     /** NaN no se deja recortar: vale lo de siempre. */
@@ -60,7 +62,9 @@ data class PhotoEdit(
 
     /** Lo mismo sin color, y al revés: para empezar de cero solo una parte. */
     fun withoutColor() = copy(exposure = 0f, contrast = 0f, saturation = 0f, warmth = 0f, tone = PhotoTone())
-    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone)
+    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone, detail = detail)
+    /** Solo el recorte y los giros: el «antes» de una vista ampliada enseña el mismo trozo. */
+    fun onlyShape() = PhotoEdit(turns, straighten, flip, aspect, zoom, cx, cy)
 }
 
 /** Marco de la foto ya girada ([fw]×[fh]) y trozo que se queda ([cw]×[ch], con su esquina), en píxeles de la foto. */
@@ -69,9 +73,12 @@ data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Dou
 /**
  * Plan de dibujo: matriz afín (de un punto de la foto, origen arriba a la izquierda, a uno del resultado), tamaño del resultado y
  * matriz de color 4×5 por filas (R, G, B, A; cuatro factores y el desplazamiento, valores de 0 a 1). [tone]: lo que se hace después de
- * la matriz, con sus colores ya recortados entre 0 y 1.
+ * la matriz, con sus colores ya recortados entre 0 y 1. [detail]: lo último, sobre los píxeles del resultado.
  */
-data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null) {
+data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null) {
+    /** Solo la ventana de [w] × [h] que empieza en [x], [y], sin reducir. */
+    fun window(x: Int, y: Int, w: Int, h: Int) = copy(tx = tx - x, ty = ty - y, width = w, height = h, detail = detail?.window(x, y))
+
     /** x' = a·x + c·y + tx; y' = b·x + d·y + ty (el mismo orden que CGAffineTransform y AffineTransform de Java). */
     fun map(x: Double, y: Double) = Pair(a * x + c * y + tx, b * x + d * y + ty)
 
@@ -82,7 +89,22 @@ data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double
     }
 }
 
+/** Trozo de una imagen, en píxeles. */
+data class PhotoWindow(val x: Int, val y: Int, val w: Int, val h: Int)
+
 object PhotoGeometry {
+    /** Lo que se dibuja de más alrededor de la vista al 100 %: la nitidez y el ruido miran los píxeles vecinos, también los de fuera. */
+    const val AROUND = 64
+
+    /** Dónde empieza lo que se ve de una imagen de [all] píxeles en un hueco de [room], mirando a [c]. Si cabe entera, centrada (negativo). */
+    fun corner(c: Float, all: Int, room: Int): Int = if (all <= room) -(room - all) / 2 else (c * all - room / 2f).roundToInt().coerceIn(0, all - room)
+    /** El punto que se mira tras avanzar [by] píxeles, sin salirse. */
+    fun look(c: Float, by: Float, all: Int, room: Int): Float = (room / 2f / all).let { m -> if (m >= 0.5f) 0.5f else (c.coerceIn(m, 1 - m) + by / all).coerceIn(m, 1 - m) }
+    /** Lo que hay que dibujar para llenar ese hueco, con su margen. */
+    fun around(x: Int, y: Int, w: Int, h: Int, allW: Int, allH: Int): PhotoWindow {
+        val l = max(0, x - AROUND); val t = max(0, y - AROUND); return PhotoWindow(l, t, min(allW, x + w + AROUND) - l, min(allH, y + h + AROUND) - t)
+    }
+
     val aspects = listOf("1:1", "4:5", "3:4", "2:3", "16:9", "9:16")
 
     fun ratio(a: String): Double? {
@@ -119,9 +141,10 @@ object PhotoGeometry {
 
     /**
      * Plan para una foto de [w]×[h] (ya orientada) con [e], reducido para que el lado mayor no pase de [maxSide] (0 = sin límite).
+     * [whole]: lado mayor de la foto de verdad, si [w]×[h] es una copia reducida.
      * Orden: voltear → girar 90° → enderezar → recortar → reducir.
      */
-    fun plan(w: Int, h: Int, e0: PhotoEdit, maxSide: Int = 0): RenderPlan {
+    fun plan(w: Int, h: Int, e0: PhotoEdit, maxSide: Int = 0, whole: Int = max(w, h)): RenderPlan {
         val e = e0.clamped()
         val (fw, fh, cw, ch, left, top) = frame(w, h, e)
         val k = if (maxSide > 0) min(1.0, maxSide / max(cw, ch)) else 1.0
@@ -140,7 +163,7 @@ object PhotoGeometry {
         val ty = k * (si * s * fx * px + co * s * py + fh / 2 - top)
         // Que las cuentas no dejen −0.0 ni restos ínfimos que cambien un píxel.
         fun z(v: Double) = if (abs(v) < 1e-9) 0.0 else v
-        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e))
+        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, k * s * max(w, h) / whole, outW, outH))
     }
 }
 
