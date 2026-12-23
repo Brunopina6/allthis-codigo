@@ -65,15 +65,30 @@ data class DesignItem(
     }
 
     /** ¿Está el punto dentro? Con [slop] de margen, para acertar con el dedo en algo pequeño. */
-    fun hits(px: Float, py: Float, slop: Float = 0f): Boolean {
+    fun hits(px: Float, py: Float, slop: Float = 0f): Boolean { val (lx, ly) = local(px, py); return abs(lx) <= w / 2 + slop && abs(ly) <= h / 2 + slop }
+
+    /** El punto visto desde el centro del objeto, sin su giro. */
+    private fun local(px: Float, py: Float): Pair<Double, Double> {
         val r = -rotation * PI / 180; val dx = px - x; val dy = py - y
-        val lx = dx * cos(r) - dy * sin(r); val ly = dx * sin(r) + dy * cos(r)
-        return abs(lx) <= w / 2 + slop && abs(ly) <= h / 2 + slop
+        return dx * cos(r) - dy * sin(r) to dx * sin(r) + dy * cos(r)
+    }
+
+    /** ¿Hay dibujo en ese punto? Como [hits], pero con el contorno de la forma: la esquina de una elipse está vacía. */
+    fun covers(px: Float, py: Float): Boolean {
+        if (!hits(px, py) || w <= 0 || h <= 0) return false
+        val (lx, ly) = local(px, py); val u = lx / w; val v = ly / h
+        return when (shape) {
+            DesignShape.RECT, DesignShape.LINE -> true
+            DesignShape.ROUND -> { val r = minOf(w, h) * 0.18; val a = abs(lx) - (w / 2 - r); val b = abs(ly) - (h / 2 - r); a <= 0 || b <= 0 || a * a + b * b <= r * r }
+            DesignShape.ELLIPSE -> u * u + v * v <= 0.25
+            DesignShape.TRIANGLE -> abs(u) <= (v + 0.5) / 2
+            DesignShape.STAR -> Designs.star.indices.count { n -> val (ax, ay) = Designs.star[n]; val (bx, by) = Designs.star[(n + 1) % 10]; (ay > v) != (by > v) && u < (bx - ax) * (v - ay) / (by - ay) + ax } % 2 == 1
+        }
     }
 }
 
 /** Dónde va una foto que se ha pedido: el marco [id] de la página [page]; con [id] null, un objeto nuevo. [file]: la que tiene el marco al pedirla; los números se reutilizan, y así no se confunde con otro. */
-data class DesignSpot(val id: Int?, val file: String?, val page: Int = 0)
+data class DesignSpot(val id: Int?, val file: String?, val page: Int = 0, /** Un logo: entra pequeño y en una esquina. */ val logo: Boolean = false)
 
 /** El lienzo. [background] null = transparente. La lista va de atrás hacia delante. */
 @Serializable
@@ -91,7 +106,7 @@ data class DesignPage(val width: Int, val height: Int, val background: Long? = 0
     /** Cambia un objeto. Uno bloqueado solo se puede desbloquear. */
     fun edit(id: Int, f: (DesignItem) -> DesignItem): DesignPage = copy(items = items.map { if (it.id != id) it else if (it.locked) it.copy(locked = f(it).locked) else Designs.sane(f(it).copy(id = id)) })
     /** Pone una foto: en el marco [into] si sigue ahí, con la foto que tenía, y no está fijado; si no, como objeto nuevo. */
-    fun photo(img: DesignImage, into: DesignSpot?): DesignPage = if (into?.id != null && holds(into)) edit(into.id) { it.with(img) } else plus(Designs.image(this, img.file, img.width, img.height))
+    fun photo(img: DesignImage, into: DesignSpot?): DesignPage = if (into?.id != null && holds(into)) edit(into.id) { it.with(img) } else plus(Designs.image(this, img.file, img.width, img.height).let { if (into?.logo == true) Designs.corner(this, it) else it })
     /** ¿Sigue aquí el marco [s]? Los números de los objetos se repiten entre páginas: cuenta también la suya. */
     fun holds(s: DesignSpot) = s.page == pid && item(s.id)?.let { it.kind == DesignKind.IMAGE && !it.locked && it.file == s.file } == true
     fun minus(id: Int): DesignPage = if (item(id)?.locked == true) this else copy(items = items.filter { it.id != id }).tidy()
@@ -119,6 +134,8 @@ data class DesignSnap(val x: Float, val y: Float, val guideX: Float? = null, val
 data class DesignSize(val label: String, val width: Int, val height: Int)
 
 object Designs {
+    /** Puntas de la estrella, desde su centro y en partes de su ancho y su alto. */
+    val star: List<Pair<Double, Double>> = List(10) { n -> val r = if (n % 2 == 0) 0.5 else 0.2; val a = -PI / 2 + n * PI / 5; r * cos(a) to r * sin(a) }
     const val MIN_SIDE = 64
     /** Más grande no se deja hasta medir la memoria en el iPhone (16 MP son 64 MB al exportar). */
     const val MAX_PIXELS = 16_000_000L
@@ -164,6 +181,12 @@ object Designs {
         if (i.kind == DesignKind.TEXT) { lo = maxOf(lo, 6f / i.fontSize); hi = minOf(hi, 2_000f / i.fontSize) }
         val k = ok(f, 1f).coerceIn(minOf(lo, 1f), maxOf(hi, 1f))
         return if (i.kind == DesignKind.TEXT) i.copy(w = i.w * k, h = i.h * k, fontSize = i.fontSize * k, room = i.room * k, roomFont = i.roomFont * k) else i.copy(w = i.w * k, h = i.h * k)
+    }
+
+    /** [i] pequeño, abajo a la derecha y con margen: donde suele ir un logo. */
+    fun corner(p: DesignPage, i: DesignItem): DesignItem {
+        val s = minOf(p.width, p.height).toFloat(); val k = s * 0.24f / maxOf(i.w, i.h); val m = s * 0.05f; val w = i.w * k; val h = i.h * k
+        return i.copy(w = w, h = h, x = p.width - m - w / 2, y = p.height - m - h / 2)
     }
 
     /** Pega [i] a un lado del lienzo o lo centra; −1, 0 o 1 en cada sentido, null para dejarlo como está. */

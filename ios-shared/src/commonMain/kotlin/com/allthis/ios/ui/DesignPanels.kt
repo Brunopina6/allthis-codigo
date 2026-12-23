@@ -53,6 +53,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.data.DesignAlign
+import com.allthis.ios.data.DesignImage
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
@@ -73,13 +74,18 @@ internal enum class ItemTool(val label: String) { CONTENT("Contenido"), FONT("Le
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
 
 @Composable
-internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onShape: (DesignShape) -> Unit) {
+internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onLogo: (DesignImage) -> Unit, onShape: (DesignShape) -> Unit) {
+    val logos = rememberKit().getOrNull()?.logos.orEmpty()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PrimaryButton("Texto", onText, Modifier.fillMaxWidth().testTag("diseno-anadir-texto"), icon = AllThisIcons.Text)
         PrimaryButton(if (adding && receiving) "Trayendo la foto…" else if (adding) "Abriendo la foto…" else "Foto", onImage, Modifier.fillMaxWidth().testTag("diseno-anadir-foto"), enabled = !adding, icon = AllThisIcons.Photo)
         if (adding && receiving) SubtleButton("Cancelar", { PhotoPicker.cancel() }, Modifier.testTag("diseno-cancelar-foto"))
-        Text("Formas", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
+        if (logos.isNotEmpty()) Text("Tus logos", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
     }
+    if (logos.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        logos.forEachIndexed { n, l -> LogoView(l, Modifier.size(64.dp).clip(RoundedCornerShape(Radii.md)).alpha(if (adding) 0.5f else 1f).pressable(!adding) { onLogo(l) }.semantics { role = Role.Button; contentDescription = "Añadir el logo ${n + 1}" }.testTag("diseno-anadir-logo-$n")) }
+    }
+    Text("Formas", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 16.dp))
     ToolChips(DesignShape.entries, null, { it.label }, { "diseno-forma-${it.name.lowercase()}" }, onShape)
 }
 

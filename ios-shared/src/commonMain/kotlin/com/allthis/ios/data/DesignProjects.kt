@@ -17,6 +17,7 @@ data class DesignProject(val id: String, val name: String, val createdAt: Long, 
 data class DesignEntry(val id: String, val project: DesignProject?, val problem: String?)
 
 /** Una imagen ya copiada a la carpeta de un diseño. */
+@Serializable
 data class DesignImage(val file: String, val width: Int, val height: Int)
 
 /**
@@ -40,7 +41,7 @@ object DesignProjects {
     fun path(id: String, file: String) = dir(id) + "/" + file
     private fun projectFile(id: String) = dir(id) + "/" + FILE
     private fun safeId(id: String) = id.startsWith("d") && id.all { it.isLetterOrDigit() || it == '-' }
-    private fun safeFile(f: String) = f.startsWith("img-") && f.substringAfterLast('.') in PhotoFormats.extensions && f.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
+    internal fun safeFile(f: String) = f.startsWith("img-") && f.substringAfterLast('.') in PhotoFormats.extensions && f.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
 
     fun exists(id: String) = safeId(id) && AppDisk.exists(projectFile(id))
 
@@ -113,14 +114,28 @@ object DesignProjects {
 
     /** Copia exacta de la foto [tempPath] a la carpeta del diseño. Fuera del hilo principal. */
     fun addImage(id: String, tempPath: String): Result<DesignImage> {
+        if (!safeId(id) || !AppDisk.exists(projectFile(id))) return Result.failure(IllegalStateException("Este diseño ya no está en el iPhone."))
+        return bring(id, tempPath)
+    }
+
+    /** Una copia propia del logo [l] para el diseño [id]. Fuera del hilo principal. */
+    fun addLogo(id: String, l: DesignImage): Result<DesignImage> {
+        if (!safeId(id) || !AppDisk.exists(projectFile(id))) return Result.failure(IllegalStateException("Este diseño ya no está en el iPhone."))
+        val file = freshFile(l.file.substringAfterLast('.'))
+        return if (AppDisk.copy(path(DesignKit.ID, l.file), path(id, file))) Result.success(l.copy(file = file)) else Result.failure(IllegalStateException("No se ha podido copiar el logo (¿falta espacio?)."))
+    }
+
+    private fun freshFile(ext: String) = "img-${Store.now()}-${(1000..9999).random()}.$ext"
+
+    /** Lleva la foto [tempPath] a la carpeta [folder], con los topes de tamaño. */
+    internal fun bring(folder: String, tempPath: String): Result<DesignImage> {
         fun no(t: String) = Result.failure<DesignImage>(IllegalStateException(t))
-        if (!safeId(id) || !AppDisk.exists(projectFile(id))) return no("Este diseño ya no está en el iPhone.")
         val (w, h) = PhotoEngine.size(tempPath) ?: return no("No se puede leer esa imagen.")
         val ext = tempPath.substringAfterLast('.').lowercase().takeIf { it in PhotoFormats.extensions } ?: "jpg"
         val max = if (opensWhole(ext)) MAX_ALPHA_PIXELS else PhotoProjects.MAX_PIXELS
         if (w.toLong() * h > max) return no("Es demasiado grande (${w}×$h). Por ahora, hasta ${max / 1_000_000} megapíxeles en ${PhotoFormats.label(ext)}.")
-        val file = "img-${Store.now()}-${(1000..9999).random()}.$ext"
-        return if (AppDisk.move(tempPath, path(id, file))) Result.success(DesignImage(file, w, h)) else no("No hay sitio para copiar la foto.")
+        val file = freshFile(ext)
+        return if (AppDisk.move(tempPath, path(folder, file))) Result.success(DesignImage(file, w, h)) else no("No hay sitio para copiar la foto.")
     }
 
     /** Formatos con transparencia que se abren enteros, sin pasar por JPEG. */

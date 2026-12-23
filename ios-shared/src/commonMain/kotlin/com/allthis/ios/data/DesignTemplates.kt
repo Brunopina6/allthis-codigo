@@ -22,7 +22,7 @@ class DesignTones(colors: List<Long>) {
     fun vivid(back: Long): Long = listOf(strong, mid, soft).firstOrNull { contrast(it, back) >= 3.2 } ?: on(back)
 
     companion object {
-        private fun light(c: Long): Double {
+        internal fun light(c: Long): Double {
             fun f(s: Int): Double { val v = ((c shr s) and 255) / 255.0; return if (v <= 0.04045) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4) }
             return 0.2126 * f(16) + 0.7152 * f(8) + 0.0722 * f(0)
         }
@@ -33,10 +33,11 @@ class DesignTones(colors: List<Long>) {
 
 /** [more]: las demás páginas, si son varias. Las plantillas se escriben en esas medidas y se amplían a su tamaño real. */
 class DesignTemplate internal constructor(val id: String, val name: String, val category: DesignCategory, val width: Int, val height: Int, private val words: String, val palette: String, private val more: List<Sheet.() -> Unit> = emptyList(), private val draw: Sheet.() -> Unit) {
-    private fun draw(palette: String, d: Sheet.() -> Unit) = Sheet(width, height, DesignTones(Designs.palettes.first { it.first == palette }.second)).apply(d).page()
+    private fun tones(palette: String) = DesignTones(Designs.palettes.first { it.first == palette }.second)
     /** La primera. */
-    fun page(palette: String = this.palette): DesignPage = draw(palette, draw)
-    fun pages(palette: String = this.palette): List<DesignPage> = (listOf(draw) + more).mapIndexed { n, d -> draw(palette, d).copy(pid = n) }
+    fun page(palette: String = this.palette): DesignPage = pages(palette).first()
+    fun pages(palette: String = this.palette): List<DesignPage> = pages(tones(palette))
+    fun pages(t: DesignTones): List<DesignPage> = (listOf(draw) + more).mapIndexed { n, d -> Sheet(width, height, t).apply(d).page().copy(pid = n) }
     val count: Int get() = more.size + 1
     val photos: Int by lazy { pages().sumOf { p -> p.items.count { it.empty } } }
     internal val search by lazy { DesignTemplates.plain("$name ${category.label} $words") }

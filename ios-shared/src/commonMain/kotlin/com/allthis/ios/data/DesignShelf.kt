@@ -44,22 +44,50 @@ internal object DesignShelf {
         PhotoPicker.pick({ _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             if (path == null) { _state.update { it.copy(adding = null, receiving = false) }; say(id, err); return@pick }
             _state.update { it.copy(adding = id, receiving = false) }
+            work.launch(ui) { settle(id, into) { DesignProjects.addImage(id, path) }; PhotoExport.discard(path) }
+        }
+    }
+
+    /** Pone en el diseño [id], en la página de [into], una copia del logo [l] de «Mi estilo». */
+    fun logo(id: String, l: DesignImage, into: DesignSpot, ui: CoroutineContext) {
+        if (_state.value.adding != null) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        say(id, null); _state.update { it.copy(adding = id, receiving = false) }
+        work.launch(ui) { settle(id, into) { DesignProjects.addLogo(id, l) } }
+    }
+
+    /** Copia la imagen con [bring] y la pone: el editor, si está abierto; si no, en el archivo. */
+    private suspend fun settle(id: String, into: DesignSpot?, bring: () -> Result<DesignImage>) {
+        val r = try { PhotoRenders.one { bring() } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
+        val img = r.getOrNull()
+        val editor = editors[id]
+        val problem = when {
+            img == null -> r.exceptionOrNull()?.message ?: "No se ha podido abrir esa foto."
+            editor != null -> { editor(img, into); null }
+            else -> { PhotoExporter.edited(id); DesignProjects.placeImage(id, img, into) }
+        } ?: img?.takeIf { it.file.endsWith(".tif") }?.let { "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG." }
+        _state.update { it.copy(adding = null, changes = it.changes + 1) }
+        // De un diseño ya borrado no hay nada que decir.
+        if (problem != null && DesignProjects.exists(id)) say(id, problem)
+    }
+
+    /** Añade un logo a «Mi estilo». El aviso, si lo hay, va con el nombre de su carpeta. */
+    fun pickLogo(ui: CoroutineContext) {
+        val id = DesignKit.ID
+        if (_state.value.adding != null || PhotoShelf.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        say(id, null)
+        PhotoPicker.pick({ _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
+            if (path == null) { _state.update { it.copy(adding = null, receiving = false) }; say(id, err); return@pick }
+            _state.update { it.copy(adding = id, receiving = false) }
             work.launch(ui) {
-                val r = try { PhotoRenders.one { DesignProjects.addImage(id, path) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
-                PhotoExport.discard(path)
-                val img = r.getOrNull()
-                val editor = editors[id]
-                val problem = when {
-                    img == null -> r.exceptionOrNull()?.message ?: "No se ha podido abrir esa foto."
-                    editor != null -> { editor(img, into); null }
-                    else -> { PhotoExporter.edited(id); DesignProjects.placeImage(id, img, into) }
-                } ?: img?.takeIf { it.file.endsWith(".tif") }?.let { "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG." }
-                _state.update { it.copy(adding = null, changes = it.changes + 1) }
-                // De un diseño ya borrado no hay nada que decir.
-                if (problem != null && DesignProjects.exists(id)) say(id, problem)
+                val r = try { PhotoRenders.one { DesignKit.bringLogo(path) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
+                val problem = r.fold({ DesignKit.addLogo(it) }, { it.message })
+                PhotoExport.discard(path); _state.update { it.copy(adding = null) }; say(id, problem)
             }
         }
     }
+
+    /** Quita un logo de «Mi estilo». El archivo se borra en la misma cola que las copias: la que ya se hubiera pedido para un diseño sale bien. */
+    fun removeLogo(l: DesignImage, ui: CoroutineContext): String? = DesignKit.removeLogo(l.file) { path -> work.launch(ui) { PhotoRenders.one { AppDisk.delete(path) } } }
 
     fun duplicate(id: String, ui: CoroutineContext) {
         if (id in _state.value.copying) return

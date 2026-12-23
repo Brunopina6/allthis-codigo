@@ -45,6 +45,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.data.DesignBox
+import com.allthis.ios.data.DesignFont
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
@@ -66,20 +67,21 @@ import kotlin.math.roundToInt
 
 // Paneles de la entrega D2: letras, estilos guardados y varios objetos a la vez.
 
+@Composable
+internal fun FontChip(label: String, f: DesignFont?, on: Boolean, tag: String, pick: () -> Unit) = Box(
+    Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Radii.pill)).background(if (on) AllThisColors.SageContainer else AllThisColors.Surface)
+        .border(1.dp, if (on) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable(onClick = pick)
+        .semantics { selected = on; role = Role.Button }.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
+    contentAlignment = Alignment.Center,
+) { Text(label, style = MaterialTheme.typography.titleMedium.let { s -> if (f == null) s else s.copy(fontFamily = DesignFonts.family(f)) }, color = if (on) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
+
 /** Cada letra se enseña escrita con ella misma. Solo salen las que tiene este aparato. */
 @Composable
 internal fun FontPanel(i: DesignItem, saved: DesignItem, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
-    val fonts = remember { DesignFonts.available() }
+    val fonts = remember { DesignFonts.available() }; val kit = rememberKit().getOrNull()
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        fonts.forEach { f ->
-            val sel = f == i.font
-            Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(Radii.pill)).background(if (sel) AllThisColors.SageContainer else AllThisColors.Surface)
-                    .border(1.dp, if (sel) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable { change { it.copy(font = f) }; commit() }
-                    .semantics { selected = sel; role = Role.Button }.padding(horizontal = 16.dp, vertical = 8.dp).testTag("diseno-letra-${f.name.lowercase()}"),
-                contentAlignment = Alignment.Center,
-            ) { Text(f.label, style = MaterialTheme.typography.titleMedium.copy(fontFamily = DesignFonts.family(f)), color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
-        }
+        // Primero, las de «Mi estilo».
+        fonts.sortedBy { it != kit?.title && it != kit?.body }.forEach { f -> FontChip(f.label, f, f == i.font, "diseno-letra-${f.name.lowercase()}") { change { it.copy(font = f) }; commit() } }
     }
     if (i.font !in fonts) DesignHint("Este texto usa «${i.font.label}», que no está en este aparato: se ve y se exporta con la del sistema.", Modifier.testTag("diseno-letra-falta"))
     EditorSlider("Entre letras", i.spacing, -0.1f..maxOf(0.5f, saved.spacing), "${(i.spacing * 100).roundToInt()} %".replace('-', '−'), 0f, "diseno-separacion", { n -> change { it.copy(spacing = n) } }, commit, reset = "Normal", resetLabel = "Separación normal entre letras", step = 0.01f)

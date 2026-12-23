@@ -61,7 +61,9 @@ import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.OverrideBack
 import com.allthis.ios.data.DesignCategory
 import com.allthis.ios.data.DesignFavourites
+import com.allthis.ios.data.DesignKitData
 import com.allthis.ios.data.DesignProjects
+import com.allthis.ios.data.DesignTones
 import com.allthis.ios.data.DesignShelf
 import com.allthis.ios.data.DesignTemplate
 import com.allthis.ios.data.DesignTemplates
@@ -81,12 +83,13 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
     val measurer = rememberTextMeasurer(cacheSize = 32)
     val grid = rememberLazyGridState()
     val marked = favs.getOrNull().orEmpty()
+    val kit = rememberKit().getOrNull()?.takeIf { it.dresses }
     fun star(t: DesignTemplate) { val r = DesignFavourites.toggle(t.id); problem = r.exceptionOrNull()?.message; if (r.isSuccess) favs = r }
 
     chosen?.let { t ->
         OverrideBack { chosen = null }
-        return TemplatePreview(t, t.id in marked, measurer, problem, { star(t) }, { chosen = null; problem = null }) { palette ->
-            val r = DesignProjects.create(t.name, t.pages(palette).map { DesignDraw.fitted(it, measurer) })
+        return TemplatePreview(t, kit, t.id in marked, measurer, problem, { star(t) }, { chosen = null; problem = null }) { palette ->
+            val r = DesignProjects.create(t.name, t.dressed(palette, kit).map { DesignDraw.fitted(it, measurer) })
             problem = r.exceptionOrNull()?.message
             r.getOrNull()?.let { DesignShelf.changed(); open(it.id) }
         }
@@ -128,6 +131,9 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
     }
 }
 
+/** Las páginas con la combinación [palette] o con «Mi estilo». */
+private fun DesignTemplate.dressed(palette: String, kit: DesignKitData?) = if (palette == MINE && kit != null) kit.on(this) else pages(palette.takeIf { it != MINE } ?: this.palette)
+
 @Composable
 private fun Problem(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("plantillas-problema"))
 
@@ -144,10 +150,10 @@ private fun Turn(icon: ImageVector, says: String, on: Boolean, tag: String, go: 
 
 /** La plantilla en grande, con las combinaciones de color. Hasta pulsar «Usar» no se crea nada. */
 @Composable
-private fun TemplatePreview(t: DesignTemplate, fav: Boolean, measurer: TextMeasurer, problem: String?, star: () -> Unit, close: () -> Unit, use: (String) -> Unit) {
+private fun TemplatePreview(t: DesignTemplate, kit: DesignKitData?, fav: Boolean, measurer: TextMeasurer, problem: String?, star: () -> Unit, close: () -> Unit, use: (String) -> Unit) {
     var palette by remember { mutableStateOf(t.palette) }
     var n by remember { mutableStateOf(0) }
-    val page = remember(palette, n) { DesignDraw.fitted(t.pages(palette)[n], measurer) }
+    val page = remember(palette, n, kit) { DesignDraw.fitted(t.dressed(palette, kit)[n], measurer) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(t.name, close)
         DesignPreview(page, { null }, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = "Vista previa de ${t.name}" + (if (t.count > 1) ", página ${n + 1} de ${t.count}," else "") + " con los colores $palette" }.testTag("plantilla-vista"))
@@ -162,11 +168,13 @@ private fun TemplatePreview(t: DesignTemplate, fav: Boolean, measurer: TextMeasu
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Primero la suya: así se ve cuál está puesta.
-            Designs.palettes.sortedBy { it.first != t.palette }.forEach { (name, colors) ->
+            val all = Designs.palettes.sortedBy { it.first != t.palette }
+            val mine = kit?.let { k -> MINE to (k.tones() ?: DesignTones(all.first().second)).let { listOf(it.ink, it.strong, it.mid, it.soft, it.paper) } }
+            (all.take(1) + listOfNotNull(mine) + all.drop(1)).forEach { (name, colors) ->
                 val on = name == palette
                 Column(
                     Modifier.clip(RoundedCornerShape(Radii.md)).background(if (on) AllThisColors.SageContainer else AllThisColors.Surface).border(if (on) 2.dp else 1.dp, if (on) AllThisColors.SageDeep else AllThisColors.Outline, RoundedCornerShape(Radii.md))
-                        .pressable { palette = name }.semantics(mergeDescendants = true) { role = Role.Button; selected = on }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("plantilla-color-${DesignTemplates.plain(name)}"),
+                        .pressable { palette = name }.semantics(mergeDescendants = true) { role = Role.Button; selected = on }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("plantilla-color-${DesignTemplates.plain(name).replace(' ', '-')}"),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row { colors.forEach { Box(Modifier.size(14.dp).background(Color(it))) } }

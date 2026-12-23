@@ -212,6 +212,7 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
         if (s is ExportState.Ready) { PhotoExporter.shared(s); if (s.paths.size == 1) Device.share(s.paths.first()) else Device.shareMany(s.paths) }
     } }
     val shelf by DesignShelf.state.collectOnUi()
+    val kit = rememberKit().getOrNull()
     var area by remember(id) { mutableStateOf(IntSize.Zero) }
     val margin = with(LocalDensity.current) { canvasMargin.toPx() }
     val width = minOf(area.width - 2 * margin, (area.height - 2 * margin) * page.width / page.height).toInt()
@@ -268,7 +269,7 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
             Column(m.verticalScroll(key(tab, tool, if (tab == "objeto") shown else null) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val item = selected.singleOrNull()?.let(page::item)
                 when (tab) {
-                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }) { add(Designs.shape(base(), it)) }
+                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }, { l -> DesignShelf.logo(id, l, DesignSpot(null, null, shown, logo = true), main) }) { add(Designs.shape(base(), it)) }
                     "objeto" -> { if (shelf.adding == id) Arriving(shelf.receiving)
                     if (selected.size > 1) ManyPanel(
                         page, base(), selected, used, { f -> now(f) }, { f -> change(selected, f) }, { f -> live = fit(f(base()), selected) }, { commit() },
@@ -280,6 +281,12 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
                         delete = { now { it.minus(item.id) }; selected = emptySet() },
                         wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) },
                     )
+                    if (selected.isEmpty() && kit?.dresses == true) SubtleButton("Poner mi estilo en todo el diseño", {
+                        val was = project.history
+                        turn(null) { h -> h.push(kit.on(h.pages).map { DesignDraw.fitted(it, measurer) }, here()) }
+                        val fixed = if (project.pages.any { p -> p.items.any { it.locked && it.kind != DesignKind.IMAGE } }) " Lo fijado se queda como está." else ""
+                        DesignShelf.say(id, (if (project.history == was) "No hay nada que cambiar con tu estilo." else "Tu estilo ya está puesto. Con Deshacer vuelve como estaba.") + fixed)
+                    }, Modifier.padding(horizontal = 12.dp).testTag("diseno-poner-estilo"), icon = AllThisIcons.Star)
                     // Para rellenar una plantilla de varias páginas sin salir de la lista.
                     if (selected.isEmpty() && at < pages.lastIndex) SubtleButton("Seguir con la página ${at + 2}", { see(at + 1) }, Modifier.padding(horizontal = 12.dp).testTag("diseno-pagina-siguiente"), icon = AllThisIcons.ChevronRight)
                     if (selected.isNotEmpty() && page.items.any { it.kind != DesignKind.SHAPE && !it.locked }) SubtleButton("Ver todos los textos y fotos", { selected = emptySet(); several = false }, Modifier.padding(horizontal = 12.dp).testTag("diseno-ver-lista"))

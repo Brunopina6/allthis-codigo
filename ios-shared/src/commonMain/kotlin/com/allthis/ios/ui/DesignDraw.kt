@@ -42,6 +42,7 @@ import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignShape
+import com.allthis.ios.data.Designs
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -169,9 +170,8 @@ internal object DesignDraw {
     }
 
     private fun star(s: Size) = Path().apply {
-        for (n in 0 until 10) {
-            val r = if (n % 2 == 0) 0.5 else 0.2; val a = -PI / 2 + n * PI / 5
-            val x = (s.width * (0.5 + r * cos(a))).toFloat(); val y = (s.height * (0.5 + r * sin(a))).toFloat()
+        Designs.star.forEachIndexed { n, (u, v) ->
+            val x = (s.width * (0.5 + u)).toFloat(); val y = (s.height * (0.5 + v)).toFloat()
             if (n == 0) moveTo(x, y) else lineTo(x, y)
         }
         close()

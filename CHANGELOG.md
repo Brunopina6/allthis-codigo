@@ -13,6 +13,7 @@
   - 32 plantillas propias (8 de varias páginas) con 8 combinaciones de color, buscador y favoritas.
   - Rellena una plantilla desde una lista: las fotos se ajustan a su marco y los textos largos no pisan lo demás.
   - Duplica un diseño con sus fotos.
+  - «Mi estilo»: guarda tus colores, letras y logos y ponlos en una plantilla o en un diseño entero de una vez.
 - **Se guarda solo**, con deshacer y rehacer. Los diseños no van en las copias de AllThis.
 - El PDF lleva cada página como imagen: el texto no se puede seleccionar.
 - Pendiente de probar en un iPhone.

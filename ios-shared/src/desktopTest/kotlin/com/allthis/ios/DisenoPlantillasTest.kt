@@ -50,8 +50,19 @@ class DisenoPlantillasTest {
 
     /** En las 8 combinaciones: todo dentro de la hoja, sin textos encimados y con contraste (3 en letra grande, 4,5 en la pequeña). */
     @Test fun todasSeLeenEnTodosLosColores() {
-        val m = medidor(); val malas = mutableListOf<String>()
-        for (t in DesignTemplates.all) for ((nombre, _) in Designs.palettes) for (hoja in t.pages(nombre)) {
+        val m = medidor(); revisa(m, Designs.palettes.map { (nombre, _) -> nombre to { t: com.allthis.ios.data.DesignTemplate -> t.pages(nombre) } })
+    }
+
+    /** Con «Mi estilo», sean cuales sean los colores: uno solo, todos claros, todos oscuros, muy vivos o al azar. */
+    @Test fun conMiEstiloTambienSeLeen() {
+        val azar = java.util.Random(7); fun c() = 0xFF000000 or (azar.nextInt(0x1000000).toLong())
+        val juegos = listOf(listOf(0xFFEF6F6C), listOf(0xFFFFFFFF), listOf(0xFF000000), listOf(0xFFFFFF00), listOf(0xFF0000FF), listOf(0xFF808080), listOf(0xFFF9C6D3, 0xFFFAF1DD, 0xFFE2E2E2), listOf(0xFF111111, 0xFF1B2F55, 0xFF6D1B2E), listOf(0xFFFF0000, 0xFF00FF00, 0xFF0000FF)) + List(12) { n -> List(1 + n % 7) { c() } }
+        revisa(medidor(), juegos.map { l -> l.joinToString { Designs.hex(it) } to { t: com.allthis.ios.data.DesignTemplate -> com.allthis.ios.data.DesignKitData(l).on(t) } })
+    }
+
+    private fun revisa(m: TextMeasurer, juegos: List<Pair<String, (com.allthis.ios.data.DesignTemplate) -> List<DesignPage>>>) {
+        val malas = mutableListOf<String>()
+        for (t in DesignTemplates.all) for ((nombre, paginas) in juegos) for (hoja in paginas(t)) {
             val p = DesignDraw.fitted(hoja, m); val donde = "${t.id}/$nombre/${hoja.pid + 1}"; val margen = minOf(p.width, p.height) * 0.03f
             // Un documento se lee en papel: 18 de cada 1000 del ancho son 10,7 puntos en un A4.
             val minima = if (t.category == DesignCategory.DOCUMENT) 0.0179f else 0.03f

@@ -97,8 +97,9 @@ fun DesignPage.duplicated(ids: Set<Int>): Pair<DesignPage, Set<Int>> {
 fun DesignPage.without(ids: Set<Int>): DesignPage = if (!canMove(ids)) this else copy(items = items.filter { it.id !in ids }).tidy()
 fun DesignPage.locked(ids: Set<Int>, on: Boolean): DesignPage = copy(items = items.map { if (it.id in ids) it.copy(locked = on) else it })
 
-/** Colores que ya lleva el diseño, los más usados primero. */
-/** Los de todas las páginas; primero, los de la primera de la lista. */
+/** Los colores de todas las páginas; primero, los de la primera de la lista. */
 fun List<DesignPage>.usedColors(): List<Long> = flatMap { it.usedColors() }.distinct().take(12)
+
+/** Colores que ya lleva la página, los más usados primero. */
 fun DesignPage.usedColors(): List<Long> = (items.filter { it.kind != DesignKind.IMAGE }.flatMap { listOfNotNull(it.color, it.color2) } + listOfNotNull(background, background2))
     .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(12)

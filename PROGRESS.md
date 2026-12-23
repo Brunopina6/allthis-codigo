@@ -1,5 +1,29 @@
 # Progreso
 
+## 23-dic-2026 · Estudio de diseño, entrega D5: «Mi estilo» (hecha en el PC, menos los archivos de letra propios)
+
+- **Mi estilo:** hasta 12 colores, una letra para los títulos y otra para el resto, y hasta 10 logos. Se guarda en el iPhone
+  (`data/DesignKit.kt`). Si el archivo no se puede leer, se dice y no se pisa.
+- **En las plantillas:** «Mi estilo» sale como una combinación más de colores en las 32.
+- **En un diseño hecho:** «Poner mi estilo en todo el diseño» cambia colores y letras en todas las páginas, con deshacer. Los textos se
+  siguen leyendo, salvo encima de una foto, donde no se comprueba. Lo fijado no cambia.
+- **Logos:** entran en la esquina, con su transparencia. Cada diseño lleva su copia: quitar el logo del estilo no lo toca.
+- Un color de un diseño se guarda en «Mi estilo» desde el propio editor.
+
+Pruebas:
+- 59 clases (909 pruebas), con todas las del estudio y las que usan lo cambiado: EXIT 0. ArquitecturaTest, TodasLasPantallasTest,
+  CapturasDisenoTest y CapturasEditorTest: EXIT 0.
+- Lectura: 21 juegos de colores en las 32 plantillas y 300 diseños al azar con degradados, formas y un texto fijado.
+- Fase roja: 10 fallos metidos, 10 detectados.
+- Revisión independiente: 8 defectos confirmados y corregidos. Los peores: un texto en la esquina vacía de una elipse podía quedar del
+  color del fondo, y con letra grande no se llegaba a «Quitar este color».
+- Capturas miradas: la pantalla, una plantilla y «Añadir» en 320 y 430 con letra 100 y 200 % (no todas las combinaciones), y 8 de los
+  15 temas.
+- Compila para iPhone (compileKotlinIosArm64, EXIT 0).
+
+Sin probar en simulador ni en iPhone. Falta: traer archivos de letra propios (hoy se elige entre las del sistema). «Mi estilo» no va en
+las copias de AllThis, como los diseños.
+
 ## 23-dic-2026 · Estudio de diseño, entrega D4: varias páginas (hecha en el PC)
 
 - **Hasta 50 páginas por diseño.** Panel con miniaturas: ver, añadir, duplicar, ordenar y quitar. Todo se deshace con el mismo botón,

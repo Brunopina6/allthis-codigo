@@ -41,12 +41,14 @@ import com.allthis.core.designsystem.component.pressable
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
+import com.allthis.ios.data.DesignKit
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.Designs
 import kotlin.math.roundToInt
 
 private const val ALL = "Todos"
 private const val USED = "De este diseño"
+internal const val MINE = "Mi estilo"
 
 /** Relleno: un color o un degradado de dos. [none]: se puede dejar transparente. [onAngle] cambia en vivo y [commit] lo apunta.
  * [onPick] da el cambio sobre los dos colores de cada objeto: con varios elegidos, tocar uno no toca el otro. */
@@ -67,8 +69,10 @@ internal fun Fill(a: Long?, b: Long?, angle: Float, none: Boolean, used: List<Lo
 private fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: String, onPick: (Long?) -> Unit) {
     var own by remember { mutableStateOf<String?>(null) }
     var set by remember { mutableStateOf(ALL) }
-    ToolChips(listOf(ALL, USED) + Designs.palettes.map { it.first }, set, { it }, { "$tag-paleta-${it.lowercase().replace(' ', '-')}" }, { set = it })
-    val colors: List<Pair<String, Long?>> = when (set) { ALL -> Designs.colors; USED -> used.map { Designs.colorName(it) to it }; else -> Designs.palettes.first { it.first == set }.second.map { Designs.colorName(it) to it } }
+    val kit = rememberKit().getOrNull(); val mine = kit?.colors.orEmpty(); var kept by remember { mutableStateOf<String?>(null) }
+    if (set == MINE && mine.isEmpty()) set = ALL
+    ToolChips(listOf(ALL, USED) + listOfNotNull(MINE.takeIf { mine.isNotEmpty() }) + Designs.palettes.map { it.first }, set, { it }, { "$tag-paleta-${it.lowercase().replace(' ', '-')}" }, { set = it })
+    val colors: List<Pair<String, Long?>> = when (set) { ALL -> Designs.colors; USED -> used.map { Designs.colorName(it) to it }; MINE -> mine.map { Designs.colorName(it) to it }; else -> Designs.palettes.first { it.first == set }.second.map { Designs.colorName(it) to it } }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val list = (if (none) listOf<Pair<String, Long?>>("Transparente" to null) else emptyList()) + colors +
             if (current != null && colors.none { it.second == current }) listOf(Designs.colorName(current) to current) else emptyList()
@@ -88,6 +92,8 @@ private fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: Strin
         Text(if (current == null) "Transparente" else Designs.colorName(current), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("$tag-nombre"))
         SubtleButton("Otro color", { own = current?.let(Designs::hex) ?: "#" }, Modifier.testTag("$tag-otro"))
     }
+    if (current != null && kit != null && current !in mine && mine.size < DesignKit.MAX_COLORS) SubtleButton("Guardar en Mi estilo", { kept = DesignKit.color(current) }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).semantics { contentDescription = "Guardar ${Designs.colorName(current)} en Mi estilo" }.testTag("$tag-guardar"), icon = AllThisIcons.Star)
+    kept?.let { DesignHint(it) }
     own?.let { start ->
         var text by remember(start) { mutableStateOf(start) }
         val c = Designs.parseHex(text)

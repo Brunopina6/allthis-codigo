@@ -508,4 +508,56 @@ class DisenoPantallaTest {
         fun exporta(cambia: Set<Int>): String { ui { com.allthis.ios.ui.DesignExport.start(p, com.allthis.ios.ui.DesignExportRequest(page = 0), fs[0]!!, HiloInterfaz); PhotoExporter.edited(p.id, cambia) }; rule.waitUntil(15_000) { PhotoExporter.states.value[p.id] is com.allthis.ios.data.ExportState.Done }; return (PhotoExporter.states.value[p.id] as com.allthis.ios.data.ExportState.Done).text }
         assertTrue("No lleva" !in exporta(setOf(1))); assertTrue("No lleva" in exporta(setOf(0)))
     }
+
+    /** D5: se crea el estilo una vez y vale en la plantilla, en los colores, en las letras y con el logo. */
+    @Test fun miEstiloSeCreaYSeUsa() {
+        val kit = { com.allthis.ios.data.DesignKit.load().getOrThrow() }; Device.photo = FotoFicticia.archivo(200, 100)
+        abre(Screen.Designs); tocaPanel("diseno-mi-estilo"); espera("mi-estilo-color-anadir"); assertTrue(!hay("mi-estilo-muestra"))
+        toca("mi-estilo-color-anadir"); rule.onNodeWithTag("mi-estilo-color-ok").assertIsNotEnabled(); rule.onNodeWithTag("mi-estilo-codigo").performTextReplacement("#7A1FA2"); toca("mi-estilo-color-ok"); assertEquals(listOf(0xFF7A1FA2), kit().colors); assertTrue(hay("mi-estilo-muestra"))
+        // Repetido: se dice en el propio cuadro y no se cierra.
+        tocaPanel("mi-estilo-color-anadir"); rule.onNodeWithTag("mi-estilo-codigo").performTextReplacement("7a1fa2"); toca("mi-estilo-color-ok"); rule.onNodeWithText("Ese color ya está.").assertExists(); toca("mi-estilo-propuesto-crema"); toca("mi-estilo-color-ok"); assertEquals(2, kit().colors.size)
+        tocaPanel("mi-estilo-color-FAF1DD"); toca("mi-estilo-color-quitar"); assertEquals(1, kit().colors.size)
+        tocaPanel("mi-estilo-titulo-georgia"); assertEquals(com.allthis.ios.data.DesignFont.GEORGIA, kit().title); tocaPanel("mi-estilo-logo-anadir"); rule.waitUntil(15_000) { kit().logos.size == 1 }; espera("mi-estilo-logo-0")
+        pantalla = Screen.DesignTemplates; espera("plantillas-buscar"); rule.onNodeWithTag("plantillas-buscar").performTextInput("propuesta"); rule.waitForIdle(); toca("plantilla-propuesta"); tocaPanel("plantilla-color-mi-estilo"); toca("plantilla-usar"); espera("diseno-lienzo")
+        val p = DesignProjects.list().single().project!!; assertTrue(p.pages.flatMap { l -> l.items.map { it.color } }.contains(0xFF7A1FA2)); assertTrue(p.page.items.any { it.font == com.allthis.ios.data.DesignFont.GEORGIA })
+        toca("editor-grupo-anadir"); val n = p.page.items.size; tocaPanel("diseno-anadir-logo-0"); rule.waitUntil(15_000) { disco(p).page.items.size == n + 1 }; disco(p).page.items.last().let { assertEquals(2f, it.w / it.h, 0.01f); assertTrue(it.w < 300f && it.x > 1500f && it.y > 850f); assertTrue(AppDisk.exists(DesignProjects.path(p.id, it.file!!))) }
+        // El logo del diseño es suyo: quitar el del estilo no lo toca.
+        pantalla = Screen.DesignKit; espera("mi-estilo-logo-0"); tocaPanel("mi-estilo-logo-quitar-0"); toca("mi-estilo-logo-quitar-si"); assertTrue(kit().logos.isEmpty()); rule.waitUntil(15_000) { AppDisk.list(DesignProjects.root() + "/mi-estilo").none { it.path.endsWith(".jpg") } }; assertTrue(AppDisk.exists(DesignProjects.path(p.id, disco(p).page.items.last().file!!)))
+    }
+
+    @Test fun ponerMiEstiloEnUnDisenoHecho() {
+        com.allthis.ios.data.DesignKit.color(0xFF0B5D3B); val p = con(forma.copy(x = 500f, y = 300f, w = 900f, h = 300f), Designs.text(con().page, "Encima").copy(y = 300f, color = 0xFFFFFFFF, fontSize = 40f)); abreDiseno(p)
+        toca("editor-grupo-objeto"); tocaPanel("diseno-poner-estilo"); val q = disco(p); assertTrue(q.page != p.page); q.page.items.let { (f, t) -> assertTrue(com.allthis.ios.data.DesignTones.contrast(f.color, t.color) >= 4.5) }; assertTrue(hay("diseno-mensaje"))
+        tocaPanel("diseno-poner-estilo"); assertEquals(q.page, disco(p).page, "ya lo lleva"); rule.onNodeWithTag("diseno-mensaje").assertTextContains("nada que cambiar", substring = true); toca("diseno-deshacer"); assertEquals(p.page, disco(p).page)
+        // Un color del diseño se guarda desde el editor y sale en su grupo.
+        pulsa(p, 500f, 420f); herramienta("diseno-h-color"); tocaPanel("diseno-color-guardar"); assertEquals(listOf(0xFF0B5D3B, 0xFFCC2020), com.allthis.ios.data.DesignKit.load().getOrThrow().colors); assertTrue(!hay("diseno-color-guardar")); tocaPanel("diseno-color-paleta-mi-estilo"); tocaPanel("diseno-color-#0b5d3b"); assertEquals(0xFF0B5D3B, objeto(p).color)
+    }
+
+    @Test fun miEstiloIlegibleNoSePisa() {
+        val f = File(DesignProjects.root(), "mi-estilo/estilo.json"); f.parentFile.mkdirs(); f.writeText("{roto"); abre(Screen.DesignKit); espera("mi-estilo-problema"); assertTrue(!hay("mi-estilo-color-anadir")); toca("mi-estilo-releer"); assertEquals("{roto", f.readText())
+        f.writeText("{}"); toca("mi-estilo-releer"); espera("mi-estilo-color-anadir")
+    }
+
+    @Test fun miEstiloCabeEn320Y430ConLetraGrande() {
+        val k = com.allthis.ios.data.DesignKit; Designs.palettes.take(3).flatMap { it.second }.distinct().take(12).forEach { k.color(it) }; repeat(3) { k.addLogo(k.bringLogo(FotoFicticia.archivo(200, 100)).getOrThrow()) }; abre(Screen.DesignKit); val bad = mutableListOf<String>()
+        for ((w, h) in listOf(320 to 548, 430 to 760)) for (l in listOf(1f, 1.5f, 2f)) { medida = DpSize(w.dp, h.dp); letra = l; rule.waitForIdle()
+            listOf("mi-estilo-color-14505C", "mi-estilo-titulo-ninguna", "mi-estilo-texto-ninguna", "mi-estilo-logo-quitar-2", "mi-estilo-logo-anadir").forEach { t -> if ("ninguna" in t) rule.onNodeWithText(if ("titulo" in t) "Letra del resto" else "Logos").performScrollTo(); rule.onNodeWithTag(t).performScrollTo().assertIsDisplayed().fetchSemanticsNode().let { n -> with(rule.density) { if (minOf(n.size.width, n.size.height).toDp() < 43.5.dp || n.size.width.toDp() > w.dp) bad += "$w/$l: $t mide ${n.size}" } } } }
+        // El cuadro de un color también se recorre entero.
+        medida = DpSize(320.dp, 548.dp); letra = 2f; rule.waitForIdle(); tocaPanel("mi-estilo-color-14505C"); rule.onNodeWithTag("mi-estilo-color-quitar").performScrollTo().assertIsDisplayed(); toca("mi-estilo-color-quitar"); assertEquals(11, k.load().getOrThrow().colors.size)
+        assertTrue(bad.isEmpty(), bad.joinToString("\n"))
+    }
+
+    /** El aviso de un logo que no entró no se queda para después. */
+    @Test fun elAvisoDeUnLogoNoSeQueda() {
+        Device.photo = File(FotoFicticia.archivo(20, 10)).also { it.writeText("no es una foto") }.path; abre(Screen.DesignKit); tocaPanel("mi-estilo-logo-anadir"); rule.waitUntil(15_000) { hay("mi-estilo-problema") }
+        tocaPanel("mi-estilo-titulo-georgia"); assertTrue(!hay("mi-estilo-problema"))
+    }
+
+    /** Quitar un logo mientras se copia a un diseño: la copia pedida antes sale bien. */
+    @Test fun quitarUnLogoNoEstropeaLaCopiaPedida() {
+        val k = com.allthis.ios.data.DesignKit; k.addLogo(k.bringLogo(FotoFicticia.archivo(200, 100)).getOrThrow()); val l = k.load().getOrThrow().logos.single(); val p = con(); val suelta = kotlinx.coroutines.CompletableDeferred<Unit>(); val s = com.allthis.ios.data.DesignShelf; val ui = kotlinx.coroutines.Dispatchers.Unconfined
+        val cola = Thread { kotlinx.coroutines.runBlocking { com.allthis.ios.data.PhotoRenders.one { suelta.await() } } }.also { it.start() }; Thread.sleep(300)
+        s.logo(p.id, l, com.allthis.ios.data.DesignSpot(null, null, 0, logo = true), ui); assertEquals(null, s.removeLogo(l, ui)); assertTrue(k.load().getOrThrow().logos.isEmpty()); suelta.complete(Unit); cola.join()
+        rule.waitUntil(15_000) { s.state.value.adding == null && !AppDisk.exists(DesignProjects.path(k.ID, l.file)) }; assertTrue(AppDisk.exists(DesignProjects.path(p.id, disco(p).page.items.last().file!!)))
+    }
 }

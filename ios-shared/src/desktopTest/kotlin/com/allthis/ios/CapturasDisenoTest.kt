@@ -116,4 +116,18 @@ class CapturasDisenoTest {
         IosThemes.all.forEach { captura("paginas_tema_${it.key}", it.key, 390, 844, 1f, Screen.Design(p.id), listOf(Offset(175f, 28f))) }
         captura("inicio_paginas", "sage", 390, 844, 1f, Screen.Designs); captura("paginas_tumbado", "sage", 844, 390, 1f, Screen.Design(p.id), listOf(Offset(629f, 28f)))
     }
+
+    /** Entrega D5: «Mi estilo», una plantilla con él y un diseño antes y después. */
+    @Test fun miEstilo() {
+        val k = com.allthis.ios.data.DesignKit
+        listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l -> captura("estilo_vacio_${w}_letra${(l * 100).toInt()}", "sage", w, h, l, Screen.DesignKit) } }
+        listOf(0xFF7A1FA2, 0xFFF4C430, 0xFF1B2F55, 0xFFFAF1DD).forEach { k.color(it) }; k.fonts(com.allthis.ios.data.DesignFont.GEORGIA, null); repeat(2) { k.addLogo(k.bringLogo(FotoFicticia.archivo(300, 200)).getOrThrow()) }
+        listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l ->
+            val fin = "${w}_letra${(l * 100).toInt()}"
+            captura("estilo_$fin", "sage", w, h, l, Screen.DesignKit); captura("estilo_plantilla_$fin", "sage", w, h, l, Screen.DesignTemplates, listOf(Offset(w * 0.25f, if (l == 1f) 330f else 400f), Offset(if (l == 1f) 170f else 240f, h - 100f)))
+            captura("estilo_anadir_$fin", "sage", w, h, l, Screen.Design(id), listOf(grupo(w, h, 0)))
+        } }
+        IosThemes.all.forEach { captura("estilo_tema_${it.key}", it.key, 390, 844, 1f, Screen.DesignKit) }
+        val d = DesignProjects.load(id).project!!; val otro = DesignProjects.create("Con mi estilo", k.load().getOrThrow().on(d.pages).map { p -> p.copy(items = p.items.filter { it.file == null }) }).getOrThrow(); captura("estilo_despues", "sage", 390, 844, 1f, Screen.Design(otro.id)); captura("estilo_inicio", "sage", 390, 844, 1f, Screen.Designs)
+    }
 }

@@ -1,0 +1,185 @@
+package com.allthis.ios.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+// Estudio de diseño, entrega D5: «Mi estilo». Colores, letras y logos propios para usarlos en cualquier diseño.
+
+/** [title] y [body]: letra de los títulos y del resto; null = la que lleve cada diseño. */
+@Serializable
+data class DesignKitData(val colors: List<Long> = emptyList(), val title: DesignFont? = null, val body: DesignFont? = null, val logos: List<DesignImage> = emptyList()) {
+    /** ¿Hay algo que poner en un diseño? */
+    val dresses get() = colors.isNotEmpty() || title != null || body != null
+    /** Cinco tonos para las plantillas. Null si no hay colores. */
+    fun tones(): DesignTones? = if (colors.isEmpty()) null else DesignTones(KitColors.five(colors))
+
+    /** Un título que se ha encogido para caber en su sitio sigue siendo un título. */
+    private fun lettered(p: DesignPage): DesignPage = if (title == null && body == null) p else p.copy(items = p.items.map { i ->
+        if (i.kind != DesignKind.TEXT || i.locked) i else i.copy(font = (if (big(p, if (i.room > 0f && i.roomFont > 0f) i.roomFont else i.fontSize)) title else body) ?: i.font)
+    })
+
+    /** La plantilla [t] con este estilo. */
+    fun on(t: DesignTemplate): List<DesignPage> = (tones()?.let { t.pages(it) } ?: t.pages()).map(::lettered)
+
+    /** Un diseño ya hecho con este estilo: cada color pasa al propio que le toca por lo claro que es, y todo texto se sigue leyendo, salvo encima de una foto. Lo fijado no cambia. */
+    fun on(pages: List<DesignPage>): List<DesignPage> {
+        val t = tones() ?: return pages.map(::lettered)
+        val free = pages.flatMap { p -> p.items.filter { !it.locked && it.kind != DesignKind.IMAGE }.flatMap { listOfNotNull(it.color, it.color2) } + listOfNotNull(p.background, p.background2) }
+        val to = KitColors.match(free, tones(t))
+        return pages.map { p ->
+            val q = p.copy(background = p.background?.let(to::getValue), background2 = p.background2?.let(to::getValue), items = p.items.map { i ->
+                if (i.locked || i.kind == DesignKind.IMAGE) i else i.copy(color = to.getValue(i.color), color2 = i.color2?.let(to::getValue))
+            })
+            // Un texto fijado conserva su color: lo que tiene debajo solo puede pasar a uno con el que se siga leyendo como antes.
+            val fixed = p.items.indices.filter { p.items[it].kind == DesignKind.TEXT && p.items[it].locked }.flatMap { n -> grounds(p, n).map { g -> Triple(g, n, minOf(need(p, n), least(inks(p, n), colors(p, g)))) } }
+            fun ok(g: Int, c: Long) = fixed.all { (at, n, need) -> at != g || least(inks(p, n), listOf(c)) >= need - 0.001 }
+            fun keeps(g: Int, now: Long, before: Long) = if (ok(g, now)) now else tones(t).filter { ok(g, it) }.minByOrNull { DesignTones.contrast(it, now) } ?: listOf(KitColors.WHITE, KitColors.BLACK).firstOrNull { ok(g, it) } ?: before
+            val held = q.copy(background = q.background?.let { keeps(-1, it, p.background!!) }, background2 = q.background2?.let { keeps(-1, it, p.background2!!) }, items = q.items.mapIndexed { g, i ->
+                if (i.locked || i.kind != DesignKind.SHAPE) i else i.copy(color = keeps(g, i.color, p.items[g].color), color2 = i.color2?.let { keeps(g, it, p.items[g].color2!!) })
+            })
+            fun all(from: DesignPage) = from.items.indices.fold(from) { l, n -> if (l.items[n].kind == DesignKind.TEXT && !l.items[n].locked) readable(l, n, t, ::ok) else l }
+            // Dos textos pueden compartir fondo: si el segundo lo ha cambiado, se vuelve a mirar el primero.
+            var r = all(held); repeat(3) { r = all(r) }
+            lettered(r)
+        }
+    }
+
+    private fun tones(t: DesignTones) = listOf(t.ink, t.strong, t.mid, t.soft, t.paper)
+    private fun inks(p: DesignPage, n: Int) = p.items[n].let { listOfNotNull(it.color, it.color2) }
+    private fun least(inks: List<Long>, on: List<Long>) = inks.minOf { c -> on.minOfOrNull { DesignTones.contrast(c, it) } ?: 21.0 }
+    /** Contraste que pide el texto [n]: uno grande se lee con menos. */
+    private fun need(p: DesignPage, n: Int) = if (big(p, p.items[n].fontSize)) 3.0 else 4.5
+    /** Colores del fondo [g]: el objeto con ese número de orden o, con −1, la página. */
+    private fun colors(p: DesignPage, g: Int) = if (g < 0) listOfNotNull(p.background, p.background2) else inks(p, g)
+
+    /** Qué hay debajo de las letras del texto [n], empezando por su centro. Aquí no se puede medir: el ancho de lo escrito es aproximado. */
+    private fun grounds(p: DesignPage, n: Int): List<Int> {
+        val i = p.items[n]; val r = i.rotation * kotlin.math.PI / 180
+        val wide = minOf(i.w, i.text.lines().maxOf { it.length } * i.fontSize * (0.5f + i.spacing)); val side = (i.w - wide) / 2 * when (i.align) { DesignAlign.LEFT -> -1; DesignAlign.CENTER -> 0; DesignAlign.RIGHT -> 1 }
+        return listOf(0f to 0f, -0.4f to 0f, 0.4f to 0f, 0f to -0.35f, 0f to 0.35f).map { (a, b) ->
+            val dx = side + a * wide; val dy = b * i.h; val x = i.x + (dx * kotlin.math.cos(r) - dy * kotlin.math.sin(r)).toFloat(); val y = i.y + (dx * kotlin.math.sin(r) + dy * kotlin.math.cos(r)).toFloat()
+            p.items.take(n).indexOfLast { it.kind != DesignKind.TEXT && it.opacity > 0.6f && it.covers(x, y) }
+        }.distinct()
+    }
+
+    /** Que el texto número [n] se lea sobre lo que tiene debajo: cambia su color y, si es un degradado en el que nada se lee, el segundo color de este (a uno que valga según [ok]). */
+    private fun readable(p: DesignPage, n: Int, t: DesignTones, ok: (Int, Long) -> Boolean): DesignPage {
+        val under = grounds(p, n); val u = under.first(); val need = need(p, n)
+        fun photo(g: Int) = p.items.getOrNull(g)?.kind == DesignKind.IMAGE
+        // Encima de una foto no se sabe qué color hay: se queda el que le toca.
+        val main = colors(p, u); if (photo(u) || main.isEmpty()) return p
+        val every = main + under.drop(1).filter { !photo(it) }.flatMap { colors(p, it) }
+        fun reads(c: Long, on: List<Long>) = least(listOf(c), on) >= need
+        fun best(on: List<Long>) = listOf(t.paper, t.ink).maxBy { least(listOf(it), on) }.takeIf { reads(it, on) } ?: listOf(KitColors.WHITE, KitColors.BLACK).maxBy { least(listOf(it), on) }
+        fun text(q: DesignPage, c: Long) = q.copy(items = q.items.mapIndexed { m, x -> if (m == n) x.copy(color = c, color2 = null) else x })
+        if (inks(p, n).all { reads(it, every) }) return p
+        if (reads(best(every), every)) return text(p, best(every))
+        // Pisa dos fondos y no hay color que valga para los dos: manda el del centro.
+        if (inks(p, n).all { reads(it, main) }) return p
+        if (main.size == 1 || p.items.getOrNull(u)?.locked == true || reads(best(main), main)) return text(p, best(main))
+        // Otro tono propio parecido con el que sí se lea; el último recurso es dejarlo liso.
+        val a = main[0]; val calm = tones(t).filter { it != a && ok(u, it) && reads(best(listOf(a, it)), listOf(a, it)) }.minByOrNull { DesignTones.contrast(it, main[1]) }
+        val q = if (u < 0) p.copy(background2 = calm) else p.copy(items = p.items.mapIndexed { m, x -> if (m == u) x.copy(color2 = calm) else x })
+        return text(q, best(listOfNotNull(a, calm)))
+    }
+
+    private fun big(p: DesignPage, size: Float) = size >= minOf(p.width, p.height) * 0.055f
+}
+
+/** Cuentas de color de «Mi estilo». */
+internal object KitColors {
+    private fun parts(c: Long) = listOf(16, 8, 0).map { ((c shr it) and 255).toInt() }
+    fun mix(a: Long, b: Long, k: Double): Long = parts(a).zip(parts(b)).fold(0L) { n, (x, y) -> (n shl 8) or (x + (y - x) * k).toLong().coerceIn(0, 255) } or 0xFF000000
+    private fun vivid(c: Long) = parts(c).let { it.max() - it.min() }
+    const val BLACK = 0xFF000000; const val WHITE = 0xFFFFFFFF
+    /** [c] hacia [to], lo justo para que se cumpla [ok]. */
+    private fun until(c: Long, to: Long, ok: (Long) -> Boolean): Long { for (n in 0..50) mix(c, to, n / 50.0).let { if (ok(it)) return it }; return to }
+
+    /** Cinco tonos de oscuro a claro a partir de los colores elegidos, sean los que sean, con contraste de sobra entre los extremos. */
+    fun five(colors: List<Long>): List<Long> {
+        val l = colors.map { it or 0xFF000000 }.distinct().sortedBy(DesignTones::light)
+        val ink = until(l.first(), BLACK) { DesignTones.contrast(it, WHITE) >= 12 }
+        val paper = until(l.last(), WHITE) { DesignTones.contrast(it, ink) >= 11 && DesignTones.contrast(it, WHITE) <= 1.25 }
+        // En medio, los más vivos; si faltan, versiones más claras del principal.
+        val main = l.maxBy(::vivid)
+        val own = l.filter { it != ink && it != paper }.sortedByDescending(::vivid).take(3)
+        val three = (own + listOf(mix(main, WHITE, 0.35), mix(main, WHITE, 0.7), mix(main, BLACK, 0.3)).take(3 - own.size)).sortedBy(DesignTones::light)
+        val strong = until(three[0], ink) { DesignTones.contrast(it, paper) >= 3.4 }
+        val soft = until(three[2], paper) { DesignTones.contrast(it, ink) >= 5.2 }
+        return listOf(ink, strong, three[1], soft, paper)
+    }
+
+    /** A cada color de [used], el de [tones] más parecido en claridad; dos distintos no acaban en el mismo mientras haya sitio. */
+    fun match(used: List<Long>, tones: List<Long>): Map<Long, Long> {
+        val l = used.distinct().sortedBy(DesignTones::light); val at = tones.map(DesignTones::light)
+        val near = l.map { c -> val v = DesignTones.light(c); at.indices.minBy { kotlin.math.abs(at[it].pow13() - v.pow13()) } }.toIntArray()
+        // Uno que ya lleva estos tonos se queda igual.
+        if (l.size <= tones.size && !l.all { it in tones || it == BLACK || it == WHITE }) {
+            for (n in 1..near.lastIndex) near[n] = maxOf(near[n], near[n - 1] + 1)
+            for (n in near.indices.reversed()) near[n] = minOf(near[n], tones.size - (near.size - n))
+        }
+        return l.withIndex().associate { (n, c) -> c to tones[near[n]] }
+    }
+    /** La claridad como la nota el ojo. */
+    private fun Double.pow13() = kotlin.math.cbrt(this)
+}
+
+/**
+ * «Mi estilo», en Documentos/disenos/mi-estilo/: `estilo.json` y las copias de los logos. Como los estilos y las favoritas: lo que no se
+ * puede leer no se toma por vacío ni se pisa. Un diseño lleva su propia copia del logo: quitarlo de aquí no lo cambia.
+ */
+object DesignKit {
+    /** Nombre de la carpeta. No es un número de diseño: la lista no lo enseña. */
+    const val ID = "mi-estilo"
+    const val MAX_COLORS = 12
+    const val MAX_LOGOS = 10
+    private const val PROBLEM = "No se puede leer tu estilo ahora. No se ha borrado nada."
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+    private fun path() = DesignProjects.path(ID, "estilo.json")
+
+    private val _state = MutableStateFlow(Result.success(DesignKitData()))
+    val state: StateFlow<Result<DesignKitData>> = _state.asStateFlow()
+
+    fun load(): Result<DesignKitData> = read().also { _state.value = it }
+
+    private fun read(): Result<DesignKitData> {
+        if (!AppDisk.exists(path())) return Result.success(DesignKitData())
+        val k = AppDisk.readText(path())?.let { t -> runCatching { json.decodeFromString<DesignKitData>(t) }.getOrNull() }
+        // Un nombre de archivo raro no puede llevar a otra carpeta.
+        if (k == null || k.logos.any { !DesignProjects.safeFile(it.file) || it.width <= 0 || it.height <= 0 }) return Result.failure(IllegalStateException(PROBLEM))
+        return Result.success(k)
+    }
+
+    /** Devuelve el motivo si no se ha podido cambiar. */
+    private fun change(f: (DesignKitData) -> DesignKitData): String? {
+        val now = load().getOrElse { return it.message }; val next = f(now)
+        if (next == now) return null
+        if (!AppDisk.writeText(path(), json.encodeToString(next))) return "No se ha podido guardar tu estilo (¿falta espacio?)."
+        _state.value = Result.success(next); return null
+    }
+
+    /** Añade [c] o, con [instead], lo pone en el sitio de otro. */
+    fun color(c: Long, instead: Long? = null): String? {
+        val l = load().getOrElse { return it.message }.colors
+        if (c in l && c != instead) return "Ese color ya está."
+        if (instead == null && l.size >= MAX_COLORS) return "Ya hay $MAX_COLORS colores. Quita alguno para añadir otro."
+        return change { k -> k.copy(colors = if (instead == null) k.colors + c else k.colors.map { if (it == instead) c else it }) }
+    }
+    fun removeColor(c: Long): String? = change { it.copy(colors = it.colors - c) }
+    fun fonts(title: DesignFont?, body: DesignFont?): String? = change { it.copy(title = title, body = body) }
+
+    /** Copia la foto [tempPath] a la carpeta. Fuera del hilo principal; hasta [addLogo] no cuenta. */
+    fun bringLogo(tempPath: String): Result<DesignImage> = DesignProjects.bring(ID, tempPath)
+    /** Apunta un logo ya copiado. En el hilo de la interfaz, como los demás cambios: así no se pisan. */
+    fun addLogo(img: DesignImage): String? {
+        val k = load().getOrNull()
+        val problem = if (k != null && k.logos.size >= MAX_LOGOS) "Ya hay $MAX_LOGOS logos. Quita alguno para añadir otro." else change { it.copy(logos = it.logos + img) }
+        if (problem != null) AppDisk.delete(DesignProjects.path(ID, img.file))
+        return problem
+    }
+    /** Primero deja de contar y luego se borra: si algo falla a mitad, no queda un logo sin archivo. */
+    fun removeLogo(file: String, erase: (String) -> Unit = { AppDisk.delete(it) }): String? = change { k -> k.copy(logos = k.logos.filter { it.file != file }) }.also { if (it == null) erase(DesignProjects.path(ID, file)) }
+}

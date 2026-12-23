@@ -191,11 +191,11 @@ medicamentos; 5) mi alquiler.
 | 1 | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 1b. Fidelidad del original | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 2–8 | Pendientes |
-| Estudio de diseño D1–D7 | **D1 a D4 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D5–D7 pendientes |
+| Estudio de diseño D1–D7 | **D1 a D5 hechas en el PC** (sin archivos de letra propios) (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D6 y D7 pendientes |
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloque 1 y D1–D4 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloque 1 y D1–D5 terminados en el PC, sin archivos de letra propios)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -203,7 +203,7 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
 
 **Orden a partir de aquí:**
 1. **1b. Fidelidad: hecho** (PROGRESS, «bloque 1b»). Añade `data/PhotoPicker.kt` y `PhotoProjects.renderSmall`.
-2. **D1 a D4 del estudio de diseño: hechos en el PC** (PROGRESS, 23-dic).
+2. **D1 a D5 del estudio de diseño: hechos en el PC** (PROGRESS, 23-dic).
    - Hecho: `data/Design.kt` (objetos, capas, bloqueo, ajuste a guías, historial, tamaños), `ui/DesignDraw.kt` (un solo dibujo para el
      lienzo y para exportar, con Skia en iPhone y PC), `ui/ImageCodec.kt` (PNG y JPEG) y `data/PdfPages.kt` (PDF propio). `DisenoTest`.
    - Decisión: el PDF lleva cada página como imagen, porque Skiko 0.9.22.2 no incluye PDF. El texto no se puede seleccionar y hay que
@@ -213,7 +213,8 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - Por comprobar en un iPhone: un PNG en Display P3 (captura con rojo intenso) puede verse con menos color.
    - Varias páginas: `data/DesignPages.kt` (historial con cada versión de página una sola vez; `pid` es el número propio de la página),
      `ui/DesignPagesPanel.kt` y `data/DesignTemplatesPages.kt`. Pruebas: `DisenoPaginasTest`.
-   - Siguiente entrega: D5 (mi estilo: logos, colores y fuentes propios).
+   - Mi estilo (D5): `data/DesignKit.kt` y `ui/DesignKitScreen.kt`. Prueba: `DisenoMiEstiloTest`. Falta traer archivos de letra.
+   - Siguiente: archivos de letra propios (D5b) y después D6 (adaptar formato).
 3. **Bloque 2** (color avanzado y máscaras) y el resto de las dos tablas.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
