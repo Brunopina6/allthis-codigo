@@ -15,6 +15,10 @@ import com.allthis.ios.data.Designs
 import com.allthis.ios.data.PdfPages
 import com.allthis.ios.data.PhotoExport
 import com.allthis.ios.data.blank
+import com.allthis.ios.data.chosen
+import com.allthis.ios.data.grouped
+import com.allthis.ios.data.isGroup
+import com.allthis.ios.data.locked
 import com.allthis.ios.data.withBackground
 import com.allthis.ios.ui.DesignExport
 import com.allthis.ios.ui.DesignExportRequest
@@ -60,6 +64,22 @@ class DisenoPaginasTest {
         assertEquals(h0, h0.remove(0), "la última no se quita"); assertNull(h0.steps.firstOrNull(), "con una sola página se guarda como antes")
         // Cada versión de una página se guarda una vez: 6 pasos con 3 páginas son 4 hojas.
         assertEquals(4, h5.states.size)
+    }
+
+    /** Llevar objetos a otra página: un solo paso, con su grupo, sin mezclar números ni tocar lo fijado. */
+    @Test fun llevarAOtraPagina() {
+        val p = hoja(0).plus(forma).plus(forma.copy(x = 90f)).plus(forma.copy(x = 130f)).grouped(setOf(1, 2)); val q = hoja(1).plus(forma.copy(y = 20f)).plus(forma.copy(y = 30f)).grouped(setOf(1, 2)); val h = DesignHistory(listOf(p)).insert(0, q)
+        val (m, n) = h.carry(setOf(1, 2), 0, 1, copy = false); assertEquals(setOf(3, 4), n); assertEquals(h.size + 1, m.size); assertEquals(1, m.at); assertEquals(listOf(3), m.pages[0].items.map { it.id })
+        assertEquals(listOf(50f, 90f), m.pages[1].chosen(n).map { it.x }, "en el mismo sitio"); assertEquals(listOf(1, 2, 3, 4), m.pages[1].items.map { it.id }); assertTrue(m.pages[1].isGroup(n) && m.pages[1].isGroup(setOf(1, 2)), "dos grupos distintos"); assertEquals(h.pages, m.undo().pages); assertEquals(m.pages, m.undo().redo().pages)
+        // Uno solo de un grupo: allí va suelto y el que se queda también.
+        h.carry(setOf(1), 0, 1, copy = false).let { (x, k) -> assertEquals(0, x.pages[1].item(k.single())!!.group); assertTrue(x.pages[0].items.none { it.group != 0 }) }
+        // Copiar deja el original; a una nueva, con el mismo fondo y detrás.
+        h.carry(setOf(3), 0, null, copy = true).let { (x, k) -> assertEquals(p.items, x.pages[0].items); assertEquals(3, x.pages.size); assertEquals(1, x.at); assertEquals(p.background, x.pages[1].background); assertEquals(setOf(1), k); assertEquals(3, x.orden.toSet().size); assertEquals(q.items, x.pages[2].items) }
+        // Lo fijado no se mueve, pero se copia, y la copia se puede tocar.
+        val f = h.push(p.locked(setOf(3), true), 0); assertEquals(f to emptySet(), f.carry(setOf(3), 0, 1, copy = false)); f.carry(setOf(3), 0, 1, copy = true).let { (x, k) -> assertTrue(x.pages[0].item(3)!!.locked && !x.pages[1].item(k.single())!!.locked) }
+        // Lo imposible no hace nada.
+        for ((ids, to) in listOf(setOf(1) to 0, setOf(1) to 7, setOf(99) to 1, emptySet<Int>() to 1)) assertEquals(h to emptySet(), h.carry(ids, 0, to, copy = false))
+        var lleno = h; while (!lleno.full) lleno = lleno.insert(0, hoja(2)); assertEquals(lleno to emptySet(), lleno.carry(setOf(1), 0, null, copy = true))
     }
 
     @Test fun losTopes() {

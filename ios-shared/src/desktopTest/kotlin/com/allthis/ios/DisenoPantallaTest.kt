@@ -607,6 +607,29 @@ class DisenoPantallaTest {
         val p = con(forma); abre(Screen.Designs); espera("diseno-otro-tamano-${p.id}"); tocaPanel("diseno-otro-tamano-${p.id}"); espera("formato-despues"); assertEquals(p, disco(p)); adaptado(); tocaPanel("formato-aqui"); espera("diseno-lienzo"); assertEquals(1080, disco(p).page.width)
     }
 
+    /** Llevar lo elegido a otra página: se ve allí, elegido, y se deshace de una vez. */
+    @Test fun llevarAOtraPagina() {
+        val p = con(forma, forma.copy(x = 700f)); abreDiseno(p); toca("editor-grupo-capas"); tocaPanel("diseno-capa-1"); toca("editor-grupo-objeto"); tocaPanel("diseno-llevar"); toca("diseno-llevar-cancelar"); assertEquals(p, disco(p))
+        tocaPanel("diseno-llevar"); tocaPanel("diseno-llevar-nueva"); disco(p).let { d -> assertEquals(listOf(1, 1), d.pages.map { it.items.size }); assertEquals(300f, d.pages[1].items.single().x) }
+        rule.onNodeWithTag("diseno-elegido").assertTextContains("Rectángulo"); rule.onNodeWithTag("diseno-mensaje").assertTextContains("página 2", substring = true)
+        // De vuelta, como copia.
+        tocaPanel("diseno-llevar"); toca("diseno-llevar-copiar"); tocaPanel("diseno-pagina-0"); assertEquals(listOf(2, 1), disco(p).pages.map { it.items.size }); toca("diseno-deshacer"); toca("diseno-deshacer"); assertEquals(p.pages, disco(p).pages)
+        // Fijado: solo se copia, y se dice.
+        toca("editor-grupo-capas"); tocaPanel("diseno-candado-1"); tocaPanel("diseno-capa-1"); toca("editor-grupo-objeto"); tocaPanel("diseno-llevar"); assertTrue(hay("diseno-llevar-fijado") && !hay("diseno-llevar-mover")); tocaPanel("diseno-llevar-nueva"); assertEquals(listOf(2, 1), disco(p).pages.map { it.items.size }); assertTrue(objeto(p, 1).locked)
+    }
+
+    /** En una ventana del tamaño del teléfono: los diálogos ocupan la ventana entera, no la caja de las otras pruebas. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun llevarCabeConLetraGrande() {
+        val pages = DesignTemplates.get("propuesta")!!.pages()
+        for ((w, h) in listOf(320 to 548, 430 to 760)) for (l in listOf(1f, 1.5f, 2f)) for (fijado in listOf(false, true)) androidx.compose.ui.test.runSkikoComposeUiTest(Size(w.toFloat(), h.toFloat()), Density(1f, l)) {
+            var va: Pair<Int?, Boolean>? = null
+            setContent { com.allthis.core.designsystem.theme.AllThisTheme { com.allthis.ios.ui.CarryDialog("x", pages, 0, 1, fijado, {}) { n, c -> va = n to c } } }
+            for (t in listOfNotNull("diseno-llevar-mover".takeIf { !fijado }, "diseno-llevar-copiar".takeIf { !fijado }, "diseno-pagina-1", "diseno-llevar-nueva")) { if (t == "diseno-pagina-1") onNodeWithTag("diseno-llevar-lista").performScrollTo(); val n = onNodeWithTag(t).performScrollTo().assertIsDisplayed().fetchSemanticsNode(); val r = n.boundsInRoot; assertTrue(n.size.height >= 43.5f && r.left >= 0 && r.right <= w && r.height >= 43f, "$w/$l $t $r") }
+            onNodeWithTag("diseno-llevar-cancelar").assertIsDisplayed(); onNodeWithTag("diseno-llevar-nueva").performClick(); assertEquals(null to fijado, va)
+        }
+    }
+
     /** Desde la lista: tras la copia se vuelve a la lista; tras cambiar el diseño se está en el editor, también si la app se bloquea. */
     @Test fun adaptarVuelveDondeSePidio() {
         val p = con(forma); fun pide() { espera("diseno-otro-tamano-${p.id}"); tocaPanel("diseno-otro-tamano-${p.id}"); espera("formato-despues"); adaptado() }

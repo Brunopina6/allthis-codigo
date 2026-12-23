@@ -13,14 +13,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +76,28 @@ internal fun PagesPanel(id: String, pages: List<DesignPage>, here: Int, notice: 
     }
     SubtleButton("Adaptar a otro tamaño", adapt, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-adaptar"), icon = AllThisIcons.Image)
     DesignHint(if (full) "Un diseño puede tener hasta ${DesignHistory.MAX_PAGES} páginas." else if (pages.size == 1) "La página nueva sale en blanco, con la misma medida y el mismo fondo." else "Toca una página para verla y cambiarla. En Exportar, el PDF las lleva todas.")
+}
+
+/** Elegir a qué página va lo elegido. [locked]: hay algo fijado, y entonces solo se copia. [go]: el número de la página, o null para una nueva. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CarryDialog(id: String, pages: List<DesignPage>, here: Int, count: Int, locked: Boolean, close: () -> Unit, go: (Int?, Boolean) -> Unit) {
+    var copy by remember { mutableStateOf(locked) }
+    AlertDialog(
+        onDismissRequest = close, title = { Text("Llevar a otra página") },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (locked) Text("Hay algo fijado, así que se copia y aquí no cambia nada.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("diseno-llevar-fijado"))
+            else FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Toggle("Mover", !copy, "diseno-llevar-mover") { copy = false }; Toggle("Copiar", copy, "diseno-llevar-copiar") { copy = true }
+            }
+            Text((if (count == 1) "Queda" else "Quedan") + " en el mismo sitio" + (if (pages.size > 1) " de la página que toques." else "."), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
+            if (pages.size > 1) LazyRow(Modifier.fillMaxWidth().testTag("diseno-llevar-lista"), rememberLazyListState(maxOf(0, here - 1)), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(pages.withIndex().filter { it.index != here }, key = { it.value.pid }) { (n, p) -> Thumb(id, p, n, pages.size, false) { go(n, copy) } }
+            }
+            if (pages.size < DesignHistory.MAX_PAGES) SubtleButton("A una página nueva", { go(null, copy) }, Modifier.heightIn(min = 48.dp).testTag("diseno-llevar-nueva"), icon = AllThisIcons.Add)
+        } },
+        confirmButton = {}, dismissButton = { TextButton(close, Modifier.testTag("diseno-llevar-cancelar")) { Text("Cancelar") } },
+    )
 }
 
 @Composable

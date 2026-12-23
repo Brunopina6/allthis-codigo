@@ -1,5 +1,14 @@
 # Progreso
 
+## 23-dic-2026 · Estudio de diseño: llevar objetos a otra página (hecho en el PC)
+
+- **«Llevar a otra página»** con uno o varios elegidos: mover o copiar, a una página que ya existe (se ven en miniatura) o a una nueva.
+  Quedan en el mismo sitio, los grupos siguen siendo grupos y se deshace de una vez (`DesignHistory.carry`). Lo fijado solo se copia.
+
+Pruebas: las 10 clases del estudio y ArquitecturaTest (144 pruebas), EXIT 0. Fase roja: 8 reglas rotas a propósito, detectadas. El diálogo
+se mide en ventanas de 320 y 430 con letra 100, 150 y 200 %, y se han mirado sus capturas y los 15 temas. Compila para iPhone (EXIT 0).
+Sin revisión independiente. Sin probar en simulador ni en iPhone.
+
 ## 23-dic-2026 · Estudio de diseño, entrega D6: «Otro tamaño» (hecha en el PC)
 
 - **Pasar un diseño a otra medida**, desde la lista o desde Páginas. Se ve antes y después, página a página, y nada cambia hasta aceptar:

@@ -216,7 +216,8 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - Mi estilo (D5): `data/DesignKit.kt` y `ui/DesignKitScreen.kt`. Prueba: `DisenoMiEstiloTest`.
    - Letras propias (D5b): `data/DesignLetters.kt` y los dos `DesignLetters*.kt` de cada plataforma. Prueba: `DisenoLetrasTest`.
    - Otro tamaño (D6): `data/DesignAdapt.kt` y `ui/DesignAdaptScreen.kt`. Prueba: `DisenoFormatoTest`.
-   - Falta: pasar objetos de una página a otra y comparar con Canva los mismos trabajos, con medidas. D7 espera al motor de vídeo.
+   - Llevar objetos a otra página: hecho (`DesignHistory.carry`, `CarryDialog`).
+   - Falta: comparar con Canva los mismos trabajos, con medidas. D7 espera al motor de vídeo.
 3. **Bloque 2** (color avanzado y máscaras) y el resto de las dos tablas.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.

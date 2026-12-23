@@ -66,6 +66,19 @@ data class DesignHistory(val states: List<DesignPage>, val index: Int = 0, val s
     fun remove(n: Int): DesignHistory = pages.let { l -> if (l.size == 1) this else push(l.filterIndexed { i, _ -> i != n }, minOf(n, l.size - 2)) }
     fun move(n: Int, by: Int): DesignHistory { val to = n + by; return if (to !in pages.indices) this else push(pages.toMutableList().apply { add(to, removeAt(n)) }, to) }
 
+    /**
+     * Lleva los objetos [ids] de la página [from] a la [to], o a una nueva detrás de ella si [to] es null, en un solo paso. Con [copy] se
+     * quedan también donde estaban. Lo fijado solo se copia. Devuelve también sus números allí; vacío si no se ha hecho nada.
+     */
+    fun carry(ids: Set<Int>, from: Int, to: Int?, copy: Boolean): Pair<DesignHistory, Set<Int>> {
+        val l = pages.toMutableList(); val p = l.getOrNull(from); val nothing = this to emptySet<Int>()
+        if (p == null || p.chosen(ids).isEmpty() || to == from || to != null && to !in l.indices || to == null && full || !copy && !p.canMove(ids)) return nothing
+        val (q, new) = (if (to == null) p.blank().copy(pid = top + 1) else l[to]).receive(p.chosen(ids))
+        if (!copy) l[from] = p.without(ids)
+        if (to == null) l.add(from + 1, q) else l[to] = q
+        return push(l, to ?: (from + 1)) to new
+    }
+
     /** Pone una foto donde se pidió. Si su página ya no está, en la que cambió la última. Devuelve también en cuál ha quedado. */
     fun photo(img: DesignImage, into: DesignSpot?, or: Int = at): Pair<DesignHistory, Int> { val n = where(into?.page).takeIf { it >= 0 } ?: or; return push(pages[n].photo(img, into), n) to n }
 

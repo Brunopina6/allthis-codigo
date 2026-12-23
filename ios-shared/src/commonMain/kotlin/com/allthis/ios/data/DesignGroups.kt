@@ -94,6 +94,14 @@ fun DesignPage.duplicated(ids: Set<Int>): Pair<DesignPage, Set<Int>> {
     return copy(items = items.take(top + 1) + copies + items.drop(top + 1)).tidy() to copies.map { it.id }.toSet()
 }
 
+/** [l], de otra página, encima de todo y en el mismo sitio. Cada grupo llega como un grupo propio. Devuelve también sus números. */
+fun DesignPage.receive(l: List<DesignItem>): Pair<DesignPage, Set<Int>> {
+    var id = items.maxOfOrNull { it.id } ?: 0; val first = items.maxOfOrNull { it.group } ?: 0
+    val groups = l.map { it.group }.filter { it != 0 }.distinct().withIndex().associate { (n, g) -> g to first + 1 + n }
+    val new = l.map { it.copy(id = ++id, locked = false, group = groups[it.group] ?: 0) }
+    return copy(items = items + new).tidy() to new.map { it.id }.toSet()
+}
+
 fun DesignPage.without(ids: Set<Int>): DesignPage = if (!canMove(ids)) this else copy(items = items.filter { it.id !in ids }).tidy()
 fun DesignPage.locked(ids: Set<Int>, on: Boolean): DesignPage = copy(items = items.map { if (it.id in ids) it.copy(locked = on) else it })
 

@@ -47,6 +47,18 @@ class CapturasDisenoTest {
         assertTrue(f.length() > 8_000, "captura vacía: $nombre")
     }
 
+    /** El diálogo de llevar a otra página, solo, en una ventana del tamaño del teléfono. */
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test fun llevarAOtraPagina() {
+        val pages = com.allthis.ios.data.DesignTemplates.get("propuesta")!!.pages(); val antes = com.allthis.core.designsystem.theme.ThemeState.current
+        fun una(nombre: String, tema: String, w: Int, h: Int, letra: Float) {
+            com.allthis.core.designsystem.theme.ThemeState.current = IosThemes.byKey(tema)
+            val scene = ImageComposeScene(w * 2, h * 2, Density(2f, letra)) { com.allthis.core.designsystem.theme.AllThisTheme { com.allthis.ios.ui.CarryDialog(id, pages, 0, 1, false, {}) { _, _ -> } } }
+            repeat(20) { scene.render(it * 50_000_000L).close(); Thread.sleep(20) }; File(out, "$nombre.png").writeBytes(scene.render(1_100_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes); scene.close()
+        }
+        try { for ((w, h) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) una("llevar_${w}_letra${(l * 100).toInt()}", "sage", w, h, l); IosThemes.all.forEach { una("llevar_tema_${it.key}", it.key, 390, 600, 1f) } } finally { com.allthis.core.designsystem.theme.ThemeState.current = antes }
+    }
+
     private val grupos = listOf("anadir", "objeto", "capas", "fondo", "exportar")
     private fun grupo(w: Int, h: Int, n: Int) = Offset(8 + (w - 16) * (n + 0.5f) / 5, h - 26f)
 

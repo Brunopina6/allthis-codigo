@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +64,8 @@ import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.blank
+import com.allthis.ios.data.canMove
+import com.allthis.ios.data.chosen
 import com.allthis.ios.data.duplicated
 import com.allthis.ios.data.usedColors
 import com.allthis.ios.data.withBackground
@@ -114,6 +117,8 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     var touching by remember(id) { mutableStateOf(false) }
     var waiting by remember(id) { mutableStateOf(emptyList<Pair<DesignImage, DesignSpot?>>()) }
     var askLeave by remember(id) { mutableStateOf(false) }
+    /** Se está eligiendo a qué página va lo elegido. */
+    var carrying by remember(id) { mutableStateOf(false) }
     /** Se está viendo cómo quedaría en otra medida. */
     var looking by remember(id) { mutableStateOf(DesignShelf.looking(id)) }
     fun look(from: DesignShelf.Look?) { looking = from; DesignShelf.look(id, from) }
@@ -318,6 +323,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                     }, Modifier.padding(horizontal = 12.dp).testTag("diseno-poner-estilo"), icon = AllThisIcons.Star)
                     // Para rellenar una plantilla de varias páginas sin salir de la lista.
                     if (selected.isEmpty() && at < pages.lastIndex) SubtleButton("Seguir con la página ${at + 2}", { see(at + 1) }, Modifier.padding(horizontal = 12.dp).testTag("diseno-pagina-siguiente"), icon = AllThisIcons.ChevronRight)
+                    if (page.items.any { it.id in selected }) SubtleButton("Llevar a otra página", { commit(); carrying = true }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-llevar"), icon = AllThisIcons.Files)
                     if (selected.isNotEmpty() && page.items.any { it.kind != DesignKind.SHAPE && !it.locked }) SubtleButton("Ver todos los textos y fotos", { selected = emptySet(); several = false }, Modifier.padding(horizontal = 12.dp).testTag("diseno-ver-lista"))
                     }
                     "capas" -> LayersPanel(page, selected, { pick(it, whole = false) }, { i, up -> now { it.order(i, up) } }) { i -> now { p -> p.edit(i) { it.copy(locked = !it.locked) } } }
@@ -348,6 +354,13 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                 }
             }
         }
+    }
+
+    if (carrying) CarryDialog(id, pages, at, base().chosen(selected).size, !base().canMove(selected), { carrying = false }) { to, copy ->
+        carrying = false; val (h, new) = project.history.carry(selected, here(), to, copy)
+        if (new.isEmpty()) return@CarryDialog
+        keep(h); see(h.at); selected = new
+        DesignShelf.say(id, "${if (copy) "Copiado" else "Movido"} a la página ${h.at + 1}, que es la que se ve. Con Deshacer vuelve como estaba.")
     }
 
     writing?.let { w ->
