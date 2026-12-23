@@ -65,7 +65,7 @@ internal object PhotoLots {
                     if (p == null || e.problem != null || unsaved != null) { bad[id] = "${p?.name ?: "Una foto"}: ${e.problem ?: unsaved}"; return@withContext }
                     val h = next(p); if (h == p.history) { same++; return@withContext }
                     val err = PhotoProjects.save(p.copy(history = h, updatedAt = Store.now())).exceptionOrNull()?.message
-                    if (err == null) { done[id] = h; PhotoExporter.edited(id) } else bad[id] = "${p.name}: $err"
+                    if (err == null) { done[id] = h; PhotoExporter.edited(id); PhotoProjects.dropUnused(id, h) } else bad[id] = "${p.name}: $err"
                 } }
             } catch (e: Exception) { bad[id] = "Una foto: no se ha podido cambiar" }
             val s = say(done, same, bad.keys, failed(bad.values)); _state.update { s.copy(message = s.message?.ifEmpty { null }, undo = s.undo - gone, changes = it.changes + 1) }

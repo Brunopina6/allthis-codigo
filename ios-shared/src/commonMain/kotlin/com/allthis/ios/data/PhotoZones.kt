@@ -50,6 +50,8 @@ data class PhotoZone(
     /** Lo que encontró el iPhone; los trazos lo corrigen. En el archivo va aparte, y aquí solo su número. */
     val area: ZoneArea? = null,
     val areaAt: Int = -1,
+    /** Otra foto en lugar de lo que hay; los mandos actúan sobre ella. */
+    val photo: ZonePhoto? = null,
 ) {
     fun clamped(): PhotoZone {
         fun ok(v: Float, lo: Float, hi: Float, or: Float) = if (v.isNaN()) or else v.coerceIn(lo, hi)
@@ -63,20 +65,22 @@ data class PhotoZone(
 
     private fun colored(z: PhotoZone): PhotoZone {
         fun ok(v: Float, m: Float = 1f) = if (v.isNaN()) 0f else v.coerceIn(-m, m)
-        return copy(exposure = ok(z.exposure, 2f), contrast = ok(z.contrast), saturation = ok(z.saturation), warmth = ok(z.warmth), highlights = ok(z.highlights), shadows = ok(z.shadows), blur = ok(z.blur).coerceAtLeast(0f), fill = z.fill?.let { if (it == CLEAR) it else (it and 0xFFFFFF) or 0xFF000000 })
+        return copy(exposure = ok(z.exposure, 2f), contrast = ok(z.contrast), saturation = ok(z.saturation), warmth = ok(z.warmth), highlights = ok(z.highlights), shadows = ok(z.shadows), blur = ok(z.blur).coerceAtLeast(0f), photo = z.photo?.clamped(), fill = z.fill?.takeIf { z.photo == null }?.let { if (it == CLEAR) it else (it and 0xFFFFFF) or 0xFF000000 })
     }
 
     /** Solo su color, como una edición de la foto entera. */
     internal fun color() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, tone = PhotoTone(highlights = highlights, shadows = shadows))
     val blurs: Boolean get() = blur > 0f && fill == null
+    /** Pone otra cosa, en vez de cambiar lo que hay. */
+    val replaces: Boolean get() = fill != null || photo != null
     /** Cambia del todo lo que hay en un lado de lo encontrado: al otro se le limpia el borde. */
-    val cleans: Boolean get() = fill != null && kind.found
+    val cleans: Boolean get() = replaces && kind.found
     /** Mira lo que hay alrededor de cada píxel. */
-    internal val spread: Float get() = if (cleans) BlurGrid.EDGE else if (blurs) blur else 0f
+    internal val spread: Float get() = max(if (cleans) BlurGrid.EDGE else 0f, if (blurs) blur else 0f)
     /** Deja ver lo que haya detrás de la foto. */
     val clears: Boolean get() = fill == CLEAR
     /** Tiene algún mando puesto. */
-    val changes: Boolean get() = fill != null || blur > 0f || color() != PhotoEdit()
+    val changes: Boolean get() = replaces || blur > 0f || color() != PhotoEdit()
     /** Cambia algo de la foto. */
     val acts: Boolean get() = changes && (if (kind.found) area?.readable == true else kind != ZoneKind.BRUSH || invert || strokes.isNotEmpty())
 
@@ -89,8 +93,10 @@ data class PhotoZone(
 }
 
 /** Las zonas sobre un dibujo concreto: [a]…[ty] es la matriz que lleva de la foto ([srcW] × [srcH]) al resultado. */
-class ZoneMap private constructor(private val zones: List<PhotoZone>, private val srcW: Int, private val srcH: Int, private val a: Double, private val b: Double, private val c: Double, private val d: Double, private val tx: Double, private val ty: Double, private val ox: Int = 0, private val oy: Int = 0) : PixelPass {
-    fun window(x: Int, y: Int) = ZoneMap(zones, srcW, srcH, a, b, c, d, tx - x, ty - y, ox + x, oy + y)
+class ZoneMap private constructor(private val zones: List<PhotoZone>, private val srcW: Int, private val srcH: Int, private val a: Double, private val b: Double, private val c: Double, private val d: Double, private val tx: Double, private val ty: Double, private val ox: Int = 0, private val oy: Int = 0, private val pics: List<PixelRows> = emptyList()) : PixelPass {
+    fun window(x: Int, y: Int) = ZoneMap(zones, srcW, srcH, a, b, c, d, tx - x, ty - y, ox + x, oy + y, pics)
+    /** [pics]: las fotos de las zonas que llevan una, dibujadas para este mismo trozo. */
+    fun with(pics: List<PixelRows>) = ZoneMap(zones, srcW, srcH, a, b, c, d, tx, ty, ox, oy, pics)
     /** El lado mayor de la foto entera, en píxeles del resultado. */
     private val long = max(srcW, srcH) * sqrt(abs(a * d - b * c))
     /** Lo que hay que dibujar alrededor de un trozo para que salga igual que en la imagen entera. */
@@ -99,6 +105,7 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
     /** Una zona lista para usar. A lo largo de una fila, el sitio dentro de la zona avanza siempre lo mismo. */
     private inner class Worker(n: Int) {
         private val z = zones[n]; private val side = sides[n]
+        val pic: PixelRows? = if (z.photo == null) null else pics[zones.take(n).count { it.photo != null }]; private var line = IntArray(0)
         private val m = PhotoColor.matrix(z.color())
         /** Luces y sombras: la misma curva en los tres canales, medida de antemano. */
         private val curve = ToneMap.of(z.color())?.let { t -> val o = FloatArray(3); FloatArray(STEPS + 1) { val v = it / STEPS.toFloat(); t.apply(v, v, v, o); o[0] } }
@@ -116,6 +123,11 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
         /** Sin cambios de color. */
         private val plain = z.color() == PhotoEdit()
 
+        /** Los mandos de la zona, sobre un color. */
+        private fun look(c: FloatArray) { val cr = c[0]; val cg = c[1]; val cb = c[2]; for (n in 0..2) c[n] = tone((m[n * 5] * cr + m[n * 5 + 1] * cg + m[n * 5 + 2] * cb + m[n * 5 + 4]).coerceIn(0f, 1f)) }
+        /** Una fila de su foto. */
+        fun shot(y: Int, w: Int): IntArray { if (line.size != w) line = IntArray(w); pic!!.row(y, line); return line }
+
         /** Cuánto actúa en cada píxel de la fila [y]. */
         fun weights(y: Int, w: Int, k: FloatArray) {
             // El centro del primer píxel, llevado a la foto y de ahí a los ejes de la zona.
@@ -128,11 +140,20 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
         /** De lo opaco que había ([a]), lo que queda a la vista fuera de esta zona. Con la misma forma que la que quitó, los bordes casan justos y no se cuentan dos veces. */
         private fun left(a: Float, k: Float) = when (side) { 0 -> a * (1 - k); 1 -> min(a, 1 - k); else -> max(0f, a - k) }
         /** Lo que queda de opaco en [al] después de esta zona: quitar resta y poner un color encima vuelve a tapar. */
-        fun cover(w: Int, k: FloatArray, al: FloatArray) { if (z.fill != null) for (x in 0 until w) al[x] = left(al[x], k[x]).let { if (z.clears) it else min(1f, it + k[x]) } }
+        fun cover(w: Int, k: FloatArray, al: FloatArray) { if (z.replaces) for (x in 0 until w) al[x] = left(al[x], k[x]).let { if (z.clears) it else min(1f, it + k[x]) } }
 
         /** Cambia la fila [px] donde la zona actúa. [soft]: lo de alrededor, si desenfoca; [edge], si hay que limpiar el borde. [al]: lo opaco que han dejado las de antes, si alguna ha quitado algo. */
         fun row(y: Int, w: Int, px: FloatArray, k: FloatArray, soft: BlurGrid?, edge: BlurGrid.Edge?, al: FloatArray?) {
             weights(y, w, k); if (edge != null) for (x in 0 until w) if (fill == null || k[x] < 1f) edge.clean(x, y, k[x], px, x * 3)
+            // Otra foto, con sus propios ajustes.
+            if (pic != null) {
+                val row = shot(y, w); val c = FloatArray(3)
+                for (x in 0 until w) if (k[x] > 0f) {
+                    if (soft == null || !soft.at(x, y, c)) { val p = row[x]; c[0] = ((p shr 16) and 255) / 255f; c[1] = ((p shr 8) and 255) / 255f; c[2] = (p and 255) / 255f }
+                    if (!plain) look(c); val q = if (al == null) k[x] else k[x] / (left(al[x], k[x]) + k[x]); for (n in 0..2) { val i = x * 3 + n; px[i] += (c[n] - px[i]) * q }
+                }
+                al?.let { cover(w, k, it) }; return
+            }
             // Un color sobre algo medio transparente: lo que ya no se ve no lo mancha.
             if (al != null && fill != null) { for (x in 0 until w) if (k[x] > 0f) { val under = left(al[x], k[x]); val q = k[x] / (under + k[x]); for (n in 0..2) { val i = x * 3 + n; px[i] += (fill[n] - px[i]) * q } }; cover(w, k, al); return }
             // Quitar no cambia más colores: lo transparente se pone al final ([cut]).
@@ -145,7 +166,7 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
                     if (fill != null) { c[0] = fill[0]; c[1] = fill[1]; c[2] = fill[2] }
                     else {
                         if (soft == null || !soft.at(x, y, c)) { c[0] = r; c[1] = g; c[2] = bl }
-                        if (plain) Unit else { val cr = c[0]; val cg = c[1]; val cb = c[2]; for (n in 0..2) c[n] = tone((m[n * 5] * cr + m[n * 5 + 1] * cg + m[n * 5 + 2] * cb + m[n * 5 + 4]).coerceIn(0f, 1f)) }
+                        if (!plain) look(c)
                     }
                     px[i] = r + (c[0] - r) * q; px[i + 1] = g + (c[1] - g) * q; px[i + 2] = bl + (c[2] - bl) * q
                 }
@@ -158,10 +179,10 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
     /** Para cada zona, si tiene la misma forma que la última que quitó algo antes: 1, en el mismo lado; −1, en el contrario; 0, es otra. */
     private val sides = IntArray(zones.size) { i ->
         fun shape(z: PhotoZone) = PhotoZone(z.kind, z.x, z.y, z.w, z.h, z.angle, z.soft, strokes = z.strokes, area = z.area)
-        val z = zones[i]; if (z.fill == null) 0 else zones.subList(0, i).lastOrNull { it.clears && shape(it) == shape(z) }?.let { if (it.invert == z.invert) 1 else -1 } ?: 0
+        val z = zones[i]; if (!z.replaces) 0 else zones.subList(0, i).lastOrNull { it.clears && shape(it) == shape(z) }?.let { if (it.invert == z.invert) 1 else -1 } ?: 0
     }
     /** Las zonas que quitan o tapan entre las [n] primeras; antes de quitar algo, todo es opaco. */
-    private fun covers(n: Int) = (0 until n).dropWhile { !zones[it].clears }.filter { zones[it].fill != null }.map { Worker(it) }
+    private fun covers(n: Int) = (0 until n).dropWhile { !zones[it].clears }.filter { zones[it].replaces }.map { Worker(it) }
     private fun opaque(l: List<Worker>, y: Int, w: Int, k: FloatArray, al: FloatArray) { al.fill(1f); l.forEach { it.weights(y, w, k); it.cover(w, k, al) } }
 
     /**
@@ -194,17 +215,19 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
             var to = from + 1; while (to < zones.size && zones[to].spread == 0f) to++
             val work = (from until to).map { Worker(it) }
             // Lo que ya es transparente solo importa a los colores y a los desenfoques que vienen después.
-            val al = if (hole in 0 until to && zones.subList(minOf(hole + 1, to), to).any { it.spread > 0f || it.fill != null && !it.clears }) FloatArray(w) else null; val before = if (al == null) emptyList() else covers(from)
-            fun grid() = BlurGrid.of(zones[from].spread, long, w, h, ox, oy)
-            val soft = if (zones[from].blurs) grid() else null; val edge = if (zones[from].cleans) BlurGrid.Edge(grid(), grid()) else null
+            val al = if (hole in 0 until to && zones.subList(minOf(hole + 1, to), to).any { it.spread > 0f || it.replaces && !it.clears }) FloatArray(w) else null; val before = if (al == null) emptyList() else covers(from)
+            fun grid(blur: Float) = BlurGrid.of(blur, long, w, h, ox, oy)
+            val soft = if (zones[from].blurs) grid(zones[from].blur) else null; val edge = if (zones[from].cleans) BlurGrid.Edge(grid(BlurGrid.EDGE), grid(BlurGrid.EDGE)) else null
             if (soft != null || edge != null) {
                 val rest = FloatArray(w)
                 for (y in 0 until h) {
                     load(y); if (al != null) opaque(before, y, w, k, al); work[0].weights(y, w, k)
                     for (x in 0 until w) { val o = al?.get(x) ?: 1f; rest[x] = (1 - k[x]) * o; k[x] *= o }
-                    soft?.add(y, w, px, k)
+                    // El desenfoque de una foto puesta es el suyo: nada de lo que había entra en él.
+                    if (soft != null && work[0].pic == null) soft.add(y, w, px, k)
                     // Para limpiar un borde hace falta el color de cada lado sin mezclar: lo mezclado cuenta todavía menos.
                     if (edge != null) { for (x in 0 until w) { rest[x] *= rest[x] * rest[x]; k[x] *= k[x] * k[x] }; edge.goes.add(y, w, px, k); edge.stays.add(y, w, px, rest) }
+                    if (soft != null && work[0].pic != null) { val r = work[0].shot(y, w); rest.fill(1f); for (x in 0 until w) { val p = r[x]; px[x * 3] = ((p shr 16) and 255) / 255f; px[x * 3 + 1] = ((p shr 8) and 255) / 255f; px[x * 3 + 2] = (p and 255) / 255f }; soft.add(y, w, px, rest) }
                 }
                 soft?.finish(); edge?.goes?.finish(); edge?.stays?.finish()
             }
@@ -251,6 +274,8 @@ class ZoneView(private val w: Int, private val h: Int, private val e: PhotoEdit)
         return PhotoZone(kind, x, y, r, r, (atan2(up.first, -up.second) * 180 / PI).toFloat(), exposure = 0.5f).clamped()
     }
 
+    /** El ancho entre el alto de lo que se ve. */
+    val ratio: Float get() = p.width.toFloat() / p.height
     /** Un radio dado en partes del lado mayor, en partes del ancho de lo que se ve; y un pincel de tamaño cómodo para lo que se ve. */
     fun radius(size: Float) = (size * long * sqrt(abs(det)) / p.width).toFloat()
     fun brush() = (0.09f * min(p.width, p.height) / (sqrt(abs(det)) * long)).toFloat().coerceIn(ZoneStroke.MIN, ZoneStroke.MAX)

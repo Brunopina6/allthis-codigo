@@ -25,7 +25,20 @@ actual object PhotoEngine {
     actual fun render(path: String, plan: RenderPlan, quality: Float, out: String): String? {
         wait(out)
         failWith?.let { return it }
-        val src = runCatching { ImageIO.read(File(path)) }.getOrNull() ?: return "No se puede leer la foto."
+        val dst = picture(path, plan) ?: return "No se puede leer la foto."
+        val pics = plan.photos.map { u -> val im = picture(u.path, u.plan(plan)) ?: return RenderPlan.NO_PHOTO; object : PixelRows { override fun row(y: Int, out: IntArray) { im.getRGB(0, y, im.width, 1, out, 0, im.width) } } }
+        val png = RenderPlan.png(out); val done = if (png) BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_ARGB) else dst
+        val passes = plan.passes(out, multiplied = false, pics); val cut = plan.zones?.cut(png, multiplied = false) != null
+        fun pass(p: PixelPass, to: BufferedImage) = p.run(plan.width, plan.height, { y, row -> dst.getRGB(0, y, plan.width, 1, row, 0, plan.width) }) { y, row -> to.setRGB(0, y, plan.width, 1, row, 0, plan.width) }
+        (if (cut) passes.dropLast(1) else passes).forEach { pass(it, dst) }
+        if (png) done.createGraphics().apply { drawImage(dst, 0, 0, null); dispose() }
+        if (cut) pass(passes.last(), done)
+        return write(done, png, quality, out)
+    }
+
+    /** La foto colocada y con el color de toda ella; null si no se puede leer. */
+    private fun picture(path: String, plan: RenderPlan): BufferedImage? {
+        val src = runCatching { ImageIO.read(File(path)) }.getOrNull() ?: return null
         val dst = BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_RGB)
         val g = dst.createGraphics()
         try {
@@ -48,11 +61,10 @@ actual object PhotoEngine {
                 dst.setRGB(0, y, plan.width, 1, row, 0, plan.width)
             }
         }
-        val png = RenderPlan.png(out); val done = if (png) BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_ARGB) else dst
-        fun pass(p: PixelPass, to: BufferedImage) = p.run(plan.width, plan.height, { y, row -> dst.getRGB(0, y, plan.width, 1, row, 0, plan.width) }) { y, row -> to.setRGB(0, y, plan.width, 1, row, 0, plan.width) }
-        plan.passes.forEach { pass(it, dst) }
-        if (png) done.createGraphics().apply { drawImage(dst, 0, 0, null); dispose() }
-        plan.zones?.cut(png, multiplied = false)?.let { pass(it, done) }
+        return dst
+    }
+
+    private fun write(done: BufferedImage, png: Boolean, quality: Float, out: String): String? {
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
         val target = File(out); target.parentFile?.mkdirs()
         val tmp = File(out + ".part")
@@ -60,7 +72,7 @@ actual object PhotoEngine {
             if (png) check(ImageIO.write(done, "png", tmp)) else ImageIO.getImageWritersByFormatName("jpg").next().let { w -> ImageIO.createImageOutputStream(tmp).use { os ->
                 w.output = os
                 val p = w.defaultWriteParam.apply { compressionMode = ImageWriteParam.MODE_EXPLICIT; compressionQuality = quality.coerceIn(0.1f, 1f) }
-                w.write(null, IIOImage(dst, null, null), p)
+                w.write(null, IIOImage(done, null, null), p)
                 w.dispose()
             } }
             target.delete()

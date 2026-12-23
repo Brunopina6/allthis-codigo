@@ -65,8 +65,20 @@ actual object PhotoEngine {
         return CIImage.imageWithBitmapData(data, bytesPerRow = line.convert(), size = CGSizeMake(w.toDouble(), h.toDouble()), format = kCIFormatRGBA8, colorSpace = cs)
     }
 
-    actual fun render(path: String, plan: RenderPlan, quality: Float, out: String): String? = autoreleasepool {
-        val src = open(path) ?: return@autoreleasepool "No se puede leer la foto."
+    /** Una foto de zona, dibujada a tiras: entera ocuparía tanta memoria como el resultado. */
+    private class Strips(private val img: CIImage, private val w: Int, private val h: Int, private val cs: CGColorSpaceRef) : PixelRows {
+        private val tall = (4_000_000 / w).coerceIn(1, h); private val line = w * 4L; private val data = NSMutableData.dataWithLength((line * tall).convert()); private var from = -1
+        val ready: Boolean get() = data != null
+        override fun row(y: Int, out: IntArray) {
+            val px = data!!.mutableBytes!!.reinterpret<UByteVar>(); val at = y / tall * tall
+            if (at != from) autoreleasepool { val n = minOf(tall, h - at); context.render(img, toBitmap = px, rowBytes = line.convert(), bounds = CGRectMake(0.0, (h - at - n).toDouble(), w.toDouble(), n.toDouble()), format = kCIFormatRGBA8, colorSpace = cs); from = at }
+            var i = (y - at) * line; for (x in 0 until w) { out[x] = (px[i].toInt() shl 16) or (px[i + 1].toInt() shl 8) or px[i + 2].toInt(); i += 4 }
+        }
+    }
+
+    /** La foto colocada y con el color de toda ella; null si no se puede leer. */
+    private fun picture(path: String, plan: RenderPlan): CIImage? {
+        val src = open(path) ?: return null
         // Sin metadatos: la orientación ya está aplicada y no debe volver a escribirse.
         val clean = src.imageBySettingProperties(emptyMap<Any?, Any?>())
         val (ox, oy, h) = clean.extent.useContents { Triple(origin.x, origin.y, size.height) }
@@ -90,9 +102,16 @@ actual object PhotoEngine {
             val data = t.table.usePinned { NSData.create(bytes = it.addressOf(0), length = (t.table.size * 4).convert()) }
             colored.imageByApplyingFilter("CIColorCube", withInputParameters = mapOf<Any?, Any?>("inputCubeDimension" to ToneMap.SIDE, "inputCubeData" to data))
         } ?: colored
-        val flat = toned.imageByCroppingToRect(CGRectMake(0.0, 0.0, plan.width.toDouble(), plan.height.toDouble()))
+        return toned.imageByCroppingToRect(CGRectMake(0.0, 0.0, plan.width.toDouble(), plan.height.toDouble()))
+    }
+
+    actual fun render(path: String, plan: RenderPlan, quality: Float, out: String): String? = autoreleasepool {
+        val flat = picture(path, plan) ?: return@autoreleasepool "No se puede leer la foto."
+        val under = plan.photos.map { u -> picture(u.path, u.plan(plan)) ?: return@autoreleasepool RenderPlan.NO_PHOTO }
         val cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) ?: return@autoreleasepool "Sin espacio de color sRGB."
-        val img = plan.passes(out, multiplied = true).takeIf { it.isNotEmpty() }?.let { l ->
+        val pics = under.map { Strips(it, plan.width, plan.height, cs) }
+        if (pics.any { !it.ready }) { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para poner la otra foto a este tamaño." }
+        val img = plan.passes(out, multiplied = true, pics).takeIf { it.isNotEmpty() }?.let { l ->
             detailed(flat, l, plan.width, plan.height, cs) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para aplicar las zonas, la nitidez, el ruido o la viñeta a este tamaño." }
         } ?: flat
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.

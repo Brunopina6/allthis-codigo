@@ -64,6 +64,8 @@ object PhotoProjects {
     fun original(p: PhotoProject) = dir(p.id) + "/" + p.file
     /** Copia reducida solo para la vista previa y las miniaturas. Va en Caché: iOS puede quitarla y se rehace. Nunca se exporta de ella. */
     fun proxy(id: String) = AppDisk.caches() + "/editor-copia-" + id + ".jpg"
+    /** La de una foto de zona. */
+    private fun proxy(id: String, file: String) = AppDisk.caches() + "/editor-copia-" + id + "-" + file.substringBeforeLast('.') + ".jpg"
     private fun safeFile(f: String) = f.startsWith("original.") && f.removePrefix("original.") in PhotoFormats.extensions
     /** La miniatura lleva en el nombre qué edición enseña: una hecha tarde no pasa por la última. */
     fun thumb(p: PhotoProject) = dir(p.id) + "/" + THUMB + p.updatedAt + ".jpg"
@@ -106,7 +108,7 @@ object PhotoProjects {
         val p = runCatching { json.decodeFromString(PhotoProject.serializer(), text) }.getOrNull()
             ?: return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
         if (p.id != id) return ProjectEntry(id, null, "El proyecto no coincide con su carpeta")
-        if (!safeFile(p.file)) return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
+        if (!safeFile(p.file) || p.history.states.any { e -> e.zones.any { it.photo?.safe == false } }) return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
         if (!AppDisk.exists(original(p))) return ProjectEntry(id, p.copy(history = p.history.sane()), "Falta la copia de la foto")
         return ProjectEntry(id, p.copy(history = p.history.sane()), null)
     }
@@ -140,7 +142,7 @@ object PhotoProjects {
     fun delete(id: String): Boolean {
         if (!safeId(id)) return false
         // Primero lo de dentro (una carpeta con archivos no se borra de golpe en todos los sistemas).
-        AppDisk.list(dir(id)).forEach { AppDisk.delete(it.path) }
+        AppDisk.list(dir(id)).forEach { AppDisk.delete(it.path); it.path.substringAfterLast('/').let { f -> if (f.startsWith(ZonePhoto.PREFIX)) AppDisk.delete(proxy(id, f)) } }
         AppDisk.delete(dir(id)); AppDisk.delete(proxy(id))
         return AppDisk.list(dir(id)).isEmpty()
     }
@@ -150,8 +152,7 @@ object PhotoProjects {
      * menos trabajo; si el recorte pide más detalle del que tiene la copia, se vuelve al original.
      */
     fun renderSmall(p: PhotoProject, e: PhotoEdit, side: Int, quality: Float, out: String): String? {
-        val (path, size) = smallSource(p, e, side)
-        return PhotoEngine.render(path, PhotoGeometry.plan(size.first, size.second, e, side, maxOf(p.width, p.height)), quality, out)
+        return drawn { val (path, size) = smallSource(p, e, side); PhotoEngine.render(path, sourced(p, PhotoGeometry.plan(size.first, size.second, e, side, maxOf(p.width, p.height)), small = true), quality, out) }
     }
 
     /** De dónde se busca; prepara la copia reducida si hace falta, así que va en el turno de los dibujos. */
@@ -163,7 +164,39 @@ object PhotoProjects {
 
     /** El trozo [w] del resultado sin reducir, tal como se exportará. */
     fun renderClose(p: PhotoProject, e: PhotoEdit, w: PhotoWindow, out: String): String? =
-        PhotoEngine.render(original(p), PhotoGeometry.plan(p.width, p.height, e).window(w.x, w.y, w.w, w.h), 0.95f, out)
+        drawn { PhotoEngine.render(original(p), sourced(p, PhotoGeometry.plan(p.width, p.height, e).window(w.x, w.y, w.w, w.h)), 0.95f, out) }
+
+    /** Un fallo inesperado al dibujar se dice; no puede cerrar la app ni dejar un proyecto sin poder abrirse. */
+    private inline fun drawn(draw: () -> String?): String? = try { draw() } catch (e: Exception) { "No se ha podido dibujar la foto." }
+
+    /** Trae la foto [tempPath] a la carpeta de [id] para ponerla en una zona. */
+    fun bringBack(id: String, tempPath: String): Result<ZonePhoto> {
+        fun no(t: String) = Result.failure<ZonePhoto>(IllegalStateException(t))
+        // Un proyecto ya borrado no vuelve a tener carpeta.
+        if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return no("Este proyecto ya no está.")
+        val (w, h) = PhotoEngine.size(tempPath) ?: return no("No se puede leer esa imagen.")
+        if (w.toLong() * h > MAX_PIXELS) return no("Es demasiado grande (${w}×$h). Por ahora, hasta ${MAX_PIXELS / 1_000_000} megapíxeles.")
+        val file = ZonePhoto.PREFIX + Store.now() + "-" + (1000..9999).random() + "." + (tempPath.substringAfterLast('.').lowercase().takeIf { it in PhotoFormats.extensions } ?: "jpg")
+        return if (AppDisk.move(tempPath, dir(id) + "/" + file)) Result.success(ZonePhoto(file, w, h)) else no("No hay sitio para copiar la foto.")
+    }
+    /**
+     * Quita de la carpeta las fotos de zona que ningún paso de [saved], lo que acaba de guardarse o leerse, usa ya. Nunca durante una
+     * exportación ni mientras llega una foto; lo que entonces se quede se quita la próxima vez.
+     */
+    fun dropUnused(id: String, saved: EditHistory) {
+        if (!safeId(id) || PhotoExporter.busy || PhotoBacks.state.value.adding == id) return
+        val used = saved.photos + unsaved[id]?.history?.photos.orEmpty()
+        AppDisk.list(dir(id)).map { it.path.substringAfterLast('/') }.filter { it.startsWith(ZonePhoto.PREFIX) && it !in used }.forEach { AppDisk.delete(dir(id) + "/" + it); AppDisk.delete(proxy(id, it)) }
+    }
+    /** Una que no se ha llegado a poner. */
+    fun dropBack(id: String, f: ZonePhoto) { if (safeId(id) && f.safe) AppDisk.delete(dir(id) + "/" + f.file) }
+
+    /** Dice de dónde se lee cada foto de zona. En pequeño, de una copia reducida si le sobra detalle. */
+    fun sourced(p: PhotoProject, plan: RenderPlan, small: Boolean = false): RenderPlan = if (plan.photos.isEmpty()) plan else plan.copy(photos = plan.photos.map { u ->
+        val f = u.photo; val path = dir(p.id) + "/" + f.file; val less = PhotoGeometry.plan(f.w, f.h, PhotoEdit(), PROXY_SIDE); val copy = proxy(p.id, f.file)
+        if (small && less.width < f.w && u.scale * f.w <= less.width && (PhotoEngine.size(copy) == less.width to less.height || AppDisk.exists(path) && PhotoEngine.render(path, less, 0.95f, copy) == null)) u.copy(path = copy, srcW = less.width, srcH = less.height)
+        else u.copy(path = path)
+    })
 
     private fun smallSource(p: PhotoProject, e: PhotoEdit, side: Int): Pair<String, Pair<Int, Int>> {
         val whole = original(p) to (p.width to p.height)
@@ -229,7 +262,7 @@ object PhotoExport {
      */
     suspend fun render(p: PhotoProject, size: ExportSize, quality: ExportQuality, cancelled: () -> Boolean = { false }, now: Long = Store.now()): ExportResult =
         PhotoRenders.one {
-            val plan = PhotoGeometry.plan(p.width, p.height, p.history.current, size.side)
+            val plan = PhotoProjects.sourced(p, PhotoGeometry.plan(p.width, p.height, p.history.current, size.side))
             val free = AppDisk.space()?.free
             if (free != null && free < neededBytes(plan.width, plan.height)) return@one ExportResult(null, plan.width, plan.height, 0, "No hay espacio libre suficiente. El proyecto no ha cambiado: libera espacio y vuelve a intentarlo.")
             val stop = { cancelled() || !isActive }

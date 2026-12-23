@@ -23,13 +23,15 @@ internal object PhotoShelf {
     val state: StateFlow<State> = _state.asStateFlow()
 
     fun say(message: String?) = _state.update { it.copy(message = message) }
+    /** Un proyecto ha cambiado desde fuera de la lista: hay que volver a leerla. */
+    fun changed() = _state.update { it.copy(changes = it.changes + 1) }
     /** La lista ya ha abierto el proyecto nuevo, o ya no toca abrirlo. */
     fun seen() = _state.update { it.copy(created = null) }
 
     /** Elegir una foto y crear su proyecto. La respuesta del selector llega aunque la lista ya no esté. */
     fun pick(ui: CoroutineContext, name: () -> String) {
         if (_state.value.receiving || _state.value.creating) return
-        if (DesignShelf.state.value.receiving) return say("Ya se está trayendo otra foto. Espera a que termine.")
+        if (DesignShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say("Ya se está trayendo otra foto. Espera a que termine.")
         say(null)
         PhotoPicker.pick({ _state.update { it.copy(receiving = true) } }) { path, err ->
             _state.update { it.copy(receiving = false, message = err) }
@@ -50,7 +52,7 @@ internal object PhotoShelf {
     /** Desde aquí el proyecto deja de salir en la lista. Va en la cola de los dibujos: uno a medias no puede volver a crear la carpeta. */
     fun delete(id: String, ui: CoroutineContext) {
         if (id in _state.value.deleting) return
-        PhotoExporter.forget(id); PhotoLots.forget(id); PhotoProjects.dropUnsaved(id)
+        PhotoExporter.forget(id); PhotoLots.forget(id); PhotoBacks.forget(id); PhotoProjects.dropUnsaved(id)
         _state.update { it.copy(deleting = it.deleting + id, message = null) }
         work.launch(ui) {
             val ok = try { PhotoRenders.one { PhotoProjects.delete(id) } } catch (e: Exception) { false }

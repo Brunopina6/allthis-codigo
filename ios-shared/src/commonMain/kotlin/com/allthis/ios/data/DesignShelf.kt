@@ -55,7 +55,7 @@ internal object DesignShelf {
 
     /** [into]: dónde va la foto. */
     fun pick(id: String, ui: CoroutineContext, into: DesignSpot? = null) {
-        if (_state.value.receiving || PhotoShelf.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        if (_state.value.receiving || PhotoShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null)
         PhotoPicker.pick({ _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             if (path == null) { _state.update { it.copy(adding = null, receiving = false) }; say(id, err); return@pick }
@@ -89,7 +89,7 @@ internal object DesignShelf {
     /** Añade un logo a «Mi estilo». El aviso, si lo hay, va con el nombre de su carpeta. */
     fun pickLogo(ui: CoroutineContext) {
         val id = DesignKit.ID
-        if (_state.value.adding != null || PhotoShelf.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        if (_state.value.adding != null || PhotoShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null)
         PhotoPicker.pick({ _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             if (path == null) { _state.update { it.copy(adding = null, receiving = false) }; say(id, err); return@pick }

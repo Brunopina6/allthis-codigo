@@ -70,9 +70,9 @@ data class PhotoEdit(
     fun look() = withoutShape().copy(zones = emptyList())
     /** Esta misma foto, con su recorte y sus zonas, y el color, el filtro y los efectos de [l]. */
     fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones)
-    /** Solo el recorte y los giros: el «antes» de una vista ampliada enseña el mismo trozo. */
     /** Tiene partes transparentes: se enseña sobre cuadros y se exporta en PNG. */
     val clears: Boolean get() = zones.any { it.clears && it.acts }
+    /** Solo el recorte y los giros: el «antes» de una vista ampliada enseña el mismo trozo. */
     fun onlyShape() = PhotoEdit(turns, straighten, flip, aspect, zoom, cx, cy)
 }
 
@@ -83,18 +83,21 @@ data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Dou
  * Plan de dibujo: matriz afín (de un punto de la foto, origen arriba a la izquierda, a uno del resultado), tamaño del resultado y
  * matriz de color 4×5 por filas (R, G, B, A; cuatro factores y el desplazamiento, valores de 0 a 1). [tone]: lo que se hace después de
  * la matriz, con sus colores ya recortados entre 0 y 1. [zones] y [detail]: lo último, en este orden, sobre los píxeles del
- * resultado.
+ * resultado. [photos]: las fotos de las zonas que llevan una, en su orden.
  */
-data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null) {
+data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList()) {
     /** Lo que se hace píxel a píxel con el dibujo ya hecho. */
     val passes: List<PixelPass> get() = listOfNotNull(zones, detail)
-    /** Lo mismo y, al final, lo transparente para el archivo [out]: solo un PNG lo guarda. */
-    fun passes(out: String, multiplied: Boolean): List<PixelPass> = passes + listOfNotNull(zones?.cut(png(out), multiplied))
+    /** Lo mismo, con las fotos de [photos] ya dibujadas, y al final lo transparente para el archivo [out]: solo un PNG lo guarda. */
+    fun passes(out: String, multiplied: Boolean, pics: List<PixelRows>): List<PixelPass> { val z = zones?.with(pics); return listOfNotNull(z, detail, z?.cut(png(out), multiplied)) }
 
-    companion object { fun png(out: String) = out.endsWith(".png") }
+    companion object {
+        fun png(out: String) = out.endsWith(".png")
+        const val NO_PHOTO = "No se puede leer la foto puesta en una zona. Quítala o elige otra."
+    }
 
     /** Solo la ventana de [w] × [h] que empieza en [x], [y], sin reducir. */
-    fun window(x: Int, y: Int, w: Int, h: Int) = copy(tx = tx - x, ty = ty - y, width = w, height = h, detail = detail?.window(x, y), zones = zones?.window(x, y))
+    fun window(x: Int, y: Int, w: Int, h: Int) = copy(tx = tx - x, ty = ty - y, width = w, height = h, detail = detail?.window(x, y), zones = zones?.window(x, y), photos = photos.map { it.window(x, y, w, h) })
 
     /** x' = a·x + c·y + tx; y' = b·x + d·y + ty (el mismo orden que CGAffineTransform y AffineTransform de Java). */
     fun map(x: Double, y: Double) = Pair(a * x + c * y + tx, b * x + d * y + ty)
@@ -180,7 +183,7 @@ object PhotoGeometry {
         val ty = k * (si * s * fx * px + co * s * py + fh / 2 - top)
         // Que las cuentas no dejen −0.0 ni restos ínfimos que cambien un píxel.
         fun z(v: Double) = if (abs(v) < 1e-9) 0.0 else v
-        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, k * s * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, a, b, c, d, tx, ty))
+        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, k * s * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, a, b, c, d, tx, ty), e.zones.filter { it.acts }.mapNotNull { z -> z.photo?.let { PhotoUnder(it, outW, outH, 0, 0, outW, outH) } })
     }
 }
 
@@ -274,6 +277,9 @@ data class EditHistory(val states: List<PhotoEdit> = listOf(PhotoEdit()), val at
         val trimmed = kept.takeLast(MAX)
         return EditHistory(trimmed, trimmed.size - 1)
     }
+
+    /** Las fotos puestas en zonas que usa algún paso. */
+    val photos: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.zones.mapNotNull { it.photo?.file } }
 
     fun undo() = if (canUndo) copy(at = at - 1) else this
     fun redo() = if (canRedo) copy(at = at + 1) else this

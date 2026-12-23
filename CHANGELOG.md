@@ -34,6 +34,7 @@
     o dejando que el iPhone encuentre el sujeto o las personas (por comprobar en un iPhone);
   - desenfoca una parte de la foto, o cámbiala por un color; con el sujeto encontrado, el fondo en un toque;
   - quita el fondo y guarda el recorte en PNG, con lo quitado transparente;
+  - pon otra foto de fondo, o dentro de cualquier zona, y colócala con el dedo;
   - tus propios ajustes: guárdalos con nombre o cópialos de una foto a otra.
 - **Varias fotos a la vez:** ponles los mismos ajustes, deshazlo en todas o expórtalas juntas.
 - **La foto de tu fototeca no cambia.** Se trabaja con una copia y el resultado se guarda como una foto nueva, sin ubicación.

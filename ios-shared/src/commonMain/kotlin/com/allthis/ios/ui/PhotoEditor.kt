@@ -68,6 +68,9 @@ import com.allthis.ios.data.AppDisk
 import com.allthis.ios.data.BrushMask
 import com.allthis.ios.data.ZoneKind
 import com.allthis.ios.data.PhotoZone
+import com.allthis.ios.data.BackSpot
+import com.allthis.ios.data.PhotoBacks
+import com.allthis.ios.data.ZonePhoto
 import com.allthis.ios.data.Device
 import com.allthis.ios.data.ExportQuality
 import com.allthis.ios.data.ExportRequest
@@ -85,6 +88,7 @@ import com.allthis.ios.data.PhotoProject
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import com.allthis.ios.data.Store
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -157,21 +161,22 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     var retry by remember(id) { mutableStateOf(0) }
     val edit = live ?: project.history.current
 
-    fun store(next: PhotoProject) {
+    fun store(next: PhotoProject, back: Boolean = false) {
+        PhotoBacks.follow(id, project.history.current.zones, next.history.current.zones, back)
         project = next; saveError = PhotoProjects.save(next).exceptionOrNull()?.message
         if (saveError == null) PhotoProjects.dropUnsaved(id)
     }
     fun commit(e: PhotoEdit? = live) {
         live = null
         val h = project.history.push(e ?: return)
-        if (h != project.history) { PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())) }
+        if (h != project.history) { PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())); if (saveError == null) PhotoProjects.dropUnused(id, h) }
     }
     fun change(e: PhotoEdit) { before = false; live = e }
     fun step(h: com.allthis.ios.data.EditHistory) {
         // La zona elegida sigue siendo la misma aunque vuelvan o se vayan otras. Dos pueden ser iguales: solo se busca si ha cambiado de sitio.
         val zones = project.history.current.zones; val n = zone.coerceAtMost(zones.lastIndex); val was = zones.getOrNull(n); val to = h.current.zones
         val i = if (to.size == zones.size || to.getOrNull(n) == was) n else to.indexOf(was); if (i >= 0) zone = i
-        live = null; before = false; PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now()))
+        live = null; before = false; PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now()), back = true)
     }
     fun leave() {
         commit(); find.stop()
@@ -195,8 +200,18 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     DisposableEffect(id) {
         val record: (PhotoExportRecord) -> Unit = { store(project.copy(exports = project.exported(it).exports)) }
         PhotoExporter.attach(id, record); BrushMask.opened()
+        // La foto elegida para una zona, llegue cuando llegue. Se queda en la mano para colocarla.
+        var here = true
+        val photo: suspend (ZonePhoto, () -> BackSpot) -> Boolean? = { f, where ->
+            // Con el dedo puesto se espera: el mando no puede pasar a mover otra zona.
+            while (here && live != null) delay(50)
+            if (!here) null else { val r = where().put(project.history.current, f); if (r != null) { change(r.first); commit(); zone = r.second; brush = brush.copy(erase = false, move = r.first.zones[r.second].acts) }; r != null }
+        }
+        PhotoBacks.attach(id, photo)
+        // Lo que quedara de otras veces.
+        if (saveError == null) PhotoProjects.dropUnused(id, project.history)
         onDispose {
-            PhotoExporter.detach(id, record)
+            PhotoExporter.detach(id, record); PhotoBacks.detach(id, photo); here = false
             commit()
             // La pantalla también se cierra sola (bloqueo de la app, un enlace): lo que no quepa en el disco se guarda para volver.
             if (saveError != null) store(project)
@@ -214,7 +229,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         val e = project.history.current
         if (area == null) find.error = why ?: "No se ha encontrado nada."
         else if (e.zones.size >= PhotoZone.LIMIT) find.error = "No se ha añadido: ya había ${PhotoZone.LIMIT} zonas."
-        else { change(e.copy(zones = e.zones + PhotoZone(k, exposure = 0.5f, area = area))); commit(); zone = e.zones.size; brush = brush.copy(erase = false) }
+        else { change(e.copy(zones = e.zones + PhotoZone(k, exposure = 0.5f, area = area))); commit(); zone = e.zones.size; brush = brush.copy(erase = false, move = false) }
         find.kind = null
     } }
     val main = mainContext()
@@ -265,7 +280,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 when (tab) {
                     "editar" -> ShapePanel(loaded, edit, shape, { shape = it }, ::change, ::commit)
                     "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit)
-                    "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it }, brush, { brush = it }, find, ::change, ::commit)
+                    "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it; brush = brush.copy(move = false) }, brush, { brush = it }, find, { commit(); PhotoBacks.pick(id, BackSpot(project.history.current, it.n, it.behind), main) }, ::change, ::commit)
                     "efectos" -> {
                         EffectSections(edit, effect) { effect = it }
                         when (effect) {

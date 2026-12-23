@@ -1,5 +1,23 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2e (3 de 3): otra foto de fondo (hecho en el PC)
+
+- «Otra foto de fondo» con el sujeto o la persona encontrados, y «Poner otra foto» en cualquier zona. Se coloca con el dedo o con mandos, se
+  amplía hasta 5 veces y llena siempre el marco. El color, el filtro y los efectos de toda la foto también le llegan.
+- La foto elegida se copia al proyecto. Mientras llega se puede seguir editando o cancelar: va a la zona que la pidió aunque cambie de sitio, y
+  si esa zona ya no está, se avisa y no se pone en otra. Con el editor cerrado, llega igual.
+- Las copias que ningún paso del historial usa se quitan al guardar o al abrir el proyecto; nunca durante una exportación ni mientras llega una foto.
+
+Pruebas:
+- Batería de 76 clases (1124 pruebas), EXIT 0. Nueva: EditorOtraFotoTest (23). Compila para iPhone (EXIT 0).
+- La vista previa y lo exportado se diferencian menos de 4,4 niveles de 255 de media. Vista de 1600 píxeles en el PC: unos 335 ms (la primera, 652).
+- Tres lecturas independientes: 10, 2 y 3 defectos, corregidos y con prueba. Las correcciones de la tercera no han tenido otra lectura.
+- Fase roja: 33 fallos metidos y 32 detectados, cuatro de ellos después de reforzar las pruebas. El otro no cambia el comportamiento (quita una
+  comprobación redundante).
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, y los 15 temas.
+
+Sin probar en iPhone: el dibujo por franjas de la segunda foto, memoria y tiempo con 48 megapíxeles, los gestos y VoiceOver.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2e (2 de 3): quitar el fondo y guardar en PNG (hecho en el PC)
 
 - Con el sujeto o la persona encontrados, «Quitar el fondo» en un toque. Cualquier otra zona también puede dejarse transparente.
