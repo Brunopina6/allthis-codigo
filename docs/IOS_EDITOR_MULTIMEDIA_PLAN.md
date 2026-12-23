@@ -117,7 +117,7 @@ En la columna «Nivel»: G = gratis, P = premium según la página oficial, ¿? 
 | Proyecto no destructivo + exportar | LumaFusion (G/P), Darkroom (exportar P) | PHPicker 14, PHPhotoLibrary addOnly 14, PHAssetCreationRequest | Propio. **Bloque 1** |
 | Recortar, enderezar, perspectiva | Picsart, VN (¿?) | CIFilter por nombre: CIPerspectiveCorrection, CIStraighten | Propio. Bloque 1 (perspectiva en bloque 2) |
 | Exposición, color, curvas, color selectivo, gradación | Darkroom (curvas y color selectivo P), Lightroom (G/P) | CIColorControls, CIExposureAdjust, CIToneCurve, CIColorCube | Propio (LUT generadas en Kotlin). Bloques 1–2 |
-| Filtros y preajustes, lotes | Darkroom, Lightroom | CIColorCube | LUT propias; preajuste = lista de operaciones. Bloques 1–2 |
+| Filtros y preajustes, lotes | Darkroom, Lightroom | CIColorCube | LUT propias; ajustes propios y lotes: hechos en 2c |
 | RAW / ProRAW | Darkroom (¿?) | CIRAWFilter 15 | Bloque 2 |
 | Antes/después | Darkroom (¿?) | Interfaz | Bloque 1 |
 | Ajustes locales por punto o zona | Snapseed (G) | CIRadialGradient + CIBlendWithMask | Bloque 2 |
@@ -195,7 +195,7 @@ medicamentos; 5) mi alquiler.
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloques 1, 2a y 2b y D1–D6 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloques 1 y 2a–2c y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -222,7 +222,9 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - 2a, color avanzado: hecho en el PC. `data/PhotoTone.kt`, `ui/PhotoColorPanel.kt`; `EditorTonoTest`, `EditorColorPantallaTest`.
    - 2b, nitidez, ruido, viñeta y vista al 100 %: hecho en el PC. `data/PhotoDetail.kt`, `ui/PhotoDetailPanel.kt`, `ui/PhotoCloseUp.kt`;
      `EditorDetalleTest`, `EditorDetallePantallaTest`.
-   - Sigue 2c: preajustes propios, copiar ajustes a otras fotos y lotes. Después: ajustes por zonas y máscaras (Vision), fondo, RAW y perspectiva.
+   - 2c, ajustes propios, copiar y pegar, y lotes: hecho en el PC. `data/PhotoLooks.kt`, `data/PhotoLots.kt`, `ui/PhotoLooksPanel.kt`;
+     `EditorLotesTest`.
+   - Sigue 2d: ajustes por zonas y máscaras (Vision). Después: fondo, RAW y perspectiva.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 

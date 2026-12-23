@@ -11,12 +11,12 @@ import com.allthis.ios.data.PhotoDetail
 import com.allthis.ios.data.PhotoEdit
 import kotlin.math.roundToInt
 
-internal enum class EffectSection(val label: String) { FILTERS("Filtros"), DETAIL("Detalle"), VIGNETTE("Viñeta") }
+internal enum class EffectSection(val label: String) { FILTERS("Filtros"), DETAIL("Detalle"), VIGNETTE("Viñeta"), LOOKS("Mis ajustes") }
 
 /** Las fichas de Efectos; un punto en el nombre dice dónde hay algo cambiado. */
 @Composable
 internal fun EffectSections(e: PhotoEdit, section: EffectSection, onSection: (EffectSection) -> Unit) = ToolChips(EffectSection.entries, section, { s ->
-    val on = when (s) { EffectSection.FILTERS -> e.filter != null; EffectSection.DETAIL -> e.detail.sharpen + e.detail.noise > 0; EffectSection.VIGNETTE -> e.detail.vignette != 0f }
+    val on = when (s) { EffectSection.FILTERS -> e.filter != null; EffectSection.DETAIL -> e.detail.sharpen + e.detail.noise > 0; EffectSection.VIGNETTE -> e.detail.vignette != 0f; EffectSection.LOOKS -> false }
     if (on) "${s.label} •" else s.label
 }, { "editor-efecto-${it.name.lowercase()}" }, onSection)
 

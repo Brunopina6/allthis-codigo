@@ -63,6 +63,8 @@ data class PhotoEdit(
     /** Lo mismo sin color, y al revés: para empezar de cero solo una parte. */
     fun withoutColor() = copy(exposure = 0f, contrast = 0f, saturation = 0f, warmth = 0f, tone = PhotoTone())
     fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone, detail = detail)
+    /** Esta misma foto, con su recorte, y el color, el filtro y los efectos de [l]. */
+    fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy)
     /** Solo el recorte y los giros: el «antes» de una vista ampliada enseña el mismo trozo. */
     fun onlyShape() = PhotoEdit(turns, straighten, flip, aspect, zoom, cx, cy)
 }

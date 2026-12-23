@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -71,7 +70,6 @@ import com.allthis.ios.data.ExportRequest
 import com.allthis.ios.data.ExportSize
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoEdit
-import com.allthis.ios.data.PhotoEngine
 import com.allthis.ios.data.PhotoExport
 import com.allthis.ios.data.PhotoExportRecord
 import com.allthis.ios.data.PhotoExporter
@@ -87,7 +85,6 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.roundToInt
-import kotlin.random.Random
 
 private val photoTabs = listOf(
     EditorTab("editar", "Editar", AllThisIcons.Edit), EditorTab("color", "Color", AllThisIcons.Tune),
@@ -142,6 +139,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     var effect by remember(id) { mutableStateOf(EffectSection.FILTERS) }
     /** Vista al 100 % y el punto que se mira. */
     var close by remember(id) { mutableStateOf(false) }
+    val looksUi = remember(id) { LooksUi() }
     val spot = remember(id) { mutableStateOf(Offset(0.5f, 0.5f)) }
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
     var shape by remember(id) { mutableStateOf(ShapeTool.CROP) }
@@ -207,6 +205,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
             EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("editor-rehacer"), enabled = project.history.canRedo, mirrored = true)
             EditorAction(AllThisIcons.Compare, "Antes", { before = !before }, Modifier.testTag("editor-antes"), enabled = before || !edit.isOriginal, on = before)
         }
+        LooksDialogs(looksUi, edit)
         SaveErrorRow(saveError) { store(project) }
         if (tab != "exportar") ExportOutcomeRow(export) { tab = "exportar"; before = false }
         val canvas: @Composable (Modifier) -> Unit = { m ->
@@ -242,6 +241,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                             EffectSection.FILTERS -> EffectsPanel(loaded, edit, retry, ::change, ::commit)
                             EffectSection.DETAIL -> DetailPanel(edit, close, { close = it }, ::change, ::commit)
                             EffectSection.VIGNETTE -> VignettePanel(edit, ::change, ::commit)
+                            EffectSection.LOOKS -> LooksPanel(loaded, edit, retry, looksUi, ::change, ::commit)
                         }
                     }
                     else -> ExportPanel(project, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { PhotoExporter.start(project, it, main) }
@@ -304,26 +304,11 @@ private fun ShapePanel(p: PhotoProject, e: PhotoEdit, tool: ShapeTool, onTool: (
     SubtleButton("Restablecer recorte y giro", { change(e.withoutShape()); commit() }, Modifier.padding(horizontal = 24.dp).testTag("editor-restablecer-forma"), enabled = e != e.withoutShape())
 }
 
+private val FILTER_SAMPLES = (listOf<String?>(null) + PhotoFilters.all.map { it.id }).map { (it ?: "") to PhotoEdit(filter = it) }
+
 @Composable
 private fun EffectsPanel(p: PhotoProject, e: PhotoEdit, retry: Int, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
-    // Muestras de cada filtro sobre la propia foto, dibujadas a partir de una reducción (no de la foto entera cada vez).
-    val ui = LocalUiContext.current
-    val samples by produceState(emptyMap<String, ImageBitmap>(), p.id, retry) { withContext(ui) {
-        val base = AppDisk.caches() + "/editor-base-${p.id}-${Random.nextInt(1_000_000)}.jpg"
-        val size = PhotoRenders.one {
-            if (PhotoProjects.renderSmall(p, PhotoEdit(aspect = "1:1"), 160, 0.85f, base) == null) PhotoEngine.size(base) else null
-        } ?: return@withContext
-        try {
-            (listOf<String?>(null) + PhotoFilters.all.map { it.id }).forEach { f ->
-                val img = PhotoRenders.one {
-                    val out = AppDisk.caches() + "/editor-muestra-${p.id}.jpg"
-                    val err = PhotoEngine.render(base, PhotoGeometry.plan(size.first, size.second, PhotoEdit(filter = f)), 0.85f, out)
-                    (if (err == null) PhotoProjects.bytesOf(out)?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } else null).also { AppDisk.delete(out) }
-                }
-                if (img != null) value = value + ((f ?: "") to img)
-            }
-        } finally { AppDisk.delete(base) }
-    } }
+    val samples by rememberSamples(p, retry, FILTER_SAMPLES)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         (listOf<PhotoFilter?>(null) + PhotoFilters.all).forEach { f ->
             val sel = e.filter == f?.id

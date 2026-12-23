@@ -50,10 +50,11 @@ internal object PhotoShelf {
     /** Desde aquí el proyecto deja de salir en la lista. Va en la cola de los dibujos: uno a medias no puede volver a crear la carpeta. */
     fun delete(id: String, ui: CoroutineContext) {
         if (id in _state.value.deleting) return
-        PhotoExporter.forget(id); PhotoProjects.dropUnsaved(id)
+        PhotoExporter.forget(id); PhotoLots.forget(id); PhotoProjects.dropUnsaved(id)
         _state.update { it.copy(deleting = it.deleting + id, message = null) }
         work.launch(ui) {
             val ok = try { PhotoRenders.one { PhotoProjects.delete(id) } } catch (e: Exception) { false }
+            if (!ok) PhotoLots.back(id)
             _state.update { it.copy(deleting = it.deleting - id, message = if (ok) it.message else "No se ha podido borrar del todo. Vuelve a intentarlo.", changes = it.changes + 1) }
         }
     }

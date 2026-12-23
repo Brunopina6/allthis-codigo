@@ -1,5 +1,27 @@
 # Progreso
 
+## 23-dic-2026 · Editor de fotos, bloque 2c: mis ajustes y varias fotos a la vez (hecho en el PC)
+
+- **Mis ajustes**, en Efectos: guarda con nombre el color, el filtro y los efectos de una foto (hasta 50), cópialos y pégalos en otra.
+  El recorte y los giros no entran. Un archivo de ajustes que no se puede leer se dice y no se pisa.
+- **Seleccionar**, en la lista: pon unos ajustes o quítalos en varias fotos, y expórtalas juntas a Fotos o a la hoja de compartir.
+  Si una falla, las demás siguen y se dice cuál. «Deshacer en todas» respeta las que se hayan editado después.
+- El aviso del lote va fijo bajo la lista: dentro de ella no se veía con la lista bajada.
+- Piezas: `data/PhotoLooks.kt`, `data/PhotoLots.kt`, `ui/PhotoLooksPanel.kt`. La cola de exportación sigue siendo una sola.
+- Si Fotos falla a mitad, ahora se apuntan las que sí se guardaron.
+
+Pruebas:
+- Batería de 69 clases (1014 pruebas), EXIT 0. Nueva: EditorLotesTest (25). Compila para iPhone (EXIT 0). Después solo se amplió una
+  prueba, que pasa.
+- Dos revisiones independientes. La primera confirmó unos 20 defectos, algunos el mismo por dos caminos; los peores: ajustes y exportación
+  a la vez podían pisarse, una foto borrada a mitad se guardaba igual y «Deshacer en todas» se perdía al abrir una foto. La segunda,
+  sobre las correcciones, encontró 3 más. Corregidos todos; los 3 últimos no han tenido otra revisión.
+- Fase roja: 22 fallos metidos y 21 detectados, uno de ellos con una comprobación añadida. El otro no cambia el resultado: solo prepara
+  de más una foto ya borrada.
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, y la selección en los 15 temas.
+
+Sin probar en simulador ni en iPhone: compartir y guardar varias fotos de verdad, memoria con lotes grandes, el teclado y VoiceOver.
+
 ## 23-dic-2026 · Editor de fotos, bloque 2b: nitidez, ruido y viñeta (hecho en el PC)
 
 - **Efectos** tiene tres partes: Filtros, Detalle (nitidez y quitar ruido) y Viñeta (oscurecer o aclarar, centro libre y suavidad).

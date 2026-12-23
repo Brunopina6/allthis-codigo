@@ -31,6 +31,8 @@ interface ExportAsk {
     val toPhotos: Boolean
     /** La única página de un diseño que se exporta; null si es todo. */
     val only: Int? get() = null
+    /** Los proyectos de un lote; vacío si es uno solo. */
+    val ids: List<String> get() = emptyList()
 }
 
 data class ExportRequest(override val toPhotos: Boolean = true, val size: ExportSize = ExportSize.FULL, val quality: ExportQuality = ExportQuality.HIGH) : ExportAsk
@@ -42,8 +44,8 @@ internal class ExportWords(val preparing: String, val ready: (String) -> String,
 sealed interface ExportState {
     val id: String
     data class Working(override val id: String, val text: String, val canCancel: Boolean) : ExportState
-    /** Lista para la hoja de compartir: la abre el editor cuando está en pantalla (nunca encima de la pantalla de bloqueo). */
-    data class Ready(override val id: String, val paths: List<String>, val text: String) : ExportState
+    /** [ids]: las fotos de un lote. Lista para la hoja de compartir: la abre el editor cuando está en pantalla (nunca encima de la pantalla de bloqueo). */
+    data class Ready(override val id: String, val paths: List<String>, val text: String, val ids: List<String> = emptyList()) : ExportState
     /** [shared]: se abrió la hoja de compartir; lo que se hiciera en ella no se sabe. */
     data class Done(override val id: String, val text: String, val shared: Boolean = false) : ExportState
     data class Failed(override val id: String, val text: String, val request: ExportAsk) : ExportState
@@ -54,6 +56,7 @@ sealed interface ExportState {
  * el dibujo va en el hilo de la interfaz, el que se pasa en `ui`. Solo una a la vez.
  */
 internal object PhotoExporter {
+    private const val OUTDATED = " No lleva los cambios hechos mientras se exportaba."
     private class Run(val request: ExportAsk) {
         @Volatile var cancelled = false
         /** Se ha seguido editando mientras se exportaba: el archivo no lleva lo último, y se dice. */
@@ -73,15 +76,18 @@ internal object PhotoExporter {
     fun attach(id: String, onRecord: (PhotoExportRecord) -> Unit) { editors[id] = onRecord }
     fun detach(id: String, onRecord: (PhotoExportRecord) -> Unit) { if (editors[id] === onRecord) editors.remove(id) }
 
+    /** Apunta que [id] ha llegado a Fotos: lo hace su editor si está abierto. */
+    fun record(id: String, made: ExportResult) {
+        val rec = PhotoExportRecord(Store.now(), "Fotos", made.width, made.height, made.bytes)
+        editors[id]?.invoke(rec) ?: PhotoProjects.addExport(id, rec)
+    }
+
     private val photoWords = ExportWords("Preparando la foto…", { "Foto preparada para compartir ($it)." }, { "Guardada en Fotos como una foto nueva ($it). La original no ha cambiado." })
 
-    fun start(p: PhotoProject, r: ExportRequest, ui: CoroutineContext) = start(p.id, r, ui, photoWords, { made ->
-        val rec = PhotoExportRecord(Store.now(), "Fotos", made.width, made.height, made.bytes)
-        editors[p.id]?.invoke(rec) ?: PhotoProjects.addExport(p.id, rec)
-    }) { cancelled, _ -> PhotoExport.render(p, r.size, r.quality, cancelled) }
+    fun start(p: PhotoProject, r: ExportRequest, ui: CoroutineContext) = start(p.id, r, ui, photoWords, { made, _ -> record(p.id, made) }) { cancelled, _ -> PhotoExport.render(p, r.size, r.quality, cancelled) }
 
-    /** Exporta lo que haga [make] (que deja los archivos temporales en una carpeta propia y puede ir diciendo cómo va). [saved] se llama si ha llegado a Fotos. */
-    fun start(id: String, r: ExportAsk, ui: CoroutineContext, words: ExportWords, saved: (ExportResult) -> Unit = {}, make: suspend (cancelled: () -> Boolean, say: (String) -> Unit) -> ExportResult) {
+    /** Exporta lo que haga [make] (que deja los archivos temporales en una carpeta propia y puede ir diciendo cómo va). [saved] recibe los archivos que han llegado a Fotos, aunque no sean todos; [skip] dice cuáles ya no hay que guardar. */
+    fun start(id: String, r: ExportAsk, ui: CoroutineContext, words: ExportWords, saved: (ExportResult, List<String>) -> Unit = { _, _ -> }, skip: (String) -> Boolean = { false }, make: suspend (cancelled: () -> Boolean, say: (String) -> Unit) -> ExportResult) {
         if (busy) return
         (_states.value[id] as? ExportState.Ready)?.paths?.forEach(PhotoExport::discard)
         lastShared.forEach(PhotoExport::discard); lastShared = emptyList()
@@ -97,27 +103,30 @@ internal object PhotoExporter {
             // Cancelada: el estado ya lo dijo [cancel] y puede haber otra en marcha.
             if (me.cancelled) { paths.forEach(PhotoExport::discard); return@launch }
             if (made.path == null) { put(ExportState.Failed(id, made.error ?: "No se ha podido exportar.", r)); return@launch }
-            val what = (if (made.pages > 1) "${made.pages} páginas · " else "") + "${made.width} × ${made.height} · ${SizeFormat.bytes(made.bytes)}"; fun note() = made.note?.let { " $it" }.orEmpty() + if (me.outdated) " No lleva los cambios hechos mientras se exportaba." else ""
-            if (!r.toPhotos) { put(ExportState.Ready(id, paths, words.ready(what) + note())); return@launch }
+            fun what(l: List<String>) = made.what?.invoke(l) ?: ((if (made.pages > 1) "${made.pages} páginas · " else "") + "${made.width} × ${made.height} · ${SizeFormat.bytes(made.bytes)}")
+            fun note() = made.note?.let { " $it" }.orEmpty() + if (me.outdated) OUTDATED else ""
+            if (!r.toPhotos) { put(ExportState.Ready(id, paths, words.ready(what(paths)) + note(), r.ids)); return@launch }
             put(ExportState.Working(id, "Guardando en Fotos…", canCancel = false))
-            var err: String? = null; var n = 0
+            var err: String? = null; var n = 0; val kept = mutableListOf<String>()
             try {
                 while (err == null && n < paths.size && !me.cancelled) {
+                    if (skip(paths[n])) { n++; continue }
                     // Varias: una detrás de otra y en orden, con una sola en memoria.
                     if (paths.size > 1 && run === me) put(ExportState.Working(id, "Guardando en Fotos: ${n + 1} de ${paths.size}…", canCancel = false))
                     val bytes = withContext(Dispatchers.Default) { PhotoProjects.bytesOf(paths[n]) }
                     err = if (bytes == null) "No se ha podido leer la foto exportada." else suspendCancellableCoroutine<String?> { c ->
                         MediaSave.toPhotos(bytes, video = false) { e -> if (c.isActive) c.resume(e) }
                     }
-                    if (err == null) n++
+                    if (err == null) kept += paths[n++]
                 }
             } catch (e: Exception) { err = "No se ha podido guardar en Fotos." } finally { paths.forEach(PhotoExport::discard) }
-            if (err != null && n > 0) err += " Las $n primeras de ${paths.size} sí están en Fotos; al reintentar se guardan todas otra vez."
+            if (err != null && kept.isNotEmpty()) err += (if (kept.size == 1) " La primera de ${paths.size} sí está" else " Las ${kept.size} primeras de ${paths.size} sí están") + " en Fotos; al reintentar se guardan todas otra vez."
+            if (err != null) err += made.note?.let { " $it" }.orEmpty()
             // Se ha borrado el proyecto a mitad: lo que faltaba no se guarda.
             if (me.cancelled) return@launch
-            if (err == null) saved(made)
+            if (kept.isNotEmpty()) saved(made, kept)
             // Si mientras tanto se borró el proyecto, ya no hay a quién decírselo.
-            if (run === me) put(if (err != null) ExportState.Failed(id, err, r) else ExportState.Done(id, words.saved(what) + note()))
+            if (run === me) { if (err == null && kept.isEmpty()) drop(id) else put(if (err != null) ExportState.Failed(id, err, r) else ExportState.Done(id, words.saved(what(kept)) + note())) }
         }
     }
 
@@ -141,6 +150,10 @@ internal object PhotoExporter {
 
     /** La edición de [id] ha cambiado: «guardada» daría a entender que incluye lo nuevo. [pages]: las que han cambiado, si se sabe; exportando solo otra, el archivo sigue al día. */
     fun edited(id: String, pages: Set<Int>? = null) {
+        // Si va en un lote, lo que se guarde o se haya guardado tampoco lleva lo nuevo.
+        if (run?.request?.ids?.contains(id) == true) { run?.outdated = true; clearDone(PhotoLots.EXPORT) }
+        // Preparado y esperando a que se vuelva a la lista para compartirlo.
+        (_states.value[PhotoLots.EXPORT] as? ExportState.Ready)?.let { if (id in it.ids && OUTDATED !in it.text) put(it.copy(text = it.text + OUTDATED)) }
         if (_states.value[id] !is ExportState.Working) return clearDone(id)
         val only = run?.request?.only
         if (pages == null || only == null || only in pages) run?.outdated = true
@@ -148,6 +161,9 @@ internal object PhotoExporter {
 
     /** Lo terminado ya se ha dicho. */
     fun clearDone(id: String) { if (_states.value[id] is ExportState.Done) drop(id) }
+
+    /** Se quita el aviso de cómo acabó, también si falló. */
+    fun dismiss(id: String) { val s = _states.value[id]; if (s is ExportState.Done || s is ExportState.Failed) drop(id) }
 
     /** El proyecto [id] se va a borrar: se para lo suyo y no se vuelve a escribir en su carpeta. */
     fun forget(id: String) {
