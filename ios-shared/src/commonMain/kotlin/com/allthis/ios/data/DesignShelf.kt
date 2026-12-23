@@ -14,7 +14,7 @@ import kotlin.coroutines.CoroutineContext
 /** Añadir fotos a un diseño y borrar diseños. Como [PhotoShelf], vive fuera de la pantalla: el bloqueo de la app no pierde la foto elegida. */
 internal object DesignShelf {
     /** [adding]: diseño que espera una foto; [receiving]: ya está elegida y se está trayendo. [messages]: lo que hay que decir en cada diseño. */
-    data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val copying: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val lettering: Boolean = false, val letterNews: String? = null, val listMessage: String? = null, val changes: Int = 0)
+    data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val copying: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val lettering: Boolean = false, val letterNews: String? = null, val listMessage: String? = null, val adapted: Pair<String, DesignProject>? = null, val changes: Int = 0)
 
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
@@ -32,8 +32,22 @@ internal object DesignShelf {
     fun see(id: String, page: Int) { seen[id] = page }
     fun lastSeen(id: String): Int? = seen[id]
 
+    /** Desde dónde se está viendo un diseño en otra medida: a ese sitio se vuelve. */
+    enum class Look { LIST, EDITOR }
+    /** Fuera de la pantalla, para seguir igual tras el bloqueo de la app. */
+    private val looks = mutableMapOf<String, Look>()
+    fun look(id: String, from: Look?) { choices.remove(id); if (from == null) looks.remove(id) else looks[id] = from }
+    /** Lo elegido en esa vista. [size] null: la medida escrita en [own]. */
+    data class Choice(val size: DesignSize?, val own: Pair<String, String>, val fit: DesignFit, val page: Int)
+    private val choices = mutableMapOf<String, Choice>()
+    fun choose(id: String, c: Choice) { if (id in looks) choices[id] = c }
+    fun choice(id: String): Choice? = choices[id]
+    fun looking(id: String): Look? = looks[id]
+
     fun attach(id: String, onImage: (DesignImage, DesignSpot?) -> Unit) { editors[id] = onImage }
     fun detach(id: String, onImage: (DesignImage, DesignSpot?) -> Unit) { if (editors[id] === onImage) editors.remove(id) }
+    /** Se ha salido del editor a propósito: desde ya, aunque su pantalla tarde un momento en irse. */
+    fun left(id: String) { editors.remove(id); look(id, null) }
     fun say(id: String, text: String?) = _state.update { it.copy(messages = if (text == null) it.messages - id else it.messages + (id to text)) }
     fun sayLetter(text: String?) = _state.update { it.copy(letterNews = text) }
     fun sayList(text: String?) = _state.update { it.copy(listMessage = text) }
@@ -121,9 +135,22 @@ internal object DesignShelf {
         }
     }
 
+    /** Copia de [p] con [pages], el mismo diseño en otra medida. Si su editor sigue abierto, [State.adapted] la lleva; si no, se dice donde se vaya a ver: en la vista previa, si espera tras el bloqueo, o en la lista. */
+    fun adapt(p: DesignProject, pages: List<DesignPage>, what: String, ui: CoroutineContext) {
+        if (p.id in _state.value.copying) return
+        say(p.id, null); _state.update { it.copy(copying = it.copying + p.id) }
+        work.launch(ui) {
+            val r = try { PhotoRenders.one { DesignProjects.duplicate(p, pages = pages, what = Designs.cut(what, 30)) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido crear la copia. El original no ha cambiado.")) }
+            val c = r.getOrNull(); val open = p.id in editors; val back = !open && looking(p.id) != null; val news = c?.let { "Copia creada: ${it.name}." } ?: r.exceptionOrNull()?.message
+            _state.update { it.copy(copying = it.copying - p.id, adapted = if (c != null && open) p.id to c else it.adapted, listMessage = if (open || back) it.listMessage else news, changes = it.changes + 1) }
+            if (back || open && c == null) say(p.id, news)
+        }
+    }
+    fun opened() = _state.update { it.copy(adapted = null) }
+
     fun delete(id: String, ui: CoroutineContext) {
         if (id in _state.value.deleting) return
-        PhotoExporter.forget(id); DesignProjects.dropUnsaved(id); drafts.remove(id); seen.remove(id)
+        PhotoExporter.forget(id); DesignProjects.dropUnsaved(id); drafts.remove(id); seen.remove(id); look(id, null)
         _state.update { it.copy(deleting = it.deleting + id, messages = it.messages - id, listMessage = null) }
         work.launch(ui) {
             val ok = try { PhotoRenders.one { DesignProjects.delete(id) } } catch (e: Exception) { false }

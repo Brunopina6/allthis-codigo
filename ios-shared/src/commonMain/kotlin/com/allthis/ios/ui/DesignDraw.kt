@@ -36,7 +36,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.allthis.ios.data.DesignAdapt
 import com.allthis.ios.data.DesignAlign
+import com.allthis.ios.data.DesignBox
+import com.allthis.ios.data.DesignFit
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
@@ -66,9 +69,9 @@ internal object DesignDraw {
     )
 
     /** El alto de un texto es el que ocupa: al cambiar la letra, el ancho o las palabras, la caja se ajusta. */
-    fun fitted(i: DesignItem, m: TextMeasurer): DesignItem {
+    fun fitted(i: DesignItem, m: TextMeasurer, split: Boolean = false): DesignItem {
         if (i.kind != DesignKind.TEXT) return i
-        val t = if (i.room <= 0f) i else i.copy(fontSize = fitting(i, m))
+        val t = if (i.room <= 0f) i else i.copy(fontSize = fitting(i, m, split))
         val h = layout(t, m).size.height.toFloat(); if (!i.top) return t.copy(h = h)
         val d = (h - i.h) / 2; val a = i.rotation * PI / 180
         return t.copy(h = h, x = i.x - (d * sin(a)).toFloat(), y = i.y + (d * cos(a)).toFloat())
@@ -76,9 +79,22 @@ internal object DesignDraw {
 
     fun fitted(p: DesignPage, m: TextMeasurer) = p.copy(items = p.items.map { fitted(it, m) })
 
-    /** La letra más grande, sin pasar de la suya, con la que el texto cabe en su sitio y ninguna palabra se parte. */
-    private fun fitting(i: DesignItem, m: TextMeasurer): Float {
-        fun ok(f: Float) = layout(i.copy(fontSize = f), m).let { it.size.height <= i.room + 0.5f && it.multiParagraph.intrinsics.minIntrinsicWidth <= i.w + 0.5f }
+    /** [p] llevada a [w] × [h], ya medida. En el hilo de la interfaz, como todo lo que mide. */
+    fun adapted(p: DesignPage, w: Int, h: Int, fit: DesignFit, m: TextMeasurer) = DesignAdapt.release(p, DesignAdapt.page(p, w, h, fit) { letters(it, m) }.let { q -> q.copy(items = q.items.map { i ->
+        // Una palabra que ya se partía se puede seguir partiendo: si no, la letra saldría mucho más pequeña.
+        fitted(i, m, split = p.item(i.id)!!.let { it.kind == DesignKind.TEXT && it.room <= 0f && layout(it, m).multiParagraph.intrinsics.minIntrinsicWidth > it.w + 0.5f })
+    }) })
+
+    /** Lo que ocupan de ancho las letras de un texto sin girar; null en lo demás. */
+    fun letters(i: DesignItem, m: TextMeasurer): DesignBox? {
+        if (i.kind != DesignKind.TEXT || i.rotation != 0f || i.text.isBlank()) return null
+        val t = layout(i, m); val l = i.x - i.w / 2
+        return DesignBox(l + (0 until t.lineCount).minOf(t::getLineLeft), i.y - i.h / 2, l + (0 until t.lineCount).maxOf(t::getLineRight), i.y + i.h / 2)
+    }
+
+    /** La letra más grande, sin pasar de la suya, con la que el texto cabe en su sitio y ninguna palabra se parte (salvo con [split]). */
+    private fun fitting(i: DesignItem, m: TextMeasurer, split: Boolean): Float {
+        fun ok(f: Float) = layout(i.copy(fontSize = f), m).let { it.size.height <= i.room + 0.5f && (split || it.multiParagraph.intrinsics.minIntrinsicWidth <= i.w + 0.5f) }
         val top = maxOf(i.roomFont, 6f); if (ok(top)) return top
         var lo = 6f; var hi = top
         repeat(12) { val f = (lo + hi) / 2; if (ok(f)) lo = f else hi = f }

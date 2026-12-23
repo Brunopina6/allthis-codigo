@@ -22,6 +22,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -44,6 +46,7 @@ import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.DesignProjects
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.DesignShelf
+import com.allthis.ios.data.DesignTemplates
 import com.allthis.ios.data.Designs
 import com.allthis.ios.data.Device
 import com.allthis.ios.data.GoTo
@@ -582,5 +585,73 @@ class DisenoPantallaTest {
         LetraFicticia.enMiEstilo("Una letra con un nombre muy largo de ver"); abre(Screen.DesignKit)
         for ((w, h) in listOf(320 to 548, 430 to 760)) for (l in listOf(1f, 2f)) { medida = DpSize(w.dp, h.dp); letra = l; rule.waitForIdle()
             for (t in listOf("mi-estilo-letra-0", "mi-estilo-letra-quitar-0", "letra-traer")) rule.onNodeWithTag(t).performScrollTo().assertIsDisplayed().fetchSemanticsNode().let { n -> with(rule.density) { assertTrue(n.size.width.toDp() in 60.dp..w.dp && n.size.height.toDp() >= 40.dp, "$w/$l $t ${n.size}") } } }
+    }
+
+    private fun adaptado() { rule.waitForIdle(); rule.waitUntil(15_000) { rule.onAllNodesWithTag("formato-copia").fetchSemanticsNodes().single().config.getOrNull(SemanticsProperties.Disabled) == null }; rule.waitForIdle() }
+
+    @Test fun adaptarAOtroTamano() {
+        val p0 = DesignProjects.create("Fiesta", DesignTemplates.get("propuesta")!!.pages()).getOrThrow(); val img = DesignProjects.addImage(p0.id, FotoFicticia.archivo(200, 100)).getOrThrow(); val p = p0.copy(history = p0.history.push(p0.page.plus(DesignItem(0, DesignKind.IMAGE, 300f, 300f, 200f, 100f).with(img)), 0)); DesignProjects.save(p).getOrThrow()
+        abreDiseno(p); toca("diseno-paginas"); tocaPanel("diseno-adaptar"); espera("formato-despues"); assertTrue(!hay("formato-tamano-3"), "el que ya tiene no se ofrece"); assertEquals(p, disco(p), "mirar no cambia nada")
+        tocaPanel("formato-tamano-2"); adaptado(); rule.onNodeWithTag("formato-despues").assertExists(); toca("formato-pagina-siguiente"); rule.onNodeWithTag("formato-pagina").assertTextContains("2 de", substring = true)
+        // Medida propia: se dice lo que falta y no deja aceptar.
+        rule.onNodeWithText("Pasar a").performScrollTo(); tocaPanel("formato-tamano-propio"); rule.onNodeWithTag("formato-problema").assertExists(); rule.onNodeWithTag("formato-copia").assertIsNotEnabled(); rule.onNodeWithTag("formato-aqui").assertIsNotEnabled()
+        rule.onNodeWithTag("formato-ancho").performTextInput("1920"); rule.onNodeWithTag("formato-alto").performTextInput("1080"); rule.onNodeWithText("El diseño ya mide eso.").assertExists(); rule.onNodeWithText("Pasar a").performScrollTo(); tocaPanel("formato-tamano-2")
+        // Una copia: el original no cambia y se abre la nueva.
+        adaptado(); tocaPanel("formato-copia"); rule.waitUntil(15_000) { DesignProjects.list().size == 2 }; espera("diseno-lienzo"); val c = DesignProjects.list().map { it.project!! }.single { it.id != p.id }
+        assertEquals("Fiesta (Historia)", c.name); assertTrue(c.pages.size == p.pages.size && c.pages.all { it.width == 1080 && it.height == 1920 }); assertTrue(AppDisk.exists(DesignProjects.path(c.id, img.file))); assertEquals(p, disco(p)); rule.waitUntil(15_000) { rule.onNodeWithTag("diseno-lienzo").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single().contains("1080 por 1920") }
+        // Aquí mismo, con deshacer.
+        toca("diseno-paginas"); tocaPanel("diseno-adaptar"); espera("formato-despues"); tocaPanel("formato-whole"); adaptado(); tocaPanel("formato-aqui"); espera("diseno-lienzo"); assertTrue(disco(c).pages.all { it.width == 1080 && it.height == 1080 }); assertTrue(hay("diseno-mensaje")); toca("diseno-deshacer"); assertEquals(c.pages, disco(c).pages)
+    }
+
+    @Test fun adaptarDesdeLaLista() {
+        val p = con(forma); abre(Screen.Designs); espera("diseno-otro-tamano-${p.id}"); tocaPanel("diseno-otro-tamano-${p.id}"); espera("formato-despues"); assertEquals(p, disco(p)); adaptado(); tocaPanel("formato-aqui"); espera("diseno-lienzo"); assertEquals(1080, disco(p).page.width)
+    }
+
+    /** Desde la lista: tras la copia se vuelve a la lista; tras cambiar el diseño se está en el editor, también si la app se bloquea. */
+    @Test fun adaptarVuelveDondeSePidio() {
+        val p = con(forma); fun pide() { espera("diseno-otro-tamano-${p.id}"); tocaPanel("diseno-otro-tamano-${p.id}"); espera("formato-despues"); adaptado() }
+        abre(Screen.Designs); pide(); tocaPanel("formato-copia"); espera("diseno-lienzo"); toca("diseno-volver"); espera("diseno-otro-tamano-${p.id}"); assertEquals(2, DesignProjects.list().size)
+        // El bloqueo quita la pantalla: al volver sigue la vista previa.
+        pide(); tocaPanel("formato-tamano-propio"); rule.onNodeWithTag("formato-ancho").performTextInput("3000"); rule.onNodeWithTag("formato-alto").performTextInput("2000"); tocaPanel("formato-whole")
+        pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("formato-despues"); assertTrue(hay("formato-ancho"), "sigue lo elegido"); adaptado(); tocaPanel("formato-aqui"); espera("diseno-lienzo"); assertEquals(3000 to 2000, disco(p).page.let { it.width to it.height }); assertEquals(480f, objeto(p).w, 0.5f)
+        pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("diseno-lienzo"); assertTrue(!hay("formato-despues"))
+        toca("diseno-paginas"); tocaPanel("diseno-adaptar"); espera("formato-despues"); rule.onNodeWithContentDescription("Volver").performClick(); espera("diseno-lienzo")
+        // Salir de la vista previa por donde sea la olvida: abrir el diseño lleva al editor.
+        toca("diseno-volver"); pantalla = Screen.Designs; pide(); pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Designs; espera("diseno-proyecto-${p.id}"); toca("diseno-proyecto-${p.id}"); espera("diseno-lienzo")
+    }
+
+    /** Sin sitio en el disco, la vista previa lo dice y deja elegir qué hacer. */
+    @Test fun adaptarSinPoderGuardarDejaSalir() {
+        val p = con(forma); val q = p.copy(history = p.history.push(p.page.plus(forma.copy(x = 700f)))); DesignProjects.keepUnsaved(q)
+        val tmp = File(DesignProjects.path(p.id, DesignProjects.FILE) + ".tmp").apply { mkdirs(); File(this, "x").writeText("x") }
+        abre(Screen.Designs); espera("diseno-otro-tamano-${p.id}"); tocaPanel("diseno-otro-tamano-${p.id}"); espera("formato-despues"); assertTrue(hay("editor-sin-guardar"))
+        rule.onNodeWithContentDescription("Volver").performClick(); espera("diseno-salir-reintentar"); tmp.deleteRecursively(); toca("diseno-salir-reintentar"); espera("diseno-proyecto-${p.id}"); assertEquals(2, disco(p).page.items.size)
+    }
+
+    /** La copia tarda: si ya se está en otra cosa no se quita de delante, y si la app se bloqueó queda dicho. */
+    @Test fun laCopiaQueTardaNoInterrumpe() {
+        val p = con(forma); abreDiseno(p)
+        fun conCola(n: Int, durante: () -> Unit) { val suelta = kotlinx.coroutines.CompletableDeferred<Unit>(); val cola = Thread { kotlinx.coroutines.runBlocking { com.allthis.ios.data.PhotoRenders.one { suelta.await() } } }.also { it.start() }; Thread.sleep(300)
+            try { toca("diseno-paginas"); tocaPanel("diseno-adaptar"); espera("formato-despues"); adaptado(); tocaPanel("formato-copia"); durante() } finally { suelta.complete(Unit) }; cola.join(); rule.waitUntil(15_000) { DesignProjects.list().size == n && DesignShelf.state.value.copying.isEmpty() }; rule.waitForIdle() }
+        conCola(2) { rule.onNodeWithContentDescription("Volver").performClick(); espera("diseno-lienzo"); toca("editor-grupo-anadir"); toca("diseno-anadir-texto"); rule.onNodeWithTag("diseno-escribir").performTextInput("A medias") }
+        rule.onNodeWithTag("diseno-escribir").assertTextContains("A medias"); toca("diseno-escribir-ok"); assertEquals(2, disco(p).page.items.size)
+        conCola(3) { pantalla = Screen.PhotoEditor; rule.waitForIdle() }
+        pantalla = Screen.Design(p.id); espera("formato-despues"); rule.onNodeWithTag("formato-fallo").performScrollTo().assertTextContains("Copia creada", substring = true); rule.onNodeWithContentDescription("Volver").performClick(); espera("diseno-lienzo")
+        // Se ha salido a la lista: se dice allí, una sola vez, y no se abre nada.
+        conCola(4) { rule.onNodeWithContentDescription("Volver").performClick(); espera("diseno-lienzo"); toca("diseno-volver"); pantalla = Screen.Designs; espera("diseno-otro-tamano-${p.id}") }
+        espera("diseno-lista-aviso"); assertEquals(1, rule.onAllNodesWithText("Copia creada", substring = true).fetchSemanticsNodes().size); assertTrue(!hay("diseno-lienzo"))
+    }
+
+    /** Al crecer el diseño, la escala elegida para exportar baja a una que quepa. */
+    @Test fun laEscalaSeAjustaALaMedidaNueva() {
+        val p = con(forma); abreDiseno(p); toca("editor-grupo-exportar"); rule.onNodeWithText("200 %").performScrollTo().performClick(); rule.onNodeWithTag("diseno-medidas").assertTextContains("2000 × 2000", substring = true); MediaSave.refuse = "No se ha podido guardar."; tocaPanel("diseno-a-fotos"); espera("editor-exportar-reintentar"); MediaSave.refuse = null
+        toca("diseno-paginas"); tocaPanel("diseno-adaptar"); espera("formato-despues"); tocaPanel("formato-tamano-propio"); rule.onNodeWithTag("formato-ancho").performTextInput("2480"); rule.onNodeWithTag("formato-alto").performTextInput("3508"); adaptado(); tocaPanel("formato-aqui"); espera("diseno-lienzo")
+        toca("editor-grupo-exportar"); rule.onNodeWithTag("diseno-medidas").performScrollTo().assertTextContains("2480 × 3508", substring = true); tocaPanel("editor-exportar-reintentar"); espera("editor-exportada"); assertEquals(1, MediaSave.saved.size)
+    }
+
+    @Test fun adaptarCabeConLetraGrande() {
+        val p = DesignProjects.create("X", DesignTemplates.get("propuesta")!!.pages()).getOrThrow(); abreDiseno(p); toca("diseno-paginas"); tocaPanel("diseno-adaptar"); espera("formato-despues")
+        for ((w, h) in listOf(320 to 548, 430 to 760)) for (l in listOf(1f, 2f)) { medida = DpSize(w.dp, h.dp); letra = l; rule.waitForIdle()
+            for (t in listOf("formato-despues", "formato-pagina-siguiente", "formato-copia", "formato-aqui")) rule.onNodeWithTag(t).performScrollTo().assertIsDisplayed().fetchSemanticsNode().let { n -> with(rule.density) { assertTrue(n.size.width.toDp() in 44.dp..w.dp && n.size.height.toDp() >= 43.5.dp, "$w/$l $t ${n.size}") } } }
     }
 }

@@ -144,7 +144,7 @@ private fun Star(t: DesignTemplate, on: Boolean, toggle: () -> Unit) = Box(
 ) { Icon(if (on) AllThisIcons.StarFilled else AllThisIcons.Star, null, tint = if (on) AllThisColors.SageDark else AllThisColors.InkMuted, modifier = Modifier.size(22.dp)) }
 
 @Composable
-private fun Turn(icon: ImageVector, says: String, on: Boolean, tag: String, go: () -> Unit) = Box(
+internal fun Turn(icon: ImageVector, says: String, on: Boolean, tag: String, go: () -> Unit) = Box(
     Modifier.size(48.dp).clip(CircleShape).pressable(on, go).semantics { role = Role.Button; contentDescription = says; if (!on) disabled() }.testTag(tag), contentAlignment = Alignment.Center,
 ) { Icon(icon, null, tint = if (on) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.55f), modifier = Modifier.size(24.dp)) }
 

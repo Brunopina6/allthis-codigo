@@ -130,4 +130,11 @@ class CapturasDisenoTest {
         IosThemes.all.forEach { captura("estilo_tema_${it.key}", it.key, 390, 844, 1f, Screen.DesignKit) }
         val d = DesignProjects.load(id).project!!; val otro = DesignProjects.create("Con mi estilo", k.load().getOrThrow().on(d.pages).map { p -> p.copy(items = p.items.filter { it.file == null }) }).getOrThrow(); captura("estilo_despues", "sage", 390, 844, 1f, Screen.Design(otro.id)); captura("estilo_inicio", "sage", 390, 844, 1f, Screen.Designs)
     }
+
+    /** Entrega D6: adaptar a otro tamaño. */
+    @Test fun adaptar() {
+        val d = DesignProjects.create("Tres pasos", com.allthis.ios.data.DesignTemplates.get("tres-pasos")!!.pages()).getOrThrow(); val v = DesignProjects.create("Propuesta", com.allthis.ios.data.DesignTemplates.get("acta")!!.pages()).getOrThrow()
+        listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l -> for (p in listOf(d, v)) { com.allthis.ios.data.DesignShelf.look(p.id, com.allthis.ios.data.DesignShelf.Look.LIST); captura("adaptar_${p.name.take(4)}_${w}_letra${(l * 100).toInt()}", "sage", w, h, l, Screen.Design(p.id)) } } }
+        IosThemes.all.forEach { captura("adaptar_tema_${it.key}", it.key, 390, 844, 1f, Screen.Design(d.id)) }
+    }
 }

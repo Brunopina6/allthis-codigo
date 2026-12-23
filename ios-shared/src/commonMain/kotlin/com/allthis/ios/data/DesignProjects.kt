@@ -155,15 +155,15 @@ object DesignProjects {
         return err
     }
 
-    /** Otro diseño igual, con sus propias copias de las fotos. Empieza sin historial. Fuera del hilo principal. */
-    fun duplicate(p: DesignProject, now: Long = Store.now()): Result<DesignProject> {
+    /** Otro diseño igual, con sus propias copias de las fotos, o con [pages] (el mismo en otra medida). Empieza sin historial. Fuera del hilo principal. */
+    fun duplicate(p: DesignProject, now: Long = Store.now(), pages: List<DesignPage> = p.pages, what: String = "copia"): Result<DesignProject> {
         // Primero las fotos, en una carpeta que la lista no mira; el proyecto se escribe al final. Si la app se cierra a mitad, no queda
         // un diseño al que le faltan fotos.
         val half = root() + "/copia-a-medias"
         fun clean() = AppDisk.list(half).forEach { AppDisk.delete(it.path) }
         clean()
-        val copy = fresh(Designs.cut(p.name, 52) + " (copia)", p.pages, now)
-        val files = p.pages.flatMap { it.items }.mapNotNull { it.file }.distinct()
+        val copy = fresh(Designs.cut(p.name, 57 - what.length) + " ($what)", pages, now)
+        val files = pages.flatMap { it.items }.mapNotNull { it.file }.distinct()
         val ok = files.all { AppDisk.copy(path(p.id, it), "$half/$it") } && files.all { AppDisk.move("$half/$it", path(copy.id, it)) } && write(copy).isSuccess
         if (ok) return Result.success(copy)
         clean(); delete(copy.id)

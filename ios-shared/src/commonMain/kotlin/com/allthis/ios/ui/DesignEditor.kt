@@ -85,7 +85,7 @@ private data class Writing(val id: Int?, val before: String, val text: String = 
  * para VoiceOver). Cada cambio se guarda solo al soltar, con su historial.
  */
 @Composable
-fun DesignEditorScreen(id: String, onBack: () -> Unit) {
+fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Unit, onBack: () -> Unit) {
     val (entry, stillUnsaved) = remember(id) { DesignProjects.open(id) }
     val loaded = entry.project
     if (loaded == null) {
@@ -114,6 +114,9 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
     var touching by remember(id) { mutableStateOf(false) }
     var waiting by remember(id) { mutableStateOf(emptyList<Pair<DesignImage, DesignSpot?>>()) }
     var askLeave by remember(id) { mutableStateOf(false) }
+    /** Se está viendo cómo quedaría en otra medida. */
+    var looking by remember(id) { mutableStateOf(DesignShelf.looking(id)) }
+    fun look(from: DesignShelf.Look?) { looking = from; DesignShelf.look(id, from) }
     /** Un diseño por rellenar (viene de una plantilla) empieza por la lista de lo que hay que cambiar. */
     var tab by remember(id) { mutableStateOf(if (base().items.any { it.empty || it.room > 0 }) "objeto" else "anadir") }
     var tool by remember(id) { mutableStateOf(ItemTool.CONTENT) }
@@ -183,10 +186,11 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
         selected = setOf(into?.id?.takeIf { framed } ?: next.items.last().id); several = false; tab = "objeto"; tool = ItemTool.CONTENT
     }
     fun arrived() { val l = waiting; waiting = emptyList(); l.forEach { (img, into) -> put(img, into) } }
+    fun gone() { DesignShelf.left(id); onBack() }
     fun leave() {
         commit()
         if (saveError != null) store(project)
-        if (saveError != null) askLeave = true else onBack()
+        if (saveError != null) askLeave = true else gone()
     }
     OverrideBack { leave() }
 
@@ -213,6 +217,31 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
     } }
     val shelf by DesignShelf.state.collectOnUi()
     val kit = rememberKit().getOrNull()
+    LaunchedEffect(shelf.adapted) { withContext(ui) { shelf.adapted?.let { (from, to) -> if (from == id) { DesignShelf.opened()
+        // Si ya no se está mirando, no se quita de delante lo que se esté haciendo.
+        when (looking) { null -> DesignShelf.say(id, "Copia creada: ${to.name}."); DesignShelf.Look.LIST -> { DesignShelf.look(id, null); swap(to.id) }; DesignShelf.Look.EDITOR -> { look(null); open(to.id) } }
+    } } } }
+    val askToLeave: @Composable () -> Unit = {
+        if (askLeave) AlertDialog(
+            onDismissRequest = { askLeave = false },
+            title = { Text("No se han podido guardar los últimos cambios") },
+            text = { Text("${saveError.orEmpty()} Si sales ahora, se pierde lo que has cambiado desde el último guardado.") },
+            confirmButton = { TextButton({ askLeave = false; store(project); if (saveError == null) gone() }, Modifier.testTag("diseno-salir-reintentar")) { Text("Volver a intentarlo") } },
+            dismissButton = { TextButton({
+                askLeave = false; live = null; project = DesignProjects.load(id).project ?: loaded; saveError = null
+                DesignProjects.dropUnsaved(id); gone()
+            }, Modifier.testTag("diseno-salir-sin-guardar")) { Text("Salir sin guardar") } },
+        )
+    }
+    if (looking != null) {
+        // Se vuelve a donde se pidió: a la lista o al editor.
+        val close = { if (looking == DesignShelf.Look.LIST) leave() else look(null) }
+        OverrideBack { close() }
+        return DesignAdaptScreen(id, pages, at, id in shelf.copying, shelf.messages[id], { SaveErrorRow(saveError) { store(project) }; askToLeave() }, close, { l, what -> DesignShelf.adapt(project, l, what, main) }) { l ->
+            turn(null) { it.push(l, here()) }; look(null)
+            DesignShelf.say(id, "Ahora mide ${l[0].width} × ${l[0].height}. Con Deshacer vuelve como estaba.")
+        }
+    }
     var area by remember(id) { mutableStateOf(IntSize.Zero) }
     val margin = with(LocalDensity.current) { canvasMargin.toPx() }
     val width = minOf(area.width - 2 * margin, (area.height - 2 * margin) * page.width / page.height).toInt()
@@ -298,6 +327,7 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
                     "paginas" -> PagesPanel(
                         id, pages, at, pageNews, ::see, add = { turn("Página nueva.") { it.insert(at, base().blank()) } }, duplicate = { turn("Página duplicada.") { it.insert(at, base()) } },
                         move = { by -> turn("Ahora es la página ${at + by + 1}.") { it.move(at, by) } }, remove = { turn("Página ${at + 1} quitada. Con Deshacer vuelve.") { it.remove(at) } },
+                        adapt = { commit(); selected = emptySet(); DesignShelf.say(id, null); look(DesignShelf.Look.EDITOR) },
                     )
                     else -> DesignExportPanel(project, page.pid, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { commit(); DesignExport.start(project, it, fonts, main) }
                 }
@@ -336,14 +366,5 @@ fun DesignEditorScreen(id: String, onBack: () -> Unit) {
         )
     }
 
-    if (askLeave) AlertDialog(
-        onDismissRequest = { askLeave = false },
-        title = { Text("No se han podido guardar los últimos cambios") },
-        text = { Text("${saveError.orEmpty()} Si sales ahora, se pierde lo que has cambiado desde el último guardado.") },
-        confirmButton = { TextButton({ askLeave = false; store(project); if (saveError == null) onBack() }, Modifier.testTag("diseno-salir-reintentar")) { Text("Volver a intentarlo") } },
-        dismissButton = { TextButton({
-            askLeave = false; live = null; project = DesignProjects.load(id).project ?: loaded; saveError = null
-            DesignProjects.dropUnsaved(id); onBack()
-        }, Modifier.testTag("diseno-salir-sin-guardar")) { Text("Salir sin guardar") } },
-    )
+    askToLeave()
 }

@@ -1,5 +1,26 @@
 # Progreso
 
+## 23-dic-2026 · Estudio de diseño, entrega D6: «Otro tamaño» (hecha en el PC)
+
+- **Pasar un diseño a otra medida**, desde la lista o desde Páginas. Se ve antes y después, página a página, y nada cambia hasta aceptar:
+  una copia (el original no se toca) o el mismo diseño, con deshacer. Valen los tamaños habituales o una medida propia.
+- **Dos formas** (`data/DesignAdapt.kt`): «Repartir» ocupa todo el lienzo nuevo; «Tal cual» lo deja junto y centrado.
+- Círculos, grupos, logos y objetos girados no se deforman, y lo que llevan dentro va con ellos. Lo que tocaba un borde sigue en él.
+- Avisa si un texto queda muy pequeño, si algo se sale o se pisa, o si una pieza no puede encoger más.
+- La escala elegida para exportar baja sola si ya no cabe en la medida nueva.
+
+Pruebas:
+- 64 clases (952 pruebas), con todas las del estudio y las que usan lo cambiado: EXIT 0. Nueva: DisenoFormatoTest (13).
+- Las 32 plantillas, con todas sus páginas, en los 7 tamaños y de las dos formas: nada que antes estuviera separado se pisa ni se sale.
+- Fase roja: 27 reglas rotas a propósito. Tres escaparon al principio; se reforzaron las pruebas y ahora se detectan las 27.
+- Dos revisiones independientes. La primera confirmó 10 defectos y la segunda, sobre las correcciones, 8 más. Corregidos. Los peores: un
+  texto se salía de su círculo, «Tal cual» engordaba las tiras finas del borde y, con el disco lleno, la vista previa no dejaba volver.
+- Capturas miradas: 320 y 430 con letra 100 y 200 %, los 15 temas y las 32 plantillas (primera página) en todos los tamaños.
+- Compila para iPhone (compileKotlinIosArm64, EXIT 0).
+
+Sin probar en simulador ni en iPhone. Tampoco tiene prueba que la copia acabe justo mientras se cierra la pantalla (0,3 s): está protegido
+en el código. Límites: un grupo que toca dos bordes opuestos se centra, y lo que tocaba un solo borde puede despegarse; la vista previa lo enseña.
+
 ## 23-dic-2026 · Estudio de diseño, D5b: letras propias (hecha en el PC)
 
 - **Traer archivos .ttf y .otf** desde «Mi estilo» o desde el panel de letra del editor. Hasta 10 letras y 10 MB por archivo. Se elige

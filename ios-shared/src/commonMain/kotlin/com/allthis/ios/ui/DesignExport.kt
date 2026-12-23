@@ -45,6 +45,11 @@ internal object DesignExport {
     /** Escalas que caben en el tope de memoria. */
     fun scales(p: DesignPage) = listOf(50, 100, 200).filter { s -> size(p, s).let { (w, h) -> w.toLong() * h <= Designs.MAX_PIXELS && maxOf(w, h) <= Designs.MAX_SIDE } }
 
+    /** Escalas que valen para todas las páginas que pide [r]. */
+    fun scales(p: DesignProject, r: DesignExportRequest) = pages(p, r).ifEmpty { listOf(p.page) }.map(::scales).reduce { a, b -> a.filter { it in b } }
+    /** [r] con una escala que quepa: el diseño puede haber cambiado de medida desde que se eligió. */
+    fun fits(p: DesignProject, r: DesignExportRequest): DesignExportRequest { val l = scales(p, r); return if (r.scale in l || l.isEmpty()) r else r.copy(scale = l.lastOrNull { it < r.scale } ?: l.first()) }
+
     /** Sitio libre para exportar: el margen de dibujar una página más lo que pueden ocupar todas escritas (un JPEG no llega a un byte por píxel; un PNG, a cuatro). */
     fun neededBytes(pages: List<DesignPage>, r: DesignExportRequest): Long {
         val px = pages.map { p -> size(p, r.scale).let { (w, h) -> w.toLong() * h } }

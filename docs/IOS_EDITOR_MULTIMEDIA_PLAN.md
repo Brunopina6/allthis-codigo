@@ -191,11 +191,11 @@ medicamentos; 5) mi alquiler.
 | 1 | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 1b. Fidelidad del original | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 2–8 | Pendientes |
-| Estudio de diseño D1–D7 | **D1 a D5 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D6 y D7 pendientes |
+| Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 pendiente: necesita el motor de vídeo (bloques 3 a 5) |
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (23-dic-2026, bloque 1 y D1–D5 terminados en el PC)
+## Punto de reanudación (23-dic-2026, bloque 1 y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -203,7 +203,7 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
 
 **Orden a partir de aquí:**
 1. **1b. Fidelidad: hecho** (PROGRESS, «bloque 1b»). Añade `data/PhotoPicker.kt` y `PhotoProjects.renderSmall`.
-2. **D1 a D5 del estudio de diseño: hechos en el PC** (PROGRESS, 23-dic).
+2. **D1 a D6 del estudio de diseño: hechos en el PC** (PROGRESS, 23-dic).
    - Hecho: `data/Design.kt` (objetos, capas, bloqueo, ajuste a guías, historial, tamaños), `ui/DesignDraw.kt` (un solo dibujo para el
      lienzo y para exportar, con Skia en iPhone y PC), `ui/ImageCodec.kt` (PNG y JPEG) y `data/PdfPages.kt` (PDF propio). `DisenoTest`.
    - Decisión: el PDF lleva cada página como imagen, porque Skiko 0.9.22.2 no incluye PDF. El texto no se puede seleccionar y hay que
@@ -215,7 +215,8 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
      `ui/DesignPagesPanel.kt` y `data/DesignTemplatesPages.kt`. Pruebas: `DisenoPaginasTest`.
    - Mi estilo (D5): `data/DesignKit.kt` y `ui/DesignKitScreen.kt`. Prueba: `DisenoMiEstiloTest`.
    - Letras propias (D5b): `data/DesignLetters.kt` y los dos `DesignLetters*.kt` de cada plataforma. Prueba: `DisenoLetrasTest`.
-   - Siguiente: D6 (adaptar formato).
+   - Otro tamaño (D6): `data/DesignAdapt.kt` y `ui/DesignAdaptScreen.kt`. Prueba: `DisenoFormatoTest`.
+   - Falta: pasar objetos de una página a otra y comparar con Canva los mismos trabajos, con medidas. D7 espera al motor de vídeo.
 3. **Bloque 2** (color avanzado y máscaras) y el resto de las dos tablas.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.

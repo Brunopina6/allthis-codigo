@@ -248,16 +248,16 @@ private fun LayerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 @Composable
 internal fun DesignExportPanel(project: DesignProject, here: Int, state: ExportState?, busy: Boolean, r: DesignExportRequest, onRequest: (DesignExportRequest) -> Unit, start: (DesignExportRequest) -> Unit) {
     // «Esta página» es siempre la que se ve.
-    val ask = r.copy(page = here); val out = DesignExport.pages(project, ask); val p = out.firstOrNull() ?: project.page; val (w, h) = DesignExport.size(p, r.scale); val several = out.size > 1
+    val ask = DesignExport.fits(project, r.copy(page = here)); val out = DesignExport.pages(project, ask); val p = out.firstOrNull() ?: project.page; val (w, h) = DesignExport.size(p, ask.scale); val several = out.size > 1
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ExportStatus(state, busy) { start(it as? DesignExportRequest ?: ask) }
+        ExportStatus(state, busy) { start((it as? DesignExportRequest)?.let { l -> DesignExport.fits(project, l) } ?: ask) }
         ToolChipsFlat(DesignFormat.entries, r.format, { it.label }, { "diseno-formato-${it.ext}" }) { onRequest(r.copy(format = it)) }
         if (project.pages.size > 1) ToolChipsFlat(listOf(true, false), r.whole, { if (it) "Las ${project.pages.size} páginas" else "Solo esta" }, { if (it) "diseno-exportar-todas" else "diseno-exportar-esta" }) { onRequest(r.copy(all = it)) }
         // Fotos no guarda PDF: el botón no sale en vez de fallar.
         if (r.format != DesignFormat.PDF) PrimaryButton("Guardar en Fotos", { start(ask.copy(toPhotos = true)) }, Modifier.fillMaxWidth().testTag("diseno-a-fotos"), enabled = !busy, icon = AllThisIcons.Photo)
         SubtleButton("Compartir o guardar en Archivos", { start(ask.copy(toPhotos = false)) }, Modifier.fillMaxWidth().testTag("diseno-compartir"), icon = AllThisIcons.Share, enabled = !busy)
         Text((if (several) "${out.size} páginas de " else "Tamaño: ") + "$w × $h píxeles", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("diseno-medidas"))
-        ChoiceChips(out.ifEmpty { listOf(p) }.map(DesignExport::scales).reduce { a, b -> a.filter { it in b } }, r.scale, { "$it %" }, { onRequest(r.copy(scale = it)) })
+        ChoiceChips(DesignExport.scales(project, ask), ask.scale, { "$it %" }, { onRequest(r.copy(scale = it)) })
         if (r.format != DesignFormat.PNG) {
             Text(if (r.format == DesignFormat.PDF) "Calidad de la página" else "Calidad del JPEG", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
             ChoiceChips(ExportQuality.entries, r.quality, { it.label }, { onRequest(r.copy(quality = it)) })

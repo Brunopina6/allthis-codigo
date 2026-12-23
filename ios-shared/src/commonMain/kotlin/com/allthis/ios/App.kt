@@ -892,7 +892,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.Designs -> com.allthis.ios.ui.DesignHomeScreen({ go(Screen.Design(it)) }, { go(Screen.DesignTemplates) }, { go(Screen.DesignKit) }, back)
                         Screen.DesignKit -> com.allthis.ios.ui.DesignKitScreen(back)
                         Screen.DesignTemplates -> com.allthis.ios.ui.DesignTemplatesScreen({ go(Screen.Design(it)) }, back)
-                        is Screen.Design -> com.allthis.ios.ui.DesignEditorScreen(s.id, back)
+                        is Screen.Design -> com.allthis.ios.ui.DesignEditorScreen(s.id, { go(Screen.Design(it)) }, { if (stack.lastOrNull() == s) { focus.clearFocus(); stack[stack.lastIndex] = Screen.Design(it) } }, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)
                         Screen.Received -> com.allthis.ios.ui.ReceivedListScreen(data, store, go, back)
                         Screen.Permissions -> com.allthis.ios.ui.PermissionsScreen(data, store, back) { go(Screen.PermissionGuide()) }

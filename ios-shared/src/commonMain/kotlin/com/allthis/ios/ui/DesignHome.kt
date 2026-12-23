@@ -113,7 +113,7 @@ fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> U
                 EmptyState(AllThisIcons.Image, "Aún no hay diseños", "Elige una plantilla o un tamaño, cambia lo que quieras y expórtalo en PNG, JPEG o PDF. Se guarda solo mientras trabajas.", Modifier.fillMaxWidth().testTag("diseno-vacio"))
             } else {
                 item(span = { GridItemSpan(maxLineSpan) }) { Text("Tus diseños", style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink) }
-                items(entries, key = { it.id }) { e -> DesignCard(e, e.id in shelf.copying, { open(e.id) }, { toRename = e }, { DesignShelf.duplicate(e.id, main) }) { toDelete = e } }
+                items(entries, key = { it.id }) { e -> DesignCard(e, e.id in shelf.copying, { DesignShelf.look(e.id, null); open(e.id) }, { toRename = e }, { DesignShelf.duplicate(e.id, main) }, { DesignShelf.look(e.id, DesignShelf.Look.LIST); open(e.id) }) { toDelete = e } }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text("Los diseños no van en las copias de AllThis. Para conservar el resultado, expórtalo a Fotos o a Archivos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                 }
@@ -191,7 +191,7 @@ private fun NewDesignDialog(close: () -> Unit, create: (String, Int, Int) -> Str
 }
 
 @Composable
-private fun DesignCard(e: DesignEntry, copying: Boolean, onOpen: () -> Unit, onRename: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit) {
+private fun DesignCard(e: DesignEntry, copying: Boolean, onOpen: () -> Unit, onRename: () -> Unit, onDuplicate: () -> Unit, onAdapt: () -> Unit, onDelete: () -> Unit) {
     val p = e.project
     AllThisCard(Modifier.fillMaxWidth().testTag("diseno-proyecto-${e.id}"), contentPadding = PaddingValues(10.dp), onClick = onOpen) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.SurfaceSubtle).padding(8.dp), contentAlignment = Alignment.Center) {
@@ -203,6 +203,7 @@ private fun DesignCard(e: DesignEntry, copying: Boolean, onOpen: () -> Unit, onR
         val who = p?.name ?: "el diseño que no se abre"
         if (p != null) SubtleButton("Nombre", onRename, Modifier.semantics { contentDescription = "Cambiar el nombre de $who" }.testTag("diseno-renombrar-${e.id}"), icon = AllThisIcons.Edit)
         if (p != null) SubtleButton(if (copying) "Duplicando…" else "Duplicar", { if (!copying) onDuplicate() }, Modifier.semantics { contentDescription = "Duplicar $who" }.testTag("diseno-copiar-${e.id}"), icon = AllThisIcons.Duplicate)
+        if (p != null) SubtleButton("Otro tamaño", onAdapt, Modifier.semantics { contentDescription = "Adaptar $who a otro tamaño" }.testTag("diseno-otro-tamano-${e.id}"), icon = AllThisIcons.Image)
         SubtleButton("Borrar", onDelete, Modifier.semantics { contentDescription = "Borrar $who" }.testTag("diseno-borrar-${e.id}"), icon = AllThisIcons.Delete)
     }
 }
