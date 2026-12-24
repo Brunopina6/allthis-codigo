@@ -117,9 +117,10 @@ private fun ReceivedLinkCard(link: String, store: Store, go: (Screen) -> Unit, o
 internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: (Screen) -> Unit, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val kind = remember(f.path) { SharedIntake.kindOf(f.name) }
-    var msg by remember(f.path) { mutableStateOf<String?>(null) }
+    // Se conservan al ir a otra pantalla: al volver, el archivo ya está organizado.
+    var msg by androidx.compose.runtime.saveable.rememberSaveable(f.path) { mutableStateOf<String?>(null) }
     var busy by remember(f.path) { mutableStateOf(false) }
-    var finished by remember(f.path) { mutableStateOf(false) }
+    var finished by androidx.compose.runtime.saveable.rememberSaveable(f.path) { mutableStateOf(false) }
     var restoring by remember(f.path) { mutableStateOf(false) }
     fun finish(text: String) { msg = text; finished = true; SharedIntake.done(f) }
     fun readText(): String? = if (f.size > 20L * 1024 * 1024) null else AppDisk.readText(f.path)
@@ -193,6 +194,16 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
                 val t = readText()?.trim()?.take(IncomingLinks.MAX_TEXT)
                 if (t.isNullOrBlank()) msg = "El texto está vacío." else { store.captureInbox(t); finish("Apuntado en la bandeja.") }
             }, Modifier.testTag("recibido-texto-bandeja"), icon = AllThisIcons.Inbox)
+            if (com.allthis.ios.data.DocCompare.canRead(Docs.mime(f.name)) && (kind == SharedKind.PDF || kind == SharedKind.TEXT)) SubtleButton("Guardar y comparar con otra versión", {
+                if (f.size > Docs.MAX_BYTES) { msg = "Pasa de 200 MB: Documentos no lo admite."; return@SubtleButton }
+                busy = true
+                scope.launch {
+                    val bytes = withContext(Dispatchers.Default) { AppDisk.read(f.path, 0, f.size.toInt()) }
+                    val r = Docs.import(store, bytes, f.name, "compartido"); busy = false
+                    val doc = when (r) { is Docs.Imported.Added -> { store.setDocInbox(r.doc.id, true); r.doc }; is Docs.Imported.Duplicate -> r.existing; is Docs.Imported.Failed -> { msg = r.reason; return@launch } }
+                    finish(if (r is Docs.Imported.Duplicate) "Ya estaba en Documentos: «${doc.title}»." else "Guardado en Documentos (en la bandeja hasta que lo organices)."); go(Screen.DocCompare(doc.id))
+                }
+            }, Modifier.testTag("recibido-comparar"), icon = AllThisIcons.Compare)
             if (kind != SharedKind.BACKUP) SubtleButton("Guardar en Documentos", {
                 if (f.size > Docs.MAX_BYTES) { msg = "Pasa de 200 MB: Documentos no lo admite."; return@SubtleButton }
                 busy = true

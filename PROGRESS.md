@@ -1,5 +1,24 @@
 # Progreso
 
+## 24-dic-2026 · Comparar dos versiones de un contrato o factura (hecho en el PC, 1.ª entrega)
+
+- En la ficha de un documento y en «Recibido»: «Comparar con otra versión». Se elige la otra (de Documentos o de Archivos), se dice cuál llegó
+  después y salen los cambios: cifras, fechas, plazos y negaciones primero; después partes añadidas o quitadas, texto, lo cambiado de sitio y la numeración.
+- De momento, PDF con texto (también con contraseña) y .txt. No cambia los originales ni guarda el resultado: vive en memoria mientras la pantalla está abierta.
+- Regla del motor, comprobada con 1.500 textos al azar: toda palabra de los dos documentos acaba con su pareja o dentro de un aviso.
+- Si una página no se ha leído (un escaneo) o tiene una imagen grande, sale «Comparación incompleta», y lo que falta se da como «no se ha encontrado», no como quitado.
+  Los tachados, notas y campos rellenables del PDF también se comparan.
+- No dice si un cambio es bueno o malo ni si el documento es válido. Si cambia una cuenta bancaria, recomienda comprobarla por otra vía.
+- 100 páginas se comparan en unos 0,2-0,5 s en este PC, sin contar la lectura del PDF.
+- Revisión independiente en tres vueltas, con otro agente que intentaba rebatir cada fallo. Corregidos, entre otros: «(850 €)» igual que «850 €»,
+  «Página 1 de 5» frente a «1 de 8» callado y un importe pequeño pegado como imagen sin avisar.
+- La tercera lectura encontró 15 fallos más (intervalos «850 €-900 €» restados al revés, frases quitadas dadas por seguras): corregidos con su prueba.
+- Pruebas: iPhone compila (EXIT 0), 88 de 88 clases y 1.337 pruebas en el PC. De 83 fallos provocados se detectan 81; los otros dos son defensas
+  que un resultado no distingue (cancelar antes en una lista enorme y una segunda barrera contra lo que llega tarde).
+- **Sin probar en un iPhone:** la lectura con PDFKit (orden, posición de las palabras, giro, campos y tachados), la detección de imágenes en PDF reales, los tiempos, la memoria y VoiceOver.
+- Falta: escaneados y fotos con lectura de texto (2.ª entrega) y ver el sitio marcado sobre el original (3.ª).
+- Aparte: la lectura de texto de los documentos (`Ocr`) se para en 60 páginas sin decirlo. Pendiente.
+
 ## 24-dic-2026 · Vídeo: lo que ocupan los proyectos y la copia del iPhone (hecho en el PC)
 
 - La lista del editor de vídeo dice cuánto ocupan todos los proyectos. De entrada van en la copia del iPhone, como pidió Bruno; se pueden

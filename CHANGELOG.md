@@ -1,5 +1,13 @@
 # Changelog
 
+## Sin versión · Comparar documentos · 24-dic-2026 · sin publicar
+
+- **Compara dos versiones de un contrato o una factura**, desde la ficha del documento o al recibirlo de otra app:
+  - enseña qué cambia, con lo de antes y lo de ahora, y te lleva a su página; primero las cifras, fechas, plazos y negaciones;
+  - avisa si cambia una cuenta bancaria, si hay páginas sin leer y si los dos documentos se parecen poco;
+  - de momento, con PDF que tengan texto y archivos .txt. Los escaneados y las fotos, todavía no;
+  - los originales no se tocan y la comparación no se guarda.
+
 ## Sin versión · Editor de vídeo · 24-dic-2026 · sin publicar
 
 - **Editor de vídeo nuevo**, en Herramientas › Fotos, vídeo y diseño:

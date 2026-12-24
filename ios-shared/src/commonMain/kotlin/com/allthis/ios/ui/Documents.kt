@@ -83,7 +83,8 @@ import kotlinx.coroutines.withContext
 fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: () -> Unit, openId: String? = null,
     /** Datos sin las secciones protegidas, para «Relacionado»; null = no se enseña. */
     related: AppData? = null) {
-    var open by remember { mutableStateOf(openId) }
+    // Se conserva al ir a otra pantalla: al volver de comparar sigue la ficha.
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(openId) }
     var msg by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var filter by remember { mutableStateOf("Todos") }
@@ -314,7 +315,10 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
     // 9-dic: salir con cambios sin guardar pregunta antes (se perdían sin avisar) y mover a la bóveda pide confirmación, como Android.
     var confirmLeave by remember { mutableStateOf(false) }
     var confirmVault by remember { mutableStateOf(false) }
-    val back: () -> Unit = { if (changed && title.isNotBlank()) { confirmLeave = true } else onBack() }
+    // Adónde se va al contestar: atrás, o a comparar.
+    var compare by remember { mutableStateOf(false) }
+    fun leave() { if (compare) go(Screen.DocCompare(d.id)) else onBack() }
+    val back: () -> Unit = { compare = false; if (changed && title.isNotBlank()) { confirmLeave = true } else onBack() }
     // Deslizar desde el borde (o Esc) hace lo mismo que la flecha: vuelve a la lista y, con cambios sin guardar, pregunta antes.
     com.allthis.ios.OverrideBack(onBack = back)
     fun edited() = d.copy(title = title, category = category, tags = tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.distinct(),
@@ -376,6 +380,8 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                         SubtleButton("Compartir", { if (FileIo.exists(d.path)) Device.share(d.path) else msg = "No se encuentra el archivo en este iPhone: no se puede compartir." },
                             Modifier.testTag("compartir-documento"), icon = AllThisIcons.Share)
                     }
+                    if (com.allthis.ios.data.DocCompare.can(d)) SubtleButton("Comparar con otra versión", { compare = true; if (changed && title.isNotBlank()) confirmLeave = true else leave() },
+                        Modifier.testTag("comparar-documento"), icon = AllThisIcons.Compare)
                     if (!isLink && com.allthis.ios.data.ShowMode.canShow(d.mime))
                         SubtleButton("Enseñar", ::show, Modifier.testTag("ensenar-documento"), icon = AllThisIcons.Visibility)
                     if (!isLink) Text("«Compartir» también sirve para guardarlo en Archivos o abrirlo con otra app. «Enseñar» lo pone a pantalla completa, con el brillo al máximo, y para salir pide Face ID.",
@@ -537,10 +543,10 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
         title = { Text("¿Salir sin guardar?", color = AllThisColors.Ink) },
         text = { Text("Has cambiado datos de «${LongText.bar(d.title)}» que aún no están guardados.", color = AllThisColors.Ink) },
         confirmButton = {
-            androidx.compose.material3.TextButton({ confirmLeave = false; store.saveDoc(edited()); onBack() }, Modifier.testTag("salir-guardando")) { Text("Guardar y salir", color = AllThisColors.Ink) }
+            androidx.compose.material3.TextButton({ confirmLeave = false; store.saveDoc(edited()); leave() }, Modifier.testTag("salir-guardando")) { Text("Guardar y salir", color = AllThisColors.Ink) }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton({ confirmLeave = false; onBack() }, Modifier.testTag("salir-sin-guardar")) { Text("Salir sin guardar", color = AllThisColors.Danger) }
+            androidx.compose.material3.TextButton({ confirmLeave = false; leave() }, Modifier.testTag("salir-sin-guardar")) { Text("Salir sin guardar", color = AllThisColors.Danger) }
         },
     )
 }

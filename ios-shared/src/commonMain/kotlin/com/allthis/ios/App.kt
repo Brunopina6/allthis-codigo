@@ -170,6 +170,8 @@ sealed interface Screen {
     data object CyberLab : Screen
     /** Documentos con archivo; [openId] abre uno (desde el buscador). */
     data class Documents(val openId: String? = null) : Screen
+    /** Comparar dos versiones de un documento (24-dic). */
+    data class DocCompare(val docId: String) : Screen
     data object Vault : Screen
     /** Seguros con su plazo para no renovar (9-dic). */
     data object Insurance : Screen
@@ -392,7 +394,7 @@ internal fun screenNode(s: Screen): String? = when (s) {
     is Screen.MemberEdit, is Screen.FamilyEventEdit -> "family.people"
     // Ciclo (11-dic): con la sección protegida, Face ID también al anotar un día, en sus ajustes y al exportar.
     is Screen.CycleDay, Screen.CycleSettings, Screen.CycleExport -> "health.cycle"
-    is Screen.Documents, Screen.Insurance, Screen.LostPhone -> "files.documents"
+    is Screen.Documents, is Screen.DocCompare, Screen.Insurance, Screen.LostPhone -> "files.documents"
     is Screen.Vehicle -> "garage.vehicles"
     Screen.GarageTrips -> "garage.trips"
     Screen.CarAuto -> "garage.parking"
@@ -459,6 +461,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     val problem by store.problem.collectAsState()
     ThemeState.current = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
     // Una pila nueva empieza sin pregunta pendiente del Asistente (la memoria es del proceso y podía sobrevivir a la pila).
+    // Comparar documentos: lo leído solo vive mientras su pantalla sigue abierta, aunque el bloqueo la tape.
     val stack = remember { com.allthis.ios.ui.AssistantMemory.forget(); mutableStateListOf<Screen>(Screen.Home).apply { if (start != Screen.Home) add(start) } }
     val focus = LocalFocusManager.current
     // Abrir el Asistente hacia delante (desde el Inicio, un enlace…) empieza de cero: la pregunta de «Preguntar» solo vuelve al
@@ -644,6 +647,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         val stopBg = Biometrics.onBackground { runCatching { com.allthis.ios.data.WidgetFeed.refresh(store) } }
         onDispose { stopHook(); stopBg() }
     }
+    val comparing = stack.any { it is Screen.DocCompare }; LaunchedEffect(comparing) { if (!comparing) com.allthis.ios.data.DocCompare.close() }
     // Gesto de iPhone: deslizar desde el borde izquierdo para volver (lo da iOS; en el ordenador, la tecla Esc).
     BackHandler(enabled = stack.size > 1 || overrides.handlers.isNotEmpty(), onBack = gestureBack)
 
@@ -827,6 +831,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.Cert10T -> com.allthis.ios.ui.Cert10TScreen(data, store, back)
                         Screen.Shortcuts -> com.allthis.ios.ui.ShortcutsScreen(back, store)
                         is Screen.Incoming -> com.allthis.ios.ui.IncomingScreen(s.item, data, store, go, back)
+                        is Screen.DocCompare -> com.allthis.ios.ui.DocCompareScreen(data.docs, store, s.docId, back)
                         is Screen.Documents -> com.allthis.ios.ui.DocumentsScreen(data, store, go, back, s.openId, related = visible)
                         Screen.Vault -> com.allthis.ios.ui.VaultScreen(data, store, back)
                         Screen.Insurance -> com.allthis.ios.ui.InsuranceScreen(visible, go, back)
