@@ -120,13 +120,13 @@ internal fun VideoTimeline(desk: VideoDesk, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().height(RULER + ROW + 8.dp).clipToBounds().onGloballyPositioned { left[0] = it.positionInRoot().x }.onSizeChanged { width = it.width }.testTag("video-linea")
             .semantics {
                 contentDescription = "Línea de tiempo"; stateDescription = desk.spoken()
-                val d = desk.edit.duration.toFloat(); progressBarRangeInfo = ProgressBarRangeInfo(desk.at.toFloat().coerceIn(0f, max(1f, d)), 0f..max(1f, d))
+                val d = desk.edit.duration.toFloat(); progressBarRangeInfo = ProgressBarRangeInfo(desk.shown.toFloat().coerceIn(0f, max(1f, d)), 0f..max(1f, d))
                 setProgress { t -> fling[0]?.cancel(); desk.seek(t.toLong()); desk.rest(); true }
             }
             .pointerInput(desk) {
                 val grip = GRIP.toPx()
                 awaitEachGesture {
-                    val down = awaitFirstDown(); val flying = fling[0]?.isActive == true; fling[0]?.cancel(); fling[0] = null
+                    val down = awaitFirstDown(); val flying = fling[0]?.isActive == true; fling[0]?.cancel(); fling[0] = null; desk.settle()
                     val was = desk.playing; if (was) desk.pause()
                     val s = strip(); val i = desk.current; val start = down.position
                     // ¿Uno de los bordes? El más cercano, y dentro del trozo no más de un tercio: queda sitio para arrastrar.
@@ -134,13 +134,15 @@ internal fun VideoTimeline(desk: VideoDesk, modifier: Modifier = Modifier) {
                         val inside = minOf(grip, (b - a) / 3); val l = start.x in a - grip..a + inside; val r = start.x in b - inside..b + grip
                         if (l && r) abs(start.x - a) < abs(start.x - b) else if (l) true else if (r) false else null
                     }
-                    val clip = s.edit.clips.getOrNull(i); var moved = false; var total = 0f; var pinch = false; var at = desk.at.toDouble(); val speed = VelocityTracker()
+                    val clip = s.edit.clips.getOrNull(i); var moved = false; var total = 0f; var pinch = false; var cutting = false; var at = desk.at.toDouble(); val speed = VelocityTracker()
                     speed.addPointerInputChange(down)
                     while (true) {
                         val ev = awaitPointerEvent(); val on = ev.changes.filter { it.pressed }
                         if (on.isEmpty()) break
                         // Otro (la lista de detrás) ya se ha quedado el gesto.
                         if (!moved && ev.changes.any { it.isConsumed }) { if (side != null) desk.settle(); return@awaitEachGesture }
+                        // Otro mando, con otro dedo: manda el último que ha empezado, y este gesto se acaba.
+                        if (desk.trim.let { if (it == null) desk.busy || cutting else !cutting || it.i != i || it.left != side }) return@awaitEachGesture
                         // Recortando manda el dedo que empezó: con otro, el borde daría un salto.
                         if (desk.trim != null && on.none { it.id == down.id }) break
                         if (on.size >= 2) { if (desk.trim == null) { pinch = true; moved = true; zoom = (zoom * ev.calculateZoom()).coerceIn(ZOOM); ev.changes.forEach { it.consume() } }; continue }
@@ -150,7 +152,7 @@ internal fun VideoTimeline(desk: VideoDesk, modifier: Modifier = Modifier) {
                         val dx = ch.positionChange().x; ch.consume(); if (dx == 0f) continue
                         if (side != null && clip != null) {
                             val t = ((ch.position.x - start.x) / k().toDouble() * clip.speed).toLong()
-                            desk.trimTo(i, side, (if (side) clip.from else clip.to) + t)
+                            desk.trimTo(i, side, (if (side) clip.from else clip.to) + t); cutting = true
                         } else { at = (at - dx / k().toDouble()).coerceIn(0.0, desk.edit.duration.toDouble()); desk.seek(at.toLong()) }
                     }
                     when {
@@ -165,7 +167,7 @@ internal fun VideoTimeline(desk: VideoDesk, modifier: Modifier = Modifier) {
                                 // Si mientras tanto se toca otro mando, manda ese.
                                 val p = desk.project; var mine = desk.at; var alone = true
                                 AnimationState(0f, v).animateDecay(exponentialDecay(1.4f)) {
-                                    if (desk.playing || desk.trim != null || desk.project !== p || desk.at != mine) { alone = false; cancelAnimation() }
+                                    if (desk.playing || desk.busy || desk.project !== p || desk.at != mine) { alone = false; cancelAnimation() }
                                     else { val to = at - value / k().toDouble(); desk.seek(to.toLong()); mine = desk.at; if (to < 0 || to > desk.edit.duration) cancelAnimation() }
                                 }
                                 if (alone) desk.rest()

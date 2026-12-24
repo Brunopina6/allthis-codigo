@@ -55,22 +55,56 @@ private fun upright(t: AVAssetTrack): Triple<CValue<CGAffineTransform>, Double, 
     return CGRectApplyAffineTransform(CGRectMake(0.0, 0.0, w, h), turn).useContents { Triple(CGAffineTransformConcat(turn, CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -origin.x, -origin.y)), size.width, size.height) }
 }
 
-/** La misma composición para ver y para exportar. */
+/** La misma composición para ver y para exportar. [spots]: en qué pista cae cada trozo, y su imagen ya derecha. [heard]: los que tienen sonido. */
 @OptIn(ExperimentalForeignApi::class)
-private class Built(val movie: AVMutableComposition, val look: AVMutableVideoComposition, val mix: AVMutableAudioMix?) {
+private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val sound: AVMutableCompositionTrack?, private val heard: Set<Int>) {
+    class Spot(val track: AVMutableCompositionTrack, val turn: CValue<CGAffineTransform>, val w: Double, val h: Double)
+
+    /** Cómo se ve [plan], que tiene los mismos trozos que esta composición. */
+    fun look(plan: VideoPlan): AVMutableVideoComposition = AVMutableVideoComposition.videoComposition().apply {
+        setRenderSize(CGSizeMake(plan.width.toDouble(), plan.height.toDouble())); setFrameDuration(time(plan.frame))
+        setInstructions(plan.parts.zip(spots) { p, s ->
+            val at = time(p.start); val layer = AVMutableVideoCompositionLayerInstruction.videoCompositionLayerInstructionWithAssetTrack(s.track).apply { setTransform(place(p, s), atTime = at) }
+            AVMutableVideoCompositionInstruction.videoCompositionInstruction().apply { setTimeRange(CMTimeRangeMake(at, time(p.length))); setLayerInstructions(listOf(layer)) }
+        })
+        // Color normal (Rec. 709): un vídeo HDR se convierte igual en la vista y en lo exportado.
+        setColorPrimaries(AVVideoColorPrimaries_ITU_R_709_2); setColorTransferFunction(AVVideoTransferFunction_ITU_R_709_2); setColorYCbCrMatrix(AVVideoYCbCrMatrix_ITU_R_709_2)
+    }
+
+    /** Derecho, girado, en espejo, a su tamaño y a su sitio, en ese orden. */
+    private fun place(p: VideoPlan.Part, s: Spot): CValue<CGAffineTransform> {
+        var m = s.turn; var w = s.w; var h = s.h
+        // Un cuarto a la derecha, contando hacia abajo: (x, y) va a (alto − y, x).
+        repeat(p.turns) { m = CGAffineTransformConcat(m, CGAffineTransformMake(0.0, 1.0, -1.0, 0.0, h, 0.0)); val o = w; w = h; h = o }
+        if (p.flip) m = CGAffineTransformConcat(m, CGAffineTransformMake(-1.0, 0.0, 0.0, 1.0, w, 0.0))
+        return CGAffineTransformConcat(m, CGAffineTransformMake(p.w / w, 0.0, 0.0, p.h / h, p.x.toDouble(), p.y.toDouble()))
+    }
+
+    /** Null si todo suena tal cual. */
+    fun mix(plan: VideoPlan): AVMutableAudioMix? {
+        val l = plan.parts.filterIndexed { i, _ -> i in heard }; if (sound == null || l.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L }) return null
+        val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(sound)
+        for (p in l) { val v = p.volume; val s = p.slope ?: VideoSlope()
+            if (p.fadeIn > 0) q.setVolumeRampFromStartVolume(v * s.a, toEndVolume = v * s.b, timeRange = CMTimeRangeMake(time(p.start), time(p.fadeIn))) else if (p.fadeOut < p.length) q.setVolume(v, atTime = time(p.start))
+            if (p.fadeOut > 0) q.setVolumeRampFromStartVolume(v * s.c, toEndVolume = v * s.d, timeRange = CMTimeRangeMake(time(p.start + p.length - p.fadeOut), time(p.fadeOut)))
+        }
+        return AVMutableAudioMix.audioMix().apply { setInputParameters(listOf(q)) }
+    }
+
     companion object {
         /** Null si algún vídeo no se puede leer. */
         fun of(plan: VideoPlan, dir: String): Built? {
-            val movie = AVMutableComposition.composition(); val assets = mutableMapOf<String, AVURLAsset>(); val steps = mutableListOf<AVMutableVideoCompositionInstruction>()
+            val movie = AVMutableComposition.composition(); val assets = mutableMapOf<String, AVURLAsset>(); val spots = mutableListOf<Spot>(); val heard = mutableSetOf<Int>()
             // Un archivo sin sonido en medio no corre el sonido de los demás: cada trozo se pone en su sitio.
-            var sound: AVMutableCompositionTrack? = null; val volumes = mutableListOf<Pair<Long, Float>>()
-            for (p in plan.parts) {
+            var sound: AVMutableCompositionTrack? = null
+            plan.parts.forEachIndexed { i, p ->
                 val a = assets.getOrPut(p.file) { asset("$dir/${p.file}") }; val v = a.first(AVMediaTypeVideo) ?: return null; val zero = v.timeRange.useContents { CMTimeMake(start.value, start.timescale) }.let(::ticks)
                 // Vídeos de distinto tipo van en pistas distintas: la propia composición dice en cuál cabe.
                 val into = movie.mutableTrackCompatibleWithTrack(v) ?: movie.addMutableTrackWithMediaType(AVMediaTypeVideo, kCMPersistentTrackID_Invalid) ?: return null
                 val at = time(p.start); val cut = CMTimeRangeMake(time(zero + p.from), time(p.to - p.from))
                 if (!into.insertTimeRange(cut, ofTrack = v, atTime = at, error = null)) return null
                 if (p.to - p.from != p.length) into.scaleTimeRange(CMTimeRangeMake(at, time(p.to - p.from)), toDuration = time(p.length))
+                val (turn, w, h) = upright(v); spots += Spot(into, turn, w, h)
                 a.first(AVMediaTypeAudio)?.let { s ->
                     val (b, e) = s.timeRange.useContents { ticks(CMTimeMake(start.value, start.timescale)) to ticks(CMTimeMake(duration.value, duration.timescale)) }.let { (b, d) -> b to b + d }
                     // El sonido puede empezar más tarde o acabar antes que la imagen.
@@ -79,23 +113,10 @@ private class Built(val movie: AVMutableComposition, val look: AVMutableVideoCom
                     val k = p.length.toDouble() / (p.to - p.from); val put = p.start + ((from - zero - p.from) * k).toLong(); val long = ((to - from) * k).toLong()
                     if (!track.insertTimeRange(CMTimeRangeMake(time(from), time(to - from)), ofTrack = s, atTime = time(put), error = null)) return null
                     if (k != 1.0) track.scaleTimeRange(CMTimeRangeMake(time(put), time(to - from)), toDuration = time(long))
-                    volumes += p.start to p.volume
+                    heard += i
                 }
-                val (turn, w, h) = upright(v)
-                val place = CGAffineTransformConcat(turn, CGAffineTransformMake(p.w / w, 0.0, 0.0, p.h / h, p.x.toDouble(), p.y.toDouble()))
-                val layer = AVMutableVideoCompositionLayerInstruction.videoCompositionLayerInstructionWithAssetTrack(into).apply { setTransform(place, atTime = at) }
-                steps += AVMutableVideoCompositionInstruction.videoCompositionInstruction().apply { setTimeRange(CMTimeRangeMake(at, time(p.length))); setLayerInstructions(listOf(layer)) }
             }
-            val look = AVMutableVideoComposition.videoComposition().apply {
-                setRenderSize(CGSizeMake(plan.width.toDouble(), plan.height.toDouble())); setFrameDuration(time(plan.frame)); setInstructions(steps)
-                // Color normal (Rec. 709): un vídeo HDR se convierte igual en la vista y en lo exportado.
-                setColorPrimaries(AVVideoColorPrimaries_ITU_R_709_2); setColorTransferFunction(AVVideoTransferFunction_ITU_R_709_2); setColorYCbCrMatrix(AVVideoYCbCrMatrix_ITU_R_709_2)
-            }
-            val mix = sound?.takeIf { volumes.any { it.second != 1f } }?.let { t ->
-                val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t); volumes.forEach { (at, v) -> q.setVolume(v, atTime = time(at)) }
-                AVMutableAudioMix.audioMix().apply { setInputParameters(listOf(q)) }
-            }
-            return Built(movie, look, mix)
+            return Built(movie, spots, sound, heard)
         }
     }
 }
@@ -128,7 +149,7 @@ internal actual object VideoEngine {
         val s = listOfNotNull(AVAssetExportPresetHEVCHighestQuality, AVAssetExportPresetHighestQuality).firstOrNull { it in fit }?.let { AVAssetExportSession.exportSessionWithAsset(b.movie, presetName = it) } ?: return@autoreleasepool "Este iPhone no puede exportar ese vídeo."
         val fm = NSFileManager.defaultManager; fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null); fm.removeItemAtPath(out, error = null)
         s.setOutputURL(NSURL.fileURLWithPath(out)); s.setOutputFileType(AVFileTypeMPEG4); s.setShouldOptimizeForNetworkUse(true)
-        s.setVideoComposition(b.look); b.mix?.let { s.setAudioMix(it) }; s.setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral)
+        s.setVideoComposition(b.look(plan)); b.mix(plan)?.let { s.setAudioMix(it) }; s.setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral)
         // Con la pantalla apagada iOS corta la exportación.
         dispatch_async(dispatch_get_main_queue()) { Awake.hold(s) }
         try {
@@ -149,6 +170,8 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     private var wanted: Long? = null; private var seeking = false
     /** Preparando otro montaje: lo que se pida mientras tanto se hace al terminar. */
     private var loading = false; private var start = false
+    /** Lo que se está viendo, para cambiarle el aspecto sin prepararlo otra vez, y el aspecto pedido mientras se preparaba. */
+    private var built: Built? = null; private var dress: VideoPlan? = null
     private val watch = player.addPeriodicTimeObserverForInterval(time(VideoTime.SECOND / 30), queue = dispatch_get_main_queue()) { t ->
         if (gone || !playing) Unit
         // Una llamada u otra app lo han parado.
@@ -158,13 +181,14 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     private var ends = emptyList<Any>()
 
     override fun load(plan: VideoPlan, dir: String, at: Long) {
-        val me = ++token; pause(); loading = true; seeking = false; wanted = at
+        val me = ++token; pause(); loading = true; dress = null; built = null; seeking = false; wanted = at
         dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
             val b = Built.of(plan, dir)
             dispatch_async(dispatch_get_main_queue()) main@{
                 if (gone || me != token) return@main
                 if (b == null) { loading = false; return@main onError("No se puede leer uno de los vídeos.") }
-                val item = AVPlayerItem.playerItemWithAsset(b.movie).apply { setVideoComposition(b.look); b.mix?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) }
+                val shown = dress ?: plan; dress = null; built = b
+                val item = AVPlayerItem.playerItemWithAsset(b.movie).apply { setVideoComposition(b.look(shown)); b.mix(shown)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) }
                 val c = NSNotificationCenter.defaultCenter; ends.forEach { c.removeObserver(it) }
                 ends = listOf(AVPlayerItemDidPlayToEndTimeNotification, AVPlayerItemFailedToPlayToEndTimeNotification).map { n -> c.addObserverForName(n, `object` = item, queue = NSOperationQueue.mainQueue) { if (!gone && me == token) { playing = false; onEnd() } } }
                 player.replaceCurrentItemWithPlayerItem(item); check(item, me, 0)
@@ -180,6 +204,11 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (40 * NSEC_PER_MSEC.toLong())), dispatch_get_main_queue()) { check(item, me, n + 1) }
     }
 
+    override fun look(plan: VideoPlan) {
+        val b = built; val item = player.currentItem; if (b == null || item == null) { dress = plan; return }
+        item.setVideoComposition(b.look(plan)); item.setAudioMix(b.mix(plan))
+    }
+
     override fun play() { start = loading; if (loading) return; AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null); playing = true; player.play() }
     override fun pause() { start = false; playing = false; player.pause() }
 
@@ -191,7 +220,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
         player.seekToTime(time(t), toleranceBefore = time(0), toleranceAfter = time(0)) { _ -> dispatch_async(dispatch_get_main_queue()) { if (!gone && me == token) { seeking = false; go() } } }
     }
 
-    override fun release() { gone = true; player.pause(); player.removeTimeObserver(watch); ends.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }; ends = emptyList(); player.replaceCurrentItemWithPlayerItem(null) }
+    override fun release() { gone = true; player.pause(); player.removeTimeObserver(watch); ends.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }; ends = emptyList(); player.replaceCurrentItemWithPlayerItem(null); built = null }
 }
 
 internal actual fun videoPlayer(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit): VideoPlayer = VideoPlayerIos(onTime, onEnd, onError)

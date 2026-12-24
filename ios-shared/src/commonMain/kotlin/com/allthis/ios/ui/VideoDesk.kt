@@ -27,6 +27,12 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     var project by mutableStateOf(first); private set
     var trim by mutableStateOf<Trim?>(null); private set
     private var live by mutableStateOf<VideoEdit?>(null)
+    /** Cambiando la velocidad: el trozo y el momento de su archivo que se ve, que se queda bajo la marca. */
+    private var hold by mutableStateOf<Pair<Int, Long>?>(null)
+    /** Cambiando el sonido o el encuadre de este trozo: sigue siendo él aunque al reproducir se pase al siguiente. */
+    private var grip by mutableStateOf<Int?>(null)
+    /** Hay algo a medias, con el dedo puesto. */
+    val busy: Boolean get() = live != null
     /** Por dónde va, en el resultado. */
     var at by mutableStateOf(0L); private set
     var playing by mutableStateOf(false); private set
@@ -40,7 +46,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     /** Más allá no hay fotograma. */
     val end: Long get() = last
     /** El trozo que se ve: es siempre con el que se trabaja. */
-    val current by derivedStateOf { trim?.i ?: edit.at(at)?.first ?: -1 }
+    val current by derivedStateOf { trim?.i ?: hold?.first ?: grip ?: edit.at(at)?.first ?: -1 }
     val clip: VideoClip? get() = edit.clips.getOrNull(current)
     fun source(c: VideoClip): VideoSource? = project.source(c.file)
 
@@ -71,13 +77,18 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     // --- Guardar ---
     private fun store(next: VideoProject) { project = next; saveError = VideoProjects.save(next).exceptionOrNull()?.message; if (saveError == null) VideoProjects.dropUnsaved(id) }
     fun retrySave() = store(project)
-    private fun put(h: VideoHistory, to: Long) {
+    /** [go]: hay que ir a [to] aunque los trozos sean iguales. */
+    private fun put(h: VideoHistory, to: Long, go: Boolean = false) {
         if (h == project.history) return
+        val old = plan; PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())); val now = plan
+        // Los mismos trozos a la misma hora: se cambia el aspecto sin parar ni preparar nada.
+        if (!go && old != null && now != null && now.sameCuts(old)) return dress(now)
         // Sin ningún trozo no hay nada que preparar, y lo de antes seguiría sonando.
-        playing = false; player.pause(); PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())); at = to.coerceIn(0, last); show()
+        playing = false; player.pause(); at = to.coerceIn(0, last); show()
     }
-    private fun change(e: VideoEdit, to: Long) = put(project.history.push(e), to)
-    val canUndo: Boolean get() = project.history.canUndo || trim != null
+    private fun dress(p: VideoPlan) { player.look(p); if (!playing) player.seek(at.coerceAtMost(last)) }
+    private fun change(e: VideoEdit, to: Long, go: Boolean = false) = put(project.history.push(e), to, go)
+    val canUndo: Boolean get() = project.history.canUndo || busy
     val canRedo: Boolean get() = project.history.canRedo
     fun undo() { settle(); put(project.history.undo(), at) }
     fun redo() { settle(); put(project.history.redo(), at) }
@@ -85,21 +96,25 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     // --- Recortar ---
     /** Mientras se recorta se ve el archivo entero, para enseñar justo el fotograma del borde, también al alargarlo. */
     fun trimTo(i: Int, left: Boolean, t: Long) {
-        if (trim?.let { it.i != i || it.left != left } == true) settle()
+        if (trim?.let { it.i != i || it.left != left } ?: busy) settle()
         val c = project.edit.clips.getOrNull(i) ?: return; val s = source(c) ?: return
         if (trim == null) {
             pause(); trim = Trim(i, left, at, c.length)
-            VideoPlan.of(VideoEdit(listOf(VideoClip(1, c.file, 0, s.duration))), project.sources, VIEW)?.let { player.load(it, VideoProjects.dir(id), if (left) c.from else c.to - s.frame) }
+            VideoPlan.of(VideoEdit(listOf(c.copy(from = 0, to = s.duration, speed = 1f, fadeIn = 0, fadeOut = 0))), project.sources, VIEW, like = plan)?.let { player.load(it, VideoProjects.dir(id), if (left) c.from else c.to - s.frame) }
         }
         val e = project.edit.trim(i, if (left) t else c.from, if (left) c.to else t, s); live = e
         e.clips[i].let { n -> player.seek((if (left) n.from else n.to - s.frame).coerceAtLeast(0)) }
     }
     /** Lo que se ve en la línea de tiempo mientras tanto: al recortar por la izquierda, el lado derecho se queda quieto. */
-    val seen: Long get() { val t = trim; return if (t == null || !t.left) at else t.at - (t.length - edit.clips[t.i].length) }
-    /** Lo recortado pasa al historial. */
+    val seen: Long get() { val t = trim; hold?.let { (i, src) -> return place(edit, i, src) }; return if (t == null || !t.left) at else t.at - (t.length - edit.clips[t.i].length) }
+    /** El momento que se dice: cuadra con lo que dura, también a medias. */
+    val shown: Long get() = (if (hold != null) seen else at).coerceAtMost(edit.duration)
+    private fun place(e: VideoEdit, i: Int, src: Long): Long { val c = e.clips[i]; return e.start(i) + ((src - c.from) / c.speed.toDouble()).toLong().coerceIn(0, max(0, c.length - 1)) }
+    /** Lo que está a medias pasa al historial, en un solo paso. */
     fun settle() {
-        val t = trim ?: return; val e = live; trim = null; live = null
-        if (e == null || e == project.edit) return show()
+        val t = trim; val e = live ?: return; val h = hold; trim = null; live = null; hold = null; grip = null
+        if (t == null) return if (h == null) { if (e == project.edit) plan?.let(::dress) ?: Unit else change(e, at) } else if (e != project.edit) change(e, place(e, h.first, h.second).let { it / frame * frame }.coerceAtLeast(e.start(h.first))) else Unit
+        if (e == project.edit) return show()
         change(e, if (t.left) e.start(t.i) else e.start(t.i) + e.clips[t.i].length - frame)
     }
 
@@ -107,8 +122,23 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     private val here: Pair<Int, Long>? get() = project.edit.at(at)
     private fun frameOf(f: String) = project.source(f)?.frame ?: frame
     private fun cut() = project.edit.split(at, ::frameOf)
-    val canSplit by derivedStateOf { trim == null && project.edit.split(at) { f -> project.source(f)?.frame ?: 8_000 } != null }
+    val canSplit by derivedStateOf { !busy && project.edit.split(at) { f -> project.source(f)?.frame ?: 8_000 } != null }
     fun split() { settle(); val i = here?.first ?: return; val e = cut() ?: return; change(e, e.start(i + 1)) }
+    // --- Velocidad, sonido y encuadre ---
+    /** Con el dedo puesto; al soltar, [settle]. La imagen se queda quieta: lo que cambia es cuánto dura. */
+    fun speedTo(v: Float) {
+        if (hold == null) { settle(); pause(); val (i, into) = here ?: return; hold = i to project.edit.clips[i].source(into) }
+        live = project.edit.speed(hold!!.first, v)
+    }
+    /** Se ve y se oye al momento, también reproduciendo. */
+    fun tune(f: (VideoClip) -> VideoClip) {
+        if (trim != null || hold != null) settle(); val i = grip ?: here?.first ?: return; val e = (live ?: project.edit).dress(i, f); live = e; grip = i
+        VideoPlan.of(e, project.sources, VIEW)?.let(::dress)
+    }
+    /** Lo de este trozo, en todos. */
+    fun everywhere(f: (VideoEdit, Int) -> VideoEdit) { settle(); val (i, into) = here ?: return; val src = project.edit.clips[i].source(into); val e = f(project.edit, i); change(e, place(e, i, src).let { it / frame * frame }.coerceAtLeast(e.start(i))) }
+    fun shape(s: String?) { settle(); change(project.edit.copy(shape = s), at) }
+
     /** Quita del trozo lo que hay antes, o después, de lo que se ve. */
     fun cutAway(before: Boolean) {
         settle(); val (i, into) = here ?: return; val c = project.edit.clips[i]; val s = source(c) ?: return; val t = c.source(into) / s.frame * s.frame
@@ -116,21 +146,21 @@ internal class VideoDesk(first: VideoProject, error: String?) {
         change(e, if (before) e.start(i) else e.start(i) + e.clips[i].length - frame)
     }
     fun duplicate() { settle(); val i = here?.first ?: return; val e = project.edit.duplicate(i); change(e, e.start(i + 1)) }
-    fun move(by: Int) { settle(); val (i, into) = here ?: return; val e = project.edit.move(i, i + by); if (e != project.edit) change(e, e.start(i + by) + into) }
+    fun move(by: Int) { settle(); val (i, into) = here ?: return; val e = project.edit.move(i, i + by); if (e != project.edit) change(e, e.start(i + by) + into, go = true) }
     fun remove() { settle(); val i = here?.first ?: return; val e = project.edit.remove(i); change(e, e.start(i)) }
-    /** Los que llegan van detrás del que se ve. Cuántos han cabido; negativo si no se dejan guardar: entonces todo queda como estaba. */
+    /** Los que llegan van detrás del que se ve; si se le está cambiando algo, la marca no se mueve de él: el dedo sigue puesto. Cuántos han cabido; negativo si no se dejan guardar: entonces todo queda como estaba. */
     fun bring(fresh: List<VideoSource>): Int {
-        settle(); val was = project; val l = VideoProjects.fit(was, fresh); if (l.isEmpty()) return 0; val i = here?.first ?: -1; val next = VideoProjects.place(was, l, i)
+        val held = if (busy) current else null; settle(); val was = project; val l = VideoProjects.fit(was, fresh); if (l.isEmpty()) return 0; val i = held ?: here?.first ?: -1; val next = VideoProjects.place(was, l, i)
         if (VideoProjects.save(next).isFailure) return -1
-        project = was.copy(sources = next.sources); put(next.history, next.edit.start(i + 1)); return l.size
+        project = was.copy(sources = next.sources); put(next.history, if (held == null) next.edit.start(i + 1) else if (was.edit.at(at)?.first == held) at else next.edit.start(held)); return l.size
     }
 
     /** Lo guardado, sin lo que no se ha podido guardar. */
-    fun back(p: VideoProject) { trim = null; live = null; project = p; saveError = null; at = 0; VideoProjects.dropUnsaved(id); show() }
+    fun back(p: VideoProject) { trim = null; live = null; hold = null; grip = null; project = p; saveError = null; at = 0; VideoProjects.dropUnsaved(id); show() }
     fun release() { playing = false; player.release() }
 
     companion object { /** La vista no necesita más: se coloca todo igual que al exportar. */ const val VIEW = 1920 }
 }
 
 /** «Trozo 2 de 5, por 0:03,2 de 0:15,0», para VoiceOver. */
-internal fun VideoDesk.spoken(): String = if (edit.clips.isEmpty()) "Sin vídeos" else "Trozo ${current + 1} de ${edit.clips.size}. Va por ${VideoTime.spoken(at)} de ${VideoTime.spoken(edit.duration)}"
+internal fun VideoDesk.spoken(): String = if (edit.clips.isEmpty()) "Sin vídeos" else "Trozo ${current + 1} de ${edit.clips.size}. Va por ${VideoTime.spoken(shown)} de ${VideoTime.spoken(edit.duration)}"

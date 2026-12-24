@@ -1,6 +1,7 @@
 package com.allthis.ios.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,11 +18,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.FirstPage
 import androidx.compose.material.icons.outlined.LastPage
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +73,7 @@ import com.allthis.ios.data.Device
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.VideoExport
+import com.allthis.ios.data.VideoFrames
 import com.allthis.ios.data.VideoPicker
 import com.allthis.ios.data.VideoPlan
 import com.allthis.ios.data.VideoProjects
@@ -81,7 +86,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val videoTabs = listOf(EditorTab("montaje", "Montaje", Icons.Outlined.ContentCut), EditorTab("exportar", "Exportar", AllThisIcons.Export))
+private val videoTabs = listOf(EditorTab("montaje", "Montaje", Icons.Outlined.ContentCut), EditorTab("velocidad", "Velocidad", Icons.Outlined.Speed), EditorTab("sonido", "Sonido", Icons.AutoMirrored.Outlined.VolumeUp), EditorTab("encuadre", "Encuadre", Icons.Outlined.Crop), EditorTab("exportar", "Exportar", AllThisIcons.Export))
 
 /** Tamaños de lo exportado: el lado mayor. Nunca más que el primer vídeo. */
 internal enum class VideoSize(val label: String, val side: Int) { FULL("Original, hasta 4K", VideoPlan.SIDE), HD("1080p", 1920), SMALL("720p", 1280) }
@@ -138,13 +143,18 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
         SaveErrorRow(desk.saveError, desk::retrySave)
         if (tab != "exportar") ExportOutcomeRow(export) { desk.pause(); desk.settle(); tab = "exportar" }
         BringingRow(shelf, id)
-        val view: @Composable (Modifier) -> Unit = { m -> VideoView(desk, m) }
+        val view: @Composable (Modifier) -> Unit = { m -> VideoView(desk, tab == "encuadre", m) }
         val panel: @Composable (Modifier) -> Unit = { m ->
             Column(m.verticalScroll(key(tab) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (tab == "montaje") CutPanel(desk, !shelf.busy) { VideoShelf.pick(desk.project, it, main) }
-                else VideoExportPanel(desk, export, exports.values.any { it is ExportState.Working }, size, { size = it }) { r ->
+                when (tab) {
+                    "montaje" -> CutPanel(desk, !shelf.busy) { VideoShelf.pick(desk.project, it, main) }
+                    "velocidad" -> SpeedPanel(desk)
+                    "sonido" -> SoundPanel(desk)
+                    "encuadre" -> FramePanel(desk)
+                    else -> VideoExportPanel(desk, export, exports.values.any { it is ExportState.Working }, size, { size = it }) { r ->
                     desk.pause(); desk.settle(); val p = desk.project
                     PhotoExporter.start(id, r, main, VideoExport.words) { cancelled, say -> withContext(Dispatchers.Default) { VideoExport.render(p, r.side, cancelled, say) } }
+                    }
                 }
             }
         }
@@ -153,12 +163,12 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
             // Tumbado (o poca altura): el vídeo a un lado y lo demás al otro.
             if (maxWidth > maxHeight * 1.25f) Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) { view(Modifier.weight(1f).fillMaxWidth()); Transport(desk) }
-                Column(Modifier.weight(1f).fillMaxHeight()) { if (tab == "montaje") VideoTimeline(desk); panel(Modifier.weight(1f)); tabs() }
+                Column(Modifier.weight(1f).fillMaxHeight()) { if (tab != "exportar") VideoTimeline(desk); panel(Modifier.weight(1f)); tabs() }
             } else {
-                val limit = maxHeight * if (tab == "montaje") 0.32f else 0.46f
+                val limit = maxHeight * if (tab != "exportar") 0.32f else 0.46f
                 Column(Modifier.fillMaxSize()) {
                     view(Modifier.weight(1f).fillMaxWidth()); Transport(desk)
-                    if (tab == "montaje") VideoTimeline(desk)
+                    if (tab != "exportar") VideoTimeline(desk)
                     panel(Modifier.fillMaxWidth().heightIn(max = limit).testTag("editor-panel")); tabs()
                 }
             }
@@ -189,10 +199,13 @@ private fun BringingRow(s: VideoShelf.State, id: String) {
 internal fun bringing(s: VideoShelf.State) = if (s.receiving > 0) (if (s.receiving == 1) "Trayendo el vídeo…" else "Trayendo ${s.receiving} vídeos…") + " Los que estén en iCloud tardan más." else "Preparando lo que ha llegado…"
 
 @Composable
-private fun VideoView(desk: VideoDesk, modifier: Modifier) = Box(modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Radii.lg)).background(AllThisColors.SurfaceSubtle), contentAlignment = Alignment.Center) {
+private fun VideoView(desk: VideoDesk, framing: Boolean, modifier: Modifier) = Box(modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Radii.lg)).background(AllThisColors.SurfaceSubtle), contentAlignment = Alignment.Center) {
     val p = desk.plan
     if (p == null) Text("Aquí no queda ningún vídeo. Añade otro, o deshaz.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp).testTag("video-sin-nada"))
-    else Box(Modifier.padding(8.dp).aspectRatio(p.width.toFloat() / p.height).semantics(mergeDescendants = true) { contentDescription = "Vista previa del vídeo" }) { VideoSurface(desk.player, Modifier.fillMaxSize()) }
+    else Box(Modifier.padding(8.dp).aspectRatio(p.width.toFloat() / p.height).semantics(mergeDescendants = true) { contentDescription = "Vista previa del vídeo" }) { VideoSurface(desk.player, Modifier.fillMaxSize())
+        // Los dedos van encima: el vídeo de iOS no los recibe.
+        Box(Modifier.fillMaxSize().testTag("video-marco").cropGestures(framing && desk.clip != null, { dx, dy, zoom -> desk.tune { c -> VideoFrames.drag(c, desk.project.source(c.file), p, dx, dy, zoom) } }, desk::settle))
+    }
     // Al recortar: cuánto queda, que es lo que se busca.
     if (desk.trim != null) desk.clip?.let { Pill("Queda en ${VideoTime.text(it.length)}", Modifier.align(Alignment.TopStart).padding(12.dp).testTag("video-queda"), container = AllThisColors.Surface, content = AllThisColors.Ink) }
     desk.viewError?.let { ViewError(it, Modifier.align(Alignment.BottomCenter), desk::retryView) }
@@ -200,10 +213,10 @@ private fun VideoView(desk: VideoDesk, modifier: Modifier) = Box(modifier.paddin
 
 @Composable
 private fun Transport(desk: VideoDesk) = BoxWithConstraints(Modifier.fillMaxWidth()) {
-    val on = desk.plan != null; val time = "${VideoTime.text(desk.at)} / ${VideoTime.text(desk.edit.duration)}"
+    val on = desk.plan != null; val time = "${VideoTime.text(desk.shown)} / ${VideoTime.text(desk.edit.duration)}"
     // Al lado de los botones solo si cabe entero.
     val stacked = LocalDensity.current.fontScale >= 1.2f || maxWidth < 380.dp || time.length > 17
-    val words: @Composable (Modifier) -> Unit = { m -> Text(time, style = MaterialTheme.typography.labelLarge, color = AllThisColors.Ink, maxLines = 1, modifier = m.semantics { contentDescription = "Va por ${VideoTime.spoken(desk.at)} de ${VideoTime.spoken(desk.edit.duration)}" }.testTag("video-tiempo")) }
+    val words: @Composable (Modifier) -> Unit = { m -> Text(time, style = MaterialTheme.typography.labelLarge, color = AllThisColors.Ink, maxLines = 1, modifier = m.semantics { contentDescription = "Va por ${VideoTime.spoken(desk.shown)} de ${VideoTime.spoken(desk.edit.duration)}" }.testTag("video-tiempo")) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (stacked) words(Modifier)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (stacked) Arrangement.Center else Arrangement.Start) {
@@ -258,6 +271,68 @@ private fun CutPanel(desk: VideoDesk, canAdd: Boolean, add: (files: Boolean) -> 
         EditorSlider("Final", c.to.toFloat().coerceAtLeast(b), b..s.duration.toFloat(), VideoTime.text(c.to), s.duration.toFloat(), "video-final", { desk.trimTo(i, false, if (it >= s.duration.toFloat()) s.duration else it.toLong()) }, desk::settle, reset = "Todo", resetLabel = "Acabar donde acaba el vídeo", step = step)
     }
     SubtleButton("Añadir desde Archivos", { desk.pause(); desk.settle(); add(true) }, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("video-anadir-archivos"), icon = AllThisIcons.Files, enabled = canAdd)
+}
+
+/** A quién se le está cambiando, y ponérselo igual a los demás. */
+@Composable
+private fun Whom(desk: VideoDesk, tag: String, same: Boolean, all: (com.allthis.ios.data.VideoEdit, Int) -> com.allthis.ios.data.VideoEdit) {
+    val n = desk.edit.clips.size; if (n < 2) return
+    // Con letra grande, el botón baja a otra línea en vez de partir el texto.
+    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text("Trozo ${desk.current + 1} de $n", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
+        SubtleButton("Igual en todos", { desk.everywhere(all) }, Modifier.heightIn(min = 44.dp).testTag("$tag-todos"), enabled = !same)
+    }
+}
+
+@Composable
+private fun Aside(text: String, tag: String? = null) = Text(text, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 20.dp).then(if (tag == null) Modifier else Modifier.testTag(tag)))
+
+/** «×1,5». */
+private fun times(v: Float) = "×" + ((v * 100).roundToInt() / 100.0).toString().removeSuffix(".0").replace('.', ',')
+private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 4f)
+
+@Composable
+private fun SpeedPanel(desk: VideoDesk) {
+    val c = desk.clip ?: return Aside("Añade un vídeo para cambiar su velocidad."); val s = desk.source(c) ?: return
+    val top = minOf(com.allthis.ios.data.VideoClip.FASTEST, (c.to - c.from) / com.allthis.ios.data.VideoClip.LEAST.toFloat()).coerceAtLeast(1f)
+    Whom(desk, "video-velocidad", desk.edit.clips.all { it.speed == c.speed }, { e, i -> e.speedAll(i) })
+    ToolChips(SPEEDS.filter { it <= top }, SPEEDS.firstOrNull { it == c.speed }, ::times, { "video-velocidad-${(it * 100).roundToInt()}" }, { desk.speedTo(it); desk.settle() })
+    EditorSlider("Velocidad", c.speed.coerceIn(com.allthis.ios.data.VideoClip.SLOWEST, top), com.allthis.ios.data.VideoClip.SLOWEST..top, times(c.speed), 1f, "video-velocidad", { desk.speedTo((it * 20).roundToInt() / 20f) }, desk::settle, reset = "Normal", resetLabel = "Velocidad normal", step = 0.05f)
+    Aside("Dura ${VideoTime.text(c.length)}" + if (c.speed == 1f) "" else ", y a velocidad normal ${VideoTime.text(c.to - c.from)}", "video-velocidad-dura")
+    // Con menos imágenes distintas por segundo que 24 se nota a saltos: solo se avisa si va a pasar.
+    if (s.fps * c.speed < 23f) Aside("Este vídeo tiene ${s.fps.roundToInt()} fotogramas por segundo: tan lento, se verá a saltos. Los grabados a cámara lenta aguantan más.", "video-velocidad-aviso")
+}
+
+@Composable
+private fun SoundPanel(desk: VideoDesk) {
+    val c = desk.clip ?: return Aside("Añade un vídeo para cambiar su sonido."); val s = desk.source(c) ?: return
+    Whom(desk, "video-sonido", desk.edit.soundAll(desk.current) == desk.edit, { e, i -> e.soundAll(i) })
+    if (!s.sound) return Aside("Este vídeo no tiene sonido.", "video-sin-sonido")
+    EditorSlider("Volumen", c.volume, 0f..1f, if (c.volume == 0f) "Sin sonido" else "${(c.volume * 100).roundToInt()} %", 1f, "video-volumen", { v -> desk.tune { it.copy(volume = (v * 100).roundToInt() / 100f) } }, desk::settle, reset = "Al 100 %", resetLabel = "Volumen al 100 %", step = 0.05f)
+    SubtleButton(if (c.volume == 0f) "Volver a oírlo" else "Silenciar", { desk.tune { it.copy(volume = if (c.volume == 0f) 1f else 0f) }; desk.settle() }, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("video-silenciar"))
+    val second = VideoTime.SECOND; val most = com.allthis.ios.data.VideoClip.FADE / second.toFloat()
+    for (first in listOf(true, false)) { val v = if (first) c.fadeIn else c.fadeOut
+        EditorSlider(if (first) "Subir al empezar" else "Bajar al acabar", v / second.toFloat(), 0f..most, if (v == 0L) "No" else "${VideoTime.text(v).substringAfter(':').removePrefix("0")} s", 0f, if (first) "video-entrada" else "video-salida",
+            { x -> val t = (x * 10).roundToInt() * (second / 10); desk.tune { if (first) it.copy(fadeIn = t) else it.copy(fadeOut = t) } }, desk::settle, enabled = c.volume > 0f, step = 0.1f) }
+    if (c.volume > 0f && c.fadeIn + c.fadeOut > c.length) Aside("El trozo dura ${VideoTime.text(c.length)}: la subida y la bajada se acortan para caber.", "video-sonido-justo")
+}
+
+@Composable
+private fun FramePanel(desk: VideoDesk) {
+    val c = desk.clip ?: return Aside("Añade un vídeo para encuadrarlo."); val p = desk.plan ?: return; val s = desk.source(c) ?: return
+    ToolChips(listOf<String?>(null) + com.allthis.ios.data.VideoEdit.SHAPES, desk.edit.shape, { it ?: "Como el primero" }, { "video-forma-${it ?: "primero"}" }, { desk.shape(it) })
+    Whom(desk, "video-encuadre", desk.edit.clips.all { it.copy(id = c.id, file = c.file, from = c.from, to = c.to, speed = c.speed, volume = c.volume, fadeIn = c.fadeIn, fadeOut = c.fadeOut, slope = c.slope) == c }, { e, i -> e.frameAll(i) })
+    ToolChips(listOf(false, true), c.fill, { if (it) "Llenar" else "Entero" }, { if (it) "video-llenar" else "video-entero" }, { f -> desk.tune { it.copy(fill = f, cx = 0.5f, cy = 0.5f) }; desk.settle() })
+    Aside("Arrastra el vídeo para colocarlo y pellízcalo para ampliarlo.")
+    EditorSlider("Ampliar", c.zoom, 1f..com.allthis.ios.data.VideoClip.ZOOM, "${(c.zoom * 100).roundToInt()} %", 1f, "video-zoom", { v -> desk.tune { it.copy(zoom = v) } }, desk::settle, step = 0.05f)
+    val (w, h) = VideoFrames.box(c, s, p); val roomX = kotlin.math.abs(w - p.width) >= 2f; val roomY = kotlin.math.abs(h - p.height) >= 2f
+    EditorSlider("Izquierda o derecha", c.cx, 0f..1f, if (roomX) "${(c.cx * 100).roundToInt()} %" else "Sin margen", 0.5f, "video-cx", { v -> desk.tune { it.copy(cx = v) } }, desk::settle, enabled = roomX, step = 0.01f)
+    EditorSlider("Arriba o abajo", c.cy, 0f..1f, if (roomY) "${(c.cy * 100).roundToInt()} %" else "Sin margen", 0.5f, "video-cy", { v -> desk.tune { it.copy(cy = v) } }, desk::settle, enabled = roomY, step = 0.01f)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SubtleButton("Girar", { desk.tune(VideoFrames::turn); desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Girar a la derecha" }.testTag("video-girar"), icon = AllThisIcons.Refresh)
+        SubtleButton("Espejo", { desk.tune { VideoFrames.mirror(it, s, p) }; desk.settle() }, Modifier.heightIn(min = 48.dp).testTag("video-espejo"), icon = AllThisIcons.Compare)
+        SubtleButton("Restablecer", { desk.tune { it.unframed() }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Restablecer el encuadre" }.testTag("video-encuadre-quitar"), enabled = c.framed)
+    }
 }
 
 @Composable

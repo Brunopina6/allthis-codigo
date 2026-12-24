@@ -252,8 +252,18 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
      - Entregas: 3a, proyecto, traer vídeos, ver, recortar, dividir, ordenar y exportar en HEVC (hecha); 3b, velocidad, volumen, formato y color.
      - Piezas: `data/VideoEdit.kt`, `VideoEngine.kt`, `VideoPicker.kt`, `VideoProjects.kt`, `VideoShelf.kt`, `VideoStrip.kt`; `ui/VideoDesk.kt`
        (el estado), `VideoTimeline.kt`, `VideoEditor.kt`, `VideoEditorHome.kt`, `VideoSurface.kt`; en iOS `Video*Ios.kt` y `AwakeIos.kt`.
-       Pruebas: `VideoMontajeTest`, `VideoPantallaTest`, con el motor de mentira de `VideoFicticio.kt`.
-     - Por decidir: las copias de los vídeos entran en la copia de iCloud del iPhone y pueden llenarla.
+       Pruebas: `VideoMontajeTest`, `VideoPantallaTest` y `VideoAspectoTest`, con el motor de mentira de `VideoFicticio.kt`.
+     - Decidido (Bruno, 24-dic): las copias de los vídeos se quedan en la copia de iCloud del iPhone, para recuperar los proyectos al restaurar.
+       Pendiente: enseñar cuánto ocupan y una opción para dejarlas fuera que explique la consecuencia antes de confirmar. Sin borrados automáticos.
+     - 3b va en dos partes: primero velocidad, sonido y encuadre, con lo que ya da el compositor de Apple; después el color. La vía sencilla de Apple
+       para el color (`applyingCIFiltersWithHandler`) solo procesa la primera pista de vídeo y no sirve al mezclar vídeos de distinto tipo.
+     - Apple solo admite el volumen de 0 a 1: no se ofrece subirlo por encima del 100 %.
+     - 3b (1 de 2), velocidad, sonido y encuadre: hecho en el PC. `VideoAspectoTest`. Cambiar el aspecto o el sonido no rehace la composición
+       (`VideoPlan.sameCuts` y `VideoPlayer.look`): se ve y se oye al momento, también reproduciendo.
+     - Dividir dentro de una subida o una bajada del sonido reparte su tramo (`VideoSlope`): se oye igual que antes de dividir.
+     - Color (2 de 2), decidido: un compositor propio (AVVideoCompositing, iOS 7) escrito en Swift y registrado al arrancar, como ya se hace con
+       el traductor de Apple. Solo se usa si algún trozo lleva color; los demás proyectos siguen con el compositor de Apple.
+       El Swift no se compila en Windows: hará falta la compilación de GitHub en macOS y verlo en un iPhone.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 

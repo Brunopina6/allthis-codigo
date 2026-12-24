@@ -70,7 +70,7 @@ class VideoMontajeTest {
     }
 
     @Test fun velocidadYVolumenDentroDeLoPosible() {
-        val v = dos.speed(0, 2f); assertEquals(5 * S, v.clips[0].length); assertEquals(4 * S, v.clips[0].source(2 * S)); assertEquals(listOf(4f, 0.25f), listOf(99f, 0f).map { dos.speed(0, it).clips[0].speed }); assertEquals(dos, dos.speed(0, Float.NaN)); assertEquals(listOf(2f, 0f), listOf(9f, -1f).map { dos.volume(0, it).clips[0].volume })
+        val v = dos.speed(0, 2f); assertEquals(5 * S, v.clips[0].length); assertEquals(4 * S, v.clips[0].source(2 * S)); assertEquals(listOf(4f, 0.25f), listOf(99f, 0f).map { dos.speed(0, it).clips[0].speed }); assertEquals(dos, dos.speed(0, Float.NaN)); assertEquals(listOf(1f, 0f, 1f), listOf(9f, -1f, Float.NaN).map { v -> dos.dress(0) { it.copy(volume = v) }.clips[0].volume })
         val s = v.split(2 * S, ::marco)!!; assertEquals(4 * S, s.clips[1].from); assertEquals(v.duration, s.duration); assertTrue(v.trim(0, 0, 0, a).clips[0].length >= VideoClip.LEAST)
         VideoEdit(listOf(VideoClip(1, a.file, 0, VideoClip.LEAST * 2))).speed(0, 4f).clips[0].let { assertTrue(it.length >= VideoClip.LEAST) }
     }
@@ -82,7 +82,7 @@ class VideoMontajeTest {
 
     @Test fun loImposibleSeArreglaAlLeer() {
         val e = VideoEdit(listOf(VideoClip(1, a.file, -5, 99 * S, Float.NaN, Float.NaN), VideoClip(1, b.file, 5 * S, S), VideoClip(0, b.file, 0, S, 50f, 9f), VideoClip(4, "video-z.mov", 0, S))).sane(listOf(a, b))
-        assertEquals(listOf(a.file, b.file), e.clips.map { it.file }); assertEquals(VideoClip(1, a.file, 0, 10 * S), e.clips[0]); assertEquals(4f to 2f, e.clips[1].let { it.speed to it.volume }); assertEquals(2, e.clips.map { it.id }.toSet().size); assertTrue(e.clips.all { it.id > 0 })
+        assertEquals(listOf(a.file, b.file), e.clips.map { it.file }); assertEquals(VideoClip(1, a.file, 0, 10 * S), e.clips[0]); assertEquals(4f to 1f, e.clips[1].let { it.speed to it.volume }); assertEquals(2, e.clips.map { it.id }.toSet().size); assertTrue(e.clips.all { it.id > 0 })
         VideoEdit(List(3) { VideoClip(1, b.file, 0, S) }).sane(listOf(b)).let { assertEquals(3, it.clips.map { c -> c.id }.toSet().size, "cada trozo, su número") }
         assertEquals(VideoHistory(), VideoHistory(emptyList(), 3).sane(listOf(a))); assertEquals(0, VideoHistory(listOf(dos), 9).sane(listOf(a, b)).at); assertEquals(dos, dos.sane(listOf(a, b)))
     }

@@ -1,5 +1,25 @@
 # Progreso
 
+## 24-dic-2026 · Editor de vídeo, bloque 3b (1 de 2): velocidad, sonido y encuadre (hecho en el PC; ningún vídeo de verdad todavía)
+
+- Velocidad por trozo, de ×0,25 a ×4, con aviso si se va a ver a saltos. Al cambiarla se sigue viendo el mismo momento.
+- Sonido: volumen de 0 a 100 %, silenciar, subir al empezar y bajar al acabar. Dividir dentro de una subida no cambia lo que se oye.
+- Encuadre: forma del vídeo (9:16, 4:5, 1:1, 16:9, 3:4, 2:3), entero o llenar, ampliar, colocar con los dedos, girar y espejo.
+- «Igual en todos» copia la velocidad, el sonido o el encuadre al resto. Sonido y encuadre cambian sin parar el vídeo.
+- También en el editor de fotos: un toque que tiembla al recortar ya no crea un paso, y arrastrar desde el borde ya no cierra el editor.
+
+Pruebas, con el motor ficticio:
+- Batería de 83 clases (1248 pruebas), EXIT 0. Después se añadió una prueba y se quitó un código que sobraba: se repitieron seis clases (las
+  del vídeo, una de fotos, arquitectura y todas las pantallas) y la compilación para iPhone, EXIT 0. Nueva: VideoAspectoTest (25).
+- Dos revisiones independientes: la primera confirmó 13 observaciones (dos eran pruebas incompletas) y la segunda 5. La más seria: mover el volumen
+  mientras el vídeo pasaba de un trozo a otro cambiaba los dos. Corregidas, salvo una de la segunda que resultó no ser un fallo al probarla.
+  Lo cambiado tras la segunda no ha tenido otra lectura.
+- Fase roja: 46 cambios metidos; 41 detectados a la primera, 4 tras reforzar las pruebas, y el otro era el código que sobraba, ya quitado.
+- Capturas a 320 y 430 con letra 100, 150 y 200 %, y Sonido en todos los temas.
+
+Sin probar en iPhone: cómo se ve y se oye todo esto (giros, espejo, cambios de volumen, voz al cambiar la velocidad), los gestos y VoiceOver.
+Falta la parte 2, el color.
+
 ## 24-dic-2026 · Editor de vídeo, bloque 3a: unir, recortar, ordenar y exportar (hecho en el PC; ningún vídeo de verdad todavía)
 
 - «Editor de vídeo», en Herramientas › Fotos, vídeo y diseño. Se eligen uno o varios vídeos de Fotos o de Archivos y se ponen en ese orden.
@@ -20,7 +40,7 @@ Sin probar en iPhone: todo lo que hace AVFoundation. Ver y oír el montaje, trae
 girados o de distinto tipo juntos, llamadas a mitad, tiempo, memoria y batería; además, tocar con el dedo y VoiceOver.
 
 Límites: el HDR sale con color normal; si se sale de AllThis, iOS puede cortar la exportación; las copias de los vídeos entran en la copia de
-iCloud del iPhone (por decidir).
+iCloud del iPhone (decidido: se quedan; pendiente poder dejarlas fuera avisando antes).
 
 ## 24-dic-2026 · Editor de fotos, bloque 2h: elegir un objeto tocándolo (hecho en el PC; sin ver lo que encuentra Vision)
 

@@ -18,6 +18,8 @@ internal class VideoFicticio : VideoFake {
     class Tocador(val time: (Long) -> Unit, val end: () -> Unit, val error: (String) -> Unit) : VideoPlayer {
         val planes = mutableListOf<Pair<VideoPlan, Long>>(); val sitios = mutableListOf<Long>(); var suena = false; var soltado = false
         override fun load(plan: VideoPlan, dir: String, at: Long) { suena = false; for (p in plan.parts) check(File(dir, p.file).exists()); planes += plan to at }
+        val aspectos = mutableListOf<VideoPlan>()
+        override fun look(plan: VideoPlan) { check(plan.sameCuts(planes.last().first)); aspectos += plan }
         override fun play() { suena = true }
         override fun pause() { suena = false }
         override fun seek(t: Long) { check(t in 0 until planes.last().first.duration) { "$t" }; sitios += t }

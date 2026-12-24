@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroidSize
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
@@ -247,22 +248,27 @@ internal fun ThirdsGrid(modifier: Modifier = Modifier) = Canvas(modifier) {
  */
 @Composable
 internal fun Modifier.cropGestures(enabled: Boolean, onMove: (dx: Float, dy: Float, zoom: Float) -> Unit, onDone: () -> Unit): Modifier {
-    val move by rememberUpdatedState(onMove); val done by rememberUpdatedState(onDone)
+    val move by rememberUpdatedState(onMove); val done by rememberUpdatedState(onDone); val back = com.allthis.ios.LocalBackOverrides.current
     if (!enabled) return this
     return pointerInput(Unit) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
-            var changed = false
-            do {
+            var changed = false; var pan = Offset.Zero; var zoom = 1f
+            try { do {
                 val ev = awaitPointerEvent()
-                val pan = ev.calculatePan(); val zoom = ev.calculateZoom()
+                pan += ev.calculatePan(); zoom *= ev.calculateZoom()
+                // Un toque que tiembla no es arrastrar. Al pasar de ahí se recupera lo andado: el dedo no pierde la imagen.
+                if (!changed && pan.getDistance() <= viewConfiguration.touchSlop && kotlin.math.abs(1f - zoom) * ev.calculateCentroidSize(useCurrent = false) <= viewConfiguration.touchSlop) continue
                 if (pan != Offset.Zero || zoom != 1f) {
-                    changed = true
-                    move(pan.x / size.width, pan.y / size.height, zoom)
+                    // Desde el borde de la pantalla, el mismo dedo no puede además volver atrás.
+                    changed = true; back.busy = true
+                    move(pan.x / size.width, pan.y / size.height, zoom); pan = Offset.Zero; zoom = 1f
                     ev.changes.forEach { if (it.positionChanged()) it.consume() }
                 }
-            } while (ev.changes.any { it.pressed })
-            if (changed) done()
+            } while (ev.changes.any { it.pressed }) } finally {
+                // También si se corta a medias, por ejemplo al girar el iPhone.
+                if (changed) { back.busy = false; done() }
+            }
         }
     }
 }

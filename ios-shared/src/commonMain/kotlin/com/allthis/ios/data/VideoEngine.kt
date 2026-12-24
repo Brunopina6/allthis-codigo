@@ -1,35 +1,61 @@
 package com.allthis.ios.data
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
  * Qué se ve y se oye, y cuándo: lo mismo para la vista previa y para exportar. [width] × [height] es lo que sale; [frame], lo que dura un
- * fotograma. Cada trozo se ve entero dentro, centrado sobre negro.
+ * fotograma. Lo que un trozo no llena se queda en negro.
  */
 data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts: List<Part>) {
-    /** De [from] a [to] del archivo, desde [start] y durante [length] en el resultado. [x], [y], [w] y [h]: dónde va, en píxeles, contando desde arriba. */
-    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float)
+    /**
+     * De [from] a [to] del archivo, desde [start] y durante [length] en el resultado. [x], [y], [w] y [h]: dónde va, en píxeles y contando desde
+     * arriba, ya girado [turns] cuartos a la derecha y, con [flip], en espejo; lo que caiga fuera no se ve. [fadeIn] y [fadeOut] son del sonido y nunca se pisan.
+     */
+    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null)
+    /** Los mismos trozos a la misma hora: solo cambia cómo se ven o se oyen, y no hay que preparar nada de nuevo. */
+    fun sameCuts(o: VideoPlan) = frame == o.frame && parts.size == o.parts.size && parts.indices.all { i -> val a = parts[i]; val b = o.parts[i]; a.file == b.file && a.start == b.start && a.length == b.length && a.from == b.from && a.to == b.to }
     val duration: Long get() = parts.lastOrNull()?.let { it.start + it.length } ?: 0
 
     companion object {
         /** Lado mayor de lo que se exporta: 4K. */
         const val SIDE = 3840
-        /** El tamaño es el del primer trozo, y los fotogramas, los del que más tenga, hasta 60 por segundo. Null si no hay nada. */
-        fun of(e: VideoEdit, sources: List<VideoSource>, side: Int = SIDE): VideoPlan? {
+        /** El tamaño es el del primer trozo, o con [VideoEdit.shape] el que da esa forma sin agrandar; [like] lo fija. Los fotogramas, los del que más tenga, hasta 60 por segundo. Null si no hay nada. */
+        fun of(e: VideoEdit, sources: List<VideoSource>, side: Int = SIDE, like: VideoPlan? = null): VideoPlan? {
             val by = sources.associateBy { it.file }; val l = e.clips.mapNotNull { c -> by[c.file]?.let { c to it } }; val first = l.firstOrNull()?.second ?: return null
-            val k = min(1.0, side / max(first.width, first.height).toDouble())
+            val c0 = l.first().first; val odd = c0.turns % 2 == 1; val fw0 = if (odd) first.height else first.width; val fh0 = if (odd) first.width else first.height
+            // La forma pedida conserva el lado corto: 1920 × 1080 en 9:16 son 1080 × 1920.
+            val r = e.shape?.split(':')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 && it.all { n -> n > 0 } }?.let { it[0] / it[1] }; val short = min(fw0, fh0)
+            val bw = if (r == null) fw0.toDouble() else if (r > 1) short * r else short.toDouble(); val bh = if (r == null) fh0.toDouble() else if (r > 1) short.toDouble() else short / r
+            val k = min(1.0, side / max(bw, bh))
             // HEVC y H.264 guardan el color de dos en dos píxeles: medidas pares.
-            fun even(v: Int) = max(2, (v * k / 2).roundToInt() * 2)
-            val w = even(first.width); val h = even(first.height); var at = 0L
+            fun even(v: Double) = max(2, (v * k / 2).roundToInt() * 2)
+            val w = like?.width ?: even(bw); val h = like?.height ?: even(bh); var at = 0L
             return VideoPlan(w, h, l.minOf { it.second.frame }.coerceAtLeast(VideoTime.SECOND / 60), l.map { (c, s) ->
-                val z = min(w / s.width.toFloat(), h / s.height.toFloat()); val pw = s.width * z; val ph = s.height * z
+                val side1 = if (c.turns % 2 == 1) s.height else s.width; val side2 = if (c.turns % 2 == 1) s.width else s.height; val zx = w / side1.toFloat(); val zy = h / side2.toFloat()
+                val z = (if (c.fill) max(zx, zy) else min(zx, zy)) * c.zoom; val pw = side1 * z; val ph = side2 * z
                 // Un par de píxeles de diferencia por redondear no dejan una raya negra.
-                val fw = if (w - pw < 2.5f) w.toFloat() else pw; val fh = if (h - ph < 2.5f) h.toFloat() else ph
-                Part(c.file, at, c.length, c.from, c.to, (w - fw) / 2, (h - fh) / 2, fw, fh, c.volume).also { at += c.length }
+                val fw = if (abs(w - pw) < 2.5f) w.toFloat() else pw; val fh = if (abs(h - ph) < 2.5f) h.toFloat() else ph; val (up, down) = c.fades
+                Part(c.file, at, c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope).also { at += c.length }
             })
         }
+    }
+}
+
+/** Colocar un trozo dentro de la imagen. */
+object VideoFrames {
+    /** Lo que mide el trozo ya girado y ampliado, en píxeles de [p]. */
+    fun box(c: VideoClip, s: VideoSource, p: VideoPlan): Pair<Float, Float> = VideoPlan.of(VideoEdit(listOf(c)), listOf(s), like = p)!!.parts[0].let { it.w to it.h }
+    /** Un cuarto a la derecha de lo que se ve: con el espejo puesto, que va después, son tres. */
+    fun turn(c: VideoClip) = c.copy(turns = c.turns + if (c.flip) 3 else 1, cx = 0.5f, cy = 0.5f)
+    /** Refleja lo que se ve: si la imagen no cabe a lo ancho, se sigue viendo la misma parte. */
+    fun mirror(c: VideoClip, s: VideoSource, p: VideoPlan) = c.copy(flip = !c.flip, cx = if (box(c, s, p).first > p.width) 1f - c.cx else c.cx)
+    /** Tras arrastrar [dx] y [dy], en partes de la imagen, y ampliar [zoom]. El dedo lleva la imagen, sobre o falte sitio. */
+    fun drag(c: VideoClip, s: VideoSource?, p: VideoPlan, dx: Float, dy: Float, zoom: Float): VideoClip {
+        val z = c.copy(zoom = c.zoom * zoom).clamped(); val (w, h) = box(z, s ?: return c, p); val fx = p.width - w; val fy = p.height - h
+        return z.copy(cx = if (abs(fx) < 2f) z.cx else z.cx + dx * p.width / fx, cy = if (abs(fy) < 2f) z.cy else z.cy + dy * p.height / fy).clamped()
     }
 }
 
@@ -49,6 +75,8 @@ internal expect object VideoEngine {
 internal interface VideoPlayer {
     /** Cambia lo que se ve sin moverse de [at]. */
     fun load(plan: VideoPlan, dir: String, at: Long)
+    /** Cambia cómo se ve y se oye, sin parar: [plan] tiene los mismos trozos ([VideoPlan.sameCuts]) que el último de [load]. */
+    fun look(plan: VideoPlan)
     fun play()
     fun pause()
     /** Va al fotograma exacto. Si se piden muchos seguidos, el último siempre llega. */
