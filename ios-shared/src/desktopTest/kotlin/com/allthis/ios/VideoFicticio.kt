@@ -17,7 +17,7 @@ import javax.imageio.ImageIO
 internal class VideoFicticio : VideoFake {
     class Tocador(val time: (Long) -> Unit, val end: () -> Unit, val error: (String) -> Unit) : VideoPlayer {
         val planes = mutableListOf<Pair<VideoPlan, Long>>(); val sitios = mutableListOf<Long>(); var suena = false; var soltado = false
-        override fun load(plan: VideoPlan, dir: String, at: Long) { suena = false; for (p in plan.parts) check(File(dir, p.file).exists()); planes += plan to at }
+        override fun load(plan: VideoPlan, dir: String, at: Long) { suena = false; estan(plan, dir); planes += plan to at }
         val aspectos = mutableListOf<VideoPlan>()
         override fun look(plan: VideoPlan) { check(plan.sameCuts(planes.last().first)); aspectos += plan }
         override fun play() { suena = true }
@@ -37,6 +37,7 @@ internal class VideoFicticio : VideoFake {
         alLeer(); val l = File(path).readText().split(';'); if (l.size < 5) return null to "Este iPhone no puede leer ese vídeo."
         return VideoSource(path.substringAfterLast('/'), l[0].toInt(), l[1].toInt(), l[2].toLong(), l[3].toFloat(), l[4].toBoolean()) to null
     }
+    override fun sound(path: String): Pair<Long?, String?> { alLeer(); return File(path).readText().removePrefix("audio;").toLongOrNull()?.let { it to null } ?: (null to "Este iPhone no puede leer ese audio.") }
     override fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) {
         val s = info(path).first!!; val tono = File(path).readText().split(';').getOrNull(5)?.toFloatOrNull() ?: 0.55f
         if (times.size == 1) muestras.incrementAndGet() else lados += side
@@ -47,7 +48,7 @@ internal class VideoFicticio : VideoFake {
     }
     override fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? {
         exportados += plan; progress(0.424f); espera?.invoke(); if (!go()) { File(out).apply { parentFile.mkdirs(); writeText("a medias") }; return "cancelado" }; falla?.let { File(out).apply { parentFile.mkdirs(); writeText("a medias") }; return it }
-        for (p in plan.parts) check(File(dir, p.file).exists())
+        estan(plan, dir)
         val s = mal(VideoSource("x", plan.width, plan.height, plan.duration, 30f)); File(out).apply { parentFile.mkdirs() }.writeText("${s.width};${s.height};${s.duration};30;true"); progress(1f); return null
     }
     override fun player(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit) = Tocador(onTime, onEnd, onError).also { tocadores += it }
@@ -55,6 +56,14 @@ internal class VideoFicticio : VideoFake {
     companion object {
         const val S = VideoTime.SECOND
         private var n = 0
+        /** Lo que el iPhone exige: los archivos están, y el volumen va en tramos seguidos, de 0 a 1, que cubren lo que suena y no se salen del vídeo. */
+        fun estan(plan: VideoPlan, dir: String) {
+            for (p in plan.parts) check(File(dir, p.file).exists())
+            for (h in plan.heard) { check(File(dir, h.file).exists()); val dura = File(dir, h.file).readText().removePrefix("audio;").toLong()
+                check(h.from >= 0 && h.to <= dura && h.to - h.from == h.length && h.length > 0 && h.start >= 0 && h.start + h.length <= plan.duration) { "$h" }
+                var t = 0L; for (r in h.ramps) { check(r.at == t && r.length > 0 && r.a in 0f..1f && r.b in 0f..1f) { "$h" }; t += r.length }; check(t == h.length) { "$h" } }
+        }
+        fun audio(seg: Double, nombre: String = "Mi canción.mp3") = File(AppDisk.temp(), "compartir-video-${n++}/$nombre").also { it.parentFile.mkdirs(); it.writeText("audio;${(seg * S).toLong()}") }.path.replace('\\', '/')
         /** Como lo entrega el selector: en una carpeta temporal propia. */
         fun archivo(seg: Double, w: Int = 1920, h: Int = 1080, fps: Float = 30f, sonido: Boolean = true, tono: Float = 0.55f, ext: String = "mov") =
             File(AppDisk.temp(), "compartir-video-${n++}/video.$ext").also { it.parentFile.mkdirs(); it.writeText("$w;$h;${(seg * S).toLong()};$fps;$sonido;$tono") }.path.replace('\\', '/')

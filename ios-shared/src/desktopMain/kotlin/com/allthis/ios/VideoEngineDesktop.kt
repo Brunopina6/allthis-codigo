@@ -3,6 +3,7 @@ package com.allthis.ios.data
 /** Escritorio: AVFoundation no existe y no se ofrece; las pruebas ponen uno de mentira. */
 internal interface VideoFake {
     fun info(path: String): Pair<VideoSource?, String?>
+    fun sound(path: String): Pair<Long?, String?>
     fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit)
     fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String?
     fun player(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit): VideoPlayer
@@ -15,6 +16,7 @@ internal actual object VideoEngine {
     var painter = true
     actual val paints: Boolean get() = painter
     actual fun info(path: String): Pair<VideoSource?, String?> = fake?.info(path) ?: (null to NO)
+    actual fun sound(path: String): Pair<Long?, String?> = fake?.sound(path) ?: (null to NO)
     actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) { fake?.frames(path, times, side, go, each) }
     actual fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? = fake?.let { return it.export(plan, dir, out, go, progress) } ?: NO
 }
@@ -27,6 +29,7 @@ internal actual object VideoPicker {
     private var waiting: ((List<String>, String?) -> Unit)? = null
     actual fun pick(limit: Int, onStart: (Int) -> Unit, onResult: (List<String>, String?) -> Unit) { this.limit = limit; if (choice.isEmpty()) return onResult(emptyList(), error); onStart(choice.size); if (hold) waiting = onResult else onResult(choice, error) }
     actual fun pickFile(onResult: (List<String>, String?) -> Unit) = onResult(choice, error)
+    actual fun pickSound(onResult: (String?, String?) -> Unit) = onResult(choice.firstOrNull(), error)
     actual fun cancel() { waiting?.invoke(emptyList(), null); waiting = null }
     fun deliver() { waiting?.invoke(choice, error); waiting = null }
 }

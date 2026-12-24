@@ -152,9 +152,11 @@ internal fun EditorSlider(
     reset: String? = "Quitar", resetLabel: String = "Quitar $label",
     /** Con [step], un botón a cada lado para ir de poco en poco: el dedo no acierta un píxel ni un grado. */
     step: Float? = null,
+    /** Nombre y valor caben siempre en una línea. */
+    short: Boolean = false,
 ) {
     // Con letra grande el nombre va en su propia línea: al lado del valor y del botón se partiría por la mitad.
-    val stacked = LocalDensity.current.fontScale >= 1.4f
+    val stacked = !short && LocalDensity.current.fontScale >= 1.4f
     Column(modifier.fillMaxWidth().padding(horizontal = if (step == null) 36.dp else 20.dp)) {
         if (stacked) Text(label, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
         Row(verticalAlignment = Alignment.CenterVertically) {

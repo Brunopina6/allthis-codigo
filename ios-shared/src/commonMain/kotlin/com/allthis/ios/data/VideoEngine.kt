@@ -9,7 +9,11 @@ import kotlin.math.roundToInt
  * Qué se ve y se oye, y cuándo: lo mismo para la vista previa y para exportar. [width] × [height] es lo que sale; [frame], lo que dura un
  * fotograma. Lo que un trozo no llena se queda en negro.
  */
-data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts: List<Part>) {
+data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts: List<Part>, /** Lo que suena además de los trozos. */ val heard: List<Heard> = emptyList()) {
+    /** De [from] a [to] del archivo, desde [start] y durante [length]. [ramps]: su volumen, en tramos seguidos que lo cubren entero. */
+    data class Heard(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val ramps: List<Ramp>)
+    /** Contando desde que empieza a sonar: durante [length] desde [at], el volumen va de [a] a [b], entre 0 y 1. */
+    data class Ramp(val at: Long, val length: Long, val a: Float, val b: Float)
     /**
      * De [from] a [to] del archivo, desde [start] y durante [length] en el resultado. [x], [y], [w] y [h]: dónde va, en píxeles y contando desde
      * arriba, ya girado [turns] cuartos a la derecha y, con [flip], en espejo; lo que caiga fuera no se ve. [fadeIn] y [fadeOut] son del sonido y nunca se pisan.
@@ -18,7 +22,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
     /** Sin el color, para comparar. */
     fun bare() = copy(parts = parts.map { it.copy(color = null) })
     /** Los mismos trozos a la misma hora: solo cambia cómo se ven o se oyen, y no hay que preparar nada de nuevo. */
-    fun sameCuts(o: VideoPlan) = frame == o.frame && parts.size == o.parts.size && parts.indices.all { i -> val a = parts[i]; val b = o.parts[i]; a.file == b.file && a.start == b.start && a.length == b.length && a.from == b.from && a.to == b.to }
+    fun sameCuts(o: VideoPlan) = frame == o.frame && heard.map { it.copy(ramps = emptyList()) } == o.heard.map { it.copy(ramps = emptyList()) } && parts.size == o.parts.size && parts.indices.all { i -> val a = parts[i]; val b = o.parts[i]; a.file == b.file && a.start == b.start && a.length == b.length && a.from == b.from && a.to == b.to }
     val duration: Long get() = parts.lastOrNull()?.let { it.start + it.length } ?: 0
 
     companion object {
@@ -41,7 +45,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
                 // Un par de píxeles de diferencia por redondear no dejan una raya negra.
                 val fw = if (abs(w - pw) < 2.5f) w.toFloat() else pw; val fh = if (abs(h - ph) < 2.5f) h.toFloat() else ph; val (up, down) = c.fades
                 Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color)
-            })
+            }, l.sumOf { it.first.length }.let { long -> e.sounds.mapNotNull { it.heard(long) } })
         }
     }
 }
@@ -76,6 +80,8 @@ internal expect object VideoEngine {
     val paints: Boolean
     /** Lo que es el vídeo de [path] ([VideoSource.file] es su nombre), o por qué no se puede usar. */
     fun info(path: String): Pair<VideoSource?, String?>
+    /** Lo que dura el audio de [path], o por qué no se puede usar. */
+    fun sound(path: String): Pair<Long?, String?>
     /** Los fotogramas de [path] en [times], en JPEG y con ese lado mayor, según van saliendo. [go]: falso cuando ya no hacen falta. */
     fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit)
     /** Escribe [plan] en [out]; [dir] es la carpeta de los archivos. Null si ha ido bien, o el motivo. [progress], de 0 a 1. */

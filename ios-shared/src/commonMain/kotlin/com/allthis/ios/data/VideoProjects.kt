@@ -1,23 +1,30 @@
 package com.allthis.ios.data
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** Proyecto de vídeo: copias exactas de los vídeos elegidos, que nunca se modifican, y el historial del montaje. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class VideoProject(
     val id: String, val name: String, val createdAt: Long, val updatedAt: Long,
     val sources: List<VideoSource> = emptyList(), val history: VideoHistory = VideoHistory(), val version: Int = 1,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val audios: List<VideoAudio> = emptyList(),
 ) {
     val edit: VideoEdit get() = history.current
     fun source(file: String) = sources.firstOrNull { it.file == file }
+    fun audio(file: String) = audios.firstOrNull { it.file == file }
+    /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar. */
+    val needs: Int get() = if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
 }
 
 /** [cut]: al leerlo se ha quitado algún trozo que no se entendía, o no queda ningún paso con vídeos. */
 data class VideoEntry(val id: String, val project: VideoProject?, val problem: String?, val cut: Boolean = false)
 
 /**
- * Proyectos en Documentos/video/<id>/: `video-<n>.<ext>` (los bytes elegidos) y `proyecto.json` (guardado atómico). Uno que no se puede
+ * Proyectos en Documentos/video/<id>/: `video-<n>.<ext>` y `audio-<n>.<ext>` (los bytes elegidos) y `proyecto.json` (guardado atómico). Uno que no se puede
  * leer se enseña como dañado: ni se toma por vacío ni se sobrescribe.
  */
 object VideoProjects {
@@ -26,7 +33,7 @@ object VideoProjects {
     /** Vídeos distintos en un proyecto. */
     const val SOURCES = 50
     /** Lo más nuevo que se entiende. */
-    private const val VERSION = 1
+    private const val VERSION = 2
     /** Un proyecto del que se ha quitado algo al leerlo se conserva también como estaba, con este principio y su fecha. */
     private const val BEFORE = "antes-"
     /** Lo primero que se lee: el resto de un proyecto más nuevo puede no entenderse. */
@@ -37,6 +44,7 @@ object VideoProjects {
     fun dir(id: String) = root() + "/" + id
     private fun safeId(id: String) = id.startsWith("v") && id.all { it.isLetterOrDigit() || it == '-' }
     internal fun safeFile(f: String) = f.startsWith("video-") && VideoFormats.ofFile(f) != null && f.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
+    internal fun safeSound(f: String) = f.startsWith("audio-") && AudioFormats.ofFile(f) != null && f.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
     private fun nameOf(path: String) = path.replace('\\', '/').substringAfterLast('/')
     private fun no(t: String) = Result.failure<VideoProject>(IllegalStateException(t))
 
@@ -80,15 +88,32 @@ object VideoProjects {
         return p.copy(sources = p.sources + fresh, history = p.history.push(e), updatedAt = now)
     }
 
+    /** Lleva el audio [path] a la carpeta de [id], sin tocar el proyecto. */
+    fun takeSound(id: String, path: String, now: Long = Store.now()): Pair<VideoAudio?, String?> {
+        if (!safeId(id)) return null to "Proyecto no válido"
+        val ext = AudioFormats.ofFile(path) ?: return null to AudioFormats.NOT_AUDIO
+        val (long, no) = try { VideoEngine.sound(path) } catch (_: Exception) { null to "No se puede leer ese audio." }
+        if (long == null) return null to no
+        if (long < VideoClip.LEAST) return null to "Es demasiado corto."
+        val file = "audio-$now-${(1000..9999).random()}.$ext"
+        return if (AppDisk.move(path, dir(id) + "/" + file)) VideoAudio(file, long, Designs.cut(nameOf(path).substringBeforeLast('.').trim(), 60)) to null else null to "No hay sitio para copiarlo."
+    }
+    /** Pone [a], ya en su carpeta, de música. */
+    fun score(p: VideoProject, a: VideoAudio, now: Long = Store.now()): VideoProject {
+        val loud = p.edit.clips.any { it.volume > 0f && p.source(it.file)?.sound == true }
+        return p.copy(audios = p.audios + a, history = p.history.push(p.edit.music(a, if (loud) VideoSound.BEHIND else 1f)), updatedAt = now)
+    }
+    fun discard(id: String, a: VideoAudio) { if (safeId(id) && safeSound(a.file)) AppDisk.delete(dir(id) + "/" + a.file) }
+
     /** Los que al final no se han usado. */
     fun discard(id: String, fresh: List<VideoSource>) { if (safeId(id)) fresh.forEach { if (safeFile(it.file)) AppDisk.delete(dir(id) + "/" + it.file) } }
 
     /** Quita de [p], ya guardado, los vídeos a los que no se puede volver ni deshaciendo ni rehaciendo, y sus copias. Primero se guarda sin ellos: si algo falla, sobra un archivo, nunca falta. Si se conserva cómo estaba antes de quitarle algo, no se borra nada: sus vídeos pueden hacer falta. */
     fun tidy(p: VideoProject): VideoProject {
         if (AppDisk.list(dir(p.id)).any { nameOf(it.path).startsWith(BEFORE) }) return p
-        val used = p.history.files; val q = p.copy(sources = p.sources.filter { it.file in used })
+        val used = p.history.files; val q = p.copy(sources = p.sources.filter { it.file in used }, audios = p.audios.filter { it.file in used })
         if (q.sources.isEmpty() || (q != p && save(q).isFailure)) return p
-        AppDisk.list(dir(p.id)).forEach { f -> val n = nameOf(f.path); if (safeFile(n) && n !in used) AppDisk.delete(f.path) }
+        AppDisk.list(dir(p.id)).forEach { f -> val n = nameOf(f.path); if ((safeFile(n) || safeSound(n)) && n !in used) AppDisk.delete(f.path) }
         return q
     }
 
@@ -99,7 +124,7 @@ object VideoProjects {
         if (!safeId(p.id)) return Result.failure(IllegalArgumentException("Proyecto no válido"))
         // Sin ningún vídeo en su carpeta el proyecto ya no existe: guardar volvería a crearla.
         if (p.sources.none { AppDisk.exists(dir(p.id) + "/" + it.file) }) return Result.failure(IllegalStateException("Faltan los vídeos del proyecto: no se puede guardar."))
-        return if (AppDisk.writeText(dir(p.id) + "/" + FILE, json.encodeToString(VideoProject.serializer(), p))) Result.success(Unit)
+        return if (AppDisk.writeText(dir(p.id) + "/" + FILE, json.encodeToString(VideoProject.serializer(), p.copy(version = p.needs)))) Result.success(Unit)
         else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
     }
 
@@ -109,12 +134,13 @@ object VideoProjects {
         if ((runCatching { json.decodeFromString(Head.serializer(), text) }.getOrNull()?.version ?: 1) > VERSION) return VideoEntry(id, null, "Se hizo con una versión más nueva de AllThis; no se ha tocado")
         val p = runCatching { json.decodeFromString(VideoProject.serializer(), text) }.getOrNull()
         val damaged = VideoEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
-        if (p == null || p.sources.isEmpty() || p.sources.any { !safeFile(it.file) || it.width < 1 || it.height < 1 || it.duration < 1 }) return damaged
+        if (p == null || p.sources.isEmpty() || p.sources.any { !safeFile(it.file) || it.width < 1 || it.height < 1 || it.duration < 1 } || p.audios.any { !safeSound(it.file) || it.duration < 1 }) return damaged
         if (p.id != id) return VideoEntry(id, null, "El proyecto no coincide con su carpeta")
-        val q = p.copy(history = p.history.sane(p.sources)); val cut = p.history.states.indices.any { p.history.states[it].clips.size != q.history.states[it].clips.size } || q.history.files.isEmpty()
-        // Solo cuentan los vídeos que se usan ahora o a los que se puede volver.
-        val lost = p.sources.count { it.file in q.history.files && !AppDisk.exists(dir(id) + "/" + it.file) }
-        return VideoEntry(id, q, if (lost == 0) null else if (lost == 1) "Falta la copia de un vídeo" else "Faltan las copias de $lost vídeos", cut)
+        val q = p.copy(history = p.history.sane(p.sources, p.audios)); val cut = p.history.states.indices.any { val a = p.history.states[it]; val b = q.history.states[it]; a.clips.size != b.clips.size || a.sounds.size != b.sounds.size } || q.history.states.all { it.clips.isEmpty() }
+        // Solo cuentan los que se usan ahora o a los que se puede volver.
+        fun gone(f: String) = f in q.history.files && !AppDisk.exists(dir(id) + "/" + f)
+        val lost = p.sources.count { gone(it.file) }; val mute = p.audios.count { gone(it.file) }
+        return VideoEntry(id, q, if (lost + mute == 0) null else if (lost == 0) "Falta la copia de la música" else if (mute > 0) "Faltan copias de vídeos y de la música" else if (lost == 1) "Falta la copia de un vídeo" else "Faltan las copias de $lost vídeos", cut)
     }
 
     /** Antes de poder guardar encima, lo que hay en el disco se copia tal cual. */

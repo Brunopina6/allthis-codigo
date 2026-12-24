@@ -17,6 +17,7 @@ import platform.PhotosUI.PHPickerViewControllerDelegateProtocol
 import platform.UIKit.UIDocumentPickerDelegateProtocol
 import platform.UIKit.UIDocumentPickerViewController
 import platform.UniformTypeIdentifiers.UTType
+import platform.UniformTypeIdentifiers.UTTypeAudio
 import platform.UniformTypeIdentifiers.UTTypeMovie
 import platform.UniformTypeIdentifiers.conformsToType
 import platform.darwin.NSObject
@@ -41,11 +42,15 @@ internal actual object VideoPicker {
 
     private fun folder() = NSTemporaryDirectory().trimEnd('/') + "/" + SharedTemp.folderPrefix + "video-" + NSUUID().UUIDString
     /** Lleva [url] a una carpeta de las que la limpieza reconoce. Moverlo no ocupa el doble; si no se deja, se copia. */
-    private fun take(url: NSURL): String? {
-        val fm = NSFileManager.defaultManager; val dir = folder(); val to = "$dir/video.${VideoFormats.ofFile(url.lastPathComponent ?: "") ?: return null}"; val target = NSURL.fileURLWithPath(to)
+    private fun take(url: NSURL): String? = VideoFormats.ofFile(url.lastPathComponent ?: "")?.let { carry(url, "video.$it") }
+    private fun carry(url: NSURL, name: String): String? {
+        val fm = NSFileManager.defaultManager; val dir = folder(); val to = "$dir/$name"; val target = NSURL.fileURLWithPath(to)
         val ok = fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null) && (fm.moveItemAtURL(url, toURL = target, error = null) || fm.copyItemAtURL(url, toURL = target, error = null))
         if (!ok) fm.removeItemAtPath(dir, error = null); return to.takeIf { ok }
     }
+
+    /** La copia que ha hecho iOS al elegirlo en Archivos, cuando no se ha podido recoger: si no, ocuparía sitio hasta que iOS quisiera. */
+    private fun drop(url: NSURL) { NSFileManager.defaultManager.removeItemAtURL(url, error = null) }
 
     private class Delegate(val onStart: (Int) -> Unit, val done: (List<String>, String?) -> Unit) : NSObject(), PHPickerViewControllerDelegateProtocol {
         override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
@@ -69,10 +74,19 @@ internal actual object VideoPicker {
     actual fun pickFile(onResult: (List<String>, String?) -> Unit) {
         val top = BackupFiles.top() ?: return onResult(emptyList(), "No se puede abrir Archivos ahora. Vuelve a intentarlo.")
         val d = FileDelegate { urls ->
-            files = null; val got = urls.map(::take); val ok = got.filterNotNull()
+            files = null; val got = urls.map { u -> take(u) ?: null.also { drop(u) } }; val ok = got.filterNotNull()
             onResult(ok, if (ok.size == urls.size) null else if (urls.size == 1) VideoFormats.NOT_A_VIDEO else "Alguno no es un vídeo que se pueda usar aquí.")
         }
         files = d; top.presentViewController(UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeMovie), asCopy = true).apply { allowsMultipleSelection = true; delegate = d }, animated = true, completion = null)
+    }
+    actual fun pickSound(onResult: (String?, String?) -> Unit) {
+        val top = BackupFiles.top() ?: return onResult(null, "No se puede abrir Archivos ahora. Vuelve a intentarlo.")
+        val d = FileDelegate { urls ->
+            files = null; val url = urls.firstOrNull(); val name = url?.lastPathComponent
+            if (url == null) onResult(null, null) else if (name == null || AudioFormats.ofFile(name) == null) { drop(url); onResult(null, AudioFormats.NOT_AUDIO) }
+            else carry(url, name).let { if (it == null) drop(url); onResult(it, if (it == null) "No hay sitio para copiarlo." else null) }
+        }
+        files = d; top.presentViewController(UIDocumentPickerViewController(forOpeningContentTypes = listOf(UTTypeAudio), asCopy = true).apply { delegate = d }, animated = true, completion = null)
     }
     private class FileDelegate(val done: (List<NSURL>) -> Unit) : NSObject(), UIDocumentPickerDelegateProtocol {
         override fun documentPicker(controller: UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) = done(didPickDocumentsAtURLs.mapNotNull { it as? NSURL })

@@ -1,5 +1,7 @@
 package com.allthis.ios.data
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -102,8 +104,20 @@ data class VideoClip(
     }
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class VideoEdit(val clips: List<VideoClip> = emptyList(), /** «9:16»; null, la del primer trozo. */ val shape: String? = null) {
+data class VideoEdit(
+    val clips: List<VideoClip> = emptyList(), /** «9:16»; null, la del primer trozo. */ val shape: String? = null,
+    /** Lo que suena además de los trozos. No se escribe si no hay: un proyecto sin ello se guarda como siempre. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val sounds: List<VideoSound> = emptyList(),
+) {
+    /** De momento, un solo sonido añadido. */
+    val music: VideoSound? get() = sounds.firstOrNull()
+    /** Pone [a], entero y al volumen [level]; si ya había música, ocupa su sitio con su volumen, su subida y su bajada. */
+    fun music(a: VideoAudio, level: Float): VideoEdit { val m = music; val n = VideoSound((sounds.maxOfOrNull { it.id } ?: 0) + 1, a.file, 0, a.duration, m?.volume ?: level, m?.fadeIn ?: 0, m?.fadeOut ?: 0); return copy(sounds = listOf(n) + sounds.drop(1)) }
+    fun hear(id: Int, f: (VideoSound) -> VideoSound) = copy(sounds = sounds.map { if (it.id == id) f(it).clamped() else it })
+    fun hush(id: Int) = copy(sounds = sounds.filter { it.id != id })
+
     val duration: Long get() = clips.sumOf { it.length }
     fun index(id: Int?) = clips.indexOfFirst { it.id == id }
     /** Cuándo empieza cada trozo. Todo lo demás (lo que se ve, la línea de tiempo) sale de aquí. */
@@ -155,9 +169,10 @@ data class VideoEdit(val clips: List<VideoClip> = emptyList(), /** «9:16»; nul
     fun colorAll(i: Int): VideoEdit { val c = clips.getOrNull(i) ?: return this; return copy(clips = clips.map { it.copy(color = c.color) }) }
 
     /** Lo leído de un archivo, sin nada imposible: un trozo de un vídeo que no está o que no cuadra se cambia lo justo o se quita. */
-    fun sane(sources: List<VideoSource>): VideoEdit {
-        val seen = mutableSetOf<Int>(); var next = fresh()
-        return copy(shape = shape?.takeIf { it in SHAPES }, clips = clips.take(LIMIT).mapNotNull { c ->
+    fun sane(sources: List<VideoSource>, audios: List<VideoAudio> = emptyList()): VideoEdit {
+        val seen = mutableSetOf<Int>(); var next = fresh(); val ids = mutableSetOf<Int>()
+        val heard = sounds.mapNotNull { m -> val a = audios.firstOrNull { it.file == m.file } ?: return@mapNotNull null; val to = m.to.coerceIn(0, a.duration); m.copy(from = m.from.coerceIn(0, to), to = to).clamped().takeIf { it.to > it.from && ids.add(it.id) } }
+        return copy(sounds = heard, shape = shape?.takeIf { it in SHAPES }, clips = clips.take(LIMIT).mapNotNull { c ->
             val s = sources.firstOrNull { it.file == c.file } ?: return@mapNotNull null
             val v = if (c.speed.isNaN()) 1f else c.speed.coerceIn(VideoClip.SLOWEST, VideoClip.FASTEST); val to = c.to.coerceIn(0, s.duration); val from = c.from.coerceIn(0, to)
             val id = if (c.id > 0 && seen.add(c.id)) c.id else { while (!seen.add(next)) next++; next }
@@ -177,7 +192,7 @@ data class VideoHistory(val states: List<VideoEdit> = listOf(VideoEdit()), val a
     fun undo() = if (canUndo) copy(at = at - 1) else this
     fun redo() = if (canRedo) copy(at = at + 1) else this
     /** Los archivos que usa algún paso: los demás se pueden quitar. */
-    val files: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.clips.map { it.file } }
-    fun sane(sources: List<VideoSource>) = if (states.isEmpty()) VideoHistory() else VideoHistory(states.map { it.sane(sources) }, at.coerceIn(0, states.size - 1))
+    val files: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.clips.map { it.file } + e.sounds.map { it.file } }
+    fun sane(sources: List<VideoSource>, audios: List<VideoAudio> = emptyList()) = if (states.isEmpty()) VideoHistory() else VideoHistory(states.map { it.sane(sources, audios) }, at.coerceIn(0, states.size - 1))
     companion object { const val MAX = 100 }
 }

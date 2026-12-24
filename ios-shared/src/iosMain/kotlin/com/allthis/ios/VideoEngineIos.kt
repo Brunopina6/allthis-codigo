@@ -55,9 +55,9 @@ private fun upright(t: AVAssetTrack): Triple<CValue<CGAffineTransform>, Double, 
     return CGRectApplyAffineTransform(CGRectMake(0.0, 0.0, w, h), turn).useContents { Triple(CGAffineTransformConcat(turn, CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -origin.x, -origin.y)), size.width, size.height) }
 }
 
-/** La misma composición para ver y para exportar. [spots]: en qué pista cae cada trozo, y su imagen ya derecha. [heard]: los que tienen sonido. */
+/** La misma composición para ver y para exportar. [spots]: en qué pista cae cada trozo, y su imagen ya derecha. [heard]: los que tienen sonido. [added]: una pista por cada sonido añadido. */
 @OptIn(ExperimentalForeignApi::class)
-private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val sound: AVMutableCompositionTrack?, private val heard: Set<Int>) {
+private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val sound: AVMutableCompositionTrack?, private val heard: Set<Int>, private val added: List<AVMutableCompositionTrack>) {
     class Spot(val track: AVMutableCompositionTrack, val turn: CValue<CGAffineTransform>, val w: Double, val h: Double, val wide: Double, val tall: Double)
 
     /** Cómo se ve [plan], que tiene los mismos trozos que esta composición. */
@@ -88,17 +88,20 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
 
     /** Null si todo suena tal cual. */
     fun mix(plan: VideoPlan): AVMutableAudioMix? {
-        val l = plan.parts.filterIndexed { i, _ -> i in heard }; if (sound == null || l.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L }) return null
-        val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(sound)
-        for (p in l) { val v = p.volume; val s = p.slope ?: VideoSlope()
+        val l = plan.parts.filterIndexed { i, _ -> i in heard }
+        if (l.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
+        val all = plan.heard.zip(added) { h, t -> AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t).apply {
+            for (r in h.ramps) if (r.a == r.b) setVolume(r.a, atTime = time(h.start + r.at)) else setVolumeRampFromStartVolume(r.a, toEndVolume = r.b, timeRange = CMTimeRangeMake(time(h.start + r.at), time(r.length)))
+        } }.toMutableList()
+        if (sound != null) { val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(sound); all += q; for (p in l) { val v = p.volume; val s = p.slope ?: VideoSlope()
             if (p.fadeIn > 0) q.setVolumeRampFromStartVolume(v * s.a, toEndVolume = v * s.b, timeRange = CMTimeRangeMake(time(p.start), time(p.fadeIn))) else if (p.fadeOut < p.length) q.setVolume(v, atTime = time(p.start))
             if (p.fadeOut > 0) q.setVolumeRampFromStartVolume(v * s.c, toEndVolume = v * s.d, timeRange = CMTimeRangeMake(time(p.start + p.length - p.fadeOut), time(p.fadeOut)))
-        }
-        return AVMutableAudioMix.audioMix().apply { setInputParameters(listOf(q)) }
+        } }
+        return AVMutableAudioMix.audioMix().apply { setInputParameters(all) }
     }
 
     companion object {
-        /** Null si algún vídeo no se puede leer. */
+        /** Null si algún vídeo o la música no se pueden leer. */
         fun of(plan: VideoPlan, dir: String): Built? {
             val movie = AVMutableComposition.composition(); val assets = mutableMapOf<String, AVURLAsset>(); val spots = mutableListOf<Spot>(); val heard = mutableSetOf<Int>()
             // Un archivo sin sonido en medio no corre el sonido de los demás: cada trozo se pone en su sitio.
@@ -122,7 +125,13 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
                     heard += i
                 }
             }
-            return Built(movie, spots, sound, heard)
+            val added = plan.heard.map { h ->
+                val s = asset("$dir/${h.file}").first(AVMediaTypeAudio) ?: return null; val track = movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid) ?: return null
+                val zero = s.timeRange.useContents { CMTimeMake(start.value, start.timescale) }.let(::ticks)
+                if (!track.insertTimeRange(CMTimeRangeMake(time(zero + h.from), time(h.to - h.from)), ofTrack = s, atTime = time(h.start), error = null)) return null
+                track
+            }
+            return Built(movie, spots, sound, heard, added)
         }
     }
 }
@@ -144,6 +153,12 @@ internal actual object VideoEngine {
         VideoSource(path.substringAfterLast('/'), w.roundToInt(), h.roundToInt(), ticks(long), v.nominalFrameRate.takeIf { it > 0 } ?: 30f, a.first(AVMediaTypeAudio) != null) to null
     }
 
+    actual fun sound(path: String): Pair<Long?, String?> = autoreleasepool {
+        val a = asset(path); if (a.hasProtectedContent()) return@autoreleasepool null to "Ese audio está protegido y no se puede usar."
+        val s = a.first(AVMediaTypeAudio); if (s == null || !a.isPlayable() || !a.isComposable()) return@autoreleasepool null to "Este iPhone no puede leer ese audio."
+        val long = s.timeRange.useContents { CMTimeMake(duration.value, duration.timescale) }; if (!known(long)) null to "No se sabe cuánto dura ese audio." else ticks(long) to null
+    }
+
     actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) = autoreleasepool {
         val a = asset(path); val zero = a.first(AVMediaTypeVideo)?.timeRange?.useContents { CMTimeMake(start.value, start.timescale) }?.let(::ticks) ?: return@autoreleasepool
         val g = AVAssetImageGenerator.assetImageGeneratorWithAsset(a).apply { setAppliesPreferredTrackTransform(true); setMaximumSize(CGSizeMake(side.toDouble(), side.toDouble())); setRequestedTimeToleranceBefore(time(NEAR)); setRequestedTimeToleranceAfter(time(NEAR)) }
@@ -153,7 +168,7 @@ internal actual object VideoEngine {
     actual fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         // Antes que sacarlo sin su color, no se exporta.
         if (!paints && plan.parts.any { it.color != null }) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo."
-        val b = Built.of(plan, dir) ?: return@autoreleasepool "No se puede leer uno de los vídeos."
+        val b = Built.of(plan, dir) ?: return@autoreleasepool "No se puede leer uno de los vídeos o la música."
         val fit = AVAssetExportSession.exportPresetsCompatibleWithAsset(b.movie)
         val s = listOfNotNull(AVAssetExportPresetHEVCHighestQuality, AVAssetExportPresetHighestQuality).firstOrNull { it in fit }?.let { AVAssetExportSession.exportSessionWithAsset(b.movie, presetName = it) } ?: return@autoreleasepool "Este iPhone no puede exportar ese vídeo."
         val fm = NSFileManager.defaultManager; fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null); fm.removeItemAtPath(out, error = null)
@@ -195,7 +210,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
             val b = Built.of(plan, dir)
             dispatch_async(dispatch_get_main_queue()) main@{
                 if (gone || me != token) return@main
-                if (b == null) { loading = false; return@main onError("No se puede leer uno de los vídeos.") }
+                if (b == null) { loading = false; return@main onError("No se puede leer uno de los vídeos o la música.") }
                 val shown = dress ?: plan; dress = null; built = b
                 val item = AVPlayerItem.playerItemWithAsset(b.movie).apply { setVideoComposition(b.look(shown)); b.mix(shown)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) }
                 val c = NSNotificationCenter.defaultCenter; ends.forEach { c.removeObserver(it) }

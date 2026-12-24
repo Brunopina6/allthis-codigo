@@ -1,5 +1,24 @@
 # Progreso
 
+## 24-dic-2026 · Editor de vídeo, bloque 4b: música (hecho en el PC; no se ha oído en ningún iPhone)
+
+- Una música de Archivos por proyecto, desde Montaje o Sonido: volumen, subir al empezar, bajar al acabar, cambiarla y quitarla, con deshacer.
+- Suena desde el principio y nunca alarga el vídeo; la bajada acaba donde acaba el vídeo. Detrás de un vídeo con sonido empieza al 50 %.
+- El volumen cambia sin parar la reproducción. Vista y exportación usan la misma mezcla (`VideoPlan.heard`).
+- La copia va en la carpeta del proyecto (`audio-…`). Un proyecto con música se guarda como versión 2, para que un AllThis anterior no la
+  pierda; sin música se guarda exactamente como antes.
+- Falta, en 4c y 4d: ver la música en la línea de tiempo, moverla, recortarla, varias a la vez, repetirla y cambiar una que falte. Si falta su
+  copia, el proyecto no se abre y se dice.
+
+Pruebas, con el motor ficticio:
+- Batería de 86 clases (1.287 pruebas), EXIT 0, y compilación de Kotlin para iPhone, EXIT 0. Nueva: VideoMusicaTest (16).
+- Revisión independiente: 2 defectos leves, corregidos: un aviso hablaba de vídeos al traer música, y la copia temporal de un archivo
+  rechazado no se borraba (esto último solo se ha compilado).
+- Fase roja: 31 cambios metidos; 30 detectados a la primera y uno tras reforzar la prueba.
+- Capturas a 320 y 430 con letra al 100, 150 y 200 %: el volumen se ve entero sin deslizar.
+
+**Parada acordada antes de 4c:** compilar el Swift en macOS y, en un iPhone, traer, ver y exportar un vídeo con color y con música (MP3, M4A y WAV).
+
 ## 24-dic-2026 · Editor de vídeo, bloque 4a: cimientos (hecho en el PC; ningún vídeo de verdad todavía)
 
 - Diseño del bloque 4 en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md`, en entregas pequeñas y con dos críticas aplicadas antes de escribir código.

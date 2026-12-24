@@ -98,7 +98,7 @@ fun VideoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton("Elegir vídeos", { VideoShelf.pick(null, false, main, name) }, Modifier.fillMaxWidth().testTag("video-elegir"), enabled = !shelf.busy, icon = AllThisIcons.Add)
                     if (!shelf.busy) SubtleButton("Abrir desde Archivos", { VideoShelf.pick(null, true, main, name) }, Modifier.heightIn(min = 48.dp).testTag("video-archivos"))
-                    else Say(if (mine) bringing(shelf) else "Se están trayendo vídeos a un proyecto.", "video-trayendo")
+                    else Say(if (mine) bringing(shelf) else "Se están trayendo archivos a un proyecto.", "video-trayendo")
                     if (mine && shelf.receiving > 0) SubtleButton("Cancelar", { VideoPicker.cancel() }, Modifier.testTag("video-cancelar"))
                     shelf.message?.let { Say(it, "video-mensaje") }
                     news?.let { Say(it, "video-exportacion") }

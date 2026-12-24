@@ -8,6 +8,7 @@
   - «Empezar aquí» y «Acabar aquí» quitan de un toque lo que sobra;
   - cambia la velocidad de cada trozo, de ×0,25 a ×4;
   - ajusta el volumen, silencia, y haz que el sonido suba al empezar o baje al acabar;
+  - pon una música que tengas en Archivos, con su volumen, su subida y su bajada (las canciones de Apple Music no se pueden usar);
   - elige la forma del vídeo (9:16, 4:5, 1:1, 16:9, 3:4 o 2:3) y coloca cada trozo con los dedos: llenar, ampliar, girar y espejo;
   - dale color a cada trozo con los mismos filtros, ajustes finos y ajustes guardados que en las fotos, y compáralo sin el color;
   - pon la misma velocidad, sonido, encuadre o color en todos los trozos de un toque;
