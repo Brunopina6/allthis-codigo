@@ -181,7 +181,9 @@ actual object Device {
         val placed = PdfSign.place(strokes, strokeWidth, 595.0, 842.0, spot, size, text != null) ?: return "Dibuja primero tu firma."
         created += outPath; signed = signed + (outPath to placed); return null
     }
-    actual fun photoWithoutLocation(onResult: (String?, String?) -> Unit) = onResult(photo, if (photo == null) null else null)
+    /** Con [slowPhoto], la foto llega cuando la prueba lo dice: como una de iCloud. */
+    var slowPhoto: ((() -> Unit) -> Unit)? = null
+    actual fun photoWithoutLocation(onWait: () -> Unit, onResult: (String?, String?) -> Unit) { val p = photo; if (p != null) onWait(); val slow = slowPhoto; if (p != null && slow != null) slow { onResult(p, null) } else onResult(p, null) }
     /** Capturas que «elige» la persona en las pruebas. */
     var photos: List<String> = emptyList()
     actual fun photosWithoutLocation(max: Int, onResult: (List<String>, String?) -> Unit) = onResult(photos.take(max), null)

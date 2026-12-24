@@ -4,17 +4,28 @@ import kotlin.math.abs
 
 /** Dónde está una línea dentro de su página: de 0 a 1, contando desde arriba a la izquierda. */
 data class PageBox(val left: Float, val top: Float, val width: Float, val height: Float)
-/** [note]: no está en el texto de la página, sino en un campo rellenable o en una nota del PDF. */
-data class PageLine(val text: String, val box: PageBox? = null, val note: Boolean = false)
+/**
+ * [note]: no está en el texto de la página, sino en un campo rellenable o en una nota del PDF. [picture]: leída de una imagen.
+ * [doubt]: no se ha leído con seguridad; dice la otra lectura, o va vacía si no hay otra. [parts]: en una
+ * leída de una imagen, dónde está cada trozo; entre dos puede quedar algo sin leer.
+ */
+data class PageLine(val text: String, val box: PageBox? = null, val note: Boolean = false, val picture: Boolean = false, val doubt: String? = null, val parts: List<PageBox> = emptyList())
 
 /** De dónde sale el texto de una página. [UNREAD]: no se ha podido leer. */
 enum class PageOrigin { PDF, PLAIN, UNREAD }
 
-/** Una página, con su número en el archivo aunque no se haya leído. [missing]: qué hay en ella que no se ha leído («una imagen»), o null. */
-data class PageText(val number: Int, val origin: PageOrigin, val lines: List<PageLine>, val missing: String? = null, /** Hay algo pequeño que no es texto (un logotipo, una firma); el número cambia si no es el mismo dibujo en el mismo sitio. */ val small: Long? = null)
+/** Una página, con su número en el archivo aunque no se haya leído. [missing]: qué hay en ella que no se ha leído («una imagen»), o null; en una sin leer, que no se ha podido ni mirar. */
+data class PageText(val number: Int, val origin: PageOrigin, val lines: List<PageLine>, val missing: String? = null, /** Hay algo pequeño que no es texto (un logotipo, una firma); el número cambia si no es el mismo dibujo en el mismo sitio. */ val small: Long? = null, /** Se ha leído de una imagen y queda en ella algo pequeño dibujado, que no se puede comparar con lo de la otra. */ val drawn: Boolean = false, /** Leída de una imagen sin mirar si queda en ella algo sin leer. */ val unlooked: Boolean = false) {
+    /** Entera de una imagen. */
+    val scan: Boolean get() = lines.isNotEmpty() && lines.all { it.picture || it.note }
+    /** No se ha podido leer: no es que no tenga texto. */
+    val failed: Boolean get() = origin == PageOrigin.UNREAD && missing != null
+}
 data class PagedDoc(val pages: List<PageText>) {
     val unread: List<Int> get() = pages.filter { it.origin == PageOrigin.UNREAD }.map { it.number }
     val partly: List<Int> get() = pages.filter { it.origin != PageOrigin.UNREAD && it.missing != null }.map { it.number }
+    /** Páginas con texto leído de una imagen: puede haber letras mal leídas o texto que no se ha visto. */
+    val pictured: List<Int> get() = pages.filter { p -> p.lines.any { it.picture } }.map { it.number }
     val hasText: Boolean get() = pages.any { p -> p.lines.any { it.text.isNotBlank() } }
     companion object {
         /** Un archivo de texto: una sola página. */
@@ -29,10 +40,12 @@ sealed interface PagedRead {
     data class Failed(val reason: String) : PagedRead
 }
 
-/** Lee un PDF página a página, sin cambiarlo. En el iPhone, con PDFKit. */
+/** Lee un PDF página a página, o una foto, sin cambiarlos y en el propio iPhone: PDFKit para el texto y Vision para lo que está en imágenes. */
 expect object PdfText {
     /** Tarda: fuera del hilo de la interfaz. [check] se llama en cada página y lanza si ya no hace falta. [onPage]: cuál va y cuántas hay. */
     fun read(path: String, passwords: List<String>, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead
+    /** Una foto: una sola página. */
+    fun picture(path: String, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead
 }
 
 object DocPages {
@@ -63,6 +76,10 @@ object DocPages {
             else -> PageText(number, PageOrigin.PDF, lines, "una imagen o un dibujo grande".takeIf { picture.seen == PageInk.Seen.MUCH }, picture.mark.takeIf { picture.seen == PageInk.Seen.LITTLE })
         }
     }
+
+    /** Una página leída entera de una imagen. [left]: lo que queda dibujado fuera de lo que se ha leído, o null si no se ha mirado. */
+    fun scanned(number: Int, lines: List<PageLine>, left: PageInk.Look?): PageText = if (lines.isEmpty()) PageText(number, PageOrigin.UNREAD, lines) else PageText(number, PageOrigin.PDF, lines, "algo escrito o dibujado".takeIf { left?.seen == PageInk.Seen.MUCH }, drawn = left?.seen == PageInk.Seen.LITTLE, unlooked = left == null)
+    fun failed(number: Int) = PageText(number, PageOrigin.UNREAD, emptyList(), "no se ha podido leer")
 
     /** «3», «2 y 5», «4 a 9 y 12». */
     fun ranges(pages: List<Int>): String {

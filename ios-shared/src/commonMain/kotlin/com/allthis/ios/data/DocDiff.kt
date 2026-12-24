@@ -18,6 +18,8 @@ data class DocChange(val group: ChangeGroup, val old: DocSide?, val new: DocSide
 class DocDiffResult(val changes: List<DocChange>, val old: PagedDoc, val new: PagedDoc, val coarse: Boolean, val alike: Float, /** Lo que conviene saber y no es un cambio del texto. */ val warnings: List<String>, internal val seen: Pair<BooleanArray, BooleanArray>) {
     /** Se ha leído todo lo que se sabe que hay. Si no, nunca se puede decir que no hay diferencias. */
     val complete: Boolean get() = listOf(old, new).all { it.unread.isEmpty() && it.partly.isEmpty() }
+    /** Algo se ha leído de una imagen: aunque no salga nada, puede faltar texto. */
+    val pictured: Boolean get() = old.pictured.isNotEmpty() || new.pictured.isNotEmpty()
 }
 
 object DocDiff {
@@ -31,12 +33,19 @@ object DocDiff {
     private class PageLineAt(val text: String, val line: Int)
     private class Read(val pieces: List<Piece>, val repeated: Map<String, Repeated>)
 
+    /** Las líneas que se dan por vistas en algún aviso, de cada versión. */
+    private fun spots(p: List<Piece>, lo: Int, hi: Int): Set<Pair<Int, Int>> = (lo until hi).filter { p[it].role != Role.GAP }.flatMap { val s = p[it].spot; listOf(s.page to s.line, s.endPage to s.endLine) }.toSet()
+    private fun PagedDoc.at(s: Pair<Int, Int>) = pages[s.first - 1].lines[s.second]
+
+    /** Lo que se sabe de la otra lectura de esas líneas. Vacío: se han leído con seguridad. */
+    private fun PagedDoc.doubts(l: Set<Pair<Int, Int>>, which: String): List<String> = l.mapNotNull { at(it).doubt }.distinct().map { if (it.isEmpty()) "Esa línea de $which no se ha leído con seguridad." else "Otra lectura de esa línea de $which: «$it»" }
+
     /** Tarda: fuera del hilo de la interfaz. [check] lanza si ya no hace falta. */
     fun compare(old: PagedDoc, new: PagedDoc, check: () -> Unit = {}): DocDiffResult {
         val shared = repeatedKeys(old) intersect repeatedKeys(new); val a = read(old, shared, "a", words(new, check), check); val b = read(new, shared, "b", words(old, check), check)
         val pa = a.pieces; val pb = b.pieces; val ids = HashMap<String, Int>(); val ka = IntArray(pa.size) { ids.getOrPut(pa[it].key) { ids.size } }; val kb = IntArray(pb.size) { ids.getOrPut(pb[it].key) { ids.size } }
         val al = Aligner(ka, kb, check); al.run(0, ka.size, 0, kb.size, 5); al.slide({ i, j -> pa[i].text == pb[j].text }, { j -> pb[j].first && (j == 0 || pb[j - 1].stop) }, { i -> pa[i].first && (i == 0 || pa[i - 1].stop) })
-        val match = al.match; val moved = moves(ka, kb, match, check); val seenA = BooleanArray(pa.size); val seenB = BooleanArray(pb.size); val out = mutableListOf<DocChange>()
+        val match = al.match; val moved = moves(ka, kb, match, check); val seenA = BooleanArray(pa.size); val seenB = BooleanArray(pb.size); val saidA = mutableSetOf<Pair<Int, Int>>(); val saidB = mutableSetOf<Pair<Int, Int>>(); val out = mutableListOf<DocChange>()
 
         fun heads(p: List<Piece>): IntArray { var last = -1; return IntArray(p.size) { if (p[it].role == Role.HEAD) last = it; last } }
         val headsA = heads(pa); val headsB = heads(pb); val blindA = blind(old, "la anterior"); val blindB = blind(new, "la nueva"); var spare = 40_000_000L
@@ -67,10 +76,13 @@ object DocDiff {
             if (gapA) notes += "La página ${la.first { it.role == Role.GAP }.spot.page} de la anterior no se ha leído: esto podría estar en ella."
             if (gapB) notes += "La página ${lb.first { it.role == Role.GAP }.spot.page} de la nueva no se ha leído: esto podría estar en ella."
             // Lo que falta pudo pasar a una página sin leer. Solo se da por quitado lo que estaba en medio de una frase que sigue ahí, y si ninguna página se ha leído a medias.
-            val lostB = realA && !realB && blindB != null && !gapB && (holeB || new.partly.isNotEmpty() || !inside(pa, aLo, aHi)); val lostA = realB && !realA && blindA != null && !gapA && (holeA || old.partly.isNotEmpty() || !inside(pb, bLo, bHi))
-            if (lostB) notes += blindB!!; if (lostA) notes += blindA!!
+            val lostB = realA && !realB && blindB.isNotEmpty() && !gapB && (holeB || new.partly.isNotEmpty() || new.pictured.isNotEmpty() || !inside(pa, aLo, aHi)); val lostA = realB && !realA && blindA.isNotEmpty() && !gapA && (holeA || old.partly.isNotEmpty() || old.pictured.isNotEmpty() || !inside(pb, bLo, bHi))
+            if (lostB) notes += blindB; if (lostA) notes += blindA
+            // Lo que no se ha leído con seguridad se dice con su otra lectura: puede que no haya cambiado nada.
+            val sa = spots(pa, aLo, aHi); val sb = spots(pb, bLo, bHi); saidA += sa; saidB += sb; val doubts = old.doubts(sa, "la anterior") + new.doubts(sb, "la nueva"); val unsure = doubts.isNotEmpty(); notes += doubts
+            if (!unsure && g == ChangeGroup.VALUES && (sa.any { old.at(it).picture } || sb.any { new.at(it).picture })) notes += "Leído de una imagen: compruébalo en el original."
             fun clean(p: List<Piece>, lo: Int, hi: Int): DocSide? { var x = lo; var y = hi; while (x < y && p[x].role == Role.GAP) x++; while (y > x && p[y - 1].role == Role.GAP) y--; return side(p, x, y) }
-            out += DocChange(g, clean(pa, aLo, aHi), clean(pb, bLo, bHi), kinds, notes, gapA || gapB || lostA || lostB)
+            out += DocChange(g, clean(pa, aLo, aHi), clean(pb, bLo, bHi), kinds, notes, gapA || gapB || lostA || lostB || unsure)
         }
 
         // --- Lo que no casa ---
@@ -94,8 +106,8 @@ object DocDiff {
         }
         // --- Lo que ha cambiado de sitio ---
         for (m in moved.blocks) { val aLo = m.pairs.first().first; val aHi = m.pairs.last().first + 1; val bLo = m.pairs.first().second; val bHi = m.pairs.last().second + 1
-            for ((x, y) in m.pairs) { seenA[x] = true; seenB[y] = true }
-            out += DocChange(ChangeGroup.MOVED, side(pa, aLo, aHi), side(pb, bLo, bHi), notes = if (m.pairs.size < aHi - aLo || m.pairs.size < bHi - bLo) listOf("También ha cambiado algo dentro: está en su propio aviso.") else emptyList())
+            for ((x, y) in m.pairs) { seenA[x] = true; seenB[y] = true }; val sa = spots(pa, aLo, aHi); val sb = spots(pb, bLo, bHi); saidA += sa; saidB += sb; val doubts = old.doubts(sa, "la anterior") + new.doubts(sb, "la nueva")
+            out += DocChange(ChangeGroup.MOVED, side(pa, aLo, aHi), side(pb, bLo, bHi), notes = if (m.pairs.size < aHi - aLo || m.pairs.size < bHi - bLo) listOf("También ha cambiado algo dentro: está en su propio aviso.") + doubts else doubts, uncertain = doubts.isNotEmpty())
             // Lo de dentro que no casa.
             m.pairs.zipWithNext { p, q -> if (q.first - p.first > 1 || q.second - p.second > 1) add(p.first + 1, q.first, p.second + 1, q.second) }
         }
@@ -113,34 +125,53 @@ object DocDiff {
         // --- Encabezados y pies ---
         for (key in shared) { val x = a.repeated[key] ?: continue; val y = b.repeated[key] ?: continue
             fun s(r: Repeated, page: Int): DocSide { val l = r.texts.getValue(page); return DocSide(l.text, "", "", DocSpot(page, l.line, page, l.line), null) }
+            // De una imagen puede no haberse visto, o verse mal, en alguna página.
+            val la = x.texts.map { (n, l) -> n to l.line }.toSet(); val lb = y.texts.map { (n, l) -> n to l.line }.toSet(); val pictured = old.pictured.isNotEmpty() || new.pictured.isNotEmpty()
+            val unsure = if (!pictured) emptyList() else listOf("Parte se ha leído de una imagen: puede que esa línea no se haya visto o se haya leído mal en alguna página.") + old.doubts(la, "la anterior") + new.doubts(lb, "la nueva")
+            fun tell(g: ChangeGroup, p: DocSide, q: DocSide, note: String) { saidA += la; saidB += lb; out += DocChange(g, p, q, notes = listOf(note) + unsure, uncertain = pictured) }
             val ta = x.texts.values.map { it.text }.toSet(); val tb = y.texts.values.map { it.text }.toSet()
-            if (ta != tb) out += DocChange(ChangeGroup.MINOR, s(x, x.texts.keys.first { x.texts.getValue(it).text !in tb || ta.size == 1 || tb.any { t -> t !in ta } }), s(y, y.texts.keys.first { y.texts.getValue(it).text !in ta || tb.size == 1 || ta.any { t -> t !in tb } }), notes = listOf("Es una línea que se repite en varias páginas."))
+            if (ta != tb) tell(ChangeGroup.MINOR, s(x, x.texts.keys.first { x.texts.getValue(it).text !in tb || ta.size == 1 || tb.any { t -> t !in ta } }), s(y, y.texts.keys.first { y.texts.getValue(it).text !in ta || tb.size == 1 || ta.any { t -> t !in tb } }), "Es una línea que se repite en varias páginas.")
             val na = old.pages.count { it.origin != PageOrigin.UNREAD }; val nb = new.pages.count { it.origin != PageOrigin.UNREAD }
             // Con las mismas páginas, también cuenta en cuáles está.
             val both = if (old.pages.size == new.pages.size) old.pages.indices.filter { old.pages[it].origin != PageOrigin.UNREAD && new.pages[it].origin != PageOrigin.UNREAD } else emptyList()
             val gone = both.map { old.pages[it].number }.filter { it in x.texts != it in y.texts }
-            if (gone.isNotEmpty() && na - x.texts.size == nb - y.texts.size) out += DocChange(ChangeGroup.TEXT, s(x, x.texts.keys.first()), s(y, y.texts.keys.first()), notes = listOf("Es una línea que se repite en varias páginas, y ya no está en las mismas. Mira ${these(gone)}."))
+            if (gone.isNotEmpty() && na - x.texts.size == nb - y.texts.size) tell(ChangeGroup.TEXT, s(x, x.texts.keys.first()), s(y, y.texts.keys.first()), "Es una línea que se repite en varias páginas, y ya no está en las mismas. Mira ${these(gone)}.")
             // Con otro número de páginas se cuenta desde el principio y desde el final: que falte solo en la portada de las dos no es un cambio.
             fun without(d: PagedDoc, r: Repeated) = d.pages.filter { it.origin != PageOrigin.UNREAD && it.number !in r.texts }.map { it.number }
             val more = new.pages.size - old.pages.size; val wa = without(old, x).toSet(); val wb = without(new, y).toSet()
             val a1 = wa - wb; val b1 = wb - wa; val ga = a1.filter { it + more !in b1 }; val gb = b1.filter { it - more !in a1 }
-            if (more != 0 && wa.size == wb.size && ga.isNotEmpty() && gb.isNotEmpty()) out += DocChange(ChangeGroup.TEXT, s(x, x.texts.keys.first()), s(y, y.texts.keys.first()), notes = listOf("Es una línea que se repite en varias páginas. No está en ${these(ga)} de la anterior ni en ${these(gb)} de la nueva."))
-            if (na - x.texts.size != nb - y.texts.size) out += DocChange(ChangeGroup.TEXT, s(x, x.texts.keys.first()), s(y, y.texts.keys.first()), notes = listOf("Es una línea que se repite: está en ${x.texts.size} de $na páginas de la anterior y en ${y.texts.size} de $nb de la nueva."))
+            if (more != 0 && wa.size == wb.size && ga.isNotEmpty() && gb.isNotEmpty()) tell(ChangeGroup.TEXT, s(x, x.texts.keys.first()), s(y, y.texts.keys.first()), "Es una línea que se repite en varias páginas. No está en ${these(ga)} de la anterior ni en ${these(gb)} de la nueva.")
+            if (na - x.texts.size != nb - y.texts.size) tell(ChangeGroup.TEXT, s(x, x.texts.keys.first()), s(y, y.texts.keys.first()), "Es una línea que se repite: está en ${x.texts.size} de $na páginas de la anterior y en ${y.texts.size} de $nb de la nueva.")
         }
         val paired = pairs.size; val all = max(1, max(pa.count { it.role != Role.GAP }, pb.count { it.role != Role.GAP }))
         val order = out.withIndex().sortedWith(compareBy({ it.value.group.ordinal }, { it.value.new?.spot?.page ?: it.value.old!!.spot.page }, { it.value.new?.spot?.line ?: it.value.old!!.spot.line }, { it.index })).map { it.value }
-        return DocDiffResult(order, old, new, al.coarse, if (pa.isEmpty() && pb.isEmpty()) 1f else paired / all.toFloat(), warnings(old, new), seenA to seenB)
+        return DocDiffResult(order, old, new, al.coarse, if (pa.isEmpty() && pb.isEmpty()) 1f else paired / all.toFloat(), warnings(old, new) + unsaid(old, saidA, "la anterior") + unsaid(new, saidB, "la nueva"), seenA to seenB)
     }
 
-    private fun blind(d: PagedDoc, which: String): String? { val l = (d.unread + d.partly).sorted(); if (l.isEmpty()) return null; val one = l.size == 1; val whole = d.partly.isEmpty()
-        return "${if (one) "La página" else "Las páginas"} ${DocPages.ranges(l)} de $which no se ${if (one) "ha" else "han"} leído${if (whole) "" else if (one) " entera" else " enteras"}: esto podría estar en ${if (one) "ella" else "ellas"}." }
+    /** Líneas dudosas en las que no ha salido ningún cambio: las dos versiones parecen iguales ahí, pero no es seguro. */
+    private fun unsaid(d: PagedDoc, said: Set<Pair<Int, Int>>, which: String): List<String> { val l = d.pages.filter { p -> p.lines.indices.any { p.lines[it].doubt != null && (p.number to it) !in said } }.map { it.number }
+        return if (l.isEmpty()) emptyList() else listOf("En ${these(l)} de $which hay líneas que no se han leído con seguridad y no salen como cambio. Míralas en el original.") }
+    private fun blind(d: PagedDoc, which: String): List<String> { val seen = (d.pictured - d.partly.toSet()).sorted(); val l = (d.unread + d.partly).sorted(); val one = l.size == 1; val whole = d.partly.isEmpty()
+        val read = if (seen.isEmpty()) emptyList() else listOf("${these(seen).replaceFirstChar { it.uppercase() }} de $which se ${if (seen.size == 1) "ha" else "han"} leído de una imagen y puede faltar texto: esto podría estar ahí.")
+        return read + if (l.isEmpty()) emptyList() else listOf("${if (one) "La página" else "Las páginas"} ${DocPages.ranges(l)} de $which no se ${if (one) "ha" else "han"} leído${if (whole) "" else if (one) " entera" else " enteras"}: esto podría estar en ${if (one) "ella" else "ellas"}.") }
     private fun warnings(old: PagedDoc, new: PagedDoc): List<String> = buildList {
-        for ((d, which) in listOf(old to "la anterior", new to "la nueva")) for (p in d.pages) { val t = edge(p).firstNotNullOfOrNull { l -> pageOf.find(p.lines[l].text.trim())?.groupValues?.takeIf { it[1].toInt() == p.number && it[2].isNotEmpty() && it[2].toInt() != d.pages.size } } ?: continue
-            add("En $which pone «${t[0]}», pero el archivo tiene ${d.pages.size} ${if (d.pages.size == 1) "página" else "páginas"}."); break }
+        for ((d, which) in listOf(old to "la anterior", new to "la nueva")) {
+            val blank = d.pages.filter { it.unlooked }.map { it.number }
+            if (blank.isNotEmpty()) add("En ${if (d.pages.size == 1) which else "${these(blank)} de $which"} no se ha comprobado si queda algo sin leer, como una firma, un sello o algo escrito a mano. Míralo en el original.")
+            fun totals(p: PageText) = edge(p).mapNotNull { l -> pageOf.find(p.lines[l].text.trim())?.groupValues?.takeIf { it[1].toInt() == p.number && it[2].isNotEmpty() && it[2].toInt() != d.pages.size }?.let { Triple(p.number, p.lines[l], it) } }
+            // Leído de una imagen, uno solo puede ser una cifra mal leída; tampoco se calla.
+            val all = d.pages.flatMap(::totals); val sure = all.firstOrNull { (_, l, t) -> !l.picture || l.doubt == null && (d.pages.size == 1 || all.count { it.third[2] == t[2] } > 1) }; val (n, l, t) = sure ?: all.firstOrNull() ?: continue
+            val size = "el archivo tiene ${d.pages.size} ${if (d.pages.size == 1) "página" else "páginas"}."
+            if (sure == null) add("En la página $n de $which se ha leído «${t[0]}», pero $size Puede ser un error de lectura: míralo en el original.") else add("En $which ${if (l.picture) "se lee" else "pone"} «${t[0]}», pero $size") }
         // Página a página si hay las mismas; si no, por cuántas veces está cada dibujo, salvo el que está en todas. De una página sin leer no se afirma nada.
         fun count(d: PagedDoc, m: Long) = d.pages.count { it.small == m }
         fun every(d: PagedDoc, m: Long) = d.pages.all { it.small == m || it.origin == PageOrigin.UNREAD }
-        for ((d, o, which) in listOf(Triple(old, new, "la anterior"), Triple(new, old, "la nueva"))) { val l = d.pages.filterIndexed { i, p -> val m = p.small; m != null && if (d.pages.size == o.pages.size) o.pages[i].origin != PageOrigin.UNREAD && o.pages[i].small != m else (count(d, m) - count(o, m)).let { it > o.unread.size || -it > d.unread.size } && !(every(d, m) && every(o, m)) }.map { it.number }
+        for ((d, o, which) in listOf(Triple(old, new, "la anterior"), Triple(new, old, "la nueva"))) {
+            // Contra un escaneo no se puede saber si el dibujo es el mismo.
+            val same = d.pages.size == o.pages.size; fun blurred(i: Int) = if (same) o.pages[i].scan else o.pages.any { it.scan }
+            val drawn = d.pages.filterIndexed { i, p -> p.drawn || p.small != null && blurred(i) }.map { it.number }
+            if (drawn.isNotEmpty()) add("En ${these(drawn)} de $which hay algo dibujado (un logotipo, una firma, un sello) que no se ha podido comparar. Míralo en el original.")
+            val l = d.pages.filterIndexed { i, p -> val m = p.small; m != null && !blurred(i) && if (same) o.pages[i].origin != PageOrigin.UNREAD && o.pages[i].small != m else (count(d, m) - count(o, m)).let { it > o.unread.size || -it > d.unread.size } && !(every(d, m) && every(o, m)) }.map { it.number }
             if (l.isNotEmpty()) add("En ${these(l)} de $which hay algo pequeño que no es texto (un logotipo, una firma, una imagen) y que no está igual en la otra. No se ha comparado: míralo en el original.") }
     }
 
@@ -198,7 +229,8 @@ object DocDiff {
 
     // --- Leer ---
     private val pageOf = Regex("^(?:p[áa]g(?:ina|\\.)?|page|hoja)\\s*(\\d{1,4})(?:\\s*(?:de|/|of)\\s*(\\d{1,4}))?$", RegexOption.IGNORE_CASE)
-    private fun edge(p: PageText): List<Int> { val l = p.lines.indices.filter { !p.lines[it].note && p.lines[it].text.isNotBlank() }; return (l.take(3) + l.takeLast(3)).distinct() }
+    /** Lo leído de una imagen que hay en una página con su propio texto no es su borde. */
+    private fun edge(p: PageText): List<Int> { val own = p.lines.any { !it.note && !it.picture && it.text.isNotBlank() }; val l = p.lines.indices.filter { !p.lines[it].note && !(own && p.lines[it].picture) && p.lines[it].text.isNotBlank() }; return (l.take(3) + l.takeLast(3)).distinct() }
     private fun lineKey(s: String) = parts(s).let { w -> buildList { var i = 0; while (i < w.size) { val v = if (w[i].any { it.isDigit() }) DocValues.at(w, i) else null; add(v?.key ?: DocValues.plain(w[i]).ifEmpty { w[i] }); i += v?.runs ?: 1 } } }.joinToString(" ")
     private val hard = Regex("(?<!\\d)[\\u00A0\\u202F\\u2009]|[\\u00A0\\u202F\\u2009](?!\\d)")
     /** El guion que solo se ve al partir una palabra: entre dos letras no está; al final se queda, para unir; en otro sitio («\u00AD850») es un guion. */

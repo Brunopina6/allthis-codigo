@@ -1,22 +1,79 @@
 package com.allthis.ios.data
 
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ByteVar
+import kotlinx.cinterop.COpaquePointer
+import kotlinx.cinterop.CPointerVar
+import kotlinx.cinterop.StableRef
+import kotlinx.cinterop.asStableRef
+import kotlinx.cinterop.staticCFunction
+import kotlinx.cinterop.toKString
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.LongVar
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.alloc
 import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.convert
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.value
 import platform.CoreGraphics.CGBitmapContextCreate
+import platform.CoreGraphics.CGBitmapContextCreateImage
 import platform.CoreGraphics.CGColorSpaceCreateDeviceGray
 import platform.CoreGraphics.CGColorSpaceRelease
+import platform.CoreGraphics.CGContextRef
 import platform.CoreGraphics.CGContextRelease
 import platform.CoreGraphics.CGContextScaleCTM
 import platform.CoreGraphics.CGImageAlphaInfo
+import platform.CoreGraphics.CGImageRef
+import platform.CoreGraphics.CGImageRelease
+import platform.CoreGraphics.CGPDFDictionaryGetDictionary
+import platform.CoreGraphics.CGPDFArrayGetCount
+import platform.CoreGraphics.CGPDFArrayGetName
+import platform.CoreGraphics.CGPDFArrayGetNumber
+import platform.CoreGraphics.CGPDFArrayGetString
+import platform.CoreGraphics.CGPDFArrayRefVar
+import platform.CoreGraphics.CGPDFBooleanVar
+import platform.CoreGraphics.CGPDFContentStreamCreateWithPage
+import platform.CoreGraphics.CGPDFContentStreamCreateWithStream
+import platform.CoreGraphics.CGPDFContentStreamGetResource
+import platform.CoreGraphics.CGPDFContentStreamRef
+import platform.CoreGraphics.CGPDFContentStreamRelease
+import platform.CoreGraphics.CGPDFDictionaryGetArray
+import platform.CoreGraphics.CGPDFDictionaryGetBoolean
+import platform.CoreGraphics.CGPDFDictionaryGetName
+import platform.CoreGraphics.CGPDFDictionaryGetNumber
+import platform.CoreGraphics.CGPDFDictionaryGetObject
+import platform.CoreGraphics.CGPDFObjectRefVar
+import platform.CoreGraphics.CGPDFOperatorTableCreate
+import platform.CoreGraphics.CGPDFOperatorTableRelease
+import platform.CoreGraphics.CGPDFOperatorTableSetCallback
+import platform.CoreGraphics.CGPDFRealVar
+import platform.CoreGraphics.CGPDFScannerCreate
+import platform.CoreGraphics.CGPDFScannerGetContentStream
+import platform.CoreGraphics.CGPDFScannerPopArray
+import platform.CoreGraphics.CGPDFScannerPopName
+import platform.CoreGraphics.CGPDFScannerPopNumber
+import platform.CoreGraphics.CGPDFScannerPopString
+import platform.CoreGraphics.CGPDFScannerRef
+import platform.CoreGraphics.CGPDFScannerRelease
+import platform.CoreGraphics.CGPDFScannerScan
+import platform.CoreGraphics.CGPDFStringGetLength
+import platform.CoreGraphics.CGPDFStringRefVar
+import platform.CoreGraphics.CGPDFDictionaryGetInteger
+import platform.CoreGraphics.CGPDFDictionaryRefVar
+import platform.CoreGraphics.CGPDFObjectGetValue
+import platform.CoreGraphics.CGPDFStreamGetDictionary
+import platform.CoreGraphics.CGPDFStreamRefVar
+import platform.CoreGraphics.kCGPDFObjectTypeDictionary
+import platform.CoreGraphics.kCGPDFObjectTypeStream
 import platform.CoreGraphics.CGRect
 import platform.CoreGraphics.CGRectApplyAffineTransform
 import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.NSMakeRange
 import platform.Foundation.NSURL
 import platform.Foundation.NSValue
@@ -32,9 +89,20 @@ import platform.PDFKit.quadrilateralPoints
 import platform.PDFKit.widgetFieldType
 import platform.PDFKit.widgetStringValue
 import platform.UIKit.CGPointValue
+import platform.UIKit.UIGraphicsImageRenderer
+import platform.UIKit.UIGraphicsImageRendererFormat
+import platform.UIKit.UIImage
+import platform.Vision.VNImageRequestHandler
+import platform.Vision.VNRecognizeTextRequest
+import platform.Vision.VNRecognizedText
+import platform.Vision.VNRecognizedTextObservation
+import platform.Vision.VNRequestTextRecognitionLevelAccurate
 import kotlin.math.abs
 
-/** Todo en el propio iPhone, con PDFKit (iOS 11). El archivo solo se lee. */
+@OptIn(ExperimentalForeignApi::class)
+private inline fun COpaquePointer?.walk(use: PdfText.Walk.() -> Unit) { runCatching { this?.asStableRef<PdfText.Walk>()?.get()?.use() } }
+
+/** Todo en el propio iPhone, con PDFKit (iOS 11) y Vision (iOS 13). El archivo solo se lee. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 actual object PdfText {
     actual fun read(path: String, passwords: List<String>, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead {
@@ -45,12 +113,104 @@ actual object PdfText {
         for (i in 0 until total) {
             check(); val n = i + 1
             if (i >= DocPages.MAX) { pages += PageText(n, PageOrigin.UNREAD, emptyList()); continue }
-            onPage(n, total); autoreleasepool { pages += doc.pageAtIndex(i.convert())?.let { page(it, n) } ?: PageText(n, PageOrigin.UNREAD, emptyList()) }
+            onPage(n, total); autoreleasepool { pages += doc.pageAtIndex(i.convert())?.let { page(it, n, check) } ?: DocPages.failed(n) }
         }
         return PagedRead.Ok(PagedDoc(pages))
     }
 
-    private fun page(p: PDFPage, n: Int): PageText {
+    actual fun picture(path: String, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead {
+        onPage(1, 1); return autoreleasepool {
+            val whole = UIImage.imageWithContentsOfFile(appPath(path)) ?: return@autoreleasepool PagedRead.Failed("No se pudo abrir la imagen.")
+            val (w, h) = whole.size.useContents { width * whole.scale to height * whole.scale }; if (w < 1 || h < 1) return@autoreleasepool PagedRead.Failed("No se pudo abrir la imagen.")
+            val k = minOf(1.0, SIDE / maxOf(w, h)); val size = CGSizeMake(maxOf(1.0, w * k), maxOf(1.0, h * k))
+            // Primero en pequeño, para no abrir 48 megapíxeles en la memoria (iOS 15); después, derecha según dice la propia foto y sobre blanco.
+            val small = whole.imageByPreparingThumbnailOfSize(size) ?: whole
+            val straight = UIGraphicsImageRenderer(size = size, format = UIGraphicsImageRendererFormat().apply { scale = 1.0; opaque = true }).imageWithActions { _ ->
+                platform.UIKit.UIColor.whiteColor.setFill(); val all = CGRectMake(0.0, 0.0, size.useContents { width }, size.useContents { height }); platform.UIKit.UIRectFill(all); small.drawInRect(all) }
+            val lines = straight.CGImage?.let { twice(it, check) }?.let { (a, b) -> DocPicture.lines(a, b) } ?: return@autoreleasepool PagedRead.Failed("No se pudo leer la imagen.")
+            PagedRead.Ok(PagedDoc(listOf(DocPages.scanned(1, lines, null))))
+        }
+    }
+
+    /** El lado largo de lo que se da a leer. Un folio queda a unos 300 puntos por pulgada; sin medir todavía en un iPhone. */
+    private const val SIDE = 3500.0
+
+    /** Con corrección de idioma y sin ella. Null si ni la primera ha podido hacerse. */
+    private fun twice(image: CGImageRef, check: () -> Unit): Pair<List<SeenText>, List<SeenText>?>? { check(); val a = seen(image, true) ?: return null; check(); if (a.isEmpty()) return a to null; val b = seen(image, false); check(); return a to b }
+
+    private fun seen(image: CGImageRef, correct: Boolean): List<SeenText>? {
+        val req = VNRecognizeTextRequest(); req.recognitionLevel = VNRequestTextRecognitionLevelAccurate; req.usesLanguageCorrection = correct
+        // Apple da 1/32 del alto como mínimo de partida: en un folio, casi un centímetro. La letra pequeña de un contrato mide unos 2 mm.
+        req.minimumTextHeight = 0.004f
+        val supported = req.supportedRecognitionLanguagesAndReturnError(null)?.mapNotNull { it as? String }.orEmpty(); req.recognitionLanguages = Docs.ocrLanguages.filter { it in supported }.ifEmpty { listOf("en-US") }
+        if (!VNImageRequestHandler(cGImage = image, options = emptyMap<Any?, Any?>()).performRequests(listOf(req), error = null)) return null
+        return req.results.orEmpty().mapNotNull { it as? VNRecognizedTextObservation }.mapNotNull { o -> val t = o.topCandidates(1u).firstOrNull() as? VNRecognizedText ?: return@mapNotNull null
+            // Vision cuenta desde abajo a la izquierda.
+            val b = o.boundingBox.useContents { PageBox(origin.x.toFloat(), (1 - origin.y - size.height).toFloat(), size.width.toFloat(), size.height.toFloat()) }
+            // Las esquinas siguen al renglón si la foto está torcida; la caja, no.
+            val (ax, ay) = o.topLeft.useContents { x to y }; val (bx, by) = o.topRight.useContents { x to y }; val low = o.bottomLeft.useContents { y }; val tilt = if (bx - ax > 0.02) ((ay - by) / (bx - ax)).toFloat() else 0f
+            if (abs(tilt) > 0.25f) SeenText(t.string, b, t.confidence) else SeenText(t.string, b, t.confidence, tilt, (ay - low).toFloat().takeIf { it > 0 && it <= b.height } ?: b.height) }
+    }
+
+    /** Si su texto es la capa que un escáner deja sobre la foto de la hoja. Sigue lo que pinta la página, también dentro de sus formularios (iOS 2). */
+    private fun layered(p: PDFPage): Boolean {
+        val page = p.pageRef ?: return false; val paint = p.boundsForBox(kPDFDisplayBoxCropBox).useContents { PdfPaint(origin.x, origin.y, size.width, size.height) }
+        val cs = CGPDFContentStreamCreateWithPage(page) ?: return false; try { Walk(paint).over(cs) } finally { CGPDFContentStreamRelease(cs) }; return paint.layer
+    }
+
+    /** Recorre las órdenes de pintar. Desde C no puede salir ninguna excepción. */
+    internal class Walk(val paint: PdfPaint) {
+        private var depth = 0
+        fun over(cs: CGPDFContentStreamRef) {
+            val table = CGPDFOperatorTableCreate() ?: return; val me = StableRef.create(this)
+            try {
+                CGPDFOperatorTableSetCallback(table, "q", staticCFunction { _, i -> i.walk { paint.save() } })
+                CGPDFOperatorTableSetCallback(table, "Q", staticCFunction { _, i -> i.walk { paint.restore() } })
+                CGPDFOperatorTableSetCallback(table, "cm", staticCFunction { s, i -> i.walk { paint.move(List(6) { number(s) }.reversed()) } })
+                CGPDFOperatorTableSetCallback(table, "Tr", staticCFunction { s, i -> i.walk { number(s).takeIf { it.isFinite() }?.let { paint.mode(it.toInt()) } } })
+                for (o in listOf("Tj", "'", "\"")) CGPDFOperatorTableSetCallback(table, o, staticCFunction { s, i -> i.walk { memScoped { val v = alloc<CGPDFStringRefVar>(); if (CGPDFScannerPopString(s, v.ptr)) paint.text(CGPDFStringGetLength(v.value).toInt()) } } })
+                CGPDFOperatorTableSetCallback(table, "TJ", staticCFunction { s, i -> i.walk { memScoped { val v = alloc<CGPDFArrayRefVar>(); val t = alloc<CGPDFStringRefVar>(); if (CGPDFScannerPopArray(s, v.ptr)) for (k in 0 until CGPDFArrayGetCount(v.value).toInt()) if (CGPDFArrayGetString(v.value, k.convert(), t.ptr)) paint.text(CGPDFStringGetLength(t.value).toInt()) } } })
+                CGPDFOperatorTableSetCallback(table, "gs", staticCFunction { s, i -> i.walk { fade(s) } })
+                CGPDFOperatorTableSetCallback(table, "Do", staticCFunction { s, i -> i.walk { draw(s) } })
+                val scan = CGPDFScannerCreate(cs, table, me.asCPointer()) ?: return; try { CGPDFScannerScan(scan) } finally { CGPDFScannerRelease(scan) }
+            } finally { me.dispose(); CGPDFOperatorTableRelease(table) }
+        }
+        fun number(s: CGPDFScannerRef?): Double = memScoped { val v = alloc<CGPDFRealVar>(); if (CGPDFScannerPopNumber(s, v.ptr)) v.value else Double.NaN }
+        fun fade(s: CGPDFScannerRef?) = memScoped {
+            val name = alloc<CPointerVar<ByteVar>>(); if (!CGPDFScannerPopName(s, name.ptr)) return@memScoped; val cs = CGPDFScannerGetContentStream(s) ?: return@memScoped
+            val found = CGPDFContentStreamGetResource(cs, "ExtGState", name.value?.toKString() ?: return@memScoped) ?: return@memScoped; val dv = alloc<CGPDFDictionaryRefVar>()
+            if (!CGPDFObjectGetValue(found, kCGPDFObjectTypeDictionary, dv.ptr)) return@memScoped; val d = dv.value ?: return@memScoped
+            val ca = alloc<CGPDFRealVar>(); val list = alloc<CGPDFArrayRefVar>(); val mask = alloc<CGPDFDictionaryRefVar>()
+            val alpha = if (CGPDFDictionaryGetNumber(d, "ca", ca.ptr)) ca.value else null
+            val mode = if (CGPDFDictionaryGetName(d, "BM", name.ptr)) name.value?.toKString() else if (CGPDFDictionaryGetArray(d, "BM", list.ptr) && CGPDFArrayGetName(list.value, 0.convert(), name.ptr)) name.value?.toKString() else null
+            // Una máscara tapa a trozos: como si no tapara.
+            val masked = CGPDFDictionaryGetDictionary(d, "SMask", mask.ptr); paint.fade(alpha, if (masked) true else mode?.let { it != "Normal" && it != "Compatible" })
+        }
+        fun draw(s: CGPDFScannerRef?) = memScoped {
+            val name = alloc<CPointerVar<ByteVar>>(); if (!CGPDFScannerPopName(s, name.ptr)) return@memScoped; val cs = CGPDFScannerGetContentStream(s) ?: return@memScoped
+            // Busca también en los recursos heredados.
+            val found = CGPDFContentStreamGetResource(cs, "XObject", name.value?.toKString() ?: return@memScoped) ?: return@memScoped
+            val st = alloc<CGPDFStreamRefVar>(); if (!CGPDFObjectGetValue(found, kCGPDFObjectTypeStream, st.ptr)) return@memScoped; val d = CGPDFStreamGetDictionary(st.value) ?: return@memScoped
+            if (!CGPDFDictionaryGetName(d, "Subtype", name.ptr)) return@memScoped
+            when (name.value?.toKString()) {
+                "Image" -> { val w = alloc<LongVar>(); val h = alloc<LongVar>(); val mask = alloc<CGPDFBooleanVar>(); val any = alloc<CGPDFObjectRefVar>(); if (!CGPDFDictionaryGetInteger(d, "Width", w.ptr) || !CGPDFDictionaryGetInteger(d, "Height", h.ptr)) return@memScoped
+                    val clear = CGPDFDictionaryGetObject(d, "SMask", any.ptr) || CGPDFDictionaryGetObject(d, "Mask", any.ptr) || CGPDFDictionaryGetBoolean(d, "ImageMask", mask.ptr) && mask.value.toInt() != 0; paint.image(w.value, h.value, !clear) }
+                "Form" -> if (depth < 8) { val m = alloc<CGPDFArrayRefVar>(); val n = alloc<CGPDFRealVar>(); val own = alloc<CGPDFDictionaryRefVar>()
+                    val matrix = if (CGPDFDictionaryGetArray(d, "Matrix", m.ptr)) List(6) { if (CGPDFArrayGetNumber(m.value, it.convert(), n.ptr)) n.value else Double.NaN } else emptyList()
+                    // Sin recursos propios valen los de la página: con su propio diccionario no encuentra nada y sigue por ella.
+                    val inner = CGPDFContentStreamCreateWithStream(st.value, if (CGPDFDictionaryGetDictionary(d, "Resources", own.ptr)) own.value else d, cs) ?: return@memScoped
+                    depth++; try { paint.group(matrix) { over(inner) } } finally { depth--; CGPDFContentStreamRelease(inner) } }
+            }
+        }
+    }
+
+    /** La página, pintada en grande, a leer. Null si no se ha podido. */
+    private fun <T> read(p: PDFPage, pw: Double, ph: Double, use: (CGImageRef) -> T?): T? {
+        if (pw <= 0.0 || ph <= 0.0) return null; val k = SIDE / maxOf(pw, ph)
+        return paint(p, pw, ph, maxOf(1, (pw * k).toInt()), maxOf(1, (ph * k).toInt())) { c, _ -> val image = CGBitmapContextCreateImage(c) ?: return@paint null; try { use(image) } finally { CGImageRelease(image) } }
+    }
+
+    private fun page(p: PDFPage, n: Int, check: () -> Unit): PageText {
         val (w, h) = p.boundsForBox(kPDFDisplayBoxCropBox).useContents { size.width to size.height }
         val turned = ((p.rotation.toInt() % 360) + 360) % 180 != 0; val pw = if (turned) h else w; val ph = if (turned) w else h
         // De las medidas del PDF, que empiezan abajo y no cuentan el giro, a las de lo que se ve.
@@ -59,25 +219,44 @@ actual object PdfText {
             PageBox((origin.x / pw).toFloat(), (1 - (origin.y + size.height) / ph).toFloat(), (size.width / pw).toFloat(), (size.height / ph).toFloat()).takeIf { listOf(it.left, it.top, it.width, it.height).all { v -> v.isFinite() } } }
         val own = p.string.orEmpty(); val chars = p.numberOfCharacters.toInt()
         // Con un tramo vacío, PDFKit lanza una excepción.
-        val cut = if (chars > 0) p.selectionForRange(NSMakeRange(0.convert(), chars.convert()))?.selectionsByLine()?.mapNotNull { it as? PDFSelection }.orEmpty().map { PageLine(it.string.orEmpty(), box(it.boundsForPage(p))) } else emptyList()
+        val parts = if (chars > 0) p.selectionForRange(NSMakeRange(0.convert(), chars.convert()))?.selectionsByLine()?.mapNotNull { it as? PDFSelection }.orEmpty() else emptyList()
+        val cut = parts.map { PageLine(it.string.orEmpty(), box(it.boundsForPage(p))) }
         fun bare(s: String) = s.filterNot { it.isWhitespace() }
         // Si las líneas no suman el texto de la página, manda el texto: mejor sin posición que sin una palabra.
         val lines = if (bare(cut.joinToString("") { it.text }) == bare(own)) cut else own.split('\n').map { PageLine(it.trimEnd('\r')) }
         val marks = p.annotations.mapNotNull { it as? PDFAnnotation }; val notes = marks.mapNotNull { a -> note(p, a)?.let { PageLine(it, box(a.bounds), note = true) } }
         // Solo tapan los campos y los textos escritos encima: una nota alrededor de una imagen no la ha leído.
-        val written = marks.filter { kind(it) == "Widget" || kind(it) == "FreeText" }.filter { note(p, it) != null }.mapNotNull { box(it.bounds) }
-        return DocPages.page(n, lines + notes, look(p, pw, ph, words(p, own, chars, cut.mapNotNull { it.box }, ::box) + written))
+        val written = marks.filter { kind(it) == "Widget" || kind(it) == "FreeText" }.filter { note(p, it) != null }.mapNotNull { box(it.bounds) }.map { SeenText("", it) }
+        // Un escáner puede dejar bajo la foto de la hoja lo que él leyó: eso también es una lectura, y se comprueba con otra.
+        val scanned = own.isNotBlank() && layered(p); val lone = cut.mapNotNull { l -> l.box?.let { SeenText(l.text, it) } }; val placed = words(p, own, chars, lone, ::box); val have = placed + written; val boxes = have.map { it.box }; var again: List<SeenText>? = null
+        if (scanned) { check(); val seen = read(p, pw, ph) { seen(it, false) }; check(); again = seen
+            fun edge(i: Int) = if (i in 0 until chars && own.length == chars) box(p.characterBoundsAtIndex(i.convert())) else null
+            val layer = if (lines === cut) parts.mapIndexedNotNull { i, sel -> val l = lines[i]; val at = if (sel.numberOfTextRangesOnPage(p).toInt() > 0) sel.rangeAtIndex(0.convert(), onPage = p).useContents { location.toLong().toInt() } else -1; l.box?.let { DocPicture.leaning(l.text, it, edge(at), edge(at + l.text.trimEnd().length - 1)) } } else emptyList()
+            // Si solo trae un trozo de la hoja, el resto se lee dos veces, como cualquier imagen.
+            fun size(l: List<SeenText>) = l.sumOf { bare(it.text).length }
+            if (seen == null || bare(own).length * 2 >= size(seen)) { val all = if (layer.size == lines.size) DocPicture.lines(layer, seen) else lines.map { it.copy(picture = true, doubt = "") }
+                // Tapa cada palabra y cada trozo, no el renglón: en medio puede haber algo a mano.
+                return DocPages.scanned(n, all + notes, look(p, pw, ph, (if (placed === lone && seen != null) written.map { it.box } else boxes) + seen.orEmpty().map { it.box })) } }
+        val mine = if (scanned) lines.map { it.copy(picture = true, doubt = "") } else lines
+        val plain = DocPages.page(n, mine + notes, look(p, pw, ph, boxes))
+        // Sin nada fuera de su texto no hace falta mirar más: leer una imagen tarda.
+        if (!scanned && plain.origin != PageOrigin.UNREAD && plain.missing == null) return plain
+        val got = read(p, pw, ph) { twice(it, check) } ?: again?.let { it to null } ?: return if (plain.origin == PageOrigin.UNREAD) DocPages.failed(n) else plain; val whole = plain.origin == PageOrigin.UNREAD
+        val a = if (whole) got.first else DocPicture.extra(got.first, have); val more = DocPicture.lines(a, got.second?.let { if (whole) it else DocPicture.extra(it, have) }); if (more.isEmpty()) return plain
+        val left = look(p, pw, ph, boxes + covered(more)); return if (whole) DocPages.scanned(n, more, left) else DocPages.page(n, mine + more + notes, left)
     }
+    /** Lo leído, trozo a trozo: con la fila entera se taparía lo que queda sin leer en medio. */
+    private fun covered(l: List<PageLine>) = l.flatMap { x -> x.parts.ifEmpty { listOfNotNull(x.box) } }
 
     /** Dónde está cada palabra: con la caja de la línea entera, una imagen en medio parecería leída. Si las cajas no caen en sus líneas, valen las de las líneas. */
-    private fun words(p: PDFPage, own: String, chars: Int, lines: List<PageBox>, box: (CValue<CGRect>) -> PageBox?): List<PageBox> {
-        if (own.length != chars) return lines; val out = ArrayList<PageBox>(); var i = 0; var bad = 0
+    private fun words(p: PDFPage, own: String, chars: Int, lines: List<SeenText>, box: (CValue<CGRect>) -> PageBox?): List<SeenText> {
+        if (own.length != chars) return lines; val out = ArrayList<SeenText>(); var i = 0; var bad = 0
         while (i < own.length) {
             if (own[i].isWhitespace()) { i++; continue }; val s = i; while (i < own.length && !own[i].isWhitespace()) i++
             val a = box(p.characterBoundsAtIndex(s.convert())); val b = box(p.characterBoundsAtIndex((i - 1).convert())); if (a == null || b == null) { bad++; continue }
             val x = minOf(a.left, b.left); val y = minOf(a.top, b.top); val w = PageBox(x, y, maxOf(a.left + a.width, b.left + b.width) - x, maxOf(a.top + a.height, b.top + b.height) - y)
             val cx = w.left + w.width / 2; val cy = w.top + w.height / 2
-            if (lines.any { l -> abs(cy - l.top - l.height / 2) <= l.height && cx >= l.left - 0.01f && cx <= l.left + l.width + 0.01f }) out += w else bad++
+            if (lines.map { it.box }.any { l -> abs(cy - l.top - l.height / 2) <= l.height && cx >= l.left - 0.01f && cx <= l.left + l.width + 0.01f }) out += SeenText(own.substring(s, i), w) else bad++
         }
         return if (bad * 10 > out.size) lines else out
     }
@@ -124,11 +303,14 @@ actual object PdfText {
     private fun look(p: PDFPage, pw: Double, ph: Double, text: List<PageBox>): PageInk.Look? {
         if (pw <= 0.0 || ph <= 0.0) return null
         val w = PageInk.WIDTH; val h = (ph / pw * w).toInt(); if (h !in 8..w * 6) return null
+        return paint(p, pw, ph, w, h) { _, gray -> PageInk.look(gray, w, h, text) }
+    }
+    /** Pinta la página en gris sobre blanco. */
+    private fun <T> paint(p: PDFPage, pw: Double, ph: Double, w: Int, h: Int, use: (CGContextRef, ByteArray) -> T?): T? {
         val gray = ByteArray(w * h) { -1 }; val space = CGColorSpaceCreateDeviceGray()
-        val done = gray.usePinned { m ->
-            val c = CGBitmapContextCreate(m.addressOf(0), w.convert(), h.convert(), 8.convert(), w.convert(), space, CGImageAlphaInfo.kCGImageAlphaNone.value) ?: return@usePinned false
-            CGContextScaleCTM(c, w / pw, h / ph); p.drawWithBox(kPDFDisplayBoxCropBox, toContext = c); CGContextRelease(c); true
-        }
-        CGColorSpaceRelease(space); return if (done) PageInk.look(gray, w, h, text) else null
+        try { return gray.usePinned { m ->
+            val c = CGBitmapContextCreate(m.addressOf(0), w.convert(), h.convert(), 8.convert(), w.convert(), space, CGImageAlphaInfo.kCGImageAlphaNone.value) ?: return@usePinned null
+            try { CGContextScaleCTM(c, w / pw, h / ph); p.drawWithBox(kPDFDisplayBoxCropBox, toContext = c); use(c, gray) } finally { CGContextRelease(c) }
+        } } finally { CGColorSpaceRelease(space) }
     }
 }

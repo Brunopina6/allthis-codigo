@@ -341,19 +341,21 @@ actual object Device {
 
     private var photoDelegate: PhotoDelegate? = null
 
-    actual fun photoWithoutLocation(onResult: (String?, String?) -> Unit) {
+    actual fun photoWithoutLocation(onWait: () -> Unit, onResult: (String?, String?) -> Unit) {
         val config = PHPickerConfiguration().apply { filter = PHPickerFilter.imagesFilter; selectionLimit = 1 }
         val picker = PHPickerViewController(configuration = config)
-        val d = PhotoDelegate { p, e -> photoDelegate = null; onResult(p, e) }
-        photoDelegate = d
+        // El selector no lo retiene. Si mientras llega esta foto se abre otro, el suyo no se suelta.
+        var mine: PhotoDelegate? = null
+        val d = PhotoDelegate(onWait) { p, e -> if (photoDelegate === mine) photoDelegate = null; mine = null; onResult(p, e) }
+        mine = d; photoDelegate = d
         picker.delegate = d
         BackupFiles.top()?.presentViewController(picker, animated = true, completion = null)
     }
 
-    private class PhotoDelegate(val done: (String?, String?) -> Unit) : NSObject(), PHPickerViewControllerDelegateProtocol {
+    private class PhotoDelegate(val wait: () -> Unit, val done: (String?, String?) -> Unit) : NSObject(), PHPickerViewControllerDelegateProtocol {
         override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
             picker.dismissViewControllerAnimated(true, completion = null)
-            val r = didFinishPicking.firstOrNull() as? PHPickerResult ?: return done(null, null)
+            val r = didFinishPicking.firstOrNull() as? PHPickerResult ?: return done(null, null); wait()
             r.itemProvider.loadDataRepresentationForTypeIdentifier("public.image") { data: NSData?, _: NSError? ->
                 // Volver a codificar la imagen deja fuera los metadatos (EXIF con GPS, modelo de cámara…).
                 val img = data?.let { UIImage(data = it) }

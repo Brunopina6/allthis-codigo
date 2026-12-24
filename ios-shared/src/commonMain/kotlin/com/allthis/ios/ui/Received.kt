@@ -194,7 +194,7 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
                 val t = readText()?.trim()?.take(IncomingLinks.MAX_TEXT)
                 if (t.isNullOrBlank()) msg = "El texto está vacío." else { store.captureInbox(t); finish("Apuntado en la bandeja.") }
             }, Modifier.testTag("recibido-texto-bandeja"), icon = AllThisIcons.Inbox)
-            if (com.allthis.ios.data.DocCompare.canRead(Docs.mime(f.name)) && (kind == SharedKind.PDF || kind == SharedKind.TEXT)) SubtleButton("Guardar y comparar con otra versión", {
+            if (com.allthis.ios.data.DocCompare.canRead(Docs.mime(f.name)) && (kind == SharedKind.PDF || kind == SharedKind.TEXT || kind == SharedKind.IMAGE)) SubtleButton("Guardar y comparar con otra versión", {
                 if (f.size > Docs.MAX_BYTES) { msg = "Pasa de 200 MB: Documentos no lo admite."; return@SubtleButton }
                 busy = true
                 scope.launch {

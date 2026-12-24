@@ -73,7 +73,7 @@ expect object Device {
     /** Pinta la firma en la página [pageIndex] (desde 0) y guarda un PDF nuevo; el original no cambia. Devuelve un error o null si fue bien. */
     fun signPdf(absPath: String, pageIndex: Int, strokes: List<Stroke>, strokeWidth: Double, spot: SignSpot, size: SignSize, text: String?, outPath: String): String?
     /** Elige una foto y la guarda sin ubicación ni datos de la cámara; devuelve la ruta absoluta del archivo limpio. */
-    fun photoWithoutLocation(onResult: (String?, String?) -> Unit)
+    fun photoWithoutLocation(/** Ya hay una elegida; si está en iCloud puede tardar en llegar. */ onWait: () -> Unit = {}, onResult: (String?, String?) -> Unit)
     /** Elige hasta [max] fotos (capturas) y las guarda sin ubicación ni datos de la cámara en archivos temporales; lista vacía si se cancela. */
     fun photosWithoutLocation(max: Int, onResult: (List<String>, String?) -> Unit)
 

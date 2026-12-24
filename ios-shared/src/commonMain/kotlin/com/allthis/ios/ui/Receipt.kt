@@ -17,8 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -99,9 +103,13 @@ internal fun readDocText(store: Store, docId: String, onDone: (docId: String?, t
     }
 }
 
+/** De qué pantallas hay una foto elegida que aún no ha llegado y se recogerá aunque se salga de ellas: al volver se sigue esperando. */
+private val photosOnTheWay = mutableStateMapOf<String, Unit>()
+
 /** Botones para elegir de dónde viene el papel: cámara (escáner de iOS), foto o archivo (PDF o imagen). */
 @Composable
-internal fun CaptureButtons(prefix: String, busy: Boolean, onPicked: (path: String, name: String, source: String) -> Unit, onError: (String) -> Unit) {
+internal fun CaptureButtons(prefix: String, busy: Boolean, onPicked: (path: String, name: String, source: String) -> Unit, /** Qué decir si se eligen varios archivos y solo vale uno. Null: se usa el primero. */ onlyOne: String? = null, /** Lo que llegue se recoge aunque ya no se esté en esa pantalla. */ stays: Boolean = false, onError: (String) -> Unit) {
+    var here by remember { mutableStateOf(false) }; val waiting = here || prefix in photosOnTheWay
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         SubtleButton("Cámara", {
             if (!busy) {
@@ -110,12 +118,13 @@ internal fun CaptureButtons(prefix: String, busy: Boolean, onPicked: (path: Stri
             }
         }, Modifier.testTag("$prefix-camara"), icon = AllThisIcons.Scan)
         SubtleButton("Foto", {
-            if (!busy) Device.photoWithoutLocation { p, err -> if (p != null) onPicked(p, "$prefix ${Format.today()}.jpg", DocSource.PHOTO) else if (err != null) onError(err) }
+            if (!busy && !waiting) Device.photoWithoutLocation({ if (stays) photosOnTheWay[prefix] = Unit else here = true }) { p, err -> photosOnTheWay.remove(prefix); here = false; if (p != null) onPicked(p, "$prefix ${Format.today()}.jpg", DocSource.PHOTO) else if (err != null) onError(err) }
         }, Modifier.testTag("$prefix-foto"), icon = AllThisIcons.Photo)
         SubtleButton("Archivo", {
             // Solo se usa el primero; las copias temporales de los demás (iOS las hace con `asCopy`) se borran (revisión del garaje, 9-dic).
-            if (!busy) FileIo.pickAny { l -> l.drop(1).forEach { runCatching { Device.delete(it) } }; l.firstOrNull()?.let { onPicked(it, it.substringAfterLast('/'), DocSource.FILE) } }
+            if (!busy) FileIo.pickAny { l -> if (onlyOne != null && l.size > 1) { l.forEach { runCatching { Device.delete(it) } }; onError(onlyOne); return@pickAny }; l.drop(1).forEach { runCatching { Device.delete(it) } }; l.firstOrNull()?.let { onPicked(it, it.substringAfterLast('/'), DocSource.FILE) } }
         }, Modifier.testTag("$prefix-archivo"), icon = AllThisIcons.FolderOpen)
+        if (waiting) Text("Trayendo la foto… Si está en iCloud puede tardar.", color = AllThisColors.InkSoft, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("$prefix-esperando"))
     }
 }
 

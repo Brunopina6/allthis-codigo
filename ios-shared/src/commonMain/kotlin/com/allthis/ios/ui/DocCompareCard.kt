@@ -54,9 +54,13 @@ internal fun ChangeCard(c: DocChange, at: Int, of: Int, checked: Boolean, onChec
     SubtleButton(if (checked) "Revisado" else "Marcar como revisado", onCheck, Modifier.heightIn(min = 48.dp).semantics { stateDescription = if (checked) "Revisado" else "Sin revisar" }.testTag("comparar-revisado-$at"), icon = if (checked) AllThisIcons.Check else null)
 }
 
+private val money = Regex("(?<=\\d) (?=[€$£%])")
 /** Lo que cambia, en negrita, con las palabras de alrededor para reconocerlo. [gone]: además, tachado. */
 @Composable
-private fun SideText(label: String, s: DocSide?, gone: Boolean) {
+private fun SideText(label: String, side: DocSide?, gone: Boolean) {
+    // La moneda no se separa de su cifra al cambiar de renglón.
+    fun tie(t: String) = t.replace(money, "\u00A0")
+    val s = side?.let { it.copy(text = tie(it.text), before = tie(it.before), after = tie(it.after)) }
     Text(label, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp)); if (s == null) return
     var whole by remember(s) { mutableStateOf(false) }; val long = s.text.length > 400
     // VoiceOver no dice qué va en negrita ni qué está tachado: primero lo que cambia, y después su frase.

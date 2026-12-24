@@ -53,6 +53,7 @@ import com.allthis.ios.data.DocChange
 import com.allthis.ios.data.DocCompare
 import com.allthis.ios.data.DocItem
 import com.allthis.ios.data.DocPages
+import com.allthis.ios.data.DocSource
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.PagedDoc
 import com.allthis.ios.data.Store
@@ -77,10 +78,11 @@ fun DocCompareScreen(docs: List<DocItem>, store: Store, docId: String, onBack: (
         ScreenTopBar("Comparar", back, icon = AllThisIcons.Compare)
         if (doc == null) EmptyState(AllThisIcons.Files, "Ese documento ya no está", "Puede que se haya borrado o que esté en la bóveda.", Modifier.fillMaxWidth().testTag("comparar-sin-documento"))
         else LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("comparar-lista"), list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (s.late) item { Notice("Lo que elegiste no se ha usado", "Ha llegado cuando ya estabas con otra cosa. Puedes traerlo otra vez al elegir con cuál comparas.", "comparar-tarde") }
             when {
                 s.work != null -> item { Working(s.work!!) }
-                result != null -> results(result, docs, s.opened, s.checked, { at -> scope.launch { list.animateScrollToItem(at) } }, { ask { DocCompare.start(docs.first { it.id == result.newId }, docs.first { it.id == result.oldId }) } }) { ask { DocCompare.choose(null) } }
-                other == null -> choose(docs, doc, s.say) { DocCompare.bring(store, main) }
+                result != null -> results(result, docs, s.opened, s.checked, { at -> scope.launch { list.animateScrollToItem(at + if (s.late) 1 else 0) } }, { ask { DocCompare.start(docs.first { it.id == result.newId }, docs.first { it.id == result.oldId }) } }) { ask { DocCompare.choose(null) } }
+                other == null -> choose(docs, doc, s.say, s.held.turn.let { turn -> { p, name, source -> DocCompare.bring(store, main, docId, turn, p, name, source) } })
                 s.locked != null -> item { Password(docs.first { it.id == s.locked }, s.wrong) { p -> if (s.newId == doc.id) DocCompare.password(p, other, doc) else DocCompare.password(p, doc, other) } }
                 else -> item { Order(doc, other, s.say) }
             }
@@ -105,17 +107,18 @@ private fun Working(text: String) = AllThisCard(Modifier.fillMaxWidth().testTag(
     SubtleButton("Cancelar", { DocCompare.cancel() }, Modifier.heightIn(min = 48.dp).testTag("comparar-cancelar"))
 }
 
-private fun about(d: DocItem) = "${if (d.mime == "application/pdf") "PDF" else "Texto"} · guardado el ${Format.date(Format.dayOf(d.createdAt))}"
+private fun about(d: DocItem) = "${if (d.mime == "application/pdf") "PDF" else if (d.mime.startsWith("image/")) "Foto" else "Texto"} · guardado el ${Format.date(Format.dayOf(d.createdAt))}"
 
-private fun LazyListScope.choose(docs: List<DocItem>, doc: DocItem, say: String?, bring: () -> Unit) {
+private fun LazyListScope.choose(docs: List<DocItem>, doc: DocItem, say: String?, bring: (String, String, String) -> Unit) {
     item { AllThisCard(Modifier.fillMaxWidth()) {
         Text(doc.title, fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink); Hint(about(doc))
         Text("¿Con cuál lo comparas? Te dirá qué cambia de uno a otro. Los originales no se tocan.", color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp))
-        PrimaryButton("Traer la otra versión", bring, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("comparar-traer"), icon = AllThisIcons.FolderOpen)
-        Hint("Desde Archivos. Se guarda una copia en Documentos.", Modifier.padding(top = 4.dp)); say?.let { CompareSay(it, "comparar-mensaje") }
+        Text("Traer la otra versión", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+        CaptureButtons("comparar", false, { p, name, source -> bring(p, if (source == DocSource.FILE) name else "Otra versión ${Format.today()}." + name.substringAfterLast('.'), source) }, "Elige un solo archivo. Si son varias hojas, júntalas antes en un PDF.", stays = true) { DocCompare.say(it) }
+        Hint("Se guarda una copia en Documentos. Si tiene varias hojas, escanéalas con la cámara en un solo PDF.", Modifier.padding(top = 4.dp)); say?.let { CompareSay(it, "comparar-mensaje") }
     } }
     val others = DocCompare.others(docs, doc)
-    if (others.isEmpty()) item { Text("No tienes en Documentos otro PDF ni otro texto para comparar.", color = AllThisColors.InkSoft, modifier = Modifier.testTag("comparar-ninguno")) }
+    if (others.isEmpty()) item { Text("No tienes en Documentos otro archivo para comparar.", color = AllThisColors.InkSoft, modifier = Modifier.testTag("comparar-ninguno")) }
     else { item { Title("O elige uno de Documentos") }; item { Others(others) } }
     item { Hint("${DocCompare.KINDS} Los de la bóveda no salen aquí.") }
 }
@@ -152,8 +155,9 @@ private fun Password(d: DocItem, wrong: Boolean, onOpen: (String) -> Unit) = All
 /** Lo que no se ha leído de una versión, dicho entero. */
 private fun missing(d: PagedDoc, which: String): List<String> = buildList {
     fun p(l: List<Int>) = if (l.size == 1) "La página ${l[0]}" else "Las páginas ${DocPages.ranges(l)}"
-    val (far, near) = d.unread.partition { it > DocPages.MAX }
-    if (near.isNotEmpty()) add("${p(near)} de $which no se ${if (near.size == 1) "ha" else "han"} leído: ${if (near.size == 1) "puede ser una imagen o un escaneo" else "pueden ser imágenes o escaneos"}.")
+    val (far, all) = d.unread.partition { it > DocPages.MAX }; val (bad, near) = all.partition { d.pages[it - 1].failed }
+    if (bad.isNotEmpty()) add("${p(bad)} de $which no se ${if (bad.size == 1) "ha" else "han"} podido leer. Prueba a comparar otra vez.")
+    if (near.isNotEmpty()) add("${p(near)} de $which no se ${if (near.size == 1) "ha" else "han"} leído: ${if (near.size == 1) "no se ha encontrado texto en ella" else "no se ha encontrado texto en ellas"}.")
     if (far.isNotEmpty()) add("${p(far)} de $which no se ${if (far.size == 1) "ha" else "han"} leído: de momento solo se leen las primeras ${DocPages.MAX}.")
     d.pages.filter { it.number in d.partly }.groupBy { it.missing!! }.forEach { (what, l) -> add("${p(l.map { it.number })} de $which ${if (l.size == 1) "tiene" else "tienen"} $what que no se ha comparado.") }
 }
@@ -185,17 +189,18 @@ private fun Summary(c: Compared, docs: List<DocItem>, counts: Map<ChangeGroup, I
         }
         val notes = missing(r.old, "la anterior") + missing(r.new, "la nueva")
         if (!r.complete) Notice("Comparación incompleta", notes.joinToString("\n") + "\nAhí puede haber cambios que no salen aquí.", "comparar-incompleta")
+        if (r.pictured) Notice("Hay texto leído de una imagen", listOf(r.old to "la anterior", r.new to "la nueva").filter { it.first.pictured.isNotEmpty() }.joinToString("\n") { (d, w) -> if (d.pages.size == 1) w.replaceFirstChar { it.uppercase() } else "${if (d.pictured.size == 1) "La página" else "Las páginas"} ${DocPages.ranges(d.pictured)} de $w" } + "." + "\nEn una imagen se puede leer mal una letra o una cifra, o quedar texto sin ver. Comprueba en el original lo que te importe.", "comparar-imagen")
         if (r.alike < 0.35f) Notice("Estos documentos se parecen poco", "¿Has elegido los correctos? Si lo son, casi todo ha cambiado.", "comparar-distintos") { SubtleButton("Elegir otro", other, Modifier.heightIn(min = 48.dp).testTag("comparar-otro")) }
         if (r.coarse) Notice("Hay tanto distinto que algún trozo sale entero", "En esos trozos se ve lo quitado y lo añadido, sin señalar cada palabra.", "comparar-grueso")
         if (r.warnings.isNotEmpty()) Notice("Míralo también", r.warnings.joinToString("\n"), "comparar-ojo")
         AllThisCard(Modifier.fillMaxWidth()) {
-            if (r.changes.isEmpty()) CompareSay(if (r.complete) "No se han encontrado diferencias en el texto leído." else "No se han encontrado diferencias en la parte que se ha leído.", "comparar-nada")
+            if (r.changes.isEmpty()) CompareSay(if (r.complete) "No se han encontrado diferencias en el texto leído." else "No se han encontrado diferencias en la parte que se ha leído.", "comparar-nada").also { if (r.pictured) Hint("Eso no asegura que sean iguales: parte se ha leído de una imagen.") }
             else {
                 Title(if (r.changes.size == 1) "1 cambio" else "${r.changes.size} cambios")
                 for ((g, n) in counts) SubtleButton("$n · ${g.title}", { go(g) }, Modifier.heightIn(min = 48.dp).testTag("comparar-ir-${g.name}"))
                 if (checked > 0) Hint(if (checked == r.changes.size) "Los has revisado todos." else "Has revisado $checked. Quedan ${r.changes.size - checked}.", Modifier.testTag("comparar-quedan"))
             }
-            Hint("Solo compara el texto: las firmas, los sellos, lo escrito a mano y las imágenes no se comparan. No es un consejo legal ni confirma que el documento sea válido.", Modifier.padding(top = 6.dp).testTag("comparar-aviso"))
+            Hint("Solo compara el texto que se ha podido leer. De las imágenes, los sellos y lo escrito a mano puede leerse solo una parte, o mal; las firmas y los dibujos no se comparan. No es un consejo legal ni confirma que el documento sea válido.", Modifier.padding(top = 6.dp).testTag("comparar-aviso"))
         }
     }
 }

@@ -18,7 +18,7 @@ data class Compared(val oldId: String, val newId: String, val result: DocDiffRes
  * [docId]: el documento desde el que se empezó. [otherId]: el elegido para comparar. [work]: qué se está haciendo, o null.
  * [locked]: el documento que pide contraseña; [wrong]: la escrita no lo abre.
  */
-data class CompareState(val docId: String = "", val otherId: String? = null, val work: String? = null, val say: String? = null, val locked: String? = null, val wrong: Boolean = false, val done: Compared? = null, /** La que se dijo que es la nueva. */ val newId: String? = null,
+data class CompareState(val docId: String = "", val otherId: String? = null, val work: String? = null, val say: String? = null, val locked: String? = null, val wrong: Boolean = false, val done: Compared? = null, /** La que se dijo que es la nueva. */ val newId: String? = null, /** Lo elegido llegó cuando ya se estaba en otra cosa, y no se ha usado. */ val late: Boolean = false,
     /** Cómo va la revisión: cambios ya vistos, grupos desplegados y el que se está mirando en los originales. */
     val checked: Set<Int> = emptySet(), val opened: Set<ChangeGroup> = emptySet(), val look: Int? = null, internal val held: Held = Held())
 /** Lo que solo vive aquí. [turn]: cada orden de la persona lo sube, y lo que llega tarde de una anterior no cuenta. */
@@ -35,8 +35,10 @@ object DocCompare {
     private fun order(change: (CompareState) -> CompareState): Int { stop(); stop = {}; now.update { c -> val n = change(c); n.copy(held = Held(c.held.turn + 1, n.held.pages, n.held.keys)) }; return now.value.held.turn }
 
     fun can(d: DocItem) = canRead(d.mime) && d.path.isNotBlank()
-    fun canRead(mime: String) = mime == "application/pdf" || mime == "text/plain"
-    const val KINDS = "De momento se comparan los PDF con texto y los archivos .txt. Los escaneados y las fotos, todavía no."
+    /** De un TIFF o un GIF solo se vería la primera imagen. */
+    fun canRead(mime: String) = mime == "application/pdf" || mime == "text/plain" || isPhoto(mime)
+    private fun isPhoto(mime: String) = mime.startsWith("image/") && mime != "image/tiff" && mime != "image/gif"
+    const val KINDS = "Se comparan los PDF, también escaneados, las fotos de un documento y los archivos .txt."
     const val SAME = "Es el mismo archivo: no hay nada que comparar."
 
     /** Los que se pueden comparar con [d]; primero los que más se le parecen por referencia, nombre y categoría. */
@@ -58,25 +60,23 @@ object DocCompare {
     fun say(text: String?) { order { it.copy(say = text, work = null) } }
     fun cancel() { order { it.copy(work = null, locked = null, wrong = false) } }
 
-    /** Trae la otra versión desde Archivos: se guarda en Documentos, como cualquier otro. [main]: el hilo en el que se cambian los datos. */
-    fun bring(store: Store, main: CoroutineContext) {
-        val id = now.value.docId
-        FileIo.pickAny { paths ->
-            val p = paths.firstOrNull(); if (p == null || now.value.docId != id) return@pickAny
-            val name = p.substringAfterLast('/').substringAfterLast('\\'); fun drop() = paths.forEach { runCatching { Device.delete(it) } }
-            if (paths.size > 1) { drop(); say("Elige un solo archivo."); return@pickAny }
-            if (!canRead(Docs.mime(name))) { drop(); say(KINDS); return@pickAny }
-            if ((AppDisk.size(p) ?: 0) > Docs.MAX_BYTES) { drop(); say("El archivo es demasiado grande (más de 200 MB)."); return@pickAny }
-            val turn = order { it.copy(work = "Guardando la copia…", say = null) }
-            // Si se cancela antes de guardarla, no se guarda.
-            val work = scope.launch(main) {
-                val bytes = withContext(Dispatchers.Default) { FileIo.readBytes(p) }; val r = Docs.import(store, bytes, name, DocSource.FILE)
-                val doc = when (r) { is Docs.Imported.Added -> { Docs.runOcr(store, r.doc.id); r.doc }; is Docs.Imported.Duplicate -> r.existing; is Docs.Imported.Failed -> null }
-                now.update { c -> if (c.held.turn != turn) c else if (doc == null) c.copy(work = null, say = (r as Docs.Imported.Failed).reason) else if (doc.id == id) c.copy(work = null, say = SAME) else CompareState(id, doc.id, held = c.held) }
-            }
-            // También si se cancela antes de empezar.
-            work.invokeOnCompletion { drop() }; stop = { work.cancel() }
+    /** Trae la otra versión, de la cámara, de Fotos o de Archivos ([source]). [from], [turn0]: el documento y el turno que había al pedirla. Va se guarda en Documentos, como cualquier otro. [main]: el hilo en el que se cambian los datos. */
+    fun bring(store: Store, main: CoroutineContext, from: String, turn0: Int, p: String, given: String, source: String) {
+        fun drop() { runCatching { Device.delete(p) } }
+        // Una foto de iCloud puede llegar cuando la persona ya está en otra cosa: no se le quita lo que tiene delante, y se le dice.
+        val c0 = now.value
+        if (c0.docId != from || c0.held.turn != turn0 && (c0.otherId != null || c0.work != null)) { drop(); now.update { if (it.docId.isEmpty()) it else it.copy(late = true) }; return }; val id = now.value.docId; val name = given.substringAfterLast('/').substringAfterLast('\\')
+        if (!canRead(Docs.mime(name))) { drop(); say(KINDS); return }
+        if ((AppDisk.size(p) ?: 0) > Docs.MAX_BYTES) { drop(); say("El archivo es demasiado grande (más de 200 MB)."); return }
+        val turn = order { it.copy(work = "Guardando la copia…", say = null) }
+        // Si se cancela antes de guardarla, no se guarda.
+        val work = scope.launch(main) {
+            val bytes = withContext(Dispatchers.Default) { FileIo.readBytes(p) }; val r = Docs.import(store, bytes, name, source)
+            val doc = when (r) { is Docs.Imported.Added -> { Docs.runOcr(store, r.doc.id); r.doc }; is Docs.Imported.Duplicate -> r.existing; is Docs.Imported.Failed -> null }
+            now.update { c -> if (c.held.turn != turn) c else if (doc == null) c.copy(work = null, say = (r as Docs.Imported.Failed).reason) else if (doc.id == id) c.copy(work = null, say = SAME) else CompareState(id, doc.id, held = c.held) }
         }
+        // También si se cancela antes de empezar.
+        work.invokeOnCompletion { drop() }; stop = { work.cancel() }
     }
 
     /** Lee los dos y los compara. Lo que ya se había leído no se vuelve a leer. */
@@ -86,13 +86,13 @@ object DocCompare {
         val tried = now.value.locked; val turn = order { base.copy(work = "Abriendo los documentos…", held = it.held) }
         val work = scope.launch {
             val me = coroutineContext; val t0 = Store.now()
-            fun put(s: CompareState) { me.ensureActive(); now.update { if (it.held.turn == turn) s.copy(held = it.held) else it } }
+            fun put(s: CompareState) { me.ensureActive(); now.update { if (it.held.turn == turn) s.copy(held = it.held, late = it.late) else it } }
             try {
                 for ((d, which) in listOf(old to "la anterior", new to "la nueva")) {
-                    val held = now.value.held; if (held.turn != turn) return@launch; if (d.id in held.pages) continue
+                    val held = now.value.held; if (held.turn != turn) return@launch; if (held.pages[d.id]?.pages?.none { it.failed } == true) continue
                     val r = read(d, held.keys, { n, all -> put(base.copy(work = "Leyendo $which: página $n de $all")) }) { me.ensureActive() }
                     when (r) {
-                        is PagedRead.Ok -> if (r.doc.hasText) now.update { if (it.held.turn == turn) it.copy(held = Held(turn, it.held.pages + (d.id to r.doc), it.held.keys)) else it } else return@launch put(base.copy(say = "No se ha podido leer texto en «${d.title}». Puede ser un escaneo. $KINDS"))
+                        is PagedRead.Ok -> if (r.doc.hasText) now.update { if (it.held.turn == turn) it.copy(held = Held(turn, it.held.pages + (d.id to r.doc), it.held.keys)) else it } else return@launch put(base.copy(say = if (r.doc.pages.any { it.failed }) "No se ha podido leer «${d.title}». Prueba otra vez." else "No se ha encontrado texto en «${d.title}». Si es una foto o un escaneo, prueba con otra más nítida, recta y con buena luz."))
                         PagedRead.Locked -> return@launch put(base.copy(locked = d.id, wrong = d.id == tried))
                         is PagedRead.Failed -> return@launch put(base.copy(say = "«${d.title}»: ${r.reason}"))
                     }
@@ -112,6 +112,7 @@ object DocCompare {
 
     private fun read(d: DocItem, keys: List<String>, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead {
         if (!FileIo.exists(d.path)) return PagedRead.Failed("no se encuentra el archivo en este iPhone.")
+        if (isPhoto(d.mime)) return PdfText.picture(d.path, onPage, check)
         // Uno guardado sin su extensión se reconoce por dentro.
         if (d.mime == "application/pdf" || (d.mime != "text/plain" && FileIo.readBytes(d.path)?.let { it.size > 4 && it.decodeToString(0, 5) == "%PDF-" } == true)) {
             val r = PdfText.read(d.path, keys, onPage, check)

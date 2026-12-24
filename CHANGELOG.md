@@ -5,7 +5,8 @@
 - **Compara dos versiones de un contrato o una factura**, desde la ficha del documento o al recibirlo de otra app:
   - enseña qué cambia, con lo de antes y lo de ahora, y te lleva a su página; primero las cifras, fechas, plazos y negaciones;
   - avisa si cambia una cuenta bancaria, si hay páginas sin leer y si los dos documentos se parecen poco;
-  - de momento, con PDF que tengan texto y archivos .txt. Los escaneados y las fotos, todavía no;
+  - con PDF, también escaneados, fotos de un documento y archivos .txt. La otra versión se trae con la cámara, de Fotos o de Archivos;
+  - lo leído de una imagen se lee dos veces en el propio iPhone; si las dos lecturas no coinciden, te enseña las dos;
   - los originales no se tocan y la comparación no se guarda.
 
 ## Sin versión · Editor de vídeo · 24-dic-2026 · sin publicar

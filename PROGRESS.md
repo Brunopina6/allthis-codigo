@@ -1,5 +1,19 @@
 # Progreso
 
+## 24-dic-2026 · Comparar documentos: escaneados y fotos (hecho en el PC, 2.ª entrega)
+
+- También se comparan los PDF escaneados y las fotos (no TIFF ni GIF). La otra versión se puede traer con la cámara, de Fotos o de Archivos. El texto se lee en el propio iPhone con Vision; nada sale de él.
+- Cada imagen se lee dos veces, con y sin corrección de idioma. Donde no dicen lo mismo, la línea queda en duda y se enseña la otra lectura. Solo se dan por iguales tildes, mayúsculas, signos y espacios.
+- Un cambio dudoso dice «Puede que no sea un cambio». Una línea dudosa sin cambio, algo dibujado que queda sin leer o una página que falla también se dicen. En una foto no se mira si queda algo sin leer, y se avisa.
+- Si el PDF escaneado trae su propia capa de texto, se comprueba con otra lectura. Se distingue de un contrato digital con membrete siguiendo lo que pinta la página (`data/PdfPaint.kt`).
+- El orden (columnas, tablas, hojas torcidas) se calcula en `data/DocPicture.kt`. Un renglón del borde de las columnas que no está claro queda en duda.
+- Una foto de iCloud que tarda se anuncia; si llega cuando ya se está en otra cosa, no quita nada y se dice.
+- Revisión independiente en cuatro vueltas, cada una con otro agente que intentaba rebatir los fallos: 18, 12, 6 y 4 fallos, todos confirmados y corregidos. Los últimos cuatro arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 89 de 89 clases y 1.357 pruebas en el PC. De 76 fallos provocados se detectan los 76. Capturas a 320 y 430, y con texto al 200 %, vistas.
+- **Sin probar en un iPhone:** todo lo que hace Vision (aciertos, esquinas, letra pequeña), la capa de texto de escáneres reales, las fotos de 48 megapíxeles y HEIC, la memoria, los tiempos, la cámara, Fotos con iCloud y VoiceOver. En el PC los trozos leídos son inventados.
+- Límite conocido: una capa de texto hecha transparente por otros medios, o escrita visible encima de la foto, puede pasar por texto del PDF.
+- Falta: ver el sitio marcado sobre la imagen del original, con ampliación (3.ª entrega).
+
 ## 24-dic-2026 · Comparar dos versiones de un contrato o factura (hecho en el PC, 1.ª entrega)
 
 - En la ficha de un documento y en «Recibido»: «Comparar con otra versión». Se elige la otra (de Documentos o de Archivos), se dice cuál llegó
@@ -16,7 +30,7 @@
 - Pruebas: iPhone compila (EXIT 0), 88 de 88 clases y 1.337 pruebas en el PC. De 83 fallos provocados se detectan 81; los otros dos son defensas
   que un resultado no distingue (cancelar antes en una lista enorme y una segunda barrera contra lo que llega tarde).
 - **Sin probar en un iPhone:** la lectura con PDFKit (orden, posición de las palabras, giro, campos y tachados), la detección de imágenes en PDF reales, los tiempos, la memoria y VoiceOver.
-- Falta: escaneados y fotos con lectura de texto (2.ª entrega) y ver el sitio marcado sobre el original (3.ª).
+- Escaneados y fotos: hechos en la 2.ª entrega, arriba. Falta ver el sitio marcado sobre el original (3.ª).
 - Aparte: la lectura de texto de los documentos (`Ocr`) se para en 60 páginas sin decirlo. Pendiente.
 
 ## 24-dic-2026 · Vídeo: lo que ocupan los proyectos y la copia del iPhone (hecho en el PC)

@@ -65,12 +65,14 @@ internal fun DocCompareViewer(c: Compared, change: DocChange, docs: List<DocItem
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { if (page > 1) SubtleButton("Anterior", { page-- }, Modifier.heightIn(min = 48.dp).testTag("comparar-pag-antes")); if (page < doc.pages.size) SubtleButton("Siguiente", { page++ }, Modifier.heightIn(min = 48.dp).testTag("comparar-pag-despues")) }
                     }
                     if (p.origin == PageOrigin.UNREAD) CompareSay(if (page > DocPages.MAX) "De momento solo se leen las primeras ${DocPages.MAX} páginas. Mírala en el original." else "Esta página no se ha leído. Mírala en el original.", "comparar-sin-leer") else if (p.missing != null) CompareSay("Tiene ${p.missing} que aquí no se ve.", "comparar-falta")
+                    if (p.lines.any { it.picture }) Hint("Leído de una imagen: puede haber letras mal leídas.", Modifier.testTag("comparar-de-imagen"))
                 }
             }
             itemsIndexed(p.lines) { i, l ->
                 val on = side != null && marks(side.spot, page, i); val shape = RoundedCornerShape(8.dp)
                 Text(l.text.ifBlank { " " }, style = MaterialTheme.typography.bodyMedium, fontWeight = if (on) FontWeight.SemiBold else null, color = AllThisColors.Ink,
                     modifier = Modifier.fillMaxWidth().then(if (on) Modifier.background(AllThisColors.SageContainer, shape).border(1.dp, AllThisColors.SageDark, shape).semantics { contentDescription = "Aquí está el cambio: ${l.text}" }.testTag("comparar-marca") else Modifier).padding(horizontal = 8.dp, vertical = 3.dp))
+                l.doubt?.let { Hint(if (it.isEmpty()) "Lectura poco segura" else "Otra lectura: «$it»", Modifier.padding(horizontal = 8.dp).testTag("comparar-duda")) }
             }
             item {
                 Column(Modifier.padding(top = 12.dp)) {
