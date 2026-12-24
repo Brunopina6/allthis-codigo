@@ -164,6 +164,10 @@ object VideoProjects {
     /** Lo que ocupa en el iPhone. */
     fun bytes(id: String): Long = if (safeId(id)) AppDisk.list(dir(id)).sumOf { AppDisk.size(it.path) ?: 0 } else 0
 
+    /** Si los proyectos se quedan fuera de la copia del iPhone. De entrada van dentro: es lo que los conserva al cambiar de iPhone. Null si no se sabe o no hay ninguno. */
+    fun leftOut(): Boolean? = AppDisk.leftOut(root())
+    fun leaveOut(out: Boolean): Boolean = AppDisk.leaveOut(root(), out)
+
     /** Borra el proyecto y sus copias. Los vídeos de Fotos no se tocan. */
     fun delete(id: String): Boolean {
         if (!safeId(id)) return false

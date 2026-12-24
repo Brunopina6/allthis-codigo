@@ -1,5 +1,16 @@
 # Progreso
 
+## 24-dic-2026 · Vídeo: lo que ocupan los proyectos y la copia del iPhone (hecho en el PC)
+
+- La lista del editor de vídeo dice cuánto ocupan todos los proyectos. De entrada van en la copia del iPhone, como pidió Bruno; se pueden
+  dejar fuera, y antes se pregunta explicando qué se pierde. No se borra nada.
+- Se marca la carpeta `video` con `NSURLIsExcludedFromBackupKey`. Apple dice que es una indicación para iOS, no una garantía.
+  Lo que enseña el interruptor se lee siempre del disco. Si iOS no acepta el cambio, se dice.
+- La revisión encontró un fallo anterior: CleanThis (archivos grandes y duplicados) podía llevarse a la papelera los vídeos de un proyecto. Ya
+  los protege, como los de fotos y diseños. No llegó a publicarse.
+- Pruebas: VideoPantallaTest (22), VideoMusicaTest (17) y capturas a 320 y 430 con letra al 100, 150 y 200 %. Batería: iOS compila, 86 de 86 clases, 1.289 pruebas, EXIT 0. **Sin probar en un iPhone:**
+  que la marca se ponga y se conserve, y que una copia de verdad la respete.
+
 ## 24-dic-2026 · Editor de vídeo, bloque 4b: música (hecho en el PC; no se ha oído en ningún iPhone)
 
 - Una música de Archivos por proyecto, desde Montaje o Sonido: volumen, subir al empezar, bajar al acabar, cambiarla y quitarla, con deshacer.

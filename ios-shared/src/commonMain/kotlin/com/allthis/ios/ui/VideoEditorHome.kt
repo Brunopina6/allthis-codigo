@@ -16,7 +16,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -49,6 +51,7 @@ import com.allthis.core.designsystem.component.EmptyState
 import com.allthis.core.designsystem.component.PrimaryButton
 import com.allthis.core.designsystem.component.ScreenTopBar
 import com.allthis.core.designsystem.component.SubtleButton
+import com.allthis.core.designsystem.component.SwitchRow
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
@@ -74,8 +77,10 @@ fun VideoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
     val ui = LocalUiContext.current; val main = mainContext()
     var list by remember { mutableStateOf<List<Pair<VideoEntry, Long>>?>(null) }
     var toDelete by remember { mutableStateOf<VideoEntry?>(null) }
+    var out by remember { mutableStateOf<Boolean?>(null) }; var askOut by remember { mutableStateOf(false) }; var refused by remember { mutableStateOf(false) }
     val shelf by remember { VideoShelf.seen(); VideoShelf.state }.collectOnUi()
-    LaunchedEffect(shelf.changes) { withContext(ui) { list = withContext(Dispatchers.Default) { VideoProjects.list().map { it to VideoProjects.bytes(it.id) } } } }
+    LaunchedEffect(shelf.changes) { withContext(ui) { list = withContext(Dispatchers.Default) { VideoProjects.list().map { it to VideoProjects.bytes(it.id) } }; out = withContext(Dispatchers.Default) { VideoProjects.leftOut() } } }
+    fun leave(on: Boolean) { refused = !VideoProjects.leaveOut(on); out = VideoProjects.leftOut() }
     LaunchedEffect(shelf.created) { withContext(ui) { shelf.created?.let { VideoShelf.seen(); open(it) } } }
 
     // Cómo ha acabado una exportación que siguió al salir del editor. Lo terminado se dice una vez.
@@ -113,12 +118,24 @@ fun VideoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
                 item(span = { GridItemSpan(maxLineSpan) }) { Text("Tus proyectos", style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink) }
                 items(entries, key = { it.first.id }) { (e, bytes) -> VideoCard(e, bytes, { open(e.id) }) { toDelete = e } }
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text("Cada proyecto guarda copias de sus vídeos y ocupa lo que se indica. No van en las copias de AllThis: para conservar el resultado, expórtalo a Fotos o a Archivos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("En total ocupan ${SizeFormat.bytes(entries.sumOf { it.second })}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("video-ocupan"))
+                        Text("Cada proyecto guarda copias de sus vídeos. No van en las copias de AllThis: para conservar el resultado, expórtalo a Fotos o a Archivos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                        out?.let { o -> SwitchRow("Incluir en la copia del iPhone", !o, { on -> if (on) leave(false) else askOut = true }, Modifier.testTag("video-copia"), subtitle = if (o) "Fuera de la copia: si cambias o pierdes el iPhone, estos proyectos no vuelven." else "Si usas la copia de iCloud o del ordenador, se recuperan al restaurarla. Ocupan sitio en ella.") }
+                        if (refused) Say("iOS no ha aceptado el cambio. Todo sigue como estaba.", "video-copia-no")
+                    }
                 }
             }
         }
     }
 
+    if (askOut) AlertDialog(
+        onDismissRequest = { askOut = false },
+        title = { Text("¿Dejar los proyectos fuera de la copia?") },
+        text = { Text("Si pierdes o cambias el iPhone, no volverán ni los montajes ni las copias de sus vídeos. A cambio, la copia ocupa menos: se le pide a iOS que no los guarde en iCloud ni en el ordenador. Vale para todos los proyectos de vídeo, también los nuevos. En este iPhone no se borra nada.", Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton({ askOut = false; leave(true) }, Modifier.testTag("video-copia-fuera")) { Text("Dejar fuera") } },
+        dismissButton = { TextButton({ askOut = false }, Modifier.testTag("video-copia-cancelar")) { Text("Cancelar") } },
+    )
     toDelete?.let { e ->
         AlertDialog(
             onDismissRequest = { toDelete = null },

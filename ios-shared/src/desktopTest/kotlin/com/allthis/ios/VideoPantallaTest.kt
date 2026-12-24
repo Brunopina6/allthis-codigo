@@ -17,7 +17,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
@@ -189,6 +191,20 @@ class VideoPantallaTest {
         d.trimTo(0, false, 9 * S); assertEquals(2 * S to 10 * S, trozos[0].let { it.second to it.third }); assertEquals(d.at, d.seen); d.settle(); assertEquals(2 * S to 9 * S, trozos[0].let { it.second to it.third }); assertEquals(3, g.history.states.size); assertEquals(7 * S - 8_000, d.at); d.release()
     }
 
+    /** De entrada, los proyectos van en la copia del iPhone; dejarlos fuera se pregunta y no borra nada. */
+    @Test fun laCopiaDelIPhone() {
+        val d = com.allthis.ios.data.AppDisk; d.out.clear(); d.leaves = true
+        try { en(Screen.VideoEditor) { fun pulsa(t: String) { onNodeWithTag(t).performClick(); waitForIdle() }
+            fun baja(t: String) { onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag(t)); waitForIdle() }
+            fun cambia() { baja("video-copia"); onNode(androidx.compose.ui.test.isToggleable()).performClick(); waitForIdle() }
+            espera("video-proyecto-${p.id}"); baja("video-ocupan"); assertEquals("En total ocupan " + com.allthis.ios.data.SizeFormat.bytes(VideoProjects.bytes(p.id)), texto("video-ocupan")); val antes = File(VideoProjects.dir(p.id)).list()!!.sorted()
+            cambia(); pulsa("video-copia-cancelar"); assertEquals(false, VideoProjects.leftOut()); cambia(); assertEquals(false, VideoProjects.leftOut(), "primero se pregunta"); pulsa("video-copia-fuera"); assertEquals(true, VideoProjects.leftOut()); assertEquals(setOf(VideoProjects.root()), d.out, "la carpeta, no otra cosa"); assertEquals(antes, File(VideoProjects.dir(p.id)).list()!!.sorted())
+            // Volver a incluirlos no se pregunta. Si iOS no quiere, se dice y no se enseña lo que no es.
+            cambia(); assertEquals(false, VideoProjects.leftOut()); d.leaves = false; cambia(); pulsa("video-copia-fuera"); assertEquals(false, VideoProjects.leftOut()); onNode(androidx.compose.ui.test.isToggleable()).assertIsOn(); baja("video-copia-no"); assertTrue(hay("video-copia-no")) }
+        } finally { d.out.clear(); d.leaves = true }
+        System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-video-n").toFile().path); assertEquals(null, VideoProjects.leftOut())
+    }
+
     @Test fun quitarElUltimoLoCalla() = en { toca("video-quitar"); toca("video-reproducir"); assertTrue(f.t.suena); toca("video-quitar"); assertTrue(hay("video-sin-nada")); assertTrue(!f.t.suena) }
 
     /** Tras soltar con impulso, otro mando manda: ni se para lo que se reproduce ni se mueve lo que se acaba de elegir. */
@@ -242,7 +258,8 @@ class VideoPantallaTest {
         fun SkikoComposeUiTest.mira(n: String, tags: List<String>) { val r = onRoot().fetchSemanticsNode().size; for (t in tags) { val c = onNodeWithTag(t).fetchSemanticsNode().boundsInRoot; if (c.left < 0 || c.right > r.width + 1 || c.bottom > r.height + 1 || c.height < 44 * 2 - 1 || c.width < 44 * 2 - 1) mal += "$n $t $c" } }
         for ((w, a) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) { val n = "${w}_letra${(l * 100).toInt()}"
             en(w = w, alto = a, letra = l, px = 2f) { ve(5 * S); mira(n, listOf("video-corte-antes", "video-reproducir", "video-corte-despues", "video-linea", "editor-grupo-montaje", "editor-grupo-exportar")); for (t in listOf("video-dividir", "video-anadir", "video-quitar", "video-principio-mas")) { lleva(t); mira(n, listOf(t)) }; lleva("video-dividir"); foto("video_$n"); onNodeWithTag("editor-grupo-exportar").performClick(); foto("video_exportar_$n") }
-            en(Screen.VideoEditor, w, a, l, px = 2f) { espera("video-elegir"); foto("video_lista_$n") } }
+            en(Screen.VideoEditor, w, a, l, px = 2f) { espera("video-elegir"); foto("video_lista_$n"); waitUntil(timeoutMillis = 15_000) { runCatching { onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag("video-copia")) }.isSuccess }; waitForIdle(); foto("video_copia_$n")
+                val sw = onNode(androidx.compose.ui.test.isToggleable()); sw.performClick(); waitForIdle(); onNodeWithTag("video-copia-fuera").performClick(); waitForIdle(); assertEquals(true, VideoProjects.leftOut(), n); sw.performClick(); waitForIdle(); sw.performClick(); waitForIdle(); onAllNodes(androidx.compose.ui.test.isRoot())[1].let { d -> Thread.sleep(400); File(out, "video_copia_pregunta_$n.png").writeBytes(Image.makeFromBitmap(d.captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }; onNodeWithTag("video-copia-cancelar").performClick(); waitForIdle() } }
         en(w = 844, alto = 390, px = 2f) { ve(5 * S); foto("video_tumbado") }
         for (t in IosThemes.all) en(tema = t.key, px = 2f) { ve(5 * S); foto("video_tema_${t.key}") }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))

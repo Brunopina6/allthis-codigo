@@ -57,6 +57,7 @@ object CleanThis {
             first == TRASH.lowercase() -> "Papelera"
             first == PhotoProjects.DIR -> "Proyecto del editor de fotos: bórralo desde el editor"
             first == DesignProjects.DIR -> "Diseño del estudio: bórralo desde el estudio de diseño"
+            first == VideoProjects.DIR -> "Proyecto del editor de vídeo: bórralo desde el editor"
             name.endsWith(".json") && '/' !in r -> "Datos de AllThis"
             else -> null
         }

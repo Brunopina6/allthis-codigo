@@ -127,6 +127,11 @@ class VideoMusicaTest {
         VideoProjects.tidy(sin.copy(history = VideoHistory(listOf(sin.edit)))).let { assertEquals(emptyList(), it.audios) }; assertEquals(0, audios().size); assertTrue(p.sources.all { File(dir, it.file).exists() })
     }
 
+    /** La limpieza de AllThis no ofrece llevarse nada de un proyecto: ni por grande ni por repetido. */
+    @Test fun laLimpiezaNoLoToca() {
+        conMusica(); val l = com.allthis.ios.data.CleanThis.scan().filter { "/video/" in it.path }; assertEquals(4, l.size); assertTrue(l.none { it.selectable }, "$l")
+    }
+
     @Test fun siFaltaOSeEstropeaSeDice() {
         val q = conMusica(); val bien = json(); val x = File(dir, q.audios[0].file); val t = x.readText(); x.delete(); assertEquals("Falta la copia de la música", VideoProjects.load(p.id).problem); File(dir, p.sources[0].file).let { v -> val s = v.readText(); v.delete(); assertEquals("Faltan copias de vídeos y de la música", VideoProjects.load(p.id).problem); v.writeText(s) }; x.writeText(t); assertNull(VideoProjects.load(p.id).problem)
         // Un sonido de un audio que no está en la lista: se quita, se avisa y se conserva lo de antes.

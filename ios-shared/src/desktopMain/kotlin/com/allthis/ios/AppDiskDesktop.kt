@@ -64,5 +64,10 @@ actual object AppDisk {
         return runCatching { val f = File(path); f.isFile && run { java.io.FileOutputStream(f, true).use { it.write(bytes) }; true } }.getOrDefault(false)
     }
 
+    /** Pruebas: carpetas marcadas, y si «iOS» acepta la marca. */
+    val out = mutableSetOf<String>(); var leaves = true
+    actual fun leftOut(path: String): Boolean? = if (File(path).exists()) path in out else null
+    actual fun leaveOut(path: String, out: Boolean): Boolean { if (!leaves || !File(path).exists()) return false; if (out) this.out += path else this.out -= path; return true }
+
     actual fun space(): DiskSpace? = fakeSpace ?: base.apply { mkdirs() }.let { DiskSpace(it.totalSpace, it.usableSpace, null) }
 }

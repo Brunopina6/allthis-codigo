@@ -22,6 +22,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
+import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSURLVolumeAvailableCapacityForImportantUsageKey
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDomainMask
@@ -120,6 +121,10 @@ actual object AppDisk {
         val n = bytes.usePinned { fwrite(it.addressOf(0), 1u, bytes.size.toULong(), f) }
         return fclose(f) == 0 && n == bytes.size.toULong()
     }
+
+    // Una NSURL recuerda lo que ya ha leído: cada vez, una nueva. Leída y sin la marca, va en la copia.
+    actual fun leftOut(path: String): Boolean? = if (!fm.fileExistsAtPath(path)) null else NSURL.fileURLWithPath(path).resourceValuesForKeys(listOf(NSURLIsExcludedFromBackupKey), error = null)?.let { (it[NSURLIsExcludedFromBackupKey] as? NSNumber)?.boolValue ?: false }
+    actual fun leaveOut(path: String, out: Boolean): Boolean = fm.fileExistsAtPath(path) && NSURL.fileURLWithPath(path).setResourceValue(NSNumber(bool = out), forKey = NSURLIsExcludedFromBackupKey, error = null) && leftOut(path) == out
 
     actual fun space(): DiskSpace? {
         val docs = documents()

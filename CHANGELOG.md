@@ -16,6 +16,7 @@
 - **Los vídeos de tu fototeca no cambian.** Cada proyecto guarda copias y dice cuánto ocupa.
 - **Si un proyecto se estropea**, se abre lo que se entiende, se avisa y se guarda una copia de cómo estaba, sin borrar sus vídeos.
 - **Se guarda solo**, con deshacer y rehacer. Los proyectos no van en las copias de AllThis.
+- **Mira cuánto ocupan** todos los proyectos y, si quieres, déjalos fuera de la copia del iPhone.
 - **Editor de fotos:** un toque que tiembla sobre la foto al recortar ya no crea un paso, y arrastrarla desde el borde ya no cierra el editor.
 - Límites: la nitidez, el ruido y la viñeta solo están en las fotos; el volumen no pasa del 100 %; los vídeos HDR salen con color normal, y si sales de AllThis mientras exporta, iOS puede cortarlo.
 - Pendiente de probar en un iPhone: todavía no se ha visto ni exportado ningún vídeo de verdad.

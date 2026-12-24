@@ -36,5 +36,9 @@ expect object AppDisk {
     fun writeBytes(path: String, bytes: ByteArray): Boolean
     /** Añade al final de un archivo que ya existe (temporales grandes que se escriben a trozos). No es atómico. */
     fun append(path: String, bytes: ByteArray): Boolean
+    /** Si [path] está marcado para que iOS no lo meta en la copia del iPhone (iCloud u ordenador). Null si no se sabe. */
+    fun leftOut(path: String): Boolean?
+    /** Pone o quita esa marca a una carpeta, con todo lo que tenga dentro. Falso si iOS no la acepta. */
+    fun leaveOut(path: String, out: Boolean): Boolean
     fun space(): DiskSpace?
 }
