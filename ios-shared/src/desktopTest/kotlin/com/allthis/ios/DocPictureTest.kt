@@ -70,6 +70,11 @@ class DocPictureTest {
 
     @Test fun nadaSePierde() { val r = Random(9); repeat(400) { n -> val l = List(r.nextInt(0, 40)) { s("p$it", r.nextFloat() * 0.95f, r.nextFloat() * 0.8f, 0.02f + r.nextFloat() * 0.5f) }; assertEquals(l.map { it.text }.sorted(), textos(l).flatMap { it.split(' ') }.filter { it.isNotEmpty() }.sorted(), "$n") } }
 
+    /** Con el sitio de cada palabra, la marca cae donde está la cifra; sin él, se dice que es aproximada. */
+    @Test fun elSitioDeCadaPalabra() { val own = listOf(s("Renta", 0.3f, 0.1f, 0.06f)); val cajas = listOf(PageBox(0.1f, 0.3f, 0.06f, 0.014f), PageBox(0.72f, 0.301f, 0.05f, 0.012f), PageBox(0.78f, 0.3f, 0.01f, 0.013f)); val x = SeenText("Renta 850 €", PageBox(0.1f, 0.3f, 0.8f, 0.014f), words = cajas)
+        DocPicture.extra(listOf(x), own).single().let { e -> assertEquals("850 €", e.text); assertEquals(0.72f, e.box.left, 0.001f); assertEquals(0.79f, e.box.left + e.box.width, 0.001f); assertTrue(!e.rough); assertTrue(DocPicture.lines(listOf(e), listOf(e)).single().let { l -> !l.rough && l.parts.first().left > 0.7f }) }
+        val sin = DocPicture.extra(listOf(x.copy(words = cajas.take(2))), own).single(); assertTrue(sin.rough && sin.text == "850 €"); assertTrue(DocPicture.lines(listOf(sin), listOf(sin)).single().rough && DocPicture.lines(emptyList(), listOf(sin)).single().rough); assertTrue(!DocPicture.lines(listOf(x), listOf(x)).single().rough) }
+
     @Test fun soloLoQueFalta() { val own = listOf(s("Texto propio", 0.1f, w = 0.5f)); assertEquals(listOf("Tabla 850 €"), DocPicture.extra(listOf(s("Texto propio", 0.1f), s("Tabla 850 €", 0.5f)), own).map { it.text })
         // Un trozo que mezcla el texto de la página con un importe pegado como imagen: se queda el importe, y como dudoso.
         val x = s("Importe total del alquiler: 850 €", 0.3f, w = 0.33f); DocPicture.extra(listOf(x), listOf(s("Importe total del alquiler:", 0.3f, w = 0.265f))).single().let { e -> assertEquals("850 €", e.text); assertTrue(e.box.left > 0.36f && e.box.left + e.box.width <= 0.431f); assertEquals("", DocPicture.lines(listOf(e), listOf(e)).single().doubt) }

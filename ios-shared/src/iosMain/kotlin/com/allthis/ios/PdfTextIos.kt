@@ -27,6 +27,7 @@ import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGContextRef
 import platform.CoreGraphics.CGContextRelease
 import platform.CoreGraphics.CGContextScaleCTM
+import platform.CoreGraphics.CGContextTranslateCTM
 import platform.CoreGraphics.CGImageAlphaInfo
 import platform.CoreGraphics.CGImageRef
 import platform.CoreGraphics.CGImageRelease
@@ -92,12 +93,14 @@ import platform.UIKit.CGPointValue
 import platform.UIKit.UIGraphicsImageRenderer
 import platform.UIKit.UIGraphicsImageRendererFormat
 import platform.UIKit.UIImage
+import platform.UIKit.UIImageJPEGRepresentation
 import platform.Vision.VNImageRequestHandler
 import platform.Vision.VNRecognizeTextRequest
 import platform.Vision.VNRecognizedText
 import platform.Vision.VNRecognizedTextObservation
 import platform.Vision.VNRequestTextRecognitionLevelAccurate
 import kotlin.math.abs
+import kotlin.math.floor
 
 @OptIn(ExperimentalForeignApi::class)
 private inline fun COpaquePointer?.walk(use: PdfText.Walk.() -> Unit) { runCatching { this?.asStableRef<PdfText.Walk>()?.get()?.use() } }
@@ -120,25 +123,44 @@ actual object PdfText {
 
     actual fun picture(path: String, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead {
         onPage(1, 1); return autoreleasepool {
-            val whole = UIImage.imageWithContentsOfFile(appPath(path)) ?: return@autoreleasepool PagedRead.Failed("No se pudo abrir la imagen.")
-            val (w, h) = whole.size.useContents { width * whole.scale to height * whole.scale }; if (w < 1 || h < 1) return@autoreleasepool PagedRead.Failed("No se pudo abrir la imagen.")
-            val k = minOf(1.0, SIDE / maxOf(w, h)); val size = CGSizeMake(maxOf(1.0, w * k), maxOf(1.0, h * k))
-            // Primero en pequeño, para no abrir 48 megapíxeles en la memoria (iOS 15); después, derecha según dice la propia foto y sobre blanco.
-            val small = whole.imageByPreparingThumbnailOfSize(size) ?: whole
-            val straight = UIGraphicsImageRenderer(size = size, format = UIGraphicsImageRendererFormat().apply { scale = 1.0; opaque = true }).imageWithActions { _ ->
-                platform.UIKit.UIColor.whiteColor.setFill(); val all = CGRectMake(0.0, 0.0, size.useContents { width }, size.useContents { height }); platform.UIKit.UIRectFill(all); small.drawInRect(all) }
-            val lines = straight.CGImage?.let { twice(it, check) }?.let { (a, b) -> DocPicture.lines(a, b) } ?: return@autoreleasepool PagedRead.Failed("No se pudo leer la imagen.")
+            val straight = straight(path, SIDE) ?: return@autoreleasepool PagedRead.Failed("No se pudo abrir la imagen.")
+            val lines = straight.CGImage?.let { twice(it, false, check) }?.let { (a, b) -> DocPicture.lines(a, b) } ?: return@autoreleasepool PagedRead.Failed("No se pudo leer la imagen.")
             PagedRead.Ok(PagedDoc(listOf(DocPages.scanned(1, lines, null))))
         }
     }
 
+    /** La foto derecha y sobre blanco, con su lado largo en [side] como mucho. */
+    private fun straight(path: String, side: Double): UIImage? {
+        val whole = UIImage.imageWithContentsOfFile(appPath(path)) ?: return null
+        val (w, h) = whole.size.useContents { width * whole.scale to height * whole.scale }; if (w < 1 || h < 1) return null
+        val k = minOf(1.0, side / maxOf(w, h)); val rw = maxOf(1.0, w * k); val rh = maxOf(1.0, h * k); val size = CGSizeMake(rw, rh)
+        // Primero en pequeño, para no abrir 48 megapíxeles en la memoria (iOS 15); después, derecha según dice la propia foto.
+        val small = whole.imageByPreparingThumbnailOfSize(size) ?: whole; return canvas(rw, rh) { small.drawInRect(CGRectMake(0.0, 0.0, rw, rh)) }
+    }
+    private fun canvas(w: Double, h: Double, draw: (CGContextRef?) -> Unit): UIImage = UIGraphicsImageRenderer(size = CGSizeMake(w, h), format = UIGraphicsImageRendererFormat().apply { scale = 1.0; opaque = true }).imageWithActions { c ->
+        platform.UIKit.UIColor.whiteColor.setFill(); platform.UIKit.UIRectFill(CGRectMake(0.0, 0.0, w, h)); draw(c?.CGContext) }
+
+    actual fun image(path: String, number: Int, photo: Boolean, passwords: List<String>): ByteArray? = autoreleasepool {
+        val image = if (photo) straight(path, SHOWN) else {
+            val doc = PDFDocument(uRL = NSURL.fileURLWithPath(appPath(path))) ?: return@autoreleasepool null; if (doc.isLocked && passwords.none { doc.unlockWithPassword(it) }) return@autoreleasepool null
+            if (number !in 1..doc.pageCount.toInt()) return@autoreleasepool null; val p = doc.pageAtIndex((number - 1).convert()) ?: return@autoreleasepool null; val (pw, ph) = seenSize(p); if (pw <= 0.0 || ph <= 0.0) return@autoreleasepool null
+            // Igual que se pinta para leerla: así las cajas caen en su sitio también en una página girada.
+            val k = SHOWN / maxOf(pw, ph); val w = maxOf(1.0, floor(pw * k)); val h = maxOf(1.0, floor(ph * k)); canvas(w, h) { c -> CGContextTranslateCTM(c, 0.0, h); CGContextScaleCTM(c, w / pw, -h / ph); p.drawWithBox(kPDFDisplayBoxCropBox, toContext = c) }
+        }
+        image?.let { UIImageJPEGRepresentation(it, 0.9) }?.toByteArray()
+    }
+    /** El ancho y el alto con los que se ve, ya girada. */
+    private fun seenSize(p: PDFPage): Pair<Double, Double> { val (w, h) = p.boundsForBox(kPDFDisplayBoxCropBox).useContents { size.width to size.height }; return if (((p.rotation.toInt() % 360) + 360) % 180 != 0) h to w else w to h }
+    /** El lado largo de la que se enseña: da para ampliar la letra pequeña. */
+    private const val SHOWN = 2600.0
+
     /** El lado largo de lo que se da a leer. Un folio queda a unos 300 puntos por pulgada; sin medir todavía en un iPhone. */
     private const val SIDE = 3500.0
 
-    /** Con corrección de idioma y sin ella. Null si ni la primera ha podido hacerse. */
-    private fun twice(image: CGImageRef, check: () -> Unit): Pair<List<SeenText>, List<SeenText>?>? { check(); val a = seen(image, true) ?: return null; check(); if (a.isEmpty()) return a to null; val b = seen(image, false); check(); return a to b }
+    /** Con corrección de idioma y sin ella. [words]: hace falta el sitio de cada palabra. Null si ni la primera ha podido hacerse. */
+    private fun twice(image: CGImageRef, words: Boolean, check: () -> Unit): Pair<List<SeenText>, List<SeenText>?>? { check(); val a = seen(image, true, words) ?: return null; check(); if (a.isEmpty()) return a to null; val b = seen(image, false, words); check(); return a to b }
 
-    private fun seen(image: CGImageRef, correct: Boolean): List<SeenText>? {
+    private fun seen(image: CGImageRef, correct: Boolean, words: Boolean = false): List<SeenText>? {
         val req = VNRecognizeTextRequest(); req.recognitionLevel = VNRequestTextRecognitionLevelAccurate; req.usesLanguageCorrection = correct
         // Apple da 1/32 del alto como mínimo de partida: en un folio, casi un centímetro. La letra pequeña de un contrato mide unos 2 mm.
         req.minimumTextHeight = 0.004f
@@ -149,8 +171,12 @@ actual object PdfText {
             val b = o.boundingBox.useContents { PageBox(origin.x.toFloat(), (1 - origin.y - size.height).toFloat(), size.width.toFloat(), size.height.toFloat()) }
             // Las esquinas siguen al renglón si la foto está torcida; la caja, no.
             val (ax, ay) = o.topLeft.useContents { x to y }; val (bx, by) = o.topRight.useContents { x to y }; val low = o.bottomLeft.useContents { y }; val tilt = if (bx - ax > 0.02) ((ay - by) / (bx - ax)).toFloat() else 0f
-            if (abs(tilt) > 0.25f) SeenText(t.string, b, t.confidence) else SeenText(t.string, b, t.confidence, tilt, (ay - low).toFloat().takeIf { it > 0 && it <= b.height } ?: b.height) }
+            val each = if (words) places(t) else emptyList()
+            if (abs(tilt) > 0.25f) SeenText(t.string, b, t.confidence, words = each) else SeenText(t.string, b, t.confidence, tilt, (ay - low).toFloat().takeIf { it > 0 && it <= b.height } ?: b.height, each) }
     }
+    /** La caja de cada palabra (iOS 13; con la lectura precisa, Vision la da por palabras). Vacía si falta alguna. */
+    private fun places(t: VNRecognizedText): List<PageBox> { val at = Regex("\\S+").findAll(t.string).toList()
+        return at.mapNotNull { w -> t.boundingBoxForRange(NSMakeRange(w.range.first.convert(), w.value.length.convert()), error = null)?.boundingBox?.useContents { PageBox(origin.x.toFloat(), (1 - origin.y - size.height).toFloat(), size.width.toFloat(), size.height.toFloat()) } }.takeIf { it.size == at.size }.orEmpty() }
 
     /** Si su texto es la capa que un escáner deja sobre la foto de la hoja. Sigue lo que pinta la página, también dentro de sus formularios (iOS 2). */
     private fun layered(p: PDFPage): Boolean {
@@ -211,8 +237,7 @@ actual object PdfText {
     }
 
     private fun page(p: PDFPage, n: Int, check: () -> Unit): PageText {
-        val (w, h) = p.boundsForBox(kPDFDisplayBoxCropBox).useContents { size.width to size.height }
-        val turned = ((p.rotation.toInt() % 360) + 360) % 180 != 0; val pw = if (turned) h else w; val ph = if (turned) w else h
+        val (pw, ph) = seenSize(p)
         // De las medidas del PDF, que empiezan abajo y no cuentan el giro, a las de lo que se ve.
         val t = p.transformForBox(kPDFDisplayBoxCropBox)
         fun box(r: CValue<CGRect>): PageBox? = if (pw <= 0.0 || ph <= 0.0) null else CGRectApplyAffineTransform(r, t).useContents {
@@ -241,7 +266,7 @@ actual object PdfText {
         val plain = DocPages.page(n, mine + notes, look(p, pw, ph, boxes))
         // Sin nada fuera de su texto no hace falta mirar más: leer una imagen tarda.
         if (!scanned && plain.origin != PageOrigin.UNREAD && plain.missing == null) return plain
-        val got = read(p, pw, ph) { twice(it, check) } ?: again?.let { it to null } ?: return if (plain.origin == PageOrigin.UNREAD) DocPages.failed(n) else plain; val whole = plain.origin == PageOrigin.UNREAD
+        val whole = plain.origin == PageOrigin.UNREAD; val got = read(p, pw, ph) { twice(it, !whole, check) } ?: again?.let { it to null } ?: return if (whole) DocPages.failed(n) else plain
         val a = if (whole) got.first else DocPicture.extra(got.first, have); val more = DocPicture.lines(a, got.second?.let { if (whole) it else DocPicture.extra(it, have) }); if (more.isEmpty()) return plain
         val left = look(p, pw, ph, boxes + covered(more)); return if (whole) DocPages.scanned(n, more, left) else DocPages.page(n, mine + more + notes, left)
     }

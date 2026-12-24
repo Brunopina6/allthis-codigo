@@ -6,7 +6,10 @@ actual object PdfText {
     /** Con [hold], la lectura se queda en la primera página hasta que se suelta o se cancela. */
     @Volatile var hold = false
     @Volatile var reads = 0
-    fun reset() { answer = null; hold = false; reads = 0 }
+    /** La imagen de cada página; sin ella, no se puede enseñar. */
+    var pages: ((String, Int, List<String>) -> ByteArray?)? = null
+    actual fun image(path: String, number: Int, photo: Boolean, passwords: List<String>): ByteArray? = pages?.invoke(path, number, passwords)
+    fun reset() { pages = null; answer = null; hold = false; reads = 0 }
     actual fun picture(path: String, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead = read(path, emptyList(), onPage, check).let { if (it is PagedRead.Failed) PagedRead.Failed("No se pudo abrir la imagen.") else it }
     actual fun read(path: String, passwords: List<String>, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead {
         reads++; val r = answer?.invoke(path); val total = (r as? PagedRead.Ok)?.doc?.pages?.size ?: 1; onPage(1, total)

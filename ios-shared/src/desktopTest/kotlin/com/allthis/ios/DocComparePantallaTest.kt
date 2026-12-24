@@ -3,10 +3,15 @@ package com.allthis.ios
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -171,6 +176,70 @@ class DocComparePantallaTest {
                 val r = f(4); d.photo = r; runOnIdle { DocCompare.close(); DocCompare.open("a") }; toca("comparar-foto"); runOnIdle { DocCompare.close(); llega.removeAt(0)() }; assertTrue(r in d.deleted && !DocCompare.state.value.late) }
         } finally { d.slowPhoto = null; d.photo = null } }
 
+    // --- La página tal como es ---
+    /** Una hoja inventada, con cada línea en su caja. */
+    private fun enHoja(d: PagedDoc) = d.copy(pages = d.pages.map { p -> p.copy(lines = p.lines.mapIndexed { i, l -> l.copy(box = PageBox(0.1f, 0.1f + i * 0.06f, 0.8f, 0.03f)) }) })
+    private fun dibuja(d: PagedDoc, n: Int): ByteArray { val i = java.awt.image.BufferedImage(1240, 1754, java.awt.image.BufferedImage.TYPE_INT_RGB); val g = i.createGraphics(); g.color = java.awt.Color.WHITE; g.fillRect(0, 0, 1240, 1754); g.color = java.awt.Color.BLACK; g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        for (l in d.pages[n - 1].lines) l.box?.let { b -> val f = java.awt.Font("SansSerif", 0, 30); g.font = f.deriveFont(minOf(30f, 30f * b.width * 1240 / g.getFontMetrics(f).stringWidth(l.text))); g.drawString(l.text, b.left * 1240, (b.top + b.height * 0.75f) * 1754) }; g.dispose(); return java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(i, "png", it) }.toByteArray() }
+    private fun conPaginas() { val h = mapOf(a.path to enHoja(hojas(viejo)), b.path to enHoja(hojas(nuevo))); h.forEach { (k, v) -> leido[k] = PagedRead.Ok(v) }; PdfText.pages = { p, n, _ -> h[p]?.let { dibuja(it, n) } } }
+    private fun SkikoComposeUiTest.dice(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+    private fun SkikoComposeUiTest.llega(tag: String) { waitUntil(timeoutMillis = 15_000) { hay(tag) }; waitForIdle() }
+    /** Dónde cae la marca, de 0 a 1 dentro de la página que se ve; null si no se ve. */
+    private fun SkikoComposeUiTest.marca(): Pair<Float, Float>? { val i = onNodeWithTag("comparar-pagina-imagen").captureToImage(); val m = i.toPixelMap(); var n = 0; var sx = 0L; var sy = 0L
+        for (y in 0 until i.height) for (x in 0 until i.width) { val c = m[x, y]; if (kotlin.math.abs(c.red - 0x1B / 255f) < 0.03f && kotlin.math.abs(c.green - 0x6B / 255f) < 0.03f && kotlin.math.abs(c.blue - 0x43 / 255f) < 0.03f) { n++; sx += x; sy += y } }; return if (n < 20) null else sx.toFloat() / n / i.width to sy.toFloat() / n / i.height }
+
+    @Test fun laPaginaConSuMarca() { conPaginas(); en { compara(); toca("comparar-ver-0"); assertTrue(hay("comparar-original") && !hay("comparar-pagina-imagen"), "de entrada, el texto"); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen")
+        assertTrue("El cambio está marcado" in dice("comparar-pagina-imagen") && "elige Texto" in dice("comparar-pagina-imagen")); val inicio = marca()!!; assertTrue(inicio.first in 0.4f..0.6f && inicio.second in 0.15f..0.7f, "a la vista: $inicio")
+        fun vuelve() { onNodeWithTag("comparar-ir-al-cambio").performClick(); waitForIdle(); val m = marca()!!; assertTrue(kotlin.math.abs(m.first - inicio.first) < 0.01f && kotlin.math.abs(m.second - inicio.second) < 0.01f, "$m $inicio") }
+        // Ampliar y alejar, y volver al cambio.
+        repeat(6) { onNodeWithTag("comparar-alejar").performClick(); waitForIdle() }; onNodeWithTag("comparar-alejar").assertIsNotEnabled(); assertTrue(marca() != inicio); repeat(9) { if (runCatching { onNodeWithTag("comparar-acercar").assertIsEnabled() }.isSuccess) onNodeWithTag("comparar-acercar").performClick(); waitForIdle() }; onNodeWithTag("comparar-acercar").assertIsNotEnabled(); vuelve()
+        // Con los dedos: dos veces la aleja entera, y arrastrar la mueve.
+        onNodeWithTag("comparar-pagina-imagen").performTouchInput { doubleClick() }; waitForIdle(); onNodeWithTag("comparar-alejar").assertIsNotEnabled(); vuelve(); onNodeWithTag("comparar-acercar").performClick(); waitForIdle(); val antes = marca(); onNodeWithTag("comparar-pagina-imagen").performTouchInput { down(center); repeat(8) { moveBy(androidx.compose.ui.geometry.Offset(0f, 12f)) }; up() }; waitForIdle(); assertTrue(marca() != antes)
+        // La otra página no lleva marca; la otra versión, la suya. Al volver y mirar otro cambio, sigue en la página.
+        toca("comparar-pag-despues", "comparar-lado"); llega("comparar-pagina-imagen"); assertNull(marca()); assertTrue("marcado" !in dice("comparar-pagina-imagen") && !hay("comparar-ir-al-cambio") && !hay("comparar-sin-sitio")); onNodeWithText("Antes").performClick(); waitForIdle(); llega("comparar-pagina-imagen"); assertTrue(marca() != null && "Página 1 de «Contrato de alquiler»" in dice("comparar-pagina-imagen"))
+        onNode(androidx.compose.ui.test.hasContentDescription("Volver")).performClick(); waitForIdle(); val i = r.changes.indexOfFirst { it.old == null && "animales" in it.new!!.text }; toca("comparar-ver-$i"); llega("comparar-pagina-imagen"); assertTrue(marca() != null); onNodeWithText("Antes").performClick(); waitForIdle(); llega("comparar-pagina-imagen"); assertTrue(hay("comparar-no-esta") && marca() == null); onNodeWithText("Texto").performClick(); waitForIdle(); assertTrue(hay("comparar-original")) } }
+    @Test fun laPaginaQueNoSePuede() { conPaginas(); val bien = PdfText.pages!!; val claves = mutableListOf<List<String>>(); PdfText.pages = { _, _, k -> claves += k; null }; PdfLock.passwordFor = { if (it == a.path) "1234Z" else null }
+        en { toca("comparar-con-b"); toca("comparar-nueva-b"); busca("comparar-clave"); onNodeWithTag("comparar-clave").performTextInput("1234Z"); toca("comparar-abrir"); busca("comparar-resumen"); toca("comparar-ver-0"); onNodeWithText("Página").performClick(); llega("comparar-pagina-fallo"); onNodeWithText("Antes").performClick(); waitForIdle(); llega("comparar-pagina-fallo"); assertTrue("1234Z" in claves.last(), "con su contraseña"); PdfText.pages = bien; onNodeWithTag("comparar-pagina-repetir").performClick(); llega("comparar-pagina-imagen") }
+        // Sin saber dónde cae, se dice.
+        DocCompare.close(); PdfLock.reset(); leido[b.path] = PagedRead.Ok(hojas(nuevo)); en { compara(); toca("comparar-ver-0"); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen"); assertTrue(hay("comparar-sin-sitio") && !hay("comparar-ir-al-cambio") && marca() == null) } }
+    /** Lo que la vista de texto avisa, la de página también. */
+    @Test fun laPaginaTambienAvisa() {
+        fun con(cambia: (PagedDoc) -> PagedDoc, mira: SkikoComposeUiTest.() -> Unit) { DocCompare.close(); conPaginas(); leido[b.path] = PagedRead.Ok(cambia(enHoja(hojas(nuevo)))); en { compara(); val i = r.changes.indexOfFirst { it.new != null && it.old != null }; toca("comparar-ver-$i"); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen"); mira() } }
+        fun PagedDoc.lineas(f: (PageLine) -> PageLine) = copy(pages = pages.map { p -> p.copy(lines = p.lines.map(f)) })
+        con({ it }) { for (t in listOf("sin-leer", "falta", "de-imagen", "duda", "sin-sitio", "fuera", "aproximado", "varias-paginas", "repetida")) assertTrue(!hay("comparar-$t"), t) }
+        con({ d -> d.lineas { it.copy(picture = true, doubt = "otra cosa", rough = true) } }) { assertTrue(hay("comparar-de-imagen") && hay("comparar-aproximado")); assertEquals("Otra lectura: «otra cosa»", texto("comparar-duda")) }
+        con({ d -> d.copy(pages = d.pages.map { it.copy(missing = "una imagen") }) }) { assertEquals("Tiene una imagen que no se ha leído: ahí puede haber cambios sin marcar.", texto("comparar-falta")) }
+        con({ d -> d.lineas { it.copy(box = it.box!!.copy(left = -0.9f)) } }) { assertEquals("El cambio está fuera de los bordes de la hoja, donde no se ve.", texto("comparar-fuera")); assertTrue(marca() == null && !hay("comparar-ir-al-cambio") && "marcad" !in dice("comparar-pagina-imagen")) }
+        // Una página sin leer que tampoco se puede enseñar: no se ofrece un texto que no hay.
+        DocCompare.close(); conPaginas(); leido[b.path] = PagedRead.Ok(enHoja(hojas(nuevo)).let { d -> d.copy(pages = d.pages + DocPages.failed(3)) }); PdfText.pages = { _, _, _ -> null }; en { compara(); toca("comparar-ver-0"); onNodeWithText("Página").performClick(); llega("comparar-pagina-fallo"); val con = texto("comparar-pagina-fallo"); repeat(2) { toca("comparar-pag-despues", "comparar-pagina") }; llega("comparar-pagina-fallo"); waitUntil(timeoutMillis = 15_000) { hay("comparar-sin-leer") && hay("comparar-pagina-fallo") }; assertTrue("leerla" in con && "leerla" !in texto("comparar-pagina-fallo")) }
+        con({ d -> val hoja = PdfText.pages!!; PdfText.pages = { p, _, k -> hoja(p, 1, k) }; d.copy(pages = d.pages + DocPages.failed(3)) }) { val n = r.new.pages.size; repeat(n - 1) { toca("comparar-pag-despues", "comparar-pagina") }; llega("comparar-pagina-imagen"); assertEquals("Esta página no se ha leído. Aquí puede haber cambios sin marcar.", texto("comparar-sin-leer")); assertTrue("elige Texto" !in dice("comparar-pagina-imagen") && "no se ha leído" in dice("comparar-pagina-imagen")) }
+    }
+    /** De una fila leída a trozos se marca cada uno, y no lo de en medio, que puede estar sin leer. */
+    @Test fun seMarcaCadaTrozo() { conPaginas(); leido[b.path] = PagedRead.Ok(enHoja(hojas(nuevo)).let { d -> d.copy(pages = d.pages.map { p -> p.copy(lines = p.lines.map { l -> val x = l.box!!; l.copy(parts = listOf(x.copy(width = 0.2f), x.copy(left = 0.7f, width = 0.2f))) }) }) })
+        en { compara(); toca("comparar-ver-0"); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen"); val i = onNodeWithTag("comparar-pagina-imagen").captureToImage(); val m = i.toPixelMap()
+            fun raya(x: Int, y: Int) = m[x, y].let { c -> kotlin.math.abs(c.red - 0x1B / 255f) < 0.03f && kotlin.math.abs(c.green - 0x6B / 255f) < 0.03f }
+            // El borde de arriba de cada marca es una raya larga; en el hueco no hay ninguna.
+            val y = (0 until i.height).maxBy { y -> (0 until i.width).count { raya(it, y) } }; val en = (0 until i.width).filter { raya(it, y) }; assertTrue(en.size > 60, "$en"); val hueco = en.zipWithNext { a, b -> b - a }.max(); assertTrue(hueco > i.width / 3, "$hueco de ${i.width}"); assertTrue(en.any { it < i.width / 3 } && en.any { it > i.width * 2 / 3 }) } }
+    /** Un cambio que sigue en otra página no está marcado entero en ninguna de las dos. */
+    @Test fun unCambioDeDosPaginas() { conPaginas(); val h = enHoja(hojas(listOf(viejo[0] + "\nQUINTA. Mascotas. Se admiten animales pequeños siempre que se comunique antes por escrito", "y se paguen los daños que causen en la casa, hasta 300 €.\n" + viejo[1]))); leido[b.path] = PagedRead.Ok(h); PdfText.pages = { _, n, _ -> dibuja(h, n) }
+        en { compara(); val i = r.changes.indexOfFirst { c -> c.new?.spot?.let { it.page != it.endPage } == true }; toca("comparar-ver-$i"); onNodeWithText("Página").performClick()
+            repeat(2) { n -> llega("comparar-pagina-imagen"); assertEquals("El cambio ocupa las páginas 1 a 2: aquí solo está una parte.", texto("comparar-varias-paginas")); assertTrue("Una parte del cambio está marcada" in dice("comparar-pagina-imagen") && marca() != null, "$n"); if (n == 0) toca("comparar-pag-despues", "comparar-pagina") } }
+        // Lo de la segunda página, fuera de la hoja o sin sitio: se dice de esa parte, no del cambio entero.
+        for ((x, tag) in listOf<Pair<(PageBox) -> PageBox?, String>>({ b: PageBox -> b.copy(left = 1.02f) } to "comparar-fuera", { _: PageBox -> null } to "comparar-sin-sitio")) { DocCompare.close(); leido[b.path] = PagedRead.Ok(h.copy(pages = listOf(h.pages[0], h.pages[1].let { p -> p.copy(lines = p.lines.map { it.copy(box = x(it.box!!)) }) })))
+            en { compara(); val i = r.changes.indexOfFirst { c -> c.new?.spot?.let { it.page != it.endPage } == true }; toca("comparar-ver-$i"); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen"); assertTrue(!hay(tag)); toca("comparar-pag-despues", "comparar-pagina"); llega("comparar-pagina-imagen"); assertTrue("lo que hay en esta página" in texto(tag) && marca() == null, tag) } } }
+    /** Un pie que falta en una página: la marca cae en otra, que es igual, y se dice; en las dos vistas. */
+    @Test fun unPieQueSeRepite() { val hoja = { pie: (Int) -> String -> enHoja(hojas(List(5) { "Apartado ${"abcde"[it]} del contrato inventado, con su propio texto número ${it + 10}.\nOtra frase cualquiera de la hoja ${"abcde"[it]}." + pie(it + 1) })) }; val v = hoja { "\nContrato inventado de la casa" }; val n = hoja { if (it == 4) "" else "\nContrato inventado de la casa" }
+        leido[a.path] = PagedRead.Ok(v); leido[b.path] = PagedRead.Ok(n); PdfText.pages = { p, k, _ -> dibuja(if (p == a.path) v else n, k) }
+        en { compara(); assertTrue(r.changes.single().repeated); toca("comparar-ver-0"); assertTrue("Solo se marca una de las veces que sale." in texto("comparar-repetida") && "Aquí está el cambio" !in dice("comparar-marca")); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen"); assertTrue("se repite" in texto("comparar-repetida") && marca() != null); assertTrue("Está marcada una línea que se repite" in dice("comparar-pagina-imagen") && "El cambio está marcado" !in dice("comparar-pagina-imagen")) } }
+    /** Con la letra al doble, la página tiene su alto y los botones no parpadean; el aviso de fallo se lee entero. */
+    @Test fun laPaginaConLetraGrande() { conPaginas(); en(w = 320, alto = 568, letra = 2f) { compara(); toca("comparar-ver-0"); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen"); val i = onNodeWithTag("comparar-pagina-imagen").fetchSemanticsNode(); assertTrue(i.size.height >= 240, "${i.size}"); busca("comparar-acercar", "comparar-pagina"); repeat(20) { mainClock.advanceTimeByFrame(); assertTrue(hay("comparar-acercar")) }; onNodeWithTag("comparar-acercar").performClick(); waitForIdle(); onNodeWithTag("comparar-alejar").assertIsEnabled()
+        var veces = 0; PdfText.pages = { _, _, _ -> veces++; null }; onNodeWithText("Antes").performClick(); llega("comparar-pagina-repetir"); val antes = veces; onNodeWithTag("comparar-pagina-repetir").performScrollTo().performClick(); waitUntil(timeoutMillis = 15_000) { veces > antes && hay("comparar-pagina-repetir") }; waitForIdle()
+        // El aviso y su botón caben enteros en el hueco de la página, que recorta.
+        val hueco = onNodeWithTag("comparar-pagina-hueco").fetchSemanticsNode(); for (t in listOf("comparar-pagina-fallo", "comparar-pagina-repetir")) { val x = onNodeWithTag(t).fetchSemanticsNode(); val y = x.positionInRoot.y - hueco.positionInRoot.y; assertTrue(y >= 0 && y + x.size.height <= hueco.size.height, "$t: $y + ${x.size.height} de ${hueco.size.height}") }; assertTrue("leerla" in texto("comparar-pagina-fallo")) }
+        // Tumbado, la página no ocupa todo el hueco: queda por dónde desplazar la pantalla.
+        DocCompare.close(); conPaginas(); en(w = 667, alto = 375) { compara(); toca("comparar-ver-0"); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen"); val hueco = onNodeWithTag("comparar-pagina").fetchSemanticsNode().size.height; val alto = onNodeWithTag("comparar-pagina-imagen").fetchSemanticsNode().size.height; assertTrue(alto in 96..hueco - 60, "$alto de $hueco") } }
+    @Test fun unTextoNoTienePagina() = en(Screen.DocCompare("t"), docs = listOf(nota, nota.copy(id = "u", path = "Documentos/u.txt", sha256 = "uu"))) { FileIo.fake["Documentos/u.txt"] = "Hola\nson 6 €".encodeToByteArray(); toca("comparar-con-u"); toca("comparar-nueva-u"); busca("comparar-resumen"); toca("comparar-ver-0"); assertTrue(!hay("comparar-vista") && hay("comparar-original")) }
+
     // --- Leer ---
     @Test fun losTextos() {
         assertEquals("año 5 €", DocPages.decode("\uFEFFaño 5 €".encodeToByteArray())); assertEquals("año 5 €", DocPages.decode("año 5 €".toByteArray(charset("windows-1252")))); assertEquals("año €", DocPages.decode("\uFEFFaño €".toByteArray(Charsets.UTF_16LE))); assertEquals("año €", DocPages.decode("\uFEFFaño €".toByteArray(Charsets.UTF_16BE))); assertNull(DocPages.decode(byteArrayOf(80, 75, 0, 1))); assertEquals("", DocPages.decode(byteArrayOf()))
@@ -200,6 +269,9 @@ class DocComparePantallaTest {
         for ((w, alto, letra) in listOf(Triple(320, 568, 1f), Triple(320, 568, 2f), Triple(430, 932, 1f))) { val n = "${w}_${(letra * 100).toInt()}"; DocCompare.close()
             val h = hojas(nuevo); leido[foto.path] = PagedRead.Ok(h.copy(pages = h.pages.map { p -> p.copy(lines = p.lines.map { PageLine(it.text, picture = true, doubt = if ("900,00" in it.text) it.text.replace("900,00", "980,00") else null) }) } + DocPages.failed(3)))
             runCatching { en(w = w, alto = alto, letra = letra, px = 2f) { toca("comparar-con-f"); toca("comparar-nueva-f"); busca("comparar-imagen"); foto("foto1aviso_$n"); busca("comparar-ver-0"); foto("foto2tarjeta_$n"); toca("comparar-ver-0"); foto("foto3original_$n"); busca("comparar-duda", "comparar-original"); foto("foto4duda_$n") } }.onFailure { mal += "foto $n: $it" } }
+        conPaginas(); for ((w, alto, letra) in listOf(Triple(320, 568, 1f), Triple(320, 568, 2f), Triple(430, 932, 1f))) { val n = "${w}_${(letra * 100).toInt()}"; DocCompare.close()
+            runCatching { en(w = w, alto = alto, letra = letra, px = 2f) { compara(); toca("comparar-ver-0"); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen"); assertTrue(marca() != null); foto("pagina_$n") } }.onFailure { mal += "página $n: $it" } }
+        for (t in listOf(com.allthis.ios.ui.IosThemes.all.first().key, com.allthis.ios.ui.IosThemes.all.last().key)) { DocCompare.close(); en(tema = t) { compara(); toca("comparar-ver-0"); onNodeWithText("Página").performClick(); llega("comparar-pagina-imagen"); foto("pagina_tema_$t") } }
         for (t in com.allthis.ios.ui.IosThemes.all) { DocCompare.close(); en(tema = t.key) { compara(); toca("comparar-ir-VALUES"); foto("tema_${t.key}") } }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
     }

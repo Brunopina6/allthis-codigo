@@ -20,7 +20,7 @@ data class Compared(val oldId: String, val newId: String, val result: DocDiffRes
  */
 data class CompareState(val docId: String = "", val otherId: String? = null, val work: String? = null, val say: String? = null, val locked: String? = null, val wrong: Boolean = false, val done: Compared? = null, /** La que se dijo que es la nueva. */ val newId: String? = null, /** Lo elegido llegó cuando ya se estaba en otra cosa, y no se ha usado. */ val late: Boolean = false,
     /** Cómo va la revisión: cambios ya vistos, grupos desplegados y el que se está mirando en los originales. */
-    val checked: Set<Int> = emptySet(), val opened: Set<ChangeGroup> = emptySet(), val look: Int? = null, internal val held: Held = Held())
+    val checked: Set<Int> = emptySet(), val opened: Set<ChangeGroup> = emptySet(), val look: Int? = null, /** En los originales, la página tal como es, y no su texto. */ val asPage: Boolean = false, internal val held: Held = Held())
 /** Lo que solo vive aquí. [turn]: cada orden de la persona lo sube, y lo que llega tarde de una anterior no cuenta. */
 class Held internal constructor(internal val turn: Int = 0, internal val pages: Map<String, PagedDoc> = emptyMap(), internal val keys: List<String> = emptyList())
 
@@ -57,6 +57,7 @@ object DocCompare {
     fun check(i: Int) = now.update { it.copy(checked = if (i in it.checked) it.checked - i else it.checked + i) }
     fun unfold(g: ChangeGroup) = now.update { it.copy(opened = it.opened + g) }
     fun look(i: Int?) = now.update { it.copy(look = i) }
+    fun view(asPage: Boolean) = now.update { it.copy(asPage = asPage) }
     fun say(text: String?) { order { it.copy(say = text, work = null) } }
     fun cancel() { order { it.copy(work = null, locked = null, wrong = false) } }
 
@@ -106,6 +107,12 @@ object DocCompare {
         }
         stop = { work.cancel() }
     }
+
+    /** Un .txt no tiene páginas que enseñar. */
+    fun hasImage(d: DocItem) = d.mime != "text/plain"
+    /** Tarda: fuera del hilo de la interfaz. No se guarda en ningún sitio. */
+    fun image(d: DocItem, number: Int): ByteArray? { if (!FileIo.exists(d.path)) return null; val photo = isPhoto(d.mime); val keys = now.value.held.keys
+        return PdfText.image(d.path, number, photo, keys) ?: if (photo) null else PdfPasswords.remembered()?.let { PdfText.image(d.path, number, false, PdfPasswords.candidates(it)) } }
 
     /** La contraseña del que la pide. Solo se usa mientras dura la comparación. */
     fun password(typed: String, old: DocItem, new: DocItem) { order { it.copy(held = Held(it.held.turn, it.held.pages, (PdfPasswords.candidates(typed) + it.held.keys).distinct())) }; start(old, new) }

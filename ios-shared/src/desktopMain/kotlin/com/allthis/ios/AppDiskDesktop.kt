@@ -47,7 +47,8 @@ actual object AppDisk {
 
     /** Windows no deja borrar un archivo mientras alguien lo lee; iOS sí. Se insiste un momento para que las pruebas se parezcan al iPhone. */
     actual fun delete(path: String): Boolean { val f = File(path); repeat(40) { if (f.delete()) return true; if (!f.isFile) return false; Thread.sleep(5) }; return false }
-    actual fun readText(path: String): String? = File(path).takeIf { it.isFile }?.readText()
+    /** Como en iOS: null si no se puede leer, también si se borra mientras se abre. */
+    actual fun readText(path: String): String? = try { File(path).takeIf { it.isFile }?.readText() } catch (_: java.io.IOException) { null }
 
     actual fun writeText(path: String, text: String): Boolean = writeBytes(path, text.encodeToByteArray())
 

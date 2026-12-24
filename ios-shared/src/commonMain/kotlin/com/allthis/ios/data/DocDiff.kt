@@ -12,8 +12,8 @@ data class DocSpot(val page: Int, val line: Int, val endPage: Int, val endLine: 
 /** Un lado de un cambio. [before] y [after]: lo que lo rodea, para reconocerlo. [clause]: el apartado en el que está, si lo hay. */
 data class DocSide(val text: String, val before: String, val after: String, val spot: DocSpot, val clause: String?)
 enum class ChangeGroup(val title: String) { VALUES("Cifras, fechas, plazos y negaciones"), PARTS("Partes añadidas o quitadas"), TEXT("Cambios en el texto"), MOVED("Cambiado de sitio"), NUMBERING("Numeración de los apartados"), MINOR("Diferencias pequeñas") }
-/** [old] null: solo está en la nueva; [new] null: solo en la anterior. [kinds]: qué valores toca. [uncertain]: hay al lado una página sin leer y puede no ser un cambio. */
-data class DocChange(val group: ChangeGroup, val old: DocSide?, val new: DocSide?, val kinds: Set<ValueKind> = emptySet(), val notes: List<String> = emptyList(), val uncertain: Boolean = false)
+/** [old] null: solo está en la nueva; [new] null: solo en la anterior. [kinds]: qué valores toca. [uncertain]: hay al lado una página sin leer y puede no ser un cambio. [repeated]: es un encabezado o un pie; sus lados son solo una de las veces que sale, y la primera nota dice qué cambia. */
+data class DocChange(val group: ChangeGroup, val old: DocSide?, val new: DocSide?, val kinds: Set<ValueKind> = emptySet(), val notes: List<String> = emptyList(), val uncertain: Boolean = false, val repeated: Boolean = false)
 /** [coarse]: había demasiado distinto para afinar, y algún tramo sale entero. [alike]: de 0 a 1, cuánto se parecen. */
 class DocDiffResult(val changes: List<DocChange>, val old: PagedDoc, val new: PagedDoc, val coarse: Boolean, val alike: Float, /** Lo que conviene saber y no es un cambio del texto. */ val warnings: List<String>, internal val seen: Pair<BooleanArray, BooleanArray>) {
     /** Se ha leído todo lo que se sabe que hay. Si no, nunca se puede decir que no hay diferencias. */
@@ -128,7 +128,7 @@ object DocDiff {
             // De una imagen puede no haberse visto, o verse mal, en alguna página.
             val la = x.texts.map { (n, l) -> n to l.line }.toSet(); val lb = y.texts.map { (n, l) -> n to l.line }.toSet(); val pictured = old.pictured.isNotEmpty() || new.pictured.isNotEmpty()
             val unsure = if (!pictured) emptyList() else listOf("Parte se ha leído de una imagen: puede que esa línea no se haya visto o se haya leído mal en alguna página.") + old.doubts(la, "la anterior") + new.doubts(lb, "la nueva")
-            fun tell(g: ChangeGroup, p: DocSide, q: DocSide, note: String) { saidA += la; saidB += lb; out += DocChange(g, p, q, notes = listOf(note) + unsure, uncertain = pictured) }
+            fun tell(g: ChangeGroup, p: DocSide, q: DocSide, note: String) { saidA += la; saidB += lb; out += DocChange(g, p, q, notes = listOf(note) + unsure, uncertain = pictured, repeated = true) }
             val ta = x.texts.values.map { it.text }.toSet(); val tb = y.texts.values.map { it.text }.toSet()
             if (ta != tb) tell(ChangeGroup.MINOR, s(x, x.texts.keys.first { x.texts.getValue(it).text !in tb || ta.size == 1 || tb.any { t -> t !in ta } }), s(y, y.texts.keys.first { y.texts.getValue(it).text !in ta || tb.size == 1 || ta.any { t -> t !in tb } }), "Es una línea que se repite en varias páginas.")
             val na = old.pages.count { it.origin != PageOrigin.UNREAD }; val nb = new.pages.count { it.origin != PageOrigin.UNREAD }

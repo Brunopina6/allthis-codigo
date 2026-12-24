@@ -7,9 +7,9 @@ data class PageBox(val left: Float, val top: Float, val width: Float, val height
 /**
  * [note]: no está en el texto de la página, sino en un campo rellenable o en una nota del PDF. [picture]: leída de una imagen.
  * [doubt]: no se ha leído con seguridad; dice la otra lectura, o va vacía si no hay otra. [parts]: en una
- * leída de una imagen, dónde está cada trozo; entre dos puede quedar algo sin leer.
+ * leída de una imagen, dónde está cada trozo; entre dos puede quedar algo sin leer. [rough]: ese sitio es aproximado.
  */
-data class PageLine(val text: String, val box: PageBox? = null, val note: Boolean = false, val picture: Boolean = false, val doubt: String? = null, val parts: List<PageBox> = emptyList())
+data class PageLine(val text: String, val box: PageBox? = null, val note: Boolean = false, val picture: Boolean = false, val doubt: String? = null, val parts: List<PageBox> = emptyList(), val rough: Boolean = false)
 
 /** De dónde sale el texto de una página. [UNREAD]: no se ha podido leer. */
 enum class PageOrigin { PDF, PLAIN, UNREAD }
@@ -46,6 +46,8 @@ expect object PdfText {
     fun read(path: String, passwords: List<String>, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead
     /** Una foto: una sola página. */
     fun picture(path: String, onPage: (Int, Int) -> Unit, check: () -> Unit): PagedRead
+    /** La página [number] tal como se ve, en una imagen para enseñarla, con las mismas medidas que las cajas del texto. Null si no se puede. Tarda. */
+    fun image(path: String, number: Int, photo: Boolean, passwords: List<String>): ByteArray?
 }
 
 object DocPages {

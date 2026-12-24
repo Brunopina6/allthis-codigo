@@ -1,5 +1,17 @@
 # Progreso
 
+## 24-dic-2026 · Comparar documentos: el cambio sobre la página original (hecho en el PC, 3.ª entrega)
+
+- En «Originales» se elige Texto o Página. En Página sale la hoja tal como es, con el cambio en un recuadro verde, y se amplía con los dedos o con botones; «Ir al cambio» vuelve a él. Los originales no cambian y la imagen no se guarda.
+- La marca no promete de más. Se avisa si la página no se ha leído entera, si solo está marcada una parte, si el cambio sigue en otra página, si cae en el margen recortado, si el sitio es aproximado o si es un pie que se repite (se marca una de las veces, que puede no ser la que cambia).
+- El sitio de cada palabra leída de una imagen se pide a Vision (`boundingBox(for:)`, iOS 13). Si no lo da, se calcula por el número de letras y se dice.
+- La cuenta del zoom y qué se puede marcar están en `data/PageZoom.kt`; la vista, en `ui/DocComparePage.kt`.
+- Revisión independiente en tres vueltas: 5, 5 y 3 fallos. Se confirmaron 12 y están corregidos; el otro (que Vision dé el sitio en una lectura y no en la otra) no se pudo demostrar y queda para mirar en un iPhone. Los tres últimos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 90 de 90 clases y 1.373 pruebas en el PC. De 52 fallos provocados se detectan los 52. Capturas a 320 y 430, con texto al 200 % y en un tema claro y otro oscuro, vistas.
+- La primera batería dio 89 de 90: la lectura de archivos del PC fallaba si el archivo se borraba mientras se abría. En iOS devuelve null; ahora en el PC también. Repetida entera después.
+- **Sin probar en un iPhone:** que la marca caiga en su sitio en PDF reales (girados, con margen recortado), la precisión de Vision, los gestos, la memoria y el tiempo de cada página, y VoiceOver. En el PC las páginas son inventadas.
+- Con la letra al 200 % en una pantalla de 320, los botones de ampliar quedan debajo de la página: hay que desplazar la pantalla.
+
 ## 24-dic-2026 · Comparar documentos: escaneados y fotos (hecho en el PC, 2.ª entrega)
 
 - También se comparan los PDF escaneados y las fotos (no TIFF ni GIF). La otra versión se puede traer con la cámara, de Fotos o de Archivos. El texto se lee en el propio iPhone con Vision; nada sale de él.
@@ -12,7 +24,7 @@
 - Pruebas: iPhone compila (EXIT 0), 89 de 89 clases y 1.357 pruebas en el PC. De 76 fallos provocados se detectan los 76. Capturas a 320 y 430, y con texto al 200 %, vistas.
 - **Sin probar en un iPhone:** todo lo que hace Vision (aciertos, esquinas, letra pequeña), la capa de texto de escáneres reales, las fotos de 48 megapíxeles y HEIC, la memoria, los tiempos, la cámara, Fotos con iCloud y VoiceOver. En el PC los trozos leídos son inventados.
 - Límite conocido: una capa de texto hecha transparente por otros medios, o escrita visible encima de la foto, puede pasar por texto del PDF.
-- Falta: ver el sitio marcado sobre la imagen del original, con ampliación (3.ª entrega).
+- Ver el sitio marcado sobre la imagen del original: hecho en la 3.ª entrega, arriba.
 
 ## 24-dic-2026 · Comparar dos versiones de un contrato o factura (hecho en el PC, 1.ª entrega)
 
@@ -30,7 +42,7 @@
 - Pruebas: iPhone compila (EXIT 0), 88 de 88 clases y 1.337 pruebas en el PC. De 83 fallos provocados se detectan 81; los otros dos son defensas
   que un resultado no distingue (cancelar antes en una lista enorme y una segunda barrera contra lo que llega tarde).
 - **Sin probar en un iPhone:** la lectura con PDFKit (orden, posición de las palabras, giro, campos y tachados), la detección de imágenes en PDF reales, los tiempos, la memoria y VoiceOver.
-- Escaneados y fotos: hechos en la 2.ª entrega, arriba. Falta ver el sitio marcado sobre el original (3.ª).
+- Escaneados y fotos: hechos en la 2.ª entrega, arriba. El sitio marcado sobre el original, en la 3.ª.
 - Aparte: la lectura de texto de los documentos (`Ocr`) se para en 60 páginas sin decirlo. Pendiente.
 
 ## 24-dic-2026 · Vídeo: lo que ocupan los proyectos y la copia del iPhone (hecho en el PC)

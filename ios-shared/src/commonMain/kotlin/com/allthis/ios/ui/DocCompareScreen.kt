@@ -73,7 +73,7 @@ fun DocCompareScreen(docs: List<DocItem>, store: Store, docId: String, onBack: (
     LaunchedEffect(doc == null, s.otherId, other == null) { if (doc == null) DocCompare.close() else if (s.otherId != null && other == null) { DocCompare.close(); DocCompare.open(docId); DocCompare.say("Ese documento ya no está en Documentos.") } }
     val result = s.done?.takeIf { doc != null && other != null }; val back: () -> Unit = { if (look != null) DocCompare.look(null) else if (s.work != null) DocCompare.cancel() else if (s.otherId != null) ask { DocCompare.choose(null) } else { DocCompare.close(); onBack() } }
     OverrideBack(onBack = back)
-    if (look != null && result != null && look in result.result.changes.indices) { DocCompareViewer(result, result.result.changes[look], docs, back); return }
+    if (look != null && result != null && look in result.result.changes.indices) { DocCompareViewer(result, result.result.changes[look], docs, s.asPage, back); return }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Comparar", back, icon = AllThisIcons.Compare)
         if (doc == null) EmptyState(AllThisIcons.Files, "Ese documento ya no está", "Puede que se haya borrado o que esté en la bóveda.", Modifier.fillMaxWidth().testTag("comparar-sin-documento"))

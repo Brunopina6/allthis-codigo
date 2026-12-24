@@ -6,9 +6,10 @@ import kotlin.math.min
 
 /**
  * Un trozo de texto visto en una imagen. [box]: la caja recta que lo envuelve. [sure]: de 0 a 1, la seguridad que da el lector.
+ * [words]: la caja de cada palabra, en su orden; vacía si no se sabe. [rough]: [box] está calculada a ojo.
  * [tilt]: cuánto baja el renglón por cada ancho de página, si la foto está torcida. [tall]: el alto de la letra, sin contar esa inclinación.
  */
-data class SeenText(val text: String, val box: PageBox, val sure: Float = 1f, val tilt: Float = 0f, val tall: Float = box.height)
+data class SeenText(val text: String, val box: PageBox, val sure: Float = 1f, val tilt: Float = 0f, val tall: Float = box.height, val words: List<PageBox> = emptyList(), val rough: Boolean = false)
 
 /**
  * Del texto suelto que el lector ve en un escaneo o en una foto, a líneas en orden. Se lee dos veces, con y sin corrección de idioma: la
@@ -29,33 +30,34 @@ object DocPicture {
         val inA = a.indices.groupBy { top(it) }; val inB = b.indices.groupBy { top(a.size + it) }
         val pieces = inA.flatMap { (g, l) ->
             val mine = join(a, l); val other = inB[g]?.let { join(b, it) }; val doubt = when { other == null -> ""; !same(mine, other) -> other; l.any { a[it].sure < UNSURE } -> ""; else -> null }
-            val more = if (doubt.isNullOrEmpty()) emptyList() else inB[g].orEmpty().map { b[it].box }; l.map { Seen(a[it].text, a[it].box, fa[it], g, doubt, more) }
-        } + inB.filter { it.key !in inA }.flatMap { (g, l) -> l.map { Seen(b[it].text, b[it].box, fb[it], g, "") } }
+            val more = if (doubt.isNullOrEmpty()) emptyList() else inB[g].orEmpty().map { b[it].box }; val rough = l.any { a[it].rough } || more.isNotEmpty() && inB[g].orEmpty().any { b[it].rough }; l.map { Seen(a[it].text, a[it].box, fa[it], g, doubt, more, rough) }
+        } + inB.filter { it.key !in inA }.flatMap { (g, l) -> l.map { Seen(b[it].text, b[it].box, fb[it], g, "", rough = b[it].rough) } }
         return order(pieces).map { row ->
             val said = mutableSetOf<Int>(); val text = row.joinToString(" ") { it.text }
             val alt = row.mapNotNull { if (it.doubt.isNullOrEmpty()) it.text else if (said.add(it.group)) it.doubt else null }.joinToString(" "); val l = row.minOf { it.box.left }; val t = row.minOf { it.box.top }
-            PageLine(text, PageBox(l, t, row.maxOf { it.box.left + it.box.width } - l, row.maxOf { it.box.top + it.box.height } - t), picture = true, doubt = if (row.all { it.doubt == null && !it.adrift }) null else if (alt == text) "" else alt, parts = row.flatMap { listOf(it.box) + it.more }.distinct())
+            PageLine(text, PageBox(l, t, row.maxOf { it.box.left + it.box.width } - l, row.maxOf { it.box.top + it.box.height } - t), picture = true, doubt = if (row.all { it.doubt == null && !it.adrift }) null else if (alt == text) "" else alt, parts = row.flatMap { listOf(it.box) + it.more }.distinct(), rough = row.any { it.rough })
         }
     }
 
     /**
      * Lo de una imagen dentro de una página con texto propio: solo lo que ese texto no trae ya. [own]: sus palabras y dónde está cada una; sin
      * palabra, un sitio que ya se ha leído. El lector puede dar en un trozo «Total del alquiler: 850 €» cuando solo «850 €» es una imagen: se
-     * quitan, en orden, las palabras que ya están, y las que sobran quedan como poco seguras. El sitio de cada una es aproximado: no decide solo.
+     * quitan, en orden, las palabras que ya están, y las que sobran quedan como poco seguras. Si no se sabe el sitio de cada una, se calcula por el número de letras, y se dice.
      */
     fun extra(seen: List<SeenText>, own: List<SeenText>): List<SeenText> = seen.flatMap { s ->
         val y = s.box.top + s.box.height / 2; val step = s.box.width / max(1, s.text.length)
         val near = own.filter { val b = it.box; y >= b.top - 0.003f && y <= b.top + b.height + 0.003f && b.left + b.width > s.box.left - 0.02f && b.left < s.box.left + s.box.width + 0.02f }.sortedBy { it.box.left }; if (near.isEmpty()) return@flatMap listOf(s)
         val at = Regex("\\S+").findAll(s.text).toList(); val mine = at.map { key(it.value) }; val have = near.flatMap { o -> o.text.split(' ').filter { it.isNotBlank() }.map(::key) }
+        val exact = s.words.size == at.size; fun place(k: Int) = if (exact) s.words[k] else PageBox(s.box.left + at[k].range.first * step, s.box.top, at[k].value.length * step, s.box.height)
         val n = at.size; val m = have.size; val best = Array(n + 1) { IntArray(m + 1) }; for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) best[i][j] = if (mine[i] == have[j]) best[i + 1][j + 1] + 1 else max(best[i + 1][j], best[i][j + 1])
         val keep = BooleanArray(n); var i = 0; var j = 0; val extra = mutableListOf<Int>(); val lost = mutableListOf<String>()
-        fun over(k: Int, l: List<SeenText>): Boolean { val x = s.box.left + (at[k].range.first + at[k].range.last + 1) / 2f * step; return l.any { x >= it.box.left - 0.004f && x <= it.box.left + it.box.width + 0.004f } }
+        fun over(k: Int, l: List<SeenText>): Boolean { val x = place(k).let { it.left + it.width / 2 }; return l.any { x >= it.box.left - 0.004f && x <= it.box.left + it.box.width + 0.004f } }
         // Entre dos palabras que sí casan: si a la página le falta alguna de las suyas, puede ser esa misma, mal leída.
         fun settle() { for (k in extra) keep[k] = !over(k, near.filter { it.text.isBlank() }) && (lost.isEmpty() || !over(k, near) && lost.none { alike(it, mine[k]) }); extra.clear(); lost.clear() }
         while (i < n || j < m) if (i < n && j < m && mine[i] == have[j]) { settle(); i++; j++ } else if (j >= m || i < n && best[i + 1][j] >= best[i][j + 1]) extra += i++ else lost += have[j++]
         settle(); if (keep.all { it }) return@flatMap listOf(s)
         val out = mutableListOf<SeenText>(); var k = 0
-        while (k < n) { if (!keep[k]) { k++; continue }; val f = at[k].range.first; while (k + 1 < n && keep[k + 1]) k++; val e = at[k].range.last + 1; out += SeenText(s.text.substring(f, e), PageBox(s.box.left + f * step, s.box.top, (e - f) * step, s.box.height), 0f, s.tilt, s.tall); k++ }
+        while (k < n) { if (!keep[k]) { k++; continue }; val f = k; while (k + 1 < n && keep[k + 1]) k++; val b = PageZoom.around((f..k).map(::place))!!; out += SeenText(s.text.substring(at[f].range.first, at[k].range.last + 1), b, 0f, s.tilt, min(s.tall, b.height), rough = !exact); k++ }
         out
     }
     private fun key(w: String) = if (w.any { it.isDigit() }) DocValues.tidy(w).lowercase().trim { it in ".,;:«»\"'“”()" } else DocValues.plain(w).ifEmpty { w }
@@ -70,7 +72,7 @@ object DocPicture {
     }
 
     /** [flat]: dónde quedaría con la foto derecha. [doubt]: null, segura; vacía, poco segura y sin otra lectura. */
-    private class Seen(val text: String, val box: PageBox, val flat: PageBox, val group: Int, val doubt: String?, /** Dónde está la otra lectura, si dice otra cosa. */ val more: List<PageBox> = emptyList()) {
+    private class Seen(val text: String, val box: PageBox, val flat: PageBox, val group: Int, val doubt: String?, /** Dónde está la otra lectura, si dice otra cosa. */ val more: List<PageBox> = emptyList(), val rough: Boolean = false) {
         /** No está claro si es de una columna o de una fila de lado a lado: su sitio puede no ser ese. */
         var adrift = false
     }
