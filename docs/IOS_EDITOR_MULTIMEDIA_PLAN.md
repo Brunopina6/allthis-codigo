@@ -195,6 +195,7 @@ medicamentos; 5) mi alquiler.
 | 3b. Velocidad, sonido, encuadre y color | **Hecho en el PC** (24-dic) con un motor de mentira. Kotlin compila para iPhone; el Swift del color, sin compilar. Simulador: sin probar. iPhone: sin probar |
 | 4a. Cimientos | **Hecha en el PC** (24-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 4b. Música | **Hecha en el PC** (24-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin oír |
+| 4r. Resolución y peso al exportar | Pendiente (pedido el 24-dic). Va antes de 4c: no depende de las pistas |
 | 4c–8 | Pendientes. Antes de 4c, la parada: Swift en macOS y un vídeo de verdad en un iPhone |
 | Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 pendiente: necesita el motor de vídeo (bloques 3 a 5) |
 
@@ -275,6 +276,15 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
        **4d** repetir la música y cambiar un archivo que falta; **4e** grabar voz, y después bajar la música al hablar; **4f** foto encima;
        **4g** vídeo encima y, después, fusión; **4h** transiciones; **4i** quitar un color (croma); **4j** separar el sonido de un trozo,
        puntos de volumen y tono (ecualizador).
+     - **4r. Resolución y peso al exportar** (pedido de Bruno, 24-dic). Hoy: «Original, hasta 4K», 1080p y 720p, sin ampliar y sin elegir el peso.
+       - Resolución: 720p, 1080p, 1440p (QHD) y 2160p (4K). El número es el **lado corto**, y el otro sale del formato: 1080p es
+         1920 × 1080 en horizontal, 1080 × 1920 en vertical y 1080 × 1080 en cuadrado. Medidas pares. «Original» sigue estando.
+       - Calidad y peso, aparte de la resolución: se puede pedir menos peso con el mismo tamaño, o más tamaño sin más peso.
+       - Ampliar se permite, y se dice antes de exportar que no recupera detalle: solo hace la imagen más grande.
+       - Se ven las medidas exactas y el peso estimado, dicho como estimado; al acabar, el peso real del archivo. El original no se toca.
+       - Por decidir con la documentación de Apple: `AVAssetExportSession` elige ella el peso según el ajuste; para fijarlo hará falta
+         `AVAssetWriter` o su límite de tamaño. Lo que no se pueda cumplir no sale como opción.
+       - 1440p y 4K, la ampliación, el peso estimado y los tiempos solo se dan por buenos al medirlos en un iPhone.
      - `clips` sigue siendo la pista base y manda en la duración; lo demás va en listas nuevas y nunca alarga el vídeo.
      - La música va a la hora del resultado. Lo de encima, la voz y los efectos se enganchan a un momento del archivo de un trozo. Una sola función
        recoloca los enganches al dividir (lo de después del corte pasa a la segunda mitad), recortar, duplicar, quitar y leer.
