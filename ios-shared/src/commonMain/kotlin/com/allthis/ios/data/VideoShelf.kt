@@ -1,0 +1,99 @@
+package com.allthis.ios.data
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * Traer vídeos y borrar proyectos. Vive fuera de las pantallas: el bloqueo de la app (que puede saltar con el selector abierto) o salir
+ * del editor no pierden lo elegido. Solo una cosa a la vez: copiar varios vídeos grandes a la vez llenaría el disco sin avisar.
+ */
+internal object VideoShelf {
+    /** [receiving]: cuántos está entregando Fotos. [saving]: ya han llegado y se están mirando y guardando. [id]: el proyecto al que van, o null si es uno nuevo. [note]: algo que decir en el proyecto de esa clave. */
+    data class State(
+        val receiving: Int = 0, val saving: Boolean = false, val id: String? = null, val deleting: Set<String> = emptySet(), val created: String? = null,
+        val message: String? = null, val note: Pair<String, String>? = null, val changes: Int = 0,
+    ) { val busy: Boolean get() = receiving > 0 || saving }
+
+    /** De una vez: más tardan demasiado y no se ven venir. */
+    const val AT_ONCE = 20
+    private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+    /** Editores abiertos: ponen ellos lo que llega, para no pisar lo que se esté montando, y dicen cuántos caben; negativo si no se deja guardar. */
+    private val editors = mutableMapOf<String, (List<VideoSource>) -> Int>()
+
+    fun attach(id: String, place: (List<VideoSource>) -> Int) { editors[id] = place }
+    fun detach(id: String, place: (List<VideoSource>) -> Int) { if (editors[id] === place) editors.remove(id) }
+    fun say(message: String?) = _state.update { it.copy(message = message) }
+    fun changed() = _state.update { it.copy(changes = it.changes + 1) }
+    /** La lista ya ha abierto el proyecto nuevo, o ya no toca abrirlo. */
+    fun seen() = _state.update { it.copy(created = null) }
+    fun heard(id: String) = _state.update { if (it.note?.first == id) it.copy(note = null) else it }
+
+    /** Vídeos para un proyecto nuevo ([p] null) o para [p]; con [files], de Archivos en vez de Fotos. */
+    fun pick(p: VideoProject?, files: Boolean, ui: CoroutineContext, name: () -> String = { "" }) {
+        if (_state.value.busy) return
+        val room = p?.let(VideoProjects::room) ?: VideoProjects.SOURCES
+        _state.update { it.copy(message = null, note = null, created = null) }
+        if (room == 0) { tell(p?.id, "No caben más: ${VideoProjects.SOURCES} vídeos distintos y ${VideoEdit.LIMIT} trozos por proyecto."); return }
+        val got = { paths: List<String>, err: String? ->
+            _state.update { it.copy(receiving = 0) }
+            if (paths.isEmpty()) tell(p?.id, err) else keep(p?.id, room, paths, err, name, ui)
+        }
+        if (files) VideoPicker.pickFile(got) else VideoPicker.pick(minOf(room, AT_ONCE), { n -> _state.update { it.copy(receiving = n, id = p?.id) } }, got)
+    }
+
+    private fun tell(id: String?, text: String?) = _state.update { if (id == null) it.copy(message = text) else it.copy(note = text?.let { t -> id to t }) }
+
+    private fun keep(id: String?, room: Int, paths: List<String>, err: String?, name: () -> String, ui: CoroutineContext) {
+        _state.update { it.copy(saving = true, id = id) }
+        val title = name()
+        work.launch(ui) {
+            var made: String? = null; var note: String?
+            try {
+                if (id == null) {
+                    val (r, n) = withContext(Dispatchers.Default) { VideoProjects.create(paths, title) }
+                    made = r.getOrNull()?.id; note = n ?: r.exceptionOrNull()?.message
+                } else {
+                    val (fresh, n) = withContext(Dispatchers.Default) { VideoProjects.take(id, room, paths) }
+                    note = n
+                    // Mientras llegaban se ha podido seguir dividiendo y duplicando: quizá ya no quepan todos.
+                    val on = if (fresh.isEmpty()) 0 else put(id, fresh); val out = fresh.drop(on.coerceAtLeast(0))
+                    if (out.isNotEmpty()) { withContext(Dispatchers.Default) { VideoProjects.discard(id, out) }; note = if (on < 0) "No se han podido añadir: el proyecto no se puede guardar ahora." else listOfNotNull(n, (if (out.size == 1) "Uno no se ha añadido" else "${out.size} no se han añadido") + ": caben ${VideoEdit.LIMIT} trozos por proyecto.").joinToString(" ") }
+                }
+            } catch (_: Exception) { note = "No se han podido traer los vídeos." }
+            withContext(Dispatchers.Default) { paths.forEach(PhotoExport::discard) }
+            val text = listOfNotNull(err, note).distinct().joinToString(" ").ifEmpty { null }
+            // Con algo que leer no se abre solo.
+            _state.update { it.copy(saving = false, created = made.takeIf { text == null }, changes = it.changes + 1) }
+            tell(id, text)
+        }
+    }
+
+    /** Cuántos se han puesto. Negativo si el proyecto se ha borrado mientras tanto o no se deja guardar. */
+    private fun put(id: String, fresh: List<VideoSource>): Int {
+        if (id in _state.value.deleting) return -1
+        editors[id]?.let { return it(fresh) }
+        val e = VideoProjects.open(id).first; val p = e.project ?: return -1; val l = VideoProjects.fit(p, fresh)
+        return if (l.isEmpty()) 0 else if (VideoProjects.save(VideoProjects.place(p, l, p.edit.clips.lastIndex)).isSuccess) l.size else -1
+    }
+
+    /** Desde aquí el proyecto deja de salir en la lista. */
+    fun delete(id: String, ui: CoroutineContext) {
+        if (id in _state.value.deleting) return
+        PhotoExporter.forget(id); VideoProjects.dropUnsaved(id)
+        _state.update { it.copy(deleting = it.deleting + id, message = null) }
+        work.launch(ui) {
+            val ok = try { withContext(Dispatchers.Default) { VideoProjects.delete(id) } } catch (_: Exception) { false }
+            _state.update { it.copy(deleting = it.deleting - id, message = if (ok) it.message else "No se ha podido borrar del todo. Vuelve a intentarlo.", changes = it.changes + 1) }
+        }
+    }
+}

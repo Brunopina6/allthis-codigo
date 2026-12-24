@@ -1,5 +1,27 @@
 # Progreso
 
+## 24-dic-2026 · Editor de vídeo, bloque 3a: unir, recortar, ordenar y exportar (hecho en el PC; ningún vídeo de verdad todavía)
+
+- «Editor de vídeo», en Herramientas › Fotos, vídeo y diseño. Se eligen uno o varios vídeos de Fotos o de Archivos y se ponen en ese orden.
+- Línea de tiempo con miniaturas: arrastrar mueve, pellizcar amplía, tocar lleva ahí y los bordes recortan. Botones para dividir, empezar o
+  acabar aquí, mover, duplicar y quitar, siempre sobre el trozo que se ve. Deslizadores que van fotograma a fotograma.
+- Se guarda solo, con deshacer y rehacer. Se puede seguir montando mientras llegan más vídeos.
+- Exporta a Fotos o para compartir, hasta en 4K; avisa de cómo va, se puede cancelar y lo escrito se comprueba al acabar.
+
+Pruebas, con un motor ficticio porque AVFoundation no existe en el PC:
+- Batería de 82 clases (1224 pruebas), EXIT 0. Nuevas: VideoMontajeTest (16) y VideoPantallaTest (21). Compila para iPhone (EXIT 0).
+- Dos revisiones independientes: la primera encontró 9 defectos distintos, y uno podía cerrar la app en el iPhone al abrir un proyecto; la
+  segunda, uno. Todos corregidos, con prueba salvo lo que solo existe en iOS. Lo cambiado tras la segunda no ha tenido otra lectura:
+  parar la línea de tiempo con el dedo y guardar el recorte a medias al salir de la app.
+- Fase roja: 47 fallos metidos y 47 detectados, diez de ellos después de reforzar las pruebas.
+- Capturas a 320 y 430 con letra 100, 150 y 200 %, tumbado y en todos los temas; miradas unas quince.
+
+Sin probar en iPhone: todo lo que hace AVFoundation. Ver y oír el montaje, traer vídeos (también de iCloud), miniaturas, exportar, vídeos HDR,
+girados o de distinto tipo juntos, llamadas a mitad, tiempo, memoria y batería; además, tocar con el dedo y VoiceOver.
+
+Límites: el HDR sale con color normal; si se sale de AllThis, iOS puede cortar la exportación; las copias de los vídeos entran en la copia de
+iCloud del iPhone (por decidir).
+
 ## 24-dic-2026 · Editor de fotos, bloque 2h: elegir un objeto tocándolo (hecho en el PC; sin ver lo que encuentra Vision)
 
 - En Zonas, «Objeto»: el iPhone separa lo que destaca, cada cosa con su contorno y su número. Se tocan una o varias y «Usar» las convierte

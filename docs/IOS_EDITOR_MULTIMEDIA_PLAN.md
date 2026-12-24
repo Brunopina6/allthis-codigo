@@ -190,12 +190,14 @@ medicamentos; 5) mi alquiler.
 |---|---|
 | 1 | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 1b. Fidelidad del original | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
-| 2–8 | Pendientes |
+| 2a–2h | **Hechos en el PC** (22 al 24-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar |
+| 3a. Base de vídeo | **Hecha en el PC** (24-dic) con un motor de mentira. Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
+| 3b–8 | Pendientes |
 | Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 pendiente: necesita el motor de vídeo (bloques 3 a 5) |
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (24-dic-2026, bloques 1 y 2a–2h, y D1–D6 terminados en el PC)
+## Punto de reanudación (24-dic-2026, bloques 1, 2a–2h y 3a, y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -239,12 +241,19 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
      `PhotoRaw*.kt`; qué se trae de Fotos, en `PhotoArrival`; `EditorRawTest`.
    - 2h, elegir uno o varios objetos tocándolos: hecho en el PC, sin ver lo que encuentra Vision. `data/PhotoThings.kt`,
      `ui/PhotoThingsPanel.kt`, `PhotoFinder.things`; `EditorObjetoTest`. La rejilla va sobre lo que se ve: tocar, contorno y número salen de ella.
-   - Sigue el bloque 3 (base de vídeo). Decidido:
+   - Bloque 3 (base de vídeo), 3a hecho en el PC sin haber visto, traído ni exportado ningún vídeo de verdad. Decidido:
      - Tiempo en 1/240000 de segundo: los fotogramas habituales (23,976 a 240 por segundo) son enteros.
      - Una pista de trozos, uno detrás de otro; recortar o quitar corre los de detrás.
-     - Motor: AVMutableComposition y un compositor propio (AVVideoCompositing, iOS 7). Recibe cada fotograma en su tamaño, así que admite
-       vídeos de distinta orientación, y servirá para capas y transiciones.
-     - Entregas: 3a, proyecto, traer vídeos, ver, recortar, dividir, ordenar y exportar en HEVC; 3b, velocidad, volumen, formato y color.
+     - Motor: AVMutableComposition con el compositor de Apple e instrucciones de capa. Cambia lo decidido antes (un compositor propio,
+       AVVideoCompositing): escrito en Kotlin no se puede comprobar desde Windows, y para colocar trozos no hace falta. Llegará con el color.
+     - Un solo `VideoPlan` dice qué se ve y cuándo; la vista previa y la exportación salen de él.
+     - El tamaño y la forma del resultado son los del primer trozo; los demás van enteros sobre negro hasta que llegue el formato (3b).
+     - Las herramientas valen siempre para el trozo que está bajo la marca: no hay que seleccionar antes.
+     - Entregas: 3a, proyecto, traer vídeos, ver, recortar, dividir, ordenar y exportar en HEVC (hecha); 3b, velocidad, volumen, formato y color.
+     - Piezas: `data/VideoEdit.kt`, `VideoEngine.kt`, `VideoPicker.kt`, `VideoProjects.kt`, `VideoShelf.kt`, `VideoStrip.kt`; `ui/VideoDesk.kt`
+       (el estado), `VideoTimeline.kt`, `VideoEditor.kt`, `VideoEditorHome.kt`, `VideoSurface.kt`; en iOS `Video*Ios.kt` y `AwakeIos.kt`.
+       Pruebas: `VideoMontajeTest`, `VideoPantallaTest`, con el motor de mentira de `VideoFicticio.kt`.
+     - Por decidir: las copias de los vídeos entran en la copia de iCloud del iPhone y pueden llenarla.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 

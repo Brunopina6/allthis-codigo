@@ -1,5 +1,17 @@
 # Changelog
 
+## Sin versión · Editor de vídeo · 24-dic-2026 · sin publicar
+
+- **Editor de vídeo nuevo**, en Herramientas › Fotos, vídeo y diseño:
+  - elige uno o varios vídeos, de Fotos o de Archivos; se ponen en el orden en que los toques;
+  - divide, recorta, duplica, ordena y quita trozos, con el dedo en la línea de tiempo o fotograma a fotograma con botones;
+  - «Empezar aquí» y «Acabar aquí» quitan de un toque lo que sobra;
+  - exporta hasta en 4K, a Fotos o para compartir, con aviso de cómo va y botón de cancelar.
+- **Los vídeos de tu fototeca no cambian.** Cada proyecto guarda copias y dice cuánto ocupa.
+- **Se guarda solo**, con deshacer y rehacer. Los proyectos no van en las copias de AllThis.
+- Límites: los vídeos HDR salen con color normal, y si sales de AllThis mientras exporta, iOS puede cortarlo.
+- Pendiente de probar en un iPhone: todavía no se ha visto ni exportado ningún vídeo de verdad.
+
 ## Sin versión · Estudio de diseño · 23-dic-2026 · sin publicar
 
 - **Estudio de diseño nuevo**, en Herramientas › Fotos y diseño: carteles, invitaciones, tarjetas, publicaciones, presentaciones y documentos.

@@ -1,0 +1,279 @@
+package com.allthis.ios.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.FirstPage
+import androidx.compose.material.icons.outlined.LastPage
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.allthis.core.designsystem.component.ChoiceChips
+import com.allthis.core.designsystem.component.EmptyState
+import com.allthis.core.designsystem.component.Pill
+import com.allthis.core.designsystem.component.PrimaryButton
+import com.allthis.core.designsystem.component.ScreenTopBar
+import com.allthis.core.designsystem.component.SubtleButton
+import com.allthis.core.designsystem.component.pressable
+import com.allthis.core.designsystem.icon.AllThisIcons
+import com.allthis.core.designsystem.theme.AllThisColors
+import com.allthis.core.designsystem.theme.Radii
+import com.allthis.ios.OverrideBack
+import com.allthis.ios.data.Biometrics
+import com.allthis.ios.data.Device
+import com.allthis.ios.data.ExportState
+import com.allthis.ios.data.PhotoExporter
+import com.allthis.ios.data.VideoExport
+import com.allthis.ios.data.VideoPicker
+import com.allthis.ios.data.VideoPlan
+import com.allthis.ios.data.VideoProjects
+import com.allthis.ios.data.VideoRequest
+import com.allthis.ios.data.VideoShelf
+import com.allthis.ios.data.VideoSource
+import com.allthis.ios.data.VideoTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+private val videoTabs = listOf(EditorTab("montaje", "Montaje", Icons.Outlined.ContentCut), EditorTab("exportar", "Exportar", AllThisIcons.Export))
+
+/** Tamaños de lo exportado: el lado mayor. Nunca más que el primer vídeo. */
+internal enum class VideoSize(val label: String, val side: Int) { FULL("Original, hasta 4K", VideoPlan.SIDE), HD("1080p", 1920), SMALL("720p", 1280) }
+
+@Composable
+fun VideoEditorScreen(id: String, onBack: () -> Unit) {
+    val (entry, stillUnsaved) = remember(id) { VideoProjects.open(id) }
+    val loaded = entry.project
+    if (loaded == null || entry.problem != null) {
+        Column(Modifier.fillMaxSize()) {
+            ScreenTopBar("Editor de vídeo", onBack)
+            EmptyState(AllThisIcons.Warning, "No se puede abrir este proyecto", "${entry.problem ?: "No se encuentra"}. No se ha borrado ni cambiado nada.", Modifier.fillMaxWidth().testTag("video-problema"))
+        }
+        return
+    }
+    // Lo que ya no usa ningún paso se quita al abrir, cuando no hay nada a medias.
+    val desk = remember(id) { VideoDesk(if (stillUnsaved == null && !PhotoExporter.busy && VideoShelf.state.value.let { !it.busy || it.id != id }) VideoProjects.tidy(loaded) else loaded, stillUnsaved) }
+    var tab by remember(id) { mutableStateOf("montaje") }
+    var size by remember(id) { mutableStateOf(VideoSize.FULL) }
+    var askLeave by remember(id) { mutableStateOf(false) }
+    val ui = LocalUiContext.current; val main = mainContext()
+    val shelf by VideoShelf.state.collectOnUi()
+    val exports by PhotoExporter.states.collectOnUi(); val export = exports[id]
+
+    fun leave() {
+        desk.pause(); desk.settle()
+        // Si no se pudo guardar, se intenta otra vez y, si sigue sin poderse, se pregunta antes de salir.
+        if (desk.saveError != null) desk.retrySave()
+        if (desk.saveError != null) askLeave = true else onBack()
+    }
+    OverrideBack { leave() }
+    DisposableEffect(id) {
+        val place: (List<VideoSource>) -> Int = { desk.bring(it) }
+        VideoShelf.attach(id, place)
+        val stop = Biometrics.onBackground { desk.pause(); desk.settle() }
+        onDispose {
+            VideoShelf.detach(id, place); stop(); VideoShelf.heard(id)
+            desk.settle()
+            // La pantalla también se cierra sola (bloqueo de la app, un enlace): lo que no quepa en el disco se guarda para volver.
+            if (desk.saveError != null) desk.retrySave()
+            if (desk.saveError != null) VideoProjects.keepUnsaved(desk.project)
+            desk.release()
+        }
+    }
+    LaunchedEffect(export) { withContext(ui) { val s = export; if (s is ExportState.Ready) { PhotoExporter.shared(s); Device.share(s.paths.first()) } } }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            EditorAction(AllThisIcons.Back, "Volver", ::leave, Modifier.testTag("editor-volver"))
+            Box(Modifier.weight(1f))
+            EditorAction(AllThisIcons.Undo, "Deshacer", desk::undo, Modifier.testTag("editor-deshacer"), enabled = desk.canUndo)
+            EditorAction(AllThisIcons.Undo, "Rehacer", desk::redo, Modifier.testTag("editor-rehacer"), enabled = desk.canRedo, mirrored = true)
+        }
+        SaveErrorRow(desk.saveError, desk::retrySave)
+        if (tab != "exportar") ExportOutcomeRow(export) { desk.pause(); desk.settle(); tab = "exportar" }
+        BringingRow(shelf, id)
+        val view: @Composable (Modifier) -> Unit = { m -> VideoView(desk, m) }
+        val panel: @Composable (Modifier) -> Unit = { m ->
+            Column(m.verticalScroll(key(tab) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (tab == "montaje") CutPanel(desk, !shelf.busy) { VideoShelf.pick(desk.project, it, main) }
+                else VideoExportPanel(desk, export, exports.values.any { it is ExportState.Working }, size, { size = it }) { r ->
+                    desk.pause(); desk.settle(); val p = desk.project
+                    PhotoExporter.start(id, r, main, VideoExport.words) { cancelled, say -> withContext(Dispatchers.Default) { VideoExport.render(p, r.side, cancelled, say) } }
+                }
+            }
+        }
+        val tabs: @Composable () -> Unit = { EditorTabs(videoTabs, tab, { desk.settle(); tab = it }) }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            // Tumbado (o poca altura): el vídeo a un lado y lo demás al otro.
+            if (maxWidth > maxHeight * 1.25f) Row(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).fillMaxHeight()) { view(Modifier.weight(1f).fillMaxWidth()); Transport(desk) }
+                Column(Modifier.weight(1f).fillMaxHeight()) { if (tab == "montaje") VideoTimeline(desk); panel(Modifier.weight(1f)); tabs() }
+            } else {
+                val limit = maxHeight * if (tab == "montaje") 0.32f else 0.46f
+                Column(Modifier.fillMaxSize()) {
+                    view(Modifier.weight(1f).fillMaxWidth()); Transport(desk)
+                    if (tab == "montaje") VideoTimeline(desk)
+                    panel(Modifier.fillMaxWidth().heightIn(max = limit).testTag("editor-panel")); tabs()
+                }
+            }
+        }
+    }
+
+    if (askLeave) AlertDialog(
+        onDismissRequest = { askLeave = false },
+        title = { Text("No se han podido guardar los últimos cambios") },
+        text = { Text("${desk.saveError.orEmpty()} Si sales ahora, se pierde lo que has cambiado desde el último guardado. Los vídeos están intactos.") },
+        confirmButton = { TextButton({ askLeave = false; desk.retrySave(); if (desk.saveError == null) onBack() }, Modifier.testTag("editor-salir-reintentar")) { Text("Volver a intentarlo") } },
+        dismissButton = { TextButton({ askLeave = false; desk.back(VideoProjects.load(id).project ?: loaded); onBack() }, Modifier.testTag("editor-salir-sin-guardar")) { Text("Salir sin guardar") } },
+    )
+}
+
+/** Los vídeos que se están trayendo a este proyecto, o qué ha pasado con ellos. */
+@Composable
+private fun BringingRow(s: VideoShelf.State, id: String) {
+    val mine = s.busy && s.id == id; val note = s.note?.takeIf { it.first == id }?.second
+    val text = if (mine) bringing(s) else note ?: if (s.busy) "Se están trayendo vídeos a otro proyecto. Espera a que termine para añadir más." else return
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("video-trayendo"))
+        if (mine && s.receiving > 0) SubtleButton("Cancelar", { VideoPicker.cancel() }, Modifier.testTag("video-cancelar"))
+        else if (!mine && note != null) SubtleButton("Cerrar", { VideoShelf.heard(id) }, Modifier.semantics { contentDescription = "Cerrar el aviso" }.testTag("video-aviso-cerrar"))
+    }
+}
+
+internal fun bringing(s: VideoShelf.State) = if (s.receiving > 0) (if (s.receiving == 1) "Trayendo el vídeo…" else "Trayendo ${s.receiving} vídeos…") + " Los que estén en iCloud tardan más." else "Preparando lo que ha llegado…"
+
+@Composable
+private fun VideoView(desk: VideoDesk, modifier: Modifier) = Box(modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Radii.lg)).background(AllThisColors.SurfaceSubtle), contentAlignment = Alignment.Center) {
+    val p = desk.plan
+    if (p == null) Text("Aquí no queda ningún vídeo. Añade otro, o deshaz.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp).testTag("video-sin-nada"))
+    else Box(Modifier.padding(8.dp).aspectRatio(p.width.toFloat() / p.height).semantics(mergeDescendants = true) { contentDescription = "Vista previa del vídeo" }) { VideoSurface(desk.player, Modifier.fillMaxSize()) }
+    // Al recortar: cuánto queda, que es lo que se busca.
+    if (desk.trim != null) desk.clip?.let { Pill("Queda en ${VideoTime.text(it.length)}", Modifier.align(Alignment.TopStart).padding(12.dp).testTag("video-queda"), container = AllThisColors.Surface, content = AllThisColors.Ink) }
+    desk.viewError?.let { ViewError(it, Modifier.align(Alignment.BottomCenter), desk::retryView) }
+}
+
+@Composable
+private fun Transport(desk: VideoDesk) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val on = desk.plan != null; val time = "${VideoTime.text(desk.at)} / ${VideoTime.text(desk.edit.duration)}"
+    // Al lado de los botones solo si cabe entero.
+    val stacked = LocalDensity.current.fontScale >= 1.2f || maxWidth < 380.dp || time.length > 17
+    val words: @Composable (Modifier) -> Unit = { m -> Text(time, style = MaterialTheme.typography.labelLarge, color = AllThisColors.Ink, maxLines = 1, modifier = m.semantics { contentDescription = "Va por ${VideoTime.spoken(desk.at)} de ${VideoTime.spoken(desk.edit.duration)}" }.testTag("video-tiempo")) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (stacked) words(Modifier)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (stacked) Arrangement.Center else Arrangement.Start) {
+            if (!stacked) words(Modifier.weight(1f))
+            EditorAction(Icons.Outlined.SkipPrevious, "Corte anterior", { desk.jump(false) }, Modifier.testTag("video-corte-antes"), enabled = on && desk.at > 0, named = false)
+            EditorAction(AllThisIcons.ChevronLeft, "Un fotograma atrás", { desk.step(-1) }, Modifier.testTag("video-fotograma-antes"), enabled = on && desk.at > 0, named = false)
+            EditorAction(if (desk.playing) AllThisIcons.Pause else AllThisIcons.Play, if (desk.playing) "Pausa" else "Reproducir", desk::toggle, Modifier.testTag("video-reproducir"), enabled = on, on = desk.playing, named = false)
+            EditorAction(AllThisIcons.ChevronRight, "Un fotograma adelante", { desk.step(1) }, Modifier.testTag("video-fotograma-despues"), enabled = on && desk.at < desk.end, named = false)
+            EditorAction(Icons.Outlined.SkipNext, "Corte siguiente", { desk.jump(true) }, Modifier.testTag("video-corte-despues"), enabled = on && desk.at < desk.end, named = false)
+        }
+    }
+}
+
+/** Herramienta con su nombre siempre a la vista. */
+@Composable
+private fun Tool(icon: ImageVector, label: String, tag: String, enabled: Boolean, modifier: Modifier, says: String = label, onClick: () -> Unit) {
+    val tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.55f); val d = LocalDensity.current
+    Column(
+        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(Radii.md)).pressable(enabled, onClick)
+            .semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.padding(horizontal = 2.dp, vertical = 6.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.25f))) { Text(label, style = MaterialTheme.typography.labelSmall, color = tint, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+@Composable
+private fun CutPanel(desk: VideoDesk, canAdd: Boolean, add: (files: Boolean) -> Unit) {
+    val c = desk.clip; val n = desk.edit.clips.size; val i = desk.current; val has = c != null
+    // Todas a la vista, sin buscar de lado: valen para el trozo que está bajo la marca.
+    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Row(Modifier.fillMaxWidth()) { val m = Modifier.weight(1f)
+            Tool(Icons.Outlined.ContentCut, "Dividir", "video-dividir", desk.canSplit, m, "Dividir aquí") { desk.split() }
+            Tool(Icons.Outlined.FirstPage, "Empezar aquí", "video-empezar", desk.canSplit, m, "Quitar del trozo lo de antes") { desk.cutAway(true) }
+            Tool(Icons.Outlined.LastPage, "Acabar aquí", "video-acabar", desk.canSplit, m, "Quitar del trozo lo de después") { desk.cutAway(false) }
+            Tool(AllThisIcons.Add, "Añadir", "video-anadir", canAdd, m, "Añadir vídeos detrás de este trozo") { desk.pause(); desk.settle(); add(false) }
+        }
+        Row(Modifier.fillMaxWidth()) { val m = Modifier.weight(1f)
+            Tool(AllThisIcons.Back, "Mover antes", "video-mover-antes", has && i > 0, m, "Mover el trozo antes del anterior") { desk.move(-1) }
+            Tool(AllThisIcons.Arrow, "Mover después", "video-mover-despues", has && i < n - 1, m, "Mover el trozo después del siguiente") { desk.move(1) }
+            Tool(AllThisIcons.Duplicate, "Duplicar", "video-duplicar", has && n < com.allthis.ios.data.VideoEdit.LIMIT, m, "Duplicar el trozo") { desk.duplicate() }
+            Tool(AllThisIcons.Delete, "Quitar", "video-quitar", has, m, "Quitar el trozo") { desk.remove() }
+        }
+    }
+    val s = c?.let(desk::source)
+    if (c != null && s != null) {
+        Text("Trozo ${i + 1} de $n · dura ${VideoTime.text(c.length)}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp).testTag("video-trozo"))
+        val step = s.frame.toFloat(); val least = (com.allthis.ios.data.VideoClip.LEAST * c.speed).toLong()
+        val a = max(1L, c.to - least).toFloat(); val b = minOf(c.from + least, s.duration - 1).toFloat()
+        EditorSlider("Principio", c.from.toFloat().coerceAtMost(a), 0f..a, VideoTime.text(c.from), 0f, "video-principio", { desk.trimTo(i, true, it.toLong()) }, desk::settle, reset = "Todo", resetLabel = "Empezar donde empieza el vídeo", step = step)
+        EditorSlider("Final", c.to.toFloat().coerceAtLeast(b), b..s.duration.toFloat(), VideoTime.text(c.to), s.duration.toFloat(), "video-final", { desk.trimTo(i, false, if (it >= s.duration.toFloat()) s.duration else it.toLong()) }, desk::settle, reset = "Todo", resetLabel = "Acabar donde acaba el vídeo", step = step)
+    }
+    SubtleButton("Añadir desde Archivos", { desk.pause(); desk.settle(); add(true) }, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("video-anadir-archivos"), icon = AllThisIcons.Files, enabled = canAdd)
+}
+
+@Composable
+private fun VideoExportPanel(desk: VideoDesk, state: ExportState?, busy: Boolean, size: VideoSize, onSize: (VideoSize) -> Unit, start: (VideoRequest) -> Unit) {
+    val p = desk.project; val plan = remember(p.history, size) { VideoPlan.of(p.edit, p.sources, size.side) }
+    val whole = remember(p.history) { VideoPlan.of(p.edit, p.sources) }?.let { max(it.width, it.height) } ?: 0
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ExportStatus(state, busy) { start(it as? VideoRequest ?: VideoRequest(true, size.side)) }
+        PrimaryButton("Guardar en Fotos", { start(VideoRequest(true, size.side)) }, Modifier.fillMaxWidth().testTag("editor-a-fotos"), enabled = !busy && plan != null, icon = AllThisIcons.Video)
+        SubtleButton("Compartir o guardar en Archivos", { start(VideoRequest(false, size.side)) }, Modifier.fillMaxWidth().testTag("editor-compartir"), icon = AllThisIcons.Share, enabled = !busy && plan != null)
+        if (plan == null) Text("No hay nada que exportar. Añade un vídeo.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
+        else Text("${plan.width} × ${plan.height} · ${VideoTime.text(plan.duration)} · ${(VideoTime.SECOND / plan.frame.toDouble()).roundToInt()} fotogramas por segundo", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("editor-medidas"))
+        // Solo los que cambian algo: más grande que el original no se vería mejor.
+        val sizes = VideoSize.entries.filter { it == VideoSize.FULL || it.side < whole }
+        if (sizes.size > 1) ChoiceChips(sizes, size, { it.label }, onSize)
+        Text("Deja AllThis abierta mientras exporta: si sales a otra app o bloqueas el iPhone, iOS puede cortarlo y habría que repetir. Dentro de AllThis puedes seguir haciendo otras cosas.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        Text("Se crea un vídeo nuevo; los originales no cambian. Los vídeos HDR salen con color normal.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+    }
+}

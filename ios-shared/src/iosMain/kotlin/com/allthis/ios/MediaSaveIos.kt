@@ -19,8 +19,8 @@ import platform.UIKit.UIPasteboard
 @OptIn(ExperimentalForeignApi::class)
 internal actual object MediaSave {
     actual fun toPhotos(bytes: ByteArray, video: Boolean, done: (String?) -> Unit) = allowed(done) { save(bytes, video, done) }
-    actual fun fileToPhotos(path: String, done: (String?) -> Unit) = allowed(done) {
-        PHPhotoLibrary.sharedPhotoLibrary().performChanges({ PHAssetCreationRequest.creationRequestForAsset().addResourceWithType(PHAssetResourceTypePhoto, fileURL = NSURL.fileURLWithPath(path), options = null) }) { ok, _ -> done(if (ok) null else NO) }
+    actual fun fileToPhotos(path: String, video: Boolean, done: (String?) -> Unit) = allowed(done) {
+        PHPhotoLibrary.sharedPhotoLibrary().performChanges({ PHAssetCreationRequest.creationRequestForAsset().addResourceWithType(if (video) PHAssetResourceTypeVideo else PHAssetResourceTypePhoto, fileURL = NSURL.fileURLWithPath(path), options = null) }) { ok, _ -> done(if (ok) null else NO) }
     }
 
     private const val NO = "Fotos no ha podido guardarlo"

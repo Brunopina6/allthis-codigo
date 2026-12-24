@@ -37,6 +37,8 @@ interface ExportAsk {
     val only: Int? get() = null
     /** Los proyectos de un lote; vacío si es uno solo. */
     val ids: List<String> get() = emptyList()
+    /** Un vídeo va siempre por archivo: puede ocupar gigas. */
+    val video: Boolean get() = false
 }
 
 data class ExportRequest(override val toPhotos: Boolean = true, val size: ExportSize = ExportSize.FULL, val quality: ExportQuality = ExportQuality.HIGH) : ExportAsk
@@ -120,10 +122,10 @@ internal object PhotoExporter {
                     // Varias: una detrás de otra y en orden, con una sola en memoria.
                     if (paths.size > 1 && run === me) put(ExportState.Working(id, "Guardando en Fotos: ${n + 1} de ${paths.size}…", canCancel = false))
                     // Un PNG de una foto grande puede pesar más de lo que conviene tener en memoria: ese lo lee Fotos del archivo.
-                    val big = (AppDisk.size(paths[n]) ?: 0) > whole; val bytes = if (big) null else withContext(Dispatchers.Default) { PhotoProjects.bytesOf(paths[n]) }
+                    val big = r.video || (AppDisk.size(paths[n]) ?: 0) > whole; val bytes = if (big) null else withContext(Dispatchers.Default) { PhotoProjects.bytesOf(paths[n]) }
                     err = if (bytes == null && !big) "No se ha podido leer la foto exportada." else suspendCancellableCoroutine<String?> { c ->
                         val done = { e: String? -> if (c.isActive) c.resume(e) }
-                        if (bytes != null) MediaSave.toPhotos(bytes, video = false, done) else MediaSave.fileToPhotos(paths[n], done)
+                        if (bytes != null) MediaSave.toPhotos(bytes, video = false, done) else MediaSave.fileToPhotos(paths[n], r.video, done)
                     }
                     if (err == null) kept += paths[n++]
                 }

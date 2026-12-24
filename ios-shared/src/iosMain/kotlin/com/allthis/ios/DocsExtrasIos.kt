@@ -57,13 +57,13 @@ actual object ScreenShow {
     private fun apply() {
         if (saved == null) saved = UIScreen.mainScreen.brightness
         UIScreen.mainScreen.brightness = 1.0
-        UIApplication.sharedApplication.idleTimerDisabled = true
+        com.allthis.ios.data.Awake.hold(this)
     }
 
     private fun restore() {
         saved?.let { UIScreen.mainScreen.brightness = it }
         saved = null
-        UIApplication.sharedApplication.idleTimerDisabled = false
+        com.allthis.ios.data.Awake.drop(this)
     }
 
     actual fun start() {

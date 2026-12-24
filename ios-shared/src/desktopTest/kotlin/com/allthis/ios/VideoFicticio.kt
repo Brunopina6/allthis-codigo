@@ -1,0 +1,56 @@
+package com.allthis.ios
+
+import com.allthis.ios.data.AppDisk
+import com.allthis.ios.data.VideoFake
+import com.allthis.ios.data.VideoPlan
+import com.allthis.ios.data.VideoPlayer
+import com.allthis.ios.data.VideoSource
+import com.allthis.ios.data.VideoTime
+import java.awt.Color
+import java.awt.Font
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.io.File
+import javax.imageio.ImageIO
+
+/** Vídeos de mentira: un archivo de texto con sus medidas. No prueba AVFoundation, que solo existe en el iPhone: prueba todo lo que se le pide. */
+internal class VideoFicticio : VideoFake {
+    class Tocador(val time: (Long) -> Unit, val end: () -> Unit, val error: (String) -> Unit) : VideoPlayer {
+        val planes = mutableListOf<Pair<VideoPlan, Long>>(); val sitios = mutableListOf<Long>(); var suena = false; var soltado = false
+        override fun load(plan: VideoPlan, dir: String, at: Long) { suena = false; for (p in plan.parts) check(File(dir, p.file).exists()); planes += plan to at }
+        override fun play() { suena = true }
+        override fun pause() { suena = false }
+        override fun seek(t: Long) { check(t in 0 until planes.last().first.duration) { "$t" }; sitios += t }
+        override fun release() { suena = false; soltado = true }
+    }
+    val tocadores = java.util.concurrent.CopyOnWriteArrayList<Tocador>(); val pedidas = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>(); val exportados = java.util.concurrent.CopyOnWriteArrayList<VideoPlan>()
+    var falla: String? = null; var alLeer: () -> Unit = {}; var espera: (() -> Unit)? = null; var mal: (VideoSource) -> VideoSource = { it }
+    val t get() = tocadores.last()
+
+    override fun info(path: String): Pair<VideoSource?, String?> {
+        alLeer(); val l = File(path).readText().split(';'); if (l.size < 5) return null to "Este iPhone no puede leer ese vídeo."
+        return VideoSource(path.substringAfterLast('/'), l[0].toInt(), l[1].toInt(), l[2].toLong(), l[3].toFloat(), l[4].toBoolean()) to null
+    }
+    override fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) {
+        val s = info(path).first!!; val tono = File(path).readText().split(';').getOrNull(5)?.toFloatOrNull() ?: 0.55f
+        for (t in times) { if (!go()) return; check(t in 0 until s.duration) { "$t de ${s.duration}" }; pedidas += path.substringAfterLast('/') to t
+            val k = side / maxOf(s.width, s.height).toFloat(); val im = BufferedImage((s.width * k).toInt(), (s.height * k).toInt(), BufferedImage.TYPE_INT_RGB)
+            im.createGraphics().apply { color = Color.getHSBColor(tono, 0.45f, 0.45f + 0.4f * t / s.duration); fillRect(0, 0, im.width, im.height); color = Color.WHITE; font = Font("SansSerif", Font.BOLD, im.height / 4); drawString(VideoTime.text(t).dropLast(2), im.width / 8, im.height * 5 / 8); dispose() }
+            each(t, ByteArrayOutputStream().also { ImageIO.write(im, "jpg", it) }.toByteArray()) }
+    }
+    override fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? {
+        exportados += plan; progress(0.424f); espera?.invoke(); if (!go()) { File(out).apply { parentFile.mkdirs(); writeText("a medias") }; return "cancelado" }; falla?.let { File(out).apply { parentFile.mkdirs(); writeText("a medias") }; return it }
+        for (p in plan.parts) check(File(dir, p.file).exists())
+        val s = mal(VideoSource("x", plan.width, plan.height, plan.duration, 30f)); File(out).apply { parentFile.mkdirs() }.writeText("${s.width};${s.height};${s.duration};30;true"); progress(1f); return null
+    }
+    override fun player(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit) = Tocador(onTime, onEnd, onError).also { tocadores += it }
+
+    companion object {
+        const val S = VideoTime.SECOND
+        private var n = 0
+        /** Como lo entrega el selector: en una carpeta temporal propia. */
+        fun archivo(seg: Double, w: Int = 1920, h: Int = 1080, fps: Float = 30f, sonido: Boolean = true, tono: Float = 0.55f, ext: String = "mov") =
+            File(AppDisk.temp(), "compartir-video-${n++}/video.$ext").also { it.parentFile.mkdirs(); it.writeText("$w;$h;${(seg * S).toLong()};$fps;$sonido;$tono") }.path.replace('\\', '/')
+        fun roto() = File(AppDisk.temp(), "compartir-video-${n++}/video.mov").also { it.parentFile.mkdirs(); it.writeText("nada") }.path.replace('\\', '/')
+    }
+}

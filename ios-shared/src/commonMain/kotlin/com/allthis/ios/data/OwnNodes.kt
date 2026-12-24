@@ -16,10 +16,12 @@ object OwnNodes {
     internal const val SHORTCUTS = "auto.shortcuts"
     /** Comparador inteligente (17-dic): código de barras o nombre → precios de fuentes abiertas. Va justo detrás de la lista de la compra. */
     internal const val COMPARE = "shopping.compare"
-    /** Editor de fotos (22-dic). Solo se anuncia lo que ya funciona; el vídeo llegará con su bloque. */
+    /** Editor de fotos (22-dic). Solo se anuncia lo que ya funciona. */
     internal const val EDITOR = "tools.editor"
     /** Estudio de diseño (23-dic): carteles, invitaciones, tarjetas y publicaciones. */
     internal const val DESIGN = "tools.design"
+    /** Editor de vídeo (24-dic). Solo se anuncia lo que ya hace. */
+    internal const val VIDEO = "tools.video"
 
     val all: List<NodeEntry> = listOf(
         NodeEntry(
@@ -40,6 +42,11 @@ object OwnNodes {
         NodeEntry(
             DESIGN, "NODE-DIS", "Estudio de diseño", NodeKind.SUBNODE, NodeIds.AREA_TOOLS, ModuleStatus.IMPLEMENTED,
             functions = listOf("Carteles, invitaciones, tarjetas y publicaciones", "Textos, fotos y formas con capas y guías", "Exportar en PNG, JPEG o PDF"),
+            target = NodeTarget("editor"), version = "iPhone 0.16",
+        ),
+        NodeEntry(
+            VIDEO, "NODE-VID", "Editor de vídeo", NodeKind.SUBNODE, NodeIds.AREA_TOOLS, ModuleStatus.IMPLEMENTED,
+            functions = listOf("Unir vídeos y ordenarlos", "Dividir y recortar al fotograma", "Exportar hasta en 4K sin tocar los originales"),
             target = NodeTarget("editor"), version = "iPhone 0.16",
         ),
     )

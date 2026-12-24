@@ -209,6 +209,9 @@ sealed interface Screen {
     data object DesignTemplates : Screen
     data object DesignKit : Screen
     data class PhotoProject(val id: String) : Screen
+    /** Editor de vídeo (24-dic): elegir vídeos y proyectos; [VideoProject] abre uno. */
+    data object VideoEditor : Screen
+    data class VideoProject(val id: String) : Screen
     data object DeviceTools : Screen
     // Captura: tiques, nóminas, Atajos y enlaces allthis://
     data object Receipt : Screen
@@ -331,6 +334,7 @@ object IosAvailability {
             // Editor de fotos (22-dic): nodo solo del iPhone en Herramientas.
             com.allthis.ios.data.OwnNodes.EDITOR to Screen.PhotoEditor,
             com.allthis.ios.data.OwnNodes.DESIGN to Screen.Designs,
+            com.allthis.ios.data.OwnNodes.VIDEO to Screen.VideoEditor,
             // «Gastos desde avisos del banco» (0.14): en el iPhone es la captura automática con Apple Pay y Atajos (antes decía «No en iOS»).
             "finance.bank" to Screen.BankCapture)
 
@@ -894,6 +898,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.PriceCompare -> com.allthis.ios.ui.PriceCompareScreen(store, go, back)
                         Screen.PhotoEditor -> com.allthis.ios.ui.PhotoEditorHomeScreen({ go(Screen.PhotoProject(it)) }, back)
                         is Screen.PhotoProject -> com.allthis.ios.ui.PhotoEditorScreen(s.id, back)
+                        Screen.VideoEditor -> com.allthis.ios.ui.VideoEditorHomeScreen({ go(Screen.VideoProject(it)) }, back)
+                        is Screen.VideoProject -> com.allthis.ios.ui.VideoEditorScreen(s.id, back)
                         Screen.Designs -> com.allthis.ios.ui.DesignHomeScreen({ go(Screen.Design(it)) }, { go(Screen.DesignTemplates) }, { go(Screen.DesignKit) }, back)
                         Screen.DesignKit -> com.allthis.ios.ui.DesignKitScreen(back)
                         Screen.DesignTemplates -> com.allthis.ios.ui.DesignTemplatesScreen({ go(Screen.Design(it)) }, back)
