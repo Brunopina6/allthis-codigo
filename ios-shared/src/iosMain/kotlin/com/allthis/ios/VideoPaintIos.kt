@@ -24,6 +24,7 @@ import platform.CoreVideo.CVPixelBufferGetWidth
 import platform.CoreVideo.CVPixelBufferRelease
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSError
+import platform.Foundation.NSLock
 import kotlin.math.roundToInt
 
 /**
@@ -41,12 +42,19 @@ object VideoPainterBridge {
     var impl: NativeVideoPainter? = null
 }
 
+/** Las tablas de color de un montaje. Cada una son 4 MB, y al mover un mando se pide una nueva a cada paso: se guardan solo las últimas. */
+internal class VideoPasses {
+    private val lock = NSLock()
+    private val made = VideoReserve<PhotoEdit, ColorPass>(4) { ColorPass(PhotoColor.first(it), ToneMap.of(it)) }
+    fun get(e: PhotoEdit): ColorPass { lock.lock(); try { return made[e] } finally { lock.unlock() } }
+}
+
 /**
  * Pintar un trozo: su imagen, colocada con [put] (la misma matriz que usa el compositor de Apple, contando desde arriba), con su color y
- * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
+ * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: el color del trozo siguiente. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
  */
 @OptIn(ExperimentalForeignApi::class)
-class VideoJob internal constructor(val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: ColorPass?) {
+class VideoJob internal constructor(val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: PhotoEdit?, private val passes: VideoPasses) {
     /** Cuándo empieza y cuánto dura, en 1/[scale] de segundo. */
     val start: Long get() = part.start
     val length: Long get() = part.length
@@ -60,12 +68,14 @@ class VideoJob internal constructor(val track: Int, private val part: VideoPlan.
         val w = CVPixelBufferGetWidth(to).toDouble(); val h = CVPixelBufferGetHeight(to).toDouble(); val frame = CGRectMake(0.0, 0.0, w, h)
         val black = CIImage.imageWithColor(CIColor.blackColor)
         // Sin fotograma, negro: lo mismo que hace el compositor de Apple.
-        val img = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it), w / width, h / height) }?.let { color?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
+        val img = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it), w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
         // CIRenderDestination (iOS 11) dice si ha podido dibujar; «render» a secas no, y se daría por bueno un fotograma estropeado.
         val dest = CIRenderDestination(pixelBuffer = to).apply { setColorSpace(rec709); setFlipped(false) }
         val drawn = context.startTaskToRender(img.imageByCroppingToRect(frame), toDestination = dest, error = null)?.waitUntilCompletedAndReturnError(null) != null
         if (drawn) r.finishWithComposedVideoFrame(to) else r.finishWithError(failed(3))
         CVPixelBufferRelease(to)
+        // Ya entregado este fotograma, se prepara lo del trozo siguiente: si no, el primero suyo llegaría tarde.
+        next?.let(passes::get)
     }
 
     private fun placed(src: CIImage, kx: Double, ky: Double): CIImage {

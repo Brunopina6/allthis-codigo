@@ -141,7 +141,7 @@ class VideoMontajeTest {
 
     @Test fun loDanadoSeDiceYNoSeToca() {
         val p = crea(archivo(3.0), archivo(4.0)).first.getOrThrow(); val j = File(VideoProjects.dir(p.id), "proyecto.json"); val bien = j.readText()
-        for ((t, dice) in listOf("{" to "dañado", bien.replace("\"version\":1", "\"version\":2") to "más nueva", bien.replace(p.id, "v9-9") to "no coincide", bien.replace(p.sources[0].file, "../../x.mov") to "dañado", bien.replace("\"width\":1920", "\"width\":0") to "dañado")) { j.writeText(t); VideoProjects.load(p.id).let { assertTrue(dice in it.problem.orEmpty(), "$dice: ${it.problem}"); assertNull(it.project) }; assertEquals(t, j.readText()) }
+        for ((t, dice) in listOf("{" to "dañado", bien.replace("\"version\":1", "\"version\":99") to "más nueva", bien.replace("\"version\":1", "\"version\":99").replace(p.sources[0].file, "otra-cosa.bin") to "más nueva", bien.replace(p.id, "v9-9") to "no coincide", bien.replace(p.sources[0].file, "../../x.mov") to "dañado", bien.replace("\"width\":1920", "\"width\":0") to "dañado")) { j.writeText(t); VideoProjects.load(p.id).let { assertTrue(dice in it.problem.orEmpty(), "$dice: ${it.problem}"); assertNull(it.project) }; assertEquals(t, j.readText()) }
         j.writeText(bien); File(VideoProjects.dir(p.id), p.sources[0].file).delete(); assertEquals("Falta la copia de un vídeo", VideoProjects.load(p.id).problem)
         // Si ese vídeo ya no lo usa ningún paso, no estorba.
         j.writeText(bien); VideoProjects.save(p.copy(history = VideoHistory(listOf(p.edit.remove(0))))).getOrThrow(); assertNull(VideoProjects.load(p.id).problem); j.delete(); assertTrue("No se puede leer" in VideoProjects.load(p.id).problem!!)

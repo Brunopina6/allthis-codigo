@@ -27,6 +27,8 @@ internal class VideoFicticio : VideoFake {
     }
     val tocadores = java.util.concurrent.CopyOnWriteArrayList<Tocador>(); val pedidas = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>(); val exportados = java.util.concurrent.CopyOnWriteArrayList<VideoPlan>()
     /** Fotogramas sueltos: las muestras de color. */
+    /** De qué tamaño se piden las tiras de miniaturas. */
+    val lados: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     val muestras = java.util.concurrent.atomic.AtomicInteger()
     var falla: String? = null; var alLeer: () -> Unit = {}; var espera: (() -> Unit)? = null; var mal: (VideoSource) -> VideoSource = { it }
     val t get() = tocadores.last()
@@ -37,7 +39,7 @@ internal class VideoFicticio : VideoFake {
     }
     override fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) {
         val s = info(path).first!!; val tono = File(path).readText().split(';').getOrNull(5)?.toFloatOrNull() ?: 0.55f
-        if (times.size == 1) muestras.incrementAndGet()
+        if (times.size == 1) muestras.incrementAndGet() else lados += side
         for (t in times) { if (!go()) return; check(t in 0 until s.duration) { "$t de ${s.duration}" }; pedidas += path.substringAfterLast('/') to t
             val k = side / maxOf(s.width, s.height).toFloat(); val im = BufferedImage((s.width * k).toInt(), (s.height * k).toInt(), BufferedImage.TYPE_INT_RGB)
             im.createGraphics().apply { color = Color.getHSBColor(tono, 0.45f, 0.45f + 0.4f * t / s.duration); fillRect(0, 0, im.width, im.height); color = Color.WHITE; font = Font("SansSerif", Font.BOLD, im.height / 4); drawString(VideoTime.text(t).dropLast(2), im.width / 8, im.height * 5 / 8); dispose() }

@@ -34,16 +34,23 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
             val k = min(1.0, side / max(bw, bh))
             // HEVC y H.264 guardan el color de dos en dos píxeles: medidas pares.
             fun even(v: Double) = max(2, (v * k / 2).roundToInt() * 2)
-            val w = like?.width ?: even(bw); val h = like?.height ?: even(bh); var at = 0L
-            return VideoPlan(w, h, l.minOf { it.second.frame }.coerceAtLeast(VideoTime.SECOND / 60), l.map { (c, s) ->
+            val w = like?.width ?: even(bw); val h = like?.height ?: even(bh); val starts = e.copy(clips = l.map { it.first }).starts
+            return VideoPlan(w, h, l.minOf { it.second.frame }.coerceAtLeast(VideoTime.SECOND / 60), l.mapIndexed { i, (c, s) ->
                 val side1 = if (c.turns % 2 == 1) s.height else s.width; val side2 = if (c.turns % 2 == 1) s.width else s.height; val zx = w / side1.toFloat(); val zy = h / side2.toFloat()
                 val z = (if (c.fill) max(zx, zy) else min(zx, zy)) * c.zoom; val pw = side1 * z; val ph = side2 * z
                 // Un par de píxeles de diferencia por redondear no dejan una raya negra.
                 val fw = if (abs(w - pw) < 2.5f) w.toFloat() else pw; val fh = if (abs(h - ph) < 2.5f) h.toFloat() else ph; val (up, down) = c.fades
-                Part(c.file, at, c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color).also { at += c.length }
+                Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color)
             })
         }
     }
+}
+
+/** Lo que cuesta preparar, sin pasar de [most]: sale lo que más tiempo lleva sin usarse. Sin cerrojo: quien lo use desde varios hilos pone el suyo. */
+internal class VideoReserve<K, V : Any>(private val most: Int, private val make: (K) -> V) {
+    private val got = LinkedHashMap<K, V>()
+    operator fun get(k: K): V { val v = got.remove(k) ?: run { while (got.size >= most) got.remove(got.keys.first()); make(k) }; got[k] = v; return v }
+    val size: Int get() = got.size
 }
 
 /** Colocar un trozo dentro de la imagen. */

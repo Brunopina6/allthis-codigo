@@ -1,5 +1,26 @@
 # Progreso
 
+## 24-dic-2026 · Editor de vídeo, bloque 4a: cimientos (hecho en el PC; ningún vídeo de verdad todavía)
+
+- Diseño del bloque 4 en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md`, en entregas pequeñas y con dos críticas aplicadas antes de escribir código.
+- Datos: si al abrir un proyecto hay trozos que no se entienden, se quitan, se avisa y queda una copia de cómo estaba (`antes-….json`); mientras
+  exista, no se borra ningún vídeo suyo. Antes se podían borrar al abrirlo por segunda vez. La versión se lee antes que lo demás.
+- Lo que quedó sin guardar deja de contar en cuanto se guarda algo más nuevo: podía pisarlo.
+- Memoria: las tablas de color (4 MB cada una) llegaban a 208, unos 870 MB según las cuentas; ahora, 4 por montaje. Sin medir en un iPhone.
+- Pantalla: el primer mando de cada grupo se ve entero a 320 × 568 con letra al 200 %. La línea de tiempo conserva la ampliación y las
+  miniaturas al cambiar de grupo.
+
+Pruebas, con el motor ficticio:
+- Batería de 85 clases (1.271 pruebas), EXIT 0, y compilación de Kotlin para iPhone, EXIT 0. Nueva: VideoCimientosTest (9), con un proyecto de hoy
+  guardado como muestra fija.
+- Revisión independiente: 3 defectos; segunda lectura: 2 leves. Corregidos.
+- Fase roja: 21 cambios metidos; 19 detectados a la primera, uno tras reforzar la prueba y otro sin efecto que se pueda comprobar. Uno más,
+  para lo corregido tras la segunda lectura, detectado.
+- Dos pruebas antiguas fallaban a veces. La de duplicar un diseño leía el archivo antes de estar escrito. La de borrar un proyecto de vídeo, que en
+  el bloque 3b se dio por arreglada, chocaba con que Windows no deja borrar un archivo abierto: 1 fallo de 12 forzándolo, 0 de 60 después.
+- El disco C: del ordenador se llenó con restos de pruebas y estropeó una tanda, que se repitió entera. Las pruebas usan ahora una carpeta
+  en D: que se quita al acabar.
+
 ## 24-dic-2026 · Editor de vídeo, bloque 3b (2 de 2): color (hecho en el PC; la pieza de Swift, sin compilar)
 
 - Color por trozo: los filtros de las fotos con su muestra, los ajustes finos (luz, curvas, por color, sombras y luces) y «Mis ajustes».

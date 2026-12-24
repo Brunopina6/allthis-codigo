@@ -15,9 +15,9 @@ data class VideoStrip(val edit: VideoEdit, val at: Long, val width: Float, val k
 
     /** Las casillas entre [from] y [to] píxeles, cada una con el tiempo de su miniatura. [cell]: lo ancho que es cada una en ese archivo. */
     fun cells(from: Float, to: Float, cell: (String) -> Float): List<Cell> {
-        val out = mutableListOf<Cell>(); var start = 0L
+        val out = mutableListOf<Cell>()
         edit.clips.forEachIndexed { i, c ->
-            val a = x(start); val b = x(start + c.length); start += c.length
+            val (a, b) = span(i)
             if (b <= from || a >= to) return@forEachIndexed
             val w = cell(c.file); val step = step(w / k.toDouble() * c.speed)
             // Las casillas se cuentan desde donde empezaría el archivo: al recortar por delante, las imágenes no bailan.

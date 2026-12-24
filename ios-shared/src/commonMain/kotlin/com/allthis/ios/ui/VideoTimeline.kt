@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +71,9 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 private val RULER = 20.dp
-private val ROW = 56.dp
+internal val VIDEO_ROW = 56.dp
+/** Con poca pantalla y mucho que tocar: la imagen se queda con el resto. */
+internal val VIDEO_ROW_LOW = 28.dp
 /** Lo que se toca de cada borde, a cada lado de la línea del corte. */
 private val GRIP = 22.dp
 /** Arrastrar desde aquí es el gesto de volver: no puede, además, mover ni recortar. */
@@ -78,35 +81,40 @@ private val EDGE = 30.dp
 /** Puntos por segundo. */
 private val ZOOM = 2f..480f
 
+/** Lo que se conserva aunque la línea de tiempo no esté a la vista: la ampliación y las miniaturas que ya han llegado. */
+@Stable
+internal class TimelineView { var zoom by mutableStateOf(48f); val thumbs = VideoThumbs<ImageBitmap>(); var arrived by mutableStateOf(0) }
+
 /**
  * La línea de tiempo: los trozos, uno detrás de otro, corren bajo una marca fija en el centro. Arrastrar mueve; pellizcar amplía; tocar
  * lleva ahí; y los dos bordes del trozo que se ve lo recortan.
  */
 @Composable
-internal fun VideoTimeline(desk: VideoDesk, modifier: Modifier = Modifier) {
+internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifier = Modifier, tall: androidx.compose.ui.unit.Dp = VIDEO_ROW) {
     val density = LocalDensity.current; val scope = rememberCoroutineScope(); val ui = LocalUiContext.current
-    var zoom by remember(desk) { mutableStateOf(48f) }
     var width by remember { mutableStateOf(0) }
-    val row = with(density) { ROW.toPx() }
-    val thumbs = remember(desk) { VideoThumbs<ImageBitmap>() }; var arrived by remember(desk) { mutableStateOf(0) }
+    val row = with(density) { tall.toPx() }
+    // Las miniaturas, siempre para la altura normal: al cambiarla sirven las que ya están.
+    val fine = with(density) { (VIDEO_ROW.toPx() * 1.8f).roundToInt() }
+    val thumbs = view.thumbs
     /** El impulso al soltar. */
     val fling = remember(desk) { arrayOfNulls<Job>(1) }
     /** Dónde empieza en la pantalla: tumbado, no es en el borde. */
     val left = remember { floatArrayOf(0f) }
-    fun k() = zoom * density.density / VideoTime.SECOND
+    fun k() = view.zoom * density.density / VideoTime.SECOND
     fun strip() = VideoStrip(desk.edit, desk.seen, width.toFloat(), k())
     fun cell(f: String) = desk.project.source(f)?.let { row * (it.width / it.height.toFloat()).coerceIn(0.5f, 1.8f) } ?: row
 
-    LaunchedEffect(desk) { withContext(ui) {
+    LaunchedEffect(desk, row) { withContext(ui) {
         snapshotFlow { val w = width.toFloat(); if (w == 0f) emptySet() else strip().cells(-w / 4, w * 1.25f, ::cell).mapTo(LinkedHashSet()) { it.file to it.t } }.distinctUntilChanged().collectLatest { need ->
             val miss = need.filter { !thumbs.has(it.first, it.second) }; if (miss.isEmpty()) return@collectLatest
             delay(80)
             for ((file, l) in miss.groupBy({ it.first }, { it.second })) {
                 val fresh = kotlinx.coroutines.channels.Channel<Pair<Long, ImageBitmap>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
                 val job = launch(Dispatchers.Default) {
-                    try { VideoEngine.frames(VideoProjects.dir(desk.id) + "/" + file, l, (row * 1.8f).roundToInt(), { isActive }) { t, b -> runCatching { b.decodeToImageBitmap() }.getOrNull()?.let { fresh.trySend(t to it) } } } catch (_: Exception) { } finally { fresh.close() }
+                    try { VideoEngine.frames(VideoProjects.dir(desk.id) + "/" + file, l, fine, { isActive }) { t, b -> runCatching { b.decodeToImageBitmap() }.getOrNull()?.let { fresh.trySend(t to it) } } } catch (_: Exception) { } finally { fresh.close() }
                 }
-                for ((t, img) in fresh) { thumbs.put(file, t, img, need); arrived++ }
+                for ((t, img) in fresh) { thumbs.put(file, t, img, need); view.arrived++ }
                 job.join()
             }
         }
@@ -117,7 +125,7 @@ internal fun VideoTimeline(desk: VideoDesk, modifier: Modifier = Modifier) {
     // Los números de la regla no crecen con la letra: el tiempo, en grande, está arriba.
     val fixed = Density(density.density, density.fontScale.coerceAtMost(1.15f))
     Canvas(
-        modifier.fillMaxWidth().height(RULER + ROW + 8.dp).clipToBounds().onGloballyPositioned { left[0] = it.positionInRoot().x }.onSizeChanged { width = it.width }.testTag("video-linea")
+        modifier.fillMaxWidth().height(RULER + tall + 8.dp).clipToBounds().onGloballyPositioned { left[0] = it.positionInRoot().x }.onSizeChanged { width = it.width }.testTag("video-linea")
             .semantics {
                 contentDescription = "Línea de tiempo"; stateDescription = desk.spoken()
                 val d = desk.edit.duration.toFloat(); progressBarRangeInfo = ProgressBarRangeInfo(desk.shown.toFloat().coerceIn(0f, max(1f, d)), 0f..max(1f, d))
@@ -145,7 +153,7 @@ internal fun VideoTimeline(desk: VideoDesk, modifier: Modifier = Modifier) {
                         if (desk.trim.let { if (it == null) desk.busy || cutting else !cutting || it.i != i || it.left != side }) return@awaitEachGesture
                         // Recortando manda el dedo que empezó: con otro, el borde daría un salto.
                         if (desk.trim != null && on.none { it.id == down.id }) break
-                        if (on.size >= 2) { if (desk.trim == null) { pinch = true; moved = true; zoom = (zoom * ev.calculateZoom()).coerceIn(ZOOM); ev.changes.forEach { it.consume() } }; continue }
+                        if (on.size >= 2) { if (desk.trim == null) { pinch = true; moved = true; view.zoom = (view.zoom * ev.calculateZoom()).coerceIn(ZOOM); ev.changes.forEach { it.consume() } }; continue }
                         if (pinch) { ev.changes.forEach { it.consume() }; continue }
                         val ch = on.first(); speed.addPointerInputChange(ch); total += ch.positionChange().x
                         if (!moved) { if (abs(total) <= viewConfiguration.touchSlop) continue; if (left[0] + start.x < EDGE.toPx()) return@awaitEachGesture; moved = true; ch.consume(); continue }
@@ -177,7 +185,7 @@ internal fun VideoTimeline(desk: VideoDesk, modifier: Modifier = Modifier) {
                 }
             },
     ) {
-        arrived
+        view.arrived
         val s = strip(); val top = RULER.toPx(); val w = size.width
         // La regla.
         val tick = VideoStrip.tick(64.dp.toPx() / s.k.toDouble()); var t = max(0L, s.time(0f)) / tick * tick; val end = s.edit.duration

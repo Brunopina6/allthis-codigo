@@ -28,7 +28,6 @@ internal fun VideoColorPanel(desk: VideoDesk, part: VideoColorPart, onPart: (Vid
     val c = desk.clip ?: return Aside("Añade un vídeo para cambiar su color."); val e = c.color ?: PhotoEdit()
     val change: (PhotoEdit) -> Unit = { n -> desk.tune { it.copy(color = n) } }
     ToolChips(VideoColorPart.entries, part, { it.label }, { "video-color-${it.name.lowercase()}" }, onPart)
-    Whom(desk, "video-color", desk.edit.colorAll(desk.current) == desk.edit, { all, i -> all.colorAll(i) })
     when (part) {
         VideoColorPart.FILTERS -> { val samples by videoSamples(desk, FILTER_SAMPLES); FilterChoices(samples, e, change, desk::settle) }
         VideoColorPart.COLOR -> ColorPanel(e, view, onView, room, change, desk::settle)
@@ -37,6 +36,7 @@ internal fun VideoColorPanel(desk: VideoDesk, part: VideoColorPart, onPart: (Vid
             if (looks.looks.getOrNull().orEmpty().any { it.edit.detail != PhotoDetail() }) Aside("De tus ajustes se ponen el color y el filtro. La nitidez, el ruido y la viñeta solo están en las fotos.", "video-color-aparte")
         }
     }
+    Whom(desk, "video-color", desk.edit.colorAll(desk.current) == desk.edit, { all, i -> all.colorAll(i) })
     if (desk.edit.clips.any { it.color != null }) SubtleButton(if (desk.bare) "Volver a verlo con color" else "Verlo sin el color", { desk.compare(!desk.bare) }, Modifier.padding(horizontal = 24.dp).heightIn(min = 48.dp).testTag("video-color-comparar"), icon = AllThisIcons.Compare)
 }
 

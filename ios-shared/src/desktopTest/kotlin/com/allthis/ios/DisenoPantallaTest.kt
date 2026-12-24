@@ -401,7 +401,7 @@ class DisenoPantallaTest {
         val p = con(forma); val q = p.copy(history = p.history.push(p.page.plus(forma.copy(x = 700f)))); DesignProjects.keepUnsaved(q)
         val tmp = File(DesignProjects.path(p.id, DesignProjects.FILE) + ".tmp").apply { mkdirs(); File(this, "x").writeText("x") }
         abre(Screen.Designs); espera("diseno-copiar-${p.id}"); rule.onNodeWithTag("diseno-copiar-${p.id}").performScrollTo().performClick(); espera("diseno-lista-aviso"); assertEquals(1, DesignProjects.list().size); tmp.deleteRecursively()
-        rule.onNodeWithTag("diseno-copiar-${p.id}").performScrollTo().performClick(); rule.waitUntil(15_000) { DesignProjects.list().size == 2 }; DesignProjects.list().forEach { assertEquals(2, it.project!!.page.items.size) }
+        rule.onNodeWithTag("diseno-copiar-${p.id}").performScrollTo().performClick(); rule.waitUntil(15_000) { DesignProjects.list().let { l -> l.size == 2 && l.all { it.project != null } } }; DesignProjects.list().forEach { assertEquals(2, it.project!!.page.items.size) }
         rule.waitForIdle(); rule.onNodeWithTag("diseno-lista-aviso").assertTextContains("Copia creada", substring = true)
     }
 

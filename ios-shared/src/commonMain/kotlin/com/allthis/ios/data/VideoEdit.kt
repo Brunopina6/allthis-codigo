@@ -106,7 +106,9 @@ data class VideoClip(
 data class VideoEdit(val clips: List<VideoClip> = emptyList(), /** «9:16»; null, la del primer trozo. */ val shape: String? = null) {
     val duration: Long get() = clips.sumOf { it.length }
     fun index(id: Int?) = clips.indexOfFirst { it.id == id }
-    fun start(i: Int): Long = clips.take(i).sumOf { it.length }
+    /** Cuándo empieza cada trozo. Todo lo demás (lo que se ve, la línea de tiempo) sale de aquí. */
+    val starts: List<Long> by lazy { var t = 0L; clips.map { c -> t.also { t += c.length } } }
+    fun start(i: Int): Long = starts.getOrNull(i) ?: if (i < 0) 0 else duration
     /** Qué trozo se ve en [t] y cuánto lleva; justo en un corte, el que empieza. Al final del todo, el último. */
     fun at(t: Long): Pair<Int, Long>? {
         if (clips.isEmpty()) return null

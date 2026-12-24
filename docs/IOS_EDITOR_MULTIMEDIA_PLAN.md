@@ -193,7 +193,8 @@ medicamentos; 5) mi alquiler.
 | 2a–2h | **Hechos en el PC** (22 al 24-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 3a. Base de vídeo | **Hecha en el PC** (24-dic) con un motor de mentira. Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 3b. Velocidad, sonido, encuadre y color | **Hecho en el PC** (24-dic) con un motor de mentira. Kotlin compila para iPhone; el Swift del color, sin compilar. Simulador: sin probar. iPhone: sin probar |
-| 4–8 | Pendientes |
+| 4a. Cimientos | **Hecha en el PC** (24-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
+| 4b–8 | Pendientes |
 | Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 pendiente: necesita el motor de vídeo (bloques 3 a 5) |
 
 Nada está verificado en un iPhone.
@@ -267,7 +268,30 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
        Si falta el pintor, el grupo Color no sale y no se exporta sin su color. Cómo es: un compositor propio (AVVideoCompositing, iOS 7) escrito en Swift y registrado al arrancar, como ya se hace con
        el traductor de Apple. Solo se usa si algún trozo lleva color; los demás proyectos siguen con el compositor de Apple.
        El Swift no se compila en Windows: hará falta la compilación de GitHub en macOS y verlo en un iPhone.
-   - Sigue: bloque 4 (pistas, superposiciones, croma, transiciones y audio).
+   - Bloque 4 (pistas, superposiciones, croma, transiciones y audio). Diseño del 24-dic, con dos críticas ya aplicadas:
+     - Entregas: **4a** cimientos (datos, memoria del color y sitio en pantalla), hecha en el PC; **4b** una música de Archivos con volumen, subida y bajada;
+       **parada**: compilar el Swift en macOS y ver un vídeo de verdad en un iPhone; **4c** pista a la vista, varios sonidos, mover y recortar;
+       **4d** repetir la música y cambiar un archivo que falta; **4e** grabar voz, y después bajar la música al hablar; **4f** foto encima;
+       **4g** vídeo encima y, después, fusión; **4h** transiciones; **4i** quitar un color (croma); **4j** separar el sonido de un trozo,
+       puntos de volumen y tono (ecualizador).
+     - `clips` sigue siendo la pista base y manda en la duración; lo demás va en listas nuevas y nunca alarga el vídeo.
+     - La música va a la hora del resultado. Lo de encima, la voz y los efectos se enganchan a un momento del archivo de un trozo. Una sola función
+       recoloca los enganches al dividir (lo de después del corte pasa a la segunda mitad), recortar, duplicar, quitar y leer.
+     - `version` se calcula al guardar, mirando todo el historial: la más baja que entienda lo que hay. Se lee antes que lo demás. Hasta que haya
+       algo nuevo que guardar es siempre 1. Los campos nuevos no se escriben si no se usan.
+     - `VideoHistory.files` tiene que nombrar cada archivo nuevo, y `VideoFicticio` comprobar cada lista nueva del plan: si no, `tidy` borraría
+       copias en uso y las pruebas no lo verían.
+     - Lo de encima y las transiciones usan siempre el pintor propio. Si falta, ni se ofrece, ni se exporta, ni se enseña una vista sin ello.
+     - Antes de 4f: una tabla de color no puede borrar la transparencia (`ToneMap.table` pone alfa 1), y la reserva de tablas (4 hoy) tiene que
+       cubrir el fotograma con más piezas.
+     - Antes de 4h: distinguir cuándo empieza un trozo de desde dónde se le elige; si no, tras una orden se tocaría el trozo de al lado.
+     - Arrastrar siempre mueve la línea de tiempo; una pieza se mueve manteniéndola pulsada o con «Traer a la marca». Todo gesto tiene su botón.
+     - Un solo «Añadir», el de Montaje. No hay séptimo grupo abajo.
+     - Decidido (24-dic, por Codex): las transiciones solapan los trozos y acortan el total, sin recuperar lo recortado; se enseña la duración
+       resultante y el solape no pasa de lo disponible. Al quitar un trozo se va lo que lleva encima, con aviso y un solo Deshacer; las pistas
+       independientes se conservan y ajustan sus tiempos.
+     - Fuera del bloque 4: forma de onda, efectos de sonido incluidos, detectar voz dentro de un vídeo y una foto como trozo principal. Por esto
+       último, un vídeo con fondo verde tendrá que ir encima de otro vídeo.
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 

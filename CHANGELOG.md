@@ -13,6 +13,7 @@
   - pon la misma velocidad, sonido, encuadre o color en todos los trozos de un toque;
   - exporta hasta en 4K, a Fotos o para compartir, con aviso de cómo va y botón de cancelar.
 - **Los vídeos de tu fototeca no cambian.** Cada proyecto guarda copias y dice cuánto ocupa.
+- **Si un proyecto se estropea**, se abre lo que se entiende, se avisa y se guarda una copia de cómo estaba, sin borrar sus vídeos.
 - **Se guarda solo**, con deshacer y rehacer. Los proyectos no van en las copias de AllThis.
 - **Editor de fotos:** un toque que tiembla sobre la foto al recortar ya no crea un paso, y arrastrarla desde el borde ya no cierra el editor.
 - Límites: la nitidez, el ruido y la viñeta solo están en las fotos; el volumen no pasa del 100 %; los vídeos HDR salen con color normal, y si sales de AllThis mientras exporta, iOS puede cortarlo.

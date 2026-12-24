@@ -66,7 +66,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
         // Con color, el compositor propio; sin él, el de Apple.
         val painter = VideoPainterBridge.impl?.takeIf { plan.parts.any { p -> p.color != null } }
         if (painter != null) {
-            setInstructions(plan.parts.zip(spots) { p, s -> painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color?.let(::pass))) }); painter.install(this)
+            setInstructions(plan.parts.mapIndexed { i, p -> val s = spots[i]; painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color, plan.parts.getOrNull(i + 1)?.color, passes)) }); painter.install(this)
         } else setInstructions(plan.parts.zip(spots) { p, s ->
             val at = time(p.start); val layer = AVMutableVideoCompositionLayerInstruction.videoCompositionLayerInstructionWithAssetTrack(s.track).apply { setTransform(place(p, s), atTime = at) }
             AVMutableVideoCompositionInstruction.videoCompositionInstruction().apply { setTimeRange(CMTimeRangeMake(at, time(p.length))); setLayerInstructions(listOf(layer)) }
@@ -75,9 +75,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
         setColorPrimaries(AVVideoColorPrimaries_ITU_R_709_2); setColorTransferFunction(AVVideoTransferFunction_ITU_R_709_2); setColorYCbCrMatrix(AVVideoYCbCrMatrix_ITU_R_709_2)
     }
 
-    /** Las tablas de color cuestan de hacer y se repiten al mover otro mando. */
-    private val passes = LinkedHashMap<PhotoEdit, ColorPass>()
-    private fun pass(e: PhotoEdit) = passes[e] ?: ColorPass(PhotoColor.first(e), ToneMap.of(e)).also { passes[e] = it; if (passes.size > KEPT) passes.remove(passes.keys.first()) }
+    private val passes = VideoPasses()
 
     /** Derecho, girado, en espejo, a su tamaño y a su sitio, en ese orden. */
     private fun place(p: VideoPlan.Part, s: Spot): CValue<CGAffineTransform> {
@@ -100,7 +98,6 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
     }
 
     companion object {
-        private const val KEPT = VideoEdit.LIMIT + 8
         /** Null si algún vídeo no se puede leer. */
         fun of(plan: VideoPlan, dir: String): Built? {
             val movie = AVMutableComposition.composition(); val assets = mutableMapOf<String, AVURLAsset>(); val spots = mutableListOf<Spot>(); val heard = mutableSetOf<Int>()
