@@ -90,13 +90,16 @@ internal fun EditorAction(icon: ImageVector, label: String, onClick: () -> Unit,
 private const val TAB_MAX_SCALE = 1.25f
 /** Con cinco grupos cada uno tiene menos sitio. */
 private const val TAB_MAX_SCALE_5 = 1.05f
+/** Con seis y poco ancho, lo justo para que el nombre más largo quepa y todos salgan del mismo tamaño. */
+private const val TAB_MAX_SCALE_6 = 0.78f
 
 /** Un grupo de herramientas de la barra de abajo. */
 internal data class EditorTab(val key: String, val label: String, val icon: ImageVector)
 
 @Composable
 internal fun EditorTabs(tabs: List<EditorTab>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) { val most = if (tabs.size > 5 && maxWidth < 380.dp) TAB_MAX_SCALE_6 else if (tabs.size > 4) TAB_MAX_SCALE_5 else TAB_MAX_SCALE
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         tabs.forEach { t ->
             val sel = t.key == selected
             val tint = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft
@@ -111,12 +114,12 @@ internal fun EditorTabs(tabs: List<EditorTab>, selected: String, onSelect: (Stri
                 Icon(t.icon, null, tint = tint, modifier = Modifier.size(22.dp))
                 // El nombre crece hasta donde caben todos en 320 pt, todos con el mismo tamaño (como la barra de pestañas del iPhone).
                 val d = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(if (tabs.size > 4) TAB_MAX_SCALE_5 else TAB_MAX_SCALE))) {
+                CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(most))) {
                     FitText(t.label, MaterialTheme.typography.labelMedium.copy(fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium), tint, oneLine = true)
                 }
             }
         }
-    }
+    } }
 }
 
 /** Fila de opciones que se desplaza de lado (no salta a otra línea: la vista previa no cambia de tamaño al elegir). */

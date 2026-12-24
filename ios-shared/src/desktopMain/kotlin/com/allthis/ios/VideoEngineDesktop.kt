@@ -12,6 +12,8 @@ internal actual object VideoEngine {
     private const val NO = "Solo se puede en el iPhone."
     var fake: VideoFake? = null
     actual val available: Boolean get() = fake != null
+    var painter = true
+    actual val paints: Boolean get() = painter
     actual fun info(path: String): Pair<VideoSource?, String?> = fake?.info(path) ?: (null to NO)
     actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) { fake?.frames(path, times, side, go, each) }
     actual fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? = fake?.let { return it.export(plan, dir, out, go, progress) } ?: NO

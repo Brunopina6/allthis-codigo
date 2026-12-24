@@ -265,7 +265,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
             EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("editor-rehacer"), enabled = project.history.canRedo, mirrored = true)
             EditorAction(AllThisIcons.Compare, "Antes", { commit(); corners.stop(); before = !before }, Modifier.testTag("editor-antes"), enabled = before || !edit.isOriginal, on = before)
         }
-        LooksDialogs(looksUi, edit)
+        LooksDialogs(looksUi)
         SaveErrorRow(saveError) { store(project) }
         if (tab != "exportar") ExportOutcomeRow(export) { commit(); find.stop(); corners.stop(); tab = "exportar"; before = false }
         val canvas: @Composable (Modifier) -> Unit = { m ->
@@ -376,11 +376,16 @@ private fun ShapePanel(p: PhotoProject, e: PhotoEdit, tool: ShapeTool, onTool: (
     if (corners.marks == null) SubtleButton("Restablecer forma", { change(e.withoutShape()); commit() }, Modifier.padding(horizontal = 24.dp).heightIn(min = 48.dp).semantics { contentDescription = "Restablecer recorte, giro y perspectiva" }.testTag("editor-restablecer-forma"), enabled = e != e.withoutShape())
 }
 
-private val FILTER_SAMPLES = (listOf<String?>(null) + PhotoFilters.all.map { it.id }).map { (it ?: "") to PhotoEdit(filter = it) }
+internal val FILTER_SAMPLES = (listOf<String?>(null) + PhotoFilters.all.map { it.id }).map { (it ?: "") to PhotoEdit(filter = it) }
 
 @Composable
 private fun EffectsPanel(p: PhotoProject, e: PhotoEdit, retry: Int, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
-    val samples by rememberSamples(p, retry, FILTER_SAMPLES, e.raw)
+    val samples by rememberSamples(p, retry, FILTER_SAMPLES, e.raw); FilterChoices(samples, e, change, commit)
+}
+
+/** Los filtros, con sus muestras, y la intensidad. También para los vídeos. */
+@Composable
+internal fun FilterChoices(samples: Map<String, ImageBitmap>, e: PhotoEdit, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         (listOf<PhotoFilter?>(null) + PhotoFilters.all).forEach { f ->
             val sel = e.filter == f?.id

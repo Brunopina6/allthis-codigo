@@ -37,6 +37,25 @@ import platform.CoreImage.kCIFormatRGBA8
 import platform.Foundation.NSURL
 import platform.Foundation.create
 
+/** La matriz [m] y la tabla [tone] sobre una imagen, para fotos y para vídeos. El contexto que la dibuje tiene que trabajar en sRGB. */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+internal class ColorPass(private val m: FloatArray, tone: ToneMap?) {
+    private val cube = tone?.table?.let { l -> l.usePinned { NSData.create(bytes = it.addressOf(0), length = (l.size * 4).convert()) } }
+
+    fun on(img: CIImage): CIImage {
+        val colored = if (m.contentEquals(PhotoColor.identity)) img else {
+            fun v(i: Int) = CIVector.vectorWithX(m[i * 5].toDouble(), Y = m[i * 5 + 1].toDouble(), Z = m[i * 5 + 2].toDouble(), W = m[i * 5 + 3].toDouble())
+            // CIColorMatrix y CIColorClamp por nombre (iOS 8), con el método de instancia de CIImage.
+            img.imageByApplyingFilter("CIColorMatrix", withInputParameters = mapOf<Any?, Any?>(
+                "inputRVector" to v(0), "inputGVector" to v(1), "inputBVector" to v(2), "inputAVector" to v(3),
+                "inputBiasVector" to CIVector.vectorWithX(m[4].toDouble(), Y = m[9].toDouble(), Z = m[14].toDouble(), W = m[19].toDouble()),
+            )).imageByApplyingFilter("CIColorClamp", withInputParameters = emptyMap<Any?, Any?>())
+        }
+        // La tabla de color es la misma que lee el ordenador. CIColorCube existe desde iOS 8; actúa en el espacio de trabajo, que aquí es sRGB.
+        return cube?.let { colored.imageByApplyingFilter("CIColorCube", withInputParameters = mapOf<Any?, Any?>("inputCubeDimension" to ToneMap.SIDE, "inputCubeData" to it)) } ?: colored
+    }
+}
+
 /**
  * Motor del iPhone: Core Image (CIImage con la orientación EXIF aplicada, transformación afín, CIColorMatrix + CIColorClamp y
  * escritura JPEG directa con CIContext). El contexto trabaja en sRGB (con su curva, no en luz lineal) para que la matriz actúe sobre
@@ -103,21 +122,7 @@ actual object PhotoEngine {
         val moved = (if (plan.flat) plan.bottomLeft(h.toInt()).let { p -> endless.imageByApplyingTransform(CGAffineTransformMake(p.a, p.b, p.c, p.d, p.tx, p.ty), highQualityDownsample = true) } else tilted(endless, h, plan))
             // Lo transparente, sobre blanco y antes del color, igual que en el ordenador: un JPEG no guarda transparencia.
             .imageByCompositingOverImage(CIImage.imageWithColor(CIColor.whiteColor))
-        val m = plan.color
-        val colored = if (m.contentEquals(PhotoColor.identity)) moved else {
-            fun v(i: Int) = CIVector.vectorWithX(m[i * 5].toDouble(), Y = m[i * 5 + 1].toDouble(), Z = m[i * 5 + 2].toDouble(), W = m[i * 5 + 3].toDouble())
-            // CIColorMatrix y CIColorClamp por nombre (iOS 8), con el método de instancia de CIImage.
-            moved.imageByApplyingFilter("CIColorMatrix", withInputParameters = mapOf<Any?, Any?>(
-                "inputRVector" to v(0), "inputGVector" to v(1), "inputBVector" to v(2), "inputAVector" to v(3),
-                "inputBiasVector" to CIVector.vectorWithX(m[4].toDouble(), Y = m[9].toDouble(), Z = m[14].toDouble(), W = m[19].toDouble()),
-            )).imageByApplyingFilter("CIColorClamp", withInputParameters = emptyMap<Any?, Any?>())
-        }
-        // La tabla de color es la misma que lee el ordenador. CIColorCube existe desde iOS 8; actúa en el espacio de trabajo, que aquí es sRGB.
-        val toned = plan.tone?.let { t ->
-            val data = t.table.usePinned { NSData.create(bytes = it.addressOf(0), length = (t.table.size * 4).convert()) }
-            colored.imageByApplyingFilter("CIColorCube", withInputParameters = mapOf<Any?, Any?>("inputCubeDimension" to ToneMap.SIDE, "inputCubeData" to data))
-        } ?: colored
-        return toned.imageByCroppingToRect(CGRectMake(0.0, 0.0, plan.width.toDouble(), plan.height.toDouble()))
+        return ColorPass(plan.color, plan.tone).on(moved).imageByCroppingToRect(CGRectMake(0.0, 0.0, plan.width.toDouble(), plan.height.toDouble()))
     }
 
     actual fun render(path: String, plan: RenderPlan, quality: Float, out: String): String? = autoreleasepool {

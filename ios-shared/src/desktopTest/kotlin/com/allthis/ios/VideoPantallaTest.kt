@@ -228,7 +228,7 @@ class VideoPantallaTest {
         espera("video-proyecto-${p.id}"); toca("video-proyecto-${p.id}"); espera("video-linea"); toca("video-reproducir"); assertTrue(f.t.suena); onNodeWithTag("editor-volver").performClick(); waitForIdle(); assertTrue(f.t.soltado); espera("video-proyecto-${p.id}")
         VideoPicker.choice = listOf(archivo(2.0), roto()); toca("video-elegir"); espera("video-mensaje"); assertTrue(VideoPicker.choice.none { File(it).exists() }, "ni lo que no vale se queda en temporales"); assertTrue("Uno no se ha podido traer" in texto("video-mensaje")); waitUntil(timeoutMillis = 15_000) { VideoProjects.list().size == 2 }; assertTrue(!hay("video-linea"), "con algo que leer no se abre solo")
         VideoPicker.choice = listOf(archivo(2.0)); toca("video-archivos"); espera("video-linea"); assertTrue(estado().contains("Trozo 1 de 1")); assertEquals(3, VideoProjects.list().size); onNodeWithTag("editor-volver").performClick(); waitForIdle()
-        espera("video-borrar-${p.id}"); onNodeWithTag("video-borrar-${p.id}").performScrollTo().performClick(); waitForIdle(); assertEquals(3, VideoProjects.list().size); onNodeWithTag("video-borrar-si").performClick(); waitUntil(timeoutMillis = 15_000) { VideoProjects.list().size == 2 }; waitForIdle(); assertTrue(!hay("video-proyecto-${p.id}"))
+        espera("video-borrar-${p.id}"); onNodeWithTag("video-borrar-${p.id}").performScrollTo().performClick(); waitForIdle(); assertEquals(3, VideoProjects.list().size); onNodeWithTag("video-borrar-si").performClick(); waitUntil(timeoutMillis = 15_000) { VideoProjects.list().size == 2 }; waitUntil(timeoutMillis = 15_000) { !hay("video-proyecto-${p.id}") }
     }
 
     @Test fun estaEnHerramientasYEnElBuscador() {

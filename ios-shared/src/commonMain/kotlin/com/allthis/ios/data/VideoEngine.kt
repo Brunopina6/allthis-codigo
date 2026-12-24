@@ -14,7 +14,9 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
      * De [from] a [to] del archivo, desde [start] y durante [length] en el resultado. [x], [y], [w] y [h]: dónde va, en píxeles y contando desde
      * arriba, ya girado [turns] cuartos a la derecha y, con [flip], en espejo; lo que caiga fuera no se ve. [fadeIn] y [fadeOut] son del sonido y nunca se pisan.
      */
-    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null)
+    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null)
+    /** Sin el color, para comparar. */
+    fun bare() = copy(parts = parts.map { it.copy(color = null) })
     /** Los mismos trozos a la misma hora: solo cambia cómo se ven o se oyen, y no hay que preparar nada de nuevo. */
     fun sameCuts(o: VideoPlan) = frame == o.frame && parts.size == o.parts.size && parts.indices.all { i -> val a = parts[i]; val b = o.parts[i]; a.file == b.file && a.start == b.start && a.length == b.length && a.from == b.from && a.to == b.to }
     val duration: Long get() = parts.lastOrNull()?.let { it.start + it.length } ?: 0
@@ -38,7 +40,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
                 val z = (if (c.fill) max(zx, zy) else min(zx, zy)) * c.zoom; val pw = side1 * z; val ph = side2 * z
                 // Un par de píxeles de diferencia por redondear no dejan una raya negra.
                 val fw = if (abs(w - pw) < 2.5f) w.toFloat() else pw; val fh = if (abs(h - ph) < 2.5f) h.toFloat() else ph; val (up, down) = c.fades
-                Part(c.file, at, c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope).also { at += c.length }
+                Part(c.file, at, c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color).also { at += c.length }
             })
         }
     }
@@ -63,6 +65,8 @@ object VideoFrames {
 internal expect object VideoEngine {
     /** Falso donde no existe: entonces no se ofrece. */
     val available: Boolean
+    /** Falso si no se puede cambiar el color: entonces no se ofrece. */
+    val paints: Boolean
     /** Lo que es el vídeo de [path] ([VideoSource.file] es su nombre), o por qué no se puede usar. */
     fun info(path: String): Pair<VideoSource?, String?>
     /** Los fotogramas de [path] en [times], en JPEG y con ese lado mayor, según van saliendo. [go]: falso cuando ya no hacen falta. */

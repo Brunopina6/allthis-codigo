@@ -18,6 +18,8 @@ struct AllThisApp: App {
         LocalLlmBridge.shared.memory = AppleMemoryProbe()
         // Alarmas de verdad (AlarmKit, iOS 26+): solo se registran; Kotlin decide cuándo pedir el permiso y qué alarmas poner.
         AlarmsBridge.shared.impl = AppleAlarms()
+        // Color de los vídeos: el compositor tiene que ser de Swift. Solo se registra; se usa al ver o exportar un vídeo con color.
+        VideoPainterBridge.shared.impl = AppleVideoPainter()
         // Delegado y botones de los avisos («Posponer 10 min», «Posponer 1 h», «Hecho»): iOS lo pide antes de terminar
         // de abrir la app para entregar el botón pulsado aunque la app estuviera cerrada.
         NotifierIosKt.installNotificationActions()

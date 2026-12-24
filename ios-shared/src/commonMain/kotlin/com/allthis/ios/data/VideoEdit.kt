@@ -1,6 +1,12 @@
 package com.allthis.ios.data
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.Json
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -31,6 +37,14 @@ data class VideoSource(val file: String, val width: Int, val height: Int, val du
     val frame: Long get() = VideoTime.frame(fps) ?: 8_000L
 }
 
+/** El color de un trozo, escrito solo con lo que cambia: el historial lo repite en cada paso. Si no se entiende, falla la lectura del proyecto entero y no se toca. */
+object VideoColor : KSerializer<PhotoEdit> {
+    private val json = Json { ignoreUnknownKeys = true }
+    override val descriptor = PrimitiveSerialDescriptor("VideoColor", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: PhotoEdit) = encoder.encodeString(json.encodeToString(PhotoEdit.serializer(), value))
+    override fun deserialize(decoder: Decoder): PhotoEdit = json.decodeFromString(PhotoEdit.serializer(), decoder.decodeString())
+}
+
 /** Entre qué partes del volumen va la subida del sonido ([a] a [b]) y la bajada ([c] a [d]). Al dividir dentro de una, cada mitad se queda con su tramo. */
 @Serializable
 data class VideoSlope(val a: Float = 0f, val b: Float = 1f, val c: Float = 1f, val d: Float = 0f) {
@@ -50,6 +64,8 @@ data class VideoClip(
     val fill: Boolean = false, val zoom: Float = 1f, val cx: Float = 0.5f, val cy: Float = 0.5f,
     /** Cuartos de vuelta a la derecha y, después, espejo. */
     val turns: Int = 0, val flip: Boolean = false,
+    /** Color y filtro, con las mismas cuentas que en una foto ([PhotoEdit.paint]). */
+    @Serializable(with = VideoColor::class) val color: PhotoEdit? = null,
 ) {
     /** Lo que dura en el resultado. */
     val length: Long get() = if (speed == 1f) to - from else ((to - from) / speed.toDouble()).roundToLong()
@@ -75,7 +91,7 @@ data class VideoClip(
     val framed: Boolean get() = fill || zoom != 1f || cx != 0.5f || cy != 0.5f || turns != 0 || flip
     fun unframed() = copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f, turns = 0, flip = false)
     /** Nada fuera de lo posible, salvo la velocidad, que depende de lo que dure. */
-    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.let { VideoSlope(it.a.ok(0f, 1f, 0f), it.b.ok(0f, 1f, 1f), it.c.ok(0f, 1f, 1f), it.d.ok(0f, 1f, 0f)).plain() }, zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4))
+    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.let { VideoSlope(it.a.ok(0f, 1f, 0f), it.b.ok(0f, 1f, 1f), it.c.ok(0f, 1f, 1f), it.d.ok(0f, 1f, 0f)).plain() }, zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4), color = color?.paint())
     private fun Float.ok(a: Float, b: Float, d: Float) = if (isNaN()) d else coerceIn(a, b)
 
     companion object {
@@ -133,6 +149,8 @@ data class VideoEdit(val clips: List<VideoClip> = emptyList(), /** «9:16»; nul
     }
     fun soundAll(i: Int): VideoEdit { val c = clips.getOrNull(i) ?: return this; return copy(clips = clips.mapIndexed { n, it -> if (n == i) it else it.copy(volume = c.volume, fadeIn = c.fadeIn, fadeOut = c.fadeOut, slope = null) }) }
     fun frameAll(i: Int): VideoEdit { val c = clips.getOrNull(i) ?: return this; return copy(clips = clips.map { it.copy(fill = c.fill, zoom = c.zoom, cx = c.cx, cy = c.cy, turns = c.turns, flip = c.flip) }) }
+
+    fun colorAll(i: Int): VideoEdit { val c = clips.getOrNull(i) ?: return this; return copy(clips = clips.map { it.copy(color = c.color) }) }
 
     /** Lo leído de un archivo, sin nada imposible: un trozo de un vídeo que no está o que no cuadra se cambia lo justo o se quita. */
     fun sane(sources: List<VideoSource>): VideoEdit {

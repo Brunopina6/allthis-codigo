@@ -80,6 +80,8 @@ data class PhotoEdit(
     fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone, detail = detail, zones = zones, raw = raw)
     /** Lo que se puede llevar a otra foto: el color, el filtro y los efectos, sin el recorte ni las zonas. */
     fun look() = withoutShape().copy(zones = emptyList(), raw = RawLook())
+    /** Lo que se puede poner a un vídeo: solo el color y el filtro. Null si no cambia nada. */
+    fun paint(): PhotoEdit? = look().copy(detail = PhotoDetail(), amount = if (filter == null) 1f else amount).clamped().takeIf { it != PhotoEdit() }
     /** Esta misma foto, con su recorte y sus zonas, y el color, el filtro y los efectos de [l]. */
     fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones, tiltV = tiltV, tiltH = tiltH, corners = corners, raw = raw)
     /** Tiene partes transparentes: se enseña sobre cuadros y se exporta en PNG. */

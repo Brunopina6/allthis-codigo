@@ -86,7 +86,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val videoTabs = listOf(EditorTab("montaje", "Montaje", Icons.Outlined.ContentCut), EditorTab("velocidad", "Velocidad", Icons.Outlined.Speed), EditorTab("sonido", "Sonido", Icons.AutoMirrored.Outlined.VolumeUp), EditorTab("encuadre", "Encuadre", Icons.Outlined.Crop), EditorTab("exportar", "Exportar", AllThisIcons.Export))
+private val videoTabs = listOf(EditorTab("montaje", "Montaje", Icons.Outlined.ContentCut), EditorTab("velocidad", "Velocidad", Icons.Outlined.Speed), EditorTab("sonido", "Sonido", Icons.AutoMirrored.Outlined.VolumeUp), EditorTab("encuadre", "Encuadre", Icons.Outlined.Crop), EditorTab("color", "Color", AllThisIcons.Tune), EditorTab("exportar", "Exportar", AllThisIcons.Export))
 
 /** Tamaños de lo exportado: el lado mayor. Nunca más que el primer vídeo. */
 internal enum class VideoSize(val label: String, val side: Int) { FULL("Original, hasta 4K", VideoPlan.SIDE), HD("1080p", 1920), SMALL("720p", 1280) }
@@ -107,6 +107,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     var tab by remember(id) { mutableStateOf("montaje") }
     var size by remember(id) { mutableStateOf(VideoSize.FULL) }
     var askLeave by remember(id) { mutableStateOf(false) }
+    var color by remember(id) { mutableStateOf(ColorView()) }; var part by remember(id) { mutableStateOf(VideoColorPart.FILTERS) }; val looks = remember(id) { LooksUi() }
     val ui = LocalUiContext.current; val main = mainContext()
     val shelf by VideoShelf.state.collectOnUi()
     val exports by PhotoExporter.states.collectOnUi(); val export = exports[id]
@@ -141,16 +142,17 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
             EditorAction(AllThisIcons.Undo, "Rehacer", desk::redo, Modifier.testTag("editor-rehacer"), enabled = desk.canRedo, mirrored = true)
         }
         SaveErrorRow(desk.saveError, desk::retrySave)
-        if (tab != "exportar") ExportOutcomeRow(export) { desk.pause(); desk.settle(); tab = "exportar" }
+        if (tab != "exportar") ExportOutcomeRow(export) { desk.pause(); desk.settle(); desk.compare(false); tab = "exportar" }
         BringingRow(shelf, id)
         val view: @Composable (Modifier) -> Unit = { m -> VideoView(desk, tab == "encuadre", m) }
-        val panel: @Composable (Modifier) -> Unit = { m ->
+        val panel: @Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit = { m, room ->
             Column(m.verticalScroll(key(tab) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (tab) {
                     "montaje" -> CutPanel(desk, !shelf.busy) { VideoShelf.pick(desk.project, it, main) }
                     "velocidad" -> SpeedPanel(desk)
                     "sonido" -> SoundPanel(desk)
                     "encuadre" -> FramePanel(desk)
+                    "color" -> VideoColorPanel(desk, part, { part = it }, color, { color = it }, looks, room)
                     else -> VideoExportPanel(desk, export, exports.values.any { it is ExportState.Working }, size, { size = it }) { r ->
                     desk.pause(); desk.settle(); val p = desk.project
                     PhotoExporter.start(id, r, main, VideoExport.words) { cancelled, say -> withContext(Dispatchers.Default) { VideoExport.render(p, r.side, cancelled, say) } }
@@ -158,18 +160,21 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        val tabs: @Composable () -> Unit = { EditorTabs(videoTabs, tab, { desk.settle(); tab = it }) }
+        val tabs: @Composable () -> Unit = { EditorTabs(if (com.allthis.ios.data.VideoEngine.paints) videoTabs else videoTabs.filter { it.key != "color" }, tab, { desk.settle(); desk.compare(false); tab = it }) }
+        LooksDialogs(looks)
+        // La curva se maneja con el dedo y tiene que verse entera: mientras tanto, sin línea de tiempo.
+        val curve = tab == "color" && part == VideoColorPart.COLOR && color.section == ColorSection.CURVES; val line = tab != "exportar" && !curve
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             // Tumbado (o poca altura): el vídeo a un lado y lo demás al otro.
             if (maxWidth > maxHeight * 1.25f) Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxHeight()) { view(Modifier.weight(1f).fillMaxWidth()); Transport(desk) }
-                Column(Modifier.weight(1f).fillMaxHeight()) { if (tab != "exportar") VideoTimeline(desk); panel(Modifier.weight(1f)); tabs() }
+                Column(Modifier.weight(1f).fillMaxHeight()) { if (line) VideoTimeline(desk); panel(Modifier.weight(1f), this@BoxWithConstraints.maxHeight - if (line) 160.dp else 70.dp); tabs() }
             } else {
-                val limit = maxHeight * if (tab != "exportar") 0.32f else 0.46f
+                val limit = maxHeight * if (!line) 0.46f else if (tab == "color") 0.4f else 0.32f
                 Column(Modifier.fillMaxSize()) {
                     view(Modifier.weight(1f).fillMaxWidth()); Transport(desk)
-                    if (tab != "exportar") VideoTimeline(desk)
-                    panel(Modifier.fillMaxWidth().heightIn(max = limit).testTag("editor-panel")); tabs()
+                    if (line) VideoTimeline(desk)
+                    panel(Modifier.fillMaxWidth().heightIn(max = limit).testTag("editor-panel"), limit); tabs()
                 }
             }
         }
@@ -275,7 +280,7 @@ private fun CutPanel(desk: VideoDesk, canAdd: Boolean, add: (files: Boolean) -> 
 
 /** A quién se le está cambiando, y ponérselo igual a los demás. */
 @Composable
-private fun Whom(desk: VideoDesk, tag: String, same: Boolean, all: (com.allthis.ios.data.VideoEdit, Int) -> com.allthis.ios.data.VideoEdit) {
+internal fun Whom(desk: VideoDesk, tag: String, same: Boolean, all: (com.allthis.ios.data.VideoEdit, Int) -> com.allthis.ios.data.VideoEdit) {
     val n = desk.edit.clips.size; if (n < 2) return
     // Con letra grande, el botón baja a otra línea en vez de partir el texto.
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
@@ -285,7 +290,7 @@ private fun Whom(desk: VideoDesk, tag: String, same: Boolean, all: (com.allthis.
 }
 
 @Composable
-private fun Aside(text: String, tag: String? = null) = Text(text, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 20.dp).then(if (tag == null) Modifier else Modifier.testTag(tag)))
+internal fun Aside(text: String, tag: String? = null) = Text(text, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 20.dp).then(if (tag == null) Modifier else Modifier.testTag(tag)))
 
 /** «×1,5». */
 private fun times(v: Float) = "×" + ((v * 100).roundToInt() / 100.0).toString().removeSuffix(".0").replace('.', ',')
@@ -321,7 +326,7 @@ private fun SoundPanel(desk: VideoDesk) {
 private fun FramePanel(desk: VideoDesk) {
     val c = desk.clip ?: return Aside("Añade un vídeo para encuadrarlo."); val p = desk.plan ?: return; val s = desk.source(c) ?: return
     ToolChips(listOf<String?>(null) + com.allthis.ios.data.VideoEdit.SHAPES, desk.edit.shape, { it ?: "Como el primero" }, { "video-forma-${it ?: "primero"}" }, { desk.shape(it) })
-    Whom(desk, "video-encuadre", desk.edit.clips.all { it.copy(id = c.id, file = c.file, from = c.from, to = c.to, speed = c.speed, volume = c.volume, fadeIn = c.fadeIn, fadeOut = c.fadeOut, slope = c.slope) == c }, { e, i -> e.frameAll(i) })
+    Whom(desk, "video-encuadre", desk.edit.frameAll(desk.current) == desk.edit, { e, i -> e.frameAll(i) })
     ToolChips(listOf(false, true), c.fill, { if (it) "Llenar" else "Entero" }, { if (it) "video-llenar" else "video-entero" }, { f -> desk.tune { it.copy(fill = f, cx = 0.5f, cy = 0.5f) }; desk.settle() })
     Aside("Arrastra el vídeo para colocarlo y pellízcalo para ampliarlo.")
     EditorSlider("Ampliar", c.zoom, 1f..com.allthis.ios.data.VideoClip.ZOOM, "${(c.zoom * 100).roundToInt()} %", 1f, "video-zoom", { v -> desk.tune { it.copy(zoom = v) } }, desk::settle, step = 0.05f)

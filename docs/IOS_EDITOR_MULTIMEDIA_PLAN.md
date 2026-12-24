@@ -192,12 +192,13 @@ medicamentos; 5) mi alquiler.
 | 1b. Fidelidad del original | **Hecho en el PC** (22-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 2a–2h | **Hechos en el PC** (22 al 24-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 3a. Base de vídeo | **Hecha en el PC** (24-dic) con un motor de mentira. Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
-| 3b–8 | Pendientes |
+| 3b. Velocidad, sonido, encuadre y color | **Hecho en el PC** (24-dic) con un motor de mentira. Kotlin compila para iPhone; el Swift del color, sin compilar. Simulador: sin probar. iPhone: sin probar |
+| 4–8 | Pendientes |
 | Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 pendiente: necesita el motor de vídeo (bloques 3 a 5) |
 
 Nada está verificado en un iPhone.
 
-## Punto de reanudación (24-dic-2026, bloques 1, 2a–2h y 3a, y D1–D6 terminados en el PC)
+## Punto de reanudación (24-dic-2026, bloques 1, 2a–2h y 3, y D1–D6 terminados en el PC)
 
 Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas: `data/PhotoEdit.kt`, `PhotoProjects.kt`,
 `PhotoExporter.kt` (con `PhotoRenders`), `PhotoShelf.kt`; `ui/PhotoEditor.kt`, `PhotoEditorHome.kt`, `PhotoEditorParts.kt`; los dos
@@ -261,9 +262,12 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
      - 3b (1 de 2), velocidad, sonido y encuadre: hecho en el PC. `VideoAspectoTest`. Cambiar el aspecto o el sonido no rehace la composición
        (`VideoPlan.sameCuts` y `VideoPlayer.look`): se ve y se oye al momento, también reproduciendo.
      - Dividir dentro de una subida o una bajada del sonido reparte su tramo (`VideoSlope`): se oye igual que antes de dividir.
-     - Color (2 de 2), decidido: un compositor propio (AVVideoCompositing, iOS 7) escrito en Swift y registrado al arrancar, como ya se hace con
+     - Color (2 de 2): hecho en el PC. `VideoColorTest`. Es el `PhotoEdit` de las fotos, solo con color y filtro (`paint()`), por trozo.
+       `ui/VideoColorPanel.kt`; en iOS `VideoPaintIos.kt` (el dibujo) e `iosApp/AllThis/VideoPainter.swift` (la clase que pide AVFoundation).
+       Si falta el pintor, el grupo Color no sale y no se exporta sin su color. Cómo es: un compositor propio (AVVideoCompositing, iOS 7) escrito en Swift y registrado al arrancar, como ya se hace con
        el traductor de Apple. Solo se usa si algún trozo lleva color; los demás proyectos siguen con el compositor de Apple.
        El Swift no se compila en Windows: hará falta la compilación de GitHub en macOS y verlo en un iPhone.
+   - Sigue: bloque 4 (pistas, superposiciones, croma, transiciones y audio).
 4. **Cola de PROGRESS «Plan del 22-dic»:** comparar dos versiones de un documento, panel de acciones y selección múltiple, menús y
    recorridos, seguridad y privacidad, reglas y las 20 mejoras.
 

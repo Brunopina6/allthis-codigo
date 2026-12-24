@@ -1,5 +1,26 @@
 # Progreso
 
+## 24-dic-2026 · Editor de vídeo, bloque 3b (2 de 2): color (hecho en el PC; la pieza de Swift, sin compilar)
+
+- Color por trozo: los filtros de las fotos con su muestra, los ajustes finos (luz, curvas, por color, sombras y luces) y «Mis ajustes».
+- Los ajustes guardados valen para fotos y vídeos. La nitidez, el ruido y la viñeta no se ponen a los vídeos: se avisa, y los que solo llevan
+  eso salen como «Solo para fotos».
+- «Igual en todos» y «Verlo sin el color», que no cambia el montaje. El color cambia sin parar el vídeo.
+- Los proyectos de antes se abren igual. Si el color guardado no se entiende, el proyecto no se abre y no se toca.
+
+Pruebas, con el motor ficticio:
+- Batería de 84 clases (1262 pruebas), EXIT 0, y compilación de Kotlin para iPhone, EXIT 0. Después se quitó un código que sobraba: se repitieron
+  VideoColorTest, EditorLotesTest, ArquitecturaTest y la compilación, EXIT 0. Nueva: VideoColorTest (13).
+- Dos revisiones independientes: la primera confirmó 7 defectos, entre ellos guardar el color de otro trozo con el vídeo en marcha; la segunda,
+  uno. Todos corregidos. Los dos del motor de iPhone no tienen prueba, porque solo existen allí. Lo cambiado tras la segunda no ha tenido otra lectura.
+- Fase roja: 34 cambios metidos; 30 detectados a la primera y los otros 4 tras reforzar las pruebas. De 3 más, 2 detectados; el otro era el
+  código que sobraba.
+- Una prueba antigua (borrar un proyecto de vídeo) falló una vez en la batería: miraba la lista antes de que se refrescara. Ahora espera.
+- Capturas a 320, 430 y tumbado con letra 100, 150 y 200 %, y en todos los temas.
+
+Sin comprobar: `VideoPainter.swift` no se puede compilar en Windows; hace falta la compilación de macOS. En un iPhone, todo: que el color se vea
+y se exporte igual, el cambio entre el compositor de Apple y el propio, velocidad y memoria en 4K, vídeos HDR, girados o con píxeles no cuadrados.
+
 ## 24-dic-2026 · Editor de vídeo, bloque 3b (1 de 2): velocidad, sonido y encuadre (hecho en el PC; ningún vídeo de verdad todavía)
 
 - Velocidad por trozo, de ×0,25 a ×4, con aviso si se va a ver a saltos. Al cambiarla se sigue viendo el mismo momento.
@@ -18,7 +39,7 @@ Pruebas, con el motor ficticio:
 - Capturas a 320 y 430 con letra 100, 150 y 200 %, y Sonido en todos los temas.
 
 Sin probar en iPhone: cómo se ve y se oye todo esto (giros, espejo, cambios de volumen, voz al cambiar la velocidad), los gestos y VoiceOver.
-Falta la parte 2, el color.
+La parte 2, el color, está arriba.
 
 ## 24-dic-2026 · Editor de vídeo, bloque 3a: unir, recortar, ordenar y exportar (hecho en el PC; ningún vídeo de verdad todavía)
 

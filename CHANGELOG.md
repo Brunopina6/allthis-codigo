@@ -9,12 +9,13 @@
   - cambia la velocidad de cada trozo, de ×0,25 a ×4;
   - ajusta el volumen, silencia, y haz que el sonido suba al empezar o baje al acabar;
   - elige la forma del vídeo (9:16, 4:5, 1:1, 16:9, 3:4 o 2:3) y coloca cada trozo con los dedos: llenar, ampliar, girar y espejo;
-  - pon la misma velocidad, sonido o encuadre en todos los trozos de un toque;
+  - dale color a cada trozo con los mismos filtros, ajustes finos y ajustes guardados que en las fotos, y compáralo sin el color;
+  - pon la misma velocidad, sonido, encuadre o color en todos los trozos de un toque;
   - exporta hasta en 4K, a Fotos o para compartir, con aviso de cómo va y botón de cancelar.
 - **Los vídeos de tu fototeca no cambian.** Cada proyecto guarda copias y dice cuánto ocupa.
 - **Se guarda solo**, con deshacer y rehacer. Los proyectos no van en las copias de AllThis.
 - **Editor de fotos:** un toque que tiembla sobre la foto al recortar ya no crea un paso, y arrastrarla desde el borde ya no cierra el editor.
-- Límites: el volumen no pasa del 100 %; los vídeos HDR salen con color normal, y si sales de AllThis mientras exporta, iOS puede cortarlo.
+- Límites: la nitidez, el ruido y la viñeta solo están en las fotos; el volumen no pasa del 100 %; los vídeos HDR salen con color normal, y si sales de AllThis mientras exporta, iOS puede cortarlo.
 - Pendiente de probar en un iPhone: todavía no se ha visto ni exportado ningún vídeo de verdad.
 
 ## Sin versión · Estudio de diseño · 23-dic-2026 · sin publicar

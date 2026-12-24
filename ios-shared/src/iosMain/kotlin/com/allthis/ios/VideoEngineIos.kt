@@ -58,18 +58,26 @@ private fun upright(t: AVAssetTrack): Triple<CValue<CGAffineTransform>, Double, 
 /** La misma composición para ver y para exportar. [spots]: en qué pista cae cada trozo, y su imagen ya derecha. [heard]: los que tienen sonido. */
 @OptIn(ExperimentalForeignApi::class)
 private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val sound: AVMutableCompositionTrack?, private val heard: Set<Int>) {
-    class Spot(val track: AVMutableCompositionTrack, val turn: CValue<CGAffineTransform>, val w: Double, val h: Double)
+    class Spot(val track: AVMutableCompositionTrack, val turn: CValue<CGAffineTransform>, val w: Double, val h: Double, val wide: Double, val tall: Double)
 
     /** Cómo se ve [plan], que tiene los mismos trozos que esta composición. */
     fun look(plan: VideoPlan): AVMutableVideoComposition = AVMutableVideoComposition.videoComposition().apply {
         setRenderSize(CGSizeMake(plan.width.toDouble(), plan.height.toDouble())); setFrameDuration(time(plan.frame))
-        setInstructions(plan.parts.zip(spots) { p, s ->
+        // Con color, el compositor propio; sin él, el de Apple.
+        val painter = VideoPainterBridge.impl?.takeIf { plan.parts.any { p -> p.color != null } }
+        if (painter != null) {
+            setInstructions(plan.parts.zip(spots) { p, s -> painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color?.let(::pass))) }); painter.install(this)
+        } else setInstructions(plan.parts.zip(spots) { p, s ->
             val at = time(p.start); val layer = AVMutableVideoCompositionLayerInstruction.videoCompositionLayerInstructionWithAssetTrack(s.track).apply { setTransform(place(p, s), atTime = at) }
             AVMutableVideoCompositionInstruction.videoCompositionInstruction().apply { setTimeRange(CMTimeRangeMake(at, time(p.length))); setLayerInstructions(listOf(layer)) }
         })
         // Color normal (Rec. 709): un vídeo HDR se convierte igual en la vista y en lo exportado.
         setColorPrimaries(AVVideoColorPrimaries_ITU_R_709_2); setColorTransferFunction(AVVideoTransferFunction_ITU_R_709_2); setColorYCbCrMatrix(AVVideoYCbCrMatrix_ITU_R_709_2)
     }
+
+    /** Las tablas de color cuestan de hacer y se repiten al mover otro mando. */
+    private val passes = LinkedHashMap<PhotoEdit, ColorPass>()
+    private fun pass(e: PhotoEdit) = passes[e] ?: ColorPass(PhotoColor.first(e), ToneMap.of(e)).also { passes[e] = it; if (passes.size > KEPT) passes.remove(passes.keys.first()) }
 
     /** Derecho, girado, en espejo, a su tamaño y a su sitio, en ese orden. */
     private fun place(p: VideoPlan.Part, s: Spot): CValue<CGAffineTransform> {
@@ -92,6 +100,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
     }
 
     companion object {
+        private const val KEPT = VideoEdit.LIMIT + 8
         /** Null si algún vídeo no se puede leer. */
         fun of(plan: VideoPlan, dir: String): Built? {
             val movie = AVMutableComposition.composition(); val assets = mutableMapOf<String, AVURLAsset>(); val spots = mutableListOf<Spot>(); val heard = mutableSetOf<Int>()
@@ -104,7 +113,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
                 val at = time(p.start); val cut = CMTimeRangeMake(time(zero + p.from), time(p.to - p.from))
                 if (!into.insertTimeRange(cut, ofTrack = v, atTime = at, error = null)) return null
                 if (p.to - p.from != p.length) into.scaleTimeRange(CMTimeRangeMake(at, time(p.to - p.from)), toDuration = time(p.length))
-                val (turn, w, h) = upright(v); spots += Spot(into, turn, w, h)
+                val (turn, w, h) = upright(v); val (wide, tall) = v.naturalSize.useContents { width to height }; spots += Spot(into, turn, w, h, wide, tall)
                 a.first(AVMediaTypeAudio)?.let { s ->
                     val (b, e) = s.timeRange.useContents { ticks(CMTimeMake(start.value, start.timescale)) to ticks(CMTimeMake(duration.value, duration.timescale)) }.let { (b, d) -> b to b + d }
                     // El sonido puede empezar más tarde o acabar antes que la imagen.
@@ -128,6 +137,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal actual object VideoEngine {
     actual val available: Boolean get() = true
+    actual val paints: Boolean get() = VideoPainterBridge.impl != null
 
     actual fun info(path: String): Pair<VideoSource?, String?> = autoreleasepool {
         val a = asset(path); if (a.hasProtectedContent()) return@autoreleasepool null to "Ese vídeo está protegido y no se puede usar."
@@ -144,6 +154,8 @@ internal actual object VideoEngine {
     }
 
     actual fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
+        // Antes que sacarlo sin su color, no se exporta.
+        if (!paints && plan.parts.any { it.color != null }) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo."
         val b = Built.of(plan, dir) ?: return@autoreleasepool "No se puede leer uno de los vídeos."
         val fit = AVAssetExportSession.exportPresetsCompatibleWithAsset(b.movie)
         val s = listOfNotNull(AVAssetExportPresetHEVCHighestQuality, AVAssetExportPresetHighestQuality).firstOrNull { it in fit }?.let { AVAssetExportSession.exportSessionWithAsset(b.movie, presetName = it) } ?: return@autoreleasepool "Este iPhone no puede exportar ese vídeo."

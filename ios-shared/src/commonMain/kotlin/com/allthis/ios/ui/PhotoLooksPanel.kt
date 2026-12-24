@@ -65,6 +65,7 @@ import com.allthis.ios.data.PhotoProject
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import com.allthis.ios.data.RawLook
+import com.allthis.ios.data.RenderPlan
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.random.Random
@@ -75,18 +76,22 @@ internal fun samplePlan(base: Pair<Int, Int>, p: PhotoProject, e: PhotoEdit) = P
 /** Muestras de unos ajustes sobre la propia foto, dibujadas a partir de una reducción (no de la foto entera cada vez). */
 @Composable
 internal fun rememberSamples(p: PhotoProject, retry: Int, looks: List<Pair<String, PhotoEdit>>, raw: RawLook = RawLook()): State<Map<String, ImageBitmap>> {
+    return rememberSamplesOf(p.id, listOf(retry, raw), looks, { size, e -> samplePlan(size, p, e) }) { PhotoProjects.renderSmall(p, PhotoEdit(aspect = "1:1", raw = raw), 160, 0.85f, it) == null }
+}
+
+/** Las mismas muestras sobre cualquier imagen pequeña: [make] la escribe donde se le dice, fuera del hilo principal. [key]: cuándo hay que hacerla otra vez. */
+@Composable
+internal fun rememberSamplesOf(id: String, key: Any?, looks: List<Pair<String, PhotoEdit>>, plan: (Pair<Int, Int>, PhotoEdit) -> RenderPlan, make: (String) -> Boolean): State<Map<String, ImageBitmap>> {
     val ui = LocalUiContext.current
-    return produceState(emptyMap(), p.id, retry, looks, raw) { withContext(ui) {
+    return produceState(emptyMap(), id, key, looks) { withContext(ui) {
         if (looks.isEmpty()) return@withContext
-        val base = AppDisk.caches() + "/editor-base-${p.id}-${Random.nextInt(1_000_000)}.jpg"
+        val base = AppDisk.caches() + "/editor-base-$id-${Random.nextInt(1_000_000)}.jpg"
         try {
-            val size = PhotoRenders.one {
-                if (PhotoProjects.renderSmall(p, PhotoEdit(aspect = "1:1", raw = raw), 160, 0.85f, base) == null) PhotoEngine.size(base) else null
-            } ?: return@withContext
+            val size = PhotoRenders.one { if (make(base)) PhotoEngine.size(base) else null } ?: return@withContext
             looks.forEach { (key, e) ->
                 val img = PhotoRenders.one {
-                    val out = AppDisk.caches() + "/editor-muestra-${p.id}.jpg"
-                    val err = PhotoEngine.render(base, samplePlan(size, p, e), 0.85f, out)
+                    val out = AppDisk.caches() + "/editor-muestra-$id.jpg"
+                    val err = PhotoEngine.render(base, plan(size, e), 0.85f, out)
                     (if (err == null) PhotoProjects.bytesOf(out)?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } else null).also { AppDisk.delete(out) }
                 }
                 if (img != null) value = value + (key to img)
@@ -98,6 +103,9 @@ internal fun rememberSamples(p: PhotoProject, retry: Int, looks: List<Pair<Strin
 /** Cómo está «Mis ajustes». Lo guarda la pantalla, para no perder lo que esté a medias. */
 internal class LooksUi {
     var naming by mutableStateOf<String?>(null)
+    /** Lo que se va a guardar: lo que había al pedirlo. Un vídeo puede seguir y pasar a otro trozo mientras se escribe el nombre. */
+    var kept = PhotoEdit(); private set
+    fun name(e: PhotoEdit) { kept = e; naming = "" }
     var toDelete by mutableStateOf<PhotoLook?>(null)
     var news by mutableStateOf<String?>(null)
     private val saved by lazy { mutableStateOf(PhotoLooks.load()) }
@@ -106,18 +114,35 @@ internal class LooksUi {
     fun done(r: Result<List<PhotoLook>>, ok: String) { news = r.exceptionOrNull()?.message ?: ok; if (r.isSuccess) looks = r }
 }
 
+/** Cómo se dicen las cosas según sea una foto o un vídeo. */
+internal data class LooksWords(val copy: String, val copied: String, val empty: String)
+private val photoLooks = LooksWords("Copiar los ajustes de esta foto", "Copiados. Abre otra foto y pégalos aquí.", "Guarda el color, el filtro y los efectos de esta foto para usarlos en otras. El recorte y las zonas no cambian.")
+
 /** Ajustes propios: copiar los de esta foto, pegarlos en otra o guardarlos con nombre. El recorte, los giros y las zonas no entran. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LooksPanel(p: PhotoProject, e: PhotoEdit, retry: Int, on: LooksUi, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
+    LookChoices(on, e.look().clamped(), { it }, photoLooks, { rememberSamples(p, retry, it, e.raw) }) { change(e.wearing(it)); commit() }
+}
+
+/** Falso si [l] no lleva nada de lo que se puede poner aquí: ponerlo solo quitaría lo que hay. */
+private fun fits(l: PhotoEdit, fit: (PhotoEdit) -> PhotoEdit) = l == PhotoEdit() || fit(l) != PhotoEdit()
+/** Las muestras que hacen falta: lo que se pondría de cada uno, no lo que lleva guardado. */
+internal fun lookSamples(l: List<PhotoLook>, fit: (PhotoEdit) -> PhotoEdit) = l.filter { fits(it.edit, fit) }.map { "${it.id}" to fit(it.edit) }
+
+/** [mine]: lo que lleva ahora. [fit]: lo que de verdad se pondría de unos ajustes guardados. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun LookChoices(on: LooksUi, mine: PhotoEdit, fit: (PhotoEdit) -> PhotoEdit, words: LooksWords, samplesOf: @Composable (List<Pair<String, PhotoEdit>>) -> State<Map<String, ImageBitmap>>, put: (PhotoEdit) -> Unit) {
     val looks = on.looks
     val copied by PhotoLooks.copied.collectOnUi()
-    val mine = e.look().clamped(); val any = mine != PhotoEdit()
-    fun wear(l: PhotoEdit) { on.news = null; change(e.wearing(l)); commit() }
+    val any = mine != PhotoEdit()
+    fun none(l: PhotoEdit) = !fits(l, fit)
+    fun wear(l: PhotoEdit) { on.news = null; put(fit(l)) }
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        SubtleButton("Guardar estos ajustes", { on.naming = "" }, Modifier.heightIn(min = 48.dp).testTag("editor-ajustes-guardar"), icon = AllThisIcons.Add, enabled = any && looks.isSuccess)
-        SubtleButton("Copiar", { PhotoLooks.copy(e); on.news = "Copiados. Abre otra foto y pégalos aquí." }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Copiar los ajustes de esta foto" }.testTag("editor-ajustes-copiar"), icon = AllThisIcons.Copy, enabled = any)
-        SubtleButton("Pegar", { copied?.let(::wear) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Pegar los ajustes copiados" }.testTag("editor-ajustes-pegar"), enabled = copied != null && copied != mine)
+        SubtleButton("Guardar estos ajustes", { on.name(mine) }, Modifier.heightIn(min = 48.dp).testTag("editor-ajustes-guardar"), icon = AllThisIcons.Add, enabled = any && looks.isSuccess)
+        SubtleButton("Copiar", { PhotoLooks.copy(mine); on.news = words.copied }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = words.copy }.testTag("editor-ajustes-copiar"), icon = AllThisIcons.Copy, enabled = any)
+        SubtleButton("Pegar", { copied?.let(::wear) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Pegar los ajustes copiados" }.testTag("editor-ajustes-pegar"), enabled = copied.let { it != null && !none(it) && fit(it) != mine })
     }
     looks.exceptionOrNull()?.message?.let { why ->
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -127,17 +152,20 @@ internal fun LooksPanel(p: PhotoProject, e: PhotoEdit, retry: Int, on: LooksUi, 
     }
     on.news?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-ajustes-aviso")) }
     val list = looks.getOrNull().orEmpty()
-    if (list.isEmpty() && looks.isSuccess) Text("Guarda el color, el filtro y los efectos de esta foto para usarlos en otras. El recorte y las zonas no cambian.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-ajustes-vacio"))
-    val samples by rememberSamples(p, retry, remember(list) { list.map { "${it.id}" to it.edit } }, e.raw)
+    if (list.isEmpty() && looks.isSuccess) Text(words.empty, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-ajustes-vacio"))
+    val samples by samplesOf(remember(list) { lookSamples(list, fit) })
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        list.forEach { l -> val worn = l.edit == mine
+        list.forEach { l -> val none = none(l.edit); val worn = !none && fit(l.edit) == mine
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md)).background(if (worn) AllThisColors.SageContainer else AllThisColors.Surface).border(1.dp, if (worn) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.md)), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f).heightIn(min = 56.dp).pressable { if (!worn) wear(l.edit) }.semantics(mergeDescendants = true) { role = Role.Button; selected = worn; contentDescription = "Poner los ajustes ${l.name}" }.padding(6.dp).testTag("editor-ajustes-${l.id}"),
+                    Modifier.weight(1f).heightIn(min = 56.dp).pressable(!none) { if (!worn) wear(l.edit) }.semantics(mergeDescendants = true) { role = Role.Button; selected = worn; contentDescription = "Poner los ajustes ${l.name}" }.padding(6.dp).testTag("editor-ajustes-${l.id}"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(Radii.sm)).background(AllThisColors.SurfaceSubtle)) { samples["${l.id}"]?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
-                    Text(l.name, style = MaterialTheme.typography.bodyLarge, color = if (worn) AllThisColors.SageDeep else AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Column {
+                        Text(l.name, style = MaterialTheme.typography.bodyLarge, color = if (worn) AllThisColors.SageDeep else if (none) AllThisColors.InkSoft else AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (none) Text("Solo para fotos", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                    }
                 }
                 Box(Modifier.size(48.dp).clip(CircleShape).pressable { on.toDelete = l }.semantics { contentDescription = "Borrar los ajustes ${l.name}"; role = Role.Button }.testTag("editor-ajustes-borrar-${l.id}"), contentAlignment = Alignment.Center) {
                     Icon(AllThisIcons.Delete, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))
@@ -149,13 +177,13 @@ internal fun LooksPanel(p: PhotoProject, e: PhotoEdit, retry: Int, on: LooksUi, 
 
 /** Los diálogos de «Mis ajustes». Van en la pantalla y no en el panel: al abrirse el teclado el panel puede cambiar de sitio, y el campo perdería el foco. */
 @Composable
-internal fun LooksDialogs(on: LooksUi, e: PhotoEdit) {
+internal fun LooksDialogs(on: LooksUi) {
     on.naming?.let { n ->
         AlertDialog(
             onDismissRequest = { if (n.isEmpty()) on.naming = null },
             title = { Text("Nombre de los ajustes") },
             text = { AllThisTextField(n, { on.naming = Designs.cut(it, 40) }, "Nombre", Modifier.testTag("editor-ajustes-nombre")) },
-            confirmButton = { TextButton({ on.naming = null; on.done(PhotoLooks.add(n, e), "Guardados. Los tienes en todas tus fotos.") }, Modifier.testTag("editor-ajustes-nombre-ok"), enabled = n.isNotBlank()) { Text("Guardar") } },
+            confirmButton = { TextButton({ on.naming = null; on.done(PhotoLooks.add(n, on.kept), "Guardados. Los tienes en todas tus fotos y vídeos.") }, Modifier.testTag("editor-ajustes-nombre-ok"), enabled = n.isNotBlank()) { Text("Guardar") } },
             dismissButton = { TextButton({ on.naming = null }) { Text("Cancelar") } },
         )
     }
@@ -163,7 +191,7 @@ internal fun LooksDialogs(on: LooksUi, e: PhotoEdit) {
         AlertDialog(
             onDismissRequest = { on.toDelete = null },
             title = { Text("¿Borrar los ajustes «${l.name}»?") },
-            text = { Text("No se puede deshacer. Las fotos que ya los llevan no cambian.") },
+            text = { Text("No se puede deshacer. Las fotos y los vídeos que ya los llevan no cambian.") },
             confirmButton = { TextButton({ on.toDelete = null; on.done(PhotoLooks.remove(l.id), "Borrados.") }, Modifier.testTag("editor-ajustes-borrar-si")) { Text("Borrar") } },
             dismissButton = { TextButton({ on.toDelete = null }) { Text("Cancelar") } },
         )
