@@ -768,7 +768,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         private const val SAVE_ERROR = "No se pudo guardar el último cambio."
         @OptIn(ExperimentalTime::class)
         fun now(): Long = Clock.System.now().toEpochMilliseconds()
-        private fun newId(): String = now().toString(36) + Random.nextLong(0, Long.MAX_VALUE).toString(36).take(6)
+        internal fun newId(): String = now().toString(36) + Random.nextLong(0, Long.MAX_VALUE).toString(36).take(6)
     }
 }
 

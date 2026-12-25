@@ -186,6 +186,8 @@ private fun NoteRow(n: Note, onOpen: () -> Unit, onPin: () -> Unit, onFav: () ->
 @Composable
 fun NoteEditScreen(
     note: Note?, isNew: Boolean, onSave: (id: String?, title: String, body: String, meta: NoteMeta?) -> String, onDelete: () -> Unit, onBack: () -> Unit,
+    /** «Relacionado», al final: solo con la nota ya guardada. */
+    footer: @Composable (Note) -> Unit = {},
 ) {
     var title by remember { mutableStateOf(note?.title.orEmpty()) }
     var body by remember { mutableStateOf(note?.body.orEmpty()) }
@@ -199,6 +201,13 @@ fun NoteEditScreen(
     if (note != null && stored != savedMeta) { meta = meta.follow(savedMeta, stored); savedMeta = stored }
     var deleted by remember { mutableStateOf(false) }
     var noteId by remember { mutableStateOf(note?.id) }
+    // Lo mismo con el título y el texto: puede estar abierta dos veces (nota → documento → la misma nota) o volver de la papelera.
+    var seen by remember { mutableStateOf(note) }
+    if (note != null && note != seen) {
+        if (title == savedTitle) title = note.title
+        if (body == savedBody) body = note.body
+        savedTitle = note.title; savedBody = note.body; noteId = note.id; seen = note
+    }
     val latestSave by rememberUpdatedState(onSave)
     val currentTitle by rememberUpdatedState(title)
     val currentBody by rememberUpdatedState(body)
@@ -248,6 +257,7 @@ fun NoteEditScreen(
                 }
                 if (meta.tags.isNotBlank()) Text(NotesLogic.tags(meta.tags).joinToString("  ") { "#$it" }, style = MaterialTheme.typography.labelMedium, color = pal.accent, modifier = Modifier.padding(top = 8.dp))
             }
+            if (note != null) footer(note)
         }
         FormSaveBar {
             PrimaryButton("Guardar", { saveIfChanged(); onBack() }, Modifier.fillMaxWidth().testTag("guardar"), enabled = title.isNotBlank() || body.isNotBlank())

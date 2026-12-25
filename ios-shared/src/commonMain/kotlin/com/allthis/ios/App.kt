@@ -712,9 +712,10 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                 }
                 .windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)),
         ) {
+            // El bloqueo va dentro: si no, al bloquearse la app se perdería lo que estaba a medio escribir en las pantallas de debajo.
+            com.allthis.ios.ui.KeepScroll(stack.mapIndexed { i, s -> com.allthis.ios.ui.screenKey(i + 1, s) }) { keep ->
             if (locked) LockScreen(Biometrics.kind() ?: "el código", askKey = lockAsks, canAsk = { lockGate.inForeground },
                 onFail = { store.countFailedUnlock() }) { lockGate.authenticated() } else
-            com.allthis.ios.ui.KeepScroll(stack.mapIndexed { i, s -> com.allthis.ios.ui.screenKey(i + 1, s) }) { keep ->
             AnimatedContent(
                 targetState = stack.toList(),
                 transitionSpec = {
@@ -732,7 +733,10 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             ) { st ->
                 // El margen de la barra se calcula con la pantalla de esta pila ([st]), no con la de arriba: así no salta al animar.
                 val barHere = barOn(st.last())
-                keep(com.allthis.ios.ui.screenKey(st.size, st.last())) {
+                // Con su sección cerrada se cambia de clave: la pantalla guarda lo que tenía a medio escribir y lo recupera al abrirla.
+                val guardedAll = guardedOf(st.last())
+                val guarded = guardedAll.firstOrNull()
+                keep(com.allthis.ios.ui.screenKey(st.size, st.last()).let { if (guarded == null) it else "bloqueo:$it" }) {
                 var low by remember { mutableStateOf(false) }
                 val lowLimit = with(androidx.compose.ui.platform.LocalDensity.current) { 400.dp.toPx() }
                 CompositionLocalProvider(com.allthis.core.designsystem.component.LocalLowScreen provides low) {
@@ -741,8 +745,6 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                     .padding(bottom = if (barHere) com.allthis.ios.ui.tabBarHeight(layout) else 0.dp)) {
                     val top = st.last()
                     // «Hecho hoy» por enlace (9-dic, 2.ª ronda): si el registro es de una sección protegida, también pide Face ID antes.
-                    val guardedAll = guardedOf(top)
-                    val guarded = guardedAll.firstOrNull()
                     // Un solo Face ID abre todos los nodos protegidos de la pantalla.
                     if (guarded != null) com.allthis.ios.ui.NodeLockScreen(guarded, Biometrics.kind() ?: "el código", back, also = guardedAll.drop(1), onFail = { store.countFailedUnlock() }) else
                     when (val s = top) {
@@ -760,16 +762,23 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         is Screen.Area -> AreaScreen(s.id, data, store, go, back)
                         is Screen.Node -> NodeInfoScreen(s.id, back)
                         Screen.Notes -> NotesScreen(data.notes, onOpen = { go(Screen.NoteEdit(it)) }, onPin = store::togglePin, onBack = back, onFav = store::toggleNoteFav, store = store)
-                        is Screen.NoteEdit -> NoteEditScreen(
-                            note = data.notes.firstOrNull { it.id == s.id },
-                            isNew = s.id == null,
-                            onSave = store::saveNote,
-                            onDelete = { s.id?.let(store::deleteNote); back() },
+                        is Screen.NoteEdit -> {
+                            // Una nota nueva tiene su id desde el principio: si se guarda al bloquearse, al volver sigue siendo la misma y no se crea otra.
+                            val id = s.id ?: androidx.compose.runtime.saveable.rememberSaveable { com.allthis.ios.data.Store.newId() }
+                            val note = data.notes.firstOrNull { it.id == id }
+                            val isNew = remember { s.id == null && note == null }
+                            NoteEditScreen(
+                            note = note,
+                            isNew = isNew,
+                            onSave = { _, title, body, meta -> store.saveNote(id, title, body, meta) },
+                            onDelete = { store.deleteNote(id); back() },
                             onBack = back,
-                        )
+                            footer = { com.allthis.ios.ui.RelatedCard(com.allthis.ios.data.Relations.Ref(com.allthis.ios.data.DataSearch.Target.NOTE, it.id), visible, store, go) },
+                            )
+                        }
                         Screen.Tasks -> TasksScreen(data, store, { go(Screen.TaskEdit(it)) }, back) { go(Screen.WeekReview) }
                         Screen.WeekReview -> com.allthis.ios.ui.WeekReviewScreen(visible, store, go, back)
-                        is Screen.TaskEdit -> TaskEditScreen(data.tasks.firstOrNull { it.id == s.id }, data, store, back)
+                        is Screen.TaskEdit -> TaskEditScreen(data.tasks.firstOrNull { it.id == s.id }, data, store, back, visible, go)
                         is Screen.CountdownEdit -> CountdownEditScreen(data.events.firstOrNull { it.id == s.id }, data, store, back)
                         is Screen.EntryEdit -> EntryEditScreen(data.calendar.firstOrNull { it.id == s.id }, s.date, data, store, back)
                         Screen.Journal -> com.allthis.ios.ui.JournalScreen(data, go, back)

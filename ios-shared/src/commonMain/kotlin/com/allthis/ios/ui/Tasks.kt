@@ -31,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -242,29 +243,54 @@ private fun SnoozeDialog(t: TaskItem, shortMinutes: Int, onPick: (Snooze) -> Uni
     )
 }
 
+/** Para conservar en memoria la tarea con la que se empezó a editar. */
+private val taskSaver = androidx.compose.runtime.saveable.Saver<TaskItem?, String>({ t -> t?.let { kotlinx.serialization.json.Json.encodeToString(TaskItem.serializer(), it) }.orEmpty() },
+    { s -> if (s.isEmpty()) null else kotlinx.serialization.json.Json.decodeFromString(TaskItem.serializer(), s) })
+
+/**
+ * Editar una tarea. Lo escrito se conserva al abrir algo de «Relacionado» y volver (al salir de la pantalla se descarta, como siempre).
+ * [visible]: los datos sin las secciones protegidas, para «Relacionado».
+ */
 @Composable
-internal fun TaskEditScreen(task: TaskItem?, data: AppData, store: Store, onBack: () -> Unit) {
-    var title by remember { mutableStateOf(task?.title.orEmpty()) }
-    var notes by remember { mutableStateOf(task?.notes.orEmpty()) }
-    var due by remember { mutableStateOf(task?.due) }
-    var time by remember { mutableStateOf(task?.time) }
-    var priority by remember { mutableStateOf(task?.priority ?: 0) }
-    var repeat by remember { mutableStateOf(task?.repeat ?: Repeat.NONE) }
-    var every by remember { mutableStateOf(task?.every ?: 1) }
-    var remind by remember { mutableStateOf(task?.remind ?: true) }
-    var nag by remember { mutableStateOf(task?.nagMinutes) }
-    var nagMax by remember { mutableStateOf(task?.nagMax ?: 3) }
-    var nagPaused by remember { mutableStateOf(task?.nagPaused ?: false) }
-    var reminder by remember { mutableStateOf(task?.reminder ?: false) }
-    var placeId by remember { mutableStateOf(task?.placeId) }
-    var placeLeave by remember { mutableStateOf(task?.placeLeave ?: false) }
-    var pinned by remember { mutableStateOf(task?.pinned ?: false) }
-    var titleTouched by remember { mutableStateOf(false) }
+internal fun TaskEditScreen(task: TaskItem?, data: AppData, store: Store, onBack: () -> Unit, visible: AppData = data, go: (com.allthis.ios.Screen) -> Unit = {}) {
+    var title by rememberSaveable { mutableStateOf(task?.title.orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(task?.notes.orEmpty()) }
+    var due by rememberSaveable { mutableStateOf(task?.due) }
+    var time by rememberSaveable { mutableStateOf(task?.time) }
+    var priority by rememberSaveable { mutableStateOf(task?.priority ?: 0) }
+    var repeat by rememberSaveable { mutableStateOf(task?.repeat ?: Repeat.NONE) }
+    var every by rememberSaveable { mutableStateOf(task?.every ?: 1) }
+    var remind by rememberSaveable { mutableStateOf(task?.remind ?: true) }
+    var nag by rememberSaveable { mutableStateOf(task?.nagMinutes) }
+    var nagMax by rememberSaveable { mutableStateOf(task?.nagMax ?: 3) }
+    var nagPaused by rememberSaveable { mutableStateOf(task?.nagPaused ?: false) }
+    var reminder by rememberSaveable { mutableStateOf(task?.reminder ?: false) }
+    var placeId by rememberSaveable { mutableStateOf(task?.placeId) }
+    var placeLeave by rememberSaveable { mutableStateOf(task?.placeLeave ?: false) }
+    var pinned by rememberSaveable { mutableStateOf(task?.pinned ?: false) }
+    var titleTouched by rememberSaveable { mutableStateOf(false) }
+    // Si la tarea cambia mientras tanto (agitar deshace, o se edita desde otra pantalla), lo que aquí no se ha tocado sigue a lo guardado.
+    var base by rememberSaveable(stateSaver = taskSaver) { mutableStateOf(task) }
+    var leaving by remember { mutableStateOf(false) }
+    val old = base
+    if (task != null && old != null && task != old) {
+        fun <T> follow(mine: T, was: T, now: T) = if (mine == was) now else mine
+        title = follow(title, old.title, task.title); notes = follow(notes, old.notes, task.notes); due = follow(due, old.due, task.due); time = follow(time, old.time, task.time)
+        priority = follow(priority, old.priority, task.priority); repeat = follow(repeat, old.repeat, task.repeat); every = follow(every, old.every, task.every)
+        remind = follow(remind, old.remind, task.remind); nag = follow(nag, old.nagMinutes, task.nagMinutes); nagMax = follow(nagMax, old.nagMax, task.nagMax); nagPaused = follow(nagPaused, old.nagPaused, task.nagPaused)
+        reminder = follow(reminder, old.reminder, task.reminder); placeId = follow(placeId, old.placeId, task.placeId); placeLeave = follow(placeLeave, old.placeLeave, task.placeLeave); pinned = follow(pinned, old.pinned, task.pinned)
+        base = task
+    }
+    if (task == null && old != null && !leaving) {
+        // Borrada desde otra pantalla: guardar aquí crearía otra nueva.
+        Column(Modifier.fillMaxSize()) { ScreenTopBar("Tarea", onBack); EmptyState(AllThisIcons.Check, "Esta tarea ya no existe", "Vuelve atrás. Si se borró, está en «Eliminados recientemente» (Ajustes).") }
+        return
+    }
     val today = Format.today().toString()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (task == null) "Nueva tarea" else "Editar tarea", onBack) {
             // 9-dic: se borra al momento (con «Deshacer»).
-            if (task != null) IconButton({ store.deleteTask(task.id); onBack() }) { Icon(AllThisIcons.Delete, "Borrar tarea", tint = AllThisColors.Danger) }
+            if (task != null) IconButton({ leaving = true; store.deleteTask(task.id); onBack() }) { Icon(AllThisIcons.Delete, "Borrar tarea", tint = AllThisColors.Danger) }
         }
         // Rediseño (orden 6): «Guardar» va fijo abajo, fuera de lo que se desplaza, así se ve con el teclado abierto (el contenido ya
         // se recorta por encima del teclado); borrar sigue arriba, lejos de guardar. El error se dice junto al campo.
@@ -337,6 +363,7 @@ internal fun TaskEditScreen(task: TaskItem?, data: AppData, store: Store, onBack
             if (task?.due != null && task.due < today && !task.done) Hint("Esta tarea está vencida.")
             // Mandarla a Recordatorios de Apple (para verla en el Watch o en una lista compartida).
             if (task != null && !task.done) SendToRemindersCard(task, data, store)
+            if (task != null) RelatedCard(com.allthis.ios.data.Relations.Ref(com.allthis.ios.data.DataSearch.Target.TASK, task.id), visible, store, go)
         }
         FormSaveBar {
             PrimaryButton("Guardar", {

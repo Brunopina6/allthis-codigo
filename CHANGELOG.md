@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Relacionado en notas y tareas · 25-dic-2026 · sin publicar
+
+- **«Relacionado» también en las notas y las tareas**: enlázalas con documentos, gestiones, personas o gastos, y ábrelos desde ahí.
+- Lo que estés escribiendo en una tarea ya no se pierde al abrir algo relacionado, al bloquearse la app ni al cerrarse la sección Tareas.
+- Una nota nueva que se guarda al bloquearse sigue siendo la misma al volver: ya no sale en blanco ni se crea otra.
+- Al quitar un enlace con algo de una sección protegida, el aviso deja de decir su nombre en cuanto se cierra la sección.
+
 ## Sin versión · Tablero de gestiones y pedidos · 25-dic-2026 · sin publicar
 
 - **Vista «Tablero»** en Gestiones y en Pedidos: lo mismo que la lista, agrupado por su estado. Lo cerrado empieza plegado.

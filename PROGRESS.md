@@ -1,5 +1,16 @@
 # Progreso
 
+## 25-dic-2026 · «Relacionado» en notas y tareas (hecho en el PC; segunda parte de la propuesta de vistas)
+
+- La tarjeta «Relacionado» que ya había en las fichas sale al final de la nota y de la tarea, solo si ya están guardadas.
+- Si la nota o la tarea cambia por otro lado mientras está abierta, lo no tocado sigue a lo guardado y lo escrito se respeta. Una tarea borrada mientras tanto no se vuelve a crear al guardar.
+- El bloqueo de la app y el de una sección conservan lo escrito en una tarea. Solo en memoria: si iOS cierra la app, se pierde. Una nota nueva tiene su id desde el principio.
+- Dos revisiones independientes: 6 fallos distintos, corregidos y con prueba. La segunda releyó los arreglos de la primera; los suyos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 97 de 97 clases y 1.503 pruebas en el PC. De 37 fallos provocados se detectan los 37: 2 tras reforzar las pruebas y otro tras rehacerlo, porque no compilaba. Capturas a 320 y 430 con letra al 100, 150 y 200 %, y en todos los temas, vistas.
+- **Sin probar en un iPhone:** VoiceOver y Face ID de verdad.
+- Pendiente, visto en el código y sin probar: los formularios de calendario, cuentas atrás y familia guardan lo escrito con `remember`, así que un bloqueo a medias lo perdería.
+- Sigue: páginas y, después, tabla de solo lectura.
+
 ## 25-dic-2026 · Tablero en Gestiones y Pedidos (hecho en el PC; primera parte de la propuesta de vistas)
 
 - `data/RecordBoard.kt` y `ui/RecordBoardView.kt`. Agrupa los mismos registros, sin copiarlos; solo se guarda la vista preferida (`recordViews`). Mover da el mismo registro que cambiar el estado en su ficha (historial, espera, entrega y plazos) y «Deshacer» lo deja idéntico.

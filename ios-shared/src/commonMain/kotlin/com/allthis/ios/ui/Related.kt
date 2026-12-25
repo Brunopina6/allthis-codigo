@@ -56,7 +56,8 @@ fun RelatedCard(me: Relations.Ref, data: AppData, store: Store, go: (Screen) -> 
                 else if (r.ref.kind == DataSearch.Target.DOC || me.kind == DataSearch.Target.DOC) SubtleButton("Enlazar", { store.link(me, r.ref) }, Modifier.testTag("relacionado-fijar-${r.ref.key}"))
             }
         }
-        undo?.let { u ->
+        // Si su sección se cierra mientras tanto, tampoco se dice aquí cómo se llama.
+        undo?.takeIf { Relations.exists(data, it.ref) }?.let { u ->
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Enlace con «${u.title}» quitado. Los dos datos siguen guardados.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f))
                 SubtleButton("Deshacer", { store.link(me, u.ref); undo = null }, Modifier.testTag("relacionado-deshacer"), icon = AllThisIcons.Restore)
