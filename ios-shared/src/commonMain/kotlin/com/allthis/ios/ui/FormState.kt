@@ -2,6 +2,7 @@ package com.allthis.ios.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
@@ -9,7 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -19,6 +22,7 @@ import com.allthis.core.designsystem.component.EmptyState
 import com.allthis.core.designsystem.component.ScreenTopBar
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.ios.data.Device
+import kotlinx.coroutines.CoroutineScope
 
 /*
  * Lo que se está escribiendo en un formulario no se pierde al bloquearse la app o su sección, ni al abrir otra pantalla y volver.
@@ -35,6 +39,8 @@ internal class OpenScreens {
     fun opening(place: String): String = times[place]?.let { "$place#$it" } ?: place
     /** [now]: lo que hay en la pila. */
     fun show(now: List<String>) { now.filter { it !in places }.forEach { times[it] = (times[it] ?: 0) + 1 }; places = now; live = now.map(::opening) }
+    /** Dura lo que la app abierta, no lo que se ve la pantalla. */
+    var scope: CoroutineScope? = null
     val ends = mutableMapOf<String, () -> Unit>()
     val fields = mutableMapOf<String, MutableMap<String, Any>>()
     /** Hace lo pendiente de las que ya no están y olvida lo que tenían escrito. */
@@ -56,25 +62,37 @@ internal fun AtScreenEnd(action: () -> Unit) {
     }
 }
 
-private class Kept<T>(stored: T) { val state = mutableStateOf(stored); var was by mutableStateOf(stored) }
+private class Kept<T>(stored: T, val of: List<Any?>) { val state = mutableStateOf(stored); var was by mutableStateOf(stored) }
 
 /**
  * Un campo del formulario, que empieza con lo guardado ([stored]). Con [follow] (se edita algo que existe), si lo guardado cambia por otro
  * lado y el campo no se ha tocado aquí, sigue a lo guardado: así un valor viejo no pisa uno nuevo. Lo que depende entre sí va en un campo.
+ * [of]: de qué es (un vehículo, un día); si cambia, empieza otro.
  * Al volver es el mismo campo, no una copia: lo que llegue con la pantalla tapada (una foto que se estaba eligiendo) también está.
  */
 @Composable
 @Suppress("UNCHECKED_CAST")
-internal fun <T> rememberField(stored: T, follow: Boolean = false): MutableState<T> {
+internal fun <T> rememberField(stored: T, follow: Boolean = false, vararg of: Any?): MutableState<T> {
     val here = LocalScreenHere.current
-    val f = if (here == null) remember { Kept(stored) } else {
+    val f = if (here == null) remember(*of) { Kept(stored, of.toList()) } else {
         val mine = here.screens.fields
-        val saver = remember(here) { Saver<Kept<T>, String>({ k -> mine[here.key]?.entries?.firstOrNull { it.value === k }?.key }, { id -> mine[here.key]?.get(id) as Kept<T>? }) }
-        rememberSaveable(saver = saver) { Kept(stored).also { k -> mine.getOrPut(here.key) { mutableMapOf() }.let { it["${it.size}"] = k } } }
+        // Al volver a la vista no se compara [of] solo: si cambió mientras tanto (otro empleo), lo de antes no vale.
+        val saver = remember(here, *of) { Saver<Kept<T>, String>({ k -> mine[here.key]?.entries?.firstOrNull { it.value === k }?.key }, { id -> (mine[here.key]?.get(id) as Kept<T>?)?.takeIf { it.of == of.toList() } }) }
+        rememberSaveable(*of, saver = saver) { Kept(stored, of.toList()).also { k -> mine.getOrPut(here.key) { mutableMapOf() }.let { it["${it.size}"] = k } } }
     }
     if (follow && stored != f.was) { if (f.state.value == f.was) f.state.value = stored; f.was = stored }
     return f.state
 }
+
+/**
+ * Una tarjeta con formulario dentro de una lista. La lista olvida lo de las tarjetas que no están a la vista cuando se bloquea la pantalla;
+ * [cards] se guarda con la pantalla ([rememberSaveableStateHolder], fuera de la lista) y las recuerda todas.
+ */
+internal fun LazyListScope.card(cards: SaveableStateHolder, key: String, content: @Composable () -> Unit) = item(key = key) { cards.SaveableStateProvider(key, content) }
+
+/** Para trabajo que se pide en una pantalla y tiene que acabar aunque se bloquee (leer un papel que se acaba de elegir). */
+@Composable
+internal fun rememberOpenScope(): CoroutineScope { val own = rememberCoroutineScope(); return LocalScreenHere.current?.screens?.scope ?: own }
 
 /** Una foto ya copiada ([rel]) que puede llegar con la pantalla tapada: se usa igual ([use]); si ya se salió de ella, se borra la copia. */
 internal fun ScreenHere?.arrived(rel: String, use: () -> Unit) { if (this?.open == false) runCatching { Device.delete(rel) } else use() }

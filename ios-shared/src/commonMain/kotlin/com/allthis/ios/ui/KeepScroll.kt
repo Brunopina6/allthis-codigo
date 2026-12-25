@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
 /** Identifica una pantalla por su sitio en la pila: la misma pantalla abierta dos veces no comparte posición. */
@@ -21,6 +22,7 @@ internal fun KeepScroll(live: List<String>, content: @Composable (keep: @Composa
     val seen = remember { mutableSetOf<String>() }
     val screens = remember { OpenScreens() }
     screens.show(live)
+    screens.scope = rememberCoroutineScope()
     // Al cerrarse todo no queda ninguna abierta. Va antes que las pantallas para que se haga después que ellas.
     DisposableEffect(screens) { onDispose { screens.show(emptyList()); screens.close() } }
     SideEffect {

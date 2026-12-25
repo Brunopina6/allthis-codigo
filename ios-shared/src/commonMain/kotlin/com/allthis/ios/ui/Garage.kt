@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,15 +87,18 @@ internal fun vehicleBadge(v: Rec, ms: List<Maintenance>, today: kotlinx.datetime
 @Composable
 fun GarageScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -> Unit) {
     val today = Format.today()
-    var adding by remember { mutableStateOf(false) }
-    var showArchived by remember { mutableStateOf(false) }
+    var adding by rememberField(false)
+    // Cada alta es un formulario nuevo: lo que se cerró sin guardar no reaparece.
+    var times by rememberField(0)
+    val cards = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    var showArchived by rememberField(false)
     val all = data.records.filter { it.kind == "vehicle" }.sortedBy { it.title.lowercase() }
     // Como Android (`ORDER BY archived`): los archivados van aparte, al final, y no avisan.
     val vehicles = all.filterNot(GarageMore::archived)
     val archived = all.filter(GarageMore::archived)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Mi garaje", onBack, icon = AllThisIcons.Garage) {
-            IconButton({ adding = !adding }) { Icon(AllThisIcons.Add, "Añadir vehículo", tint = AllThisColors.SageDark) }
+            IconButton({ if (vehicles.isNotEmpty()) { adding = !adding; times++ } }) { Icon(AllThisIcons.Add, "Añadir vehículo", tint = AllThisColors.SageDark) }
         }
         CardSaveArea { LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Como Android: con el garaje vacío se explica para qué sirve (antes solo salía el formulario).
@@ -102,7 +106,7 @@ fun GarageScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -
                 EmptyState(AllThisIcons.Car, "Tu garaje está vacío", "Añade tu coche o moto para llevar repostajes, consumo real, ITV, seguro y mantenimiento.",
                     Modifier.testTag("garaje-vacio"))
             }
-            if (adding || vehicles.isEmpty()) item { VehicleForm(null, store) { id -> adding = false; go(Screen.Vehicle(id)) } }
+            if (adding || vehicles.isEmpty()) card(cards, "alta-$times") { VehicleForm(null, store) { id -> adding = false; times++; go(Screen.Vehicle(id)) } }
             items(vehicles, key = { it.id }) { v ->
                 AllThisCard(Modifier.fillMaxWidth().testTag("vehiculo-${v.title}"), onClick = { go(Screen.Vehicle(v.id)) }) {
                     Text(v.title, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
@@ -152,28 +156,30 @@ fun GarageScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VehicleForm(v: Rec?, store: Store, onSaved: (String) -> Unit) {
-    var name by remember(v?.id) { mutableStateOf(v?.title.orEmpty()) }
-    var plate by remember(v?.id) { mutableStateOf(v?.place.orEmpty()) }
-    var fuel by remember(v?.id) { mutableStateOf(v?.extra?.get("fuel") ?: GarageCalc.fuels.first()) }
-    var km by remember(v?.id) { mutableStateOf(numText(v?.number)) }
-    var itv by remember(v?.id) { mutableStateOf(v?.date) }
-    var insurance by remember(v?.id) { mutableStateOf(v?.endDate) }
-    var insurer by remember(v?.id) { mutableStateOf(v?.extra?.get("insurer").orEmpty()) }
-    var policy by remember(v?.id) { mutableStateOf(v?.extra?.get("policy").orEmpty()) }
-    var insCost by remember(v?.id) { mutableStateOf(v?.extra?.get("insuranceCents")?.toLongOrNull()?.let { Format.money(it).removeSuffix(" €") }.orEmpty()) }
-    var tax by remember(v?.id) { mutableStateOf(v?.extra?.get("tax")) }
-    var taxCost by remember(v?.id) { mutableStateOf(v?.extra?.get("taxCents")?.toLongOrNull()?.let { Format.money(it).removeSuffix(" €") }.orEmpty()) }
-    var model by remember(v?.id) { mutableStateOf(v?.extra?.get("model").orEmpty()) }
-    var note by remember(v?.id) { mutableStateOf(v?.note.orEmpty()) }
+    // Al guardar vuelve a partir de lo guardado («50.000» queda como 50000): así sigue a lo que cambie después.
+    var saves by rememberField(0, false, v?.id)
+    var name by rememberField(v?.title.orEmpty(), v != null, v?.id, saves)
+    var plate by rememberField(v?.place.orEmpty(), v != null, v?.id, saves)
+    var fuel by rememberField(v?.extra?.get("fuel") ?: GarageCalc.fuels.first(), v != null, v?.id, saves)
+    var km by rememberField(numText(v?.number), v != null, v?.id, saves)
+    var itv by rememberField(v?.date, v != null, v?.id, saves)
+    var insurance by rememberField(v?.endDate, v != null, v?.id, saves)
+    var insurer by rememberField(v?.extra?.get("insurer").orEmpty(), v != null, v?.id, saves)
+    var policy by rememberField(v?.extra?.get("policy").orEmpty(), v != null, v?.id, saves)
+    var insCost by rememberField(v?.extra?.get("insuranceCents")?.toLongOrNull()?.let { Format.money(it).removeSuffix(" €") }.orEmpty(), v != null, v?.id, saves)
+    var tax by rememberField(v?.extra?.get("tax"), v != null, v?.id, saves)
+    var taxCost by rememberField(v?.extra?.get("taxCents")?.toLongOrNull()?.let { Format.money(it).removeSuffix(" €") }.orEmpty(), v != null, v?.id, saves)
+    var model by rememberField(v?.extra?.get("model").orEmpty(), v != null, v?.id, saves)
+    var note by rememberField(v?.note.orEmpty(), v != null, v?.id, saves)
     // Revisión del garaje (8-dic): los datos de la ficha de Android (tipo, matriculación, carburante, consumos, depósito y batería).
-    var kind by remember(v?.id) { mutableStateOf(VehicleKind.of(v?.extra?.get(GarageMore.KEY_KIND))) }
-    var registered by remember(v?.id) { mutableStateOf(v?.extra?.get(GarageMore.KEY_REGISTERED)) }
-    var product by remember(v?.id) { mutableStateOf(v?.extra?.get(GarageMore.KEY_PRODUCT).orEmpty()) }
+    var kind by rememberField(VehicleKind.of(v?.extra?.get(GarageMore.KEY_KIND)), v != null, v?.id, saves)
+    var registered by rememberField(v?.extra?.get(GarageMore.KEY_REGISTERED), v != null, v?.id, saves)
+    var product by rememberField(v?.extra?.get(GarageMore.KEY_PRODUCT).orEmpty(), v != null, v?.id, saves)
     fun extraNum(key: String) = v?.let { GarageMore.numText(GarageMore.number(it, key)) }.orEmpty().replace('.', ',')
-    var cons by remember(v?.id) { mutableStateOf(extraNum(GarageMore.KEY_CONS)) }
-    var econs by remember(v?.id) { mutableStateOf(extraNum(GarageMore.KEY_ECONS)) }
-    var tank by remember(v?.id) { mutableStateOf(extraNum(GarageMore.KEY_TANK)) }
-    var battery by remember(v?.id) { mutableStateOf(extraNum(GarageMore.KEY_BATTERY)) }
+    var cons by rememberField(extraNum(GarageMore.KEY_CONS), v != null, v?.id, saves)
+    var econs by rememberField(extraNum(GarageMore.KEY_ECONS), v != null, v?.id, saves)
+    var tank by rememberField(extraNum(GarageMore.KEY_TANK), v != null, v?.id, saves)
+    var battery by rememberField(extraNum(GarageMore.KEY_BATTERY), v != null, v?.id, saves)
     val electric = fuel == GarageMore.electric
     val plugIn = fuel == GarageMore.plugIn
     val products = GarageMore.productsFor(fuel)
@@ -233,7 +239,7 @@ private fun VehicleForm(v: Rec?, store: Store, onSaved: (String) -> Unit) {
             more = put(more, GarageMore.KEY_ECONS, if (electric || plugIn) num(econs)?.takeIf { it > 0 }?.toString() else null)
             more = put(more, GarageMore.KEY_BATTERY, if (electric || plugIn) num(battery)?.takeIf { it > 0 }?.toString() else null)
             val id = store.saveRec((v ?: Rec("", "vehicle", "")).copy(title = name.trim(), place = plate.trim(), number = num(km), date = itv, endDate = insurance, note = note, extra = more))
-            onSaved(id)
+            saves++; onSaved(id)
         }, Modifier.fillMaxWidth().testTag("vehiculo-guardar"), enabled = name.isNotBlank() && numbersOk,
             hint = if (numbersOk) null else "Corrige los números marcados para poder guardar.")
         if (!numbersOk) FieldError("Corrige los números marcados para poder guardar.", Modifier.testTag("vehiculo-error-numeros"))
@@ -249,7 +255,8 @@ private fun VehicleForm(v: Rec?, store: Store, onSaved: (String) -> Unit) {
 @Composable
 fun VehicleScreen(id: String, data: AppData, store: Store, onBack: () -> Unit, startTab: Int = 0) {
     val v = data.records.firstOrNull { it.id == id && it.kind == "vehicle" }
-    var tab by remember(id, startTab) { mutableStateOf(startTab.coerceIn(0, VEHICLE_TAB_FINES)) }
+    var tab by rememberField(startTab.coerceIn(0, VEHICLE_TAB_FINES), false, id, startTab)
+    val cards = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(v?.title ?: "Vehículo", onBack, icon = AllThisIcons.Car) {
@@ -275,50 +282,52 @@ fun VehicleScreen(id: String, data: AppData, store: Store, onBack: () -> Unit, s
             // 9-dic: pestaña «Multas» (plazo del 50 % y de alegaciones, lectura de la notificación y pago a Finanzas).
             item { ChoiceChips(listOf(0, 1, 2, 3, VEHICLE_TAB_FINES), tab, { listOf("Ficha", "Mantenimiento", "Repostajes", "Costes", "Multas")[it] }, { tab = it }, Modifier.testTag("vehiculo-pestanas")) }
             when (tab) {
-                0 -> item { VehicleForm(v, store) {} }
-                1 -> maintenanceItems(this, v, data, store)
-                2 -> item { RefuelPanel(v, data, store) }
-                VEHICLE_TAB_FINES -> item { FinesPanel(v, data, store) }
-                else -> item { CostsPanel(v, data, store) }
+                0 -> card(cards, "ficha") { VehicleForm(v, store) {} }
+                1 -> maintenanceItems(this, v, data, store, cards)
+                2 -> card(cards, "repostajes") { RefuelPanel(v, data, store) }
+                VEHICLE_TAB_FINES -> card(cards, "multas") { FinesPanel(v, data, store) }
+                else -> card(cards, "costes") { CostsPanel(v, data, store) }
             }
         } }
     }
     if (confirm && v != null) ConfirmDelete("¿Borrar «${v.title}»? Sus repostajes y mantenimientos se quedan guardados.", { confirm = false; store.deleteRec(v.id); onBack() }, { confirm = false })
 }
 
-private fun maintenanceItems(scope: androidx.compose.foundation.lazy.LazyListScope, v: Rec, data: AppData, store: Store) = with(scope) {
+private fun maintenanceItems(scope: androidx.compose.foundation.lazy.LazyListScope, v: Rec, data: AppData, store: Store, cards: androidx.compose.runtime.saveable.SaveableStateHolder) = with(scope) {
     val mine = data.maintenance.filter { it.vehicleId == v.id }
     // 9-dic: ritmo de km al mes con repostajes, trayectos y gastos con km; convierte los mantenimientos por km en una fecha.
     val today = Format.today()
     val pace = if (mine.any { GarageCalc.nextKm(it) != null }) KmPace.of(v, data.records, data.maintenance, today) else null
-    item { MaintenanceForm(v, store) }
-    items(mine, key = { it.id }) { m -> MaintenanceCard(m, v, store, pace, data) }
+    card(cards, "mant-nuevo") { MaintenanceForm(v, store) }
+    mine.forEach { m -> card(cards, m.id) { MaintenanceCard(m, v, store, pace, data) } }
 }
 
 @Composable
 private fun MaintenanceForm(v: Rec, store: Store) {
     // Como Android: en un eléctrico no se ofrecen aceite, filtros ni distribución.
     val types = GarageMore.maintenanceTypesFor(v)
-    var type by remember(types) { mutableStateOf(types.first()) }
-    var last by remember { mutableStateOf<String?>(Format.today().toString()) }
-    var lastKm by remember { mutableStateOf(numText(v.number)) }
-    var months by remember { mutableStateOf("12") }
-    var everyKm by remember { mutableStateOf("15000") }
+    var type by rememberField(types.first(), false, types)
+    // Con algo escrito, el día ya no cambia solo.
+    var started by rememberField(false, false, types)
+    var last by rememberField<String?>(Format.today().toString(), !started)
+    var lastKm by rememberField(numText(v.number), true)
+    var months by rememberField("12", false, types)
+    var everyKm by rememberField("15000", false, types)
     // Como «Qué se hizo» de Android: con «Otro» se escribe el nombre (antes todos se llamaban «Otro»).
-    var custom by remember { mutableStateOf("") }
+    var custom by rememberField("")
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form)) {
         Text("Añadir mantenimiento", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
         ChoiceChips(types, type, { it }, { t ->
-            type = t
+            type = t; started = true
             GarageCalc.suggested[t]?.let { (m, k) -> months = m.toString(); everyKm = k?.toLong()?.toString().orEmpty() }
         })
-        if (type == "Otro") AllThisTextField(custom, { custom = it.take(60) }, "¿Qué mantenimiento? (p. ej. «Bujías»)", Modifier.fillMaxWidth().testTag("mant-otro-nombre"))
+        if (type == "Otro") AllThisTextField(custom, { custom = it.take(60); started = true }, "¿Qué mantenimiento? (p. ej. «Bujías»)", Modifier.fillMaxWidth().testTag("mant-otro-nombre"))
         DateField("Última vez", last, { last = it }, allowClear = true)
-        AllThisTextField(lastKm, { lastKm = it }, "Km la última vez", Modifier.fillMaxWidth().testTag("mant-ultima-km"), number = true, isError = !MaintInput.kmOk(lastKm))
+        AllThisTextField(lastKm, { lastKm = it; started = true }, "Km la última vez", Modifier.fillMaxWidth().testTag("mant-ultima-km"), number = true, isError = !MaintInput.kmOk(lastKm))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AllThisTextField(months, { months = it }, "Cada (meses)", Modifier.weight(1f).testTag("mant-meses"), number = true, isError = !MaintInput.monthsOk(months))
-            AllThisTextField(everyKm, { everyKm = it }, "Cada (km)", Modifier.weight(1f).testTag("mant-km"), number = true, isError = !MaintInput.kmOk(everyKm))
+            AllThisTextField(months, { months = it; started = true }, "Cada (meses)", Modifier.weight(1f).testTag("mant-meses"), number = true, isError = !MaintInput.monthsOk(months))
+            AllThisTextField(everyKm, { everyKm = it; started = true }, "Cada (km)", Modifier.weight(1f).testTag("mant-km"), number = true, isError = !MaintInput.kmOk(everyKm))
         }
         Text("Intervalos orientativos: mira el libro de mantenimiento de tu vehículo.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
         // 9-dic (segunda ronda): un dato que no se entiende ya no se guarda como vacío; se dice qué corregir.
@@ -328,7 +337,7 @@ private fun MaintenanceForm(v: Rec, store: Store) {
         CardSaveButton(form, "Añadir", {
             val name = if (type == "Otro") custom.trim().ifBlank { type } else type
             store.saveMaintenance(Maintenance("", v.id, name, last, num(lastKm), months.trim().toIntOrNull()?.takeIf { it > 0 }, num(everyKm)?.takeIf { it > 0 }))
-            custom = ""
+            started = false; custom = ""; lastKm = numText(v.number); last = Format.today().toString()
         }, Modifier.fillMaxWidth().testTag("mant-anadir"), enabled = problem == null)
     }
 }
@@ -336,18 +345,18 @@ private fun MaintenanceForm(v: Rec, store: Store) {
 @Composable
 private fun MaintenanceCard(m: Maintenance, v: Rec, store: Store, pace: KmPace.Pace? = null, data: AppData? = null) {
     val today = Format.today()
-    var doing by remember(m.id) { mutableStateOf(false) }
-    var km by remember(m.id) { mutableStateOf(numText(v.number)) }
-    var cost by remember(m.id) { mutableStateOf("") }
-    var toFin by remember(m.id) { mutableStateOf(true) }
+    var doing by rememberField(false, false, m.id)
+    var km by rememberField(numText(v.number), true, m.id, doing)
+    var cost by rememberField("", false, m.id, doing)
+    var toFin by rememberField(true, false, m.id, doing)
     var confirm by remember(m.id) { mutableStateOf(false) }
     // Revisión 9-dic: editar el mantenimiento sin perder su historial (antes había que borrarlo y crearlo otra vez).
-    var editing by remember(m.id) { mutableStateOf(false) }
-    var eName by remember(m.id, editing) { mutableStateOf(GarageMore.maintLabel(m.type)) }
-    var eLast by remember(m.id, editing) { mutableStateOf(m.lastDate) }
-    var eLastKm by remember(m.id, editing) { mutableStateOf(numText(m.lastKm)) }
-    var eMonths by remember(m.id, editing) { mutableStateOf(m.everyMonths?.toString().orEmpty()) }
-    var eKm by remember(m.id, editing) { mutableStateOf(numText(m.everyKm)) }
+    var editing by rememberField(false, false, m.id)
+    var eName by rememberField(GarageMore.maintLabel(m.type), true, m.id, editing)
+    var eLast by rememberField(m.lastDate, true, m.id, editing)
+    var eLastKm by rememberField(numText(m.lastKm), true, m.id, editing)
+    var eMonths by rememberField(m.everyMonths?.toString().orEmpty(), true, m.id, editing)
+    var eKm by rememberField(numText(m.everyKm), true, m.id, editing)
     val label = GarageMore.maintLabel(m.type)
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("mant-${m.type}")) {
@@ -403,9 +412,9 @@ private fun MaintenanceCard(m: Maintenance, v: Rec, store: Store, pace: KmPace.P
             AllThisTextField(cost, { cost = it }, "Coste (€, opcional)", Modifier.fillMaxWidth().testTag("mant-coste"), number = true, isError = NumInput.money(cost) != null, supporting = NumInput.money(cost))
             SwitchRow("Apuntar el coste en Finanzas", toFin, { toFin = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CardSaveButton(form, "Guardar", { store.maintenanceDone(m.id, today.toString(), num(km), Format.parseMoney(cost), toFin); doing = false; cost = "" },
+                CardSaveButton(form, "Guardar", { store.maintenanceDone(m.id, today.toString(), num(km), Format.parseMoney(cost), toFin); doing = false },
                     Modifier.weight(1f).testTag("mant-guardar"), closes = true, enabled = NumInput.number(km) == null && NumInput.money(cost) == null)
-                SubtleButton("Cancelar", { doing = false; cost = "" }, Modifier.testTag("mant-cancelar"))
+                SubtleButton("Cancelar", { doing = false }, Modifier.testTag("mant-cancelar"))
             }
         }
     }
@@ -422,21 +431,24 @@ private fun RefuelPanel(v: Rec, data: AppData, store: Store) {
     val chargeStats = if (plugIn) GarageCalc.fuel(GarageMore.chargeRefuels(data.records, v)) else null
     val unit = if (electric) "kWh" else "L"
     val monthly = GarageMore.monthlyAverageCents(list, Format.today())
-    var charge by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Rec?>(null) }
-    var day by remember { mutableStateOf<String?>(Format.today().toString()) }
-    var litres by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
-    var km by remember { mutableStateOf("") }
-    var full by remember { mutableStateOf(true) }
-    var station by remember { mutableStateOf("") }
-    var toFin by remember { mutableStateOf(true) }
+    var charge by rememberField(false)
+    var editing by rememberField<Rec?>(null)
+    var litres by rememberField("")
+    var amount by rememberField("")
+    var km by rememberField("")
+    var full by rememberField(true)
+    var station by rememberField("")
+    var toFin by rememberField(true)
     var confirm by remember { mutableStateOf<Rec?>(null) }
     // Revisión 9-dic: precio por litro o kWh como Android; sin importe escrito, el importe es cantidad × precio.
-    var price by remember { mutableStateOf("") }
+    var price by rememberField("")
     // 9-dic: producto leído del tique («Gasóleo A»…); solo se enseña.
-    var product by remember { mutableStateOf("") }
+    var product by rememberField("")
+    // Sin nada escrito, el día es hoy aunque la pantalla siga abierta desde ayer.
+    var day by rememberField<String?>(Format.today().toString(), editing == null && listOf(litres, amount, price, km, station).all { it.isBlank() })
     fun clear() { editing = null; litres = ""; amount = ""; price = ""; km = ""; full = true; station = ""; product = ""; day = Format.today().toString() }
+    // Si el que se está cambiando se borra, al guardar no se vuelve a crear.
+    LaunchedEffect(list) { if (editing != null && list.none { it.id == editing?.id }) clear() }
     val l = num(litres); val p = RefuelPrice.parse(price); val k = num(km)
     val auto = RefuelPrice.amountCents(l, p)
     val c = Format.parseMoney(amount) ?: auto.takeIf { amount.isBlank() }
@@ -489,7 +501,7 @@ private fun RefuelPanel(v: Rec, data: AppData, store: Store) {
             SwitchRow("Apuntar el gasto en Finanzas", toFin, { toFin = it }, subtitle = "Siempre el mismo movimiento: editarlo no lo duplica")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CardSaveButton(form, if (editing != null) "Guardar cambios" else "Añadir", {
-                    val base = editing ?: Rec("", "refuel", v.title)
+                    val base = editing?.let { was -> list.firstOrNull { it.id == was.id } ?: was } ?: Rec("", "refuel", v.title)
                     store.saveRefuel(base.copy(title = v.title, date = day, number = l, amountCents = c, target = k, place = station.trim(),
                         extra = (base.extra + mapOf("vehicle" to v.id, "full" to if (full) "1" else "0")).let { e ->
                             if (plugIn && charge) e + (GarageMore.KEY_CHARGE to "1") else e - GarageMore.KEY_CHARGE }
@@ -527,7 +539,7 @@ private fun RefuelPanel(v: Rec, data: AppData, store: Store) {
 
 @Composable
 private fun CostsPanel(v: Rec, data: AppData, store: Store) {
-    var year by remember { mutableStateOf(Format.today().year) }
+    var year by rememberField(Format.today().year)
     val refuels = GarageCalc.refuels(data.records, v)
     // Revisión del garaje (8-dic): suma también «Otros gastos» (peajes, lavados, reparaciones, ITV…), como los registros de Android.
     val rows = GarageMore.yearCosts(v, refuels, data.maintenance, year)
@@ -555,12 +567,12 @@ private fun CostsPanel(v: Rec, data: AppData, store: Store) {
 @Composable
 private fun OtherCosts(v: Rec, year: Int, store: Store) {
     val kinds = listOf("Reparación", "ITV", "Peaje", "Lavado", "Multa", "Otro")
-    var kind by remember(v.id) { mutableStateOf(kinds.first()) }
-    var concept by remember(v.id) { mutableStateOf("") }
-    var day by remember(v.id) { mutableStateOf<String?>(Format.today().toString()) }
-    var amount by remember(v.id) { mutableStateOf("") }
-    var km by remember(v.id) { mutableStateOf("") }
-    var toFin by remember(v.id) { mutableStateOf(true) }
+    var kind by rememberField(kinds.first(), false, v.id)
+    var concept by rememberField("", false, v.id)
+    var amount by rememberField("", false, v.id)
+    var km by rememberField("", false, v.id)
+    var day by rememberField<String?>(Format.today().toString(), listOf(concept, amount, km).all { it.isBlank() }, v.id)
+    var toFin by rememberField(true, false, v.id)
     var confirm by remember(v.id) { mutableStateOf<RecEntry?>(null) }
     val cents = Format.parseMoney(amount)
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -572,13 +584,13 @@ private fun OtherCosts(v: Rec, year: Int, store: Store) {
             DateField("Día", day, { day = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AllThisTextField(amount, { amount = it }, "Importe (€)", Modifier.weight(1f).testTag("otro-gasto-importe"), number = true, isError = amount.isNotBlank() && cents == null)
-                AllThisTextField(km, { km = it }, "Km (opcional)", Modifier.weight(1f), number = true)
+                AllThisTextField(km, { km = it }, "Km (opcional)", Modifier.weight(1f).testTag("otro-gasto-km"), number = true)
             }
             SwitchRow("Apuntar el gasto en Finanzas", toFin, { toFin = it })
             CardSaveButton(form, "Añadir gasto", {
                 val note = if (concept.isBlank()) kind else "$kind: ${concept.trim()}"
                 store.addVehicleCost(v.id, RecEntry(day ?: Format.today().toString(), cents, num(km), note), toFin)
-                concept = ""; amount = ""; km = ""
+                concept = ""; amount = ""; km = ""; day = Format.today().toString()
             }, Modifier.fillMaxWidth().testTag("otro-gasto-guardar"), enabled = day != null && cents != null && cents > 0)
         }
         val list = GarageMore.otherCosts(v, year).sortedByDescending { it.date }

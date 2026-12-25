@@ -1,5 +1,14 @@
 # Changelog
 
+## Sin versión · Garaje y trabajo no pierden lo escrito · 25-dic-2026 · sin publicar
+
+- Lo que escribes en el garaje (ficha, repostajes, mantenimiento, gastos y multas) y en trabajo (empleo, día, turnos tipo, pluses y cuadrante) sigue ahí tras un bloqueo, al cambiar de pestaña o al mover la lista.
+- Si la app se bloquea mientras lee un tique, el cuentakilómetros o una multa, al volver los datos están puestos. La lectura ya no borra lo que hayas empezado a escribir a mano.
+- Un repostaje o un día de trabajo borrado mientras lo cambiabas ya no vuelve al guardar.
+- Con la app abierta desde ayer, lo que no has empezado pasa a la fecha de hoy.
+- Una ausencia protegida a medio cambiar pide Face ID otra vez después de un bloqueo.
+- Lo escrito se guarda solo en memoria: si iOS cierra la app, se pierde. Finanzas y otros formularios aún no tienen esta mejora.
+
 ## Sin versión · Formularios que no pierden lo escrito · 25-dic-2026 · sin publicar
 
 - Si la app o su sección se bloquea mientras rellenas una cita, una cuenta atrás, una persona, un acontecimiento o una ficha general, al abrirla sigue todo lo que habías puesto, también la foto elegida.

@@ -47,12 +47,12 @@ private fun Info(t: String, tag: String = "", danger: Boolean = false) =
 /** Cuadrante que se repite, próximos días libres y alarma antes del turno. */
 @Composable
 internal fun RotaCard(data: AppData, job: Job, store: Store) {
-    var open by remember(job.id) { mutableStateOf(false) }
-    var pattern by remember(job.id) { mutableStateOf("") }
-    var from by remember(job.id) { mutableStateOf<String?>(null) }
-    var until by remember(job.id) { mutableStateOf<String?>(null) }
+    var open by rememberField(false, false, job.id)
+    var pattern by rememberField("", false, job.id)
+    var from by rememberField<String?>(null, false, job.id)
+    var until by rememberField<String?>(null, false, job.id)
     var msg by remember(job.id) { mutableStateOf<String?>(null) }
-    var last by remember(job.id) { mutableStateOf<RotaBatch?>(null) }
+    var last by rememberField<RotaBatch?>(null, false, job.id)
     val types = data.shiftTypes.filter { it.jobId == job.id }
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("cuadrante")) {
@@ -108,19 +108,20 @@ internal fun RotaCard(data: AppData, job: Job, store: Store) {
 /** Pluses del empleo. */
 @Composable
 internal fun PlusesCard(job: Job, store: Store) {
-    var editing by remember(job.id) { mutableStateOf<PayPlus?>(null) }
-    var open by remember(job.id) { mutableStateOf(false) }
-    var name by remember(job.id) { mutableStateOf("") }
-    var amount by remember(job.id) { mutableStateOf("") }
-    var per by remember(job.id) { mutableStateOf(PayPlus.HOUR) }
-    var from by remember(job.id) { mutableStateOf("") }
-    var to by remember(job.id) { mutableStateOf("") }
-    var whenDays by remember(job.id) { mutableStateOf(Pluses.dayChoices.first().second) }
+    var editing by rememberField<PayPlus?>(null, false, job.id)
+    var open by rememberField(false, false, job.id)
+    var name by rememberField("", false, job.id)
+    var amount by rememberField("", false, job.id)
+    var per by rememberField(PayPlus.HOUR, false, job.id)
+    var from by rememberField("", false, job.id)
+    var to by rememberField("", false, job.id)
+    var whenDays by rememberField(Pluses.dayChoices.first().second, false, job.id)
     var askDelete by remember(job.id) { mutableStateOf<PayPlus?>(null) }
     fun load(p: PayPlus?) {
         editing = p; open = true; name = p?.name.orEmpty(); amount = p?.let { Format.money(it.cents).removeSuffix(" €") }.orEmpty(); per = p?.per ?: PayPlus.HOUR
         from = p?.from?.let(WorkCalc::clock).orEmpty(); to = p?.to?.let(WorkCalc::clock).orEmpty(); whenDays = p?.let { it.days to it.holidays } ?: Pluses.dayChoices.first().second
     }
+    androidx.compose.runtime.LaunchedEffect(job.pluses) { if (open && editing != null && job.pluses.none { it.id == editing?.id }) open = false }
     askDelete?.let { p -> ConfirmDelete("¿Borrar el plus «${p.name}»? La estimación de todos los meses dejará de contarlo.", {
         store.saveJob(job.copy(pluses = job.pluses.filter { it.id != p.id })); if (editing?.id == p.id) open = false; askDelete = null }, { askDelete = null }) }
     val form = rememberCardForm()

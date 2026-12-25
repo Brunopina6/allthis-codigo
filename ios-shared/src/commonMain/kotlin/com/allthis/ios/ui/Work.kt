@@ -82,42 +82,48 @@ private fun parseNum(t: String): Double? = t.trim().replace(',', '.').toDoubleOr
 @Composable
 fun WorkScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -> Unit) {
     val today = Format.today()
-    var jobId by remember { mutableStateOf(data.jobs.firstOrNull { it.active }?.id ?: data.jobs.firstOrNull()?.id) }
-    var editJob by remember { mutableStateOf(false) }
-    var creating by remember { mutableStateOf(false) }
-    var year by remember { mutableStateOf(today.year) }
-    var month by remember { mutableStateOf(today.month.ordinal + 1) }
-    var selected by remember { mutableStateOf(today.toString()) }
+    var jobId by rememberField(data.jobs.firstOrNull { it.active }?.id ?: data.jobs.firstOrNull()?.id)
+    var editJob by rememberField(false)
+    var creating by rememberField(false)
+    // Cada formulario de empleo que se abre empieza de cero, y los demás conservan lo suyo aunque la lista se mueva.
+    val cards = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    var times by rememberField(0)
+    // Mientras no se elija otro día ni haya nada a medias, el calendario pasa solo al día siguiente.
+    var draft by rememberField(false)
+    var shown by rememberField(today.year to today.month.ordinal + 1, !draft)
+    val (year, month) = shown
+    fun move(by: Int) { val n = year * 12 + month - 1 + by; shown = n / 12 to n % 12 + 1 }
+    var selected by rememberField(today.toString(), !draft)
     var msg by remember { mutableStateOf<String?>(null) }
     val job = data.jobs.firstOrNull { it.id == jobId } ?: data.jobs.firstOrNull()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Turnos, horas y nóminas", onBack, icon = AllThisIcons.Work)
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         CardSaveArea(list = list) { LazyColumn(state = list, contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.testTag("trabajo-lista")) {
-            if (job == null || editJob || creating) item { JobForm(job.takeIf { editJob }, store) { id -> jobId = id; editJob = false; creating = false } }
+            if (job == null || editJob || creating) card(cards, "empleo-$times") { JobForm(job.takeIf { editJob }, store) { id -> jobId = id; editJob = false; creating = false; times++ } }
             if (job != null) {
                 item {
                     AllThisCard(Modifier.fillMaxWidth()) {
                         if (data.jobs.size > 1) ChoiceChips(data.jobs, job, { it.name }, { jobId = it.id })
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(job.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-                            SubtleButton(if (editJob) "Cerrar" else "Editar", { editJob = !editJob; creating = false })
-                            SubtleButton(if (creating) "Cerrar" else "+ Empleo", { creating = !creating; editJob = false })
+                            SubtleButton(if (editJob) "Cerrar" else "Editar", { editJob = !editJob; creating = false; times++ })
+                            SubtleButton(if (creating) "Cerrar" else "+ Empleo", { creating = !creating; editJob = false; times++ })
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            MonthArrow(false) { if (month == 1) { month = 12; year-- } else month-- }
+                            MonthArrow(false) { move(-1) }
                             Text(Format.month(year, month), style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).testTag("mes-trabajo"))
-                            MonthArrow(true) { if (month == 12) { month = 1; year++ } else month++ }
+                            MonthArrow(true) { move(1) }
                         }
                         MonthGrid(year, month, selected, data.workShifts.filter { it.jobId == job.id }) { selected = it }
                     }
                 }
-                item { DayPanel(job, data.workShifts, selected, store, data.shiftTypes, data.docs, go) }
-                item { ReportCard(data, job, year, month) }
-                item { OvertimeCard(data, job, year, month) }
-                item { RotaCard(data, job, store) }
-                item { ShiftTypesCard(data, job, store) }
-                item { PlusesCard(job, store) }
+                card(cards, "dia") { DayPanel(job, data.workShifts, selected, store, data.shiftTypes, data.docs, go) { draft = it } }
+                card(cards, "informe") { ReportCard(data, job, year, month) }
+                card(cards, "extra") { OvertimeCard(data, job, year, month) }
+                card(cards, "cuadrante") { RotaCard(data, job, store) }
+                card(cards, "turnos-tipo") { ShiftTypesCard(data, job, store) }
+                card(cards, "pluses") { PlusesCard(job, store) }
                 item {
                     AllThisCard(Modifier.fillMaxWidth()) {
                         val pendingClock = WorkCalc.fromClock(data.clock, data.workShifts, job.id, year, month) { "" }.size
@@ -142,13 +148,13 @@ fun WorkScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -> 
 
 @Composable
 private fun JobForm(job: Job?, store: Store, onSaved: (String) -> Unit) {
-    var name by remember(job?.id) { mutableStateOf(job?.name.orEmpty()) }
-    var weekly by remember(job?.id) { mutableStateOf(job?.weeklyHours?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString().replace('.', ',') } ?: "40") }
-    var base by remember(job?.id) { mutableStateOf(job?.baseMonthlyCents?.let { Format.money(it).removeSuffix(" €") }.orEmpty()) }
-    var vac by remember(job?.id) { mutableStateOf(job?.vacationDays?.toString().orEmpty()) }
-    var rates by remember(job?.id) { mutableStateOf((job?.rates ?: WorkCalc.defaultRates).map { it.name to (it.cents?.let { c -> Format.money(c).removeSuffix(" €") } ?: "") }) }
-    var newRate by remember(job?.id) { mutableStateOf("") }
-    var extraPays by remember(job?.id) { mutableStateOf(job?.extraPayMonths?.joinToString(", ").orEmpty()) }
+    var name by rememberField(job?.name.orEmpty(), job != null, job?.id)
+    var weekly by rememberField(job?.weeklyHours?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString().replace('.', ',') } ?: "40", job != null, job?.id)
+    var base by rememberField(job?.baseMonthlyCents?.let { Format.money(it).removeSuffix(" €") }.orEmpty(), job != null, job?.id)
+    var vac by rememberField(job?.vacationDays?.toString().orEmpty(), job != null, job?.id)
+    var rates by rememberField((job?.rates ?: WorkCalc.defaultRates).map { it.name to (it.cents?.let { c -> Format.money(c).removeSuffix(" €") } ?: "") }, job != null, job?.id)
+    var newRate by rememberField("", false, job?.id)
+    var extraPays by rememberField(job?.extraPayMonths?.joinToString(", ").orEmpty(), job != null, job?.id)
     val numbersOk = NumInput.hours(weekly) == null && NumInput.money(base) == null && NumInput.whole(vac) == null && NumInput.months(extraPays) == null && rates.all { NumInput.money(it.second) == null }
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("empleo")) {
@@ -237,31 +243,31 @@ private fun shiftText(s: WorkShift): String = when {
 
 @Composable
 private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, shiftTypes: List<com.allthis.ios.data.ShiftType> = emptyList(),
-                     docs: List<com.allthis.ios.data.DocItem> = emptyList(), go: (Screen) -> Unit = {}) {
+                     docs: List<com.allthis.ios.data.DocItem> = emptyList(), go: (Screen) -> Unit = {}, onDraft: (Boolean) -> Unit = {}) {
     val d = LocalDate.parse(day)
     val here = all.filter { it.jobId == job.id && WorkCalc.daysIn(it, d.year, d.month.ordinal + 1).contains(d) }
-    var editing by remember(day, job.id) { mutableStateOf<WorkShift?>(null) }
-    var kind by remember(day, job.id) { mutableStateOf(WorkCalc.WORK) }
-    var start by remember(day, job.id) { mutableStateOf("") }
-    var end by remember(day, job.id) { mutableStateOf("") }
-    var brk by remember(day, job.id) { mutableStateOf("") }
-    var hours by remember(day, job.id) { mutableStateOf("") }
-    var rate by remember(day, job.id) { mutableStateOf(job.rates.firstOrNull()?.name ?: "Normal") }
-    var until by remember(day, job.id) { mutableStateOf<String?>(null) }
-    var note by remember(day, job.id) { mutableStateOf("") }
+    var editing by rememberField<WorkShift?>(null, false, day, job.id)
+    var kind by rememberField(WorkCalc.WORK, false, day, job.id)
+    var start by rememberField("", false, day, job.id)
+    var end by rememberField("", false, day, job.id)
+    var brk by rememberField("", false, day, job.id)
+    var hours by rememberField("", false, day, job.id)
+    var rate by rememberField(job.rates.firstOrNull()?.name ?: "Normal", false, day, job.id)
+    var until by rememberField<String?>(null, false, day, job.id)
+    var note by rememberField("", false, day, job.id)
     // Horas extra (Android `WorkOvertime`) y ausencias (motivo, justificante, protegida).
-    var overtime by remember(day, job.id) { mutableStateOf(false) }
-    var timeOff by remember(day, job.id) { mutableStateOf(false) }
-    var settled by remember(day, job.id) { mutableStateOf(false) }
-    var ownRate by remember(day, job.id) { mutableStateOf("") }
-    var reason by remember(day, job.id) { mutableStateOf("") }
-    var proof by remember(day, job.id) { mutableStateOf("") }
+    var overtime by rememberField(false, false, day, job.id)
+    var timeOff by rememberField(false, false, day, job.id)
+    var settled by rememberField(false, false, day, job.id)
+    var ownRate by rememberField("", false, day, job.id)
+    var reason by rememberField("", false, day, job.id)
+    var proof by rememberField("", false, day, job.id)
     // Documento del justificante (id de Documentos) y si se está eligiendo uno.
-    var docId by remember(day, job.id) { mutableStateOf("") }
-    var pickDoc by remember(day, job.id) { mutableStateOf(false) }
-    var docQuery by remember(day, job.id) { mutableStateOf("") }
-    var sensitive by remember(day, job.id) { mutableStateOf(false) }
-    var typeId by remember(day, job.id) { mutableStateOf("") }
+    var docId by rememberField("", false, day, job.id)
+    var pickDoc by rememberField(false, false, day, job.id)
+    var docQuery by rememberField("", false, day, job.id)
+    var sensitive by rememberField(false, false, day, job.id)
+    var typeId by rememberField("", false, day, job.id)
     var revealed by remember(day, job.id) { mutableStateOf(false) }
     val types = shiftTypes.filter { it.jobId == job.id }
     val a = WorkCalc.parseTime(start); val b = WorkCalc.parseTime(end)
@@ -280,6 +286,10 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
         overtime = s.overtime; timeOff = s.comp == "time"; settled = s.settled; ownRate = s.rateCents?.let { Format.money(it).removeSuffix(" €") }.orEmpty()
         reason = s.reason; proof = s.proof; sensitive = s.sensitive; typeId = s.typeId; docId = s.docId; pickDoc = false
     }
+    // Si el que se está cambiando desaparece por otro lado, tampoco se vuelve a crear.
+    androidx.compose.runtime.LaunchedEffect(all) { if (editing != null && all.none { it.id == editing?.id }) clear() }
+    val writing = editing != null || kind != WorkCalc.WORK || until != null || listOf(start, end, brk, hours, note, ownRate).any { it.isNotBlank() }
+    androidx.compose.runtime.LaunchedEffect(writing) { onDraft(writing) }
     // Borrar un apunte se confirma; si era el que se estaba editando, el formulario se vacía (antes, «Guardar cambios» lo volvía a crear).
     var askDelete by remember(day, job.id) { mutableStateOf<WorkShift?>(null) }
     askDelete?.let { s ->
@@ -297,13 +307,21 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
                 // Ausencia protegida: ni el motivo ni la nota se ven (ni se editan) sin Face ID o el código.
                 Text(shiftText(if (hidden) s.copy(reason = "") else s.copy(sensitive = false)) + if (s.note.isNotBlank() && !hidden) " · ${s.note}" else "", color = AllThisColors.Ink,
                     modifier = Modifier.weight(1f).padding(start = 8.dp).pressable {
-                        if (hidden) com.allthis.ios.data.Biometrics.authenticate("Ver la ausencia protegida") { ok -> if (ok) { revealed = true; load(s) } } else load(s)
+                        if (hidden) com.allthis.ios.data.Biometrics.authenticate("Ver la ausencia protegida") { ok -> if (ok) { revealed = true; if (editing?.id != s.id) load(s) } } else load(s)
                     })
                 IconButton({ askDelete = s }) { Icon(AllThisIcons.Delete, "Borrar ${s.kind}", tint = AllThisColors.InkMuted, modifier = Modifier.size(18.dp)) }
             }
         }
         if (here.isEmpty()) Text("Nada apuntado este día.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         Text(if (editing != null) "Editar" else "Apuntar", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp))
+        // Una ausencia protegida a medio cambiar tampoco se ve hasta otro Face ID; lo escrito espera.
+        if (editing?.sensitive == true && !revealed) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SubtleButton("Ver la ausencia protegida", { com.allthis.ios.data.Biometrics.authenticate("Ver la ausencia protegida") { ok -> if (ok) revealed = true } }, Modifier.testTag("ausencia-ver"))
+                SubtleButton("Cancelar", { clear() })
+            }
+            return@AllThisCard
+        }
         ChoiceChips(WorkCalc.kinds, kind, { it }, { kind = it })
         if (kind == WorkCalc.WORK && types.isNotEmpty() && !overtime) {
             Text("Turno tipo", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
@@ -368,7 +386,7 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
                 ChoiceChips(listOf(false, true), sensitive, { if (it) "Protegida (Face ID)" else "Visible" }, { sensitive = it })
             }
         }
-        AllThisTextField(note, { note = it }, "Nota", Modifier.fillMaxWidth())
+        AllThisTextField(note, { note = it }, "Nota", Modifier.fillMaxWidth().testTag("turno-nota"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CardSaveButton(form, if (editing != null) "Guardar cambios" else "Apuntar", {
                 val work = kind == WorkCalc.WORK
@@ -473,10 +491,10 @@ private fun OvertimeCard(data: AppData, job: Job, year: Int, month: Int) {
 @Composable
 private fun ShiftTypesCard(data: AppData, job: Job, store: Store) {
     val types = data.shiftTypes.filter { it.jobId == job.id }
-    var name by remember(job.id) { mutableStateOf("") }
-    var start by remember(job.id) { mutableStateOf("") }
-    var end by remember(job.id) { mutableStateOf("") }
-    var brk by remember(job.id) { mutableStateOf("") }
+    var name by rememberField("", false, job.id)
+    var start by rememberField("", false, job.id)
+    var end by rememberField("", false, job.id)
+    var brk by rememberField("", false, job.id)
     val a = WorkCalc.parseTime(start); val b = WorkCalc.parseTime(end)
     var askDelete by remember(job.id) { mutableStateOf<com.allthis.ios.data.ShiftType?>(null) }
     askDelete?.let { t -> ConfirmDelete("¿Borrar el turno tipo «${t.name}»? Los días ya apuntados con él no cambian.", { store.deleteShiftType(t.id); askDelete = null }, { askDelete = null }) }

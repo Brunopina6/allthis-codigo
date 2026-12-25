@@ -1,5 +1,15 @@
 # Progreso
 
+## 25-dic-2026 · Garaje y trabajo conservan lo escrito (hecho en el PC)
+
+- Primero se probó el fallo: 9 de las 11 pruebas iniciales fallaban por perder lo escrito.
+- `rememberField` admite de qué es el campo (un vehículo, un día, un empleo): si cambia, empieza otro, también con la tarjeta fuera de la vista. `card(...)` guarda las tarjetas de una lista con la pantalla, porque la lista olvida las que no se ven al bloquearse. `rememberOpenScope` deja terminar una lectura aunque se bloquee.
+- `Format.clock`: reloj que las pruebas pueden mover para comprobar el cambio de día. En la app es el del sistema.
+- Revisiones: 8 fallos en la primera y 4 en la segunda, corregidos con prueba. El más serio: al cambiar de empleo, lo de uno podía guardarse en otro. Los arreglos de la segunda no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 100 de 100 clases y 1.558 pruebas en el PC. 44 fallos provocados, los 44 detectados (5 después de reforzar las pruebas).
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** Face ID, teclado, cámara y lectura reales.
+- Sigue: finanzas y los demás formularios que aún usan la forma antigua. Después, tabla de solo lectura.
+
 ## 25-dic-2026 · Los formularios conservan lo escrito al bloquearse (hecho en el PC)
 
 - Antes se probó el fallo: los cinco formularios perdían el texto con el bloqueo de la app y con el de la sección.

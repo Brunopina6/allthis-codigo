@@ -13,7 +13,10 @@ object Format {
     private val monthsLong = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 
     @OptIn(ExperimentalTime::class)
-    fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    /** El reloj del iPhone; las pruebas lo mueven para ver qué pasa al cambiar de día. */
+    internal var clock: Clock = Clock.System
+    @OptIn(ExperimentalTime::class)
+    fun today(): LocalDate = clock.todayIn(TimeZone.currentSystemDefault())
 
     fun date(iso: String): String = runCatching { LocalDate.parse(iso) }.getOrNull()?.let { "${it.day} ${months[it.month.ordinal]} ${it.year}" } ?: iso
 
@@ -47,7 +50,7 @@ object Format {
 
     /** Fecha y hora actuales en la zona del teléfono. */
     @OptIn(ExperimentalTime::class)
-    fun nowLocal(): kotlinx.datetime.LocalDateTime = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    fun nowLocal(): kotlinx.datetime.LocalDateTime = clock.now().toLocalDateTime(TimeZone.currentSystemDefault())
 
     @OptIn(ExperimentalTime::class)
     fun hourNow(): Int = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour

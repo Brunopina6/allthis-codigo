@@ -89,9 +89,9 @@ internal fun fuelTicketSummary(p: ParsedFuelTicket): String {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RefuelCapture(v: Rec, data: AppData, exceptId: String?, onTicket: (ParsedFuelTicket) -> Unit, onKm: (Double) -> Unit) {
-    var open by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var open by rememberField<String?>(null)
+    var busy by rememberField(false)
+    var msg by rememberField<String?>(null)
     Column(Modifier.fillMaxWidth().testTag("repostaje-captura")) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             SubtleButton("Leer tique", { open = if (open == "tique") null else "tique"; msg = null }, Modifier.testTag("repostaje-leer-tique"), icon = AllThisIcons.Receipt)
@@ -155,20 +155,23 @@ internal const val VEHICLE_TAB_FINES = 4
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberOpenScope()
     val today = Format.today()
-    var busy by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var form by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Rec?>(null) }
-    var concept by remember { mutableStateOf("") }
-    var notified by remember { mutableStateOf<String?>(today.toString()) }
-    var amount by remember { mutableStateOf("") }
-    var file by remember { mutableStateOf("") }
-    var authority by remember { mutableStateOf("") }
-    var plate by remember { mutableStateOf("") }
-    var infraction by remember { mutableStateOf<String?>(null) }
-    var docId by remember { mutableStateOf<String?>(null) }
+    var busy by rememberField(false)
+    var msg by rememberField<String?>(null)
+    var form by rememberField(false)
+    var editing by rememberField<Rec?>(null)
+    var concept by rememberField("")
+    var notified by rememberField<String?>(today.toString())
+    var amount by rememberField("")
+    var file by rememberField("")
+    var authority by rememberField("")
+    var plate by rememberField("")
+    var infraction by rememberField<String?>(null)
+    var docId by rememberField<String?>(null)
+
+    // Si la que se está cambiando se borra, el formulario se cierra: al guardar se perdería sin decirlo.
+    androidx.compose.runtime.LaunchedEffect(data.records) { if (editing != null && data.records.none { it.id == editing?.id }) { form = false; editing = null } }
 
     fun open(r: Rec?, parsed: com.allthis.ios.data.ParsedFine? = null, doc: String? = null) {
         editing = r; docId = doc ?: r?.extra?.get(Fines.KEY_DOC)
@@ -195,6 +198,13 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
                         busy = false
                         if (id == null) { msg = problem ?: "No se pudo guardar el archivo."; return@importAndRead }
                         val p = FineParser.parse(text)
+                        // Se empezó a escribir otra mientras se leía: no se pisa; si es nueva, la notificación queda enlazada.
+                        if (form) {
+                            val link = editing == null && docId == null
+                            if (link) docId = id
+                            msg = if (link) "La notificación está guardada en Documentos y enlazada a esta multa. No he cambiado lo que has escrito." else "La notificación está guardada en Documentos. No he cambiado lo que estás escribiendo."
+                            return@importAndRead
+                        }
                         open(null, p, id)
                         msg = sentences(missingPages(store, id), when {
                             text.isBlank() -> "No se ha podido leer texto${problem?.let { " ($it)" }.orEmpty()}. La notificación está guardada en Documentos: rellena los datos a mano."
@@ -244,7 +254,7 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
             }
         }
         Fines.forVehicle(data.records, v).sortedWith(compareBy({ if (Fines.isOpen(it)) 0 else 1 }, { Fines.deadline(it)?.toString() ?: "9999" })).forEach { r ->
-            FineCard(r, v, data, store, today) { open(r) }
+            androidx.compose.runtime.key(r.id) { FineCard(r, v, data, store, today) { open(r) } }
         }
     }
 }
@@ -252,12 +262,12 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FineCard(r: Rec, v: Rec, data: AppData, store: Store, today: kotlinx.datetime.LocalDate, onEdit: () -> Unit) {
-    var paying by remember(r.id) { mutableStateOf(false) }
+    var paying by rememberField(false, false, r.id)
     var confirm by remember(r.id) { mutableStateOf(false) }
     val end = Fines.deadline(r)
     val inTime = end != null && today <= end
-    var pay by remember(r.id, paying) { mutableStateOf(r.amountCents?.let { if (inTime) Fines.reducedCents(it) else it }?.let { Format.money(it).removeSuffix(" €") }.orEmpty()) }
-    var toFin by remember(r.id) { mutableStateOf(true) }
+    var pay by rememberField(r.amountCents?.let { if (inTime) Fines.reducedCents(it) else it }?.let { Format.money(it).removeSuffix(" €") }.orEmpty(), true, r.id, paying)
+    var toFin by rememberField(true, false, r.id)
     val payForm = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(payForm).testTag("multa-${r.id}")) {
         Text(r.title.ifBlank { "Multa" }, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
