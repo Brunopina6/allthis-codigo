@@ -18,7 +18,7 @@ automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch Autom
 copias: Backup BackupStream AutoBackup DriveSync GoogleDrive AndroidImport
 herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots PhotoActions PhotoMore CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderSources FinderTerms FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
 seguridad: CyberDiag CyberFiles CyberLab CyberLan CyberLookups CyberNet CyberPasswords CyberTools CyberUrl PwnedCheck NetPath SafetyCheck
-asistente: Assistant LlmPrompts LocalLlm Relations SearchQuery HitActions
+asistente: Assistant LlmPrompts LocalLlm Relations Pages SearchQuery HitActions
 inicio: HomeReview PlanInicio Summary SummaryMore Recent WeekReview GoTo IncomingLinks SharedIntake ShowMode
 multimedia: PhotoEdit PhotoTilt PhotoSheet PhotoTone PhotoDetail PhotoZones PhotoBrush PhotoAreas PhotoThings PhotoBlur PhotoBack PhotoLooks PhotoLots PhotoProjects PhotoExporter PhotoShelf PhotoPicker PhotoRaw VideoEdit VideoEngine VideoPicker VideoProjects VideoShelf VideoSizes VideoSounds VideoStrip Design DesignPages DesignGroups DesignStyles DesignTemplates DesignTemplatesPages DesignKit DesignLetters DesignAdapt DesignProjects DesignShelf PdfPages
 ajustes: PermissionManager PermissionGuideGate PermissionFeatures PermissionAsk AppUpdates Licenses

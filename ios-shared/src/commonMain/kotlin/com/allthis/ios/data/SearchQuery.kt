@@ -5,7 +5,7 @@ package com.allthis.ios.data
  * - `"frase exacta"`: tiene que aparecer tal cual (sin tildes ni mayúsculas).
  * - `-palabra`: no puede aparecer (solo al principio de una palabra: «Coca-Cola» no excluye nada).
  * - `luz OR agua`: basta con una de las dos (OR en mayúsculas; «o» es una palabra normal).
- * - `tipo:documentos` (o notas, tareas, eventos, finanzas, registros, compra, qr, archivos): solo esa sección.
+ * - `tipo:documentos` (o notas, tareas, eventos, finanzas, registros, compra, qr, archivos, páginas): solo esa sección.
  * - `desde:2026-12-01` y `hasta:2026-12-31` (también 1/12/2026): solo lo que tiene una fecha en ese intervalo.
  * Lo demás se busca como siempre ([DataSearch.terms]). Una búsqueda sin operadores se comporta exactamente igual que antes.
  */
@@ -26,7 +26,7 @@ data class SearchQuery(
 
     companion object {
         private val groupNames = mapOf(
-            "nota" to "Notas", "notas" to "Notas", "tarea" to "Tareas", "tareas" to "Tareas", "evento" to "Eventos", "eventos" to "Eventos",
+            "pagina" to "Páginas", "paginas" to "Páginas", "nota" to "Notas", "notas" to "Notas", "tarea" to "Tareas", "tareas" to "Tareas", "evento" to "Eventos", "eventos" to "Eventos",
             "finanzas" to "Finanzas", "gasto" to "Finanzas", "gastos" to "Finanzas", "movimiento" to "Finanzas", "movimientos" to "Finanzas",
             "registro" to "Registros", "registros" to "Registros", "ficha" to "Registros", "fichas" to "Registros", "compra" to "Compra",
             "qr" to "QR", "archivo" to "Archivos", "archivos" to "Archivos", "documento" to "Documentos", "documentos" to "Documentos", "doc" to "Documentos", "docs" to "Documentos",

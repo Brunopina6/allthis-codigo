@@ -594,7 +594,8 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             if (ok) available += path else lost++
         }
         fun here(p: String) = p in available || IPhoneBackup.safePath(p) && runCatching { FileIo.exists(p) }.getOrDefault(false)
-        val filtered = other.copy(
+        val located = Relations.withDocsOf(before, other)
+        val filtered = located.copy(
             vault = emptyList(), vaultCheck = "",
             files = other.files.filter { here(it.path) },
             docs = other.docs.filter { Docs.isLink(it) || here(it.path) },
@@ -604,7 +605,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             records = other.records.map { r -> ParkingPhoto.of(r).let { p -> if (r.kind !in ParkingPhoto.kinds || p.isBlank() || here(p)) r else r.copy(extra = r.extra - ParkingPhoto.KEY) } },
             finderDownloads = other.finderDownloads.filter { here(it.path) },
             // 9-dic: lo de «Eliminados recientemente» con foto (cuenta atrás, aparcamiento) también: sin su archivo, se trae sin foto.
-            trash = other.trash.map { t -> DeletedItems.withoutMissingPhoto(t, ::here) },
+            trash = located.trash.map { t -> DeletedItems.withoutMissingPhoto(t, ::here) },
         )
         val added = mergeIn(filtered)
         val rest = BackupMerge.fill(_data.value, filtered)

@@ -1,5 +1,15 @@
 # Progreso
 
+## 25-dic-2026 · Mis páginas (hecho en el PC; tercera parte de la propuesta de vistas)
+
+- `data/Pages.kt` y `ui/PagesScreen.kt`. Una página guarda su texto y solo referencias a datos que ya existen; se buscan al enseñarlas en los datos visibles. Límites: 100 páginas, 100 elementos por página y 20.000 letras por texto.
+- Está en Mente, en el buscador (también `tipo:páginas`), en recientes, en «Eliminados recientemente» y en la copia de seguridad. Las copias antiguas se abren igual. Borrar una página no toca lo que reúne.
+- Un dato protegido, borrado o en la bóveda dice lo mismo en los tres casos: «Elemento no disponible». Lo escrito en la página solo queda protegido si se protege «Mis páginas», y así se avisa al editar.
+- Dos revisiones independientes (borrador y código compilado): 10 fallos distintos, corregidos. Los más serios: al restaurar una copia o sacar un documento de la bóveda, la página dejaba de encontrarlo; y al añadir un texto, el teclado seguía en el campo anterior. Los arreglos de la segunda no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 98 de 98 clases y 1.524 pruebas en el PC. De 42 fallos provocados se detectan los 42, cinco tras reforzar las pruebas. Capturas a 320 y 430 con letra al 100, 150 y 200 %, y en todos los temas, vistas.
+- **Sin probar en un iPhone:** VoiceOver, teclado real y rendimiento con páginas largas.
+- Sigue: que los formularios de calendario, cuentas atrás y familia no pierdan lo escrito al bloquearse; después, tabla de solo lectura.
+
 ## 25-dic-2026 · «Relacionado» en notas y tareas (hecho en el PC; segunda parte de la propuesta de vistas)
 
 - La tarjeta «Relacionado» que ya había en las fichas sale al final de la nota y de la tarea, solo si ya están guardadas.

@@ -51,6 +51,7 @@ object GoTo {
         "agenda.countdown" to listOf("cuenta atras", "cuentas atras", "evento", "cumpleanos"),
         "agenda.calendar" to listOf("calendario", "citas", "agenda"),
         "mind.notes" to listOf("notas", "apuntes"),
+        OwnNodes.PAGES to listOf("paginas", "pagina", "mis paginas", "dossier", "reunir"),
         "tools.timers" to listOf("temporizador", "pomodoro", "alarma", "cronometro"),
         "tools.translate" to listOf("traducir", "traductor", "idioma"),
         "tools.calc" to listOf("calculadora", "conversor", "divisas", "monedas", "porcentaje"),

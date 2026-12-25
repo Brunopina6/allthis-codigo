@@ -121,7 +121,7 @@ object DataSearch {
     /** [kind] e [id] dicen qué abrir: ver [Target]. [group] es la sección para los filtros («Registros» agrupa todas las fichas). */
     data class Hit(val section: String, val title: String, val detail: String, val kind: String = "", val id: String = "", val group: String = section, val score: Int = 0, val recKind: String = "")
 
-    object Target { const val NOTE = "nota"; const val TASK = "tarea"; const val EVENT = "evento"; const val MOVEMENT = "movimiento"; const val REC = "registro"; const val SHOP = "compra"; const val QR = "qr"; const val FILE = "archivo"; const val DOC = "documento" }
+    object Target { const val NOTE = "nota"; const val PAGE = "pagina"; const val TASK = "tarea"; const val EVENT = "evento"; const val MOVEMENT = "movimiento"; const val REC = "registro"; const val SHOP = "compra"; const val QR = "qr"; const val FILE = "archivo"; const val DOC = "documento" }
 
     /**
      * Registros que nunca salen en el buscador ni en las respuestas del Asistente: datos de salud, ciclo y ficha de
@@ -130,7 +130,7 @@ object DataSearch {
     internal val notSearchable: Set<String> = DailySummary.sensitive + setOf("parking", "drive")
 
     /** Filtros del buscador. */
-    val groups =listOf("Notas", "Tareas", "Eventos", "Finanzas", "Registros", "Compra", "QR", "Archivos", "Documentos")
+    val groups =listOf("Notas", "Páginas", "Tareas", "Eventos", "Finanzas", "Registros", "Compra", "QR", "Archivos", "Documentos")
 
     private val stop = setOf("el", "la", "los", "las", "de", "del", "que", "cuando", "donde", "como", "mi", "mis", "un", "una", "y", "a", "en", "por", "para", "es", "fue", "hay", "tengo", "cual", "cuanto", "cuantos", "lo", "se", "me", "al", "con", "su")
     val months = mapOf("enero" to 1, "febrero" to 2, "marzo" to 3, "abril" to 4, "mayo" to 5, "junio" to 6, "julio" to 7, "agosto" to 8,
@@ -224,6 +224,7 @@ object DataSearch {
         val out = mutableListOf<Item>()
         fun day(ms: Long) = if (ms > 0) Format.dayOf(ms) else null
         d.notes.forEach { out += Item(Hit("Notas", it.title.ifBlank { "Sin título" }, it.body.lineSequence().firstOrNull().orEmpty().take(120), Target.NOTE, it.id), it.title + " " + it.body, listOfNotNull(day(it.createdAt), day(it.updatedAt)), day(it.updatedAt).orEmpty()) }
+        d.pages.forEach { p -> out += Item(Hit("Páginas", Pages.title(p), Pages.count(p), Target.PAGE, p.id), Pages.words(p), listOfNotNull(day(p.updatedAt)), day(p.updatedAt).orEmpty()) }
         d.tasks.forEach { out += Item(Hit("Tareas", it.title, listOfNotNull(it.due?.let(Format::date), if (it.done) "hecha" else "pendiente").joinToString(" · "), Target.TASK, it.id), it.title, listOfNotNull(it.due, day(it.createdAt)), it.due ?: day(it.createdAt).orEmpty()) }
         d.events.forEach { out += Item(Hit("Cuentas atrás", it.title, Format.date(it.date), Target.EVENT, it.id, group = "Eventos"), it.title, listOf(it.date), it.date) }
         d.shopping.forEach { out += Item(Hit("Compra", it.title, listOfNotNull(it.quantity.ifBlank { null }, if (it.done) "comprado" else "pendiente").joinToString(" · "), Target.SHOP, it.id), it.title + " " + it.quantity, emptyList(), "") }

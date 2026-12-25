@@ -36,6 +36,7 @@ object TrashKind {
     const val REC = "registro"
     const val ENTRY = "cita"
     const val EVENT = "evento"
+    const val PAGE = "pagina"
 }
 
 object DeletedItems {
@@ -50,6 +51,7 @@ object DeletedItems {
         TrashKind.REC -> "Ficha" to true
         TrashKind.ENTRY -> "Cita" to true
         TrashKind.EVENT -> "Cuenta atrás" to true
+        TrashKind.PAGE -> "Página" to true
         else -> "Elemento" to false
     }
 
@@ -102,6 +104,7 @@ object DeletedItems {
         // Las de Familia (cumpleaños y acontecimientos enlazados) se ocultan con Familia protegida, como en el resto de la app.
         TrashKind.EVENT -> d.events.firstOrNull { it.id == id }?.let { e -> TrashedItem(newId, kind, enc(CountdownEvent.serializer(), e), "Cuentas atrás", e.title, now,
             if (e.familyKind.isNotBlank()) "family.people" else "agenda.countdown") }
+        TrashKind.PAGE -> d.pages.firstOrNull { it.id == id }?.let { p -> TrashedItem(newId, kind, enc(OwnPage.serializer(), p), "Mis páginas", p.title, now, OwnNodes.PAGES) }
         else -> null
     }
 
@@ -115,6 +118,7 @@ object DeletedItems {
             TrashKind.REC -> d.copy(records = d.records.filterNot { it.id == id })
             TrashKind.ENTRY -> d.copy(calendar = d.calendar.filterNot { it.id == id })
             TrashKind.EVENT -> d.copy(events = d.events.filterNot { it.id == id })
+            TrashKind.PAGE -> d.copy(pages = d.pages.filterNot { it.id == id })
             else -> d
         }
         return base.copy(trash = listOf(item) + base.trash)
@@ -150,6 +154,7 @@ object DeletedItems {
             TrashKind.REC -> back(d.records, Rec.serializer()) { it.id }?.let { d.copy(records = it, trash = rest) }
             TrashKind.ENTRY -> back(d.calendar, CalendarEntry.serializer()) { it.id }?.let { d.copy(calendar = it, trash = rest) }
             TrashKind.EVENT -> back(d.events, CountdownEvent.serializer()) { it.id }?.let { d.copy(events = it, trash = rest) }
+            TrashKind.PAGE -> back(d.pages, OwnPage.serializer()) { it.id }?.let { d.copy(pages = it, trash = rest) }
             else -> null
         }
     }
@@ -183,6 +188,10 @@ object DeletedItems {
         }
     }
 
+    /** [t] con su página cambiada por [change]; lo que no es una página, o no se puede leer, se queda igual. */
+    internal fun withPage(t: TrashedItem, change: (OwnPage) -> OwnPage): TrashedItem = if (t.kind != TrashKind.PAGE) t
+        else runCatching { json.decodeFromString(OwnPage.serializer(), t.json) }.getOrNull()?.let { t.copy(json = enc(OwnPage.serializer(), change(it))) } ?: t
+
     /** «hace 5 min», «hoy a las 10:30», «ayer», «el 3 dic 2026». */
     fun whenText(at: Long, now: Long): String {
         val mins = (now - at) / 60_000
@@ -209,6 +218,8 @@ internal sealed interface Undoable {
     class Tasks(val lot: LotUndo<TaskItem>) : Undoable { override val node get() = "agenda.reminders" }
     /** Un cambio en varias notas a la vez. */
     class Notes(val lot: LotUndo<Note>) : Undoable { override val node get() = "mind.notes" }
+    /** Un trozo quitado de una página ([page]); vuelve a su sitio ([at]) aunque después se haya escrito en ella. */
+    class PageCut(val page: String, val block: PageBlock, val at: Int) : Undoable { override val node get() = OwnNodes.PAGES }
     /** Un cambio de estado en el tablero de una sección de registros ([node]: la suya). */
     class Recs(val lot: LotUndo<Rec>, override val node: String) : Undoable
     /** Un cambio en varios documentos a la vez (ver [DocLotUndo]). */
@@ -317,6 +328,7 @@ internal fun Store.undo(u: Undoable): Boolean = when (u) {
     is Undoable.Docs -> undoDocs(u)
     is Undoable.Notes -> undoNotes(u)
     is Undoable.Recs -> undoRecs(u)
+    is Undoable.PageCut -> undoPageCut(u)
     is Undoable.Bin -> {
         val back = data.value.trash.filter { it.id in u.ids }
         val next = back.asReversed().fold(data.value) { d, t -> DeletedItems.restore(d, t) ?: d }
@@ -336,6 +348,7 @@ internal fun Store.dropStaleUndo() {
         is Undoable.Bin -> data.value.trash.count { it.id in u.ids }
         is Undoable.Notes -> u.lot.revert(data.value.notes, data.value.trash).undone
         is Undoable.Recs -> u.lot.revert(data.value.records, data.value.trash).undone
+        is Undoable.PageCut -> if (u.fits(data.value)) 1 else 0
         else -> return
     }
     if (left == 0) UndoCenter.forget()

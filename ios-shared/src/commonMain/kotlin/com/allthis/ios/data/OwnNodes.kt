@@ -23,7 +23,15 @@ object OwnNodes {
     /** Editor de vídeo (24-dic). Solo se anuncia lo que ya hace. */
     internal const val VIDEO = "tools.video"
 
+    /** Mis páginas (25-dic): tareas, notas y documentos de un mismo asunto, juntos y sin copiarlos. */
+    internal const val PAGES = "mind.pages"
+
     val all: List<NodeEntry> = listOf(
+        NodeEntry(
+            PAGES, "NODE-PAG", "Mis páginas", NodeKind.SUBNODE, NodeIds.AREA_MIND, ModuleStatus.IMPLEMENTED,
+            functions = listOf("Apartados y texto propios", "Tareas, notas, documentos y fichas juntos, sin copiarlos", "Ordenar y marcar tareas desde la página"),
+            target = NodeTarget("pages"), version = "iPhone 0.16",
+        ),
         NodeEntry(
             SHORTCUTS, "NODE-ATJ", "Centro de automatizaciones", NodeKind.SUBNODE, NodeIds.AREA_AUTOMATIONS, ModuleStatus.IMPLEMENTED,
             functions = listOf("Catálogo de atajos con autor y procedencia", "Buscador en español", "Recetas y atajos propios de AllThis"),
@@ -52,7 +60,7 @@ object OwnNodes {
     )
 
     /** Dónde va cada nodo del iPhone dentro de su área (detrás de cuál); los demás, al final. */
-    private val placeAfter = mapOf(COMPARE to "shopping.list")
+    private val placeAfter = mapOf(COMPARE to "shopping.list", PAGES to "mind.notes")
 
     /** El nodo, sea del árbol de Android o de los del iPhone. */
     fun byId(id: String): NodeEntry? = NodeTree.byId(id) ?: all.firstOrNull { it.id == id }

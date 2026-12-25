@@ -1,5 +1,13 @@
 # Changelog
 
+## Sin versión · Mis páginas · 25-dic-2026 · sin publicar
+
+- **«Mis páginas»**: reúne en una página las tareas, notas, documentos y fichas de un mismo asunto, con tus apartados y tu texto. No se copian: si cambias el original, se ve en la página.
+- Marca tareas y abre cada dato desde la página. Ordena, quita con «Deshacer» y busca qué añadir. Se guarda sola.
+- Lo de una sección protegida y cerrada no enseña ni su nombre. Puedes proteger también «Mis páginas».
+- Un documento que vuelve de la bóveda conserva sus enlaces.
+- Al restaurar una copia, los enlaces a un documento que ya tenías señalan al que está en este iPhone.
+
 ## Sin versión · Relacionado en notas y tareas · 25-dic-2026 · sin publicar
 
 - **«Relacionado» también en las notas y las tareas**: enlázalas con documentos, gestiones, personas o gastos, y ábrelos desde ahí.

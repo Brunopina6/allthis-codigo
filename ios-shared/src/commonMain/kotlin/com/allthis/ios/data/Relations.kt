@@ -58,6 +58,17 @@ object Relations {
 
     fun exists(d: AppData, r: Ref) = describe(d, r) != null
 
+    /** [theirs] (una copia) con sus enlaces y páginas señalando a los documentos de [mine]: al restaurar, el mismo archivo que ya está aquí con otro id no se trae otra vez. */
+    fun withDocsOf(mine: AppData, theirs: AppData): AppData {
+        val same = mine.docs.filter { it.sha256.isNotEmpty() }.associateBy { it.sha256 }
+        val own = mine.docs.map { it.id }.toSet()
+        val ids = theirs.docs.filter { it.id !in own }.mapNotNull { t -> same[t.sha256]?.let { Ref(DataSearch.Target.DOC, t.id).key to Ref(DataSearch.Target.DOC, it.id).key } }.toMap()
+        if (ids.isEmpty()) return theirs
+        fun here(p: OwnPage) = p.copy(blocks = p.blocks.map { b -> if (b.type == Pages.REF) b.copy(ref = ids[b.ref] ?: b.ref) else b }.distinctBy { if (it.type == Pages.REF) it.ref else "id:" + it.id })
+        return theirs.copy(links = theirs.links.map { it.copy(a = ids[it.a] ?: it.a, b = ids[it.b] ?: it.b) }.filter { it.a != it.b },
+            pages = theirs.pages.map(::here), trash = theirs.trash.map { DeletedItems.withPage(it, ::here) })
+    }
+
     /** Enlaces puestos por la persona en los que está [me] (el otro lado, exista o no). */
     fun linksOf(d: AppData, me: Ref): List<Ref> = d.links.mapNotNull { l ->
         when (me.key) { l.a -> parse(l.b); l.b -> parse(l.a); else -> null }

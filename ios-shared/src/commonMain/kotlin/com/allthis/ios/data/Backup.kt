@@ -307,7 +307,7 @@ object BackupReminder {
     fun label(days: Int) = if (days <= 0) "Nunca" else "Cada $days días"
 
     /** Hay algo que merece una copia (sin contar ajustes). */
-    fun hasData(d: AppData) = listOf(d.notes, d.tasks, d.movements, d.events, d.shopping, d.records, d.calendar, d.docs, d.files, d.jobs, d.clock).any { it.isNotEmpty() }
+    fun hasData(d: AppData) = listOf(d.notes, d.tasks, d.movements, d.events, d.shopping, d.records, d.calendar, d.docs, d.files, d.jobs, d.clock, d.pages).any { it.isNotEmpty() }
 
     /**
      * Días de calendario desde la última copia (9-dic). Antes se contaban periodos de 24 h: una copia de anoche a las 23:00 vista
@@ -342,7 +342,7 @@ object BackupSummary {
     fun of(d: AppData, files: Int = 0): String {
         val parts = listOf(
             d.notes.size to "notas", d.tasks.size to "tareas", d.movements.size to "movimientos", d.events.size to "cuentas atrás",
-            d.calendar.size to "citas", d.records.size to "registros", d.docs.size to "documentos", d.shopping.size to "de la compra",
+            d.calendar.size to "citas", d.records.size to "registros", d.docs.size to "documentos", d.pages.size to "páginas", d.shopping.size to "de la compra",
             d.jobs.size + d.workShifts.size + d.clock.size to "de trabajo", files to "archivos",
         ).filter { it.first > 0 }.joinToString(", ") { "${it.first} ${it.second}" }
         return parts.ifBlank { "solo ajustes" }

@@ -38,7 +38,7 @@ class TodasLasPantallasTest {
         val nodes = OwnNodes.everything.map { it.id } + id
         val rich: List<Screen> = nodes.map { Screen.Area(it) } + nodes.map { Screen.Node(it) } + (RecordSpecs.byNode.keys + id).flatMap { n -> (0..2).map { Screen.Records(n, it) } } +
             (kinds + Family.KIND + Cert10TLogic.KIND + id).flatMap { k -> listOf(Screen.RecordEdit(k, null), Screen.RecordEdit(k, d.records.firstOrNull { it.kind == k }?.id ?: id)) } +
-            listOf(null, id).flatMap { listOf(Screen.NoteEdit(it), Screen.TaskEdit(it), Screen.CountdownEdit(it), Screen.EntryEdit(it, day), Screen.Documents(it), Screen.DocCompare(it ?: d.docs.firstOrNull()?.id ?: "x"), Screen.MemberEdit(it), Screen.FamilyEventEdit(it)) } +
+            listOf(null, id).flatMap { listOf(Screen.NoteEdit(it), Screen.TaskEdit(it), Screen.CountdownEdit(it), Screen.EntryEdit(it, day), Screen.Documents(it), Screen.DocCompare(it ?: d.docs.firstOrNull()?.id ?: "x"), Screen.MemberEdit(it), Screen.FamilyEventEdit(it), Screen.PageEdit(it ?: d.pages.firstOrNull()?.id ?: "x")) } +
             d.notes.take(1).map { Screen.NoteEdit(it.id) } + d.tasks.take(1).map { Screen.TaskEdit(it.id) } + d.events.take(1).map { Screen.CountdownEdit(it.id) } +
             (d.records.filter { it.kind == "vehicle" }.map { it.id } + id).flatMap { v -> (0..4).map { Screen.Vehicle(v, it) } } +
             listOf(Screen.PhotoProject(id), Screen.VideoProject(id), Screen.Design(id), Screen.PermissionGuide(), Screen.PermissionGuide(auto = true), Screen.CycleDay(day), Screen.CycleDay(id), Screen.Incoming(com.allthis.ios.data.Incoming.Capture("hola")), Screen.Incoming(com.allthis.ios.data.Incoming.Expense(1250, "Bar")), Screen.PhotoActions(), Screen.PhotoActions("no-existe.jpg"))
@@ -89,7 +89,7 @@ class TodasLasPantallasTest {
     }
 
     @Test fun sinDatosYConIdentificadoresQueNoExisten() = recorre(Store(), "no-existe")
-    @Test fun conLosDatosDeEjemplo() { val s = Store(); s.addDemo(); recorre(s, Format.today().toString()) }
+    @Test fun conLosDatosDeEjemplo() { val s = Store(); s.addDemo(); s.newPage("Página")!!.let { p -> s.data.value.tasks.take(1).forEach { s.addToPage(p, Pages.REF, "tarea:${it.id}") }; s.addToPage(p, Pages.TEXT) }; recorre(s, Format.today().toString()) }
 
     /** iPhone SE de 1.ª generación (320 × 568, el más estrecho) con la letra al 150 %: nada se cierra ni pierde el nombre. */
     @Test fun enPantallaPequeniaYConLetraGrande() { val s = Store(); s.addDemo(); recorre(s, Format.today().toString(), androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(320f), androidx.compose.ui.unit.Dp(568f)), 1.5f) }

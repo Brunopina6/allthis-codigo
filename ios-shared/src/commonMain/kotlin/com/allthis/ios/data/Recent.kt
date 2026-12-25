@@ -21,6 +21,7 @@ object Recent {
     const val REC = "registro"
     const val DOC = "documento"
     const val ENTRY = "cita"
+    const val PAGE = "pagina"
     /** Una sección entera (la lista de la compra, Finanzas…): [RecentRef.id] es su nodo. */
     const val SECTION = "seccion"
 
@@ -45,6 +46,7 @@ object Recent {
             TASK -> d.tasks.firstOrNull { it.id == r.id }?.let { Shown(r, "Tarea: ${it.title}", "agenda.reminders") }
             EVENT -> d.events.firstOrNull { it.id == r.id }?.let { Shown(r, "Cuenta atrás: ${it.title}", "agenda.countdown") }
             ENTRY -> d.calendar.firstOrNull { it.id == r.id }?.let { Shown(r, "Cita: ${it.title}", "agenda.calendar") }
+            PAGE -> d.pages.firstOrNull { it.id == r.id }?.let { Shown(r, "Página: ${Pages.title(it)}", OwnNodes.PAGES) }
             DOC -> d.docs.firstOrNull { it.id == r.id }?.let { Shown(r, "Documento: ${it.title}", "files.documents") }
             REC -> d.records.firstOrNull { it.id == r.id && it.kind !in DataSearch.notSearchable }?.let { rec ->
                 val node = NodeLock.nodeOfKind(rec.kind)

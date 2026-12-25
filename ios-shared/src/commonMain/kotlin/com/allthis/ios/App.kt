@@ -124,6 +124,9 @@ sealed interface Screen {
     data class Area(val id: String) : Screen
     data class Node(val id: String) : Screen
     data object Notes : Screen
+    /** Mis páginas (25-dic) y una de ellas. */
+    data object Pages : Screen
+    data class PageEdit(val id: String) : Screen
     /** A mi alrededor › Tarjetas: prototipo de recarga de la BAT (sin cobro ni recarga). */
     data object BatPrototype : Screen
     data class NoteEdit(val id: String?) : Screen
@@ -279,6 +282,7 @@ internal fun recentRefOf(s: Screen, now: Long): com.allthis.ios.data.RecentRef? 
     fun ref(kind: String, id: String?) = id?.takeIf { it.isNotBlank() }?.let { com.allthis.ios.data.RecentRef(kind, it, now) }
     return when (s) {
         is Screen.NoteEdit -> ref(R.NOTE, s.id)
+        is Screen.PageEdit -> ref(R.PAGE, s.id)
         is Screen.TaskEdit -> ref(R.TASK, s.id)
         is Screen.CountdownEdit -> ref(R.EVENT, s.id)
         is Screen.EntryEdit -> ref(R.ENTRY, s.id)
@@ -335,6 +339,7 @@ object IosAvailability {
             com.allthis.ios.data.OwnNodes.SHORTCUTS to Screen.Automations,
             // Comparador inteligente (17-dic): nodo solo del iPhone en Compras.
             com.allthis.ios.data.OwnNodes.COMPARE to Screen.PriceCompare,
+            com.allthis.ios.data.OwnNodes.PAGES to Screen.Pages,
             // Editor de fotos (22-dic): nodo solo del iPhone en Herramientas.
             com.allthis.ios.data.OwnNodes.EDITOR to Screen.PhotoEditor,
             com.allthis.ios.data.OwnNodes.DESIGN to Screen.Designs,
@@ -387,6 +392,7 @@ object IosAvailability {
 /** Nodo al que pertenece una pantalla (para el bloqueo por nodo); null = pantalla general. */
 internal fun screenNode(s: Screen): String? = when (s) {
     is Screen.NoteEdit -> "mind.notes"
+    is Screen.PageEdit -> com.allthis.ios.data.OwnNodes.PAGES
     is Screen.TaskEdit -> "agenda.reminders"
     Screen.WeekReview -> "agenda.reminders"
     is Screen.CountdownEdit -> "agenda.countdown"
@@ -762,6 +768,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         is Screen.Area -> AreaScreen(s.id, data, store, go, back)
                         is Screen.Node -> NodeInfoScreen(s.id, back)
                         Screen.Notes -> NotesScreen(data.notes, onOpen = { go(Screen.NoteEdit(it)) }, onPin = store::togglePin, onBack = back, onFav = store::toggleNoteFav, store = store)
+                        Screen.Pages -> com.allthis.ios.ui.PagesScreen(visible, store, go, back)
+                        is Screen.PageEdit -> com.allthis.ios.ui.PageEditScreen(s.id, visible, store, go, back)
                         is Screen.NoteEdit -> {
                             // Una nota nueva tiene su id desde el principio: si se guarda al bloquearse, al volver sigue siendo la misma y no se crea otra.
                             val id = s.id ?: androidx.compose.runtime.saveable.rememberSaveable { com.allthis.ios.data.Store.newId() }
@@ -962,7 +970,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             // «Nota borrada · Deshacer»: encima de la barra de pestañas y del aviso de problema, si lo hay. La que se queda solo sale donde
             // se hizo; con la sección cerrada o eligiendo varios, espera; lo que solo dice algo sale siempre.
             val u = undo?.takeIf {
-                !locked && (!bottom.picking || it.undo == null) && it.undo?.node !in lockedNodes && (!it.sticky || stack.lastOrNull().let { s -> s == Screen.Search || when (it.undo) { is com.allthis.ios.data.Undoable.Docs -> s is Screen.Documents; is com.allthis.ios.data.Undoable.Notes -> s == Screen.Notes; is com.allthis.ios.data.Undoable.Recs -> (s as? Screen.Records)?.nodeId == it.undo.node; else -> s == Screen.Tasks || s == Screen.WeekReview } })
+                !locked && (!bottom.picking || it.undo == null) && it.undo?.node !in lockedNodes && (!it.sticky || stack.lastOrNull().let { s -> s == Screen.Search || when (it.undo) { is com.allthis.ios.data.Undoable.Docs -> s is Screen.Documents; is com.allthis.ios.data.Undoable.Notes -> s == Screen.Notes; is com.allthis.ios.data.Undoable.PageCut -> s == Screen.PageEdit(it.undo.page); is com.allthis.ios.data.Undoable.Recs -> (s as? Screen.Records)?.nodeId == it.undo.node; else -> s == Screen.Tasks || s == Screen.WeekReview } })
             }
             val density = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.foundation.layout.Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp + lift0)

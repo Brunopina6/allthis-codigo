@@ -481,6 +481,8 @@ data class AppData(
     val savedQueries: List<SavedQuery> = emptyList(),
     /** Vista preferida de los tipos con tablero ([RecordBoard]): tipo → «tablero». Sin entrada, la lista. */
     val recordViews: Map<String, String> = emptyMap(),
+    /** Mis páginas ([Pages]): texto propio y referencias a datos que ya existen. */
+    val pages: List<OwnPage> = emptyList(),
 )
 
 /** Enlace entre dos datos: «tipo:id» de cada lado ([Relations.Ref.key]), en el orden en que se enlazaron. */

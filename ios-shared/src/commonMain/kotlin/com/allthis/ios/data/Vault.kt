@@ -335,9 +335,11 @@ object Vault {
         fun restore(doc: DocItem) = doc.copy(title = m.title.ifBlank { doc.title }, category = m.category.ifBlank { doc.category }, tags = m.tags.ifEmpty { doc.tags },
             reference = m.reference.ifBlank { doc.reference }, note = m.note.ifBlank { doc.note }, expires = m.expires ?: doc.expires,
             remindDays = if (m.expires != null) m.remindDays else doc.remindDays, noReminder = m.noReminder)
+        // Vuelve con el id que tenía: así sus enlaces y las páginas que lo reúnen lo encuentran.
+        val old = if (item.id.startsWith("d-")) item.id.removePrefix("d-").takeIf { o -> store.data.value.docs.none { it.id == o } }.orEmpty() else ""
         // Un enlace que se movió a la bóveda vuelve a ser un enlace (no un .txt).
         if (m.kind == VaultMeta.NOTE && m.url.isNotBlank()) {
-            val id = store.saveLinkDoc(m.url, m.title) ?: return OutResult(null, "La dirección guardada no es válida. Sigue en la bóveda.")
+            val id = store.saveLinkDoc(m.url, m.title, id = old) ?: return OutResult(null, "La dirección guardada no es válida. Sigue en la bóveda.")
             store.data.value.docs.firstOrNull { it.id == id }?.let { store.saveDoc(restore(it)) }
             if (!store.flush()) return OutResult(null, NOT_SAVED)
             if (!delete(store, item.id)) return OutResult(null, STILL_IN_VAULT)
@@ -348,7 +350,7 @@ object Vault {
         else session().let { s -> try { withContext(Dispatchers.Default) { fileBytes(item, s) } } finally { s.end() } } ?: return OutResult(null, "El archivo falta o se ha modificado: no se puede descifrar. Sigue en la bóveda.")
         val name = if (isNote) m.title.ifBlank { "Nota" } + ".txt" else m.fileName.ifBlank { m.title }
         val expected = withContext(Dispatchers.Default) { Docs.sha256(bytes) }
-        val (doc, added) = when (val r = Docs.import(store, bytes, name, DocSource.APP)) {
+        val (doc, added) = when (val r = Docs.import(store, bytes, name, DocSource.APP, id = old)) {
             is Docs.Imported.Added -> r.doc to true
             is Docs.Imported.Duplicate -> r.existing to false
             is Docs.Imported.Failed -> return OutResult(null, r.reason + " Sigue en la bóveda.")

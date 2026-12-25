@@ -26,6 +26,8 @@ object NodeLock {
         "work.clock", "files.documents", "mind.recorder", "files.scanner", "tools.qr", "auto.places",
         // Centro de automatizaciones (10-dic): favoritos e historial de instalaciones.
         OwnNodes.SHORTCUTS,
+        // Mis páginas (25-dic): lo escrito en ellas. Lo que reúnen sigue protegido por su propia sección.
+        OwnNodes.PAGES,
     )
     val protectable: List<String> get() = (own + RecordSpecs.nodes.map { it.nodeId }).distinct()
 
@@ -66,6 +68,7 @@ object NodeLock {
             files = d.files.filterNot { if (it.kind == FileKind.VOICE) has("mind.recorder") else has("files.scanner") },
             qr = if (has("tools.qr")) emptyList() else d.qr,
             places = if (has("auto.places")) emptyList() else d.places,
+            pages = if (has(OwnNodes.PAGES)) emptyList() else d.pages,
             records = if (kinds.isEmpty()) d.records else d.records.filterNot { it.kind in kinds },
             // Papelera (9-dic): lo borrado de una sección protegida tampoco se ve hasta abrirla.
             trash = d.trash.filterNot { it.node in locked },

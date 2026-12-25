@@ -249,7 +249,7 @@ object HomeLogic {
 
     /** ¿No hay nada que enseñar? (el Inicio vacío de Android ofrece crear la primera cuenta atrás o ver ejemplos). */
     fun isEmpty(d: AppData, lockedNodes: Set<String>): Boolean =
-        lockedNodes.isEmpty() && d.tasks.isEmpty() && d.events.isEmpty() && d.notes.isEmpty() && d.movements.isEmpty()
+        lockedNodes.isEmpty() && d.tasks.isEmpty() && d.events.isEmpty() && d.notes.isEmpty() && d.movements.isEmpty() && d.pages.isEmpty()
 
     /** Nombre corto del acceso, como `tileLabel` de Android (para que quepa en la baldosa). */
     fun tileLabel(t: HomeTile): String = when (t.id) {

@@ -66,6 +66,7 @@ object SearchMemory {
 /** Qué pantalla abre cada resultado. */
 internal fun searchTarget(h: DataSearch.Hit): Screen? = when (h.kind) {
     DataSearch.Target.NOTE -> Screen.NoteEdit(h.id)
+    DataSearch.Target.PAGE -> Screen.PageEdit(h.id)
     // 9-dic: se abre la tarea o la cuenta atrás encontrada (antes, solo la lista, y había que buscarla otra vez).
     DataSearch.Target.TASK -> if (h.id.isNotBlank()) Screen.TaskEdit(h.id) else Screen.Tasks
     DataSearch.Target.EVENT -> if (h.id.isNotBlank()) Screen.CountdownEdit(h.id) else Screen.Countdown
@@ -103,6 +104,7 @@ internal fun goToScreen(key: String): Screen? {
 /** Qué abre cada elemento de «Seguir donde lo dejaste» ([Recent]). */
 internal fun recentScreen(s: Recent.Shown, data: AppData): Screen? = when (s.ref.kind) {
     Recent.NOTE -> Screen.NoteEdit(s.ref.id)
+    Recent.PAGE -> Screen.PageEdit(s.ref.id)
     Recent.TASK -> Screen.TaskEdit(s.ref.id)
     Recent.EVENT -> Screen.CountdownEdit(s.ref.id)
     Recent.ENTRY -> Screen.EntryEdit(s.ref.id, null)

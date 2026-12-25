@@ -251,7 +251,8 @@ object Docs {
      * Copia [bytes] a la carpeta de la app (con nombre saneado) y anota el documento. Si ya hay uno con la misma huella no copia nada.
      * El hash se calcula fuera del hilo principal.
      */
-    suspend fun import(store: Store, bytes: ByteArray?, originalName: String, source: String, recId: String? = null): Imported {
+    /** [id]: el que tenía, si vuelve de la bóveda; vacío, uno nuevo. */
+    suspend fun import(store: Store, bytes: ByteArray?, originalName: String, source: String, recId: String? = null, id: String = ""): Imported {
         if (bytes == null) return Imported.Failed("No se pudo leer el archivo.")
         if (bytes.isEmpty()) return Imported.Failed("El archivo está vacío.")
         if (bytes.size > MAX_BYTES) return Imported.Failed("El archivo es demasiado grande (más de 200 MB).")
@@ -263,7 +264,7 @@ object Docs {
         val rec = recId?.let { id -> store.data.value.records.firstOrNull { it.id == id } }
         val now = Store.now()
         val doc = DocItem(
-            id = "", title = rec?.title ?: titleFrom(name), fileName = name, path = path, mime = mime(name), size = bytes.size.toLong(), sha256 = hash,
+            id = id, title = rec?.title ?: titleFrom(name), fileName = name, path = path, mime = mime(name), size = bytes.size.toLong(), sha256 = hash,
             source = source, category = rec?.status?.takeIf { it in categories } ?: "Otros", tags = rec?.tags.orEmpty(), expires = rec?.endDate,
             reference = rec?.place.orEmpty(), note = rec?.note.orEmpty(), ocrState = if (canOcr(mime(name))) OcrState.PENDING else OcrState.EMPTY,
             recId = recId, createdAt = now, updatedAt = now,
@@ -359,11 +360,11 @@ private fun Store.takeDoc(id: String, also: (AppData) -> AppData): DocRemoval {
  * Guarda un enlace en Documentos (el «Enlace» de Android: `createLink`). Sin título, la dirección sin esquema. Si ya hay un
  * documento con la misma dirección, no se repite: devuelve ese. null si la dirección no vale (solo http y https).
  */
-fun Store.saveLinkDoc(rawUrl: String, title: String = "", category: String = "Enlaces", note: String = "", inInbox: Boolean = false): String? {
+fun Store.saveLinkDoc(rawUrl: String, title: String = "", category: String = "Enlaces", note: String = "", inInbox: Boolean = false, id: String = ""): String? {
     val url = Docs.normalizeUrl(rawUrl) ?: return null
     data.value.docs.firstOrNull { it.url.equals(url, ignoreCase = true) }?.let { return it.id }
     val now = Store.now()
-    return addDoc(DocItem("", title.trim().ifBlank { Docs.linkTitle(url) }, "", "", source = DocSource.LINK, category = category,
+    return addDoc(DocItem(id, title.trim().ifBlank { Docs.linkTitle(url) }, "", "", source = DocSource.LINK, category = category,
         note = note.trim(), ocrState = OcrState.EMPTY, url = url, inInbox = inInbox, createdAt = now, updatedAt = now))
 }
 
