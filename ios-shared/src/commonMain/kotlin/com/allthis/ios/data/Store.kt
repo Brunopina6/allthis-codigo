@@ -404,9 +404,10 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             // Gestiones: «Creada» y los cambios de estado quedan en su historial (como Android);
             // y, al pasar a un estado de espera, «Presentada o esperando desde» se rellena sola.
             // Pedidos: fecha de entrega al recibirlo y plazos calculados como en Android (revisión de compras, 8-dic).
-            val saved = Orders.onSave(prev, ErrandHistory.onSave(prev, ErrandCalc.fillSent(prev, rec, Format.today()), Format.today()), Format.today())
+            val saved = RecordBoard.saved(prev, rec, Format.today())
             if (prev != null) d.copy(records = d.records.map { if (it.id == saved.id) saved else it }) else d.copy(records = d.records + saved)
         }
+        dropStaleUndo()
         return rec.id
     }
     fun deleteRec(id: String) { moveToTrash(TrashKind.REC, id) }
@@ -429,7 +430,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     fun toggleRecDone(id: String) = update { d -> d.copy(records = d.records.map {
         // Un producto que vuelve a la despensa deja de estar «gastado» o «tirado».
         if (it.id == id) it.copy(done = !it.done, doneAt = if (it.done) null else Format.today().toString(), extra = if (it.done && it.kind == "pantry") it.extra - PantryEnd.KEY else it.extra) else it
-    }) }
+    }) }.also { dropStaleUndo() }
 
     // Fichaje
     fun clockIn() = update { d -> if (d.clock.any { it.end == null }) d else d.copy(clock = d.clock + ClockEntry(newId(), now())) }

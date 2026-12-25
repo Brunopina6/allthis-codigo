@@ -115,6 +115,8 @@ import com.allthis.ios.data.checkFinanceNotices
 import com.allthis.ios.data.updateMovement
 import com.allthis.ios.data.setPinnedNode
 import com.allthis.ios.data.addDemo
+import com.allthis.ios.data.moveRec
+import com.allthis.ios.data.setRecordView
 
 /** Pantallas de la app de iPhone. */
 sealed interface Screen {
@@ -850,6 +852,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                                 onTab = { t -> stack[stack.lastIndex] = s.copy(tab = t) },
                                 onOpen = { k, id -> go(Screen.RecordEdit(k, id)) },
                                 onAction = store::recAction, onBack = back, onQuickSave = { store.saveRec(it) },
+                                board = com.allthis.ios.ui.BoardHooks({ com.allthis.ios.data.RecordBoard.view(data.recordViews, it) }, store::setRecordView) { id, to -> store.moveRec(id, to) },
                                 cardExtra = { r -> if (r.kind == com.allthis.ios.data.HabitWeek.KIND) com.allthis.ios.ui.HabitWeekStrip(r, com.allthis.ios.data.Format.today()) { day -> store.toggleHabitDay(r.id, day) } },
                                 // 11-dic: el resumen del ciclo con la duración típica (el mismo que la pantalla nueva).
                                 summaryOf = { spec, l, t -> if (spec.kind == "period") com.allthis.ios.data.Cycle.summary(l, t, data.cycleTypical, data.cyclePeriodTypical) else spec.summary(l, t) },
@@ -950,7 +953,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             // «Nota borrada · Deshacer»: encima de la barra de pestañas y del aviso de problema, si lo hay. La que se queda solo sale donde
             // se hizo; con la sección cerrada o eligiendo varios, espera; lo que solo dice algo sale siempre.
             val u = undo?.takeIf {
-                !locked && (!bottom.picking || it.undo == null) && it.undo?.node !in lockedNodes && (!it.sticky || stack.lastOrNull().let { s -> s == Screen.Search || when (it.undo) { is com.allthis.ios.data.Undoable.Docs -> s is Screen.Documents; is com.allthis.ios.data.Undoable.Notes -> s == Screen.Notes; else -> s == Screen.Tasks || s == Screen.WeekReview } })
+                !locked && (!bottom.picking || it.undo == null) && it.undo?.node !in lockedNodes && (!it.sticky || stack.lastOrNull().let { s -> s == Screen.Search || when (it.undo) { is com.allthis.ios.data.Undoable.Docs -> s is Screen.Documents; is com.allthis.ios.data.Undoable.Notes -> s == Screen.Notes; is com.allthis.ios.data.Undoable.Recs -> (s as? Screen.Records)?.nodeId == it.undo.node; else -> s == Screen.Tasks || s == Screen.WeekReview } })
             }
             val density = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.foundation.layout.Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp + lift0)

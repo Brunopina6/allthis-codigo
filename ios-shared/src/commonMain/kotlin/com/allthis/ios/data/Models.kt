@@ -479,6 +479,8 @@ data class AppData(
     val links: List<DataLink> = emptyList(),
     /** Búsquedas guardadas del buscador universal ([SavedQueries]). */
     val savedQueries: List<SavedQuery> = emptyList(),
+    /** Vista preferida de los tipos con tablero ([RecordBoard]): tipo → «tablero». Sin entrada, la lista. */
+    val recordViews: Map<String, String> = emptyMap(),
 )
 
 /** Enlace entre dos datos: «tipo:id» de cada lado ([Relations.Ref.key]), en el orden en que se enlazaron. */

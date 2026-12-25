@@ -431,7 +431,7 @@ internal object ListReminders {
 
 private fun listId() = Store.now().toString(36) + kotlin.random.Random.nextInt(0, 1 shl 24).toString(36)
 
-internal fun Store.editRec(id: String, f: (Rec) -> Rec) = update { d -> d.copy(records = d.records.map { if (it.id == id) f(it) else it }) }
+internal fun Store.editRec(id: String, f: (Rec) -> Rec) { update { d -> d.copy(records = d.records.map { if (it.id == id) f(it) else it }) }; dropStaleUndo() }
 
 /** Añade algo al equipaje (sin repetir lo que ya está). */
 fun Store.addPackItem(id: String, text: String) = editRec(id) { r ->

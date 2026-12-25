@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +26,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +56,7 @@ import com.allthis.ios.data.Format
 import com.allthis.ios.data.KindSpec
 import com.allthis.ios.data.NodeSpec
 import com.allthis.ios.data.Rec
+import com.allthis.ios.data.RecordBoard
 import com.allthis.ios.data.Tone
 
 private fun toneColors(t: Tone): Pair<Color, Color> = when (t) {
@@ -72,6 +75,9 @@ fun BadgePill(b: Badge, maxLines: Int = 1) {
 /** Tipos que se ven como calendario (la lista queda detrás de «Ver la lista»). */
 internal val calendarKinds = setOf("cycleday")
 
+/** Lo que la pantalla necesita para la vista en tablero: qué vista toca y cómo mover ([RecordBoard]). */
+class BoardHooks(val view: (kind: String) -> String, val onView: (kind: String, view: String) -> Unit, val onMove: (id: String, to: String) -> Unit)
+
 /** Lista de una sección hecha con registros (una pestaña por tipo). */
 @Composable
 fun RecordsScreen(
@@ -87,6 +93,8 @@ fun RecordsScreen(
     cardExtra: @Composable (Rec) -> Unit = {},
     /** Tarjetas propias de un tipo encima de la lista (qué puedo cocinar, previsión de suministros…). */
     header: @Composable (kind: String) -> Unit = {},
+    /** Vista en tablero de los tipos que la tienen (null = solo lista). */
+    board: BoardHooks? = null,
     /** Resumen de arriba; por defecto el del tipo. 11-dic: el del ciclo con la duración típica, como la pantalla nueva. */
     summaryOf: (spec: com.allthis.ios.data.KindSpec, list: List<Rec>, today: kotlinx.datetime.LocalDate) -> String? = { s, l, t -> s.summary(l, t) },
 ) {
@@ -99,11 +107,18 @@ fun RecordsScreen(
         .filter { r -> query.isBlank() || listOf(r.title, r.person, r.place, r.note, r.status, r.tags.joinToString(" "), com.allthis.ios.data.RecordText.searchable(r)).any { it.contains(query, ignoreCase = true) } }
         .sortedWith(compareBy<Rec>({ it.done }, { spec.sortKey(it, today) }))
     val st = nodeStyle(node.nodeId)
+    val hasBoard = board != null && RecordBoard.supports(spec.kind) && mine.isNotEmpty()
+    val asBoard = hasBoard && board!!.view(spec.kind) == RecordBoard.BOARD
+    // Estados abiertos o plegados a mano. Aquí y no en la pantalla de la pila: allí cada toque la cambiaría por otra y la lista volvería arriba.
+    var flipped by rememberSaveable(spec.kind) { mutableStateOf(emptyList<String>()) }
+    var moving by remember(spec.kind) { mutableStateOf<String?>(null) }
+    val movingRec = if (asBoard) mine.firstOrNull { it.id == moving } else null
+    if (board != null && movingRec != null) BoardMoveDialog(movingRec, { to -> moving = null; board.onMove(movingRec.id, to) }, { moving = null })
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(node.title, onBack, icon = st.icon) {
             IconButton({ onOpen(spec.kind, null) }) { Icon(AllThisIcons.Add, spec.addLabel, tint = AllThisColors.SageDark) }
         }
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.testTag("lista-registros"), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 16.dp + LocalBottomNotice.current.space), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (node.kinds.size > 1) item {
                 ChoiceChips(node.kinds.indices.toList(), tabIndex, { node.kinds[it].tab }, onTab)
             }
@@ -118,6 +133,9 @@ fun RecordsScreen(
                 SubtleButton(if (asList) "Ocultar la lista" else "Ver la lista (${mine.size})", { asList = !asList }, Modifier.testTag("ver-lista"))
             }
             if (spec.kind in calendarKinds && !asList) return@LazyColumn
+            if (hasBoard) item(key = "vista-${spec.kind}") {
+                ChoiceChips(listOf(RecordBoard.LIST, RecordBoard.BOARD), if (asBoard) RecordBoard.BOARD else RecordBoard.LIST, { if (it == RecordBoard.BOARD) "Tablero" else "Lista" }, { board!!.onView(spec.kind, it) }, Modifier.testTag("vista-registros"))
+            }
             if (mine.size > 4) item { AllThisTextField(query, { query = it }, "Buscar", Modifier.fillMaxWidth(), leading = AllThisIcons.Search) }
             if (shown.isEmpty()) item {
                 EmptyState(st.icon, if (mine.isEmpty()) "Todavía no hay nada" else "Nada coincide", if (mine.isEmpty()) node.intro else "Prueba con otras palabras.")
@@ -136,21 +154,31 @@ fun RecordsScreen(
                 msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
             }
             if (mine.isEmpty()) item { PrimaryButton(spec.addLabel, { onOpen(spec.kind, null) }, Modifier.fillMaxWidth().testTag("anadir-registro"), icon = AllThisIcons.Add) }
-            items(shown, key = { it.id }) { r -> RecordCard(spec, r, today, { onOpen(spec.kind, r.id) }, { onAction(r.id) }, cardExtra) }
+            if (asBoard) RecordBoard.groups(spec.kind, shown).forEach { g ->
+                val searching = query.isNotBlank()
+                val open = searching || (g.closed == (g.status in flipped))
+                item(key = "estado-${spec.kind}/${g.status}") { BoardHeader(g, open, if (searching) null else { { flipped = if (g.status in flipped) flipped - g.status else flipped + g.status } }) }
+                if (open) items(g.items, key = { it.id }) { r ->
+                    RecordCard(spec, r, today, { onOpen(spec.kind, r.id) }, { onAction(r.id) }, status = g.status) {
+                        SubtleButton("Cambiar estado", { moving = r.id }, Modifier.heightIn(min = 48.dp).testTag("cambiar-estado-${r.id}").spokenName("Cambiar estado de ${r.title.ifBlank { "Sin nombre" }}"))
+                    }
+                }
+            } else items(shown, key = { it.id }) { r -> RecordCard(spec, r, today, { onOpen(spec.kind, r.id) }, { onAction(r.id) }, extra = cardExtra) }
         }
     }
 }
 
+/** [status]: el estado del grupo del tablero en el que está; ahí no se repite en la tarjeta. */
 @Composable
-private fun RecordCard(spec: KindSpec, r: Rec, today: kotlinx.datetime.LocalDate, onOpen: () -> Unit, onAction: () -> Unit, extra: @Composable (Rec) -> Unit = {}) {
+private fun RecordCard(spec: KindSpec, r: Rec, today: kotlinx.datetime.LocalDate, onOpen: () -> Unit, onAction: () -> Unit, status: String? = null, extra: @Composable (Rec) -> Unit = {}) {
     AllThisCard(Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(r.title.ifBlank { r.person.ifBlank { r.date?.let(Format::date) ?: "Sin nombre" } }, style = MaterialTheme.typography.titleMedium,
                     color = if (r.done) AllThisColors.InkMuted else AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val sub = spec.subtitle(r)
+                val sub = spec.subtitle(r).let { if (status != null && (it == status || it.startsWith("$status · "))) it.removePrefix(status).removePrefix(" · ") else it }
                 if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                spec.badge(r, today)?.let { Spacer(Modifier.height(6.dp)); BadgePill(it) }
+                spec.badge(r, today)?.takeIf { it.text != status }?.let { Spacer(Modifier.height(6.dp)); BadgePill(it) }
             }
             if (r.lat != null && r.lon != null) SubtleButton("Cómo volver", { com.allthis.ios.data.Links.open("https://maps.apple.com/?daddr=${r.lat},${r.lon}&dirflg=w") })
             if (spec.action != null) {

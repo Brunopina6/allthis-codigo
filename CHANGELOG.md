@@ -1,5 +1,11 @@
 # Changelog
 
+## Sin versión · Tablero de gestiones y pedidos · 25-dic-2026 · sin publicar
+
+- **Vista «Tablero»** en Gestiones y en Pedidos: lo mismo que la lista, agrupado por su estado. Lo cerrado empieza plegado.
+- «Cambiar estado» mueve una gestión o un pedido sin abrir su ficha, con «Deshacer».
+- La vista elegida se recuerda en cada sección.
+
 ## Sin versión · Notas · 25-dic-2026 · sin publicar
 
 - **Elige varias notas a la vez** con «Seleccionar»: ponlas en una carpeta, en favoritas o bórralas, con un solo «Deshacer».

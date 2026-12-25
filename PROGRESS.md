@@ -1,5 +1,15 @@
 # Progreso
 
+## 25-dic-2026 · Tablero en Gestiones y Pedidos (hecho en el PC; primera parte de la propuesta de vistas)
+
+- `data/RecordBoard.kt` y `ui/RecordBoardView.kt`. Agrupa los mismos registros, sin copiarlos; solo se guarda la vista preferida (`recordViews`). Mover da el mismo registro que cambiar el estado en su ficha (historial, espera, entrega y plazos) y «Deshacer» lo deja idéntico.
+- Una gestión marcada con el interruptor «Resuelta» sale en «Resuelta», y al reabrirla desde el tablero se desmarca. Un estado desconocido sale en «Otros estados» y no se reescribe.
+- Los demás tipos no lo tienen: usan el estado para otra cosa, y las multas tienen su propio pago con fecha e importe.
+- Revisión independiente: 3 fallos distintos, corregidos y con prueba (al plegar, la lista volvía arriba; VoiceOver no habría dicho el nombre del estado; la barra «Deshacer» seguía al apuntar algo en el historial). Esos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 96 de 96 clases y 1.492 pruebas en el PC. 42 de 42 fallos provocados detectados. Capturas a 320 y 430 con letra al 100, 150 y 200 %, y en todos los temas, vistas.
+- **Sin probar en un iPhone:** VoiceOver, agitar y rendimiento con muchos registros.
+- Sigue: «Relacionado» en notas y tareas; después, páginas y tabla.
+
 ## 25-dic-2026 · Elegir varias notas (hecho en el PC, 4.ª entrega de 4: bloque cerrado en el PC)
 
 - «Seleccionar» en Notas: carpeta (una de las que hay, nueva o ninguna), favoritas y borrar (`data/NoteLots.kt`, `ui/NoteLotDialog.kt`). Una escritura y un solo «Deshacer». Borrar 11 o más pregunta. Mover de carpeta no cambia la fecha ni el orden.
@@ -10,7 +20,7 @@
 - **Sin probar en un iPhone:** VoiceOver y agitar.
 - Pendiente del encargo: historial de operaciones, borrar varios documentos (pide una papelera que conserve los archivos) y unir la barra de selección del editor de fotos con esta.
 
-### Propuesta de Bruno (Qotion): vistas y páginas. Estudiada, no empezada
+### Propuesta de Bruno (Qotion): vistas y páginas. Estudio
 
 - Qotion no se instala ni se integra: es web, con servidor y cuenta. Colaboración y MCP, aparte.
 - Falta de verdad: tablero y tabla sobre los mismos datos, y páginas que reúnan tareas, notas y documentos. El calendario y los enlaces entre elementos ya existen.
