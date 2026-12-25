@@ -1,6 +1,35 @@
 package com.allthis.ios.data
 
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.value
+import platform.AVFAudio.AVEncoderBitRateKey
+import platform.AVFAudio.AVFormatIDKey
+import platform.AVFAudio.AVLinearPCMBitDepthKey
+import platform.AVFAudio.AVLinearPCMIsBigEndianKey
+import platform.AVFAudio.AVLinearPCMIsFloatKey
+import platform.AVFAudio.AVLinearPCMIsNonInterleaved
+import platform.AVFAudio.AVNumberOfChannelsKey
+import platform.AVFAudio.AVSampleRateKey
+import platform.CoreAudioTypes.kAudioFormatLinearPCM
+import platform.CoreAudioTypes.kAudioFormatMPEG4AAC
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFRetain
+import platform.CoreMedia.CMSampleBufferGetNumSamples
+import platform.CoreMedia.CMSampleBufferGetPresentationTimeStamp
+import platform.CoreVideo.kCVPixelBufferPixelFormatTypeKey
+import platform.CoreVideo.kCVPixelFormatType_32BGRA
+import platform.CoreVideo.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+import platform.Foundation.CFBridgingRelease
+import platform.Foundation.NSError
+import platform.Foundation.NSPOSIXErrorDomain
+import platform.Foundation.NSUnderlyingErrorKey
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.posix.ENOSPC
+import kotlin.concurrent.Volatile
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.autoreleasepool
@@ -136,6 +165,83 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
     }
 }
 
+/** Se escribe en un hilo y se lee en otro. */
+private class Flag { @Volatile var on = false }
+private enum class Step { MOVED, WAIT, READ, WRITE }
+
+/** Un lector con una sola salida, y la pista del archivo a la que va. */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+private class Lane(private val writer: AVAssetWriter, val reader: AVAssetReader, private val from: AVAssetReaderOutput, private val into: AVAssetWriterInput) {
+    var open = true; private set
+    /** La hora de lo último entregado. */
+    var at = 0L; private set
+    /** Con el escritor parado, pedirle algo cerraría la app. */
+    private val broken get() = writer.status != AVAssetWriterStatusWriting
+
+    /** Pasa una muestra. READ y WRITE: ha fallado leer o escribir. */
+    fun step(): Step {
+        if (!open || broken || !into.readyForMoreMediaData) return if (open && broken) Step.WRITE else Step.WAIT
+        return autoreleasepool {
+            // Es nuestra y hay que soltarla ya: si espera al recolector, el lector se queda sin sitio y se para. Mientras se lee, el escritor puede haber fallado.
+            val s = from.copyNextSampleBuffer()
+            if (s == null) {
+                // Nada puede ser el final o un error: lo dice el estado.
+                if (reader.status != AVAssetReaderStatusCompleted) Step.READ else if (broken) Step.WRITE
+                // Sin decir que esta pista ha acabado, la otra se quedaría esperándola.
+                else { into.markAsFinished(); open = false; Step.MOVED }
+            } else try {
+                if (broken) Step.WRITE else if (CMSampleBufferGetNumSamples(s) == 0L) Step.MOVED else if (!into.appendSampleBuffer(s)) Step.WRITE
+                else { val t = CMSampleBufferGetPresentationTimeStamp(s); if (known(t)) at = maxOf(at, ticks(t)); Step.MOVED }
+            } finally { CFRelease(s) }
+        }
+    }
+
+    companion object {
+        /** Un lector para cada pista: así ninguna puede esperar a la otra. */
+        fun of(writer: AVAssetWriter, movie: AVAsset, from: AVAssetReaderOutput, into: AVAssetWriterInput, long: Long): Pair<Lane?, String?> = memScoped {
+            into.setExpectsMediaDataInRealTime(false); if (!writer.canAddInput(into)) return@memScoped null to CANNOT
+            val e = alloc<ObjCObjectVar<NSError?>>(); val r = AVAssetReader.assetReaderWithAsset(movie, error = e.ptr) ?: return@memScoped null to why(e.value, false)
+            from.setAlwaysCopiesSampleData(false); if (!r.canAddOutput(from)) return@memScoped null to "Este iPhone no puede leer ese montaje."
+            r.addOutput(from); r.setTimeRange(CMTimeRangeMake(time(0), time(long))); writer.addInput(into)
+            Lane(writer, r, from, into) to null
+        }
+    }
+}
+
+private const val CANNOT = "Este iPhone no puede crear el vídeo con esos ajustes."
+
+/** Los píxeles que se piden: los del pintor propio si hay color, y si no, los que gasta el codificador, que ocupan menos. La clave es de CoreFoundation y hay que pasarla. */
+@OptIn(ExperimentalForeignApi::class)
+private fun pixels(painted: Boolean): Map<Any?, Any?> = mapOf(CFBridgingRelease(CFRetain(kCVPixelBufferPixelFormatTypeKey)) to (if (painted) kCVPixelFormatType_32BGRA else kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange).toInt())
+
+private const val HERTZ = 48_000
+private const val CHANNELS = 2
+
+/** El sonido ya mezclado, en estéreo y sin comprimir. */
+private fun raw(): Map<Any?, Any?> = mapOf(AVFormatIDKey to kAudioFormatLinearPCM.toInt(), AVSampleRateKey to HERTZ, AVNumberOfChannelsKey to CHANNELS, AVLinearPCMBitDepthKey to 16, AVLinearPCMIsFloatKey to false, AVLinearPCMIsBigEndianKey to false, AVLinearPCMIsNonInterleaved to false)
+private fun tone(): Map<Any?, Any?> = mapOf(AVFormatIDKey to kAudioFormatMPEG4AAC.toInt(), AVSampleRateKey to HERTZ, AVNumberOfChannelsKey to CHANNELS, AVEncoderBitRateKey to VideoSizes.SOUND)
+
+/** HEVC con color normal (Rec. 709). Los bits por segundo son la media que se pide, no un límite. */
+private fun picture(plan: VideoPlan, bits: Int): Map<Any?, Any?> = mapOf(
+    AVVideoCodecKey to AVVideoCodecTypeHEVC, AVVideoWidthKey to plan.width, AVVideoHeightKey to plan.height,
+    AVVideoColorPropertiesKey to mapOf<Any?, Any?>(AVVideoColorPrimariesKey to AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey to AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey to AVVideoYCbCrMatrix_ITU_R_709_2),
+    AVVideoCompressionPropertiesKey to mapOf<Any?, Any?>(AVVideoAverageBitRateKey to bits, AVVideoExpectedSourceFrameRateKey to (VideoTime.SECOND.toDouble() / plan.frame).roundToInt()),
+)
+
+/** Por qué ha fallado. [left]: se ha salido de AllThis mientras tanto. */
+private fun why(e: NSError?, left: Boolean): String {
+    val all = generateSequence(e) { it.userInfo[NSUnderlyingErrorKey] as? NSError }.take(5).toList()
+    fun av(vararg c: Long) = all.any { it.domain == AVFoundationErrorDomain && it.code in c }
+    return when {
+        av(AVErrorDiskFull) || all.any { it.code == NSFileWriteOutOfSpaceError && it.domain == platform.Foundation.NSCocoaErrorDomain || it.domain == NSPOSIXErrorDomain && it.code == ENOSPC.toLong() } -> "No queda espacio en el iPhone para el vídeo."
+        av(AVErrorOutOfMemory) -> "No hay memoria suficiente para ese tamaño. Prueba con uno menor."
+        av(AVErrorEncoderNotFound, AVErrorEncoderTemporarilyUnavailable, AVErrorUnsupportedOutputSettings) -> "Este iPhone no puede crear ahora un vídeo de ese tamaño. Prueba con uno menor."
+        av(AVErrorDecodeFailed, AVErrorDecoderNotFound, AVErrorDecoderTemporarilyUnavailable) -> "El iPhone no ha podido leer uno de los vídeos."
+        left || av(AVErrorOperationInterrupted, AVErrorMediaServicesWereReset) -> "La exportación se ha cortado. Puede ser por salir de AllThis: déjala abierta mientras exporta."
+        else -> "El iPhone no ha podido terminar la exportación. Deja AllThis abierta mientras exporta."
+    }
+}
+
 /**
  * AVFoundation. La composición es la documentada por Apple: AVMutableComposition y las instrucciones de capa de su propio compositor (iOS 4).
  * PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
@@ -165,22 +271,59 @@ internal actual object VideoEngine {
         for (t in times) { if (!go()) return@autoreleasepool; autoreleasepool { val c = g.copyCGImageAtTime(time(zero + t), actualTime = null, error = null); if (c != null) { UIImageJPEGRepresentation(UIImage.imageWithCGImage(c), 0.7)?.let { each(t, it.toByteArray()) }; CGImageRelease(c) } } }
     }
 
-    actual fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
+    /** Vueltas de 5 ms sin avanzar antes de rendirse: un minuto. */
+    private const val STUCK = 12_000
+
+    /** Se lee el montaje ya compuesto y se escribe con el peso pedido: AVAssetExportSession no deja elegirlo. */
+    actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         // Antes que sacarlo sin su color, no se exporta.
-        if (!paints && plan.parts.any { it.color != null }) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo."
+        val painted = plan.parts.any { it.color != null }; if (!paints && painted) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo."
         val b = Built.of(plan, dir) ?: return@autoreleasepool "No se puede leer uno de los vídeos o la música."
-        val fit = AVAssetExportSession.exportPresetsCompatibleWithAsset(b.movie)
-        val s = listOfNotNull(AVAssetExportPresetHEVCHighestQuality, AVAssetExportPresetHighestQuality).firstOrNull { it in fit }?.let { AVAssetExportSession.exportSessionWithAsset(b.movie, presetName = it) } ?: return@autoreleasepool "Este iPhone no puede exportar ese vídeo."
         val fm = NSFileManager.defaultManager; fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null); fm.removeItemAtPath(out, error = null)
-        s.setOutputURL(NSURL.fileURLWithPath(out)); s.setOutputFileType(AVFileTypeMPEG4); s.setShouldOptimizeForNetworkUse(true)
-        s.setVideoComposition(b.look(plan)); b.mix(plan)?.let { s.setAudioMix(it) }; s.setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral)
+        val (made, bad) = memScoped { val e = alloc<ObjCObjectVar<NSError?>>(); val w = AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(out), fileType = AVFileTypeMPEG4, error = e.ptr); w to e.value }
+        val writer = made ?: return@autoreleasepool why(bad, false)
+        // En una web se empieza a ver sin descargarlo entero.
+        writer.setShouldOptimizeForNetworkUse(true)
+        // Se pregunta antes: unos ajustes que no valen cerrarían la app.
+        val look = picture(plan, bits); val loud = b.movie.tracksWithMediaType(AVMediaTypeAudio)
+        if (!writer.canApplyOutputSettings(look, forMediaType = AVMediaTypeVideo) || loud.isNotEmpty() && !writer.canApplyOutputSettings(tone(), forMediaType = AVMediaTypeAudio)) return@autoreleasepool CANNOT
+        val lanes = mutableListOf<Lane>()
+        fun add(from: AVAssetReaderOutput, into: AVAssetWriterInput): String? { val (l, no) = Lane.of(writer, b.movie, from, into, plan.duration); if (l != null) lanes += l; return no }
+        // Con la escala del montaje, 29,97 y 23,976 salen exactos.
+        add(AVAssetReaderVideoCompositionOutput.assetReaderVideoCompositionOutputWithVideoTracks(b.movie.tracksWithMediaType(AVMediaTypeVideo), videoSettings = pixels(painted)).apply { setVideoComposition(b.look(plan)) },
+            AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = look).apply { setMediaTimeScale(SCALE) })?.let { return@autoreleasepool it }
+        // Sin sonido no hay pista: pedir una mezcla vacía no vale.
+        if (loud.isNotEmpty()) add(AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(loud, audioSettings = raw()).apply { b.mix(plan)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) },
+            AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeAudio, outputSettings = tone()))?.let { return@autoreleasepool it }
+        val left = Flag(); val center = NSNotificationCenter.defaultCenter; val watch = center.addObserverForName(UIApplicationDidEnterBackgroundNotification, `object` = null, queue = null) { left.on = true }
         // Con la pantalla apagada iOS corta la exportación.
-        dispatch_async(dispatch_get_main_queue()) { Awake.hold(s) }
+        dispatch_async(dispatch_get_main_queue()) { Awake.hold(writer) }
         try {
-            s.exportAsynchronouslyWithCompletionHandler { }
-            while (s.status < AVAssetExportSessionStatusCompleted) { if (!go()) s.cancelExport(); progress(s.progress); usleep(100_000u) }
-        } finally { dispatch_async(dispatch_get_main_queue()) { Awake.drop(s) } }
-        when (s.status) { AVAssetExportSessionStatusCompleted -> null; AVAssetExportSessionStatusCancelled -> PhotoExport.CANCELLED; else -> if (s.error?.code.let { it == AVErrorDiskFull || it == NSFileWriteOutOfSpaceError }) "No queda espacio en el iPhone para el vídeo." else "El iPhone no ha podido terminar la exportación. Deja AllThis abierta mientras exporta." }
+            if (!writer.startWriting()) return@autoreleasepool why(writer.error, left.on)
+            writer.startSessionAtSourceTime(time(0))
+            for (l in lanes) if (!l.reader.startReading()) return@autoreleasepool why(l.reader.error, left.on)
+            var idle = 0
+            // Un solo hilo reparte: avanza la que puede y no se espera a ninguna.
+            while (lanes.any { it.open }) {
+                if (!go()) return@autoreleasepool PhotoExport.CANCELLED
+                var moved = false
+                for (l in lanes) when (l.step()) { Step.MOVED -> moved = true; Step.WAIT -> Unit; Step.READ -> return@autoreleasepool why(l.reader.error, left.on); Step.WRITE -> return@autoreleasepool why(writer.error, left.on) }
+                if (moved) { idle = 0; progress((lanes[0].at.toFloat() / plan.duration.coerceAtLeast(1)).coerceIn(0f, 0.99f)) }
+                else { if (++idle > STUCK) return@autoreleasepool "La exportación se ha quedado parada. Prueba con un tamaño menor."; usleep(5_000u) }
+            }
+            if (writer.status != AVAssetWriterStatusWriting) return@autoreleasepool why(writer.error, left.on)
+            // Sin decir dónde acaba, acabaría donde empieza el último fotograma.
+            writer.endSessionAtSourceTime(time(plan.duration))
+            val done = Flag(); writer.finishWritingWithCompletionHandler { done.on = true }
+            while (!done.on) { if (!go()) return@autoreleasepool PhotoExport.CANCELLED; usleep(20_000u) }
+            if (writer.status != AVAssetWriterStatusCompleted) return@autoreleasepool why(writer.error, left.on)
+            progress(1f); null
+        } finally {
+            // Primero los lectores; el escritor borra lo que llevara.
+            lanes.forEach { if (it.reader.status == AVAssetReaderStatusReading) it.reader.cancelReading() }
+            if (writer.status == AVAssetWriterStatusWriting) writer.cancelWriting()
+            center.removeObserver(watch); dispatch_async(dispatch_get_main_queue()) { Awake.drop(writer) }
+        }
     }
 
     /** Las miniaturas no necesitan el fotograma exacto. */

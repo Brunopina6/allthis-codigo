@@ -154,14 +154,13 @@ class VideoMontajeTest {
     }
 
     @Test fun exportarCompruebaLoEscrito() {
-        val p = crea(archivo(3.0), archivo(4.0, 1080, 1920)).first.getOrThrow(); val dice = mutableListOf<String>(); val r = VideoExport.render(p, 1280, { false }, { dice += it }, 5)
+        val p = crea(archivo(3.0), archivo(4.0, 1080, 1920)).first.getOrThrow(); val dice = mutableListOf<String>(); val r = VideoExport.render(p, com.allthis.ios.data.VideoRequest(size = com.allthis.ios.data.VideoSize.P720), { false }, { dice += it }, 5)
         assertNull(r.error); assertEquals(1280 to 720, r.width to r.height); assertTrue(File(r.path!!).exists() && r.path!!.endsWith(".mp4")); assertEquals(VideoPlan.of(p.edit, p.sources, 1280), f.exportados.single()); assertEquals(listOf("Exportando el vídeo: 42 %", "Exportando el vídeo: 100 %"), dice); assertTrue("1280 × 720 · 0:07,0" in r.what!!(emptyList()))
         PhotoExport.discard(r.path!!); val nada = { File(AppDisk.temp()).walk().none { it.isFile && it.name.startsWith("AllThis-") } }; assertTrue(nada())
-        f.falla = "No ha podido."; VideoExport.render(p, 1280, { false }, {}).let { assertNull(it.path); assertTrue(it.error!!.startsWith("No ha podido.")) }; f.falla = null; assertTrue(nada())
-        for (m in listOf<(VideoSource) -> VideoSource>({ it.copy(width = 640) }, { it.copy(height = 640) }, { it.copy(duration = it.duration - S) })) { f.mal = m; assertTrue("no ha salido bien" in VideoExport.render(p, 1280, { false }, {}).error!!); assertTrue(nada()) }
-        f.mal = { it.copy(duration = it.duration - 8_000) }; VideoExport.render(p, 1280, { false }, {}).let { assertNull(it.error); PhotoExport.discard(it.path!!) }
-        var para = false; f.espera = { para = true }; assertEquals(PhotoExport.CANCELLED, VideoExport.render(p, 1280, { para }, {}).error); f.espera = null; assertTrue(nada(), "lo cancelado no deja restos"); val van = f.exportados.size; assertEquals(PhotoExport.CANCELLED, VideoExport.render(p, 1280, { true }, {}).error); assertEquals(van, f.exportados.size)
-        assertTrue("nada que exportar" in VideoExport.render(p.copy(history = VideoHistory()), 1280, { false }, {}).error!!)
-        val k = VideoExport.needed(VideoPlan(3840, 2160, 4_000, listOf(VideoPlan.Part("x", 0, 60 * S, 0, 60 * S, 0f, 0f, 1f, 1f, 1f)))); assertTrue(k in 420_000_000..600_000_000, "4K a 60: $k"); assertTrue(abs(VideoExport.needed(VideoPlan(1280, 720, 8_000, listOf(VideoPlan.Part("x", 0, S, 0, S, 0f, 0f, 1f, 1f, 1f)))) - 20_460_800) < 10)
+        f.falla = "No ha podido."; VideoExport.render(p, com.allthis.ios.data.VideoRequest(size = com.allthis.ios.data.VideoSize.P720), { false }, {}).let { assertNull(it.path); assertTrue(it.error!!.startsWith("No ha podido.")) }; f.falla = null; assertTrue(nada())
+        for (m in listOf<(VideoSource) -> VideoSource>({ it.copy(width = 640) }, { it.copy(height = 640) }, { it.copy(duration = it.duration - S) })) { f.mal = m; assertTrue("no ha salido bien" in VideoExport.render(p, com.allthis.ios.data.VideoRequest(size = com.allthis.ios.data.VideoSize.P720), { false }, {}).error!!); assertTrue(nada()) }
+        f.mal = { it.copy(duration = it.duration - 8_000) }; VideoExport.render(p, com.allthis.ios.data.VideoRequest(size = com.allthis.ios.data.VideoSize.P720), { false }, {}).let { assertNull(it.error); PhotoExport.discard(it.path!!) }
+        var para = false; f.espera = { para = true }; assertEquals(PhotoExport.CANCELLED, VideoExport.render(p, com.allthis.ios.data.VideoRequest(size = com.allthis.ios.data.VideoSize.P720), { para }, {}).error); f.espera = null; assertTrue(nada(), "lo cancelado no deja restos"); val van = f.exportados.size; assertEquals(PhotoExport.CANCELLED, VideoExport.render(p, com.allthis.ios.data.VideoRequest(size = com.allthis.ios.data.VideoSize.P720), { true }, {}).error); assertEquals(van, f.exportados.size)
+        assertTrue("nada que exportar" in VideoExport.render(p.copy(history = VideoHistory()), com.allthis.ios.data.VideoRequest(size = com.allthis.ios.data.VideoSize.P720), { false }, {}).error!!)
     }
 }

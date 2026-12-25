@@ -58,10 +58,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.allthis.core.designsystem.component.ChoiceChips
 import com.allthis.core.designsystem.component.EmptyState
 import com.allthis.core.designsystem.component.Pill
-import com.allthis.core.designsystem.component.PrimaryButton
 import com.allthis.core.designsystem.component.ScreenTopBar
 import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.core.designsystem.component.pressable
@@ -76,21 +74,16 @@ import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.VideoExport
 import com.allthis.ios.data.VideoFrames
 import com.allthis.ios.data.VideoPicker
-import com.allthis.ios.data.VideoPlan
 import com.allthis.ios.data.VideoProjects
 import com.allthis.ios.data.VideoRequest
 import com.allthis.ios.data.VideoShelf
 import com.allthis.ios.data.VideoSource
 import com.allthis.ios.data.VideoTime
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 private val videoTabs = listOf(EditorTab("montaje", "Montaje", Icons.Outlined.ContentCut), EditorTab("velocidad", "Velocidad", Icons.Outlined.Speed), EditorTab("sonido", "Sonido", Icons.AutoMirrored.Outlined.VolumeUp), EditorTab("encuadre", "Encuadre", Icons.Outlined.Crop), EditorTab("color", "Color", AllThisIcons.Tune), EditorTab("exportar", "Exportar", AllThisIcons.Export))
-
-/** Tamaños de lo exportado: el lado mayor. Nunca más que el primer vídeo. */
-internal enum class VideoSize(val label: String, val side: Int) { FULL("Original, hasta 4K", VideoPlan.SIDE), HD("1080p", 1920), SMALL("720p", 1280) }
 
 @Composable
 fun VideoEditorScreen(id: String, onBack: () -> Unit) {
@@ -106,7 +99,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     // Lo que ya no usa ningún paso se quita al abrir, cuando no hay nada a medias.
     val desk = remember(id) { VideoDesk(if (stillUnsaved == null && !PhotoExporter.busy && VideoShelf.state.value.let { !it.busy || it.id != id }) VideoProjects.tidy(loaded) else loaded, stillUnsaved) }
     var tab by remember(id) { mutableStateOf("montaje") }; val band = remember(id) { TimelineView() }
-    var size by remember(id) { mutableStateOf(VideoSize.FULL) }
+    var ask by remember(id) { mutableStateOf(VideoRequest()) }
     var askLeave by remember(id) { mutableStateOf(false) }
     var color by remember(id) { mutableStateOf(ColorView()) }; var part by remember(id) { mutableStateOf(VideoColorPart.FILTERS) }; val looks = remember(id) { LooksUi() }
     /** En Sonido: se le cambia a la música, no al trozo. */
@@ -157,9 +150,9 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "sonido" -> SoundPanel(desk, onMusic, { desk.settle(); onMusic = it }, !shelf.busy) { desk.pause(); desk.settle(); VideoShelf.pickMusic(id, main) }
                     "encuadre" -> FramePanel(desk)
                     "color" -> VideoColorPanel(desk, part, { part = it }, color, { color = it }, looks, room)
-                    else -> VideoExportPanel(desk, export, exports.values.any { it is ExportState.Working }, size, { size = it }) { r ->
+                    else -> VideoExportPanel(desk, export, exports.values.any { it is ExportState.Working }, ask, { ask = it; if (export is ExportState.Failed) PhotoExporter.dismiss(id) }) { r ->
                     desk.pause(); desk.settle(); val p = desk.project
-                    PhotoExporter.start(id, r, main, VideoExport.words) { cancelled, say -> withContext(Dispatchers.Default) { VideoExport.render(p, r.side, cancelled, say) } }
+                    PhotoExporter.start(id, r, main, VideoExport.words) { cancelled, say -> VideoExport.one(p, r, cancelled, say) }
                     }
                 }
             }
@@ -379,22 +372,4 @@ private fun FramePanel(desk: VideoDesk) {
         SubtleButton("Restablecer", { desk.tune { it.unframed() }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Restablecer el encuadre" }.testTag("video-encuadre-quitar"), enabled = c.framed)
     }
     Whom(desk, "video-encuadre", desk.edit.frameAll(desk.current) == desk.edit, { e, i -> e.frameAll(i) })
-}
-
-@Composable
-private fun VideoExportPanel(desk: VideoDesk, state: ExportState?, busy: Boolean, size: VideoSize, onSize: (VideoSize) -> Unit, start: (VideoRequest) -> Unit) {
-    val p = desk.project; val plan = remember(p.history, size) { VideoPlan.of(p.edit, p.sources, size.side) }
-    val whole = remember(p.history) { VideoPlan.of(p.edit, p.sources) }?.let { max(it.width, it.height) } ?: 0
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        ExportStatus(state, busy) { start(it as? VideoRequest ?: VideoRequest(true, size.side)) }
-        PrimaryButton("Guardar en Fotos", { start(VideoRequest(true, size.side)) }, Modifier.fillMaxWidth().testTag("editor-a-fotos"), enabled = !busy && plan != null, icon = AllThisIcons.Video)
-        SubtleButton("Compartir o guardar en Archivos", { start(VideoRequest(false, size.side)) }, Modifier.fillMaxWidth().testTag("editor-compartir"), icon = AllThisIcons.Share, enabled = !busy && plan != null)
-        if (plan == null) Text("No hay nada que exportar. Añade un vídeo.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
-        else Text("${plan.width} × ${plan.height} · ${VideoTime.text(plan.duration)} · ${(VideoTime.SECOND / plan.frame.toDouble()).roundToInt()} fotogramas por segundo", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("editor-medidas"))
-        // Solo los que cambian algo: más grande que el original no se vería mejor.
-        val sizes = VideoSize.entries.filter { it == VideoSize.FULL || it.side < whole }
-        if (sizes.size > 1) ChoiceChips(sizes, size, { it.label }, onSize)
-        Text("Deja AllThis abierta mientras exporta: si sales a otra app o bloqueas el iPhone, iOS puede cortarlo y habría que repetir. Dentro de AllThis puedes seguir haciendo otras cosas.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-        Text("Se crea un vídeo nuevo; los originales no cambian. Los vídeos HDR salen con color normal.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-    }
 }

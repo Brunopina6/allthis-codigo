@@ -28,22 +28,27 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
     companion object {
         /** Lado mayor de lo que se exporta: 4K. */
         const val SIDE = 3840
-        /** El tamaño es el del primer trozo, o con [VideoEdit.shape] el que da esa forma sin agrandar; [like] lo fija. Los fotogramas, los del que más tenga, hasta 60 por segundo. Null si no hay nada. */
-        fun of(e: VideoEdit, sources: List<VideoSource>, side: Int = SIDE, like: VideoPlan? = null): VideoPlan? {
+        /** Y lado menor. */
+        const val SHORT = 2160
+        /** El tamaño es el del primer trozo, o con [VideoEdit.shape] el que da esa forma sin agrandar; [like] lo fija, y [exact] pide ese lado corto justo, agrandando si hace falta. Los fotogramas, los del que más tenga, hasta 60 por segundo. Null si no hay nada, o si con [exact] el largo no cabe. */
+        fun of(e: VideoEdit, sources: List<VideoSource>, side: Int = SIDE, like: VideoPlan? = null, exact: Int? = null): VideoPlan? {
             val by = sources.associateBy { it.file }; val l = e.clips.mapNotNull { c -> by[c.file]?.let { c to it } }; val first = l.firstOrNull()?.second ?: return null
             val c0 = l.first().first; val odd = c0.turns % 2 == 1; val fw0 = if (odd) first.height else first.width; val fh0 = if (odd) first.width else first.height
             // La forma pedida conserva el lado corto: 1920 × 1080 en 9:16 son 1080 × 1920.
             val r = e.shape?.split(':')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 && it.all { n -> n > 0 } }?.let { it[0] / it[1] }; val short = min(fw0, fh0)
             val bw = if (r == null) fw0.toDouble() else if (r > 1) short * r else short.toDouble(); val bh = if (r == null) fh0.toDouble() else if (r > 1) short.toDouble() else short / r
-            val k = min(1.0, side / max(bw, bh))
+            val k = if (exact != null) exact / min(bw, bh) else minOf(1.0, side / max(bw, bh), SHORT / min(bw, bh))
+            // 854 × 480 a 2160 son 3843: unos píxeles de redondeo no quitan el 4K.
+            if (exact != null && max(bw, bh) * k > SIDE + 4) return null
             // HEVC y H.264 guardan el color de dos en dos píxeles: medidas pares.
-            fun even(v: Double) = max(2, (v * k / 2).roundToInt() * 2)
+            fun even(v: Double) = max(2, (v * k / 2).roundToInt() * 2).let { if (exact != null) min(it, SIDE) else it }
             val w = like?.width ?: even(bw); val h = like?.height ?: even(bh); val starts = e.copy(clips = l.map { it.first }).starts
             return VideoPlan(w, h, l.minOf { it.second.frame }.coerceAtLeast(VideoTime.SECOND / 60), l.mapIndexed { i, (c, s) ->
                 val side1 = if (c.turns % 2 == 1) s.height else s.width; val side2 = if (c.turns % 2 == 1) s.width else s.height; val zx = w / side1.toFloat(); val zy = h / side2.toFloat()
                 val z = (if (c.fill) max(zx, zy) else min(zx, zy)) * c.zoom; val pw = side1 * z; val ph = side2 * z
-                // Un par de píxeles de diferencia por redondear no dejan una raya negra.
-                val fw = if (abs(w - pw) < 2.5f) w.toFloat() else pw; val fh = if (abs(h - ph) < 2.5f) h.toFloat() else ph; val (up, down) = c.fades
+                // Un par de píxeles de diferencia por redondear no dejan una raya negra; agrandados, son más.
+                val near = if (exact != null) 2.5f * max(1f, (w / bw).toFloat()) else 2.5f
+                val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val (up, down) = c.fades
                 Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color)
             }, l.sumOf { it.first.length }.let { long -> e.sounds.mapNotNull { it.heard(long) } })
         }
@@ -84,8 +89,8 @@ internal expect object VideoEngine {
     fun sound(path: String): Pair<Long?, String?>
     /** Los fotogramas de [path] en [times], en JPEG y con ese lado mayor, según van saliendo. [go]: falso cuando ya no hacen falta. */
     fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit)
-    /** Escribe [plan] en [out]; [dir] es la carpeta de los archivos. Null si ha ido bien, o el motivo. [progress], de 0 a 1. */
-    fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String?
+    /** Escribe [plan] en [out]; [dir] es la carpeta de los archivos y [bits], los que se piden por segundo para la imagen, de media. Null si ha ido bien, o el motivo. [progress], de 0 a 1. */
+    fun export(plan: VideoPlan, dir: String, out: String, bits: Int, go: () -> Boolean, progress: (Float) -> Unit): String?
 }
 
 /** La vista previa. Todo en el hilo de la interfaz. */

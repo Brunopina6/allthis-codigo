@@ -1,5 +1,18 @@
 # Progreso
 
+## 25-dic-2026 · Editor de vídeo, bloque 4r: tamaño y peso al exportar (hecho en el PC)
+
+- Se elige el tamaño por su lado corto: 720p, 1080p, 1440p (QHD) y 2160p (4K), en horizontal, vertical o cuadrado, además de Original. Aparte, la calidad: Alta, Normal o Ligera. De entrada, Original y Alta; la elección no se guarda.
+- Antes de exportar salen las medidas exactas, el peso estimado (dicho como estimado) y, si algo se agranda, que no gana detalle y si es por el tamaño o por el encuadre. Al terminar, el peso real. Un tamaño cuyo lado largo pasaría de 3840 no se ofrece, y se dice por qué.
+- El motor del iPhone ya no usa `AVAssetExportSession`, que no deja elegir el peso. Lee el montaje con `AVAssetReader` y lo escribe con `AVAssetWriter` en HEVC, pidiendo una media de bits por segundo. Es una media, no un límite: por eso el peso es siempre estimado.
+- Nunca hay dos exportaciones a la vez: tras cancelar, la siguiente espera a que la anterior suelte la memoria.
+- Cambia respecto a antes: «1080p» es ahora el lado corto (un 4:5 sale a 1080 × 1350, no a 1536 × 1920); «Original» no pasa de 3840 × 2160 (4000 × 3000 sale a 2880 × 2160); el sonido sale en estéreo, y se dice.
+- Las cuentas están en `data/VideoSizes.kt`; el panel, en `ui/VideoExportPanel.kt`. Las bases de calidad, el exponente y el margen de espacio son decisión propia, con las tablas públicas de Apple (HLS) y YouTube como guía.
+- Diseño revisado antes de escribir el código (corrigió un cierre posible y dos exportaciones a la vez). Después, revisión independiente: 1 fallo, confirmado y corregido (el vídeo ya no se podía empezar a ver en una web sin bajarlo entero). Ese arreglo no ha tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 91 de 91 clases y 1.390 pruebas en el PC. De 40 fallos provocados se detectan los 40, dos de ellos tras reforzar la prueba. Capturas a 320 y 430 con letra al 100, 150 y 200 %, y en varios temas, vistas.
+- **Sin probar en un iPhone, y no se puede dar por bueno:** que el motor nuevo exporte; 1440p y 4K en cada modelo; lo que se acerca el peso estimado al real; tiempos, calor y memoria; el color con el pintor propio; los huecos de sonido entre trozos; cancelar al final; quedarse sin espacio; y salir de la app a mitad. En el PC el motor es ficticio.
+- Primera prueba recomendada en el iPhone: 10 s a 1080p sin color, luego con color, luego un trozo mudo entre dos con sonido, y por último a 4K.
+
 ## 25-dic-2026 · Documentos: decir qué no se ha leído (hecho en el PC)
 
 - La ficha del documento y la de la bóveda dicen qué falta en su texto: páginas que han fallado, las que pasan de 60, las que llevan una imagen sin leer y las que no se han podido mirar. También lo dicen el tique, la nómina, el 10-T, las multas, el traductor y las acciones de una foto. Se guarda con el documento (`DocItem.ocrGap`) y pasa a la bóveda y vuelve.

@@ -29,7 +29,7 @@
   - elige la forma del vídeo (9:16, 4:5, 1:1, 16:9, 3:4 o 2:3) y coloca cada trozo con los dedos: llenar, ampliar, girar y espejo;
   - dale color a cada trozo con los mismos filtros, ajustes finos y ajustes guardados que en las fotos, y compáralo sin el color;
   - pon la misma velocidad, sonido, encuadre o color en todos los trozos de un toque;
-  - exporta hasta en 4K, a Fotos o para compartir, con aviso de cómo va y botón de cancelar.
+  - exporta a Fotos o para compartir, con aviso de cómo va y botón de cancelar. Elige el tamaño (720p, 1080p, 1440p, 4K o el original) y, aparte, la calidad; antes ves las medidas y el peso estimado, y al acabar, el real. Si la imagen se agranda, te avisa de que no gana detalle.
 - **Los vídeos de tu fototeca no cambian.** Cada proyecto guarda copias y dice cuánto ocupa.
 - **Si un proyecto se estropea**, se abre lo que se entiende, se avisa y se guarda una copia de cómo estaba, sin borrar sus vídeos.
 - **Se guarda solo**, con deshacer y rehacer. Los proyectos no van en las copias de AllThis.

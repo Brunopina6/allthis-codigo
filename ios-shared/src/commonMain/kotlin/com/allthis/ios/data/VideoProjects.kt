@@ -1,5 +1,9 @@
 package com.allthis.ios.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -176,26 +180,28 @@ object VideoProjects {
     }
 }
 
-data class VideoRequest(override val toPhotos: Boolean = true, val side: Int = VideoPlan.SIDE) : ExportAsk { override val video: Boolean get() = true }
+data class VideoRequest(override val toPhotos: Boolean = true, val size: VideoSize = VideoSize.FULL, val weight: VideoWeight = VideoWeight.HIGH) : ExportAsk { override val video: Boolean get() = true }
 
 internal object VideoExport {
     val words = ExportWords("Preparando el vídeo…", { "Vídeo preparado para compartir ($it)." }, { "Guardado en Fotos como un vídeo nuevo ($it). Los originales no han cambiado." })
-    /** Por segundo, holgado: 4K a 60 en HEVC ronda los 7 MB; aquí se cuentan 8. Con menos sitio libre ni se empieza. */
-    fun needed(p: VideoPlan): Long = (p.width.toLong() * p.height / 2 * (p.duration.toDouble() / VideoTime.SECOND) * (VideoTime.SECOND.toDouble() / p.frame / 30).coerceAtLeast(1.0)).toLong() + 20_000_000
+    private val turn = Mutex()
+    /** De uno en uno: el motor tarda en soltar uno cancelado, y dos vídeos 4K a la vez no caben en memoria. */
+    suspend fun one(p: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit): ExportResult = turn.withLock { withContext(Dispatchers.Default) { render(p, r, cancelled, say) } }
 
     /** Escribe el montaje en un archivo temporal nuevo. Fuera del hilo principal. */
-    fun render(p: VideoProject, side: Int, cancelled: () -> Boolean, say: (String) -> Unit, now: Long = Store.now()): ExportResult {
-        val plan = VideoPlan.of(p.edit, p.sources, side); fun no(t: String) = ExportResult(null, plan?.width ?: 0, plan?.height ?: 0, 0, t)
-        if (plan == null) return no("No hay nada que exportar. Añade un vídeo.")
-        AppDisk.space()?.let { s -> if ((s.important ?: s.free) < needed(plan)) return no("No hay espacio libre suficiente. El proyecto no ha cambiado: libera espacio y vuelve a intentarlo.") }
+    fun render(p: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit, now: Long = Store.now()): ExportResult {
+        val plan = VideoPlan.of(p.edit, p.sources, exact = r.size.short); fun no(t: String) = ExportResult(null, plan?.width ?: 0, plan?.height ?: 0, 0, t)
+        if (plan == null) return no(if (VideoPlan.of(p.edit, p.sources) == null) "No hay nada que exportar. Añade un vídeo." else "Con la forma de ahora, el vídeo no cabe en ${r.size.label}. Elige otro tamaño.")
+        val need = VideoSizes.room(plan, r.weight, VideoSizes.sounds(plan, p.sources))
+        AppDisk.space()?.let { s -> val left = s.important ?: s.free; if (left < need) return no("No hay espacio libre suficiente: hacen falta unos ${SizeFormat.bytes(need)} y quedan ${SizeFormat.bytes(left)}. El proyecto no ha cambiado: libera espacio, o elige menos tamaño o calidad.") }
         if (cancelled()) return no(PhotoExport.CANCELLED)
         val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "video-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "video" }}-$now.mp4"; var told = -1
-        val err = try { VideoEngine.export(plan, VideoProjects.dir(p.id), out, { !cancelled() }) { f -> val n = (f * 100).toInt().coerceIn(0, 100); if (n != told) { told = n; say("Exportando el vídeo: $n %") } } } catch (_: Exception) { "No se ha podido exportar." }
+        val err = try { VideoEngine.export(plan, VideoProjects.dir(p.id), out, VideoSizes.bits(plan, r.weight), { !cancelled() }) { f -> val n = (f * 100).toInt().coerceIn(0, 100); if (n != told) { told = n; say("Exportando el vídeo: $n %") } } } catch (_: Exception) { "No se ha podido exportar." }
         if (cancelled()) { PhotoExport.discard(out); return no(PhotoExport.CANCELLED) }
         if (err != null) { PhotoExport.discard(out); return no("$err El proyecto no ha cambiado; puedes reintentarlo.") }
         // Lo escrito se vuelve a leer: tiene que ser un vídeo, de esas medidas y con esa duración.
         val made = try { VideoEngine.info(out).first } catch (_: Exception) { null }; val bytes = AppDisk.size(out) ?: 0
         if (made == null || bytes <= 0 || made.width != plan.width || made.height != plan.height || kotlin.math.abs(made.duration - plan.duration) > VideoTime.SECOND / 5) { PhotoExport.discard(out); return no("El vídeo exportado no ha salido bien. El proyecto no ha cambiado; puedes reintentarlo.") }
-        return ExportResult(out, plan.width, plan.height, bytes, null, what = { "${plan.width} × ${plan.height} · ${VideoTime.text(plan.duration)} · ${SizeFormat.bytes(bytes)}" })
+        return ExportResult(out, plan.width, plan.height, bytes, null, what = { "${plan.width} × ${plan.height} · ${VideoTime.text(plan.duration)} · pesa ${SizeFormat.bytes(bytes)}" })
     }
 }

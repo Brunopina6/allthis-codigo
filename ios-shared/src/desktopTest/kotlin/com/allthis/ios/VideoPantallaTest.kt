@@ -181,7 +181,7 @@ class VideoPantallaTest {
     /** Lo que usa una exportación en marcha no se quita al volver a abrir. */
     @Test fun exportandoNoSeQuitaNada() {
         val q = p.copy(history = com.allthis.ios.data.VideoHistory(listOf(p.edit.remove(1)))); VideoProjects.save(q).getOrThrow(); val paso = CountDownLatch(1); f.espera = { paso.await() }
-        try { PhotoExporter.start(p.id, com.allthis.ios.data.VideoRequest(), kotlinx.coroutines.Dispatchers.Default, com.allthis.ios.data.VideoExport.words) { c, s -> com.allthis.ios.data.VideoExport.render(p, 1280, c, s) }; en { assertEquals(2, g.sources.size) } } finally { paso.countDown(); f.espera = null }
+        try { PhotoExporter.start(p.id, com.allthis.ios.data.VideoRequest(), kotlinx.coroutines.Dispatchers.Default, com.allthis.ios.data.VideoExport.words) { c, s -> com.allthis.ios.data.VideoExport.render(p, com.allthis.ios.data.VideoRequest(size = com.allthis.ios.data.VideoSize.P720), c, s) }; en { assertEquals(2, g.sources.size) } } finally { paso.countDown(); f.espera = null }
         val fin = System.nanoTime() + 15_000_000_000; while (PhotoExporter.busy && System.nanoTime() < fin) Thread.sleep(20); en { assertEquals(1, g.sources.size) }
     }
 

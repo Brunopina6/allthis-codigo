@@ -32,6 +32,8 @@ internal class VideoFicticio : VideoFake {
     val muestras = java.util.concurrent.atomic.AtomicInteger()
     var falla: String? = null; var alLeer: () -> Unit = {}; var espera: (() -> Unit)? = null; var mal: (VideoSource) -> VideoSource = { it }
     val t get() = tocadores.last()
+    /** Los bits por segundo pedidos en cada exportación, y si alguna vez ha habido dos a la vez. */
+    val bits = java.util.concurrent.CopyOnWriteArrayList<Int>(); private val dentro = java.util.concurrent.atomic.AtomicInteger(); @Volatile var juntos = false
 
     override fun info(path: String): Pair<VideoSource?, String?> {
         alLeer(); val l = File(path).readText().split(';'); if (l.size < 5) return null to "Este iPhone no puede leer ese vídeo."
@@ -46,7 +48,8 @@ internal class VideoFicticio : VideoFake {
             im.createGraphics().apply { color = Color.getHSBColor(tono, 0.45f, 0.45f + 0.4f * t / s.duration); fillRect(0, 0, im.width, im.height); color = Color.WHITE; font = Font("SansSerif", Font.BOLD, im.height / 4); drawString(VideoTime.text(t).dropLast(2), im.width / 8, im.height * 5 / 8); dispose() }
             each(t, ByteArrayOutputStream().also { ImageIO.write(im, "jpg", it) }.toByteArray()) }
     }
-    override fun export(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? {
+    override fun export(plan: VideoPlan, dir: String, out: String, bits: Int, go: () -> Boolean, progress: (Float) -> Unit): String? { if (dentro.incrementAndGet() > 1) juntos = true; this.bits += bits; try { return saca(plan, dir, out, go, progress) } finally { dentro.decrementAndGet() } }
+    private fun saca(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? {
         exportados += plan; progress(0.424f); espera?.invoke(); if (!go()) { File(out).apply { parentFile.mkdirs(); writeText("a medias") }; return "cancelado" }; falla?.let { File(out).apply { parentFile.mkdirs(); writeText("a medias") }; return it }
         estan(plan, dir)
         val s = mal(VideoSource("x", plan.width, plan.height, plan.duration, 30f)); File(out).apply { parentFile.mkdirs() }.writeText("${s.width};${s.height};${s.duration};30;true"); progress(1f); return null
