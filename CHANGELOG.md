@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Documentos · 25-dic-2026 · sin publicar
+
+- **Si falta algo en el texto de un documento, te lo dice**: qué páginas no se han leído, si hay una imagen sin leer o si pasa de 60 páginas.
+- Volver a leer un documento ya no borra lo que se leyó mejor antes.
+- Se lee también lo escrito en los campos de un formulario PDF, los escaneos con un sello de texto encima y los TIFF de varias hojas.
+- Los botones del texto de un documento se ven enteros en pantallas estrechas y con letra grande.
+
 ## Sin versión · Comparar documentos · 24-dic-2026 · sin publicar
 
 - **Compara dos versiones de un contrato o una factura**, desde la ficha del documento o al recibirlo de otra app:

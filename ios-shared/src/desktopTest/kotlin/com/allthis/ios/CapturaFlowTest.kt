@@ -73,9 +73,11 @@ class CapturaFlowTest {
 
     @Test fun tiqueDeFotoAGastoConDocumento() {
         foto("/tmp/tique-ficticio.jpg", byteArrayOf(1, 2, 3, 4), Ficticios.tique)
+        Ocr.gap = { com.allthis.ios.data.OcrGap(3, listOf(2)) }
         val store = abrir(Store(), Screen.Receipt)
         rule.onNodeWithTag("tique-foto").performClick()
         rule.waitUntil(5000) { rule.onAllNodesWithTag("tique-comercio").fetchSemanticsNodes().isNotEmpty() }
+        Ocr.gap = null; rule.onNode(androidx.compose.ui.test.hasText("No se ha podido leer la página 2.", substring = true)).assertExists()
         // Vista previa: nada guardado todavía en Finanzas.
         assertTrue(store.data.value.movements.isEmpty())
         rule.onNodeWithTag("tique-comercio").assertTextContains("Mercadona Ficticia")

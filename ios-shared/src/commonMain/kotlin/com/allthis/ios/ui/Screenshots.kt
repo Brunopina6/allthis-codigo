@@ -88,7 +88,7 @@ fun ScreenshotsScreen(data: AppData, store: Store, onBack: () -> Unit) {
         val next = items.value.firstOrNull { it.state == ShotState.READING }
         if (next == null) { reading[0] = false; return }
         reading[0] = true
-        Ocr.recognize(next.path, Docs.ocrLanguages) { text, err ->
+        Ocr.recognize(next.path, Docs.ocrLanguages, {}) { text, err ->
             val draft = Screenshots.propose(text.orEmpty(), Format.nowLocal(), store.data.value.merchantRules)
             change(next.key) { it.copy(state = ShotState.READY, draft = draft, message = err?.takeIf { text.isNullOrBlank() }?.let { e -> "No se ha podido leer el texto ($e)." }) }
             readNext()

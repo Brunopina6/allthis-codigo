@@ -171,6 +171,12 @@ class FotoMasTest {
         assertEquals(1_250L, s.data.value.movements.single().cents)
     }
 
+    @Test fun laHojaQueNoSeLeeSeDice() {
+        val s = Store(); abrir(s, Screen.PhotoActions()); Ocr.gap = { com.allthis.ios.data.OcrGap(2, listOf(2)) }
+        try { leer(tique); ir("foto-mensaje").assertTextContains("No se ha podido leer la página 2."); leer(""); ir("foto-mensaje").assertTextContains("No se ha podido leer la página 2. No se ha leído texto en la foto.") } finally { Ocr.gap = null }
+        leer(tique); rule.onNodeWithTag("foto-mensaje").assertDoesNotExist()
+    }
+
     @Test fun otraFotoNoArrastraElImporteAnterior() {
         val s = Store(); abrir(s, Screen.PhotoActions()); leer(tique); leer(tique.replace("2,10", "3,40"))
         ir("foto-importe-a0").assertTextContains("3,40")

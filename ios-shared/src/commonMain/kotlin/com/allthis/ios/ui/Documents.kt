@@ -443,12 +443,14 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                         // Un «leyendo» que quedó de antes (la app se cerró a mitad) ya no está en marcha: se puede volver a leer.
                         OcrState.RUNNING -> if (reading) "Leyendo el texto…" else "La lectura anterior no terminó (se cerró la app). Pulsa «Leer texto» para intentarlo otra vez."
                         OcrState.DONE -> "${d.ocr.length} caracteres leídos. Se usan para encontrarlo en el buscador."
-                        OcrState.EMPTY -> if (Docs.canOcr(d.mime)) "No se ha encontrado texto." else "Este tipo de archivo no se puede leer con OCR."
+                        OcrState.EMPTY -> if (d.ocrGap.isNotEmpty()) "No se ha encontrado texto en lo que se ha podido leer." else if (Docs.canOcr(d.mime)) "No se ha encontrado texto." else "Este tipo de archivo no se puede leer con OCR."
                         OcrState.FAILED -> if (lockedPdf) "Este PDF tiene contraseña: escríbela para leer su texto." else "No se pudo leer el texto."
                         else -> "Aún sin leer."
                     }
                     Text(state, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("estado-ocr"))
-                    Row {
+                    if (!reading && d.ocrGap.isNotEmpty()) Text(d.ocrGap, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.testTag("falta-ocr"))
+                    // Con letra grande no caben los tres en una línea.
+                    androidx.compose.foundation.layout.FlowRow {
                         if (Docs.canOcr(d.mime) && !reading) SubtleButton(if (d.ocrState == OcrState.DONE) "Volver a leer" else "Leer texto", {
                             Docs.runOcr(store, d.id) { e ->
                                 if (!PdfPasswords.isLockedProblem(e)) { if (e != null) msg = e; return@runOcr }

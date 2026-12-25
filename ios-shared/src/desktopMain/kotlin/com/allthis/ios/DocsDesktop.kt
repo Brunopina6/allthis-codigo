@@ -28,18 +28,20 @@ actual object FileIo {
 actual object Ocr {
     var answer: ((String) -> String?)? = null
     var error = "No se pudo leer el texto."
+    /** Qué páginas «faltan», como las diría el iPhone. */
+    var gap: ((String) -> OcrGap?)? = null
     val calls = mutableListOf<String>()
     /** Con [hold], la lectura no responde hasta [release] (como un PDF grande que tarda varios segundos). */
     var hold = false
     private val held = mutableListOf<() -> Unit>()
     fun release() { val l = held.toList(); held.clear(); l.forEach { it() } }
-    actual fun recognize(path: String, languages: List<String>, onResult: (String?, String?) -> Unit) {
+    actual fun recognize(path: String, languages: List<String>, onGap: (OcrGap) -> Unit, onResult: (String?, String?) -> Unit) {
         calls += path
         val answerNow = {
             // Como el iPhone: un PDF que pide contraseña no se lee sin ella.
             if (PdfLock.passwordFor?.invoke(path) != null) onResult(null, PdfPasswords.LOCKED)
             else {
-                val r = answer?.invoke(path)
+                val r = answer?.invoke(path); if (r != null) gap?.invoke(path)?.let(onGap)
                 onResult(r, if (r == null) error else null)
             }
         }

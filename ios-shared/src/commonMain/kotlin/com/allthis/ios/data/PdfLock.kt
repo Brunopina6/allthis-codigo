@@ -6,8 +6,8 @@ package com.allthis.ios.data
 
 /** Lo que pasa al abrir un PDF con contraseña. */
 sealed interface PdfUnlockResult {
-    /** Abierto: el texto leído y la contraseña que valió (de las variantes de [PdfPasswords.candidates]). Solo en memoria. */
-    data class Text(val text: String, val password: String) : PdfUnlockResult
+    /** Abierto: el texto leído y la contraseña que valió (de las variantes de [PdfPasswords.candidates]). Solo en memoria. [gap]: qué páginas faltan ([OcrGap]). */
+    data class Text(val text: String, val password: String, val gap: OcrGap? = null) : PdfUnlockResult
     data object WrongPassword : PdfUnlockResult
     data class Failed(val reason: String) : PdfUnlockResult
 }
@@ -84,11 +84,8 @@ object PdfPasswords {
             when (r) {
                 is PdfUnlockResult.Text -> {
                     val clean = Docs.cleanOcr(r.text)
-                    // Como «Volver a leer» (Docs.runOcr): una lectura que no encuentra texto no borra el que ya se había leído.
-                    val before = store.data.value.docs.firstOrNull { it.id == docId }?.ocr.orEmpty()
-                    val kept = clean.isBlank() && before.isNotBlank()
-                    if (kept) store.setDocOcr(docId, before, OcrState.DONE)
-                    else store.setDocOcr(docId, clean, if (clean.isBlank()) OcrState.EMPTY else OcrState.DONE)
+                    // Como «Volver a leer»: no borra lo que ya se había leído.
+                    val kept = store.data.value.docs.firstOrNull { it.id == docId }?.let { Docs.saveOcr(store, it, clean, r.gap) }
                     // Un PDF que al final no pedía contraseña la «abre» con la vacía: esa nunca se guarda (pisaría la buena).
                     val save = rememberIt && r.password.isNotEmpty()
                     val keyProblem = if (save) remember(r.password) else null
@@ -100,7 +97,7 @@ object PdfPasswords {
                             save -> "Contraseña guardada en el Llavero de este iPhone para la próxima vez."
                             else -> null
                         },
-                        if (kept) "No se ha encontrado texto nuevo: se conserva el que ya estaba." else null,
+                        kept,
                     ).joinToString(" ").ifEmpty { null })
                 }
                 PdfUnlockResult.WrongPassword -> { TechLog.event("pdf", "contraseña incorrecta"); onDone(false, WRONG) }

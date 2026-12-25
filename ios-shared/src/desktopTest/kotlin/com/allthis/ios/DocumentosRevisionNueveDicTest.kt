@@ -177,12 +177,12 @@ class DocumentosRevisionNueveDicTest {
     @Test fun enLaBovedaRellenarPideConfirmarYSePuedeDeshacer() {
         val store = abierta(Store())
         val passport = "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\nL898902C36UTO7408122F1204159ZE184226B<<<<<10"
-        Vault.addFile(store, byteArrayOf(1, 2, 3), "pasaporte.jpg", info = { it.copy(ocr = passport) })
+        Vault.addFile(store, byteArrayOf(1, 2, 3), "pasaporte.jpg", info = { it.copy(ocr = passport, ocrGap = "No se ha podido leer la página 2.") })
         val meta = { Vault.meta(store.data.value.vault.single())!! }
         rule.setContent { AllThisIosApp(store, Screen.Vault) }
         scrollTo("elemento-boveda"); rule.onAllNodesWithTag("elemento-boveda").onFirst().performClick()
         rule.waitForIdle()
-        scrollTo("boveda-rellenar"); rule.onNodeWithTag("boveda-rellenar").performClick()
+        scrollTo("boveda-rellenar"); rule.onNodeWithTag("boveda-falta", useUnmergedTree = true).assertExists(); rule.onNodeWithTag("boveda-rellenar").performClick()
         rule.waitForIdle()
         // Antes ya estaba guardado y cifrado aquí.
         assertEquals("", meta().reference); assertNull(meta().expires)

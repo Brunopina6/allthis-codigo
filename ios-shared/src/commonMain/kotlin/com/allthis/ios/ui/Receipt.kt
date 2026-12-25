@@ -81,6 +81,11 @@ internal fun importAndRead(
     }
 }
 
+/** Varias frases seguidas; las que faltan no dejan hueco. Null si no hay ninguna. */
+internal fun sentences(vararg s: String?): String? = s.filter { !it.isNullOrEmpty() }.joinToString(" ").ifEmpty { null }
+/** Las páginas del papel que no se han leído: un dato vacío puede estar en ellas. Null si están todas. */
+internal fun missingPages(store: Store, docId: String): String? = store.data.value.docs.firstOrNull { it.id == docId }?.ocrGap?.ifEmpty { null }
+
 /**
  * Texto de un documento ya guardado (el leído antes o una lectura nueva). Si es un PDF con contraseña, prueba la recordada en el
  * Llavero (si la hay) y, si no vale, responde con [PdfPasswords.isLockedProblem] para que la pantalla pida la contraseña. Si se está
@@ -165,11 +170,11 @@ fun ReceiptScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 else -> {
                     val p = ReceiptParser.parse(text)
                     start(p, id)
-                    msg = when {
+                    msg = sentences(missingPages(store, id), when {
                         text.isBlank() -> "No se ha podido leer texto${problem?.let { " ($it)" }.orEmpty()}. El archivo está guardado: rellena los datos a mano."
                         !p.foundAnything -> "No se reconoce el tique. Revisa y escribe los datos."
                         else -> null
-                    }
+                    })
                 }
             }
         }

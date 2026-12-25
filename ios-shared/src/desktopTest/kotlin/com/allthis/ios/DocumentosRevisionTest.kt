@@ -182,7 +182,7 @@ class DocumentosRevisionTest {
         val bytes = "%PDF pasaporte".encodeToByteArray()
         val r = Docs.import(store, bytes, "pasaporte.pdf", DocSource.FILE) as Docs.Imported.Added
         store.update { a -> a.copy(docs = a.docs.map { it.copy(title = "Pasaporte de Ana", category = "Identidad", tags = listOf("viaje"), reference = "PAA123",
-            note = "En el cajón", expires = expires, remindDays = 15, ocr = "REINO DE ESPAÑA", ocrState = OcrState.DONE) }) }
+            note = "En el cajón", expires = expires, remindDays = 15, ocr = "REINO DE ESPAÑA", ocrGap = "No se ha podido leer la página 2.", ocrState = OcrState.DONE) }) }
         abierta(store)
         assertNull(Vault.moveDoc(store, store.data.value.docs.single()))
         assertTrue(store.data.value.docs.isEmpty())
@@ -207,9 +207,17 @@ class DocumentosRevisionTest {
         val out = Vault.toDocuments(store, item.id)
         assertNotNull(out.docId, out.message)
         val back = store.data.value.docs.single()
-        assertEquals(listOf("Pasaporte de Ana", "Identidad", listOf("viaje"), "PAA123", "En el cajón", expires, 15, "REINO DE ESPAÑA", OcrState.DONE),
-            listOf(back.title, back.category, back.tags, back.reference, back.note, back.expires, back.remindDays, back.ocr, back.ocrState))
+        assertEquals(listOf("Pasaporte de Ana", "Identidad", listOf("viaje"), "PAA123", "En el cajón", expires, 15, "REINO DE ESPAÑA|No se ha podido leer la página 2.", OcrState.DONE),
+            listOf(back.title, back.category, back.tags, back.reference, back.note, back.expires, back.remindDays, back.ocr + "|" + back.ocrGap, back.ocrState))
         assertTrue(store.data.value.vault.isEmpty())
+    }
+
+    /** Un escaneo que no se pudo leer vuelve de la bóveda diciéndolo, no como «sin leer». */
+    @Test fun loQueNoSeLeyoVuelveDeLaBovedaDicho() = runBlocking {
+        val store = Store(); val r = Docs.import(store, "%PDF escaneo".encodeToByteArray(), "escaneo.pdf", DocSource.FILE) as Docs.Imported.Added; val falta = "No se ha podido leer la página 1."
+        store.update { a -> a.copy(docs = a.docs.map { it.copy(ocrState = OcrState.EMPTY, ocrGap = falta) }) }; abierta(store)
+        assertNull(Vault.moveDoc(store, store.data.value.docs.single { it.id == r.doc.id })); assertNotNull(Vault.toDocuments(store, store.data.value.vault.single().id).docId)
+        store.data.value.docs.single().let { assertEquals(OcrState.EMPTY to falta, it.ocrState to it.ocrGap) }
     }
 
     @Test fun enlaceALaBovedaYDeVuelta() = runBlocking {
@@ -288,6 +296,7 @@ class DocumentosRevisionTest {
         assertTrue(c.noReminder, "remindDaysBefore vacío con caducidad = «Sin aviso»")
         assertEquals(Docs.sha256(contrato), c.sha256)
         assertEquals("a-documents-1", c.recId)
+        assertEquals(if (c.mime == "application/pdf") com.allthis.ios.data.OcrGap.ANDROID else "", c.ocrGap)
         assertContentEquals(contrato, r.files.single { it.first == c.path }.second)
         // Enlace.
         val l = d.docs.single { it.id == "a-documents-2" }
@@ -298,7 +307,7 @@ class DocumentosRevisionTest {
         assertTrue(d.files.none { it.name.contains("informe") || it.name.contains("Informe") })
         assertTrue(r.files.none { it.second.contentEquals(secreto) })
         assertTrue(DataSearch.search(d, "informe").isEmpty() && DataSearch.search(d, "penicilina").isEmpty())
-        val v = r.vaultDocs.single()
+        val v = r.vaultDocs.single(); assertEquals(com.allthis.ios.data.OcrGap.ANDROID, v.meta.ocrGap); assertEquals("", l.ocrGap)
         assertEquals(listOf("Informe médico", "Salud", "Alergias", "PENICILINA", "informe.pdf"), listOf(v.meta.title, v.meta.category, v.meta.note, v.meta.ocr, v.meta.fileName))
         // Los datos de ejemplo no se traen.
         assertTrue(d.docs.none { it.title == "Ejemplo" } && d.records.none { it.title == "Ejemplo" })

@@ -838,7 +838,7 @@ object AndroidImport {
                 val url = r.so("linkUrl")?.let(Docs::normalizeUrl)
                 docs += when {
                     f != null -> base.copy(fileName = Docs.safeName(f.name), path = f.path, mime = f.mime.ifBlank { Docs.mime(f.name) }, size = f.bytes.size.toLong(),
-                        sha256 = Docs.sha256(f.bytes), url = url.orEmpty(),
+                        sha256 = Docs.sha256(f.bytes), url = url.orEmpty(), ocrGap = androidGap(base, f.mime, f.name),
                         ocrState = when {
                             base.ocr.isNotBlank() -> OcrState.DONE
                             r.s("ocrState") in setOf("DONE", "UNSUPPORTED") || !Docs.canOcr(f.mime.ifBlank { Docs.mime(f.name) }) -> OcrState.EMPTY
@@ -855,11 +855,13 @@ object AndroidImport {
                     body = if (f == null) listOf(r.s("linkUrl"), base.note).filter { it.isNotBlank() }.joinToString("\n") else "",
                     fileName = f?.let { Docs.safeName(it.name) }.orEmpty(), mime = f?.mime.orEmpty(), size = f?.bytes?.size?.toLong() ?: 0,
                     category = base.category, tags = base.tags, note = base.note, expires = base.expires, remindDays = base.remindDays,
-                    noReminder = base.noReminder, ocr = base.ocr, url = r.so("linkUrl")?.let(Docs::normalizeUrl).orEmpty())
+                    noReminder = base.noReminder, ocr = base.ocr, ocrGap = f?.let { androidGap(base, it.mime, it.name) }.orEmpty(), url = r.so("linkUrl")?.let(Docs::normalizeUrl).orEmpty())
                 vaultDocs += AndroidVaultDoc("a-documents-${r.id}", m, f?.bytes, r.l("createdAt") ?: 0)
             }
             count("documentos de la bóveda", vaultDocs.size)
         }
+
+        private fun androidGap(d: DocItem, mime: String, name: String) = if (d.ocr.isNotBlank() && mime.ifBlank { Docs.mime(name) } == "application/pdf") OcrGap.ANDROID else ""
 
         /** Lo común de un documento de Android (sin archivo todavía). */
         fun androidDoc(r: Row): DocItem? {

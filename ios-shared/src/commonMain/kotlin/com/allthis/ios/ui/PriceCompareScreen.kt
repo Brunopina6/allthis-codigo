@@ -105,7 +105,7 @@ fun PriceCompareScreen(store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
         com.allthis.ios.data.Device.photoWithoutLocation { path, err ->
             if (path == null) { if (err != null) message = err; return@photoWithoutLocation }
             message = "Mirando la foto en el iPhone…"; infoText = message; seen = emptyList()
-            com.allthis.ios.data.ProductVision.look(path) { look -> com.allthis.ios.data.Ocr.recognize(path, com.allthis.ios.data.Docs.ocrLanguages) { text, _ ->
+            com.allthis.ios.data.ProductVision.look(path) { look -> com.allthis.ios.data.Ocr.recognize(path, com.allthis.ios.data.Docs.ocrLanguages, {}) { text, _ ->
                 runCatching { com.allthis.ios.data.Device.delete(path) }
                 val g = com.allthis.ios.data.ProductGuess.from(look, text.orEmpty())
                 when {

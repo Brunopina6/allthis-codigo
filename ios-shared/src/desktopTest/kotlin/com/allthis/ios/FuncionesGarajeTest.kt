@@ -334,9 +334,10 @@ class FuncionesGarajeTest {
         rule.setContent { AllThisIosApp(store, Screen.Vehicle(id)) }
         rule.onNodeWithText("Repostajes").performClick()
         go("repostaje-leer-tique").performClick()
-        Device.photo = "/tmp/tique-gasolinera-ficticio.jpg"; Ocr.answer = { repsol }
+        Device.photo = "/tmp/tique-gasolinera-ficticio.jpg"; Ocr.answer = { repsol }; Ocr.gap = { com.allthis.ios.data.OcrGap(3, listOf(2)) }
         go("repostaje-tique-foto").performClick()
-        rule.waitForIdle()
+        rule.waitForIdle(); Ocr.gap = null
+        go("repostaje-captura-mensaje").assertTextContains("No se ha podido leer la página 2.", substring = true)
         go("repostaje-captura-mensaje").assertTextContains("coincide con el total", substring = true)
         go("repostaje-litros").assertTextContains("42,15")
         go("repostaje-precio").assertTextContains("1,459")
@@ -442,11 +443,12 @@ class FuncionesGarajeTest {
         val id = vehicle(store)
         val notified = Format.today().plus(-2, DateTimeUnit.DAY)
         val path = "/tmp/multa-ficticia.jpg"
-        FileIo.fake[path] = byteArrayOf(9, 8, 7, 6); Device.photo = path; Ocr.answer = { dgt(notified) }
+        FileIo.fake[path] = byteArrayOf(9, 8, 7, 6); Device.photo = path; Ocr.answer = { dgt(notified) }; Ocr.gap = { com.allthis.ios.data.OcrGap(3, listOf(2)) }
         rule.setContent { AllThisIosApp(store, Screen.Vehicle(id)) }
         rule.onNodeWithText("Multas").performClick()
         go("multa-foto").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithTag("multa-form").fetchSemanticsNodes().isNotEmpty() }
+        Ocr.gap = null; go("multa-mensaje").assertTextContains("No se ha podido leer la página 2.", substring = true)
         go("multa-mensaje").assertTextContains("guardada en Documentos", substring = true)
         go("multa-importe").assertTextContains("300,00")
         go("multa-expediente").assertTextContains("2812345678")

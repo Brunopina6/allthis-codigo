@@ -238,6 +238,7 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
                             Modifier.testTag("ensenar-boveda"), icon = AllThisIcons.Visibility)
                     // 9-dic: lo que se lee en su texto (DNI, pasaporte…). «Rellenar» enseña cada dato que cambiaría y no guarda nada
                     // hasta «Guardar cambios»; después se puede deshacer (vuelven los datos de antes, también cifrados).
+                    if (file?.id == item.id && m != null && m.ocrGap.isNotEmpty()) Text(m.ocrGap, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.testTag("boveda-falta"))
                     if (file?.id == item.id && m != null && m.ocr.isNotBlank()) {
                         val f = remember(item.id, m.ocr) { com.allthis.ios.data.DocFields.extract(m.ocr, Format.today()) }
                         val diff = com.allthis.ios.data.DocFields.differences(f, m.category, m.reference, m.expires, if (m.noReminder) -1 else m.remindDays)

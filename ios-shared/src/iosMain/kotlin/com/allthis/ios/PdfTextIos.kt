@@ -236,12 +236,24 @@ actual object PdfText {
         return paint(p, pw, ph, maxOf(1, (pw * k).toInt()), maxOf(1, (ph * k).toInt())) { c, _ -> val image = CGBitmapContextCreateImage(c) ?: return@paint null; try { use(image) } finally { CGImageRelease(image) } }
     }
 
+    /** De las medidas del PDF, que empiezan abajo y no cuentan el giro, a las de lo que se ve. */
+    private fun placer(p: PDFPage, pw: Double, ph: Double): (CValue<CGRect>) -> PageBox? { val t = p.transformForBox(kPDFDisplayBoxCropBox)
+        return { r -> if (pw <= 0.0 || ph <= 0.0) null else CGRectApplyAffineTransform(r, t).useContents {
+            PageBox((origin.x / pw).toFloat(), (1 - (origin.y + size.height) / ph).toFloat(), (size.width / pw).toFloat(), (size.height / ph).toFloat()).takeIf { listOf(it.left, it.top, it.width, it.height).all { v -> v.isFinite() } } } } }
+
+    /** Si fuera de su texto y de sus campos hay algo grande dibujado: una imagen, una tabla pegada, la foto de la hoja. Null si no se ha podido mirar. */
+    internal fun drawn(p: PDFPage): Boolean? { val own = p.string.orEmpty(); val (pw, ph) = seenSize(p); val box = placer(p, pw, ph); val chars = p.numberOfCharacters.toInt()
+        val text = if (chars > 0) p.selectionForRange(NSMakeRange(0.convert(), chars.convert()))?.selectionsByLine()?.mapNotNull { l -> (l as? PDFSelection)?.let { s -> box(s.boundsForPage(p))?.let { SeenText(s.string.orEmpty(), it) } } }.orEmpty() else emptyList()
+        // Por palabras: el renglón de una marca de agua en diagonal taparía media hoja.
+        val look = look(p, pw, ph, words(p, own, chars, text, box).map { it.box } + p.annotations.mapNotNull { (it as? PDFAnnotation)?.takeIf { a -> said(a) != null }?.bounds?.let(box) }); return look?.let { it.seen == PageInk.Seen.MUCH } }
+
+    /** Lo que alguien ha escrito en los campos y encima de la hoja. */
+    internal fun written(p: PDFPage): List<String> = p.annotations.mapNotNull { (it as? PDFAnnotation)?.let(::said) }
+    private fun said(a: PDFAnnotation): String? = when (kind(a)) { "Widget" -> if (a.widgetFieldType?.toString().orEmpty().endsWith("Btn")) null else a.widgetStringValue; "FreeText" -> a.contents; else -> null }?.trim()?.takeIf { it.isNotEmpty() }
+
     private fun page(p: PDFPage, n: Int, check: () -> Unit): PageText {
         val (pw, ph) = seenSize(p)
-        // De las medidas del PDF, que empiezan abajo y no cuentan el giro, a las de lo que se ve.
-        val t = p.transformForBox(kPDFDisplayBoxCropBox)
-        fun box(r: CValue<CGRect>): PageBox? = if (pw <= 0.0 || ph <= 0.0) null else CGRectApplyAffineTransform(r, t).useContents {
-            PageBox((origin.x / pw).toFloat(), (1 - (origin.y + size.height) / ph).toFloat(), (size.width / pw).toFloat(), (size.height / ph).toFloat()).takeIf { listOf(it.left, it.top, it.width, it.height).all { v -> v.isFinite() } } }
+        val box = placer(p, pw, ph)
         val own = p.string.orEmpty(); val chars = p.numberOfCharacters.toInt()
         // Con un tramo vacío, PDFKit lanza una excepción.
         val parts = if (chars > 0) p.selectionForRange(NSMakeRange(0.convert(), chars.convert()))?.selectionsByLine()?.mapNotNull { it as? PDFSelection }.orEmpty() else emptyList()
@@ -253,7 +265,7 @@ actual object PdfText {
         // Solo tapan los campos y los textos escritos encima: una nota alrededor de una imagen no la ha leído.
         val written = marks.filter { kind(it) == "Widget" || kind(it) == "FreeText" }.filter { note(p, it) != null }.mapNotNull { box(it.bounds) }.map { SeenText("", it) }
         // Un escáner puede dejar bajo la foto de la hoja lo que él leyó: eso también es una lectura, y se comprueba con otra.
-        val scanned = own.isNotBlank() && layered(p); val lone = cut.mapNotNull { l -> l.box?.let { SeenText(l.text, it) } }; val placed = words(p, own, chars, lone, ::box); val have = placed + written; val boxes = have.map { it.box }; var again: List<SeenText>? = null
+        val scanned = own.isNotBlank() && layered(p); val lone = cut.mapNotNull { l -> l.box?.let { SeenText(l.text, it) } }; val placed = words(p, own, chars, lone, box); val have = placed + written; val boxes = have.map { it.box }; var again: List<SeenText>? = null
         if (scanned) { check(); val seen = read(p, pw, ph) { seen(it, false) }; check(); again = seen
             fun edge(i: Int) = if (i in 0 until chars && own.length == chars) box(p.characterBoundsAtIndex(i.convert())) else null
             val layer = if (lines === cut) parts.mapIndexedNotNull { i, sel -> val l = lines[i]; val at = if (sel.numberOfTextRangesOnPage(p).toInt() > 0) sel.rangeAtIndex(0.convert(), onPage = p).useContents { location.toLong().toInt() } else -1; l.box?.let { DocPicture.leaning(l.text, it, edge(at), edge(at + l.text.trimEnd().length - 1)) } } else emptyList()

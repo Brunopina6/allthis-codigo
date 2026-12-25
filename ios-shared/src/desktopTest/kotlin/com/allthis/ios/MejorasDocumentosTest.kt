@@ -1,6 +1,8 @@
 package com.allthis.ios
 
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -36,6 +38,7 @@ import com.allthis.ios.data.Links
 import com.allthis.ios.data.LongText
 import com.allthis.ios.data.NodeLock
 import com.allthis.ios.data.Ocr
+import com.allthis.ios.data.OcrGap
 import com.allthis.ios.data.OcrState
 import com.allthis.ios.data.Organized
 import com.allthis.ios.data.Store
@@ -200,6 +203,76 @@ class MejorasDocumentosTest {
         val d = store.data.value.docs.single()
         assertEquals(OcrState.DONE, d.ocrState)
         assertEquals("Contrato de alquiler", d.ocr)
+    }
+
+    /** Un documento leído a medias lo dice, y sigue diciéndolo al volver a abrir los datos y tras una lectura que falla. */
+    @Test fun loQueNoSeHaLeidoSeDice() {
+        assertEquals("", OcrGap(60).text); assertEquals("No se ha podido leer la página 3.", OcrGap(5, listOf(3, 3)).text)
+        assertEquals("Solo se leen las primeras 60 páginas y tiene 84: lo que hay después no sale en el texto ni en el buscador. No se ha podido leer las páginas 2 a 4 y 9. En la página 7 hay una imagen o un dibujo que no se ha leído.", OcrGap(84, listOf(2, 3, 4, 9), listOf(7)).text)
+        // Lo del PDF y lo de su imagen: ni se pierde ni se repite.
+        assertEquals("Ref. 4821-B", OcrGap.join("Ref. 4821-B", "")); assertEquals("Ref. 4821-B", OcrGap.join("Ref. 4821-B", null)); assertEquals("Hoja", OcrGap.join("", " Hoja ")); assertEquals("", OcrGap.join("", null))
+        assertEquals("No se ha podido comprobar si en la página 1 hay alguna imagen con texto.", OcrGap(1, unlooked = listOf(1)).text)
+        // Un escaneo con un sello encima: primero lo leído. El sello no se repite aunque venga partido, y no se pierde si no se ha visto.
+        val hoja = "CONTRATO DE ALQUILER\nEntre la parte arrendadora y la arrendataria\nRenta mensual de 850 €"
+        assertEquals("$hoja\nFirmado por\nAna", OcrGap.join("Firmado por Ana", "$hoja\nFirmado por\nAna")); assertEquals("$hoja\nFirmado por Ana 12/03/2027", OcrGap.join("Firmado por Ana 12/03/2027", hoja))
+        // Un tique digital con un logotipo: manda lo suyo, sin artículos dobles aunque las columnas vengan en otro orden; lo que solo está en la imagen se añade.
+        val tique = "LECHE 1,25\nPAN 0,90\nTOTAL 2,15"; assertEquals("$tique\nSUPER EJEMPLO", OcrGap.join(tique, "SUPER EJEMPLO\nLECHE PAN TOTAL\n1,25 0,90 2,15")); assertEquals("$tique\nDTO 0,50", OcrGap.join(tique, "LECHE 1,25\nPAN 0,90\nDTO 0,50\nTOTAL 2,15"))
+        // Una palabra que falta de un sello no se pierde aunque las demás salgan en la hoja; ni un «no» de la imagen. Una mal leída no repite el renglón.
+        assertEquals("$hoja\nfirmado por Ana García\nAnulado por Ana García", OcrGap.join("Anulado por Ana García", "$hoja\nfirmado por Ana García")); assertEquals("El total incluye el IVA\nEl total no incluye el IVA", OcrGap.join("El total incluye el IVA", "El total no incluye el IVA")); assertEquals("LECHE ENTERA 1,25", OcrGap.join("LECHE ENTERA 1,25", "LECHF ENTERA 1,25")); assertEquals("Total a pagar 1.250 euros\nTotal a pagar 1.260 euros", OcrGap.join("Total a pagar 1.250 euros", "Total a pagar 1.260 euros"), "otra cifra no se da por mal leída")
+        // Pocas palabras leídas y una firma larga: un renglón que se le parece no se tira si trae algo distinto.
+        val firma = "Firmado por Ana García López DNI 12345678Z 12/03/2027"; assertEquals("$firma\nAUTORIZACIÓN\nAutorizo a Ana García López", OcrGap.join(firma, "AUTORIZACIÓN\nAutorizo a Ana García López\n$firma"))
+        val store = Store(); val id = pdf(store, "Contrato"); val largo = OcrGap(84)
+        try {
+            Ocr.answer = { "Contrato de alquiler" }; Ocr.gap = { largo }; rule.setContent { AllThisIosApp(store, Screen.Documents(id)) }
+            ficha("leer-texto").onNodeWithTag("leer-texto").performClick(); rule.waitForIdle(); ficha("falta-ocr").onNodeWithTag("falta-ocr").assertTextContains("tiene 84", substring = true)
+            assertEquals(largo.text, Store().data.value.docs.single().ocrGap, "queda guardado")
+            Ocr.answer = null; Docs.runOcr(store, id); store.data.value.docs.single().let { assertEquals("Contrato de alquiler", it.ocr); assertEquals(largo.text, it.ocrGap) }
+            // Sin texto en lo leído, no se dice que el documento no tenga.
+            val vacio = pdf(store, "Escaneo"); Ocr.answer = { "" }; Ocr.gap = { OcrGap(1, listOf(1)) }; Docs.runOcr(store, vacio); store.data.value.docs.single { it.id == vacio }.let { assertEquals(OcrState.EMPTY, it.ocrState); assertEquals("No se ha podido leer la página 1.", it.ocrGap) }
+            // Leído entero, el aviso se va.
+            Ocr.answer = { "Contrato de alquiler entero" }; Ocr.gap = null; rule.runOnIdle { Docs.runOcr(store, id) }; rule.waitForIdle(); assertEquals("", store.data.value.docs.single { it.id == id }.ocrGap); rule.onNodeWithTag("falta-ocr").assertDoesNotExist()
+        } finally { Ocr.gap = null }
+    }
+
+    /** Una lectura que se deja páginas no pisa otra que las tenía. */
+    /** El aviso entero, también en el iPhone más estrecho con la letra al doble. */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    @Test fun elAvisoDeLoNoLeidoCabe() { org.junit.Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null)
+        for ((w, alto) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) {
+            val store = Store().apply { update { it.copy(animationsOn = false) } }; val id = pdf(store, "Contrato $w $l") { it.copy(ocr = "Contrato de alquiler", ocrState = OcrState.DONE, ocrGap = OcrGap(84, listOf(3, 5), listOf(7)).text) }
+            androidx.compose.ui.test.runSkikoComposeUiTest(androidx.compose.ui.geometry.Size(w * 2f, alto * 2f), androidx.compose.ui.unit.Density(2f, l)) {
+                setContent { AllThisIosApp(store, Screen.Documents(id)) }; waitForIdle(); onNodeWithTag("doc-ficha-lista").performScrollToNode(hasTestTag("falta-ocr")); waitForIdle(); Thread.sleep(400); waitForIdle()
+                val c = onNodeWithTag("falta-ocr").fetchSemanticsNode().boundsInRoot; assertTrue(c.left >= 0 && c.right <= w * 2 && c.height > 20, "$w $l $c")
+                val letra = 14 * 2 * l; for (t in listOf("leer-texto", "ver-texto", "copiar-texto")) onNodeWithTag(t).fetchSemanticsNode().let { n -> assertTrue(n.size.height < 48 * 2 + letra * 2 && n.boundsInRoot.right <= w * 2, "$t en una línea: $w $l ${n.size}") }
+                File("build/capturas-editor").mkdirs(); File("build/capturas-editor/falta_ocr_${w}_letra${(l * 100).toInt()}.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)!!.bytes)
+            }
+        }
+    }
+
+    @Test fun volverALeerAMediasConservaLoLeido() {
+        val store = Store(); val id = pdf(store, "Contrato") { it.copy(ocr = "Página uno. Página dos. Página tres.", ocrState = OcrState.DONE) }; fun d() = store.data.value.docs.single()
+        var aviso: String? = null
+        try {
+            Ocr.answer = { "Página uno. Página tres." }; Ocr.gap = { OcrGap(3, listOf(2)) }; Docs.runOcr(store, id) { aviso = it }
+            assertEquals("Página uno. Página dos. Página tres.", d().ocr); assertTrue("se conserva el texto de antes" in aviso!!)
+            // Lo mismo al abrirlo con contraseña.
+            com.allthis.ios.data.PdfLock.passwordFor = { "1234" }; com.allthis.ios.data.PdfPasswords.read(store, id, "1234", rememberIt = false) { _, m -> aviso = m }; com.allthis.ios.data.PdfLock.reset()
+            assertEquals("Página uno. Página dos. Página tres.", d().ocr); assertTrue("se conserva el texto de antes" in aviso!!)
+            // Queda dicho en la ficha, sin acumularse, y también que tiene más de 60.
+            assertEquals("Al volver a leerlo no se ha podido leer la página 2: se conserva el texto de antes.", d().ocrGap); Ocr.gap = { OcrGap(70, listOf(1, 2)) }; repeat(2) { Docs.runOcr(store, id) }
+            assertEquals(OcrGap(70).text + " Al volver a leerlo no se ha podido leer las páginas 1 y 2: se conserva el texto de antes.", d().ocrGap)
+            // Más largo no es más completo: la página dos no está.
+            Ocr.answer = { "Página uno, ahora con mucha más letra pequeña que la otra vez. Página tres." }; Ocr.gap = { OcrGap(3, listOf(2)) }; Docs.runOcr(store, id); assertEquals("Página uno. Página dos. Página tres.", d().ocr)
+            // Si lo nuevo trae todo lo de antes, o le faltan las mismas páginas, vale lo nuevo.
+            Ocr.answer = { "Página uno. Página dos. Página tres. Página cuatro." }; Ocr.gap = { OcrGap(5, listOf(5)) }; Docs.runOcr(store, id); assertTrue("cuatro" in d().ocr); assertEquals("No se ha podido leer la página 5.", d().ocrGap)
+            Ocr.answer = { "Otra lectura." }; Docs.runOcr(store, id); assertEquals("Otra lectura.", d().ocr)
+            // Una imagen que nunca se lee no impide cambiar lo de Android; y con 3 páginas, su aviso de las 15 sobra.
+            store.setDocOcr(id, "Texto de Android un poco más largo", OcrState.DONE, OcrGap.ANDROID); Ocr.answer = { "Texto del PDF" }; Ocr.gap = { OcrGap(3, listOf(2)) }; Docs.runOcr(store, id); assertTrue("Android" in d().ocr && "Android" !in d().ocrGap)
+            store.setDocOcr(id, "Texto de Android un poco más largo", OcrState.DONE, OcrGap.ANDROID); Ocr.gap = { OcrGap(20, listOf(2)) }; Docs.runOcr(store, id); assertTrue(OcrGap.ANDROID in d().ocrGap)
+            Ocr.gap = { OcrGap(3, partly = listOf(1)) }; Docs.runOcr(store, id); assertEquals("Texto del PDF" to "En la página 1 hay una imagen o un dibujo que no se ha leído.", d().ocr to d().ocrGap)
+            // Si esa imagen se intentó leer y falló, sí se conserva.
+            Ocr.answer = { "Texto" }; Ocr.gap = { OcrGap(3, partly = listOf(2), slipped = true) }; Docs.runOcr(store, id); assertEquals("Texto del PDF", d().ocr); assertTrue("no se ha podido leer todo" in d().ocrGap)
+        } finally { Ocr.gap = null; com.allthis.ios.data.PdfLock.reset() }
     }
 
     @Test fun volverALeerQueFallaNoBorraElTexto() {

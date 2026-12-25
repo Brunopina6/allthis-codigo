@@ -248,7 +248,7 @@ fun IptvScreen(data: AppData, store: Store, onBack: () -> Unit) {
                                 if (!reading) com.allthis.ios.data.Device.photoWithoutLocation { p, e ->
                                     if (p == null) { if (e != null) msg = e; return@photoWithoutLocation }
                                     reading = true
-                                    com.allthis.ios.data.Ocr.recognize(p, com.allthis.ios.data.Docs.ocrLanguages) { t, err ->
+                                    com.allthis.ios.data.Ocr.recognize(p, com.allthis.ios.data.Docs.ocrLanguages, {}) { t, err ->
                                         reading = false
                                         runCatching { com.allthis.ios.data.Device.delete(p) }
                                         val fixed = t?.let(com.allthis.ios.data.IptvOcr::fix).orEmpty()

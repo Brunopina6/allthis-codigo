@@ -55,12 +55,13 @@ import com.allthis.ios.data.saveFineForm
  * solo se leen). La copia temporal se borra al acabar: la de la cámara, la de Fotos y TAMBIÉN la de Archivos, porque
  * [FileIo.pickAny] abre el selector de iOS con `asCopy` y lo que llega es una copia en la carpeta temporal de la app, no el
  * original (que no se toca). Revisión 9-dic: antes la copia del tique se quedaba en el iPhone. Solo se respeta [DocSource.APP].
- * [onDone] llega en el hilo principal con el texto (vacío si no se pudo) y el motivo si falló.
+ * [onDone] llega en el hilo principal con el texto (vacío si no se pudo), el motivo si falló y qué páginas faltan, si falta alguna.
  */
-internal fun readTextOnly(path: String, source: String, onDone: (String, String?) -> Unit) {
-    Ocr.recognize(path, Docs.ocrLanguages) { text, err ->
+internal fun readTextOnly(path: String, source: String, onDone: (String, String?, String?) -> Unit) {
+    var gap: String? = null
+    Ocr.recognize(path, Docs.ocrLanguages, { gap = it.text }) { text, err ->
         if (source != DocSource.APP) runCatching { Device.delete(path) }
-        onDone(text.orEmpty().trim(), err)
+        onDone(text.orEmpty().trim(), err, gap)
     }
 }
 
@@ -101,10 +102,11 @@ internal fun RefuelCapture(v: Rec, data: AppData, exceptId: String?, onTicket: (
                 Hint("Foto del tique, escaneo o PDF. Se lee en el propio iPhone y no se guarda: rellena litros, precio, importe, producto, gasolinera y día para que los revises.")
                 CaptureButtons("repostaje-tique", busy, { path, _, source ->
                     busy = true; msg = null
-                    readTextOnly(path, source) { text, err ->
+                    readTextOnly(path, source) { text, err, gap ->
                         busy = false
                         if (text.isBlank()) msg = "No se ha podido leer texto${err?.let { " ($it)" }.orEmpty()}. Escribe los datos a mano."
                         else { val p = FuelTicket.parse(text); if (p.foundAnything) onTicket(p); msg = fuelTicketSummary(p) }
+                        msg = sentences(gap, msg)
                     }
                 }) { msg = it }
             }
@@ -114,10 +116,11 @@ internal fun RefuelCapture(v: Rec, data: AppData, exceptId: String?, onTicket: (
                     (last?.let { "${GarageCalc.fmtKm(it)} km" } ?: "aún no hay ninguna") + ") y menos de 2.000 km por encima. La foto no se guarda.")
                 CaptureButtons("repostaje-odo", busy, { path, _, source ->
                     busy = true; msg = null
-                    readTextOnly(path, source) { text, err ->
+                    readTextOnly(path, source) { text, err, gap ->
                         busy = false
                         if (text.isBlank()) msg = "No se ha podido leer texto${err?.let { " ($it)" }.orEmpty()}. Escribe los km a mano."
                         else { val r = FuelTicket.odometer(text, last); r.km?.let(onKm); msg = r.message }
+                        msg = sentences(gap, msg)
                     }
                 }) { msg = it }
             }
@@ -193,12 +196,12 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
                         if (id == null) { msg = problem ?: "No se pudo guardar el archivo."; return@importAndRead }
                         val p = FineParser.parse(text)
                         open(null, p, id)
-                        msg = when {
+                        msg = sentences(missingPages(store, id), when {
                             text.isBlank() -> "No se ha podido leer texto${problem?.let { " ($it)" }.orEmpty()}. La notificación está guardada en Documentos: rellena los datos a mano."
                             !p.foundAnything -> "No se reconoce la notificación. Está guardada en Documentos: escribe los datos."
                             p.notified == null -> "Leída la notificación (guardada en Documentos). No dice la fecha de notificación: pon el día en que la recibiste."
                             else -> "Leída la notificación (guardada en Documentos). Revisa los datos antes de guardar."
-                        }
+                        })
                     }
                 }) { msg = it }
                 SubtleButton("Apuntarla a mano", { open(null); msg = null }, Modifier.testTag("multa-mano"), icon = AllThisIcons.Edit)

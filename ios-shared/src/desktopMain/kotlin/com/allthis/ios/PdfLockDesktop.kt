@@ -20,9 +20,9 @@ actual object PdfLock {
         val expected = passwordFor?.invoke(path)
         val text = Ocr.answer?.invoke(path)
         when {
-            expected == null -> onResult(text?.let { PdfUnlockResult.Text(it, "") } ?: PdfUnlockResult.Failed("No se pudo leer el PDF."))
+            expected == null -> onResult(text?.let { PdfUnlockResult.Text(it, "", Ocr.gap?.invoke(path)) } ?: PdfUnlockResult.Failed("No se pudo leer el PDF."))
             expected !in candidates -> onResult(PdfUnlockResult.WrongPassword)
-            else -> onResult(text?.let { PdfUnlockResult.Text(it, expected) } ?: PdfUnlockResult.Failed("No se pudo leer el PDF."))
+            else -> onResult(text?.let { PdfUnlockResult.Text(it, expected, Ocr.gap?.invoke(path)) } ?: PdfUnlockResult.Failed("No se pudo leer el PDF."))
         }
     }
 

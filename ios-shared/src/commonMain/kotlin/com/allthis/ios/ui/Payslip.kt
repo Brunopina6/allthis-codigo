@@ -97,7 +97,7 @@ fun PayslipScreen(data: AppData, store: Store, onBack: () -> Unit) {
             else -> {
                 val p = PayslipParser.parse(text)
                 start(p, id)
-                msg = listOfNotNull(notice, when {
+                msg = listOfNotNull(notice, missingPages(store, id), when {
                     text.isBlank() -> "No se ha podido leer texto${problem?.let { " ($it)" }.orEmpty()}. El archivo está guardado: escribe los datos a mano."
                     !p.foundAnything -> "No se reconoce la nómina: los campos están vacíos para que los escribas."
                     else -> "Revisa los datos: los que no se encontraron están vacíos. No se guarda nada hasta que pulses «Guardar nómina»."

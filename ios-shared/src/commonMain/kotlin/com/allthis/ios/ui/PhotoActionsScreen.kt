@@ -71,6 +71,9 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
     var jobId by remember { mutableStateOf<String?>(null) }
     var cars by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
 
+    /** Las hojas que no se han leído: siguen dichas mientras se vea lo que se propone. */
+    var gap by remember { mutableStateOf<String?>(null) }
+
     fun propose(t: String, row: String? = null) {
         chosenRow = row
         val locked = com.allthis.ios.data.NodeLock.locked(store.data.value, com.allthis.ios.data.NodeLock.unlocked.value)
@@ -82,16 +85,16 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
         val r = PhotoActions.read(t, Format.nowLocal(), d, row, jobId)
         readingNo++
         reading = r; actions = PhotoActions.redact(r.actions, locked); done = emptySet(); failed = emptyMap()
-        message = null; result = null
+        message = gap; result = null
     }
 
     /** [shared]: llegó por «Compartir» (su copia en Recibido se quita al leerla); si no, es la foto temporal del selector. */
     fun readPhoto(path: String, shared: Boolean) {
         busy = true; message = "Leyendo la foto en el iPhone…"
-        Ocr.recognize(path, Docs.ocrLanguages) { t, err ->
+        gap = null; Ocr.recognize(path, Docs.ocrLanguages, { gap = it.text }) { t, err ->
             busy = false
             runCatching { if (shared) com.allthis.ios.data.SharedIntake.done(com.allthis.ios.data.ReceivedFile(path, "", 0)) else Device.delete(path) }
-            if (t.isNullOrBlank()) { message = err ?: "No se ha leído texto en la foto."; reading = null; actions = emptyList(); return@recognize }
+            if (t.isNullOrBlank()) { message = err ?: sentences(gap, "No se ha leído texto en la foto."); reading = null; actions = emptyList(); return@recognize }
             text = t; propose(t)
         }
     }

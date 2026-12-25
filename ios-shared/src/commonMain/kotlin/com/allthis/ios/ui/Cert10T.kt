@@ -132,7 +132,7 @@ fun Cert10TScreen(data: AppData, store: Store, onBack: () -> Unit, openId: Strin
                     !c.foundAnything -> "No se reconoce el certificado: los campos están vacíos para que los escribas."
                     else -> "Revisa los datos: los que no se encontraron están vacíos. No se guarda nada hasta que pulses «Guardar certificado»."
                 }
-                set { it.copy(busy = false, step = CertStep.Review, form = formOf(c, id, null, read = true, notCert = notCert), msg = listOfNotNull(notice, m).joinToString(" ")) }
+                set { it.copy(busy = false, step = CertStep.Review, form = formOf(c, id, null, read = true, notCert = notCert), msg = listOfNotNull(notice, missingPages(store, id), m).joinToString(" ")) }
             }
         }
     }

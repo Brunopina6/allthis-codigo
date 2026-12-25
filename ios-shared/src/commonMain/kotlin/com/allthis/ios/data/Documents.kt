@@ -38,6 +38,8 @@ data class DocItem(
     /** Texto leído con OCR (o el texto del PDF), solo para buscar. */
     val ocr: String = "",
     val ocrState: String = OcrState.PENDING,
+    /** Qué páginas faltan en [ocr], dicho para la persona ([OcrGap]); vacío si están todas o si se leyó antes de anotarlo. */
+    val ocrGap: String = "",
     /** Ficha antigua («document») a la que se le adjuntó este archivo. */
     val recId: String? = null,
     val createdAt: Long = 0,
@@ -53,6 +55,57 @@ data class DocItem(
 
 object DocSource { const val FILE = "archivo"; const val PHOTO = "foto"; const val SCAN = "escaneo"; const val APP = "allthis"; const val LINK = "enlace" }
 object OcrState { const val PENDING = ""; const val RUNNING = "leyendo"; const val DONE = "hecho"; const val EMPTY = "sin texto"; const val FAILED = "error" }
+/**
+ * Lo que falta por leer en un documento. Leer solo una parte sin decirlo hace creer que algo no está en él. [total]: las páginas que tiene.
+ * [failed]: las que no se han podido leer. [partly]: las que llevan una imagen o un dibujo grande cuyo texto no se ha leído. [unlooked]: las
+ * que no se ha podido mirar si lo llevan. [slipped]: de una imagen de [partly] se ha intentado leer el texto y ha fallado.
+ */
+class OcrGap(val total: Int, val failed: List<Int> = emptyList(), val partly: List<Int> = emptyList(), val unlooked: List<Int> = emptyList(), val slipped: Boolean = false) {
+    /** Ha fallado algo que otra vez pudo salir bien. */
+    val lost: Boolean get() = failed.isNotEmpty() || slipped
+    val over: String get() = if (total > MAX) "Solo se leen las primeras $MAX páginas y tiene $total: lo que hay después no sale en el texto ni en el buscador." else ""
+    /** Dicho para la persona; vacío si no falta nada. */
+    val text: String get() = say(over, if (failed.isEmpty()) "" else "No se ha podido leer ${pages(failed)}.", if (partly.isEmpty()) "" else "En ${pages(partly)} hay una imagen o un dibujo que no se ha leído.",
+        if (unlooked.isEmpty()) "" else "No se ha podido comprobar si en ${pages(unlooked)} hay alguna imagen con texto.")
+    private fun pages(l: List<Int>) = (if (l.distinct().size == 1) "la página " else "las páginas ") + DocPages.ranges(l.distinct())
+
+    /** Lo que se dice al quedarse con el texto de antes, del que se sabía [old]. */
+    fun kept(old: String): String = say(old.substringBefore(AGAIN).trim().let { if (it == ANDROID && total <= ANDROID_MAX) "" else it }.ifEmpty { over }, AGAIN + (if (failed.isEmpty()) "todo" else pages(failed)) + ": se conserva el texto de antes.")
+
+    companion object {
+        /** Más páginas no se leen: su texto se guarda con los demás datos. */
+        const val MAX = 60
+        /** Con menos texto propio, una página es una imagen. */
+        const val BARE = 20
+        /** Con menos, y algo grande dibujado, puede ser un escaneo con un sello o una firma de texto encima. */
+        const val LITTLE = 300
+        private const val ANDROID_MAX = 15
+        /** AllThis de Android lee como mucho 15 páginas y no apunta cuántas tiene el PDF. */
+        const val ANDROID = "Este texto se leyó en Android, que solo lee las $ANDROID_MAX primeras páginas. Si tiene más, vuelve a leerlo desde Documentos."
+        private const val AGAIN = "Al volver a leerlo no se ha podido leer "
+        private fun say(vararg s: String) = s.filter { it.isNotEmpty() }.joinToString(" ")
+
+        private fun words(s: String) = s.split(Regex("\\s+")).map { w -> w.trim { !it.isLetterOrDigit() }.lowercase() }.filter { it.isNotEmpty() }
+        /**
+         * Los renglones de [a] que no están en [b], aunque vengan en otro orden. Si [exact], basta con que falte una palabra. Si viene de una imagen,
+         * una palabra suelta puede ser la misma mal leída: hace falta media línea, una cifra, una palabra que cambie el sentido, como «no», o una larga que no se parezca a ninguna.
+         */
+        private fun missing(a: String, b: String, exact: Boolean): List<String> { val have = words(b).toSet(); return a.lines().filter { l -> val w = words(l); val gone = w.filter { it !in have }
+            if (exact) gone.isNotEmpty() else gone.size * 2 > w.size || gone.any { x -> x.any { it.isDigit() } || DocValues.matters(x) || x.length > 3 && have.none { FinderQuery.distance(x, it, x.length / 4) <= x.length / 4 } } } }
+        /** Todo lo de [old] está en [new], palabra por palabra. */
+        fun covers(new: String, old: String): Boolean { val have = words(new).groupingBy { it }.eachCount(); return words(old).groupingBy { it }.eachCount().all { (w, n) -> (have[w] ?: 0) >= n } }
+
+        /**
+         * El texto propio del PDF y lo leído de su imagen, sin repetir y sin perder ninguno. En una página digital con un logotipo manda el propio,
+         * que es exacto; en un escaneo con un sello encima, lo leído, y el sello va detrás.
+         */
+        fun join(own: String, read: String?): String {
+            val r = read?.trim().orEmpty(); if (r.isEmpty() || own.isBlank()) return own.ifBlank { r }
+            val digital = words(r).size < words(own).size * 2; val (first, then) = if (digital) own to r else r to own
+            return (listOf(first) + missing(then, first, exact = !digital)).joinToString("\n")
+        }
+    }
+}
 
 /** Leer y elegir archivos de cualquier tipo, y verlos con la vista previa de iOS. */
 expect object FileIo {
@@ -79,8 +132,9 @@ expect object Ocr {
     /**
      * Texto de una imagen o de las páginas de un PDF ([path] relativo a la carpeta de la app o absoluto). En los PDF con texto se
      * usa ese texto; en los escaneados, cada página se pasa por OCR. [onResult] recibe (texto, null) o (null, motivo) en el hilo principal.
+     * [onGap] recibe antes, solo si falta algo por leer, qué falta: quien llama lo dice o lo guarda. En una foto suelta no falta nada.
      */
-    fun recognize(path: String, languages: List<String>, onResult: (String?, String?) -> Unit)
+    fun recognize(path: String, languages: List<String>, onGap: (OcrGap) -> Unit, onResult: (String?, String?) -> Unit)
 
     /**
      * Segunda lectura para la zona MRZ del pasaporte o del reverso del DNI (9-dic): precisa y **sin corrección de idioma**, para
@@ -220,6 +274,18 @@ object Docs {
     /** Lo que responde [runOcr] si ese documento ya se está leyendo. */
     val stillReading = "Ya se está leyendo el texto. Espera a que termine."
 
+    /**
+     * Guarda en [d] lo que se acaba de leer. «Volver a leer» que falla, no encuentra nada o esta vez se deja páginas no borra el texto que ya
+     * se había leído (se usa en el buscador): entonces devuelve el aviso. Se mira el texto, no el estado: si la app se cerró a mitad de una
+     * lectura, quedó guardado «leyendo» con el texto anterior, y la lectura siguiente que fallase lo borraría.
+     */
+    internal fun saveOcr(store: Store, d: DocItem, clean: String, gap: OcrGap?, failed: Boolean = false): String? {
+        if (d.ocr.isNotBlank() && clean.isBlank()) { store.setDocOcr(d.id, d.ocr, OcrState.DONE, if (gap == null) d.ocrGap else gap.kept(d.ocrGap)); return "No se ha encontrado texto nuevo: se conserva el que ya estaba." }
+        // Con las mismas páginas sin leer que antes no se pierde nada; con otras, solo si todo lo de antes sigue en lo nuevo.
+        if (d.ocr.isNotBlank() && gap?.lost == true && gap.text != d.ocrGap && !OcrGap.covers(clean, d.ocr)) { store.setDocOcr(d.id, d.ocr, OcrState.DONE, gap.kept(d.ocrGap)); return "Esta vez no se ha podido leer todo: se conserva el texto de antes." }
+        store.setDocOcr(d.id, clean, if (failed) OcrState.FAILED else if (clean.isBlank()) OcrState.EMPTY else OcrState.DONE, gap?.text.orEmpty()); return null
+    }
+
     /** Lee el texto del documento guardado y lo anota para la búsqueda. */
     fun runOcr(store: Store, id: String, onDone: (String?) -> Unit = {}) {
         val d = store.data.value.docs.firstOrNull { it.id == id } ?: return
@@ -227,17 +293,12 @@ object Docs {
         // Dos toques seguidos en «Leer texto» no lanzan dos lecturas a la vez (y el segundo lo dice, en vez de no hacer nada).
         if (id in readingNow.value) { onDone(stillReading); return }
         readingNow.value = readingNow.value + id
-        store.setDocOcr(id, d.ocr, OcrState.RUNNING)
-        Ocr.recognize(d.path, ocrLanguages) { text, err ->
+        store.setDocOcr(id, d.ocr, OcrState.RUNNING, d.ocrGap); var gap: OcrGap? = null
+        Ocr.recognize(d.path, ocrLanguages, { gap = it }) { text, err ->
             readingNow.value = readingNow.value - id
             val clean = text?.let(::cleanOcr).orEmpty()
-            // Se mira el texto, no el estado: si la app se cerró a mitad de un «Volver a leer», quedó guardado «leyendo» con el texto
-            // anterior, y la lectura siguiente que fallase lo borraría.
-            val before = d.ocr
-            // «Volver a leer» que falla o no encuentra nada no borra el texto que ya se había leído (se usa en el buscador).
-            if (clean.isBlank() && before.isNotBlank()) store.setDocOcr(id, before, OcrState.DONE)
-            else store.setDocOcr(id, clean, when { err != null -> OcrState.FAILED; clean.isBlank() -> OcrState.EMPTY; else -> OcrState.DONE })
-            onDone(err ?: if (clean.isBlank() && before.isNotBlank()) "No se ha encontrado texto nuevo: se conserva el que ya estaba." else null)
+            val kept = saveOcr(store, d, clean, gap, err != null)
+            onDone(err ?: kept)
         }
     }
 
@@ -268,7 +329,7 @@ fun Store.addDoc(d: DocItem): String {
 
 fun Store.saveDoc(d: DocItem) = update { a -> a.copy(docs = a.docs.map { if (it.id == d.id) d.copy(title = d.title.trim().ifBlank { it.title }, updatedAt = Store.now()) else it }) }
 fun Store.toggleDocFav(id: String) = update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }) }
-fun Store.setDocOcr(id: String, text: String, state: String) = update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(ocr = text, ocrState = state) else it }) }
+fun Store.setDocOcr(id: String, text: String, state: String, gap: String = "") = update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(ocr = text, ocrState = state, ocrGap = gap) else it }) }
 
 /**
  * Borra la copia de AllThis (el original de Archivos o Fotos sigue donde estaba). False si no se ha podido guardar el cambio o quitar el

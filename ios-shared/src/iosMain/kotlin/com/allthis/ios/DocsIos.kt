@@ -2,6 +2,7 @@ package com.allthis.ios.data
 
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.convert
@@ -11,14 +12,20 @@ import kotlinx.cinterop.useContents
 import kotlinx.cinterop.value
 import platform.CoreFoundation.CFDictionaryAddValue
 import platform.CoreFoundation.CFDictionaryCreateMutable
+import platform.CoreFoundation.CFDictionaryGetValue
 import platform.CoreFoundation.CFDictionaryRef
+import platform.CoreFoundation.CFNumberGetValue
+import platform.CoreFoundation.CFNumberRef
 import platform.CoreFoundation.CFRelease
 import platform.CoreFoundation.CFStringRef
 import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFTypeRefVar
+import platform.CoreFoundation.CFURLRef
 import platform.CoreFoundation.kCFBooleanTrue
+import platform.CoreFoundation.kCFNumberIntType
 import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
 import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
+import platform.CoreGraphics.CGImageRelease
 import platform.CoreGraphics.CGSizeMake
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
@@ -33,6 +40,12 @@ import platform.Foundation.NSUUID
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
 import platform.Foundation.writeToURL
+import platform.ImageIO.CGImageSourceCopyPropertiesAtIndex
+import platform.ImageIO.CGImageSourceCreateImageAtIndex
+import platform.ImageIO.CGImageSourceCreateWithURL
+import platform.ImageIO.CGImageSourceGetCount
+import platform.ImageIO.CGImageSourceRef
+import platform.ImageIO.kCGImagePropertyOrientation
 import platform.PDFKit.PDFDocument
 import platform.PDFKit.kPDFDisplayBoxMediaBox
 import platform.Security.SecItemAdd
@@ -150,14 +163,15 @@ actual object FileIo {
 /** OCR con Vision (en el propio iPhone; nada sale del teléfono). */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 actual object Ocr {
-    private const val MAX_PAGES = 60
+    /** El texto y qué falta por leer. */
+    private class Seen(val text: String, val gap: OcrGap? = null)
 
-    actual fun recognize(path: String, languages: List<String>, onResult: (String?, String?) -> Unit) {
+    actual fun recognize(path: String, languages: List<String>, onGap: (OcrGap) -> Unit, onResult: (String?, String?) -> Unit) {
         val abs = appPath(path)
         dispatch_async(dispatch_get_global_queue(0L, 0u)) {
             val r = runCatching { read(abs, languages) }
             dispatch_async(dispatch_get_main_queue()) {
-                val text = r.getOrNull()
+                val seen = r.getOrNull(); val text = seen?.text; seen?.gap?.let(onGap)
                 // PDF con contraseña: se dice tal cual para que la pantalla pueda pedirla (11-dic).
                 if (r.exceptionOrNull() is LockedPdf) onResult(null, PdfPasswords.LOCKED)
                 else if (text == null) onResult(null, "No se pudo leer el texto de este archivo.") else onResult(text, null)
@@ -174,9 +188,9 @@ actual object Ocr {
      */
     internal fun readWithPasswords(abs: String, candidates: List<String>, languages: List<String>): PdfUnlockResult {
         val doc = PDFDocument(uRL = NSURL.fileURLWithPath(abs)) ?: return PdfUnlockResult.Failed("No se pudo abrir el PDF.")
-        if (!doc.isLocked) return PdfUnlockResult.Text(readPdf(doc, languages, true), "")
+        if (!doc.isLocked) return readPdf(doc, languages, true).let { PdfUnlockResult.Text(it.text, "", it.gap) }
         val ok = candidates.firstOrNull { doc.unlockWithPassword(it) } ?: return PdfUnlockResult.WrongPassword
-        return PdfUnlockResult.Text(readPdf(doc, languages, true), ok)
+        return readPdf(doc, languages, true).let { PdfUnlockResult.Text(it.text, ok, it.gap) }
     }
 
     actual fun recognizeExact(path: String, onResult: (String?, String?) -> Unit) {
@@ -184,34 +198,63 @@ actual object Ocr {
         dispatch_async(dispatch_get_global_queue(0L, 0u)) {
             val r = runCatching { read(abs, listOf("en-US"), correct = false) }
             dispatch_async(dispatch_get_main_queue()) {
-                val text = r.getOrNull()
+                val text = r.getOrNull()?.text
                 if (text == null) onResult(null, "No se pudo leer el texto de este archivo.") else onResult(text, null)
             }
         }
     }
 
-    private fun read(abs: String, languages: List<String>, correct: Boolean = true): String? {
+    private fun read(abs: String, languages: List<String>, correct: Boolean = true): Seen? {
         val url = NSURL.fileURLWithPath(abs)
-        if (!abs.lowercase().endsWith(".pdf")) return vision(VNImageRequestHandler(uRL = url, options = emptyMap<Any?, Any?>()), languages, correct)
+        val ext = abs.lowercase().substringAfterLast('.'); if (ext == "tif" || ext == "tiff") sheets(url, languages, correct)?.let { return it }
+        if (ext != "pdf") return vision(VNImageRequestHandler(uRL = url, options = emptyMap<Any?, Any?>()), languages, correct)?.let { Seen(it) }
         val doc = PDFDocument(uRL = url) ?: return null
         if (doc.isLocked) throw LockedPdf()
         return readPdf(doc, languages, correct)
     }
 
-    private fun readPdf(doc: PDFDocument, languages: List<String>, correct: Boolean): String {
-        val pages = mutableListOf<String>()
-        for (i in 0 until doc.pageCount.toInt().coerceAtMost(MAX_PAGES)) autoreleasepool {
-            val page = doc.pageAtIndex(i.toULong()) ?: return@autoreleasepool
+    /** Un TIFF de varias hojas (un fax): Vision solo mira la primera. Null si tiene una o no se puede abrir así. */
+    private fun sheets(url: NSURL, languages: List<String>, correct: Boolean): Seen? {
+        val src = memScoped { val u = CFBridgingRetain(url); try { @Suppress("UNCHECKED_CAST") CGImageSourceCreateWithURL(u as CFURLRef?, null) } finally { if (u != null) CFRelease(u) } } ?: return null
+        try {
+            val total = CGImageSourceGetCount(src).toInt(); if (total < 2) return null
+            val pages = mutableListOf<String>(); val failed = mutableListOf<Int>()
+            for (i in 0 until total.coerceAtMost(OcrGap.MAX)) autoreleasepool {
+                val image = CGImageSourceCreateImageAtIndex(src, i.convert(), null)
+                val read = if (image == null) null else try { vision(VNImageRequestHandler(cGImage = image, orientation = turn(src, i), options = emptyMap<Any?, Any?>()), languages, correct) } finally { CGImageRelease(image) }
+                if (read == null) failed += i + 1 else if (read.isNotBlank()) pages += read
+            }
+            return Seen(pages.joinToString("\n\n"), OcrGap(total, failed).takeIf { it.text.isNotEmpty() })
+        } finally { CFRelease(src) }
+    }
+
+    /** Cómo está girada la hoja, según el archivo: los puntos vienen sin girar. 1, derecha. */
+    private fun turn(src: CGImageSourceRef, i: Int): UInt {
+        val props = CGImageSourceCopyPropertiesAtIndex(src, i.convert(), null) ?: return 1u
+        try { return memScoped { val n = alloc<IntVar>(); val v = CFDictionaryGetValue(props, kCGImagePropertyOrientation) ?: return@memScoped 1u
+            @Suppress("UNCHECKED_CAST") if (CFNumberGetValue(v as CFNumberRef, kCFNumberIntType, n.ptr) && n.value in 1..8) n.value.toUInt() else 1u } } finally { CFRelease(props) }
+    }
+
+    private fun readPdf(doc: PDFDocument, languages: List<String>, correct: Boolean): Seen {
+        val pages = mutableListOf<String>(); val failed = mutableListOf<Int>(); val partly = mutableListOf<Int>(); val unlooked = mutableListOf<Int>(); var slipped = false; val total = doc.pageCount.toInt()
+        for (i in 0 until total.coerceAtMost(OcrGap.MAX)) autoreleasepool {
+            val page = doc.pageAtIndex(i.toULong()); if (page == null) { failed += i + 1; return@autoreleasepool }
             // PDF con texto: se usa tal cual. PDF escaneado: la página se pinta como imagen y se pasa por Vision.
-            val own = page.string?.trim().orEmpty()
-            if (own.length >= 20) { pages += own; return@autoreleasepool }
+            // Lo escrito en los campos de un formulario y encima de la hoja no viene con el texto de la página.
+            val own = (listOf(page.string?.trim().orEmpty()) + PdfText.written(page)).filter { it.isNotEmpty() }.joinToString("\n")
+            if (own.length >= OcrGap.BARE) {
+                // Con algo grande dibujado y poco texto, puede ser un escaneo con un sello encima: se lee también la imagen. Igual si no se ha podido mirar. Con mucho, se dice.
+                val drawn = PdfText.drawn(page); if (own.length >= OcrGap.LITTLE) { if (drawn == null) unlooked += i + 1 else if (drawn) partly += i + 1 }
+                if (drawn == false || own.length >= OcrGap.LITTLE) { pages += own; return@autoreleasepool }
+            }
             val (w, h) = page.boundsForBox(kPDFDisplayBoxMediaBox).useContents { this.size.width to this.size.height }
             val scale = (2200.0 / maxOf(w, h, 1.0)).coerceIn(1.0, 4.0)
             val img = page.thumbnailOfSize(CGSizeMake(w * scale, h * scale), forBox = kPDFDisplayBoxMediaBox)
-            val png = UIImagePNGRepresentation(img) ?: return@autoreleasepool
-            vision(VNImageRequestHandler(data = png, options = emptyMap<Any?, Any?>()), languages, correct)?.takeIf { it.isNotBlank() }?.let { pages += it }
+            val read = UIImagePNGRepresentation(img)?.let { vision(VNImageRequestHandler(data = it, options = emptyMap<Any?, Any?>()), languages, correct) }
+            if (read == null) { if (own.length >= OcrGap.BARE) { partly += i + 1; slipped = true } else failed += i + 1 }
+            OcrGap.join(own, read).takeIf { it.isNotBlank() }?.let { pages += it }
         }
-        return pages.joinToString("\n\n")
+        return Seen(pages.joinToString("\n\n"), OcrGap(total, failed, partly, unlooked, slipped).takeIf { it.text.isNotEmpty() })
     }
 
     private class Line(val top: Double, val left: Double, val height: Double, val text: String)
@@ -223,6 +266,8 @@ actual object Ocr {
         val supported = req.supportedRecognitionLanguagesAndReturnError(null)?.mapNotNull { it as? String }.orEmpty()
         req.recognitionLanguages = languages.filter { it in supported }.ifEmpty { listOf("en-US") }
         req.usesLanguageCorrection = correct
+        // De partida, Apple no lee letra de menos de 1/32 del alto de la imagen: en un folio, casi un centímetro. Igual que en PdfText.
+        req.minimumTextHeight = 0.004f
         if (!handler.performRequests(listOf(req), error = null)) return null
         val lines = req.results.orEmpty().mapNotNull { it as? VNRecognizedTextObservation }.mapNotNull { o ->
             val text = (o.topCandidates(1u).firstOrNull() as? VNRecognizedText)?.string ?: return@mapNotNull null

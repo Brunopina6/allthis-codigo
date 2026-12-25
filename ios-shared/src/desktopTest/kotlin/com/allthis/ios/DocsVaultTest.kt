@@ -411,9 +411,11 @@ class DocsVaultTest {
         Device.photo = "/tmp/cartel.jpg"
         Ocr.answer = { "Salida  de\nemergencia" }
         Translator.detected = "es"
+        Ocr.gap = { com.allthis.ios.data.OcrGap(3, listOf(2)) }
         rule.setContent { AllThisIosApp(Store(), Screen.Translate) }
         rule.onNodeWithTag("traducir-foto").performClick()
         rule.waitForIdle()
+        Ocr.gap = null; rule.onNodeWithText("No se ha podido leer la página 2.", substring = true).assertExists()
         rule.onNodeWithTag("texto-traducir").assertTextContains("Salida de\nemergencia", substring = true)
         assertTrue("/tmp/cartel.jpg" in Device.deleted)
         rule.onNodeWithTag("traducir").performClick()

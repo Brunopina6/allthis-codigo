@@ -36,6 +36,7 @@ import com.allthis.ios.data.SecretStore
 import com.allthis.ios.data.SharedHandoff
 import com.allthis.ios.data.SharedIntake
 import com.allthis.ios.data.Store
+import com.allthis.ios.data.setDocOcr
 import com.allthis.ios.data.addDoc
 import com.allthis.ios.data.saveCert10T
 import com.allthis.ios.ui.readDocText
@@ -210,6 +211,8 @@ class NominasDiezTTest {
         PdfPasswords.read(store, id, "prueba-1234", rememberIt = false) { ok, m -> result = ok to m }
         assertEquals(true to null, result)
         assertNull(PdfPasswords.remembered())
+        Ocr.gap = { com.allthis.ios.data.OcrGap(3, listOf(2)) }; PdfPasswords.read(store, id, "prueba-1234", rememberIt = false) { _, _ -> }; Ocr.gap = null
+        assertEquals("No se ha podido leer la página 2.", com.allthis.ios.ui.missingPages(store, id))
         assertEquals(OcrState.DONE, store.data.value.docs.single().ocrState)
         assertTrue(store.data.value.docs.single().ocr.contains("LÍQUIDO TOTAL A PERCIBIR"))
         // Con «Recordar en el Llavero»: se guarda la que valió y la próxima vez se abre sola.
@@ -267,10 +270,12 @@ class NominasDiezTTest {
     @Test fun leerComoNominaDesdeLaFichaDelDocumento() {
         val store = Store()
         val id = docGuardado(store, "nomina-marzo.pdf", FicticiosDiezT.nominaDesglosada, OcrState.DONE)
+        store.setDocOcr(id, FicticiosDiezT.nominaDesglosada, OcrState.DONE, "No se ha podido leer la página 2.")
         rule.setContent { AllThisIosApp(store, Screen.Documents(id)) }
         scrollTo("documento-leer-nomina")
         rule.onNodeWithTag("documento-leer-nomina").performClick()
         rule.waitUntil(5000) { rule.onAllNodesWithTag("nomina-titulo").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithText("No se ha podido leer la página 2.", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertEquals("Marzo 2027", editText("nomina-titulo"))
         assertTrue(editText("nomina-irpf").startsWith("192,50"))
         assertTrue(editText("nomina-ss").startsWith("122,34"))

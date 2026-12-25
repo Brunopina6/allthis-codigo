@@ -86,12 +86,13 @@ fun TranslateScreen(onBack: () -> Unit, data: com.allthis.ios.data.AppData? = nu
                 // Texto de una foto: OCR en el propio iPhone (Vision) y después se traduce como cualquier texto.
                 fun read(path: String) {
                     busy = true; msg = "Leyendo el texto…"; result = null
-                    com.allthis.ios.data.Ocr.recognize(path, com.allthis.ios.data.Docs.ocrLanguagesFor(from)) { t, err ->
+                    var gap = ""
+                    com.allthis.ios.data.Ocr.recognize(path, com.allthis.ios.data.Docs.ocrLanguagesFor(from), { gap = it.text }) { t, err ->
                         busy = false
                         runCatching { com.allthis.ios.data.Device.delete(path) }
                         val clean = t?.let(com.allthis.ios.data.Docs::cleanOcr).orEmpty()
-                        if (clean.isBlank()) msg = err ?: "No se ha encontrado texto en la imagen."
-                        else { text = clean; msg = "Texto leído de la imagen. Revísalo y pulsa «Traducir»." }
+                        if (clean.isBlank()) msg = err ?: listOf(gap, "No se ha encontrado texto en la imagen.").filter { it.isNotEmpty() }.joinToString(" ")
+                        else { text = clean; msg = listOf("Texto leído de la imagen.", gap, "Revísalo y pulsa «Traducir».").filter { it.isNotEmpty() }.joinToString(" ") }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

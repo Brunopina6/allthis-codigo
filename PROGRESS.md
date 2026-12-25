@@ -1,5 +1,17 @@
 # Progreso
 
+## 25-dic-2026 · Documentos: decir qué no se ha leído (hecho en el PC)
+
+- La ficha del documento y la de la bóveda dicen qué falta en su texto: páginas que han fallado, las que pasan de 60, las que llevan una imagen sin leer y las que no se han podido mirar. También lo dicen el tique, la nómina, el 10-T, las multas, el traductor y las acciones de una foto. Se guarda con el documento (`DocItem.ocrGap`) y pasa a la bóveda y vuelve.
+- Volver a leer a medias ya no borra lo que se leyó mejor antes: se conserva y se dice.
+- Una página con poco texto propio y algo dibujado se lee también como imagen, y se juntan las dos cosas sin perder un sello, una cifra ni un «no». Entra lo escrito en los campos de un formulario PDF. Los TIFF de varias hojas se leen enteros y derechos.
+- Las copias de Android avisan de que allí solo se leían 15 páginas.
+- En la ficha, «Copiar texto» salía en vertical en un iPhone estrecho y desaparecía con letra grande. Ahora los botones saltan de línea.
+- Revisión independiente en cuatro vueltas: 7, 6, 3 y 3 fallos. Se confirmaron 18 y están corregidos; el otro (una marca de agua en diagonal que tapa el escaneo) no se pudo demostrar, pero se ha reducido el riesgo. Los últimos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 90 de 90 clases y 1.378 pruebas en el PC. De 43 fallos provocados se detectan los 43. Capturas a 320 y 430 con letra al 100 y al 200 %, vistas.
+- **Sin probar en un iPhone:** todo lo que hacen Vision y PDFKit con archivos reales (letra pequeña, formularios, escaneos con sello, TIFF girados), la memoria y los tiempos.
+- Límites: siguen sin leerse más de 60 páginas, pero ahora se dice. Un documento leído antes de este cambio no lo dice hasta «Volver a leer».
+
 ## 24-dic-2026 · Comparar documentos: el cambio sobre la página original (hecho en el PC, 3.ª entrega)
 
 - En «Originales» se elige Texto o Página. En Página sale la hoja tal como es, con el cambio en un recuadro verde, y se amplía con los dedos o con botones; «Ir al cambio» vuelve a él. Los originales no cambian y la imagen no se guarda.
@@ -43,7 +55,7 @@
   que un resultado no distingue (cancelar antes en una lista enorme y una segunda barrera contra lo que llega tarde).
 - **Sin probar en un iPhone:** la lectura con PDFKit (orden, posición de las palabras, giro, campos y tachados), la detección de imágenes en PDF reales, los tiempos, la memoria y VoiceOver.
 - Escaneados y fotos: hechos en la 2.ª entrega, arriba. El sitio marcado sobre el original, en la 3.ª.
-- Aparte: la lectura de texto de los documentos (`Ocr`) se para en 60 páginas sin decirlo. Pendiente.
+- Aparte: la lectura de texto de los documentos (`Ocr`) se paraba en 60 páginas sin decirlo. Hecho el 25-dic: ahora lo dice.
 
 ## 24-dic-2026 · Vídeo: lo que ocupan los proyectos y la copia del iPhone (hecho en el PC)
 

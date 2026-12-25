@@ -38,7 +38,7 @@ data class VaultItem(
 data class VaultMeta(
     val kind: String, val title: String, val body: String = "", val fileName: String = "", val mime: String = "", val size: Long = 0,
     val category: String = "", val tags: List<String> = emptyList(), val reference: String = "", val note: String = "",
-    val expires: String? = null, val remindDays: Int = 30, val noReminder: Boolean = false, val ocr: String = "", val url: String = "",
+    val expires: String? = null, val remindDays: Int = 30, val noReminder: Boolean = false, val ocr: String = "", val ocrGap: String = "", val url: String = "",
 ) {
     companion object { const val NOTE = "nota"; const val FILE = "archivo" }
 }
@@ -233,7 +233,7 @@ object Vault {
     /** Lo de un documento de Documentos que va cifrado con él a la bóveda. */
     private fun docInfo(doc: DocItem): (VaultMeta) -> VaultMeta = { m ->
         m.copy(title = doc.title.ifBlank { m.title }, category = doc.category, tags = doc.tags, reference = doc.reference, note = doc.note,
-            expires = doc.expires, remindDays = doc.remindDays, noReminder = doc.noReminder, ocr = doc.ocr, url = doc.url)
+            expires = doc.expires, remindDays = doc.remindDays, noReminder = doc.noReminder, ocr = doc.ocr, ocrGap = doc.ocrGap, url = doc.url)
     }
 
     /** Día del aviso para renovar un elemento con estos datos (null si no caduca o no avisa). */
@@ -363,7 +363,7 @@ object Vault {
             store.saveDoc(restore(doc))
             if (isNote) store.setDocOcr(doc.id, m.body, if (m.body.isBlank()) OcrState.EMPTY else OcrState.DONE)
             // El texto ya leído vuelve con él (no hace falta leerlo otra vez).
-            else if (m.ocr.isNotBlank()) store.setDocOcr(doc.id, m.ocr, OcrState.DONE)
+            else if (m.ocr.isNotBlank() || m.ocrGap.isNotEmpty()) store.setDocOcr(doc.id, m.ocr, if (m.ocr.isBlank()) OcrState.EMPTY else OcrState.DONE, m.ocrGap)
         }
         if (!store.flush()) return OutResult(null, NOT_SAVED)
         if (!delete(store, item.id)) return OutResult(null, STILL_IN_VAULT)
