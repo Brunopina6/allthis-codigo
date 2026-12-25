@@ -122,7 +122,7 @@ class IosFlowTest {
         rule.onNodeWithContentDescription("Borrar tarea").performClick()
         rule.waitForIdle()
         assertTrue(store.data.value.tasks.isEmpty())
-        rule.onNodeWithText("Tarea borrada").assertExists()
+        rule.onNodeWithText("Tarea borrada: «Llamar al médico»").assertExists()
     }
 
     @Test fun tareaDesdeElInicio() {

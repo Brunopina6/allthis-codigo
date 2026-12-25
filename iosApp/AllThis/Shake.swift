@@ -1,8 +1,8 @@
 import UIKit
 import AllThisShared
 
-/// Contenedor de la interfaz de Compose que escucha el gesto de agitar el iPhone (9-dic): «agitar para deshacer» devuelve lo
-/// último borrado en esta sesión (Kotlin: ShakeBridge y Store.undoLastDeletion). iOS entrega el gesto al primero que responde y,
+/// Contenedor de la interfaz de Compose que escucha el gesto de agitar el iPhone (9-dic): «agitar para deshacer» deshace lo
+/// último de esta sesión (Kotlin: ShakeBridge y Store.undoLast). iOS entrega el gesto al primero que responde y,
 /// si nadie lo usa, sube por la cadena hasta aquí. No pide ningún permiso (no usa los sensores de movimiento).
 final class ShakeHostController: UIViewController {
     private let content: UIViewController

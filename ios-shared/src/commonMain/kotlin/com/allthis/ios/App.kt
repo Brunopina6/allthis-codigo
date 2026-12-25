@@ -65,7 +65,7 @@ import com.allthis.ios.ui.LockScreen
 import com.allthis.ios.data.clearRecent
 import com.allthis.ios.data.countFailedUnlock
 import com.allthis.ios.data.touchRecent
-import com.allthis.ios.data.undoLastDeletion
+import com.allthis.ios.data.undoLast
 import com.allthis.ios.data.ReminderPlan
 import com.allthis.ios.data.Format
 import androidx.compose.runtime.LaunchedEffect
@@ -591,11 +591,11 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     // Se descargan al abrir la app (y al volver a ella) si la persona lo activó; como mucho una vez por día y fecha ([Electricity.refresh]).
     val lightActive = com.allthis.ios.data.Electricity.active(data)
     LaunchedEffect(lightActive) { if (lightActive) com.allthis.ios.data.Electricity.refresh(Format.nowLocal()) }
-    // Deshacer al borrar (9-dic): agitar el iPhone devuelve lo último borrado en esta sesión.
+    // Deshacer (9-dic): agitar el iPhone deshace lo último de esta sesión, si su sección no está protegida y cerrada.
     // Lo de antes de abrir esta ventana no cuenta (ni los agitados ni la barra de deshacer).
     val shakeBase = remember { com.allthis.ios.data.UndoCenter.reset(); com.allthis.ios.data.ShakeBridge.shakes.value }
     val shakes by com.allthis.ios.data.ShakeBridge.shakes.collectAsState()
-    LaunchedEffect(shakes) { if (shakes > shakeBase && !locked) store.undoLastDeletion() }
+    LaunchedEffect(shakes) { if (shakes > shakeBase && !locked) store.undoLast(lockedNodes) }
     val undo by com.allthis.ios.data.UndoCenter.notice.collectAsState()
     // Permiso de avisos de iOS: al abrir la app y al volver del segundo plano. Si acaba de dejar avisar, se programa todo otra vez
     // (lo que se programó sin permiso, iOS lo rechazó).
@@ -663,11 +663,13 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     // Temas de cristal (17-dic): el fondo, las tarjetas, la cápsula y la barra los leen. El logo no depende del tema.
     val glass = com.allthis.ios.ui.GlassThemes.spec(data.themeKey)
     val homeScroll = remember { com.allthis.ios.ui.HomeScroll() }
+    val bottom = remember { com.allthis.ios.ui.BottomNotice() }
     val cardDecor = remember(glass) { glass?.let { com.allthis.ios.ui.cardDecorOf(it) } }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalBackOverrides provides overrides,
         com.allthis.ios.ui.LocalGlass provides glass,
         com.allthis.ios.ui.LocalHomeScroll provides homeScroll,
+        com.allthis.ios.ui.LocalBottomNotice provides bottom,
         com.allthis.core.designsystem.component.LocalCardDecor provides cardDecor,
         com.allthis.ios.ui.LocalLogo provides com.allthis.ios.data.AppLogo.normalized(data.logo),
     ) { AllThisTheme(visualPrefs = visual) {
@@ -945,17 +947,22 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             }
             val lift0 = if (showBar) com.allthis.ios.ui.tabBarHeight(layout) else 0.dp
             val msg = problem
-            if (msg != null) {
-                AllThisCard(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + lift0).windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom)).testTag("aviso"), onClick = store::dismissProblem) {
-                    Text(msg, color = AllThisColors.Danger, style = MaterialTheme.typography.bodyMedium)
-                }
+            // «Nota borrada · Deshacer»: encima de la barra de pestañas y del aviso de problema, si lo hay. La que se queda solo sale donde
+            // se hizo; con la sección cerrada o eligiendo varios, espera; lo que solo dice algo sale siempre.
+            val u = undo?.takeIf {
+                !locked && (!bottom.picking || it.undo == null) && it.undo?.node !in lockedNodes && (!it.sticky || stack.lastOrNull().let { s -> s == Screen.Tasks || s == Screen.WeekReview })
             }
-            // «Nota borrada · Deshacer»: encima de la barra de pestañas y del aviso de problema, si lo hay.
-            val u = undo
-            if (u != null && !locked) {
-                val lift = lift0 + (if (msg != null) 72.dp else 0.dp)
-                com.allthis.ios.ui.UndoBar(u, store, Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 16.dp + lift)
-                    .windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom)))
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.foundation.layout.Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp + lift0)
+                .windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom)).onSizeChanged { bottom.height = with(density) { it.height.toDp() } },
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                // Fondo opaco también en los temas de cristal: van encima de la lista y el texto se mezclaba con el de debajo.
+                androidx.compose.runtime.CompositionLocalProvider(com.allthis.core.designsystem.component.LocalCardDecor provides null) {
+                    if (u != null) com.allthis.ios.ui.UndoBar(u, store)
+                    if (msg != null) AllThisCard(Modifier.fillMaxWidth().testTag("aviso"), onClick = store::dismissProblem) {
+                        Text(msg, color = AllThisColors.Danger, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
         }
     } }

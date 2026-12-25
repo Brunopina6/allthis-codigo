@@ -51,7 +51,7 @@ import com.allthis.ios.data.Time
 import com.allthis.ios.data.WeekReview
 import com.allthis.ios.data.WorkShift
 import com.allthis.ios.data.applyTaskHint
-import com.allthis.ios.data.restoreTask
+import com.allthis.ios.data.restoreTrashed
 import com.allthis.ios.data.sendTaskToReminders
 import com.allthis.ios.data.splitTask
 import kotlinx.datetime.DateTimeUnit
@@ -356,9 +356,10 @@ class FuncionesAgendaTest {
         rule.onNodeWithTag("repaso-quitar-s").performClick()
         rule.waitForIdle()
         assertTrue(store.data.value.tasks.none { it.id == "s" })
-        rule.onNodeWithTag("deshacer-borrado").performClick()
+        rule.onNodeWithTag("deshacer").performClick()
         rule.waitForIdle()
         assertTrue(store.data.value.tasks.any { it.id == "s" && it.title == "Ordenar el trastero" })
+        assertTrue(store.data.value.trash.isEmpty())
     }
 
     // ---------- 3. Recordatorios de Apple y Siri ----------
@@ -482,9 +483,10 @@ class FuncionesAgendaTest {
         rule.onNodeWithTag("deslizar-borrar").performClick()
         rule.waitForIdle()
         assertTrue(store.data.value.tasks.isEmpty())
-        rule.onNodeWithTag("deshacer-borrado").performClick()
+        rule.onNodeWithTag("deshacer").performClick()
         rule.waitForIdle()
         assertEquals(TaskItem("a", "Tender la ropa", createdAt = 0, priority = 1), store.data.value.tasks.single())
+        assertTrue(store.data.value.trash.isEmpty())
     }
 
     @Test fun deslizarALaIzquierdaPospone() {
@@ -621,7 +623,9 @@ class FuncionesAgendaTest {
         val store = Store()
         val t = TaskItem("a", "Algo", createdAt = 0)
         store.update { it.copy(tasks = listOf(t)) }
-        store.restoreTask(t)
-        assertEquals(1, store.data.value.tasks.size)
+        store.deleteTask("a")
+        store.update { it.copy(tasks = listOf(t)) }
+        assertTrue(store.restoreTrashed(store.data.value.trash.single().id))
+        assertEquals(1, store.data.value.tasks.size); assertTrue(store.data.value.trash.isEmpty())
     }
 }

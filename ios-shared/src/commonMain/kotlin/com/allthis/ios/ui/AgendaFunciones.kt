@@ -86,7 +86,6 @@ import com.allthis.ios.data.dismissTaskHint
 import com.allthis.ios.data.enableAppleReminders
 import com.allthis.ios.data.moveTask
 import com.allthis.ios.data.removeOwnCalendar
-import com.allthis.ios.data.restoreTask
 import com.allthis.ios.data.sendTaskToReminders
 import com.allthis.ios.data.setAppleReminderList
 import com.allthis.ios.data.setOwnCalendar
@@ -210,11 +209,10 @@ internal fun WeekReviewScreen(data: AppData, store: Store, go: (Screen) -> Unit,
     val today = Format.today()
     val r = remember(data, today) { WeekReview.build(data, today) }
     val monday = AgendaCalendar.weekStart(today).plus(7, DateTimeUnit.DAY)
-    var undo by remember { mutableStateOf<TaskItem?>(null) }
     var msg by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Tu semana", back, icon = AllThisIcons.Week)
-        LazyColumn(Modifier.weight(1f).testTag("repaso-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.weight(1f).testTag("repaso-lista"), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 16.dp + LocalBottomNotice.current.space), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item(key = "cabecera") { Text("Del ${Format.date(r.from.toString())} al ${Format.date(r.to.toString())}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.InkSoft) }
             item(key = "hecho") {
                 AllThisCard(Modifier.fillMaxWidth().testTag("repaso-hecho")) {
@@ -245,7 +243,7 @@ internal fun WeekReviewScreen(data: AppData, store: Store, go: (Screen) -> Unit,
                             Modifier.testTag("repaso-lunes-${t.id}"))
                         if (t.due != null && !Repeat.isOn(t.repeat)) SubtleButton("Algún día", { store.moveTask(t.id, null); msg = "«${t.title}» queda sin fecha (en «Sin fecha»)." },
                             Modifier.testTag("repaso-algun-dia-${t.id}"))
-                        SubtleButton("Quitar", { store.deleteTask(t.id); undo = t; msg = null }, Modifier.testTag("repaso-quitar-${t.id}"), color = AllThisColors.Danger)
+                        SubtleButton("Quitar", { store.deleteTask(t.id, sticky = true); msg = null }, Modifier.testTag("repaso-quitar-${t.id}"), color = AllThisColors.Danger)
                     }
                 }
             }
@@ -261,21 +259,6 @@ internal fun WeekReviewScreen(data: AppData, store: Store, go: (Screen) -> Unit,
             }
             item(key = "ir-tareas") { SubtleButton("Ver todas las tareas ›", { go(Screen.Tasks) }) }
             msg?.let { m -> item(key = "mensaje") { Text(m, color = AllThisColors.Ink, modifier = Modifier.testTag("repaso-mensaje")) } }
-        }
-        undo?.let { t -> UndoBar("Tarea «${t.title}» quitada.", { store.restoreTask(t); undo = null }) { undo = null } }
-    }
-}
-
-// ---------- Deshacer ----------
-
-/** Barra con «Deshacer» tras borrar (se queda hasta tocarla o cerrarla: un temporizador se la llevaría antes de poder leerla). */
-@Composable
-internal fun UndoBar(text: String, onUndo: () -> Unit, onClose: () -> Unit) {
-    AllThisCard(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).testTag("barra-deshacer"), contentPadding = PaddingValues(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text, color = AllThisColors.Ink, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            SubtleButton("Deshacer", onUndo, Modifier.testTag("deshacer-borrado"), icon = AllThisIcons.Undo)
-            IconButton(onClose) { Icon(AllThisIcons.Close, "Cerrar", tint = AllThisColors.InkMuted, modifier = Modifier.size(18.dp)) }
         }
     }
 }
@@ -368,7 +351,7 @@ internal fun Modifier.horizontalSwipe(key: Any, onPrev: () -> Unit, onNext: () -
 // ---------- Tareas atascadas y repeticiones ----------
 
 @Composable
-internal fun TaskHintsCard(data: AppData, store: Store, onEdit: (String) -> Unit, onDeleted: (TaskItem) -> Unit) {
+internal fun TaskHintsCard(data: AppData, store: Store, onEdit: (String) -> Unit) {
     val hints = remember(data.tasks, data.taskHintsDismissed) { TaskPatterns.hints(data.tasks, data.taskHintsDismissed, Format.today()) }
     var msg by remember { mutableStateOf<String?>(null) }
     var splitting by remember { mutableStateOf<TaskHint?>(null) }
@@ -383,7 +366,7 @@ internal fun TaskHintsCard(data: AppData, store: Store, onEdit: (String) -> Unit
                         SubtleButton("Partirla", { splitting = h }, Modifier.testTag("sugerencia-partir"))
                         SubtleButton("Otro día", { h.taskId?.let(onEdit) }, Modifier.testTag("sugerencia-otro-dia"))
                         SubtleButton("Quitarla", {
-                            data.tasks.firstOrNull { it.id == h.taskId }?.let { t -> store.deleteTask(t.id); onDeleted(t) }
+                            h.taskId?.let { store.deleteTask(it, sticky = true) }
                         }, Modifier.testTag("sugerencia-quitar"), color = AllThisColors.Danger)
                     }
                     else -> SubtleButton("Aplicar", { msg = store.applyTaskHint(h) }, Modifier.testTag("sugerencia-aplicar"))

@@ -120,6 +120,18 @@ object DeletedItems {
         return base.copy(trash = listOf(item) + base.trash)
     }
 
+    /** Lleva varios a la papelera de una vez, sin escribir nada. Devuelve los datos y la entrada de cada uno (los que ya no están se saltan). */
+    internal fun trashIn(d: AppData, kind: String, ids: Collection<String>, now: Long, newId: () -> String): Pair<AppData, Map<String, String>> {
+        var out = d
+        val entries = mutableMapOf<String, String>()
+        for (id in ids) {
+            val t = entry(out, kind, id, now, newId()) ?: continue
+            out = remove(out, kind, id, t)
+            entries[id] = t.id
+        }
+        return out to entries
+    }
+
     /**
      * Devuelve [t] a su lista y lo quita de la papelera. Si ya hay uno con el mismo identificador (p. ej. traído de una copia),
      * no se duplica: solo sale de la papelera. Si el texto guardado no se entiende, no se toca nada (null).
@@ -186,36 +198,73 @@ object DeletedItems {
     }
 }
 
+/** Lo que se puede deshacer, con su sección ([node]): si está protegida y cerrada, no se deshace hasta abrirla. */
+internal sealed interface Undoable {
+    val node: String
+    /** Un elemento borrado: vuelve de la papelera. */
+    data class Trashed(val id: String, override val node: String) : Undoable
+    /** Un cambio en varias tareas a la vez (ver [LotUndo]). */
+    class Tasks(val lot: LotUndo<TaskItem>) : Undoable { override val node get() = "agenda.reminders" }
+}
+
 /**
- * Barra «Deshacer» (la pinta App.kt durante unos segundos) y lo último borrado en esta sesión (para agitar el iPhone).
+ * Barra «Deshacer» (la pinta App.kt) y lo último que se puede deshacer en esta sesión (para agitar el iPhone).
  * Estado en un MutableStateFlow: se escribe desde el hilo principal (los delete* del [Store]) y la pantalla lo lee con collectAsState.
  */
-object UndoCenter {
-    /** Lo que se enseña en la barra, con un texto de resultado si ya se ha deshecho. */
-    data class Notice(val item: TrashedItem, val text: String, val undone: Boolean = false, val seq: Long = 0)
+internal object UndoCenter {
+    /**
+     * Lo que se enseña en la barra. [undo] null: solo dice algo («Nota recuperada»). [sticky]: no se va sola, porque un temporizador se la
+     * llevaría antes de poder leerla, y solo sale en Tareas y en el repaso; al volver a ellas sigue ahí hasta deshacer o cerrarla.
+     */
+    data class Notice(val text: String, val undo: Undoable? = null, val sticky: Boolean = false, val seq: Long = 0)
 
     private val _notice = MutableStateFlow<Notice?>(null)
     val notice: StateFlow<Notice?> = _notice
-    /** Lo último borrado en esta sesión (no se guarda: agitar no recupera algo de hace días). */
-    internal var lastId: String? = null
+    /** Lo último que se puede deshacer en esta sesión (no se guarda: agitar no recupera algo de hace días). */
+    var last: Undoable? = null
         private set
+    /** La barra que se queda, mientras otra dice algo unos segundos. */
+    private var held: Notice? = null
     private var seq = 0L
 
-    /** Segundos que se enseña la barra. */
+    /** Segundos que se enseña la barra que se va sola. */
     const val SECONDS = 8
 
-    internal fun posted(t: TrashedItem) { lastId = t.id; _notice.value = Notice(t, DeletedItems.undoText(t), seq = ++seq) }
-    internal fun restored(t: TrashedItem) { if (lastId == t.id) lastId = null; _notice.value = Notice(t, DeletedItems.restoredText(t), undone = true, seq = ++seq) }
+    fun posted(t: TrashedItem, sticky: Boolean) =
+        offer(Undoable.Trashed(t.id, t.node), if (sticky) "${DeletedItems.undoText(t)}: «${short(DeletedItems.shownLabel(t))}»" else DeletedItems.undoText(t), sticky)
+    /** Un cambio en varios a la vez. */
+    fun changed(u: Undoable, text: String) = offer(u, text, true)
+    fun restored(t: TrashedItem) { if ((last as? Undoable.Trashed)?.id == t.id) undone(DeletedItems.restoredText(t)) else say(DeletedItems.restoredText(t)) }
+    /** Lo último ya está deshecho: un segundo toque o agitar no hacen nada más. */
+    fun undone(text: String) { last = null; held = null; say(text) }
     /** Agitar sin nada que deshacer: se dice, sin tocar nada. */
-    internal fun nothing() { _notice.value = Notice(TrashedItem("", "", "", "", "", 0), "No hay nada borrado que deshacer.", undone = true, seq = ++seq) }
-    fun dismiss() { _notice.value = null }
-    /** Solo para las pruebas: empieza sin nada. */
-    fun reset() { _notice.value = null; lastId = null }
+    fun nothing() = undone("No hay nada que deshacer.")
+    /** Se ha borrado definitivamente: ya no se puede ofrecer deshacerlo (los lotes se saltan solos lo que ya no está). */
+    fun purged(id: String) {
+        if ((last as? Undoable.Trashed)?.id != id) return
+        last = null; held = null
+        if (_notice.value?.undo != null) _notice.value = null
+    }
+    /** Agitar con la sección cerrada: no se toca nada y se puede deshacer al abrirla. */
+    fun closed() = say("Abre la sección para deshacer.")
+    /** Quita lo que se ve. Si era un aviso de paso, vuelve la barra que se queda. */
+    fun dismiss() { if (_notice.value?.sticky == true) held = null; _notice.value = held }
+    /** Al abrir una ventana nueva (y en las pruebas): empieza sin nada. */
+    fun reset() { _notice.value = null; held = null; last = null }
+
+    private fun offer(u: Undoable, text: String, sticky: Boolean) {
+        last = u
+        val n = Notice(text, u, sticky, ++seq)
+        held = n.takeIf { sticky }
+        _notice.value = n
+    }
+    private fun short(s: String) = if (s.length > 80) s.take(79).trimEnd() + "…" else s
+    private fun say(text: String) { _notice.value = Notice(text, seq = ++seq) }
 }
 
 /**
  * Puente con Swift para el gesto de agitar el iPhone (iosApp/AllThis/Shake.swift llama a [shaken] desde `motionEnded`).
- * App.kt escucha [shakes] y recupera lo último borrado en esta sesión.
+ * App.kt escucha [shakes] y deshace lo último de esta sesión ([undoLast]).
  */
 object ShakeBridge {
     private val _shakes = MutableStateFlow(0)
@@ -226,34 +275,41 @@ object ShakeBridge {
 // ── Operaciones del Store ──
 
 /** Mueve a «Eliminados recientemente» y enseña la barra de «Deshacer». Devuelve lo guardado (null si ya no estaba). */
-fun Store.moveToTrash(kind: String, id: String): TrashedItem? {
+fun Store.moveToTrash(kind: String, id: String, sticky: Boolean = false): TrashedItem? {
     var saved: TrashedItem? = null
     update { d ->
         val t = DeletedItems.entry(d, kind, id, Store.now(), newKey()) ?: return@update d
         saved = t
         DeletedItems.remove(d, kind, id, t)
     }
-    saved?.let(UndoCenter::posted)
+    saved?.let { UndoCenter.posted(it, sticky) }
     return saved
 }
 
-/** Devuelve a su sitio lo que estaba en la papelera. false si ya no estaba o no se pudo leer (no se cambia nada). */
+/** Devuelve a su sitio lo que estaba en la papelera. false si ya no estaba, no se pudo leer o no se pudo guardar (no se cambia nada). */
 fun Store.restoreTrashed(trashId: String): Boolean {
     val t = data.value.trash.firstOrNull { it.id == trashId } ?: return false
-    var ok = false
     // Familia (revisión del 10-dic): la cuenta atrás de un cumpleaños que ya tiene otra vuelve sin enlazar y sin avisos (nunca dos avisos).
-    update { d -> DeletedItems.restore(d, Family.withoutBirthdayClash(d, t))?.also { ok = true } ?: d }
+    val back = DeletedItems.restore(data.value, Family.withoutBirthdayClash(data.value, t)) ?: return false
     // Familia (10-dic): al recuperar una persona vuelve también su cuenta atrás de cumpleaños, si se borró con ella.
-    if (ok) Family.birthdayInTrash(data.value, t)?.let { c -> update { d -> DeletedItems.restore(d, c) ?: d } }
-    if (ok) UndoCenter.restored(t)
-    return ok
+    val all = Family.birthdayInTrash(back, t)?.let { DeletedItems.restore(back, it) } ?: back
+    if (!commit { all }) return false
+    UndoCenter.restored(t)
+    return true
 }
 
-/** Agitar el iPhone: recupera lo último borrado en esta sesión (si sigue en la papelera). */
-fun Store.undoLastDeletion(): Boolean {
-    val id = UndoCenter.lastId
-    if (id == null || data.value.trash.none { it.id == id }) { UndoCenter.nothing(); return false }
-    return restoreTrashed(id)
+/** Lo que hacen el botón «Deshacer» y agitar el iPhone. False si no se ha deshecho nada. */
+internal fun Store.undo(u: Undoable): Boolean = when (u) {
+    is Undoable.Trashed -> if (data.value.trash.none { it.id == u.id }) { UndoCenter.nothing(); false } else restoreTrashed(u.id)
+    is Undoable.Tasks -> undoTasks(u)
+}
+
+/** Agitar el iPhone: deshace lo último de esta sesión, salvo que su sección esté protegida y cerrada ([locked]). */
+internal fun Store.undoLast(locked: Set<String>): Boolean {
+    val u = UndoCenter.last
+    if (u == null) { UndoCenter.nothing(); return false }
+    if (u.node in locked) { UndoCenter.closed(); return false }
+    return undo(u)
 }
 
 /**
@@ -263,6 +319,7 @@ fun Store.undoLastDeletion(): Boolean {
 fun Store.purgeTrashed(trashId: String) {
     val t = data.value.trash.firstOrNull { it.id == trashId } ?: return
     update { d -> d.copy(trash = d.trash.filterNot { it.id == trashId }) }
+    UndoCenter.purged(trashId)
     DeletedItems.photoOf(t)?.let { p ->
         if (p !in IPhoneBackup.filePaths(data.value) && flush()) runCatching { Device.delete(p) }
     }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,21 +45,29 @@ import com.allthis.ios.data.UndoCenter
 import com.allthis.ios.data.purgeAllTrashed
 import com.allthis.ios.data.purgeTrashed
 import com.allthis.ios.data.restoreTrashed
+import com.allthis.ios.data.undo
 
 /**
- * Barra «Nota borrada · Deshacer» (9-dic): sale abajo unos [UndoCenter.SECONDS] segundos tras borrar algo. Lo borrado ya está en
- * «Eliminados recientemente»; deshacer lo devuelve a su sitio. VoiceOver la lee al aparecer.
+ * Barra «Nota borrada · Deshacer» (9-dic): sale abajo unos [UndoCenter.SECONDS] segundos tras borrar algo, o hasta cerrarla si es de
+ * las que se quedan. Lo borrado ya está en «Eliminados recientemente»; deshacer lo devuelve a su sitio. VoiceOver la lee al aparecer.
  */
 @Composable
 internal fun UndoBar(notice: UndoCenter.Notice, store: Store, modifier: Modifier = Modifier) {
-    LaunchedEffect(notice.seq) {
+    if (!notice.sticky) LaunchedEffect(notice.seq) {
         kotlinx.coroutines.delay(UndoCenter.SECONDS * 1000L)
         if (UndoCenter.notice.value?.seq == notice.seq) UndoCenter.dismiss()
     }
     AllThisCard(modifier.fillMaxWidth().testTag("barra-deshacer").semantics { liveRegion = LiveRegionMode.Polite }, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        val undo = notice.undo
+        if (notice.sticky && undo != null) {
+            Text(notice.text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("barra-deshacer-texto"))
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                SubtleButton("Deshacer", { store.undo(undo) }, Modifier.heightIn(min = 48.dp).testTag("deshacer"), icon = AllThisIcons.Undo)
+                SubtleButton("Cerrar", { UndoCenter.dismiss() }, Modifier.heightIn(min = 48.dp).testTag("deshacer-cerrar"))
+            }
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
             Text(notice.text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).testTag("barra-deshacer-texto"))
-            if (!notice.undone) SubtleButton("Deshacer", { store.restoreTrashed(notice.item.id) }, Modifier.testTag("deshacer"), icon = AllThisIcons.Undo)
+            if (undo != null) SubtleButton("Deshacer", { store.undo(undo) }, Modifier.testTag("deshacer"), icon = AllThisIcons.Undo)
             else SubtleButton("Cerrar", { UndoCenter.dismiss() }, Modifier.testTag("deshacer-cerrar"))
         }
     }

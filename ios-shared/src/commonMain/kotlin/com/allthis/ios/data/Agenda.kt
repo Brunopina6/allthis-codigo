@@ -483,6 +483,24 @@ internal object Tasks {
         return listOf(t.copy(due = next.toString(), anchor = anchor.toString(), snoozeUntil = null, snoozeCount = 0), doneCopy)
     }
 
+    /** [tasks] tras marcar o desmarcar la tarea [id]. Lo usan la casilla, los lotes y el botón «Hecho» de los avisos. */
+    fun toggleIn(tasks: List<TaskItem>, id: String, today: LocalDate, now: Long): List<TaskItem> {
+        val t = tasks.firstOrNull { it.id == id } ?: return tasks
+        // Desmarcar la última copia hecha de una tarea que se repite devuelve la serie a esa fecha (sin duplicarla).
+        TaskUndo.reopen(t, tasks)?.let { return it }
+        val repl = toggle(t, today, now)
+        val extra = repl.drop(1)
+        val ids = extra.map { it.id }.toSet()
+        return tasks.filterNot { it.id in ids }.flatMap { if (it.id == id) listOf(repl.first()) else listOf(it) } + extra
+    }
+
+    /**
+     * [t] en otro día, con la misma hora. Si se repite solo se mueve esta vez: la serie sigue contando desde su ancla. Lo pospuesto era
+     * para el día de antes, así que se quita.
+     */
+    fun moved(t: TaskItem, due: String): TaskItem =
+        t.copy(due = due, anchor = if (Repeat.isOn(t.repeat)) t.anchor ?: t.due else null, snoozeUntil = null, snoozeCount = 0)
+
     /** Posponer solo mueve el aviso: no cambia la fecha ni avanza la repetición. */
     fun snooze(t: TaskItem, s: Snooze, now: LocalDateTime, hour: Int, shortMinutes: Int = 10): TaskItem {
         val at = when (s) {

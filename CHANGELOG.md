@@ -1,5 +1,14 @@
 # Changelog
 
+## Sin versión · Tareas · 25-dic-2026 · sin publicar
+
+- **Elige varias tareas a la vez** con «Seleccionar» y márcalas como hechas, cámbiales la fecha o bórralas de un toque.
+- **Un solo «Deshacer» para todas.** En Tareas y en el repaso de la semana, la barra se queda hasta que la usas o la cierras, también si sales y vuelves.
+- Agitar el iPhone deshace lo último, también un cambio en varias tareas. Si la sección está protegida y cerrada, no toca nada.
+- Una tarea que se repite no se adelanta desde aquí (saldría dos veces), y te lo dice.
+- Si no se puede guardar, no cambia nada y lo elegido sigue marcado.
+- Al borrar deslizando ya no salen dos barras. En los temas de cristal, los avisos de abajo se leen bien. El campo de fecha ya no parte las palabras con letra grande.
+
 ## Sin versión · Documentos · 25-dic-2026 · sin publicar
 
 - **Si falta algo en el texto de un documento, te lo dice**: qué páginas no se han leído, si hay una imagen sin leer o si pasa de 60 páginas.

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,16 +54,22 @@ import com.allthis.ios.data.AppleRemindersFeed
 import com.allthis.ios.data.Feedback
 import com.allthis.ios.data.HapticKind
 import com.allthis.ios.data.ReminderFeed
-import com.allthis.ios.data.restoreTask
 import com.allthis.ios.data.Format
 import com.allthis.ios.data.HourMin
 import com.allthis.ios.data.Repeat
 import com.allthis.ios.data.Snooze
+import com.allthis.ios.data.LotEnd
+import com.allthis.ios.data.LotReport
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.TaskItem
 import com.allthis.ios.data.TaskLists
 import com.allthis.ios.data.TaskView
+import com.allthis.ios.data.TaskLots
 import com.allthis.ios.data.Tasks
+import com.allthis.ios.data.completeTasks
+import com.allthis.ios.data.moveTasks
+import com.allthis.ios.data.trashTasks
+import com.allthis.ios.OverrideBack
 
 // ---------- Tareas: vistas (hoy, vencidas, próximas, sin fecha, hechas), posponer y edición ----------
 
@@ -72,9 +79,14 @@ internal fun TasksScreen(data: AppData, store: Store, onEdit: (String?) -> Unit,
     var due by remember { mutableStateOf<String?>(null) }
     var view by remember { mutableStateOf(TaskView.ALL) }
     var snoozing by remember { mutableStateOf<TaskItem?>(null) }
-    // Deslizar a la izquierda (posponer o borrar) y «Deshacer» tras borrar.
+    // Deslizar a la izquierda: posponer o borrar.
     var swiped by remember { mutableStateOf<TaskItem?>(null) }
-    var undo by remember { mutableStateOf<TaskItem?>(null) }
+    // Elegir varias: hecha, cambiar fecha o borrar de una vez, con un solo «Deshacer».
+    val pick = remember { PickState() }
+    var dating by remember { mutableStateOf(false) }
+    var trashing by remember { mutableStateOf(false) }
+    val notice = LocalBottomNotice.current
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
     // Recordatorios de Apple (si se activaron en Ajustes): se leen al abrir Tareas.
     LaunchedEffect(data.appleRemindersOn, data.appleReminderLists) { AppleRemindersFeed.refresh(data) }
     val appleAll by AppleRemindersFeed.items.collectAsState()
@@ -83,12 +95,37 @@ internal fun TasksScreen(data: AppData, store: Store, onEdit: (String?) -> Unit,
     val focus = LocalFocusManager.current
     val today = Format.today().toString()
     val tasks = data.tasks
-    Column(Modifier.fillMaxSize()) {
-        ScreenTopBar("Tareas", onBack, icon = AllThisIcons.Reminders) {
-            IconButton({ onEdit(null) }) { Icon(AllThisIcons.Add, "Nueva tarea con detalles", tint = AllThisColors.SageDark) }
+    // Lo que se ve en esta vista, por grupos: la lista y «Todas» usan lo mismo.
+    val groups = remember(tasks, view, today) {
+        val views = if (view == TaskView.ALL) listOf(TaskView.OVERDUE, TaskView.TODAY, TaskView.UPCOMING, TaskView.UNDATED, TaskView.DONE) else listOf(view)
+        views.map { v ->
+            val all = Tasks.list(tasks, v, today)
+            // Las hechas crecen sin fin (cada ciclo de una tarea que se repite deja una): en «Todas», las últimas; todas en «Hechas».
+            TaskGroup(v, if (view == TaskView.ALL && v == TaskView.DONE) TaskLists.doneShown(all) else all, all.size)
+        }.filter { it.shown.isNotEmpty() }
+    }
+    val shown = remember(groups) { groups.flatMap { g -> g.shown.map { it.id } } }
+    val chosen = pick.now(shown).toSet()
+    val show: (TaskView) -> Unit = { view = it; pick.clear() }
+    val act: ((Set<String>) -> LotReport) -> Unit = { change ->
+        pick.run(shown) { ids ->
+            val r = change(ids)
+            if (r.end == LotEnd.DONE) { Feedback.play(data, HapticKind.SUCCESS); null } else r.text
         }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item(key = "nueva") {
+    }
+    OverrideBack(pick.on) { pick.stop() }
+    val row: @Composable (TaskItem) -> Unit = { t ->
+        if (pick.on) PickRow(t.id in pick, { pick.toggle(t.id) }, Modifier.testTag("elegir-tarea-${t.id}")) { TaskText(t, today, data.places) }
+        else SwipeRow(data, Modifier.testTag("fila-tarea-${t.id}"), if (t.done) "Pendiente" else "Hecho", { store.toggleTask(t.id) }, { swiped = t }) {
+            TaskRow(t, today, data.places, { toggle(t) }, { onEdit(t.id) }, { snoozing = t }) { store.deleteTask(t.id, sticky = true) }
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        ScreenTopBar("Tareas", { if (pick.on) pick.stop() else onBack() }, icon = AllThisIcons.Reminders) {
+            if (!pick.on) IconButton({ onEdit(null) }) { Icon(AllThisIcons.Add, "Nueva tarea con detalles", tint = AllThisColors.SageDark) }
+        }
+        LazyColumn(Modifier.weight(1f).testTag("lista-tareas"), scroll, contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 16.dp + if (pick.on) 0.dp else notice.space), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!pick.on) item(key = "nueva") {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     AllThisTextField(title, { title = it }, "Nueva tarea", Modifier.fillMaxWidth().testTag("tarea-titulo"))
                     Spacer(Modifier.height(8.dp))
@@ -98,46 +135,78 @@ internal fun TasksScreen(data: AppData, store: Store, onEdit: (String?) -> Unit,
                     SubtleButton("Con hora, prioridad, repetición o avisos ›", { onEdit(null) })
                 }
             }
-            item(key = "vistas") { ChoiceChips(TaskView.entries, view, { it.label }, { view = it }, Modifier.testTag("vistas-tareas")) }
+            item(key = "vistas") { ChoiceChips(TaskView.entries, view, { it.label }, show, Modifier.testTag("vistas-tareas")) }
             // Tareas atascadas, repeticiones a mano y hora habitual (sin IA ni red; nada cambia hasta tocar un botón).
             // Tareas que siguen insistiendo (plan 3.2 c, 10-dic): «Dejar de insistir» también desde aquí, según los datos.
-            item(key = "insistiendo") { NaggingCard(data, store) }
-            item(key = "sugerencias") { TaskHintsCard(data, store, { onEdit(it) }) { undo = it } }
-            item(key = "repaso") { SubtleButton("Repaso de la semana ›", onWeek, Modifier.testTag("ir-repaso"), icon = AllThisIcons.Week) }
-            when (view) {
+            if (!pick.on) {
+                item(key = "insistiendo") { NaggingCard(data, store) }
+                item(key = "sugerencias") { TaskHintsCard(data, store, { onEdit(it) }) }
+                item(key = "repaso") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SubtleButton("Repaso de la semana ›", onWeek, Modifier.testTag("ir-repaso"), icon = AllThisIcons.Week)
+                        if (shown.isNotEmpty()) SubtleButton("Seleccionar", { focus.clearFocus(); pick.start(); scroll.requestScrollToItem(0) }, Modifier.heightIn(min = 48.dp).testTag("elegir-empezar"), icon = AllThisIcons.Check)
+                    }
+                }
+            }
+            // Los Recordatorios de Apple no son tareas de AllThis: no se eligen.
+            if (!pick.on) when (view) {
                 TaskView.ALL -> appleReminderItems(data, appleAll, appleMsg, today)
                 TaskView.TODAY -> appleReminderItems(data, ReminderFeed.today(appleAll, today), appleMsg, today)
                 else -> {}
             }
             if (tasks.isEmpty()) item(key = "vacio") { EmptyState(AllThisIcons.Reminders, "Sin tareas", "Escribe arriba la primera.") }
             else if (view == TaskView.ALL) {
-                listOf(TaskView.OVERDUE, TaskView.TODAY, TaskView.UPCOMING, TaskView.UNDATED, TaskView.DONE).forEach { v ->
-                    val all = Tasks.list(tasks, v, today)
-                    // Las hechas crecen sin fin (cada ciclo de una tarea que se repite deja una): aquí, las últimas; todas en «Hechas».
-                    val list = if (v == TaskView.DONE) TaskLists.doneShown(all) else all
-                    if (list.isNotEmpty()) {
-                        item(key = "h-$v") {
-                            Text("${v.label} (${all.size})", style = MaterialTheme.typography.titleSmall,
-                                color = if (v == TaskView.OVERDUE) AllThisColors.Danger else AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp))
-                        }
-                        items(list, key = { it.id }) { t -> SwipeRow(data, Modifier.testTag("fila-tarea-${t.id}"), if (t.done) "Pendiente" else "Hecho", { store.toggleTask(t.id) }, { swiped = t }) { TaskRow(t, today, data.places, { toggle(t) }, { onEdit(t.id) }, { snoozing = t }) { store.deleteTask(t.id) } } }
-                        if (all.size > list.size) item(key = "ver-hechas") {
-                            SubtleButton("Ver las ${all.size} hechas ›", { view = TaskView.DONE }, Modifier.testTag("ver-todas-hechas"))
-                        }
+                groups.forEach { (v, list, size) ->
+                    item(key = "h-$v") {
+                        Text("${v.label} ($size)", style = MaterialTheme.typography.titleSmall,
+                            color = if (v == TaskView.OVERDUE) AllThisColors.Danger else AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp))
+                    }
+                    items(list, key = { it.id }) { t -> row(t) }
+                    if (size > list.size) item(key = "ver-hechas") {
+                        SubtleButton("Ver las $size hechas ›", { show(TaskView.DONE) }, Modifier.testTag("ver-todas-hechas"))
                     }
                 }
             } else {
-                val list = Tasks.list(tasks, view, today)
-                if (list.isEmpty()) item(key = "vacio-vista") { EmptyState(AllThisIcons.Check, "Nada en «${view.label}»", "Cambia de vista para ver las demás.") }
-                items(list, key = { it.id }) { t -> SwipeRow(data, Modifier.testTag("fila-tarea-${t.id}"), if (t.done) "Pendiente" else "Hecho", { store.toggleTask(t.id) }, { swiped = t }) { TaskRow(t, today, data.places, { toggle(t) }, { onEdit(t.id) }, { snoozing = t }) { store.deleteTask(t.id) } } }
+                if (groups.isEmpty()) item(key = "vacio-vista") { EmptyState(AllThisIcons.Check, "Nada en «${view.label}»", "Cambia de vista para ver las demás.") }
+                items(groups.flatMap { it.shown }, key = { it.id }) { t -> row(t) }
             }
         }
-        undo?.let { t -> UndoBar("Tarea «${t.title}» borrada.", { store.restoreTask(t); undo = null }) { undo = null } }
+        if (pick.on) {
+            // Con solo hechas elegidas no hay nada que completar ni que cambiar de día.
+            val open = tasks.count { it.id in chosen && !it.done }
+            PickBar(chosen.size, shown.size, "Toca las tareas que quieras", pick.message, { pick.all(shown) }, { pick.stop() }, listOfNotNull(
+                if (open > 0 || chosen.isEmpty()) PickAction(if (open == 1) "Hecha" else "Hechas", AllThisIcons.Check, "elegir-hechas") { act(store::completeTasks) } else null,
+                if (open > 0 || chosen.isEmpty()) PickAction("Cambiar fecha", AllThisIcons.Calendar, "elegir-mover") { dating = true } else null,
+                PickAction("Borrar", AllThisIcons.Delete, "elegir-borrar", danger = true) { if (chosen.size >= TaskLots.ASK_FROM) trashing = true else act(store::trashTasks) },
+            ))
+        }
     }
+    // Si lo elegido desaparece o queda hecho con la pregunta abierta (un aviso, por ejemplo), la pregunta se cierra.
+    if (dating && pick.on && tasks.any { it.id in chosen && !it.done }) TaskDateDialog(tasks.filter { it.id in chosen }, Format.today(), { day -> dating = false; act { store.moveTasks(it, day) } }) { dating = false }
+    else dating = false
+    if (trashing && pick.on && chosen.isNotEmpty()) TaskTrashDialog(chosen.size, { trashing = false; act(store::trashTasks) }) { trashing = false }
+    else trashing = false
     swiped?.let { t ->
-        SwipeActionsDialog(t, data.snoozeMinutes, { sn -> store.snoozeTask(t.id, sn); swiped = null }, { store.deleteTask(t.id); undo = t; swiped = null }) { swiped = null }
+        SwipeActionsDialog(t, data.snoozeMinutes, { sn -> store.snoozeTask(t.id, sn); swiped = null }, { store.deleteTask(t.id, sticky = true); swiped = null }) { swiped = null }
     }
     snoozing?.let { t -> SnoozeDialog(t, data.snoozeMinutes, { s -> store.snoozeTask(t.id, s); snoozing = null }) { snoozing = null } }
+}
+
+/** Las tareas de una vista que se enseñan y cuántas hay en total. */
+private data class TaskGroup(val view: TaskView, val shown: List<TaskItem>, val size: Int)
+
+/** Título, cuándo, avisos y prioridad: lo mismo en la lista y al elegir varias. */
+@Composable
+private fun TaskText(t: TaskItem, today: String, places: List<com.allthis.ios.data.Place>) {
+    Text(t.title, style = MaterialTheme.typography.bodyLarge, color = if (t.done) AllThisColors.InkMuted else AllThisColors.Ink,
+        textDecoration = if (t.done) TextDecoration.LineThrough else null)
+    Tasks.whenText(t, today)?.let { w ->
+        val late = !t.done && t.due != null && t.due < today
+        Text(w, style = MaterialTheme.typography.bodySmall, color = if (late) AllThisColors.Danger else AllThisColors.InkSoft)
+    }
+    Tasks.meta(t, places)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
+    if (t.priority > 0 && !t.done) Pill(Tasks.priorities[t.priority.coerceIn(0, 2)].second,
+        container = if (t.priority >= 2) AllThisColors.PeachContainer else AllThisColors.YellowContainer, content = AllThisColors.Ink)
 }
 
 @Composable
@@ -149,17 +218,7 @@ private fun TaskRow(t: TaskItem, today: String, places: List<com.allthis.ios.dat
                 Icon(if (t.done) AllThisIcons.Check else AllThisIcons.Bell, null, tint = if (t.done) AllThisColors.Sage else AllThisColors.Bell)
             } else RoundCheck(t.done, t.title, onToggle)
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(t.title, style = MaterialTheme.typography.bodyLarge, color = if (t.done) AllThisColors.InkMuted else AllThisColors.Ink,
-                    textDecoration = if (t.done) TextDecoration.LineThrough else null)
-                Tasks.whenText(t, today)?.let { w ->
-                    val late = !t.done && t.due != null && t.due < today
-                    Text(w, style = MaterialTheme.typography.bodySmall, color = if (late) AllThisColors.Danger else AllThisColors.InkSoft)
-                }
-                Tasks.meta(t, places)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
-                if (t.priority > 0 && !t.done) Pill(Tasks.priorities[t.priority.coerceIn(0, 2)].second,
-                    container = if (t.priority >= 2) AllThisColors.PeachContainer else AllThisColors.YellowContainer, content = AllThisColors.Ink)
-            }
+            Column(Modifier.weight(1f)) { TaskText(t, today, places) }
             if (!t.done) IconButton(onSnooze) { Icon(AllThisIcons.Snooze, "Posponer tarea", tint = AllThisColors.InkMuted, modifier = Modifier.size(20.dp)) }
             IconButton(onDelete) { Icon(AllThisIcons.Delete, "Borrar tarea", tint = AllThisColors.InkMuted, modifier = Modifier.size(20.dp)) }
         }

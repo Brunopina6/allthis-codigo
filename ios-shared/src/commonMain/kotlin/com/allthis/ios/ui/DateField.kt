@@ -51,8 +51,11 @@ fun DateField(label: String, iso: String?, onChange: (String?) -> Unit, modifier
     ) {
         Icon(AllThisIcons.Calendar, null, tint = AllThisColors.SageDark, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f))
-        Text(iso?.let(Format::date) ?: "Sin fecha", style = MaterialTheme.typography.bodyLarge, color = if (iso != null) AllThisColors.Ink else AllThisColors.InkMuted)
+        val name: @Composable (Modifier) -> Unit = { Text(label, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.InkSoft, modifier = it) }
+        val day: @Composable () -> Unit = { Text(iso?.let(Format::date) ?: "Sin fecha", style = MaterialTheme.typography.bodyLarge, color = if (iso != null) AllThisColors.Ink else AllThisColors.InkMuted) }
+        // Con letra grande no caben en la misma línea: el nombre se partía por la mitad de una palabra.
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.4f) androidx.compose.foundation.layout.Column(Modifier.weight(1f)) { name(Modifier); day() }
+        else { name(Modifier.weight(1f)); day() }
     }
     if (open) {
         val initial = iso?.let { runCatching { LocalDate.parse(it).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() }.getOrNull() }

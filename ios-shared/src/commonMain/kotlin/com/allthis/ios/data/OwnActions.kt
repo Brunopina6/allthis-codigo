@@ -531,8 +531,12 @@ object OwnActions {
         }
         // Quitar lo comprado: vuelven de «Eliminados recientemente» a la lista ([OwnUndo.ids] son las entradas de la papelera).
         "shop-cleared" -> {
-            u.ids.forEach { store.restoreTrashed(it) }
-            "Deshecho: lo comprado vuelve a estar en la lista."
+            val back = u.ids.count { store.restoreTrashed(it) }
+            when (back) {
+                u.ids.size -> "Deshecho: lo comprado vuelve a estar en la lista."
+                0 -> "No se ha podido deshacer. Mira en «Eliminados recientemente» (Ajustes)."
+                else -> "Han vuelto a la lista $back de ${u.ids.size}. Mira el resto en «Eliminados recientemente» (Ajustes)."
+            }
         }
         else -> null
     }

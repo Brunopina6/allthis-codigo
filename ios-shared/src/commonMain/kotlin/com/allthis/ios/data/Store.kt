@@ -235,16 +235,9 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     // Tareas
     fun addTask(title: String, due: String?, time: String? = null) = update { d -> d.copy(tasks = d.tasks + TaskItem(newId(), title.trim(), due, createdAt = now(), time = time?.takeIf { due != null })) }
     /** Marca o desmarca. Si se repite, avanza al siguiente ciclo y deja una copia hecha (ver [Tasks.toggle]). */
-    fun toggleTask(id: String) = update { d ->
-        val t = d.tasks.firstOrNull { it.id == id } ?: return@update d
-        // Desmarcar la última copia hecha de una tarea que se repite devuelve la serie a esa fecha (sin duplicarla).
-        TaskUndo.reopen(t, d.tasks)?.let { return@update d.copy(tasks = it) }
-        val repl = Tasks.toggle(t, Format.today(), now())
-        val extra = repl.drop(1)
-        val ids = extra.map { it.id }.toSet()
-        d.copy(tasks = d.tasks.filterNot { it.id in ids }.flatMap { if (it.id == id) listOf(repl.first()) else listOf(it) } + extra)
-    }
-    fun deleteTask(id: String) { moveToTrash(TrashKind.TASK, id) }
+    fun toggleTask(id: String) = update { d -> d.copy(tasks = Tasks.toggleIn(d.tasks, id, Format.today(), now())) }
+    /** [sticky]: la barra de «Deshacer» se queda hasta cerrarla (ver [UndoCenter]). */
+    fun deleteTask(id: String, sticky: Boolean = false) { moveToTrash(TrashKind.TASK, id, sticky) }
 
     /**
      * Crea o edita una tarea completa. Si cambian la fecha, la hora o la repetición, se quita lo pospuesto; si cambian la fecha o

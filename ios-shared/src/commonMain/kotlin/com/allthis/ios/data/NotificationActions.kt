@@ -62,12 +62,7 @@ object NotificationActions {
             }
             // «Dejar de insistir»: sigue avisando a su hora (si se pospone o se repite), pero sin repetir. No se borra nada.
             stopNag -> if (t.nagPaused) null else d.copy(tasks = d.tasks.map { if (it.id == id) it.copy(nagPaused = true) else it })
-            done -> {
-                val repl = Tasks.toggle(t, now.date, nowMs)
-                val extra = repl.drop(1)
-                val ids = extra.map { it.id }.toSet()
-                d.copy(tasks = d.tasks.filterNot { it.id in ids }.flatMap { if (it.id == id) listOf(repl.first()) else listOf(it) } + extra)
-            }
+            done -> d.copy(tasks = Tasks.toggleIn(d.tasks, id, now.date, nowMs))
             else -> null
         }
     }

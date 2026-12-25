@@ -49,7 +49,6 @@ import com.allthis.ios.data.setLightOn
 import com.allthis.ios.data.restoreTrashed
 import com.allthis.ios.data.stripDocLocations
 import com.allthis.ios.data.touchRecent
-import com.allthis.ios.data.undoLastDeletion
 import com.allthis.ios.ui.SettingsAnchor
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -219,7 +218,7 @@ class FuncionesInicioTest {
         // Sin nada que deshacer, lo dice y no cambia nada.
         ShakeBridge.shaken()
         rule.waitForIdle()
-        rule.onNodeWithText("No hay nada borrado que deshacer.").assertExists()
+        rule.onNodeWithText("No hay nada que deshacer.").assertExists()
         assertEquals(1, store.data.value.notes.size)
     }
 

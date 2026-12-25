@@ -1,5 +1,19 @@
 # Progreso
 
+## 25-dic-2026 · Elegir varias tareas y «Deshacer» común (hecho en el PC, 1.ª entrega de 4)
+
+- Orden del bloque «selección múltiple y panel de acciones»: 1 Tareas (esta), 2 panel de acciones en los resultados del buscador, 3 Documentos y enlaces, 4 Notas. Un historial general de operaciones sigue pendiente, no descartado.
+- «Seleccionar» en Tareas: hechas, cambiar la fecha o borrar. Una sola escritura para todas; si no se puede guardar, no cambia nada y lo elegido sigue marcado. Nunca se actúa sobre algo que no se ve. Borrar 11 o más pregunta.
+- «Deshacer» (`data/Lots.kt`, `UndoCenter`): devuelve el lote entero, también la serie de una tarea que se repite y su copia hecha. Lo que se haya cambiado después no se pisa, y se dice. Con la sección protegida y cerrada, ni la barra ni agitar tocan nada.
+- La barra se queda en Tareas y en el repaso hasta usarla o cerrarla; vuelve al regresar. Sustituye a las barras locales, que salían dobles y dejaban la tarea también en «Eliminados».
+- Una tarea que se repite no se adelanta desde aquí: al completarla, la siguiente volvería a ser la de su día.
+- Recuperar de «Eliminados» ya no dice «recuperada» si no se ha podido guardar. La casilla, el lote y el botón «Hecho» de los avisos usan la misma función.
+- De paso: los avisos de abajo son opacos en los temas de cristal y el campo de fecha no parte palabras con letra grande.
+- Diseño revisado antes de programar. Después, revisión independiente: ningún fallo de datos y 5 de pantalla, corregidos y con prueba. Esos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 92 de 92 clases y 1.419 pruebas en el PC. De 53 fallos provocados se detectan los 53, cinco de ellos tras reforzar las pruebas. Capturas a 320 y 430 con letra al 100, 150 y 200 %, y en todos los temas, vistas.
+- **Sin probar en un iPhone:** cómo lo lee VoiceOver, el gesto de agitar y la vibración. `Shake.swift` solo cambia un comentario.
+- Límite: «Deshacer» vive en la sesión. Cerrada la app, lo borrado se recupera en «Eliminados recientemente» de una en una; las hechas y las fechas cambiadas, a mano.
+
 ## 25-dic-2026 · Editor de vídeo, bloque 4r: tamaño y peso al exportar (hecho en el PC)
 
 - Se elige el tamaño por su lado corto: 720p, 1080p, 1440p (QHD) y 2160p (4K), en horizontal, vertical o cuadrado, además de Original. Aparte, la calidad: Alta, Normal o Ligera. De entrada, Original y Alta; la elección no se guarda.

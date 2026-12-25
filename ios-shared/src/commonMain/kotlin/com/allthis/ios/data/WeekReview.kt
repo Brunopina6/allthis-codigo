@@ -162,13 +162,6 @@ fun Store.setWeekReviewTime(hour: Int, minute: Int) = update { it.copy(weekRevie
  */
 fun Store.moveTask(id: String, due: String?) {
     val t = data.value.tasks.firstOrNull { it.id == id } ?: return
-    if (due != null && Repeat.isOn(t.repeat)) {
-        val anchor = t.anchor ?: t.due
-        update { d -> d.copy(tasks = d.tasks.map { if (it.id == id) it.copy(due = due, anchor = anchor, snoozeUntil = null, snoozeCount = 0) else it }) }
-        return
-    }
-    saveTask(if (due == null) t.copy(due = null, time = null, repeat = Repeat.NONE) else t.copy(due = due))
+    if (due == null) { saveTask(t.copy(due = null, time = null, repeat = Repeat.NONE)); return }
+    update { d -> d.copy(tasks = d.tasks.map { if (it.id == id) Tasks.moved(it, due) else it }) }
 }
-
-/** Vuelve a poner una tarea borrada con «Deshacer» (tal cual estaba). */
-fun Store.restoreTask(t: TaskItem) = update { d -> if (d.tasks.any { it.id == t.id }) d else d.copy(tasks = d.tasks + t) }
