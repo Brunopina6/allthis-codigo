@@ -18,7 +18,7 @@ automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch Autom
 copias: Backup BackupStream AutoBackup DriveSync GoogleDrive AndroidImport
 herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots PhotoActions PhotoMore CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderSources FinderTerms FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
 seguridad: CyberDiag CyberFiles CyberLab CyberLan CyberLookups CyberNet CyberPasswords CyberTools CyberUrl PwnedCheck NetPath SafetyCheck
-asistente: Assistant LlmPrompts LocalLlm Relations SearchQuery
+asistente: Assistant LlmPrompts LocalLlm Relations SearchQuery HitActions
 inicio: HomeReview PlanInicio Summary SummaryMore Recent WeekReview GoTo IncomingLinks SharedIntake ShowMode
 multimedia: PhotoEdit PhotoTilt PhotoSheet PhotoTone PhotoDetail PhotoZones PhotoBrush PhotoAreas PhotoThings PhotoBlur PhotoBack PhotoLooks PhotoLots PhotoProjects PhotoExporter PhotoShelf PhotoPicker PhotoRaw VideoEdit VideoEngine VideoPicker VideoProjects VideoShelf VideoSizes VideoSounds VideoStrip Design DesignPages DesignGroups DesignStyles DesignTemplates DesignTemplatesPages DesignKit DesignLetters DesignAdapt DesignProjects DesignShelf PdfPages
 ajustes: PermissionManager PermissionGuideGate PermissionFeatures PermissionAsk AppUpdates Licenses
@@ -38,7 +38,7 @@ automatizaciones -> agenda, asistente, avisos, base, compras, copias, finanzas, 
 copias -> agenda, automatizaciones, avisos, base, compras, documentos, finanzas, garaje, herramientas, inicio, movilidad, registros, seguridad, trabajo
 herramientas -> agenda, asistente, avisos, base, copias, documentos, finanzas, garaje, inicio, movilidad, multimedia, registros, seguridad, trabajo
 seguridad -> asistente, avisos, base, copias, documentos, finanzas, herramientas, inicio, registros
-asistente -> avisos, base, documentos, herramientas, inicio, registros, seguridad
+asistente -> agenda, avisos, base, documentos, herramientas, inicio, registros, seguridad
 inicio -> agenda, ajustes, asistente, automatizaciones, avisos, base, compras, copias, documentos, finanzas, garaje, herramientas, movilidad, registros
 multimedia -> avisos, base
 ajustes -> agenda, avisos, base, finanzas, garaje, herramientas, inicio

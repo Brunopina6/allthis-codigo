@@ -241,5 +241,10 @@ fun Store.toggleShopFav(name: String) = update { d ->
     val n = Norm.text(name)
     d.copy(shopFavs = if (d.shopFavs.any { Norm.text(it) == n }) d.shopFavs.filter { Norm.text(it) != n } else d.shopFavs + name.trim())
 }
-/** Quita de la lista lo ya comprado (sigue en el historial para sugerirlo). */
-fun Store.clearBought() = update { d -> d.copy(shopping = d.shopping.filter { !it.done }) }
+/** Quita de la lista lo ya comprado (sigue en el historial para sugerirlo). Va a «Eliminados recientemente» y se puede deshacer. */
+fun Store.clearBought() {
+    val ids = data.value.shopping.filter { it.done }.map { it.id }
+    val (next, entries) = DeletedItems.trashIn(data.value, TrashKind.SHOP, ids, Store.now(), ::newKey)
+    if (ids.isEmpty() || !commit { next }) return
+    UndoCenter.changed(Undoable.Bin(entries.values.toSet(), "shopping.list"), if (ids.size == 1) "1 producto quitado" else "${ids.size} productos quitados", sticky = false)
+}

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import com.allthis.ios.data.rememberSearch
 import com.allthis.ios.data.saveQuery
 import com.allthis.ios.data.deleteQuery
 import com.allthis.ios.data.GoTo
+import com.allthis.ios.data.HitActions
 import com.allthis.ios.data.Recent
 import com.allthis.ios.data.clearRecent
 import com.allthis.core.designsystem.component.SubtleButton
@@ -144,13 +146,16 @@ fun SearchScreen(data: AppData, go: (Screen) -> Unit, onBack: () -> Unit, store:
     // «Ir a» (9-dic): pantallas, herramientas y ajustes que casan con lo escrito (solo en «Todo»).
     val dests = remember(data.disabledModules, q, group) { if (q.isBlank() || group != "Todo") emptyList() else GoTo.search(q, com.allthis.ios.IosAvailability.ready.keys, data.disabledModules) }
     val recents = remember(data, locked) { Recent.shown(data, locked) }
+    val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.4f
+    // El resultado del que se han pedido las acciones: qué es, no una copia de sus datos.
+    var acting by remember { mutableStateOf<DataSearch.Hit?>(null) }
     var lockMsg by remember { mutableStateOf<String?>(null) }
     val voice by VoiceSearch.state.collectAsState()
     // Al salir del buscador se deja de escuchar.
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { VoiceSearch.stop() } }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Buscar", onBack, icon = AllThisIcons.Search)
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.testTag("lista-buscar"), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 16.dp + LocalBottomNotice.current.space), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
                 AllThisTextField(q, { SearchMemory.query = it }, "Buscar en AllThis", Modifier.fillMaxWidth().focusRequester(focus).testTag("buscar-todo"),
                     leading = AllThisIcons.Search, placeholder = "«nómina julio», «seguro coche», «15/7»…",
@@ -255,17 +260,24 @@ fun SearchScreen(data: AppData, go: (Screen) -> Unit, onBack: () -> Unit, store:
                     Text("Sin resultados para «$q»${if (group != "Todo") " en $group" else ""}.", color = AllThisColors.InkSoft, modifier = Modifier.testTag("sin-resultados"))
                 } else item { Text("${hits.size} resultado${if (hits.size == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("num-resultados")) }
             }
-            itemsIndexed(hits, key = { i, h -> h.kind + h.id + i }) { _, h ->
+            itemsIndexed(hits, key = { i, h -> "${h.kind}:${h.id}:$i" }) { _, h ->
                 AllThisCard(Modifier.fillMaxWidth().testTag("resultado"), onClick = { store?.rememberSearch(q); searchTarget(h)?.let(go) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(h.title, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (h.detail.isNotBlank()) Text(h.detail, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            // Con letra grande la sección va debajo: al lado dejaba el título en tres letras por línea.
+                            if (big) Pill(h.section, container = AllThisColors.SurfaceSubtle, content = AllThisColors.InkSoft, modifier = Modifier.padding(top = 4.dp))
                         }
-                        Pill(h.section, container = AllThisColors.SurfaceSubtle, content = AllThisColors.InkSoft, modifier = Modifier.padding(start = 8.dp))
+                        if (!big) Pill(h.section, container = AllThisColors.SurfaceSubtle, content = AllThisColors.InkSoft, modifier = Modifier.padding(start = 8.dp))
+                        if (store != null && HitActions.of(data, h.kind, h.id).isNotEmpty()) androidx.compose.material3.IconButton({ acting = h }, Modifier.size(48.dp).testTag("acciones-${h.kind}-${h.id}")) {
+                            androidx.compose.material3.Icon(AllThisIcons.MoreHoriz, "Acciones de «${h.title}»", tint = AllThisColors.InkMuted)
+                        }
                     }
                 }
             }
         }
     }
+    val h = acting
+    if (h != null && store != null) HitPanel(h, data, store, { store.rememberSearch(q); searchTarget(h)?.let(go) }) { acting = null }
 }

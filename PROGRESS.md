@@ -1,5 +1,17 @@
 # Progreso
 
+## 25-dic-2026 · Actuar desde los resultados del buscador (hecho en el PC, 2.ª entrega de 4)
+
+- «⋯» en cada resultado con acciones de verdad (`data/HitActions.kt`, `ui/HitPanel.kt`). Tarea: hecha, fecha, borrar. Compra: comprado, borrar. Nota: favorita, fijar, borrar. Cuenta atrás: fijar, borrar. Movimiento: borrar. Documento: favorito y «Listo»; enlace: copiar la dirección.
+- No se ofrece borrar documentos (se llevaría el archivo sin vuelta atrás) ni la cuenta atrás de un cumpleaños de Familia. Fichas, QR y archivos no llevan panel.
+- El panel guarda solo qué es, no una copia: vuelve a mirarlo en los datos al dibujar y justo antes de actuar.
+- «Quitar comprados» pasa por «Eliminados recientemente», en una sola escritura y con un solo «Deshacer».
+- Dos resultados con el mismo identificador ya no comparten clave en la lista: podía cerrar la app. Es una corrección preventiva, no hay constancia de que le pasara a nadie.
+- Revisión independiente: 1 fallo de datos y 6 de pantalla, corregidos. Esos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 93 de 93 clases y 1.432 pruebas en el PC. De 31 fallos provocados se detectan los 31, tres de ellos tras reforzar las pruebas. Capturas a 320 y 430 con letra al 100, 150 y 200 %, y en todos los temas, vistas.
+- **Sin probar en un iPhone:** VoiceOver y la vibración.
+- Límite: al tocar un movimiento, un producto, un QR o un archivo, el buscador abre su lista, no el elemento exacto. Las citas del calendario no salen en el buscador.
+
 ## 25-dic-2026 · Elegir varias tareas y «Deshacer» común (hecho en el PC, 1.ª entrega de 4)
 
 - Orden del bloque «selección múltiple y panel de acciones»: 1 Tareas (esta), 2 panel de acciones en los resultados del buscador, 3 Documentos y enlaces, 4 Notas. Un historial general de operaciones sigue pendiente, no descartado.

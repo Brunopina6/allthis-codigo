@@ -203,6 +203,8 @@ internal sealed interface Undoable {
     val node: String
     /** Un elemento borrado: vuelve de la papelera. */
     data class Trashed(val id: String, override val node: String) : Undoable
+    /** Varios borrados a la vez: vuelven los que sigan en la papelera. */
+    class Bin(val ids: Set<String>, override val node: String) : Undoable
     /** Un cambio en varias tareas a la vez (ver [LotUndo]). */
     class Tasks(val lot: LotUndo<TaskItem>) : Undoable { override val node get() = "agenda.reminders" }
 }
@@ -214,7 +216,7 @@ internal sealed interface Undoable {
 internal object UndoCenter {
     /**
      * Lo que se enseña en la barra. [undo] null: solo dice algo («Nota recuperada»). [sticky]: no se va sola, porque un temporizador se la
-     * llevaría antes de poder leerla, y solo sale en Tareas y en el repaso; al volver a ellas sigue ahí hasta deshacer o cerrarla.
+     * llevaría antes de poder leerla, y solo sale en Tareas, en el repaso y en el buscador; al volver a ellas sigue ahí hasta deshacer o cerrarla.
      */
     data class Notice(val text: String, val undo: Undoable? = null, val sticky: Boolean = false, val seq: Long = 0)
 
@@ -233,15 +235,18 @@ internal object UndoCenter {
     fun posted(t: TrashedItem, sticky: Boolean) =
         offer(Undoable.Trashed(t.id, t.node), if (sticky) "${DeletedItems.undoText(t)}: «${short(DeletedItems.shownLabel(t))}»" else DeletedItems.undoText(t), sticky)
     /** Un cambio en varios a la vez. */
-    fun changed(u: Undoable, text: String) = offer(u, text, true)
+    fun changed(u: Undoable, text: String, sticky: Boolean = true) = offer(u, text, sticky)
     fun restored(t: TrashedItem) { if ((last as? Undoable.Trashed)?.id == t.id) undone(DeletedItems.restoredText(t)) else say(DeletedItems.restoredText(t)) }
     /** Lo último ya está deshecho: un segundo toque o agitar no hacen nada más. */
     fun undone(text: String) { last = null; held = null; say(text) }
+    /** Dice algo unos segundos, sin nada que deshacer. */
+    fun tell(text: String) = say(text)
     /** Agitar sin nada que deshacer: se dice, sin tocar nada. */
     fun nothing() = undone("No hay nada que deshacer.")
     /** Se ha borrado definitivamente: ya no se puede ofrecer deshacerlo (los lotes se saltan solos lo que ya no está). */
-    fun purged(id: String) {
-        if ((last as? Undoable.Trashed)?.id != id) return
+    fun purged(id: String) { if ((last as? Undoable.Trashed)?.id == id) forget() }
+    /** Lo último ya no se puede deshacer: se retira su barra sin decir nada. */
+    fun forget() {
         last = null; held = null
         if (_notice.value?.undo != null) _notice.value = null
     }
@@ -302,6 +307,15 @@ fun Store.restoreTrashed(trashId: String): Boolean {
 internal fun Store.undo(u: Undoable): Boolean = when (u) {
     is Undoable.Trashed -> if (data.value.trash.none { it.id == u.id }) { UndoCenter.nothing(); false } else restoreTrashed(u.id)
     is Undoable.Tasks -> undoTasks(u)
+    is Undoable.Bin -> {
+        val back = data.value.trash.filter { it.id in u.ids }
+        val next = back.asReversed().fold(data.value) { d, t -> DeletedItems.restore(d, t) ?: d }
+        when {
+            back.isEmpty() -> { UndoCenter.nothing(); false }
+            !commit { next } -> false
+            else -> { UndoCenter.undone(if (back.size == 1) "1 vuelve a la lista." else "${back.size} vuelven a la lista."); true }
+        }
+    }
 }
 
 /** Agitar el iPhone: deshace lo último de esta sesión, salvo que su sección esté protegida y cerrada ([locked]). */

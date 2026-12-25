@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Buscador y Compra · 25-dic-2026 · sin publicar
+
+- **Actúa desde el propio buscador.** El botón «⋯» de cada resultado marca una tarea como hecha, le cambia la fecha, marca algo como comprado, pone favoritos, fija, copia la dirección de un enlace o borra, según lo que sea.
+- Lo borrado y los cambios de una tarea se pueden deshacer ahí mismo.
+- **«Quitar comprados» en la lista de la compra ya se puede deshacer**: antes se perdían.
+- Con letra grande, los resultados se leen mejor: la sección va debajo del título.
+
 ## Sin versión · Tareas · 25-dic-2026 · sin publicar
 
 - **Elige varias tareas a la vez** con «Seleccionar» y márcalas como hechas, cámbiales la fecha o bórralas de un toque.

@@ -135,7 +135,8 @@ fun ShoppingListScreen(data: AppData, store: Store, onBack: () -> Unit, onDelete
     }
     if (confirmClear) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirmClear = false }, containerColor = AllThisColors.Surface,
-        text = { Text("¿Quitar de la lista los ${bought.size} productos comprados? Seguirán en el historial para sugerirlos.", color = AllThisColors.Ink) },
+        text = { Text(if (bought.size == 1) "¿Quitar de la lista el producto comprado? Seguirá en el historial para sugerirlo y podrás recuperarlo en «Eliminados recientemente» (Ajustes)."
+            else "¿Quitar de la lista los ${bought.size} productos comprados? Seguirán en el historial para sugerirlos y podrás recuperarlos en «Eliminados recientemente» (Ajustes).", color = AllThisColors.Ink) },
         confirmButton = { androidx.compose.material3.TextButton({ store.clearBought(); confirmClear = false }) { Text("Quitar", color = AllThisColors.Danger) } },
         dismissButton = { androidx.compose.material3.TextButton({ confirmClear = false }) { Text("Cancelar", color = AllThisColors.Ink) } },
     )

@@ -40,14 +40,14 @@ internal fun TaskDateDialog(chosen: List<TaskItem>, today: LocalDate, onMove: (S
     AlertDialog(
         onDismissRequest = onCancel,
         containerColor = AllThisColors.Surface,
-        title = { Text(if (open.size == 1) "Cambiar la fecha de 1 tarea" else "Cambiar la fecha de ${open.size} tareas", color = AllThisColors.Ink) },
+        title = { Text(open.singleOrNull()?.let { "Cambiar la fecha de «${it.title}»" } ?: "Cambiar la fecha de ${open.size} tareas", color = AllThisColors.Ink, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ChoiceChips(days.map { it.first }, due.orEmpty(), { d -> days.first { it.first == d }.second }, { due = it }, Modifier.testTag("elegir-dias"))
                 DateField("Otro día", due, { due = it }, Modifier.testTag("elegir-fecha"))
                 val said = when {
                     past -> listOf("Elige hoy o un día que venga.")
-                    else -> listOfNotNull(if (open.any { it.due != null && it.time != null }) "Las que tienen hora la conservan." else null) + due?.let { TaskLots.warnings(open, it) }.orEmpty()
+                    else -> listOfNotNull(if (open.any { it.due != null && it.time != null }) if (open.size == 1) "Conserva su hora." else "Las que tienen hora la conservan." else null) + due?.let { TaskLots.warnings(open, it) }.orEmpty()
                 }
                 said.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = if (past) AllThisColors.Danger else AllThisColors.InkSoft) }
             }
