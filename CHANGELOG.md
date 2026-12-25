@@ -1,5 +1,13 @@
 # Changelog
 
+## Sin versión · Notas · 25-dic-2026 · sin publicar
+
+- **Elige varias notas a la vez** con «Seleccionar»: ponlas en una carpeta, en favoritas o bórralas, con un solo «Deshacer».
+- Si escribes una carpeta que ya existe con otras mayúsculas o sin tildes, usa la que hay y no crea otra.
+- Los títulos se leen mejor: hasta dos líneas y, con letra grande, a todo lo ancho.
+- Al quitar la última favorita con ese filtro puesto, la lista ya no se queda vacía sin salida.
+- Al recuperar una a una lo borrado, la barra «Deshacer» se retira.
+
 ## Sin versión · Documentos y enlaces · 25-dic-2026 · sin publicar
 
 - **Elige varios documentos y enlaces a la vez** con «Seleccionar»: cámbiales la categoría, ponlos en favoritos, márcalos como organizados o compártelos juntos.

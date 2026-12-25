@@ -9,6 +9,10 @@ data class NoteMeta(
     /** Fijada (9-dic, como el botón del editor de Android); null = no tocar lo que tenga la nota. */
     val pinned: Boolean? = null,
 ) {
+    /** Lo guardado ha pasado de [old] a [new] por otro lado: cambia aquí lo que no se había tocado y respeta lo demás. */
+    fun follow(old: NoteMeta, new: NoteMeta) = NoteMeta(if (color == old.color) new.color else color, if (folder == old.folder) new.folder else folder, if (tags == old.tags) new.tags else tags,
+        if (favorite == old.favorite) new.favorite else favorite, if (pinned == old.pinned) new.pinned else pinned)
+
     companion object {
         fun of(n: Note?): NoteMeta = if (n == null) NoteMeta(pinned = false) else NoteMeta(n.color, n.folder, n.tags.joinToString(", "), n.favorite, n.pinned)
     }

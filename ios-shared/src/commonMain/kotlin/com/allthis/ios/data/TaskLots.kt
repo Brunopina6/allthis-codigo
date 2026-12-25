@@ -29,9 +29,11 @@ internal object TaskLots {
 
     fun earlyText(k: Int): String = n(k, "se repite y no se adelanta desde aquí.", "se repiten y no se adelantan desde aquí.")
 
-    fun undoneText(undone: Int, kept: Int): String = listOfNotNull(
-        if (undone > 0) n(undone, "tarea como estaba.", "tareas como estaban.") else null,
+    /** Lo que se dice al deshacer. [one] y [many]: con el nombre de lo que sea; [gone]: los que ya no están. */
+    fun undoneText(undone: Int, kept: Int, one: String = "tarea como estaba.", many: String = "tareas como estaban.", gone: Int = 0): String = listOfNotNull(
+        if (undone > 0) n(undone, one, many) else null,
         if (kept > 0) n(kept, "ha cambiado después y se queda como está.", "han cambiado después y se quedan como están.") else null,
+        if (gone > 0) n(gone, "ya no está.", "ya no están.") else null,
     ).joinToString(" ")
 }
 

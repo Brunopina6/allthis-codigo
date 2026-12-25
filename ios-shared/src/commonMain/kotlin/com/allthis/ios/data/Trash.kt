@@ -207,6 +207,8 @@ internal sealed interface Undoable {
     class Bin(val ids: Set<String>, override val node: String) : Undoable
     /** Un cambio en varias tareas a la vez (ver [LotUndo]). */
     class Tasks(val lot: LotUndo<TaskItem>) : Undoable { override val node get() = "agenda.reminders" }
+    /** Un cambio en varias notas a la vez. */
+    class Notes(val lot: LotUndo<Note>) : Undoable { override val node get() = "mind.notes" }
     /** Un cambio en varios documentos a la vez (ver [DocLotUndo]). */
     class Docs(val lot: DocLotUndo) : Undoable { override val node get() = "files.documents" }
 }
@@ -218,7 +220,7 @@ internal sealed interface Undoable {
 internal object UndoCenter {
     /**
      * Lo que se enseña en la barra. [undo] null: solo dice algo («Nota recuperada»). [sticky]: no se va sola, porque un temporizador se la
-     * llevaría antes de poder leerla, y solo sale donde se hizo (Tareas y el repaso, o Documentos) y en el buscador; al volver sigue ahí hasta deshacer o cerrarla.
+     * llevaría antes de poder leerla, y solo sale donde se hizo (Tareas y el repaso, Documentos o Notas) y en el buscador; al volver sigue ahí hasta deshacer o cerrarla.
      */
     data class Notice(val text: String, val undo: Undoable? = null, val sticky: Boolean = false, val seq: Long = 0)
 
@@ -302,6 +304,7 @@ fun Store.restoreTrashed(trashId: String): Boolean {
     val all = Family.birthdayInTrash(back, t)?.let { DeletedItems.restore(back, it) } ?: back
     if (!commit { all }) return false
     UndoCenter.restored(t)
+    dropStaleUndo()
     return true
 }
 
@@ -310,6 +313,7 @@ internal fun Store.undo(u: Undoable): Boolean = when (u) {
     is Undoable.Trashed -> if (data.value.trash.none { it.id == u.id }) { UndoCenter.nothing(); false } else restoreTrashed(u.id)
     is Undoable.Tasks -> undoTasks(u)
     is Undoable.Docs -> undoDocs(u)
+    is Undoable.Notes -> undoNotes(u)
     is Undoable.Bin -> {
         val back = data.value.trash.filter { it.id in u.ids }
         val next = back.asReversed().fold(data.value) { d, t -> DeletedItems.restore(d, t) ?: d }
@@ -326,6 +330,8 @@ internal fun Store.dropStaleUndo() {
     val left = when (val u = UndoCenter.last) {
         is Undoable.Tasks -> u.lot.revert(data.value.tasks, data.value.trash).undone
         is Undoable.Docs -> u.lot.revert(data.value.docs).undone
+        is Undoable.Bin -> data.value.trash.count { it.id in u.ids }
+        is Undoable.Notes -> u.lot.revert(data.value.notes, data.value.trash).undone
         else -> return
     }
     if (left == 0) UndoCenter.forget()
@@ -347,6 +353,7 @@ fun Store.purgeTrashed(trashId: String) {
     val t = data.value.trash.firstOrNull { it.id == trashId } ?: return
     update { d -> d.copy(trash = d.trash.filterNot { it.id == trashId }) }
     UndoCenter.purged(trashId)
+    dropStaleUndo()
     DeletedItems.photoOf(t)?.let { p ->
         if (p !in IPhoneBackup.filePaths(data.value) && flush()) runCatching { Device.delete(p) }
     }

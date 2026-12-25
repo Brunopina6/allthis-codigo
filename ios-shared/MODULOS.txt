@@ -4,7 +4,7 @@
 # Al quitar un cruce hay que borrarlo de aquí (la prueba también lo pide): la lista solo debería encoger.
 
 base: Store StoreMore Models AppLogo Format NumInput Files LocalFiles AppDisk TechLog HostEnv DatosSeguros AndroidCrypto SecretStore Haptics MediaSave PlainSpaces NodeLock AppLock Trash Lots Prefs OwnNodes CaptureStore SensitiveClip
-agenda: Agenda AgendaMejoras AgendaReview Birthdays Ics OwnCalendar AppleCalendar RRule NextDay TaskPatterns TaskLots
+agenda: Agenda AgendaMejoras AgendaReview Birthdays Ics OwnCalendar AppleCalendar RRule NextDay TaskPatterns TaskLots NoteLots
 avisos: ShiftAlarms Reminders MoreReminders NotificationActions DeliveryLog AlarmLedger AvisosAuto AvisosFallos AvisosFiables Digests WeakDigests DaySummary
 finanzas: Finance FinanceMejoras FinanceReview BankFiles ExpenseCapture ExpenseRecovery PendingExpense ExpectedCharges Forecast MoneyPlan MonthReport Receipts SpendAnomaly SpendCuts SubDetect ShotInbox AppleReminders ReminderInbox
 trabajo: Work Shifts WorkReview Payslips Cert10T

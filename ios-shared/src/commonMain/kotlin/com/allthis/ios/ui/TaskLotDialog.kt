@@ -59,10 +59,10 @@ internal fun TaskDateDialog(chosen: List<TaskItem>, today: LocalDate, onMove: (S
 
 /** Muchas a la vez: se pregunta, porque más tarde solo se recuperan de una en una. */
 @Composable
-internal fun TaskTrashDialog(n: Int, onTrash: () -> Unit, onCancel: () -> Unit) = AlertDialog(
+internal fun TaskTrashDialog(n: Int, what: String, onTrash: () -> Unit, onCancel: () -> Unit) = AlertDialog(
     onDismissRequest = onCancel,
     containerColor = AllThisColors.Surface,
-    title = { Text("¿Borrar $n tareas?", color = AllThisColors.Ink) },
+    title = { Text("¿Borrar $n $what?", color = AllThisColors.Ink) },
     text = { Text("Puedes deshacerlo justo después. Más tarde se recuperan de una en una, en «Eliminados recientemente» (Ajustes).", color = AllThisColors.InkSoft) },
     confirmButton = { TextButton(onTrash, Modifier.testTag("elegir-borrar-si")) { Text("Borrar", color = AllThisColors.Danger) } },
     dismissButton = { TextButton(onCancel) { Text("Cancelar", color = AllThisColors.Ink) } },

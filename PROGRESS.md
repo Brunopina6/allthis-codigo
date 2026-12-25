@@ -1,5 +1,22 @@
 # Progreso
 
+## 25-dic-2026 · Elegir varias notas (hecho en el PC, 4.ª entrega de 4: bloque cerrado en el PC)
+
+- «Seleccionar» en Notas: carpeta (una de las que hay, nueva o ninguna), favoritas y borrar (`data/NoteLots.kt`, `ui/NoteLotDialog.kt`). Una escritura y un solo «Deshacer». Borrar 11 o más pregunta. Mover de carpeta no cambia la fecha ni el orden.
+- Con una nota abierta, agitar deshace el cambio de varias y el editor sigue a lo guardado en lo que no se haya tocado: guardar el texto ya no devuelve la carpeta deshecha.
+- La barra se retira también al recuperar o borrar para siempre, una a una, lo que tenía (tareas, notas y compra).
+- Revisión independiente: 5 fallos distintos, corregidos y con prueba. El más serio: una carpeta de más de 60 letras se habría duplicado, recortada. Esos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 95 de 95 clases y 1.477 pruebas en el PC. De 37 fallos provocados se detectan los 37, uno tras reforzar la prueba. Capturas a 320 y 430 con letra al 100, 150 y 200 %, y en todos los temas, vistas.
+- **Sin probar en un iPhone:** VoiceOver y agitar.
+- Pendiente del encargo: historial de operaciones, borrar varios documentos (pide una papelera que conserve los archivos) y unir la barra de selección del editor de fotos con esta.
+
+### Propuesta de Bruno (Qotion): vistas y páginas. Estudiada, no empezada
+
+- Qotion no se instala ni se integra: es web, con servidor y cuenta. Colaboración y MCP, aparte.
+- Falta de verdad: tablero y tabla sobre los mismos datos, y páginas que reúnan tareas, notas y documentos. El calendario y los enlaces entre elementos ya existen.
+- Orden propuesto: 1) tablero en Gestiones y Pedidos, agrupado por su estado real, con «Cambiar estado» y sin depender de arrastrar; 2) tarjeta «Relacionado» también en notas y tareas; 3) páginas con texto y referencias vivas, no copias; 4) tabla de solo lectura.
+- Condiciones: lo protegido y cerrado no aparece en una página ni con su título; la copia de seguridad va y vuelve igual y las antiguas se abren sin pérdida; borrar una página no toca los originales.
+
 ## 25-dic-2026 · Elegir varios documentos y enlaces (hecho en el PC, 3.ª entrega de 4)
 
 - «Seleccionar» en Documentos: categoría, favoritos, «Listo» y compartir (`data/DocLots.kt`, `ui/DocLotDialog.kt`). Una sola escritura y un solo «Deshacer», que guarda solo lo cambiado: el texto que se lea después no se pierde ni lo impide.
@@ -9,7 +26,7 @@
 - Si un cambio de uno en uno deja la barra sin nada que deshacer, la barra se retira.
 - Revisión independiente: 5 fallos distintos (ninguno pierde datos ya guardados), corregidos y con prueba. Esos arreglos no han tenido otra lectura.
 - Pruebas: iPhone compila (EXIT 0), 94 de 94 clases y 1.457 pruebas en el PC. De 51 fallos provocados se detectan los 51, cinco de ellos tras reforzar las pruebas. Capturas a 320 y 430 con letra al 100, 150 y 200 %, y en todos los temas, vistas.
-- La etiqueta redondeada (`Pill`) es común con Android y ahora admite dos líneas si se le pide; por defecto queda igual. **Sin compilar en Android:** este PC no tiene su SDK.
+- La etiqueta redondeada (`Pill`) es común con Android y ahora admite dos líneas si se le pide; por defecto queda igual. Ese módulo compila en Android (EXIT 0); no se ha probado la app de Android.
 - **Sin probar en un iPhone:** la hoja de compartir con varios archivos, VoiceOver y agitar.
 - Skills de diseño que envió Bruno: leídas en versión fija, ninguna instalada (dos traen hooks). Los criterios de auditoría nativa de Impeccable 4.13.21 y el guion de revisión de Ponytail 5.4.0 se usarán en el bloque de menús y recorridos, sin cambiar los temas.
 

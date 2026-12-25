@@ -37,12 +37,6 @@ internal class DocLotUndo(val steps: Map<String, Pair<DocMarks, DocMarks>>) {
 internal class DocShare(val files: List<String>, val text: String, val left: String)
 
 internal object DocLots {
-    fun undoneText(r: DocLotUndo.Result): String = listOfNotNull(
-        if (r.undone > 0) TaskLots.n(r.undone, "documento como estaba.", "documentos como estaban.") else null,
-        if (r.kept > 0) TaskLots.n(r.kept, "ha cambiado después y se queda como está.", "han cambiado después y se quedan como están.") else null,
-        if (r.gone > 0) TaskLots.n(r.gone, "ya no está.", "ya no están.") else null,
-    ).joinToString(" ")
-
     /**
      * Prepara lo elegido para la hoja de compartir de iOS. Los archivos no se mezclan con texto (cada app elegiría una cosa): si hay alguno,
      * los enlaces se quedan fuera y se dice; y también si un archivo ya no está en el iPhone.
@@ -91,6 +85,6 @@ private fun Store.changeDocs(ids: Set<String>, change: (DocItem) -> DocItem, one
 internal fun Store.undoDocs(u: Undoable.Docs): Boolean {
     val r = u.lot.revert(data.value.docs)
     if (r.undone > 0 && !commit { it.copy(docs = r.docs) }) return false
-    UndoCenter.undone(DocLots.undoneText(r))
+    UndoCenter.undone(TaskLots.undoneText(r.undone, r.kept, "documento como estaba.", "documentos como estaban.", r.gone))
     return r.undone > 0
 }

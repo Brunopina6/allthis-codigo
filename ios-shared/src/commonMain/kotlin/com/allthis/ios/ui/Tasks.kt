@@ -184,7 +184,7 @@ internal fun TasksScreen(data: AppData, store: Store, onEdit: (String?) -> Unit,
     // Si lo elegido desaparece o queda hecho con la pregunta abierta (un aviso, por ejemplo), la pregunta se cierra.
     if (dating && pick.on && tasks.any { it.id in chosen && !it.done }) TaskDateDialog(tasks.filter { it.id in chosen }, Format.today(), { day -> dating = false; act { store.moveTasks(it, day) } }) { dating = false }
     else dating = false
-    if (trashing && pick.on && chosen.isNotEmpty()) TaskTrashDialog(chosen.size, { trashing = false; act(store::trashTasks) }) { trashing = false }
+    if (trashing && pick.on && chosen.isNotEmpty()) TaskTrashDialog(chosen.size, "tareas", { trashing = false; act(store::trashTasks) }) { trashing = false }
     else trashing = false
     swiped?.let { t ->
         SwipeActionsDialog(t, data.snoozeMinutes, { sn -> store.snoozeTask(t.id, sn); swiped = null }, { store.deleteTask(t.id, sticky = true); swiped = null }) { swiped = null }

@@ -225,10 +225,11 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             if (d.notes.none { it.id == noteId }) d.copy(notes = d.notes + Note(noteId, title.trim(), body, createdAt = t, updatedAt = t).withMeta())
             else d.copy(notes = d.notes.map { if (it.id == noteId) it.copy(title = title.trim(), body = body, updatedAt = t).withMeta() else it })
         }
+        dropStaleUndo()
         return noteId
     }
-    fun togglePin(id: String) = update { d -> d.copy(notes = d.notes.map { if (it.id == id) it.copy(pinned = !it.pinned) else it }) }
-    fun toggleNoteFav(id: String) = update { d -> d.copy(notes = d.notes.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }) }
+    fun togglePin(id: String) { update { d -> d.copy(notes = d.notes.map { if (it.id == id) it.copy(pinned = !it.pinned) else it }) }; dropStaleUndo() }
+    fun toggleNoteFav(id: String) { update { d -> d.copy(notes = d.notes.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }) }; dropStaleUndo() }
     /** Va a «Eliminados recientemente» (se puede deshacer o recuperar; ver [Trash]). */
     fun deleteNote(id: String) { moveToTrash(TrashKind.NOTE, id) }
 
