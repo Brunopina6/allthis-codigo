@@ -787,8 +787,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.Tasks -> TasksScreen(data, store, { go(Screen.TaskEdit(it)) }, back) { go(Screen.WeekReview) }
                         Screen.WeekReview -> com.allthis.ios.ui.WeekReviewScreen(visible, store, go, back)
                         is Screen.TaskEdit -> TaskEditScreen(data.tasks.firstOrNull { it.id == s.id }, data, store, back, visible, go)
-                        is Screen.CountdownEdit -> CountdownEditScreen(data.events.firstOrNull { it.id == s.id }, data, store, back)
-                        is Screen.EntryEdit -> EntryEditScreen(data.calendar.firstOrNull { it.id == s.id }, s.date, data, store, back)
+                        is Screen.CountdownEdit -> com.allthis.ios.ui.IfStillExists(s.id, data.events.firstOrNull { it.id == s.id }, back) { CountdownEditScreen(it, data, store, back) }
+                        is Screen.EntryEdit -> com.allthis.ios.ui.IfStillExists(s.id, data.calendar.firstOrNull { it.id == s.id }, back) { EntryEditScreen(it, s.date, data, store, back) }
                         Screen.Journal -> com.allthis.ios.ui.JournalScreen(data, go, back)
                         Screen.Finance -> FinanceScreen(data.movements, store::addMovement, store::deleteMovement, back,
                             links = listOf("Suscripciones y presupuestos" to { go(Screen.Records("finance.subscriptions")) }, "Dinero prestado" to { go(Screen.Records("finance.lent")) },
@@ -890,19 +890,23 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                                 })
                         }
                         Screen.Family -> com.allthis.ios.ui.FamilyScreen(data, store, go, back)
-                        is Screen.MemberEdit -> com.allthis.ios.ui.MemberEditScreen(data.records.firstOrNull { it.id == s.id && it.kind == com.allthis.ios.data.Family.KIND }, data, store, go, back)
-                        is Screen.FamilyEventEdit -> com.allthis.ios.ui.FamilyEventEditScreen(data.events.firstOrNull { it.id == s.id }, s.memberId, data, store, go, back)
+                        is Screen.MemberEdit -> com.allthis.ios.ui.IfStillExists(s.id, data.records.firstOrNull { it.id == s.id && it.kind == com.allthis.ios.data.Family.KIND }, back) { com.allthis.ios.ui.MemberEditScreen(it, data, store, go, back) }
+                        is Screen.FamilyEventEdit -> com.allthis.ios.ui.IfStillExists(s.id, data.events.firstOrNull { it.id == s.id }, back) { com.allthis.ios.ui.FamilyEventEditScreen(it, s.memberId, data, store, go, back) }
                         // Una persona de Familia (desde el buscador o la lista) se edita en su ficha, que pone al día su cumpleaños.
-                        is Screen.RecordEdit -> if (s.kind == com.allthis.ios.data.Family.KIND) com.allthis.ios.ui.MemberEditScreen(data.records.firstOrNull { it.id == s.id }, data, store, go, back)
+                        is Screen.RecordEdit -> if (s.kind == com.allthis.ios.data.Family.KIND) com.allthis.ios.ui.IfStillExists(s.id, data.records.firstOrNull { it.id == s.id }, back) { com.allthis.ios.ui.MemberEditScreen(it, data, store, go, back) }
                         // Un 10-T (desde su lista, el buscador o «Recientes») se abre en su pantalla: «Añadir» lleva al lector y uno guardado a su
                         // cuadre. En el editor genérico se creaba sin año ni importes y la nota se perdía al guardar desde el 10-T.
                         else if (s.kind == com.allthis.ios.data.Cert10TLogic.KIND) com.allthis.ios.ui.Cert10TScreen(data, store, back, openId = s.id)
                         else com.allthis.ios.data.RecordSpecs.kind(s.kind)?.let { base ->
                             // Presupuestos y suscripciones ofrecen también las categorías propias (como Android).
-                            val spec = com.allthis.ios.data.FinanceSpecs.adapt(base, data, data.records.firstOrNull { it.id == s.id })
-                            RecordEditScreen(spec, data.records.firstOrNull { it.id == s.id },
-                                onSave = { store.saveRec(it) }, onDelete = { s.id?.let(store::deleteRec); back() },
-                                onToggleDone = { s.id?.let(store::toggleRecDone) }, onBack = back,
+                            // Como las notas: una ficha nueva tiene su id desde el principio, y si se guarda al bloquearse no se crea otra al volver.
+                            val id = s.id ?: androidx.compose.runtime.saveable.rememberSaveable { com.allthis.ios.data.Store.newId() }
+                            val spec = com.allthis.ios.data.FinanceSpecs.adapt(base, data, data.records.firstOrNull { it.id == id })
+                            // Si ya se guardó alguna vez y se borra en otra pantalla, tampoco se crea otra vez.
+                            var stored by com.allthis.ios.ui.rememberField(s.id != null)
+                            com.allthis.ios.ui.IfStillExists(if (stored) id else null, data.records.firstOrNull { it.id == id }, back) { rec -> RecordEditScreen(spec, rec,
+                                onSave = { stored = true; store.saveRec(if (it.id.isBlank()) it.copy(id = id, createdAt = com.allthis.ios.data.Store.now()) else it) }, onDelete = { store.deleteRec(id); back() },
+                                onToggleDone = { store.toggleRecDone(id) }, onBack = back,
                                 extra = {
                                     com.allthis.ios.ui.RecExtras(it, store, go); com.allthis.ios.ui.DoneShortcutCard(it) { go(Screen.Shortcuts) }
                                 }, initialDate = s.date,
@@ -910,7 +914,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                                 footer = {
                                     if (it.kind !in com.allthis.ios.data.DataSearch.notSearchable)
                                         com.allthis.ios.ui.RelatedCard(com.allthis.ios.data.Relations.Ref(com.allthis.ios.data.DataSearch.Target.REC, it.id), visible, store, go)
-                                })
+                                }) }
                         }
                         Screen.Settings -> SettingsScreen(data, store, back, go)
                         Screen.CustomizeHome -> com.allthis.ios.ui.CustomizeHomeScreen(data, store, back)

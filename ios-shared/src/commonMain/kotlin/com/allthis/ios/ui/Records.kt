@@ -207,24 +207,21 @@ fun RecordEditScreen(
     /** Al final de la ficha, tras «hecho» y el historial («Relacionado»). Solo con el registro ya guardado. */
     footer: @Composable (Rec) -> Unit = {},
 ) {
-    var r by remember {
-        mutableStateOf(existing ?: Rec(
+    var r by rememberField(
+        existing ?: Rec(
             id = "", kind = spec.kind,
             title = spec.fields.firstOrNull { it.field == Field.TITLE && it.options.isNotEmpty() }?.options?.first().orEmpty(),
             status = spec.fields.firstOrNull { it.field == Field.STATUS }?.options?.first().orEmpty(),
             date = if (spec.fields.any { it.field == Field.DATE } && spec.action == null && (spec.dateStartsToday || initialDate != null)) (initialDate ?: Format.today().toString()) else null,
             extra = spec.newExtra(Format.today()),
         ))
-    }
     val current = androidx.compose.runtime.rememberUpdatedState(existing)
     // Si una acción de la pantalla (cambio de precio, pago…) cambia el registro guardado, se recogen los campos que no se han tocado aquí.
-    var base by remember { mutableStateOf(existing) }
-    androidx.compose.runtime.LaunchedEffect(existing) {
-        val b = base
-        if (existing != null && b != null && existing != b) { r = adoptUntouched(b, r, existing); base = existing }
-    }
+    var base by rememberField(existing)
     // Textos de los campos numéricos, tal cual se escriben.
-    val texts = remember { mutableStateOf(mapOf<Field, String>()) }
+    val texts = rememberField(mapOf<Field, String>())
+    // Se guardó sola al taparse la pantalla (un bloqueo u otra encima): al volver manda lo guardado, que pudo cambiar en otro sitio.
+    var synced by rememberField(false)
     var confirm by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
     fun text(f: Field, initial: String) = texts.value[f] ?: initial
@@ -232,13 +229,21 @@ fun RecordEditScreen(
     val required = spec.fields.filter { it.required }
     val valid = required.all { fs -> fieldText(r, fs.field).isNotBlank() } && (required.isNotEmpty() || listOf(r.title, r.person, r.date.orEmpty(), r.note).any { it.isNotBlank() })
     // Números que no se entienden: «Guardar» espera a que se corrijan. Al salir se guarda lo demás y se conserva el valor anterior.
-    val badNumbers = spec.fields.any { fs ->
-        val t = texts.value[fs.field].orEmpty()
-        when (fs.field) {
+    fun badNumber(f: Field): Boolean {
+        val t = texts.value[f].orEmpty()
+        return when (f) {
             Field.AMOUNT -> NumInput.money(t) != null
             Field.NUMBER, Field.TARGET, Field.EVERY_DAYS -> t.isNotBlank() && NumInput.decimal(t) == null
             else -> false
         }
+    }
+    val badNumbers = spec.fields.any { badNumber(it.field) }
+    androidx.compose.runtime.LaunchedEffect(existing) {
+        val b = base; val before = r
+        if (existing == null) return@LaunchedEffect
+        if (synced || b == null) { r = existing; texts.value = texts.value.filterKeys(::badNumber) }
+        else if (existing != b) { r = adoptUntouched(b, r, existing); texts.value = texts.value.filterKeys { fieldText(before, it) == fieldText(r, it) } }
+        base = existing; synced = false
     }
     val save = {
         if (valid && !saved) {
@@ -356,9 +361,10 @@ fun RecordEditScreen(
     // Como en las notas: al volver con cambios válidos, se guarda solo.
     val latest = androidx.compose.runtime.rememberUpdatedState(save)
     // Un registro nuevo que se abre y se deja sin tocar no se guarda (p. ej. un día del calendario del ciclo).
-    val untouched = remember { r }
+    val untouched by rememberField(r)
     val changed = androidx.compose.runtime.rememberUpdatedState(r != (existing ?: untouched) && valid)
-    DisposableEffect(Unit) { onDispose { if (changed.value) latest.value() } }
+    val settled = androidx.compose.runtime.rememberUpdatedState(valid && (existing != null || changed.value))
+    DisposableEffect(Unit) { onDispose { if (changed.value) latest.value(); if (settled.value) synced = true } }
 }
 
 /** Campo a campo: si en pantalla sigue como estaba ([old]), se toma el valor nuevo guardado ([saved]). */

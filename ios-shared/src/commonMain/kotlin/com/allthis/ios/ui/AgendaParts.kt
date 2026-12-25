@@ -104,6 +104,8 @@ internal fun RepeatPicker(repeat: String, every: Int, onChange: (String, Int) ->
     ChoiceChips(Repeat.all, repeat, { Repeat.name(it) }, { onChange(it, if (it == Repeat.DAYS && every < 2) 2 else every) })
     if (Repeat.isOn(repeat)) {
         var text by remember(repeat) { mutableStateOf(every.toString()) }
+        // Si cambia por otro lado se ve el número nuevo; vaciar el campo para escribir otro no cuenta.
+        androidx.compose.runtime.LaunchedEffect(every) { if ((text.toIntOrNull() ?: every) != every) text = every.toString() }
         AllThisTextField(text, { v -> text = v.filter { it.isDigit() }.take(3); text.toIntOrNull()?.takeIf { it > 0 }?.let { onChange(repeat, it) } },
             when (repeat) { Repeat.WEEKLY -> "Cada cuántas semanas"; Repeat.MONTHLY -> "Cada cuántos meses"; Repeat.YEARLY -> "Cada cuántos años"; else -> "Cada cuántos días" },
             Modifier.fillMaxWidth().testTag("cada"), number = true, supporting = Repeat.label(repeat, every))

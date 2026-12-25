@@ -315,17 +315,17 @@ private fun ItemRow(it: CalItem, open: (CalItem) -> Unit) {
 
 @Composable
 internal fun EntryEditScreen(entry: CalendarEntry?, initialDate: String?, data: AppData, store: Store, onBack: () -> Unit) {
-    var title by remember { mutableStateOf(entry?.title.orEmpty()) }
-    var date by remember { mutableStateOf(entry?.date ?: initialDate ?: Format.today().toString()) }
-    var time by remember { mutableStateOf(entry?.time) }
-    var endDate by remember { mutableStateOf(entry?.endDate) }
-    var endTime by remember { mutableStateOf(entry?.endTime) }
-    var place by remember { mutableStateOf(entry?.place.orEmpty()) }
-    var note by remember { mutableStateOf(entry?.note.orEmpty()) }
-    val initialForm = remember { RuleForm.of(entry) }
-    var form by remember { mutableStateOf(initialForm) }
-    var alerts by remember { mutableStateOf(entry?.alerts.orEmpty().toSet()) }
-    var titleTouched by remember { mutableStateOf(false) }
+    var title by rememberField(entry?.title.orEmpty(), entry != null)
+    var date by rememberField(entry?.date ?: initialDate ?: Format.today().toString(), entry != null)
+    var time by rememberField(entry?.time, entry != null)
+    var endDate by rememberField(entry?.endDate, entry != null)
+    var endTime by rememberField(entry?.endTime, entry != null)
+    var place by rememberField(entry?.place.orEmpty(), entry != null)
+    var note by rememberField(entry?.note.orEmpty(), entry != null)
+    val initialForm = remember(entry) { RuleForm.of(entry) }
+    var form by rememberField(initialForm, entry != null)
+    var alerts by rememberField(entry?.alerts.orEmpty().toSet(), entry != null)
+    var titleTouched by rememberField(false, entry != null)
     var confirmDelete by remember { mutableStateOf(false) }
     // Abierta desde un día del calendario: esa es la ocurrencia que se puede borrar sola.
     val occurrence = initialDate?.takeIf { entry != null && isoDate(it) != null }

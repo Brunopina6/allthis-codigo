@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -226,28 +225,29 @@ private fun MemberAvatar(m: Rec, sizeDp: Int) {
 internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
     val today = Format.today()
     val start = member ?: Rec("", Family.KIND, "")
-    var name by remember { mutableStateOf(start.title) }
-    var relation by remember { mutableStateOf(start.status.ifBlank { Family.relations.last() }) }
+    var name by rememberField(start.title, member != null)
+    var relation by rememberField(start.status.ifBlank { Family.relations.last() }, member != null)
     val b0 = Family.birth(start)
-    var birthIso by remember { mutableStateOf(b0?.let { "${(it.year ?: 2000).toString().padStart(4, '0')}-${it.month.toString().padStart(2, '0')}-${it.day.toString().padStart(2, '0')}" }) }
-    var knowYear by remember { mutableStateOf(b0?.year != null || b0 == null) }
+    var birth by rememberField(Triple(b0?.let { "${(it.year ?: 2000).toString().padStart(4, '0')}-${it.month.toString().padStart(2, '0')}-${it.day.toString().padStart(2, '0')}" }, b0?.year != null || b0 == null, b0 != null && b0.year == null), member != null)
     // El año de [birthIso] es de relleno (2000) si el cumpleaños no tenía año: con «Sé el año» no se guarda hasta elegir la fecha otra
     // vez (revisión del 10-dic: antes se guardaba 2000 como año real y los avisos decían una edad inventada).
-    var fillerYear by remember { mutableStateOf(b0 != null && b0.year == null) }
-    var phone by remember { mutableStateOf(start.x(Family.PHONE)) }
-    var note by remember { mutableStateOf(start.note) }
-    var photo by remember { mutableStateOf(start.x(Family.PHOTO)) }
+    // Los tres van juntos, para no mezclar el día de una fecha con el año de otra.
+    val (birthIso, knowYear, fillerYear) = birth
+    var phone by rememberField(start.x(Family.PHONE), member != null)
+    var note by rememberField(start.note, member != null)
+    var photo by rememberField(start.x(Family.PHOTO), member != null)
     var msg by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     // Fotos copiadas en esta edición: las que no se guardan se borran al salir (como en las cuentas atrás).
-    val picked = remember { mutableListOf<String>() }
-    var kept by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(Unit) { onDispose { picked.filter { it != kept && it != member?.x(Family.PHOTO) }.forEach { p -> runCatching { Device.delete(p) } } } }
+    val here = LocalScreenHere.current
+    var picked by rememberField(emptyList<String>())
+    var kept by rememberField<String?>(null, member != null)
+    AtScreenEnd { picked.filter { it != kept && it != member?.x(Family.PHOTO) }.forEach { p -> runCatching { Device.delete(p) } } }
     fun usePhoto(abs: String?): Boolean {
         val bytes = abs?.let { FileIo.readBytes(it) } ?: return false
         val rel = "photos/member-${Store.now()}-${picked.size}.jpg"
         if (!Device.writeBytes(rel, bytes)) return false
-        picked += rel; photo = rel
+        here.arrived(rel) { picked += rel; photo = rel }
         return true
     }
     fun current(): Rec {
@@ -265,7 +265,7 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
                         if (c == null) { msg = err; return@pick }
                         val r = Family.fromContact(current(), c)
                         name = r.title; phone = r.x(Family.PHONE)
-                        Family.birth(r)?.let { b -> birthIso = "${(b.year ?: 2000).toString().padStart(4, '0')}-${b.month.toString().padStart(2, '0')}-${b.day.toString().padStart(2, '0')}"; knowYear = b.year != null; fillerYear = b.year == null }
+                        Family.birth(r)?.let { b -> birth = Triple("${(b.year ?: 2000).toString().padStart(4, '0')}-${b.month.toString().padStart(2, '0')}-${b.day.toString().padStart(2, '0')}", b.year != null, b.year == null) }
                         val photoOk = c.photoPath?.let { usePhoto(it) } == true
                         msg = listOfNotNull("Datos de «${c.name.ifBlank { "contacto" }}» puestos.", if (c.month == null) "El contacto no tiene cumpleaños." else if (c.year == null) "Su cumpleaños no tiene año: no se sabrá cuántos cumple." else null,
                             if (photoOk) "Con su foto." else null).joinToString(" ")
@@ -280,9 +280,9 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
                 ChoiceChips(Family.relations, relation, { it }, { relation = it }, Modifier.testTag("persona-parentesco"))
             }
             AllThisCard(Modifier.fillMaxWidth().testTag("persona-nacimiento")) {
-                DateField("Fecha de nacimiento (opcional)", birthIso, { birthIso = it; fillerYear = false }, Modifier.testTag("persona-fecha"), allowClear = true)
+                DateField("Fecha de nacimiento (opcional)", birthIso, { birth = Triple(it, knowYear, false) }, Modifier.testTag("persona-fecha"), allowClear = true)
                 if (birthIso != null) {
-                    SwitchRow("Sé el año", knowYear, { knowYear = it }, Modifier.testTag("persona-con-anio"), subtitle = if (knowYear) "Se calcula la edad que cumple" else "Solo el día y el mes: no se dice cuántos cumple")
+                    SwitchRow("Sé el año", knowYear, { birth = birth.copy(second = it) }, Modifier.testTag("persona-con-anio"), subtitle = if (knowYear) "Se calcula la edad que cumple" else "Solo el día y el mes: no se dice cuántos cumple")
                     if (knowYear && fillerYear) Text("Aún no sé su año: elige otra vez la fecha con su año de nacimiento. Si no, se guarda solo el día y el mes.",
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("persona-falta-anio"))
                     val preview = Family.withBirth(Rec("", Family.KIND, ""), birthIso, knowYear && !fillerYear)
@@ -366,13 +366,13 @@ internal fun FamilyEventEditScreen(event: CountdownEvent?, memberId: String?, da
         }
         return
     }
-    var title by remember { mutableStateOf(event?.title.orEmpty()) }
-    var kind by remember { mutableStateOf(event?.familyKind?.ifBlank { null } ?: FamilyKind.ANNIVERSARY) }
-    var who by remember { mutableStateOf(event?.memberId ?: memberId) }
-    var date by remember { mutableStateOf(event?.date ?: today.toString()) }
-    var time by remember { mutableStateOf(event?.time) }
-    var color by remember { mutableStateOf(event?.color ?: "pink") }
-    var titleTouched by remember { mutableStateOf(false) }
+    var title by rememberField(event?.title.orEmpty(), event != null)
+    var kind by rememberField(event?.familyKind?.ifBlank { null } ?: FamilyKind.ANNIVERSARY, event != null)
+    var who by rememberField(event?.memberId ?: memberId, event != null)
+    var date by rememberField(event?.date ?: today.toString(), event != null)
+    var time by rememberField(event?.time, event != null)
+    var color by rememberField(event?.color ?: "pink", event != null)
+    var titleTouched by rememberField(false, event != null)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (event == null) "Nuevo acontecimiento" else "Editar acontecimiento", onBack, icon = AllThisIcons.Events) {
             if (event != null) IconButton({ store.deleteEvent(event.id); onBack() }, Modifier.testTag("acontecimiento-borrar")) {

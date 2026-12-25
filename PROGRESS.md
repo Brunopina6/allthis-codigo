@@ -1,5 +1,15 @@
 # Progreso
 
+## 25-dic-2026 · Los formularios conservan lo escrito al bloquearse (hecho en el PC)
+
+- Antes se probó el fallo: los cinco formularios perdían el texto con el bloqueo de la app y con el de la sección.
+- `ui/FormState.kt` (nuevo): `rememberField` guarda cada campo por pantalla abierta, `AtScreenEnd` limpia solo al salir de verdad y `IfStillExists` avisa si el dato ya no existe. `ui/KeepScroll.kt` da un número a cada apertura: salir y abrir otra igual no comparte nada, aunque la primera aún se esté yendo.
+- Usado en cita, cuenta atrás, persona, acontecimiento y ficha general.
+- Revisiones: 5 fallos distintos en la primera y 2 en la segunda, corregidos con prueba. Al reforzar las pruebas salió otro: «Cada cuántas semanas» seguía con el número viejo si cambiaba en otro sitio. Una tercera lectura, solo de los últimos arreglos, no encontró más.
+- Pruebas: iPhone compila (EXIT 0), 99 de 99 clases y 1.538 pruebas en el PC. 44 fallos provocados, los 44 detectados (3 después de reforzar las pruebas).
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** Face ID, teclado y selector de fotos reales.
+- Sigue: garaje, trabajo, finanzas y los demás formularios, que aún usan la forma antigua y probablemente pierden lo escrito (visto en el código, sin probar). Después, tabla de solo lectura.
+
 ## 25-dic-2026 · Mis páginas (hecho en el PC; tercera parte de la propuesta de vistas)
 
 - `data/Pages.kt` y `ui/PagesScreen.kt`. Una página guarda su texto y solo referencias a datos que ya existen; se buscan al enseñarlas en los datos visibles. Límites: 100 páginas, 100 elementos por página y 20.000 letras por texto.

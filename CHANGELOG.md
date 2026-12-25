@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Formularios que no pierden lo escrito · 25-dic-2026 · sin publicar
+
+- Si la app o su sección se bloquea mientras rellenas una cita, una cuenta atrás, una persona, un acontecimiento o una ficha general, al abrirla sigue todo lo que habías puesto, también la foto elegida.
+- Si ese dato cambió en otro sitio, lo que no has tocado se actualiza y lo que has escrito se queda.
+- Si se borró mientras tanto, lo dice («Esto ya no existe») en vez de volver a crearlo al guardar.
+- Lo escrito se guarda solo en memoria: si iOS cierra la app, se pierde. Garaje, trabajo, finanzas y otros formularios aún no tienen esta mejora.
+
 ## Sin versión · Mis páginas · 25-dic-2026 · sin publicar
 
 - **«Mis páginas»**: reúne en una página las tareas, notas, documentos y fichas de un mismo asunto, con tus apartados y tu texto. No se copian: si cambias el original, se ve en la página.

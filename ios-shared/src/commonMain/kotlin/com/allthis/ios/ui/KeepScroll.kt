@@ -1,6 +1,8 @@
 package com.allthis.ios.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -17,9 +19,14 @@ internal fun screenKey(depth: Int, screen: Any): String = "$depth$screen"
 internal fun KeepScroll(live: List<String>, content: @Composable (keep: @Composable (String, @Composable () -> Unit) -> Unit) -> Unit) {
     val holder = rememberSaveableStateHolder()
     val seen = remember { mutableSetOf<String>() }
+    val screens = remember { OpenScreens() }
+    screens.show(live)
+    // Al cerrarse todo no queda ninguna abierta. Va antes que las pantallas para que se haga después que ellas.
+    DisposableEffect(screens) { onDispose { screens.show(emptyList()); screens.close() } }
     SideEffect {
-        seen.filter { it !in live }.forEach { holder.removeState(it); seen.remove(it) }
-        seen.addAll(live)
+        seen.filter { it !in screens.live }.forEach { holder.removeState(it); seen.remove(it) }
+        seen.addAll(screens.live)
+        screens.close()
     }
-    content { key, screen -> holder.SaveableStateProvider(key, screen) }
+    content { place, screen -> val key = screens.opening(place); holder.SaveableStateProvider(key) { CompositionLocalProvider(LocalScreenHere provides remember(key) { ScreenHere(key, screens) }, content = screen) } }
 }

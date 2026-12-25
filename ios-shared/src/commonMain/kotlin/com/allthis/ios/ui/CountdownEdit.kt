@@ -64,33 +64,33 @@ import com.allthis.ios.data.Store
 
 @Composable
 internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: Store, onBack: () -> Unit) {
-    var title by remember { mutableStateOf(event?.title.orEmpty()) }
-    var date by remember { mutableStateOf(event?.date) }
-    var time by remember { mutableStateOf(event?.time) }
-    var start by remember { mutableStateOf(event?.start) }
-    var icon by remember { mutableStateOf(event?.icon ?: "event") }
-    var color by remember { mutableStateOf(event?.color ?: "sage") }
-    var pinned by remember { mutableStateOf(event?.pinned ?: false) }
-    var repeat by remember { mutableStateOf(event?.repeat ?: Repeat.NONE) }
-    var every by remember { mutableStateOf(event?.every ?: 1) }
-    var note by remember { mutableStateOf(event?.note.orEmpty()) }
-    var category by remember { mutableStateOf(event?.category.orEmpty()) }
-    var photo by remember { mutableStateOf(event?.photo.orEmpty()) }
-    var alertsOn by remember { mutableStateOf(event?.alertsOn ?: true) }
+    var title by rememberField(event?.title.orEmpty(), event != null)
+    var date by rememberField(event?.date, event != null)
+    var time by rememberField(event?.time, event != null)
+    var start by rememberField(event?.start, event != null)
+    var icon by rememberField(event?.icon ?: "event", event != null)
+    var color by rememberField(event?.color ?: "sage", event != null)
+    var pinned by rememberField(event?.pinned ?: false, event != null)
+    // Juntos: «cada 10» de una regla no vale para otra.
+    var rule by rememberField((event?.repeat ?: Repeat.NONE) to (event?.every ?: 1), event != null)
+    val (repeat, every) = rule
+    var note by rememberField(event?.note.orEmpty(), event != null)
+    var category by rememberField(event?.category.orEmpty(), event != null)
+    var photo by rememberField(event?.photo.orEmpty(), event != null)
+    var alertsOn by rememberField(event?.alertsOn ?: true, event != null)
     val initialCodes = if (event == null) listOf("0", "1d") else event.alerts ?: Alerts.legacy
     // Los avisos se eligen por antelación («1d»); la hora fija de cada uno y si es urgente van aparte.
-    var alerts by remember { mutableStateOf(initialCodes.map(Alerts::base).toSet()) }
-    var fixed by remember { mutableStateOf(initialCodes.mapNotNull { c -> Alerts.timeOf(c)?.let { Alerts.base(c) to HourMin.text(it) } }.toMap()) }
-    var urgent by remember { mutableStateOf(event?.alarmAlerts.orEmpty().map(Alerts::base).toSet()) }
-    var custom by remember { mutableStateOf("") }
+    var alerts by rememberField(initialCodes.map(Alerts::base).toSet(), event != null)
+    var fixed by rememberField(initialCodes.mapNotNull { c -> Alerts.timeOf(c)?.let { Alerts.base(c) to HourMin.text(it) } }.toMap(), event != null)
+    var urgent by rememberField(event?.alarmAlerts.orEmpty().map(Alerts::base).toSet(), event != null)
+    var custom by rememberField("", event != null)
     var photoMsg by remember { mutableStateOf<String?>(null) }
     // Fotos copiadas a la app en esta edición. Las que no se quedan (se salió sin guardar o se cambió otra vez) se borran al
     // salir: antes se acumulaban copias sueltas en la carpeta de la app. La foto guardada y la que ya tenía nunca se tocan.
-    val picked = remember { mutableListOf<String>() }
-    var kept by remember { mutableStateOf<String?>(null) }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { picked.filter { it != kept && it != event?.photo }.forEach { p -> runCatching { Device.delete(p) } } }
-    }
+    val here = LocalScreenHere.current
+    var picked by rememberField(emptyList<String>())
+    var kept by rememberField<String?>(null, event != null)
+    AtScreenEnd { picked.filter { it != kept && it != event?.photo }.forEach { p -> runCatching { Device.delete(p) } } }
     val now = Format.nowLocal()
     /** Lo que se guardaría ahora mismo; null sin fecha. */
     fun draft(): CountdownEvent? {
@@ -105,7 +105,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
     }
     // Se avisó de que su hora ya ha pasado: si se pulsa otra vez, se guarda igual.
     var late by remember(date, time) { mutableStateOf(false) }
-    var titleTouched by remember { mutableStateOf(false) }
+    var titleTouched by rememberField(false, event != null)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (event == null) "Nueva cuenta atrás" else "Editar cuenta atrás", onBack) {
             // 9-dic: se borra al momento (con «Deshacer»); la foto se conserva hasta borrarla definitivamente.
@@ -116,7 +116,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
             if (event != null) CountdownDetail(event, now, data, store) { e ->
                 val k = Countdowns.keepOnlyCurrent(e, now)
                 store.saveCountdown(k)
-                date = k.date; repeat = k.repeat; every = k.every; start = k.start
+                date = k.date; rule = k.repeat to k.every; start = k.start
             }
             // Familia (10-dic): el cumpleaños de una persona se cambia desde su ficha (al guardarla se vuelven a poner su nombre y su fecha).
             if (event?.familyKind == com.allthis.ios.data.FamilyKind.BIRTHDAY) Hint("Es un cumpleaños de Familia: el nombre y la fecha se cambian en Familia › la persona. Aquí, los avisos, el color, la foto y el inicio.",
@@ -134,7 +134,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                 Spacer(Modifier.height(8.dp))
                 Text("Repetir", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                 Spacer(Modifier.height(6.dp))
-                RepeatPicker(repeat, every) { r, n -> repeat = r; every = n }
+                RepeatPicker(repeat, every) { r, n -> rule = r to n }
                 if (repeat == Repeat.MONTHLY || repeat == Repeat.YEARLY) Hint("Si el día no existe (31, 29 de febrero) se usa el último día del mes, sin perder el día original.")
             }
             AllThisTextField(category, { category = it }, "Categoría (opcional)", Modifier.fillMaxWidth().testTag("evento-categoria"), placeholder = "Viajes, Familia, Trámites…")
@@ -169,7 +169,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                             if (p == null) { photoMsg = err; return@photoWithoutLocation }
                             val bytes = FileIo.readBytes(p)
                             val rel = "photos/event-${Store.now()}-${picked.size}.jpg"
-                            if (bytes != null && Device.writeBytes(rel, bytes)) { picked += rel; photo = rel; photoMsg = null } else photoMsg = "No se pudo usar esa foto."
+                            if (bytes != null && Device.writeBytes(rel, bytes)) here.arrived(rel) { picked += rel; photo = rel; photoMsg = null } else photoMsg = "No se pudo usar esa foto."
                         }
                     }, Modifier.testTag("elegir-foto-evento"))
                 }
