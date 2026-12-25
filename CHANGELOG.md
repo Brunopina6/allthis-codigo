@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Documentos y enlaces · 25-dic-2026 · sin publicar
+
+- **Elige varios documentos y enlaces a la vez** con «Seleccionar»: cámbiales la categoría, ponlos en favoritos, márcalos como organizados o compártelos juntos.
+- Un solo «Deshacer» para todos. Si el texto de un documento se lee mientras tanto, no se pierde al deshacer.
+- Al compartir se dice qué no va: un archivo que ya no está en el iPhone, o los enlaces si van con archivos.
+- Con letra grande ya no se parten los nombres ni se corta «Caduca en 12 días».
+
 ## Sin versión · Buscador y Compra · 25-dic-2026 · sin publicar
 
 - **Actúa desde el propio buscador.** El botón «⋯» de cada resultado marca una tarea como hecha, le cambia la fecha, marca algo como comprado, pone favoritos, fija, copia la dirección de un enlace o borra, según lo que sea.

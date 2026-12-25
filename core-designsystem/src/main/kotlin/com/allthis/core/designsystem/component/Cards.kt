@@ -163,6 +163,7 @@ fun Pill(
     container: Color = AllThisColors.SurfaceSubtle,
     content: Color = AllThisColors.InkSoft,
     icon: ImageVector? = null,
+    maxLines: Int = 1,
 ) {
     Row(
         modifier.clip(RoundedCornerShape(Radii.pill)).background(container).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -170,7 +171,7 @@ fun Pill(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) Icon(icon, null, tint = content, modifier = Modifier.size(16.dp))
-        Text(text, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = content, maxLines = maxLines)
     }
 }
 

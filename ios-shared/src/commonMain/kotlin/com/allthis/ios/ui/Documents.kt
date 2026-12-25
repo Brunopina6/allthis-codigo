@@ -63,6 +63,19 @@ import com.allthis.ios.data.Vault
 import com.allthis.ios.data.deleteDoc
 import com.allthis.ios.data.saveDoc
 import com.allthis.ios.data.toggleDocFav
+import com.allthis.ios.data.DocLots
+import com.allthis.ios.data.LotEnd
+import com.allthis.ios.data.LotReport
+import com.allthis.ios.data.Feedback
+import com.allthis.ios.data.HapticKind
+import com.allthis.ios.data.categorizeDocs
+import com.allthis.ios.data.favoriteDocs
+import com.allthis.ios.data.organizeDocs
+import com.allthis.ios.OverrideBack
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.LocalFocusManager
 import com.allthis.ios.data.BackupFiles
 import com.allthis.ios.data.Links
 import com.allthis.ios.data.saveLinkDoc
@@ -95,11 +108,17 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
     var addLink by remember { mutableStateOf(false) }
     var linkUrl by remember { mutableStateOf("") }
     var linkTitle by remember { mutableStateOf("") }
+    // Elegir varios: categoría, favoritos, «Listo» o compartir de una vez, con un solo «Deshacer». Borrar no: se llevaría los archivos sin vuelta atrás.
+    val pick = remember { PickState() }
+    var sorting by remember { mutableStateOf(false) }
+    val notice = LocalBottomNotice.current
+    val scroll = rememberLazyListState()
+    val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     // El resultado de una importación llega por un flujo, como los datos del Store: la pantalla lo recoge en su hilo aunque el bucle termine en otro.
     val imported = remember { MutableStateFlow<ImportDone?>(null) }
     val importDone by imported.collectAsState()
-    LaunchedEffect(importDone) { importDone?.let { r -> busy = false; msg = r.msg; if (r.open != null) open = r.open } }
+    LaunchedEffect(importDone) { importDone?.let { r -> busy = false; msg = r.msg; if (r.open != null && !pick.on) open = r.open } }
 
     // Abierto desde el buscador: «Volver» regresa al buscador.
     data.docs.firstOrNull { it.id == open }?.let { d -> DocDetailScreen(d, store, onBack = { if (d.id == openId) onBack() else open = null }, go = go, data = related); return }
@@ -131,7 +150,7 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
         val files = data.files.filter { it.kind != FileKind.VOICE }
         Column(Modifier.fillMaxSize()) {
             ScreenTopBar("Elegir de AllThis", { fromApp = false })
-            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.testTag("de-allthis-lista"), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 16.dp + notice.space), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (files.isEmpty()) item { EmptyState(AllThisIcons.Files, "Sin archivos", "Aquí salen los escaneos y PDF hechos con AllThis o traídos de Android.") }
                 items(files, key = { it.id }) { f ->
                     AllThisCard(Modifier.fillMaxWidth().testTag("de-allthis"), onClick = {
@@ -155,7 +174,7 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
     // La categoría elegida sigue en los filtros aunque ya no le quede ningún documento (antes desaparecía el filtro marcado
     // y la lista se quedaba vacía sin ningún filtro seleccionado).
     val cats = (data.docs.map { it.category } + listOfNotNull(filter.takeIf { it in Docs.categories })).distinct().sorted()
-    val shown = data.docs.filter { d ->
+    val shown = remember(data.docs, filter, q, today) { data.docs.filter { d ->
         when (filter) {
             "Todos" -> true
             "Favoritos" -> d.favorite
@@ -163,20 +182,29 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
             "Bandeja" -> d.inInbox
             else -> d.category == filter
         } && (q.isBlank() || TextNorm.matches(listOf(d.title, d.fileName, d.category, d.tags.joinToString(" "), d.reference, d.note, d.ocr, d.url).joinToString(" "), q))
-    }.sortedWith(compareByDescending<DocItem> { it.favorite }.thenByDescending { it.updatedAt })
+    }.sortedWith(compareByDescending<DocItem> { it.favorite }.thenByDescending { it.updatedAt }) }
+    val ids = remember(shown) { shown.map { it.id } }
+    val chosen = pick.now(ids).toSet().let { c -> shown.filter { it.id in c } }
+    val act: ((Set<String>) -> LotReport) -> Unit = { change ->
+        pick.run(ids) { some ->
+            val r = change(some)
+            if (r.end == LotEnd.DONE) { Feedback.play(data, HapticKind.SUCCESS); null } else r.text
+        }
+    }
+    OverrideBack(pick.on) { pick.stop() }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar("Documentos", onBack, icon = nodeStyle("files.documents").icon) {
-            IconButton({ go(Screen.Vault) }, Modifier.testTag("ir-boveda")) { Icon(AllThisIcons.Vault, "Bóveda", tint = AllThisColors.SageDark) }
+        ScreenTopBar("Documentos", { if (pick.on) pick.stop() else onBack() }, icon = nodeStyle("files.documents").icon) {
+            if (!pick.on) IconButton({ go(Screen.Vault) }, Modifier.testTag("ir-boveda")) { Icon(AllThisIcons.Vault, "Bóveda", tint = AllThisColors.SageDark) }
         }
-        LazyColumn(Modifier.testTag("documentos-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
+        LazyColumn(Modifier.weight(1f).testTag("documentos-lista"), scroll, contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 16.dp + if (pick.on) 0.dp else notice.space), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!pick.on) item {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Text("Añadir documento", fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink)
                     Text("Se guarda una copia en AllThis: el original no se toca. Si ya lo tenías, no se guarda dos veces.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     Spacer(Modifier.height(8.dp))
                     PrimaryButton(if (busy) "Guardando…" else "Desde Archivos", { if (!busy) pickFiles() }, Modifier.fillMaxWidth().testTag("doc-archivos"), icon = AllThisIcons.FolderOpen)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         SubtleButton("Fotos", {
                             if (!busy) Device.photoWithoutLocation { p, err ->
                                 if (p != null) importAll(listOf(p to "Foto ${Format.today()}.jpg"), DocSource.PHOTO) else if (err != null) msg = err
@@ -192,7 +220,7 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
                         }, Modifier.testTag("doc-escanear"), icon = AllThisIcons.Scan)
                         SubtleButton("De AllThis", { fromApp = true }, Modifier.testTag("doc-de-allthis"), icon = AllThisIcons.Files)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         SubtleButton("Enlace", { addLink = !addLink }, Modifier.testTag("doc-enlace"), icon = AllThisIcons.Link)
                         SubtleButton("Ficha sin archivo", { go(Screen.RecordEdit("document", null)) }, Modifier.testTag("doc-ficha"), icon = AllThisIcons.Add)
                     }
@@ -212,17 +240,17 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
                     }
                 }
             }
-            msg?.let { m -> item { AllThisCard(Modifier.fillMaxWidth().testTag("mensaje-documentos")) { Text(m, color = AllThisColors.Ink) } } }
+            if (!pick.on) msg?.let { m -> item { AllThisCard(Modifier.fillMaxWidth().testTag("mensaje-documentos")) { Text(m, color = AllThisColors.Ink) } } }
             // 9-dic: seguros con su plazo para no renovar y el plan por si se pierde el iPhone.
-            item {
+            if (!pick.on) item {
                 val policies = com.allthis.ios.data.Insurance.active(data.records).size + com.allthis.ios.data.Insurance.cars(data).size
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     SubtleButton(if (policies > 0) "Seguros ($policies)" else "Seguros", { go(Screen.Insurance) }, Modifier.testTag("ir-seguros"), icon = AllThisIcons.Warranty)
                     SubtleButton("Si pierdes el iPhone", { go(Screen.LostPhone) }, Modifier.testTag("ir-plan-iphone"), icon = AllThisIcons.Lock)
                 }
             }
             if (data.docs.isNotEmpty()) {
-                item { AllThisTextField(q, { q = it }, "Buscar en documentos (también su texto)", Modifier.fillMaxWidth().testTag("buscar-documentos"), leading = AllThisIcons.Search) }
+                item { AllThisTextField(q, { q = it; pick.clear() }, "Buscar en documentos (también su texto)", Modifier.fillMaxWidth().testTag("buscar-documentos"), leading = AllThisIcons.Search) }
                 // Con cuántos hay, como Android («Todos (12)», «Caducan pronto (2)»).
                 val expiring = data.docs.count { Docs.expiringSoon(it, today) }
                 val inbox = data.docs.count { it.inInbox }
@@ -231,20 +259,23 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
                 item {
                     ChoiceChips(filters, filter, { when (it) {
                         "Todos" -> "Todos (${data.docs.size})"; "Caducan" -> "Caducan pronto ($expiring)"; "Bandeja" -> "En la bandeja ($inbox)"; else -> it
-                    } }, { filter = it })
+                    } }, { filter = it; pick.clear() })
+                }
+                if (!pick.on && shown.isNotEmpty()) item {
+                    SubtleButton("Seleccionar", { focus.clearFocus(); pick.start(); scroll.requestScrollToItem(0) }, Modifier.heightIn(min = 48.dp).testTag("elegir-empezar"), icon = AllThisIcons.Check)
                 }
             }
-            items(shown, key = { it.id }) { d -> DocRow(d, today, { open = d.id }, { store.toggleDocFav(d.id) }) }
+            items(shown, key = { it.id }) { d -> if (pick.on) PickRow(d.id in pick, { pick.toggle(d.id) }, Modifier.testTag("elegir-doc-${d.id}")) { DocText(d, today) } else DocRow(d, today, { open = d.id }, { store.toggleDocFav(d.id) }) }
             if (data.docs.isNotEmpty() && shown.isEmpty()) item {
                 AllThisCard(Modifier.fillMaxWidth().testTag("documentos-sin-resultados")) {
                     Text(if (q.isNotBlank()) "Ningún documento con «${LongText.bar(q, 30)}» en este filtro." else "Ningún documento con ese filtro.", color = AllThisColors.InkSoft)
-                    SubtleButton("Ver todos", { filter = "Todos"; q = "" }, Modifier.testTag("ver-todos-documentos"))
+                    SubtleButton("Ver todos", { filter = "Todos"; q = ""; pick.clear() }, Modifier.testTag("ver-todos-documentos"))
                 }
             }
             if (data.docs.isEmpty() && legacy.isEmpty()) item {
                 EmptyState(AllThisIcons.Files, "Sin documentos", "Guarda aquí el DNI, el seguro, contratos o facturas: con categoría, aviso antes de caducar y su texto para buscarlos.")
             }
-            if (legacy.isNotEmpty()) {
+            if (legacy.isNotEmpty() && !pick.on) {
                 item { Text("Fichas sin archivo", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 8.dp)) }
                 items(legacy, key = { "rec-" + it.id }) { r ->
                     AllThisCard(Modifier.fillMaxWidth().testTag("ficha-documento"), onClick = { go(Screen.RecordEdit("document", r.id)) }) {
@@ -263,29 +294,59 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
                 }
             }
         }
+        if (pick.on) {
+            val none = chosen.isEmpty()
+            val unfav = !none && chosen.all { it.favorite }
+            PickBar(chosen.size, shown.size, "Toca los documentos que quieras", pick.message, { pick.all(ids) }, { pick.stop() }, listOfNotNull(
+                PickAction("Categoría", AllThisIcons.Label, "elegir-categoria") { sorting = true },
+                PickAction(if (unfav) "Quitar de favoritos" else "A favoritos", if (unfav) AllThisIcons.StarFilled else AllThisIcons.Star, "elegir-favoritos") { act { store.favoriteDocs(it, !unfav) } },
+                if (chosen.any { it.inInbox }) PickAction("Listo", AllThisIcons.Check, "elegir-listo") { act(store::organizeDocs) } else null,
+                PickAction("Compartir", AllThisIcons.Share, "elegir-compartir") {
+                    val out = DocLots.share(chosen, FileIo::exists)
+                    if (out.files.size == 1) Device.share(out.files.first()) else if (out.files.isNotEmpty()) Device.shareMany(out.files) else if (out.text.isNotEmpty()) BackupFiles.shareText(out.text)
+                    // Compartir no cambia nada: lo elegido sigue marcado, por si se quiere hacer algo más.
+                    pick.say(out.left)
+                },
+            ), male = true)
+        }
     }
+    if (sorting && pick.on && chosen.isNotEmpty()) DocCategoryDialog(chosen, { c -> sorting = false; act { store.categorizeDocs(it, c) } }) { sorting = false }
+    else sorting = false
+}
+
+/** Nombre, datos, caducidad y bandeja: lo mismo en la lista y al elegir varios. */
+@Composable
+private fun DocText(d: DocItem, today: kotlinx.datetime.LocalDate) {
+    Text(d.title, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(listOfNotNull(d.category, d.reference.ifBlank { null }, if (Docs.isLink(d)) Docs.linkTitle(d.url) else formatBytes(d.size),
+        d.createdAt.takeIf { it > 0 }?.let { Format.date(Format.dayOf(it)) }, d.tags.takeIf { it.isNotEmpty() }?.joinToString(", ") { "#$it" }).joinToString(" · "),
+        style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Docs.badge(d, today)?.let { Spacer(Modifier.height(4.dp)); BadgePill(it, maxLines = 2) }
+    if (d.inInbox) Text("En la bandeja", style = MaterialTheme.typography.labelSmall, color = AllThisColors.SageDark, modifier = Modifier.testTag("doc-en-bandeja"))
 }
 
 @Composable
 private fun DocRow(d: DocItem, today: kotlinx.datetime.LocalDate, onOpen: () -> Unit, onFav: () -> Unit) {
     AllThisCard(Modifier.fillMaxWidth().testTag("documento"), onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FileTypeBadge(d.mime, Docs.isLink(d))
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(d.title, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(d.category, d.reference.ifBlank { null }, if (Docs.isLink(d)) Docs.linkTitle(d.url) else formatBytes(d.size),
-                    d.createdAt.takeIf { it > 0 }?.let { Format.date(Format.dayOf(it)) }, d.tags.takeIf { it.isNotEmpty() }?.joinToString(", ") { "#$it" }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Docs.badge(d, today)?.let { Spacer(Modifier.height(4.dp)); BadgePill(it) }
-                if (d.inInbox) Text("En la bandeja", style = MaterialTheme.typography.labelSmall, color = AllThisColors.SageDark, modifier = Modifier.testTag("doc-en-bandeja"))
-            }
+        val star: @Composable () -> Unit = {
             IconButton(onFav) { Icon(if (d.favorite) AllThisIcons.StarFilled else AllThisIcons.Star, if (d.favorite) "Quitar de favoritos" else "Marcar favorito", tint = AllThisColors.SageDark) }
+        }
+        // Con letra grande el texto va a todo lo ancho: entre los dos iconos partía las palabras.
+        if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.4f) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { FileTypeBadge(d.mime, Docs.isLink(d)); star() }
+            DocText(d, today)
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
+            FileTypeBadge(d.mime, Docs.isLink(d))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) { DocText(d, today) }
+            star()
         }
     }
 }
 
 @Composable
 private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (Screen) -> Unit = {}, data: AppData? = null) {
+    // La barra de «Deshacer» de la lista espera a volver a ella: aquí taparía el final, y en «Enseñar» la vería otra persona.
+    HoldUndoBar()
     // PDF con contraseña (11-dic): «Leer texto» la pide en vez de decir solo que no se pudo leer.
     var askPassword by remember(d.id) { mutableStateOf(false) }
     var passwordTriedSaved by remember(d.id) { mutableStateOf(false) }
@@ -298,6 +359,9 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
     }
     var title by remember(d.id) { mutableStateOf(d.title) }
     var category by remember(d.id) { mutableStateOf(d.category) }
+    // Con la ficha abierta, «Deshacer» de la lista (agitando) puede cambiar la categoría: el campo la sigue, salvo que ya se haya elegido otra.
+    var stored by remember(d.id) { mutableStateOf(d.category) }
+    if (stored != d.category) { if (category == stored) category = d.category; stored = d.category }
     var tags by remember(d.id) { mutableStateOf(d.tags.joinToString(", ")) }
     var reference by remember(d.id) { mutableStateOf(d.reference) }
     var expires by remember(d.id) { mutableStateOf(d.expires) }

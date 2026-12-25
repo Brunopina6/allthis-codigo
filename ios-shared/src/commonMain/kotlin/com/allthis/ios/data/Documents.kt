@@ -327,8 +327,8 @@ fun Store.addDoc(d: DocItem): String {
     return id
 }
 
-fun Store.saveDoc(d: DocItem) = update { a -> a.copy(docs = a.docs.map { if (it.id == d.id) d.copy(title = d.title.trim().ifBlank { it.title }, updatedAt = Store.now()) else it }) }
-fun Store.toggleDocFav(id: String) = update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }) }
+fun Store.saveDoc(d: DocItem) { update { a -> a.copy(docs = a.docs.map { if (it.id == d.id) d.copy(title = d.title.trim().ifBlank { it.title }, updatedAt = Store.now()) else it }) }; dropStaleUndo() }
+fun Store.toggleDocFav(id: String) { update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(favorite = !it.favorite) else it }) }; dropStaleUndo() }
 fun Store.setDocOcr(id: String, text: String, state: String, gap: String = "") = update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(ocr = text, ocrState = state, ocrGap = gap) else it }) }
 
 /**
@@ -340,7 +340,9 @@ fun Store.deleteDoc(id: String): Boolean = removeDoc(id) { it } == DocRemoval.DO
 internal enum class DocRemoval { DONE, NOT_SAVED, FILE_LEFT }
 
 /** Quita el documento y aplica [also] en la misma escritura; después borra su archivo y lo comprueba. */
-internal fun Store.removeDoc(id: String, also: (AppData) -> AppData): DocRemoval {
+internal fun Store.removeDoc(id: String, also: (AppData) -> AppData): DocRemoval = takeDoc(id, also).also { if (it == DocRemoval.DONE) dropStaleUndo() }
+
+private fun Store.takeDoc(id: String, also: (AppData) -> AppData): DocRemoval {
     val index = data.value.docs.indexOfFirst { it.id == id }
     val doc = data.value.docs.getOrNull(index)
     if (!commit { a -> also(a.copy(docs = a.docs.filterNot { it.id == id })) }) return DocRemoval.NOT_SAVED
@@ -366,4 +368,4 @@ fun Store.saveLinkDoc(rawUrl: String, title: String = "", category: String = "En
 }
 
 /** «Listo» de Android: el documento deja de estar en la bandeja. */
-fun Store.setDocInbox(id: String, inInbox: Boolean) = update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(inInbox = inInbox, updatedAt = Store.now()) else it }) }
+fun Store.setDocInbox(id: String, inInbox: Boolean) { update { a -> a.copy(docs = a.docs.map { if (it.id == id) it.copy(inInbox = inInbox, updatedAt = Store.now()) else it }) }; dropStaleUndo() }

@@ -64,9 +64,9 @@ private fun toneColors(t: Tone): Pair<Color, Color> = when (t) {
 }
 
 @Composable
-fun BadgePill(b: Badge) {
+fun BadgePill(b: Badge, maxLines: Int = 1) {
     val (c, t) = toneColors(b.tone)
-    Pill(b.text, container = c, content = t)
+    Pill(b.text, container = c, content = t, maxLines = maxLines)
 }
 
 /** Tipos que se ven como calendario (la lista queda detrás de «Ver la lista»). */

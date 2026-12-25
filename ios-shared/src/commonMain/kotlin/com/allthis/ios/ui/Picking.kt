@@ -52,8 +52,9 @@ import com.allthis.core.designsystem.theme.AllThisColors
 @Stable
 internal class BottomNotice {
     var height by mutableStateOf(0.dp)
-    /** Se están eligiendo varios: la barra de «Deshacer» espera a que se termine. */
-    var picking by mutableStateOf(false)
+    /** Cuántas pantallas piden que la barra de «Deshacer» espere. Son varias a la vez mientras una entra y otra sale: la que sale no suelta a la que entra. */
+    var holders by mutableStateOf(0)
+    val picking: Boolean get() = holders > 0
     val space: Dp get() = if (height > 0.dp) height + 24.dp else 0.dp
 }
 
@@ -71,6 +72,8 @@ internal class PickState {
     fun start() { picked = emptySet(); message = null }
     fun stop() { picked = null; message = null }
     fun clear() { if (on) start() }
+    /** Algo que decir sin dejar de elegir. */
+    fun say(text: String) { message = text.ifBlank { null } }
     fun toggle(id: String) { val p = picked ?: return; picked = if (id in p) p - id else p + id; message = null }
     operator fun contains(id: String): Boolean = picked?.contains(id) == true
 
@@ -103,21 +106,32 @@ internal fun PickRow(checked: Boolean, onToggle: () -> Unit, modifier: Modifier 
     }
 }
 
-/** Cuántos hay elegidos y qué se puede hacer con ellos. Va bajo la lista; con letra grande los botones bajan de línea y se desplaza. */
+/** Mientras esto está en pantalla, la barra de «Deshacer» espera (lo que solo dice algo sale igual). */
+@Composable
+internal fun HoldUndoBar() {
+    val notice = LocalBottomNotice.current
+    DisposableEffect(notice) { notice.holders++; onDispose { notice.holders-- } }
+}
+
+/**
+ * Cuántos hay elegidos y qué se puede hacer con ellos. Va bajo la lista; con letra grande los botones bajan de línea y se desplaza.
+ * [male]: «elegidos» y «Todos», para documentos.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PickBar(n: Int, total: Int, hint: String, message: String?, onAll: () -> Unit, onDone: () -> Unit, actions: List<PickAction>) {
+internal fun PickBar(n: Int, total: Int, hint: String, message: String?, onAll: () -> Unit, onDone: () -> Unit, actions: List<PickAction>, male: Boolean = false) {
     val notice = LocalBottomNotice.current
-    DisposableEffect(notice) { notice.picking = true; onDispose { notice.picking = false } }
+    val end = if (male) "o" else "a"
+    HoldUndoBar()
     Column(Modifier.padding(bottom = notice.space).fillMaxWidth().background(AllThisColors.Surface).heightIn(max = 220.dp).verticalScroll(rememberScrollState())
         .padding(horizontal = 12.dp, vertical = 6.dp).testTag("elegir-barra")) {
-        Text(when (n) { 0 -> hint; 1 -> "1 elegida"; else -> "$n elegidas" }, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink,
+        Text(when (n) { 0 -> hint; 1 -> "1 elegid$end"; else -> "$n elegid${end}s" }, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("elegir-cuantas"))
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Danger, modifier = Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("elegir-mensaje")) }
         val tall = Modifier.heightIn(min = 48.dp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             actions.forEach { a -> SubtleButton(a.label, a.run, tall.testTag(a.tag), icon = a.icon, enabled = n > 0, color = if (a.danger) AllThisColors.Danger else AllThisColors.SageDark) }
-            SubtleButton(if (n == total && n > 0) "Ninguna" else "Todas", onAll, tall.testTag("elegir-todas"), enabled = total > 0)
+            SubtleButton(if (n == total && n > 0) "Ningun$end" else "Tod${end}s", onAll, tall.testTag("elegir-todas"), enabled = total > 0)
             SubtleButton("Terminar", onDone, tall.testTag("elegir-terminar"))
         }
     }

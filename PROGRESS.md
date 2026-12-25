@@ -1,5 +1,18 @@
 # Progreso
 
+## 25-dic-2026 · Elegir varios documentos y enlaces (hecho en el PC, 3.ª entrega de 4)
+
+- «Seleccionar» en Documentos: categoría, favoritos, «Listo» y compartir (`data/DocLots.kt`, `ui/DocLotDialog.kt`). Una sola escritura y un solo «Deshacer», que guarda solo lo cambiado: el texto que se lea después no se pierde ni lo impide.
+- **Borrar varios no se ofrece:** hoy borrar un documento elimina su archivo sin vuelta atrás. Hace falta antes una papelera que conserve los archivos; queda pendiente. Tampoco mover varios a la bóveda.
+- Compartir abre la hoja de iOS con los archivos. Los enlaces no se mezclan con ellos: solos, van como texto. Lo que no va se dice.
+- La barra «Deshacer» sale donde se hizo y en el buscador. Con un documento abierto espera, para no taparlo ni salir en «Enseñar».
+- Si un cambio de uno en uno deja la barra sin nada que deshacer, la barra se retira.
+- Revisión independiente: 5 fallos distintos (ninguno pierde datos ya guardados), corregidos y con prueba. Esos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 94 de 94 clases y 1.457 pruebas en el PC. De 51 fallos provocados se detectan los 51, cinco de ellos tras reforzar las pruebas. Capturas a 320 y 430 con letra al 100, 150 y 200 %, y en todos los temas, vistas.
+- La etiqueta redondeada (`Pill`) es común con Android y ahora admite dos líneas si se le pide; por defecto queda igual. **Sin compilar en Android:** este PC no tiene su SDK.
+- **Sin probar en un iPhone:** la hoja de compartir con varios archivos, VoiceOver y agitar.
+- Skills de diseño que envió Bruno: leídas en versión fija, ninguna instalada (dos traen hooks). Los criterios de auditoría nativa de Impeccable 4.13.21 y el guion de revisión de Ponytail 5.4.0 se usarán en el bloque de menús y recorridos, sin cambiar los temas.
+
 ## 25-dic-2026 · Actuar desde los resultados del buscador (hecho en el PC, 2.ª entrega de 4)
 
 - «⋯» en cada resultado con acciones de verdad (`data/HitActions.kt`, `ui/HitPanel.kt`). Tarea: hecha, fecha, borrar. Compra: comprado, borrar. Nota: favorita, fijar, borrar. Cuenta atrás: fijar, borrar. Movimiento: borrar. Documento: favorito y «Listo»; enlace: copiar la dirección.

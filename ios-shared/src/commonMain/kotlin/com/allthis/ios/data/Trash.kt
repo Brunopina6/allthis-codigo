@@ -207,6 +207,8 @@ internal sealed interface Undoable {
     class Bin(val ids: Set<String>, override val node: String) : Undoable
     /** Un cambio en varias tareas a la vez (ver [LotUndo]). */
     class Tasks(val lot: LotUndo<TaskItem>) : Undoable { override val node get() = "agenda.reminders" }
+    /** Un cambio en varios documentos a la vez (ver [DocLotUndo]). */
+    class Docs(val lot: DocLotUndo) : Undoable { override val node get() = "files.documents" }
 }
 
 /**
@@ -216,7 +218,7 @@ internal sealed interface Undoable {
 internal object UndoCenter {
     /**
      * Lo que se enseña en la barra. [undo] null: solo dice algo («Nota recuperada»). [sticky]: no se va sola, porque un temporizador se la
-     * llevaría antes de poder leerla, y solo sale en Tareas, en el repaso y en el buscador; al volver a ellas sigue ahí hasta deshacer o cerrarla.
+     * llevaría antes de poder leerla, y solo sale donde se hizo (Tareas y el repaso, o Documentos) y en el buscador; al volver sigue ahí hasta deshacer o cerrarla.
      */
     data class Notice(val text: String, val undo: Undoable? = null, val sticky: Boolean = false, val seq: Long = 0)
 
@@ -307,6 +309,7 @@ fun Store.restoreTrashed(trashId: String): Boolean {
 internal fun Store.undo(u: Undoable): Boolean = when (u) {
     is Undoable.Trashed -> if (data.value.trash.none { it.id == u.id }) { UndoCenter.nothing(); false } else restoreTrashed(u.id)
     is Undoable.Tasks -> undoTasks(u)
+    is Undoable.Docs -> undoDocs(u)
     is Undoable.Bin -> {
         val back = data.value.trash.filter { it.id in u.ids }
         val next = back.asReversed().fold(data.value) { d, t -> DeletedItems.restore(d, t) ?: d }
@@ -316,6 +319,16 @@ internal fun Store.undo(u: Undoable): Boolean = when (u) {
             else -> { UndoCenter.undone(if (back.size == 1) "1 vuelve a la lista." else "${back.size} vuelven a la lista."); true }
         }
     }
+}
+
+/** Tras cambiar algo de uno en uno: si del último lote ya no queda nada que deshacer, se retira su barra, que diría algo que ya no es verdad. */
+internal fun Store.dropStaleUndo() {
+    val left = when (val u = UndoCenter.last) {
+        is Undoable.Tasks -> u.lot.revert(data.value.tasks, data.value.trash).undone
+        is Undoable.Docs -> u.lot.revert(data.value.docs).undone
+        else -> return
+    }
+    if (left == 0) UndoCenter.forget()
 }
 
 /** Agitar el iPhone: deshace lo último de esta sesión, salvo que su sección esté protegida y cerrada ([locked]). */

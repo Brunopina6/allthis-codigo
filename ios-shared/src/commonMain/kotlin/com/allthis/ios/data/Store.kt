@@ -237,9 +237,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     /** Marca o desmarca. Si se repite, avanza al siguiente ciclo y deja una copia hecha (ver [Tasks.toggle]). */
     fun toggleTask(id: String) {
         update { d -> d.copy(tasks = Tasks.toggleIn(d.tasks, id, Format.today(), now())) }
-        // Si con esto ya no queda nada del último lote que deshacer, su barra diría algo que ya no es verdad.
-        val lot = (UndoCenter.last as? Undoable.Tasks)?.lot ?: return
-        if (lot.revert(data.value.tasks, data.value.trash).undone == 0) UndoCenter.forget()
+        dropStaleUndo()
     }
     /** [sticky]: la barra de «Deshacer» se queda hasta cerrarla (ver [UndoCenter]). */
     fun deleteTask(id: String, sticky: Boolean = false) { moveToTrash(TrashKind.TASK, id, sticky) }

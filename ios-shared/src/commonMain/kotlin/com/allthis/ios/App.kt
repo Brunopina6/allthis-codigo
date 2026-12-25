@@ -950,7 +950,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             // «Nota borrada · Deshacer»: encima de la barra de pestañas y del aviso de problema, si lo hay. La que se queda solo sale donde
             // se hizo; con la sección cerrada o eligiendo varios, espera; lo que solo dice algo sale siempre.
             val u = undo?.takeIf {
-                !locked && (!bottom.picking || it.undo == null) && it.undo?.node !in lockedNodes && (!it.sticky || stack.lastOrNull().let { s -> s == Screen.Tasks || s == Screen.WeekReview || s == Screen.Search })
+                !locked && (!bottom.picking || it.undo == null) && it.undo?.node !in lockedNodes && (!it.sticky || stack.lastOrNull().let { s -> s == Screen.Search || if (it.undo is com.allthis.ios.data.Undoable.Docs) s is Screen.Documents else s == Screen.Tasks || s == Screen.WeekReview })
             }
             val density = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.foundation.layout.Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp + lift0)

@@ -9,7 +9,7 @@ avisos: ShiftAlarms Reminders MoreReminders NotificationActions DeliveryLog Alar
 finanzas: Finance FinanceMejoras FinanceReview BankFiles ExpenseCapture ExpenseRecovery PendingExpense ExpectedCharges Forecast MoneyPlan MonthReport Receipts SpendAnomaly SpendCuts SubDetect ShotInbox AppleReminders ReminderInbox
 trabajo: Work Shifts WorkReview Payslips Cert10T
 ciclo: CycleDiary CycleInsights CycleIntimacy CycleReminders CycleReport CycleStats CycleStore
-documentos: Documents DocFields DocsPolish DocsReview PdfLock PdfSign PdfTools Vault VaultBackup DocPages DocPicture PdfPaint PageZoom DocValues DocDiff DocCompare
+documentos: Documents DocFields DocsPolish DocsReview PdfLock PdfSign PdfTools Vault VaultBackup DocPages DocPicture PdfPaint PageZoom DocValues DocDiff DocCompare DocLots
 registros: Records RecordLists RecordLogic RecordMore RecordSpecs Family Insurance
 garaje: Garage GarageFixes GarageKmPace GarageReview CarLog Fines FuelTicket Trips MotionTrips ParkingAddress LostPhonePlan
 movilidad: Mobility TransitTable ChargeFilters FuelCache MapPins Electricity Nearby NearbySearch Transit TransitRepo TransitShapes BatPrototype
