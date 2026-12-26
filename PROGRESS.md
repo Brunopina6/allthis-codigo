@@ -1,5 +1,17 @@
 # Progreso
 
+## 26-dic-2026 · Documentos, tareas y notas conservan lo escrito (hecho en el PC)
+
+- Primero se probó el fallo: las 12 pruebas iniciales fallaban.
+- Importar documentos acaba aunque se bloquee la app o se salga. Se cuentan las importaciones en marcha y se dicen todos los problemas; si ya se salió de Documentos, el aviso sale abajo.
+- Los campos de la ficha siguen a lo guardado si cambia en otro sitio, salvo los que se han tocado. «Salir sin guardar» los deja como estaban, también al ir a comparar.
+- La edición de una tarea y la de una nota ya aguantaban el bloqueo; no se han cambiado. Lo elegido en una lista con «Seleccionar» se sigue olvidando al bloquearse, como se decidió.
+- Revisión: 5 hallazgos, ninguno grave, corregidos con prueba. Los arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 103 de 103 clases y 1660 pruebas en el PC. Se provocaron 38 fallos a propósito: las pruebas detectaron 34 y, tras reforzarlas, los otros 4.
+- En «Elegir de AllThis», el gesto de volver regresa a Documentos; no tiene prueba propia.
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** Face ID, fotos de iCloud, escáner, lectura real, PDF con contraseña y el gesto de volver.
+- Sigue: herramientas y los demás formularios; después, la tabla de solo lectura.
+
 ## 26-dic-2026 · Bandeja, enlaces, capturas y grabadora (hecho en el PC)
 
 - Primero se probó el fallo: 21 de las 23 pruebas iniciales fallaban.

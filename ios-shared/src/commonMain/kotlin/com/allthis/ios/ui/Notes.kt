@@ -73,8 +73,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 
 @Composable
 fun NotesScreen(notes: List<Note>, onOpen: (String?) -> Unit, onPin: (String) -> Unit, onBack: () -> Unit, onFav: (String) -> Unit = {}, store: Store? = null) {
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf<NoteFilter>(NoteFilter.All) }
+    var query by rememberField("")
+    var filter by rememberField<NoteFilter>(NoteFilter.All)
     val folders = NotesLogic.folders(notes)
     // Si la carpeta elegida se queda vacía o ya no hay favoritas, se vuelve a «Todas», y del todo: si no, el filtro volvería solo al crearla otra vez.
     val current = filter.let { f -> if (f is NoteFilter.Folder && f.name !in folders || f == NoteFilter.Favorites && notes.none { it.favorite }) NoteFilter.All else f }

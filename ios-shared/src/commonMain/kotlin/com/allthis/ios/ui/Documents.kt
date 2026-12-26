@@ -21,7 +21,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +82,9 @@ import com.allthis.ios.data.setDocInbox
 import com.allthis.ios.data.LongText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import com.allthis.ios.data.UndoCenter
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,28 +99,36 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
     /** Datos sin las secciones protegidas, para «Relacionado»; null = no se enseña. */
     related: AppData? = null) {
     // Se conserva al ir a otra pantalla: al volver de comparar sigue la ficha.
-    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(openId) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf("Todos") }
-    var q by remember { mutableStateOf("") }
-    var fromApp by remember { mutableStateOf(false) }
-    var attachTo by remember { mutableStateOf<String?>(null) }
+    var open by rememberField(openId)
+    var msg by rememberField<String?>(null)
+    // Cuántas importaciones hay en marcha: una foto puede llegar mientras se guarda otra cosa.
+    var running by rememberField(0)
+    val busy = running > 0
+    var filter by rememberField("Todos")
+    var q by rememberField("")
+    var fromApp by rememberField(false)
+    var attachTo by rememberField<String?>(null)
     // «Enlace» de Android: guardar una dirección como documento.
-    var addLink by remember { mutableStateOf(false) }
-    var linkUrl by remember { mutableStateOf("") }
-    var linkTitle by remember { mutableStateOf("") }
+    var addLink by rememberField(false)
+    var linkUrl by rememberField("")
+    var linkTitle by rememberField("")
     // Elegir varios: categoría, favoritos, «Listo» o compartir de una vez, con un solo «Deshacer». Borrar no: se llevaría los archivos sin vuelta atrás.
     val pick = remember { PickState() }
     var sorting by remember { mutableStateOf(false) }
     val notice = LocalBottomNotice.current
     val scroll = rememberLazyListState()
     val focus = LocalFocusManager.current
-    val scope = rememberCoroutineScope()
+    // Lo elegido se acaba de guardar aunque se bloquee la app o se salga de aquí.
+    val scope = rememberOpenScope()
+    val here = LocalScreenHere.current
     // El resultado de una importación llega por un flujo, como los datos del Store: la pantalla lo recoge en su hilo aunque el bucle termine en otro.
-    val imported = remember { MutableStateFlow<ImportDone?>(null) }
+    val imported by rememberField(remember { MutableStateFlow<List<ImportDone>>(emptyList()) })
     val importDone by imported.collectAsState()
-    LaunchedEffect(importDone) { importDone?.let { r -> busy = false; msg = r.msg; if (r.open != null && !pick.on) open = r.open } }
+    LaunchedEffect(importDone) { importDone.forEach { r ->
+        running--; imported.update { it - r }; if (r.msg != null) msg = listOfNotNull(msg, r.msg).joinToString("\n")
+        // Con otra ficha abierta no se cambia: puede tener cosas sin guardar.
+        if (r.open != null && !pick.on && open == null && !fromApp) open = r.open
+    } }
 
     // Abierto desde el buscador: «Volver» regresa al buscador.
     data.docs.firstOrNull { it.id == open }?.let { d -> DocDetailScreen(d, store, onBack = { if (d.id == openId) onBack() else open = null }, go = go, data = related); return }
@@ -126,7 +136,8 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
     /** Importa uno o varios archivos; [cleanup] borra las copias temporales (nunca el original). */
     fun importAll(paths: List<Pair<String, String>>, source: String, recId: String? = null, cleanup: Boolean = true) {
         if (paths.isEmpty()) return
-        busy = true; msg = null
+        if (running == 0) msg = null
+        running++
         scope.launch {
             var added: DocItem? = null; var count = 0
             val problems = mutableListOf<String>()
@@ -140,13 +151,16 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
                 if (cleanup) runCatching { Device.delete(path) }
             }
             val text = (if (count > 1) listOf("Guardados $count documentos.") else emptyList<String>()).plus(problems).joinToString("\n").ifBlank { null }
-            imported.value = ImportDone(text, if (count == 1 && problems.isEmpty()) added?.id else null, Store.now())
+            // Fuera ya de Documentos no hay dónde decirlo: lo que no se ha guardado se avisa abajo.
+            if (here?.open == false) { if (problems.isNotEmpty()) UndoCenter.tell(text.orEmpty()) }
+            else imported.update { it + ImportDone(text, if (count == 1 && problems.isEmpty()) added?.id else null, Store.newId()) }
         }
     }
 
     fun pickFiles(recId: String? = null) = FileIo.pickAny { list -> importAll(list.map { it to it.substringAfterLast('/') }, DocSource.FILE, recId) }
 
     if (fromApp) {
+        com.allthis.ios.OverrideBack { fromApp = false }
         val files = data.files.filter { it.kind != FileKind.VOICE }
         Column(Modifier.fillMaxSize()) {
             ScreenTopBar("Elegir de AllThis", { fromApp = false })
@@ -218,7 +232,7 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
                                 }
                             }
                         }, Modifier.testTag("doc-escanear"), icon = AllThisIcons.Scan)
-                        SubtleButton("De AllThis", { fromApp = true }, Modifier.testTag("doc-de-allthis"), icon = AllThisIcons.Files)
+                        SubtleButton("De AllThis", { attachTo = null; fromApp = true }, Modifier.testTag("doc-de-allthis"), icon = AllThisIcons.Files)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         SubtleButton("Enlace", { addLink = !addLink }, Modifier.testTag("doc-enlace"), icon = AllThisIcons.Link)
@@ -348,30 +362,34 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
     // La barra de «Deshacer» de la lista espera a volver a ella: aquí taparía el final, y en «Enseñar» la vería otra persona.
     HoldUndoBar()
     // PDF con contraseña (11-dic): «Leer texto» la pide en vez de decir solo que no se pudo leer.
-    var askPassword by remember(d.id) { mutableStateOf(false) }
-    var passwordTriedSaved by remember(d.id) { mutableStateOf(false) }
+    // Se guarda el texto que tenía al pedirla: si el PDF se abre en otra pantalla (el lector de nóminas), ya no hace falta.
+    var askedWith by rememberField<String?>(null, false, d.id)
+    val askPassword = askedWith == d.ocr
+    var passwordTriedSaved by rememberField(false, false, d.id)
     // Un PDF con contraseña importado aquí: la lectura automática falla y la ficha decía solo «No se pudo leer el texto». Se mira
     // en segundo plano si está bloqueado (sin abrir el PDF en el hilo principal) y, si lo está, se pide la contraseña directamente.
     var lockedPdf by remember(d.id) { mutableStateOf(false) }
-    var lockedDismissed by remember(d.id) { mutableStateOf(false) }
+    var lockedDismissed by rememberField(false, false, d.id)
     LaunchedEffect(d.id, d.ocrState) {
         lockedPdf = d.ocrState == OcrState.FAILED && d.mime == "application/pdf" && withContext(Dispatchers.Default) { com.allthis.ios.data.PdfLock.isLocked(d.path) }
     }
-    var title by remember(d.id) { mutableStateOf(d.title) }
-    var category by remember(d.id) { mutableStateOf(d.category) }
-    // Con la ficha abierta, «Deshacer» de la lista (agitando) puede cambiar la categoría: el campo la sigue, salvo que ya se haya elegido otra.
-    var stored by remember(d.id) { mutableStateOf(d.category) }
-    if (stored != d.category) { if (category == stored) category = d.category; stored = d.category }
-    var tags by remember(d.id) { mutableStateOf(d.tags.joinToString(", ")) }
-    var reference by remember(d.id) { mutableStateOf(d.reference) }
-    var expires by remember(d.id) { mutableStateOf(d.expires) }
-    var remind by remember(d.id) { mutableStateOf(d.remindDays) }
-    var noReminder by remember(d.id) { mutableStateOf(d.noReminder) }
-    var note by remember(d.id) { mutableStateOf(d.note) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    // Con la ficha abierta, los datos pueden cambiar en otro sitio («Deshacer» agitando): cada campo los sigue, salvo que ya se haya tocado.
+    var title by rememberField(d.title, true, d.id)
+    var category by rememberField(d.category, true, d.id)
+    var tags by rememberField(d.tags.joinToString(", "), true, d.id)
+    var reference by rememberField(d.reference, true, d.id)
+    var expires by rememberField(d.expires, true, d.id)
+    // Días de antelación y «Sin aviso»: van juntos.
+    var notice by rememberField(d.remindDays to d.noReminder, true, d.id)
+    val (remind, noReminder) = notice
+    var note by rememberField(d.note, true, d.id)
+    var msg by rememberField<String?>(null, false, d.id)
     var confirm by remember { mutableStateOf(false) }
     var confirmUrl by remember { mutableStateOf(false) }
-    var showText by remember { mutableStateOf(false) }
+    // El texto leído (puede ser un DNI) se vuelve a tapar con cada bloqueo.
+    var showText by remember(d.id) { mutableStateOf(false) }
+    LaunchedEffect(askPassword) { if (askedWith != null && !askPassword) { askedWith = null; msg = null } }
+    val cards = rememberSaveableStateHolder()
     val vaultOpen by Vault.unlocked.collectAsState()
     val isLink = Docs.isLink(d)
     val changed = title != d.title || category != d.category || tags != d.tags.joinToString(", ") || reference != d.reference || expires != d.expires ||
@@ -387,6 +405,10 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
     com.allthis.ios.OverrideBack(onBack = back)
     fun edited() = d.copy(title = title, category = category, tags = tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }.distinct(),
         reference = reference.trim(), expires = expires, remindDays = remind, noReminder = noReminder, note = note)
+
+    /** Los campos, como está guardado: al guardar (sin espacios de más; si no, parecería que falta algo) y al descartar. */
+    fun fill(s: DocItem) { title = s.title; category = s.category; tags = s.tags.joinToString(", "); reference = s.reference; expires = s.expires; notice = s.remindDays to s.noReminder; note = s.note }
+    fun save() { store.saveDoc(edited()); store.data.value.docs.firstOrNull { it.id == d.id }?.let(::fill) }
 
     // 9-dic: «Enseñar» a pantalla completa. Las páginas llegan por un flujo (el renderizado de iOS responde en el hilo principal).
     val showFlow = remember(d.id) { MutableStateFlow<ShowContent?>(null) }
@@ -407,8 +429,8 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
         if (exact == null && d.ocr.isNotBlank() && Docs.canOcr(d.mime) && com.allthis.ios.data.DocFields.extract(d.ocr, today).mrzSuspect)
             com.allthis.ios.data.Ocr.recognizeExact(d.path) { t, _ -> exactFlow.value = t.orEmpty() }
     }
-    var foundDismissed by remember(d.id) { mutableStateOf(false) }
-    var savedMsg by remember(d.id) { mutableStateOf<String?>(null) }
+    var foundDismissed by rememberField(false, false, d.id)
+    var savedMsg by rememberField<String?>(null, false, d.id)
     val foundDiff = com.allthis.ios.data.DocFields.differences(found, category, reference, expires, if (noReminder) -1 else remind)
 
     Column(Modifier.fillMaxSize()) {
@@ -464,7 +486,7 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                         SubtleButton("Rellenar", {
                             found.category?.let { category = it }
                             found.number?.let { reference = it }
-                            found.expires?.let { expires = it; noReminder = false; found.remindDays?.let { r -> remind = r } }
+                            found.expires?.let { expires = it; notice = (found.remindDays ?: remind) to false }
                             foundDismissed = true
                             msg = "Rellenado. Revisa los datos y pulsa «Guardar cambios»."
                         }, Modifier.testTag("rellenar-campos"), icon = AllThisIcons.Check)
@@ -490,7 +512,7 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                         Text("Avisar para renovarlo", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
                         // 0 = «Sin aviso» (como Android); se guarda aparte para no perder los días elegidos.
                         ChoiceChips(listOf(0) + Docs.remindChoices, if (noReminder) 0 else remind, { if (it == 0) "Sin aviso" else "$it días antes" },
-                            { if (it == 0) noReminder = true else { noReminder = false; remind = it } })
+                            { notice = if (it == 0) remind to true else it to false })
                     }
                     Spacer(Modifier.height(8.dp))
                     AllThisTextField(note, { note = it }, "Nota", Modifier.testTag("doc-nota"), singleLine = false, minLines = 2)
@@ -521,8 +543,8 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                                 // Primero la contraseña guardada en el Llavero (si la hay); solo si no sirve se pide.
                                 PdfPasswords.openWithRemembered(store, d.id) { ok, notice ->
                                     when {
-                                        ok -> { askPassword = false; msg = notice ?: "PDF abierto con la contraseña guardada en el Llavero: texto leído." }
-                                        PdfPasswords.isLockedProblem(notice) -> { askPassword = true; passwordTriedSaved = PdfPasswords.triedSaved(notice); msg = notice }
+                                        ok -> { askedWith = null; msg = notice ?: "PDF abierto con la contraseña guardada en el Llavero: texto leído." }
+                                        PdfPasswords.isLockedProblem(notice) -> { askedWith = store.data.value.docs.firstOrNull { it.id == d.id }?.ocr; passwordTriedSaved = PdfPasswords.triedSaved(notice); msg = notice }
                                         else -> msg = notice
                                     }
                                 }
@@ -535,9 +557,9 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                     if (d.ocrState == OcrState.DONE) Text("Lectura automática en el iPhone: puede contener errores.", style = MaterialTheme.typography.labelSmall, color = AllThisColors.InkMuted)
                 }
             }
-            if (!isLink && (askPassword || lockedPdf && !lockedDismissed)) item {
-                PdfPasswordCard(d.id, store, "documento", onOpened = { notice -> askPassword = false; lockedDismissed = true; msg = notice ?: "PDF abierto: texto leído." },
-                    onCancel = { askPassword = false; lockedDismissed = true }, triedSaved = passwordTriedSaved)
+            if (!isLink && (askPassword || lockedPdf && !lockedDismissed)) card(cards, "clave") {
+                PdfPasswordCard(d.id, store, "documento", onOpened = { notice -> askedWith = null; lockedDismissed = true; msg = notice ?: "PDF abierto: texto leído." },
+                    onCancel = { askedWith = null; lockedDismissed = true }, triedSaved = passwordTriedSaved)
             }
             // «Leer como nómina» y «Leer como certificado 10-T» (11-dic): abren el lector con este archivo; nada se guarda sin revisarlo.
             if (!isLink && Docs.canOcr(d.mime)) item {
@@ -562,13 +584,13 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                 }
             }
             // Relaciones con registros, gastos, notas… (con el motivo de cada una).
-            data?.let { all -> item { RelatedCard(com.allthis.ios.data.Relations.Ref(com.allthis.ios.data.DataSearch.Target.DOC, d.id), all, store, go) } }
+            data?.let { all -> card(cards, "relacionado") { RelatedCard(com.allthis.ios.data.Relations.Ref(com.allthis.ios.data.DataSearch.Target.DOC, d.id), all, store, go) } }
             item { SubtleButton("Borrar de AllThis", { confirm = true }, Modifier.testTag("borrar-documento"), color = AllThisColors.Danger, icon = AllThisIcons.Delete) }
         }
         // Solo con algo que guardar: al consultar un documento no hace falta la barra. Lo guardado se dice en el mismo sitio.
         if (changed) FormSaveBar {
             PrimaryButton("Guardar cambios", {
-                store.saveDoc(edited())
+                save()
                 savedMsg = if (expires != null && !noReminder) "Guardado. Te avisará ${remind} días antes de que caduque (si los avisos están activados en Ajustes)." else "Guardado."
             }, Modifier.fillMaxWidth().testTag("guardar-documento"), enabled = title.isNotBlank())
         } else savedMsg?.let { m -> FormSaveBar { Text(m, color = AllThisColors.Ink, modifier = Modifier.testTag("documento-guardado").semantics { liveRegion = LiveRegionMode.Polite }) } }
@@ -596,7 +618,7 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
         confirmButton = {
             androidx.compose.material3.TextButton({
                 confirmVault = false
-                val doc = if (changed && title.isNotBlank()) edited().also { store.saveDoc(it) } else d
+                val doc = if (changed && title.isNotBlank()) edited().also { save() } else d
                 fun move() { val e = Vault.moveDoc(store, store.data.value.docs.firstOrNull { it.id == doc.id } ?: doc); if (e == null) { Vault.lock(); onBack() } else msg = e }
                 if (vaultOpen) move() else Vault.unlock(store) { e -> if (e == null) move() else msg = e }
             }, Modifier.testTag("confirmar-mover-boveda")) { Text("Mover y cifrar", color = AllThisColors.Ink) }
@@ -609,13 +631,13 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
         title = { Text("¿Salir sin guardar?", color = AllThisColors.Ink) },
         text = { Text("Has cambiado datos de «${LongText.bar(d.title)}» que aún no están guardados.", color = AllThisColors.Ink) },
         confirmButton = {
-            androidx.compose.material3.TextButton({ confirmLeave = false; store.saveDoc(edited()); leave() }, Modifier.testTag("salir-guardando")) { Text("Guardar y salir", color = AllThisColors.Ink) }
+            androidx.compose.material3.TextButton({ confirmLeave = false; save(); leave() }, Modifier.testTag("salir-guardando")) { Text("Guardar y salir", color = AllThisColors.Ink) }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton({ confirmLeave = false; leave() }, Modifier.testTag("salir-sin-guardar")) { Text("Salir sin guardar", color = AllThisColors.Danger) }
+            androidx.compose.material3.TextButton({ confirmLeave = false; fill(d); leave() }, Modifier.testTag("salir-sin-guardar")) { Text("Salir sin guardar", color = AllThisColors.Danger) }
         },
     )
 }
 
-/** Lo que deja una importación de documentos: el aviso, el documento que abrir y cuándo (para que dos resultados iguales cuenten como dos). */
-private data class ImportDone(val msg: String?, val open: String?, val at: Long)
+/** Lo que deja una importación de documentos: el aviso, el documento que abrir y cuál es (dos resultados iguales cuentan como dos). */
+private data class ImportDone(val msg: String?, val open: String?, val id: String)

@@ -76,9 +76,9 @@ import com.allthis.ios.OverrideBack
 
 @Composable
 internal fun TasksScreen(data: AppData, store: Store, onEdit: (String?) -> Unit, onBack: () -> Unit, onWeek: () -> Unit = {}) {
-    var title by remember { mutableStateOf("") }
-    var due by remember { mutableStateOf<String?>(null) }
-    var view by remember { mutableStateOf(TaskView.ALL) }
+    var title by rememberField("")
+    var due by rememberField<String?>(null)
+    var view by rememberField(TaskView.ALL)
     var snoozing by remember { mutableStateOf<TaskItem?>(null) }
     // Deslizar a la izquierda: posponer o borrar.
     var swiped by remember { mutableStateOf<TaskItem?>(null) }

@@ -1,5 +1,16 @@
 # Changelog
 
+## Sin versión · Documentos, tareas y notas · 26-dic-2026 · sin publicar
+
+- Si la app se bloquea o sales mientras se guardan varios documentos, se guardan todos. Antes se perdían los que faltaban.
+- Una foto elegida para Documentos que llega con la app bloqueada ya no se pierde.
+- Lo que cambias en la ficha de un documento, un enlace a medio poner, los filtros, la tarea rápida y lo buscado en las notas siguen ahí tras un bloqueo.
+- «De AllThis» ya no adjunta un archivo a una ficha de la que te habías echado atrás.
+- Al guardar un documento con espacios de más en las etiquetas o la referencia, ya no parece que quede algo por guardar.
+- Lo que acaba de guardarse no abre su ficha encima de otra que estés cambiando.
+- El texto leído de un documento se vuelve a tapar tras un bloqueo. La contraseña de un PDF no se conserva.
+- Lo escrito se guarda solo en memoria: si iOS cierra la app, se pierde.
+
 ## Sin versión · Bandeja, enlaces, capturas y grabadora · 26-dic-2026 · sin publicar
 
 - Si la app se bloquea o sales mientras dictas o grabas, la grabación se para y se guarda. Antes se perdía el botón de parar.

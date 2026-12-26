@@ -31,9 +31,9 @@ import com.allthis.ios.data.Store
 @Composable
 internal fun PdfPasswordCard(docId: String, store: Store, prefix: String, onOpened: (notice: String?) -> Unit, onCancel: (() -> Unit)? = null, triedSaved: Boolean = false) {
     var password by remember(docId) { mutableStateOf("") }
-    var rememberIt by remember(docId) { mutableStateOf(false) }
-    var busy by remember(docId) { mutableStateOf(false) }
-    var error by remember(docId) { mutableStateOf<String?>(null) }
+    var rememberIt by rememberField(false, false, docId)
+    var busy by rememberField(false, false, docId)
+    var error by rememberField<String?>(null, false, docId)
     var tick by remember { mutableIntStateOf(0) }
     val saved = remember(tick) { PdfPasswords.hasRemembered() }
     AllThisCard(Modifier.fillMaxWidth().testTag("$prefix-pdf-clave")) {

@@ -39,8 +39,8 @@ import com.allthis.ios.data.unlink
 @Composable
 fun RelatedCard(me: Relations.Ref, data: AppData, store: Store, go: (Screen) -> Unit) {
     val list = remember(data, me) { Relations.related(data, me) }
-    var adding by remember(me) { mutableStateOf(false) }
-    var query by remember(me) { mutableStateOf("") }
+    var adding by rememberField(false, false, me)
+    var query by rememberField("", false, me)
     var undo by remember(me) { mutableStateOf<Relations.Related?>(null) }
     AllThisCard(Modifier.fillMaxWidth().padding(top = 12.dp).testTag("relacionado")) {
         Text("Relacionado", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
