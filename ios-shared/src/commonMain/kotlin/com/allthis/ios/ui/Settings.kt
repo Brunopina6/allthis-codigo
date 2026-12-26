@@ -355,7 +355,7 @@ private fun ProfileCard(data: AppData, store: Store, onMessage: (String?) -> Uni
                 // La foto se guarda sin ubicación ni datos de la cámara, en la carpeta de la app; la original no se toca.
                 Device.photoWithoutLocation { p, err ->
                     if (p == null) { if (err != null) onMessage(err); return@photoWithoutLocation }
-                    val bytes = FileIo.readBytes(p)
+                    val bytes = FileIo.readBytes(p); runCatching { Device.delete(p) } // la copia temporal
                     val rel = "profile/avatar-${Store.now()}.jpg"
                     if (bytes != null && Device.writeBytes(rel, bytes)) {
                         val old = data.avatarPath

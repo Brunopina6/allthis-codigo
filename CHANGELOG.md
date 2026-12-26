@@ -1,5 +1,17 @@
 # Changelog
 
+## Sin versión · Gasolineras, recarga y comparador de precios · 26-dic-2026 · sin publicar
+
+- Los filtros, la búsqueda, el sitio elegido y los resultados siguen ahí tras un bloqueo.
+- Corregido en el comparador: al mirar dos productos seguidos podían verse los precios del primero como si fueran del segundo.
+- Una ubicación o una foto que llega tarde ya no borra lo que estás escribiendo ni cambia lo que elegiste después.
+- Recarga eléctrica: los puntos de un sitio ya no se enseñan como si fueran de otro, y el aviso de la ubicación no tapa el de los puntos.
+- Gasolineras: bloquear la app durante la descarga ya no la repite.
+- Nuevo botón «Comparar otro producto», que vuelve a enseñar tus deseos.
+- Al salir del comparador se dejan de pedir precios.
+- La copia temporal de la foto que eliges para una cuenta atrás, una persona, tu perfil o el aparcamiento se borra después de guardarla.
+- Todo esto se guarda solo en memoria: si iOS cierra la app, se pierde.
+
 ## Sin versión · Herramientas, fichaje, códigos QR y compra · 26-dic-2026 · sin publicar
 
 - Corregido un cierre de la app: pasaba al corregir un fichaje con la hora de entrada a medio escribir y la salida puesta.

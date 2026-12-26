@@ -76,6 +76,9 @@ internal object MobilityCache {
     var fuel: Fuel.Snapshot? = null
     var fuelAt = 0L
     var here: LatLon? = null
+    /** Desde cuándo se está descargando el listado (0: no). Volver de un bloqueo espera a esa, no pide otra. */
+    var asking = 0L
+    val done = kotlinx.coroutines.flow.MutableStateFlow(0)
 }
 
 @Composable
@@ -85,21 +88,23 @@ fun FuelScreen(data: AppData, store: Store, onBack: () -> Unit) {
     var snap by remember { mutableStateOf(MobilityCache.fuel.takeIf { Store.now() - MobilityCache.fuelAt < 30 * 60_000 }) }
     var status by remember { mutableStateOf(if (snap == null) "Descargando precios oficiales del Ministerio…" else "") }
     val product = FuelProduct.entries.firstOrNull { it.name == data.fuelProduct } ?: FuelProduct.G95E5
-    var center by remember { mutableStateOf(MobilityCache.here) }
+    var center by rememberField(MobilityCache.here)
     val radius = data.fuelRadiusKm
-    var text by remember { mutableStateOf("") }
-    var sort by remember { mutableStateOf(Fuel.Sort.PRICE) }
-    var locMsg by remember { mutableStateOf<String?>(null) }
-    var showMap by remember { mutableStateOf(false) }
+    var text by rememberField("")
+    var sort by rememberField(Fuel.Sort.PRICE)
+    var locMsg by rememberField<String?>(null)
+    var showMap by rememberField(false)
     /** Si la búsqueda es alrededor de un punto elegido en el mapa (y no de dónde estás). */
-    var picked by remember { mutableStateOf(false) }
+    var picked by rememberField(false)
     // Revisión del garaje (8-dic): como Android, «Solo abiertas ahora», filtro por marca y buscar desde casa.
-    var openOnly by remember { mutableStateOf(false) }
-    var brand by remember { mutableStateOf<String?>(null) }
-    var moreFilters by remember { mutableStateOf(false) }
-    var fromHome by remember { mutableStateOf(false) }
+    var openOnly by rememberField(false)
+    var brand by rememberField<String?>(null)
+    var moreFilters by rememberField(false)
+    var fromHome by rememberField(false)
     val home = com.allthis.ios.data.Places.home(data.places)
-    fun pickAt(p: LatLon) = Snapshot.withMutableSnapshot { center = p; picked = true; fromHome = false; text = ""; locMsg = null }
+    // La última forma de decir dónde: una ubicación que llega después de elegir otro sitio no lo cambia.
+    var where by rememberField(0)
+    fun pickAt(p: LatLon) = Snapshot.withMutableSnapshot { where++; center = p; picked = true; fromHome = false; text = ""; locMsg = null }
     // Aviso si se enseña una descarga antigua (sin conexión), como Android.
     var staleNote by remember { mutableStateOf<String?>(null) }
     fun got(text: String, s: Fuel.Snapshot) {
@@ -115,13 +120,28 @@ fun FuelScreen(data: AppData, store: Store, onBack: () -> Unit) {
     }
     fun download() {
         if (snap == null) status = "Descargando precios oficiales del Ministerio…"
+        if (Store.now() - MobilityCache.asking in 0 until 60_000) return
+        val mine = Store.now(); MobilityCache.asking = mine
+        fun end() { MobilityCache.asking = 0; MobilityCache.done.value++ }
         Net.get(Fuel.URL) { t1 ->
             val s1 = t1?.let(Fuel::parse)
-            if (s1 != null) got(t1, s1)
-            else Net.get(Fuel.URL_OLD) { t2 ->
-                val s2 = t2?.let(Fuel::parse)
-                if (s2 != null) got(t2, s2) else failed()
+            if (s1 != null) { got(t1, s1); end() }
+            else {
+                Net.get(Fuel.URL_OLD) { t2 ->
+                    val s2 = t2?.let(Fuel::parse)
+                    // Si falla y ya hay otra más nueva en marcha, manda esa. El fallo lo cuenta quien esté mirando (abajo).
+                    if (s2 != null) { got(t2, s2); end() } else if (MobilityCache.asking == mine) end()
+                }
             }
+        }
+    }
+    // La descarga la pudo empezar esta pantalla antes de un bloqueo: al acabar se lee de la caché.
+    val first = remember { MobilityCache.done.value }
+    LaunchedEffect(Unit) {
+        MobilityCache.done.collect { n ->
+            if (n == first) return@collect
+            val s = MobilityCache.fuel
+            if (s != null && Store.now() - MobilityCache.fuelAt < 30 * 60_000) { snap = s; status = ""; staleNote = null } else failed()
         }
     }
     LaunchedEffect(Unit) {
@@ -139,10 +159,14 @@ fun FuelScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PrimaryButton(if (center == null || picked) "Cerca de mí" else "Actualizar ubicación", {
                         locMsg = "Buscando dónde estás…"
-                        Location.current { p, err -> Snapshot.withMutableSnapshot { if (p != null) { center = p; picked = false; fromHome = false; MobilityCache.here = p; locMsg = null; text = "" } else locMsg = err } }
+                        val mine = ++where; val typed = text
+                        Location.current { p, err -> Snapshot.withMutableSnapshot {
+                            if (p != null) MobilityCache.here = p
+                            if (mine == where) { if (p != null) { center = p; picked = false; fromHome = false; locMsg = null; if (text == typed) text = "" } else locMsg = err }
+                        } }
                     }, Modifier.weight(1f).testTag("cerca"), icon = AllThisIcons.Refresh)
                     if (home != null) SubtleButton("Desde casa", {
-                        Snapshot.withMutableSnapshot { center = LatLon(home.lat, home.lon); picked = true; fromHome = true; text = ""; locMsg = null }
+                        Snapshot.withMutableSnapshot { where++; center = LatLon(home.lat, home.lon); picked = true; fromHome = true; text = ""; locMsg = null }
                     }, Modifier.testTag("desde-casa"), icon = AllThisIcons.Home)
                     // «Más filtros» en la misma fila (no empuja la lista hacia abajo); resaltado si hay alguno activo.
                     IconButton({ moreFilters = !moreFilters }, Modifier.testTag("mas-filtros")) {
@@ -157,7 +181,7 @@ fun FuelScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     locMsg?.let { Text(it, color = AllThisColors.InkSoft, style = MaterialTheme.typography.bodySmall) }
                     val c = center
                     if (picked && text.isBlank() && c != null) {
-                        if (fromHome && home != null) Text("Buscando alrededor de «${home.name}».", color = AllThisColors.InkSoft, style = MaterialTheme.typography.bodySmall,
+                        if (fromHome && home != null && c == LatLon(home.lat, home.lon)) Text("Buscando alrededor de «${home.name}».", color = AllThisColors.InkSoft, style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.testTag("origen-casa"))
                         else OriginText(c)
                     }
@@ -298,38 +322,54 @@ private fun SectionTitle(text: String, tag: String) =
     Text(text, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink,
         modifier = Modifier.testTag(tag))
 
+private const val LOOKING_FOR_CHARGERS = "Buscando puntos de recarga en OpenStreetMap…"
+
 @Composable
 fun ChargersScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    var center by remember { mutableStateOf(MobilityCache.here) }
+    var center by rememberField(MobilityCache.here)
     val radius = data.chargerFilter.radiusKm
-    var list by remember { mutableStateOf<List<Charger>?>(null) }
+    var list by rememberField<List<Charger>?>(null)
+    // Lo de la ubicación y lo de los puntos van aparte: acabar uno no borra lo que diga el otro.
     var status by remember { mutableStateOf<String?>(null) }
-    var showMap by remember { mutableStateOf(false) }
-    var showFilters by remember { mutableStateOf(false) }
+    var locMsg by rememberField<String?>(null)
+    var retry by rememberField(0)
+    var showMap by rememberField(false)
+    var showFilters by rememberField(false)
     /** Si la búsqueda es alrededor de un punto elegido en el mapa (y no de dónde estás). */
-    var picked by remember { mutableStateOf(false) }
+    var picked by rememberField(false)
     val filter = data.chargerFilter
     val favIds = remember(data.mobilityFavs) { data.mobilityFavs.filter { it.kind == MobilityFavs.ev }.map { it.id }.toSet() }
     fun setFilter(f: ChargerFilter) = store.setChargerFilter(f)
-    LaunchedEffect(center, radius) {
+    // De dónde son los puntos de [list]: al volver de un bloqueo no se piden otra vez.
+    var loaded by rememberField<Pair<LatLon, Int>?>(null)
+    var where by rememberField(0)
+    // Repetir el mismo sitio lo intenta otra vez, salvo que ya se esté buscando.
+    fun again() { if (status != LOOKING_FOR_CHARGERS) retry++ }
+    fun pickAt(p: LatLon) = Snapshot.withMutableSnapshot { where++; center = p; picked = true; locMsg = null; again() }
+    LaunchedEffect(center, radius, retry) {
         val c = center ?: return@LaunchedEffect
-        status = "Buscando puntos de recarga en OpenStreetMap…"
+        if (loaded == c to radius) { status = null; return@LaunchedEffect }
+        status = LOOKING_FOR_CHARGERS
         val l = Chargers.load(c, radius * 1000)
-        if (l != null) { list = l; status = null } else status = "Los servidores de OpenStreetMap están saturados ahora. Prueba en un rato."
+        if (l != null) { list = l; loaded = c to radius; status = null } else status = "Los servidores de OpenStreetMap están saturados ahora. Prueba en un rato."
     }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Recarga eléctrica", onBack, icon = nodeStyle("garage.charge").icon)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Column {
                 PrimaryButton(if (center == null || picked) "Buscar cerca de mí" else "Actualizar ubicación", {
-                    status = "Buscando dónde estás…"
+                    locMsg = "Buscando dónde estás…"
+                    val mine = ++where
                     Location.current { p, err ->
-                        Snapshot.withMutableSnapshot { if (p != null) { if (p == center) status = null; center = p; picked = false; MobilityCache.here = p } else status = err }
+                        Snapshot.withMutableSnapshot {
+                            if (p != null) MobilityCache.here = p
+                            if (mine == where) { locMsg = err.takeIf { p == null }; if (p != null) { center = p; picked = false; again() } }
+                        }
                     }
                 }, Modifier.fillMaxWidth().testTag("cerca"), icon = AllThisIcons.Refresh)
                 // Revisión del garaje (8-dic): buscar alrededor de casa, como Android (sin pedir la ubicación).
                 val home = com.allthis.ios.data.Places.home(data.places)
-                if (home != null) SubtleButton("Desde casa", { Snapshot.withMutableSnapshot { center = LatLon(home.lat, home.lon); picked = true } },
+                if (home != null) SubtleButton("Desde casa", { pickAt(LatLon(home.lat, home.lon)) },
                     Modifier.testTag("desde-casa"), icon = AllThisIcons.Home)
             } }
             item(key = "estado-origen") {
@@ -369,11 +409,13 @@ fun ChargersScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 }
             }
             item { ChoiceChips(listOf(false, true), showMap, { if (it) "Mapa" else "Lista" }, { showMap = it }, Modifier.testTag("lista-o-mapa")) }
-            status?.let { item { AllThisCard(Modifier.fillMaxWidth().testTag("estado-recarga")) { Text(it, color = AllThisColors.Ink) } } }
+            listOfNotNull(locMsg, status).joinToString("\n").ifEmpty { null }?.let { item { AllThisCard(Modifier.fillMaxWidth().testTag("estado-recarga")) { Text(it, color = AllThisColors.Ink) } } }
             val c = center
-            val all = list.orEmpty()
+            // Solo los de este sitio: los de otro, con el nombre y las distancias de este, engañarían.
+            val found = list.takeIf { loaded?.first == c }
+            val all = found.orEmpty()
             val shown = ChargeFilters.apply(all, filter, c)
-            if (list != null && filter.active && all.isNotEmpty()) item(key = "cuenta-recarga") {
+            if (found != null && filter.active && all.isNotEmpty()) item(key = "cuenta-recarga") {
                 Text("${shown.size} de ${all.size} puntos con estos filtros", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted,
                     modifier = Modifier.testTag("cuenta-recarga"))
             }
@@ -381,7 +423,7 @@ fun ChargersScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 val origin = if (picked) c else null
                 MapPanel(MapPins.withOrigin(MapPins.chargers(shown, c, favIds), origin, radius), { p -> Geo.mapsUrl(p.position, p.title) },
                     Modifier.fillMaxWidth().testTag("mapa-recarga"), me = if (origin == null) c else null,
-                    onPick = { p -> Snapshot.withMutableSnapshot { center = p; picked = true } }, fallback = MapPins.spain,
+                    onPick = ::pickAt, fallback = MapPins.spain,
                     hint = if (shown.isEmpty()) "Mantén pulsado el mapa para buscar puntos de recarga alrededor de ese punto."
                         else "Morado: rápidos (50 kW o más) · turquesa: el resto. Toca un pin para ver el punto o mantén pulsado el mapa para buscar en otro sitio.")
             }
@@ -391,8 +433,8 @@ fun ChargersScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 item(key = "titulo-favoritos") { SectionTitle("Favoritos", "titulo-favoritos") }
                 items(favs, key = { "fav-" + it.fav.id }) { e -> FavRow(e, "favorito-recarga", null) { store.toggleMobilityFav(e.fav) } }
             }
-            if (c == null && status == null && !showMap) item { EmptyState(AllThisIcons.Car, "Puntos de recarga", "Datos abiertos de OpenStreetMap: potencia, conectores y precio cuando se conocen. Busca cerca de ti o elige un punto en el mapa.") }
-            if (list != null && shown.isEmpty() && status == null) item {
+            if (c == null && locMsg == null && status == null && !showMap) item { EmptyState(AllThisIcons.Car, "Puntos de recarga", "Datos abiertos de OpenStreetMap: potencia, conectores y precio cuando se conocen. Busca cerca de ti o elige un punto en el mapa.") }
+            if (found != null && shown.isEmpty() && status == null) item {
                 Column {
                     EmptyState(AllThisIcons.Car, "No hay puntos", if (filter.active) "Ningún punto cumple los filtros. Amplía el radio o quita algún filtro." else "Amplía el radio o busca en otro sitio.")
                     if (filter.active) SubtleButton("Quitar filtros", { setFilter(filter.cleared()) }, Modifier.testTag("quitar-filtros-vacio"))

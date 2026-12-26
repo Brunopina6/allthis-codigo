@@ -1,5 +1,17 @@
 # Progreso
 
+## 26-dic-2026 · Gasolineras, recarga y comparador conservan lo elegido (hecho en el PC)
+
+- Primero se probó el fallo: 7 de las 8 pruebas iniciales fallaban.
+- En el comparador cada petición lleva su número: manda lo último que se pide o se escribe, llegue cuando llegue lo anterior.
+- En gasolineras, la descarga en curso se comparte y una vieja que falla no tapa la nueva. El criterio de 30 minutos no cambia.
+- En iPhone cada foto elegida va a su propia carpeta temporal, que se quita con la última foto.
+- Revisión en dos vueltas: 3 graves, 5 medianos y 6 leves, además de otros que ya existían. Corregidos. Los últimos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 105 de 105 clases y 1.706 pruebas en el PC. La batería completa dio 1.704; las 2 últimas se añadieron después y se pasaron con su clase. 79 fallos provocados: 62 detectados a la primera, 14 tras reforzar pruebas y 3 en código que sobraba o no compensaba, ya quitado.
+- Prueba intermitente, explicada: en el PC, Compose avisa de los cambios desde otro hilo y la lista se quedaba a veces con el dato anterior (unas 44 de 240 repeticiones con el equipo cargado). En un solo hilo, como en el iPhone, 0 de 240. Esta clase usa `enUnHilo`; las demás clases siguen como estaban y podrían tener el mismo problema.
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** ubicación real, cámara, fotos de iCloud, borrado de las carpetas temporales, Face ID y VoiceOver.
+- Sigue: taller de red (CyberLab) y demás formularios; después, la tabla de solo lectura.
+
 ## 26-dic-2026 · Herramientas, fichaje, códigos QR y compra conservan lo escrito (hecho en el PC)
 
 - Primero se probó el fallo: las 15 pruebas iniciales fallaban, una de ellas por el cierre de la app en Fichaje.

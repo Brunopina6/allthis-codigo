@@ -167,7 +167,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                     SubtleButton(if (photo.isBlank()) "Elegir foto" else "Cambiar", {
                         Device.photoWithoutLocation { p, err ->
                             if (p == null) { photoMsg = err; return@photoWithoutLocation }
-                            val bytes = FileIo.readBytes(p)
+                            val bytes = FileIo.readBytes(p); runCatching { Device.delete(p) } // la copia temporal
                             val rel = "photos/event-${Store.now()}-${picked.size}.jpg"
                             if (bytes != null && Device.writeBytes(rel, bytes)) here.arrived(rel) { picked += rel; photo = rel; photoMsg = null } else photoMsg = "No se pudo usar esa foto."
                         }

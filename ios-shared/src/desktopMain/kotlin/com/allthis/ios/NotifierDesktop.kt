@@ -77,7 +77,10 @@ actual object BackupFiles {
 actual object Net {
     /** En las pruebas se fija aquí la respuesta de cada dirección; sin él, descarga de verdad. */
     var fake: ((String) -> String?)? = null
+    /** En las pruebas: la respuesta llega cuando se llama a lo que recibe. */
+    var slow: ((String, (String?) -> Unit) -> Unit)? = null
     actual fun get(url: String, onResult: (String?) -> Unit) {
+        slow?.let { it(url, onResult); return }
         fake?.let { onResult(it(url)); return }
         Thread {
             val text = runCatching { java.net.URI(url).toURL().readText() }.getOrNull()

@@ -48,8 +48,9 @@ object PriceAlerts {
     }
 
     /** De uno en uno. Un fallo de red no es «sin precios»: se dice aparte. [each] recibe cada resultado según llega. */
-    suspend fun refresh(list: List<Watched>, today: LocalDate, lookup: suspend (Gtin.Code) -> OpenPrices.Lookup = { OpenPrices.lookup(it) }, each: (Result) -> Unit) {
+    suspend fun refresh(list: List<Watched>, today: LocalDate, lookup: suspend (Gtin.Code) -> OpenPrices.Lookup = { OpenPrices.lookup(it) }, wanted: () -> Boolean = { true }, each: (Result) -> Unit) {
         for (w in list.take(MAX)) {
+            if (!wanted()) return
             val l = lookup(w.code)
             each(if (l.error != null) Result(w.rec.id, w.rec.title, Kind.ERROR, l.error) else judge(w, l.offers, today))
         }

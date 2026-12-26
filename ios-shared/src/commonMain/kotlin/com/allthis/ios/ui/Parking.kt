@@ -98,7 +98,7 @@ fun ParkingPanel(data: AppData, store: Store) {
                 SubtleButton("Ya he recogido el coche", { pickedUp = p; store.pickUpParking(p.id) }, Modifier.testTag("recoger-coche"))
                 SubtleButton(if (photo.isBlank()) "Añadir foto del sitio" else "Cambiar foto", {
                     Device.photoWithoutLocation { path, err ->
-                        photoMsg = if (path == null) err else store.setParkingPhoto(p.id, path)
+                        photoMsg = if (path == null) err else store.setParkingPhoto(p.id, path).also { runCatching { Device.delete(path) } } // la copia temporal
                     }
                 }, Modifier.testTag("foto-aparcar"))
                 if (photo.isNotBlank()) SubtleButton("Quitar foto", { store.removeParkingPhoto(p.id) }, Modifier.testTag("quitar-foto-aparcar"), color = AllThisColors.Danger)

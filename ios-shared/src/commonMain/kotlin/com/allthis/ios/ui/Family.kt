@@ -266,7 +266,7 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
                         val r = Family.fromContact(current(), c)
                         name = r.title; phone = r.x(Family.PHONE)
                         Family.birth(r)?.let { b -> birth = Triple("${(b.year ?: 2000).toString().padStart(4, '0')}-${b.month.toString().padStart(2, '0')}-${b.day.toString().padStart(2, '0')}", b.year != null, b.year == null) }
-                        val photoOk = c.photoPath?.let { usePhoto(it) } == true
+                        val photoOk = c.photoPath?.let { p -> usePhoto(p).also { runCatching { Device.delete(p) } } } == true
                         msg = listOfNotNull("Datos de «${c.name.ifBlank { "contacto" }}» puestos.", if (c.month == null) "El contacto no tiene cumpleaños." else if (c.year == null) "Su cumpleaños no tiene año: no se sabrá cuántos cumple." else null,
                             if (photoOk) "Con su foto." else null).joinToString(" ")
                     }
@@ -308,6 +308,7 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
                         Device.photoWithoutLocation { p, err ->
                             if (p == null) { if (err != null) msg = err; return@photoWithoutLocation }
                             msg = if (usePhoto(p)) null else "No se pudo usar esa foto."
+                            runCatching { Device.delete(p) } // la copia temporal
                         }
                     }, Modifier.testTag("persona-foto"), icon = AllThisIcons.Photo)
                     if (photo.isNotBlank()) SubtleButton("Quitar", { photo = "" }, Modifier.testTag("persona-quitar-foto"), color = AllThisColors.Danger)

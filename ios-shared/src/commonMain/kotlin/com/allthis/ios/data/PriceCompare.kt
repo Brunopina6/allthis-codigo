@@ -279,8 +279,10 @@ object OpenPrices {
 
     data class Lookup(val productName: String?, val quantity: String, val offers: List<PriceOffer>, val error: String?)
 
-    suspend fun lookup(code: Gtin.Code): Lookup {
+    /** [wanted]: si ya no hace falta (se buscó otra cosa o se salió), no se piden los precios. */
+    suspend fun lookup(code: Gtin.Code, wanted: () -> Boolean = { true }): Lookup {
         val product = runCatching { fetch(productUrl(code)) }.getOrNull()?.let(::parseProduct)
+        if (!wanted()) return Lookup(product?.first, product?.second.orEmpty(), emptyList(), null)
         val text = runCatching { fetch(pricesUrl(code)) }.getOrNull()
             ?: return Lookup(product?.first, product?.second.orEmpty(), emptyList(), "Necesitas conexión a internet para comparar precios.")
         val offers = parsePrices(text, code)

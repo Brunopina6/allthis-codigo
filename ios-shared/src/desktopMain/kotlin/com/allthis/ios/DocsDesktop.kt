@@ -39,7 +39,7 @@ actual object Ocr {
     /** Con [hold], la lectura no responde hasta [release] (como un PDF grande que tarda varios segundos). */
     var hold = false
     private val held = mutableListOf<() -> Unit>()
-    fun release() { val l = held.toList(); held.clear(); l.forEach { it() } }
+    fun release(howMany: Int = held.size) { val l = held.take(howMany); repeat(l.size) { held.removeAt(0) }; l.forEach { it() } }
     actual fun recognize(path: String, languages: List<String>, onGap: (OcrGap) -> Unit, onResult: (String?, String?) -> Unit) {
         calls += path
         val answerNow = {

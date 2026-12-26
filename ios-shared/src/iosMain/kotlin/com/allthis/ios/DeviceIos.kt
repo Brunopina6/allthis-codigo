@@ -363,7 +363,8 @@ actual object Device {
                 // Volver a codificar la imagen deja fuera los metadatos (EXIF con GPS, modelo de cámara…).
                 val img = data?.let { UIImage(data = it) }
                 val jpg = img?.let { UIImageJPEGRepresentation(it, 0.92) }
-                val path = NSTemporaryDirectory() + "foto-sin-ubicacion.jpg"
+                // Cada foto en su carpeta: con dos a la vez, borrar la copia de una no toca la otra.
+                val path = tempFolder() + "/foto-sin-ubicacion.jpg"
                 val ok = jpg?.writeToURL(NSURL.fileURLWithPath(path), atomically = true) == true
                 dispatch_async(dispatch_get_main_queue()) { done(if (ok) path else null, if (ok) null else "No se pudo preparar la foto.") }
             }
@@ -372,10 +373,12 @@ actual object Device {
 
     /** Una carpeta temporal de las que [SharedTemp.sweep] vacía al abrir la app: si iOS la cierra antes, las copias no se quedan. */
     internal fun tempFolder(): String {
-        val dir = NSTemporaryDirectory().trimEnd('/') + "/" + SharedTemp.folderPrefix + "fotos-" + platform.Foundation.NSUUID().UUIDString
+        val dir = NSTemporaryDirectory().trimEnd('/') + "/" + PHOTOS_FOLDER + platform.Foundation.NSUUID().UUIDString
         fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
         return dir
     }
+
+    private const val PHOTOS_FOLDER = SharedTemp.folderPrefix + "fotos-"
 
     private var photosDelegate: PhotosDelegate? = null
 
@@ -433,7 +436,13 @@ actual object Device {
         BackupFiles.top()?.presentViewController(UIActivityViewController(activityItems = urls, applicationActivities = null), animated = true, completion = null)
     }
 
-    actual fun delete(path: String): Boolean { val p = abs(path); fm.removeItemAtPath(p, error = null); return !fm.fileExistsAtPath(p) }
+    actual fun delete(path: String): Boolean {
+        val p = abs(path); fm.removeItemAtPath(p, error = null); if (fm.fileExistsAtPath(p)) return false
+        // La carpeta de [tempFolder] se va con su última foto; con más dentro, se queda.
+        val dir = p.substringBeforeLast('/')
+        if (dir.substringAfterLast('/').startsWith(PHOTOS_FOLDER) && fm.contentsOfDirectoryAtPath(dir, error = null)?.isEmpty() == true) fm.removeItemAtPath(dir, error = null)
+        return true
+    }
 
     actual fun writeBytes(path: String, bytes: ByteArray): Boolean =
         bytes.toNSData().writeToURL(url(path), options = platform.Foundation.NSDataWritingAtomic or platform.Foundation.NSDataWritingFileProtectionComplete, error = null)
