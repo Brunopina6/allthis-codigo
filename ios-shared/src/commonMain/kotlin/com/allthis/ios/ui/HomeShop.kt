@@ -64,14 +64,15 @@ import com.allthis.ios.data.setShopQuantity
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShoppingListScreen(data: AppData, store: Store, onBack: () -> Unit, onDelete: (String) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var quantity by remember { mutableStateOf("") }
-    var aisle by remember { mutableStateOf<String?>(null) }
-    var moving by remember { mutableStateOf<String?>(null) }
+    var title by rememberField("")
+    var quantity by rememberField("")
+    var aisle by rememberField<String?>(null)
+    var moving by rememberField<String?>(null)
+    var newQuantity by rememberField(data.shopping.firstOrNull { it.id == moving }?.quantity.orEmpty(), true, moving)
     var confirmClear by remember { mutableStateOf(false) }
     val pending = data.shopping.filter { !it.done }
     val bought = data.shopping.filter { it.done }.sortedByDescending { it.doneAt ?: 0 }
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by rememberField<String?>(null)
     val parsed = ShopText.parseMany(title)
     val guess = Shop.aisle(parsed.singleOrNull()?.name ?: title, data.shopHistory)
     val suggestions = Shop.suggest(title, data)
@@ -118,7 +119,7 @@ fun ShoppingListScreen(data: AppData, store: Store, onBack: () -> Unit, onDelete
                 val inAisle = pending.filter { Shop.aisleOf(it, data.shopHistory) == a }
                 if (inAisle.isNotEmpty()) {
                     item(key = "pasillo-$a") { Text("$a · ${inAisle.size}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 4.dp)) }
-                    items(inAisle, key = { it.id }) { item -> ShopRow(item, data, store, moving == item.id, { moving = if (moving == item.id) null else item.id }, onDelete) }
+                    items(inAisle, key = { it.id }) { item -> ShopRow(item, data, store, moving == item.id, newQuantity, { newQuantity = it }, { moving = if (moving == item.id) null else item.id }, onDelete) }
                 }
             }
             if (bought.isNotEmpty()) {
@@ -128,7 +129,7 @@ fun ShoppingListScreen(data: AppData, store: Store, onBack: () -> Unit, onDelete
                         SubtleButton("Quitar comprados", { confirmClear = true }, Modifier.testTag("quitar-comprados"))
                     }
                 }
-                items(bought, key = { it.id }) { item -> ShopRow(item, data, store, false, {}, onDelete) }
+                items(bought, key = { it.id }) { item -> ShopRow(item, data, store, false, "", {}, {}, onDelete) }
             }
             if (pending.isNotEmpty()) item(key = "desde-tique") { ShopReceiptButton(data, store) { message = it } }
         }
@@ -143,7 +144,7 @@ fun ShoppingListScreen(data: AppData, store: Store, onBack: () -> Unit, onDelete
 }
 
 @Composable
-private fun ShopRow(item: ShoppingItem, data: AppData, store: Store, moving: Boolean, onMove: () -> Unit, onDelete: (String) -> Unit) {
+private fun ShopRow(item: ShoppingItem, data: AppData, store: Store, moving: Boolean, qty: String, onQty: (String) -> Unit, onMove: () -> Unit, onDelete: (String) -> Unit) {
     val fav = data.shopFavs.any { Norm.text(it) == Norm.text(item.title) }
     AllThisCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp), onClick = onMove) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -161,9 +162,8 @@ private fun ShopRow(item: ShoppingItem, data: AppData, store: Store, moving: Boo
         }
         if (moving) {
             // Tocar el producto: cambiar la cantidad o el pasillo.
-            var qty by remember(item.id) { mutableStateOf(item.quantity) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AllThisTextField(qty, { qty = it }, "Cantidad", Modifier.weight(1f).testTag("compra-editar-cantidad"))
+                AllThisTextField(qty, onQty, "Cantidad", Modifier.weight(1f).testTag("compra-editar-cantidad"))
                 SubtleButton("Guardar", { store.setShopQuantity(item.id, qty); onMove() }, Modifier.testTag("compra-guardar-cantidad"))
             }
             ChoiceChips(Shop.aisles, Shop.aisleOf(item, data.shopHistory), { it }, { store.setShopAisle(item.id, it); onMove() })

@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,26 +44,26 @@ import com.allthis.ios.data.TripCost
 @Composable
 fun CarCalcScreen(data: AppData, onBack: () -> Unit) {
     val vehicles = remember(data.records) { GarageMore.active(data.records).filter { !it.done }.sortedBy { it.title.lowercase() } }
-    var vehicleId by remember { mutableStateOf<String?>(null) }
-    var km by remember { mutableStateOf("") }
-    var per100 by remember { mutableStateOf("6,5") }
-    var price by remember { mutableStateOf("1,55") }
-    var priceHint by remember { mutableStateOf<String?>(null) }
-    var people by remember { mutableStateOf("1") }
-    var tolls by remember { mutableStateOf("") }
-    var round by remember { mutableStateOf(false) }
-    var tank by remember { mutableStateOf("50") }
-    var level by remember { mutableStateOf("25") }
-    var liters by remember { mutableStateOf("40") }
-    var nearPrice by remember { mutableStateOf("") }
-    var farPrice by remember { mutableStateOf("") }
-    var extraKm by remember { mutableStateOf("6") }
-    var battery by remember { mutableStateOf("60") }
-    var from by remember { mutableStateOf("20") }
-    var to by remember { mutableStateOf("80") }
-    var kwhPrice by remember { mutableStateOf("") }
-    var chargerKw by remember { mutableStateOf("50") }
-    var carKw by remember { mutableStateOf("") }
+    var vehicleId by rememberField<String?>(null)
+    var km by rememberField("")
+    var per100 by rememberField("6,5")
+    var price by rememberField("1,55")
+    var priceHint by rememberField<String?>(null)
+    var people by rememberField("1")
+    var tolls by rememberField("")
+    var round by rememberField(false)
+    var tank by rememberField("50")
+    var level by rememberField("25")
+    var liters by rememberField("40")
+    var nearPrice by rememberField("")
+    var farPrice by rememberField("")
+    var extraKm by rememberField("6")
+    var battery by rememberField("60")
+    var from by rememberField("20")
+    var to by rememberField("80")
+    var kwhPrice by rememberField("")
+    var chargerKw by rememberField("50")
+    var carKw by rememberField("")
 
     fun pick(v: Rec?) {
         vehicleId = v?.id
@@ -107,8 +106,8 @@ fun CarCalcScreen(data: AppData, onBack: () -> Unit) {
             item { AllThisTextField(km, { km = it }, "Distancia (km, solo ida)", Modifier.fillMaxWidth().testTag("km"), number = true) }
             item { AllThisTextField(per100, { per100 = it }, "Consumo (l/100 km o kWh/100 km)", Modifier.fillMaxWidth().testTag("consumo"), number = true) }
             item { AllThisTextField(price, { price = it; priceHint = null }, "Precio (€/l o €/kWh)", Modifier.fillMaxWidth().testTag("precio"), number = true, supporting = priceHint) }
-            item { AllThisTextField(people, { people = it.filter(Char::isDigit) }, "Personas que pagan", Modifier.fillMaxWidth(), number = true) }
-            item { AllThisTextField(tolls, { tolls = it }, "Peajes y aparcamiento (€)", Modifier.fillMaxWidth(), number = true) }
+            item { AllThisTextField(people, { people = it.filter(Char::isDigit) }, "Personas que pagan", Modifier.fillMaxWidth().testTag("trayecto-personas"), number = true) }
+            item { AllThisTextField(tolls, { tolls = it }, "Peajes y aparcamiento (€)", Modifier.fillMaxWidth().testTag("trayecto-peajes"), number = true) }
             item { SwitchRow("Ida y vuelta", round, { round = it }, Modifier.testTag("ida-vuelta")) }
             item {
                 AllThisCard(Modifier.fillMaxWidth().testTag("coste")) {

@@ -265,7 +265,7 @@ object QrPayload {
         val t = text.trim()
         return when {
             t.startsWith("WIFI:", true) -> {
-                fun f(k: String) = Regex("""(?:^|;)$k:((?:\\.|[^;])*)""").find(t.removePrefix("WIFI:").removePrefix("wifi:"))?.groupValues?.get(1)?.replace(Regex("""\\(.)"""), "$1").orEmpty()
+                fun f(k: String) = Regex("""(?:^|;)$k:((?:\\.|[^;])*)""").find(t.substring(5))?.groupValues?.get(1)?.replace(Regex("""\\(.)"""), "$1").orEmpty()
                 Parsed("Wi-Fi", f("S").ifBlank { "Red Wi-Fi" }, listOf("Seguridad" to f("T").ifBlank { "Abierta" }) + if (f("H") == "true") listOf("Oculta" to "Sí") else emptyList(), secret = f("P").ifBlank { null })
             }
             t.startsWith("BEGIN:VCARD", true) -> {

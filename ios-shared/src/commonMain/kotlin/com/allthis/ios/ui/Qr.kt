@@ -25,6 +25,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,23 +95,28 @@ private fun parseTime(t: String): LocalTime? = Regex("""^(\d{1,2})[:.h]?(\d{2})$
 @Composable
 fun QrGenScreen(store: Store, onBack: () -> Unit, initial: String? = null) {
     val types = listOf("Web", "Texto", "Wi-Fi", "Contacto", "Correo", "Teléfono", "SMS", "Evento")
-    var type by remember { mutableStateOf(if (initial != null) "Texto" else "Web") }
-    var a by remember { mutableStateOf(initial.orEmpty()) }
-    var b by remember { mutableStateOf("") }
-    var c by remember { mutableStateOf("") }
-    var d4 by remember { mutableStateOf("") }
-    var hidden by remember { mutableStateOf(false) }
-    var security by remember { mutableStateOf("WPA") }
-    var day by remember { mutableStateOf<String?>(Format.today().toString()) }
-    var allDay by remember { mutableStateOf(false) }
-    var start by remember { mutableStateOf("10:00") }
-    var end by remember { mutableStateOf("11:00") }
+    var type by rememberField(if (initial != null) "Texto" else "Web")
+    var open by rememberField(initial.orEmpty())
+    var hiddenText by remember { mutableStateOf("") }
+    val a = hiddenText.ifEmpty { open }
+    fun setA(t: String) { val hide = QrInfo.isPrivate(t); hiddenText = if (hide) t else ""; open = if (hide) "" else t }
+    var b by rememberField("")
+    // La contraseña de la red, como lo escrito arriba si lleva una clave, no se recuerda si se bloquea.
+    var wifiKey by remember { mutableStateOf("") }
+    var c by rememberField("")
+    var d4 by rememberField("")
+    var hidden by rememberField(false)
+    var security by rememberField("WPA")
+    var day by rememberField<String?>(Format.today().toString())
+    var allDay by rememberField(false)
+    var start by rememberField("10:00")
+    var end by rememberField("11:00")
     var saved by remember { mutableStateOf(false) }
 
     val payload: String? = when (type) {
         "Web" -> QrMake.url(a)
         "Texto" -> QrMake.text(a)
-        "Wi-Fi" -> QrMake.wifi(WifiInfo(a.trim(), b, security, hidden))
+        "Wi-Fi" -> QrMake.wifi(WifiInfo(a.trim(), wifiKey, security, hidden))
         "Contacto" -> QrMake.contact(a, b, c, d4)
         "Correo" -> QrMake.email(a, b, c)
         "Teléfono" -> QrMake.phone(a)
@@ -131,7 +137,7 @@ fun QrGenScreen(store: Store, onBack: () -> Unit, initial: String? = null) {
     val hint: String? = when {
         payload == null -> when (type) {
             "Web" -> if (a.isBlank()) null else "Escribe una dirección web (por ejemplo, example.org). Solo se admiten enlaces http y https."
-            "Wi-Fi" -> if (a.isBlank()) null else if (security != "nopass" && b.isEmpty()) "Falta la contraseña de la red." else null
+            "Wi-Fi" -> if (a.isBlank()) null else if (security != "nopass" && wifiKey.isEmpty()) "Falta la contraseña de la red." else null
             "Correo" -> if (a.isBlank()) null else "Revisa la dirección de correo."
             "Teléfono", "SMS" -> if (a.isBlank()) null else "Revisa el número de teléfono."
             "Evento" -> if (a.isBlank()) null else if (!allDay && (parseTime(start) == null || parseTime(end) == null)) "Escribe las horas como 10:00." else "La hora de fin no puede ser anterior a la de inicio."
@@ -143,7 +149,7 @@ fun QrGenScreen(store: Store, onBack: () -> Unit, initial: String? = null) {
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Generar QR", onBack, icon = nodeStyle("tools.qrgen").icon)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { ChoiceChips(types, type, { it }, { type = it; a = ""; b = ""; c = ""; d4 = ""; saved = false }) }
+            item { ChoiceChips(types, type, { it }, { type = it; setA(""); b = ""; wifiKey = ""; c = ""; d4 = ""; saved = false }) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val labels = when (type) {
@@ -154,8 +160,8 @@ fun QrGenScreen(store: Store, onBack: () -> Unit, initial: String? = null) {
                         "SMS" -> listOf("Número de teléfono", "Mensaje (opcional)"); else -> listOf("Título", "Lugar (opcional)")
                     }
                     labels.forEachIndexed { i, l ->
-                        val v = when (i) { 0 -> a; 1 -> b; 2 -> c; else -> d4 }
-                        AllThisTextField(v, { s -> saved = false; when (i) { 0 -> a = s; 1 -> b = s; 2 -> c = s; else -> d4 = s } }, l, Modifier.fillMaxWidth().testTag("qr-campo-$i"),
+                        val v = when (i) { 0 -> a; 1 -> if (type == "Wi-Fi") wifiKey else b; 2 -> c; else -> d4 }
+                        AllThisTextField(v, { s -> saved = false; when (i) { 0 -> setA(s); 1 -> if (type == "Wi-Fi") wifiKey = s else b = s; 2 -> c = s; else -> d4 = s } }, l, Modifier.fillMaxWidth().testTag("qr-campo-$i"),
                             singleLine = !(type == "Texto" || l.startsWith("Mensaje")), minLines = if (type == "Texto") 3 else 1, password = l.startsWith("Contraseña"))
                     }
                     if (type == "Wi-Fi") {
@@ -207,19 +213,28 @@ fun QrGenScreen(store: Store, onBack: () -> Unit, initial: String? = null) {
  */
 @Composable
 fun QrReadScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    var current by remember { mutableStateOf<String?>(null) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var asQr by remember { mutableStateOf(false) }
-    var filter by remember { mutableStateOf("Todo") }
-    var query by remember { mutableStateOf("") }
-    var renaming by remember { mutableStateOf<QrItem?>(null) }
+    var asQr by rememberField(false)
+    // Lo leído sigue tras un bloqueo, salvo que lleve una contraseña.
+    var plain by rememberField<String?>(null)
+    var secret by remember { mutableStateOf<String?>(null) }
+    val current = secret ?: plain
+    fun see(t: String?) { val hide = t != null && QrInfo.isPrivate(t); secret = t.takeIf { hide }; plain = t.takeIf { !hide }; asQr = false }
+    var msg by rememberField<String?>(null)
+    var filter by rememberField("Todo")
+    var query by rememberField("")
+    var renaming by rememberField<String?>(null)
     var deleting by remember { mutableStateOf<QrItem?>(null) }
     var clearing by remember { mutableStateOf(false) }
-    // 9-dic: modo «Enseñar» del código que se está viendo.
+    // Lo leído puede llegar con la pantalla tapada por el bloqueo: espera aquí solo hasta que se vuelve a ver.
+    var arrived by rememberField<Pair<String?, String?>?>(null)
+    LaunchedEffect(arrived) { arrived?.let { (t, err) -> arrived = null; if (t != null) { see(t); msg = null } else msg = err } }
+    // 9-dic: modo «Enseñar» del código que se está viendo. Después de lo de arriba: lo que llegue mientras se enseña no se pierde.
     var showing by remember { mutableStateOf<String?>(null) }
     showing?.let { t -> ShowScreen(QrPayload.parse(t).title, ShowContent.Code(t)) { showing = null }; return }
     fun got(text: String?, err: String?) {
-        if (text != null) { current = text; msg = null; asQr = false; if (data.qrHistory) store.addQr(text, "leído") } else msg = err
+        if (text == null && err == null) return
+        if (text != null && store.data.value.qrHistory) store.addQr(text, "leído")
+        arrived = text to err
     }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Leer códigos", onBack, icon = nodeStyle("tools.qr").icon)
@@ -231,7 +246,7 @@ fun QrReadScreen(data: AppData, store: Store, onBack: () -> Unit) {
             }
             msg?.let { item { Text(it, color = AllThisColors.Danger, modifier = Modifier.testTag("mensaje-qr")) } }
             current?.let { t ->
-                item { QrPreview(t, asQr, { asQr = !asQr }, clipSeconds = data.clipboardSeconds, keep = { note -> store.captureInbox(t, note); msg = null; current = null }, show = { showing = t }) }
+                item { QrPreview(t, asQr, { asQr = !asQr }, clipSeconds = data.clipboardSeconds, keep = { note -> store.captureInbox(t, note); msg = null; see(null) }, show = { showing = t }) }
             }
             val all = data.qr
             if (all.isNotEmpty()) {
@@ -247,7 +262,7 @@ fun QrReadScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     else -> "Prueba con otro filtro o búsqueda."
                 })
             }
-            items(list, key = { it.id }) { q -> QrRow(q, { current = q.text; asQr = false }, { store.toggleQrFav(q.id) }, { renaming = q }, { deleting = q }) }
+            items(list, key = { it.id }) { q -> QrRow(q, { see(q.text) }, { store.toggleQrFav(q.id) }, { renaming = q.id }, { deleting = q }) }
             if (all.any { !it.favorite }) item {
                 SubtleButton("Vaciar historial (se quedan los favoritos)", { clearing = true }, Modifier.testTag("vaciar-qr"), color = AllThisColors.InkSoft, icon = AllThisIcons.Delete)
             }
@@ -268,8 +283,8 @@ fun QrReadScreen(data: AppData, store: Store, onBack: () -> Unit) {
             }
         }
     }
-    renaming?.let { q ->
-        var name by remember(q.id) { mutableStateOf(q.label) }
+    renaming?.let { id -> data.qr.firstOrNull { it.id == id } }?.let { q ->
+        var name by rememberField(q.label, false, q.id)
         AlertDialog(
             onDismissRequest = { renaming = null },
             containerColor = AllThisColors.Surface,
@@ -279,7 +294,7 @@ fun QrReadScreen(data: AppData, store: Store, onBack: () -> Unit) {
             dismissButton = { TextButton({ renaming = null }) { Text("Cancelar", color = AllThisColors.Ink) } },
         )
     }
-    deleting?.let { q -> ConfirmDelete("¿Borrar este código del historial?", { store.deleteQr(q.id); if (current == q.text) current = null; deleting = null }, { deleting = null }) }
+    deleting?.let { q -> ConfirmDelete("¿Borrar este código del historial?", { store.deleteQr(q.id); if (current == q.text) see(null); deleting = null }, { deleting = null }) }
     if (clearing) ConfirmDelete("¿Vaciar el historial? Se borran los códigos leídos y creados que no estén en favoritos. Los favoritos se quedan.",
         { store.clearQrHistory(); clearing = false }, { clearing = false })
 }

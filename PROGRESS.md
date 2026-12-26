@@ -1,5 +1,17 @@
 # Progreso
 
+## 26-dic-2026 · Herramientas, fichaje, códigos QR y compra conservan lo escrito (hecho en el PC)
+
+- Primero se probó el fallo: las 15 pruebas iniciales fallaban, una de ellas por el cierre de la app en Fichaje.
+- Los campos pasan a `rememberField`. Fichaje y temporizadores editan el dato de ahora, no una copia, y dicen si ya no existe.
+- Qué es privado lo decide `QrInfo.isPrivate`: redes con contraseña, códigos de verificación, direcciones con usuario y clave o con un parámetro que es una clave.
+- Excepción anotada: si una red con contraseña llega de una foto con la pantalla tapada, espera en memoria hasta que se vuelve a ver.
+- Si se escriben los minutos de pausa mientras Atajos termina una pausa, manda lo escrito.
+- Revisión en dos vueltas: la primera encontró 3 fallos graves y la segunda otro, además de medianos y leves. Corregidos con prueba. Los últimos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 104 de 104 clases y 1682 pruebas en el PC. Se provocaron 89 fallos a propósito, uno a uno: las pruebas detectaron 84 y, tras reforzarlas, los otros 5.
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** Face ID, cámara, fotos de iCloud, Atajos de verdad y el gesto de volver.
+- Sigue: gasolineras y puntos de carga, comparador de precios, taller de red y demás formularios; después, la tabla de solo lectura.
+
 ## 26-dic-2026 · Documentos, tareas y notas conservan lo escrito (hecho en el PC)
 
 - Primero se probó el fallo: las 12 pruebas iniciales fallaban.

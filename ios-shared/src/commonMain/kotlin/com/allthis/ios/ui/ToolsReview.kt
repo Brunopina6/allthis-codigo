@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,21 +89,25 @@ private fun rememberTick(stepMs: Long): Long {
 @Composable
 fun TimersScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val now = rememberTick(250)
-    var mode by remember { mutableStateOf("Temporizador") }
-    var min by remember { mutableStateOf("5") }
-    var label by remember { mutableStateOf("") }
-    var work by remember { mutableStateOf("25") }
-    var brk by remember { mutableStateOf("5") }
-    var long by remember { mutableStateOf("15") }
-    var rounds by remember { mutableStateOf("4") }
-    var warn by remember { mutableStateOf<String?>(null) }
+    var mode by rememberField("Temporizador")
+    var min by rememberField("5")
+    var label by rememberField("")
+    var work by rememberField("25")
+    var brk by rememberField("5")
+    var long by rememberField("15")
+    var rounds by rememberField("4")
+    var warn by rememberField<String?>(null)
     // Se pulsó «Crear sin empezar» con una duración no válida (también con el campo vacío).
     var triedInvalid by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<TimerItem?>(null) }
+    var editing by rememberField<TimerItem?>(null)
     var deleting by remember { mutableStateOf<TimerItem?>(null) }
     fun ask() = store.askNotify { ok -> if (!ok) warn = "Sin permiso de avisos: el temporizador funciona, pero no sonará con la app cerrada." }
     fun add(name: String, seconds: Int, start: Boolean = true) { ask(); store.addTimer(name, seconds, start) }
-    editing?.let { t -> TimerEditScreen(t, { l, s, w, b, lg, r -> store.editTimer(t.id, l, s, w, b, lg, r); editing = null }, { editing = null }); return }
+    editing?.let { t ->
+        val close = { editing = null }
+        IfStillExists(t.id, data.timers.firstOrNull { it.id == t.id }, close) { now -> if (now != null) TimerEditScreen(now, { l, s, w, b, lg, r -> store.editTimer(t.id, l, s, w, b, lg, r); close() }, close) }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Temporizadores", onBack, icon = nodeStyle("tools.timers").icon)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -206,14 +211,14 @@ private fun TimerCard(t: TimerItem, now: Long, store: Store, start: () -> Unit, 
 
 @Composable
 private fun TimerEditScreen(t: TimerItem, onSave: (String, Int, Int, Int, Int, Int) -> Unit, onBack: () -> Unit) {
-    var label by remember { mutableStateOf(t.label) }
-    var h by remember { mutableStateOf((t.totalSec / 3600).toString()) }
-    var m by remember { mutableStateOf(((t.totalSec % 3600) / 60).toString()) }
-    var s by remember { mutableStateOf((t.totalSec % 60).toString()) }
-    var work by remember { mutableStateOf(t.workMin.toString()) }
-    var brk by remember { mutableStateOf(t.breakMin.toString()) }
-    var long by remember { mutableStateOf(t.longBreakMin.toString()) }
-    var rounds by remember { mutableStateOf(t.rounds.toString()) }
+    var label by rememberField(t.label, true, t.id)
+    // Horas, minutos y segundos son un solo campo: si cambia fuera, cambia entero.
+    var time by rememberField(listOf(t.totalSec / 3600, (t.totalSec % 3600) / 60, t.totalSec % 60).map(Int::toString), true, t.id)
+    val (h, m, s) = time
+    var work by rememberField(t.workMin.toString(), true, t.id)
+    var brk by rememberField(t.breakMin.toString(), true, t.id)
+    var long by rememberField(t.longBreakMin.toString(), true, t.id)
+    var rounds by rememberField(t.rounds.toString(), true, t.id)
     fun n(x: String) = x.trim().toIntOrNull() ?: 0
     val secs = n(h) * 3600 + n(m) * 60 + n(s)
     val error = when {
@@ -235,9 +240,9 @@ private fun TimerEditScreen(t: TimerItem, onSave: (String, Int, Int, Int, Int, I
                     AllThisTextField(rounds, { rounds = it.filter(Char::isDigit) }, "Rondas", Modifier.weight(1f), number = true)
                 }
             } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AllThisTextField(h, { h = it.filter(Char::isDigit).take(2) }, "Horas", Modifier.weight(1f).testTag("editar-horas"), number = true)
-                AllThisTextField(m, { m = it.filter(Char::isDigit).take(3) }, "Minutos", Modifier.weight(1f).testTag("editar-minutos"), number = true)
-                AllThisTextField(s, { s = it.filter(Char::isDigit).take(3) }, "Segundos", Modifier.weight(1f).testTag("editar-segundos"), number = true)
+                AllThisTextField(h, { time = listOf(it.filter(Char::isDigit).take(2), m, s) }, "Horas", Modifier.weight(1f).testTag("editar-horas"), number = true)
+                AllThisTextField(m, { time = listOf(h, it.filter(Char::isDigit).take(3), s) }, "Minutos", Modifier.weight(1f).testTag("editar-minutos"), number = true)
+                AllThisTextField(s, { time = listOf(h, m, it.filter(Char::isDigit).take(3)) }, "Segundos", Modifier.weight(1f).testTag("editar-segundos"), number = true)
             }
             error?.let { FieldError(it) }
         }
@@ -252,12 +257,14 @@ private fun TimerEditScreen(t: TimerItem, onSave: (String, Int, Int, Int, Int, I
 @Composable
 fun CalcScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val tabs = listOf("Calculadora", "Porcentajes", "IVA", "Cuenta", "Unidades", "Monedas")
-    var tab by remember { mutableStateOf(tabs.first()) }
+    var tab by rememberField(tabs.first())
+    // Cada calculadora conserva lo suyo, también al mirar otra.
+    val cards = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Calculadoras", onBack, icon = nodeStyle("tools.calc").icon)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { ChoiceChips(tabs, tab, { it }, { tab = it }) }
-            item {
+            card(cards, tab) {
                 when (tab) {
                     "Calculadora" -> BasicCalc()
                     "Porcentajes" -> PercentCalc()
@@ -273,9 +280,9 @@ fun CalcScreen(data: AppData, store: Store, onBack: () -> Unit) {
 
 @Composable
 private fun BasicCalc() {
-    var expr by remember { mutableStateOf("") }
-    var degrees by remember { mutableStateOf(true) }
-    var scientific by remember { mutableStateOf(false) }
+    var expr by rememberField("")
+    var degrees by rememberField(true)
+    var scientific by rememberField(false)
     var copied by remember { mutableStateOf(false) }
     val result = if (expr.isBlank()) null else runCatching { Calc.eval(expr, degrees) }
     AllThisCard(Modifier.fillMaxWidth()) {
@@ -317,10 +324,10 @@ private fun NumBox(v: String, set: (String) -> Unit, label: String, tag: String,
 
 @Composable
 private fun PercentCalc() {
-    var p by remember { mutableStateOf("") }
-    var of by remember { mutableStateOf("") }
-    var before by remember { mutableStateOf("") }
-    var after by remember { mutableStateOf("") }
+    var p by rememberField("")
+    var of by rememberField("")
+    var before by rememberField("")
+    var after by rememberField("")
     val pv = Calc.parse(p); val ov = Calc.parse(of)
     AllThisCard(Modifier.fillMaxWidth()) {
         NumBox(p, { p = it }, "Porcentaje (%)", "porcentaje")
@@ -353,9 +360,9 @@ private fun PercentCalc() {
 
 @Composable
 private fun VatCalc() {
-    var amount by remember { mutableStateOf("") }
-    var rate by remember { mutableStateOf(21) }
-    var withVat by remember { mutableStateOf(false) }
+    var amount by rememberField("")
+    var rate by rememberField(21)
+    var withVat by rememberField(false)
     val cents = SplitBill.cents(amount)
     AllThisCard(Modifier.fillMaxWidth()) {
         NumBox(amount, { amount = it }, if (withVat) "Total con IVA (€)" else "Importe (€)", "importe-iva")
@@ -380,9 +387,9 @@ private fun VatCalc() {
 
 @Composable
 private fun SplitCalc() {
-    var total by remember { mutableStateOf("") }
-    var people by remember { mutableStateOf("2") }
-    var tip by remember { mutableStateOf(0) }
+    var total by rememberField("")
+    var people by rememberField("2")
+    var tip by rememberField(0)
     val cents = SplitBill.cents(total)
     val n = people.toIntOrNull()
     val r = if (cents != null && n != null && n in 1..100) SplitBill.split(cents, n, tip) else null
@@ -412,11 +419,11 @@ private fun SplitCalc() {
 
 @Composable
 private fun UnitsCalc() {
-    var group by remember { mutableStateOf(Units.groups.keys.first()) }
+    var group by rememberField(Units.groups.keys.first())
     val units = Units.groups.getValue(group)
-    var from by remember(group) { mutableStateOf(units[0].name) }
-    var to by remember(group) { mutableStateOf(units[1].name) }
-    var v by remember { mutableStateOf("1") }
+    var from by rememberField(units[0].name, false, group)
+    var to by rememberField(units[1].name, false, group)
+    var v by rememberField("1")
     AllThisCard(Modifier.fillMaxWidth()) {
         ChoiceChips(Units.groups.keys.toList(), group, { it }, { group = it })
         Spacer(Modifier.height(10.dp))
@@ -443,10 +450,10 @@ private fun CurrencyCalc(data: AppData, store: Store) {
     var table by remember { mutableStateOf(data.ecbCache.takeIf { it.isNotBlank() }?.let(EcbRates::parse)) }
     var state by remember { mutableStateOf(if (table == null) "Descargando los tipos del BCE…" else "") }
     var offline by remember { mutableStateOf(false) }
-    var amount by remember { mutableStateOf("100") }
-    var from by remember { mutableStateOf("EUR") }
-    var to by remember { mutableStateOf("USD") }
-    var all by remember { mutableStateOf(false) }
+    var amount by rememberField("100")
+    var from by rememberField("EUR")
+    var to by rememberField("USD")
+    var all by rememberField(false)
     var reload by remember { mutableStateOf(0) }
     LaunchedEffect(reload) {
         Net.get(EcbRates.URL) { xml ->

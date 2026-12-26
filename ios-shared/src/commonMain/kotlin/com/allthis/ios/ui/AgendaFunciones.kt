@@ -354,7 +354,10 @@ internal fun Modifier.horizontalSwipe(key: Any, onPrev: () -> Unit, onNext: () -
 internal fun TaskHintsCard(data: AppData, store: Store, onEdit: (String) -> Unit) {
     val hints = remember(data.tasks, data.taskHintsDismissed) { TaskPatterns.hints(data.tasks, data.taskHintsDismissed, Format.today()) }
     var msg by remember { mutableStateOf<String?>(null) }
-    var splitting by remember { mutableStateOf<TaskHint?>(null) }
+    var splitting by rememberField<TaskHint?>(null)
+    // La tarea que se estaba partiendo se hizo o se borró en otro sitio.
+    val gone = splitting?.takeIf { h -> data.tasks.none { it.id == h.taskId && !it.done } }
+    LaunchedEffect(gone) { if (gone != null) { splitting = null; msg = "«${gone.title}» ya no está pendiente: no se ha apuntado nada." } }
     if (hints.isEmpty() && msg == null) return
     AllThisCard(Modifier.fillMaxWidth().testTag("sugerencias-tareas")) {
         Text("Sugerencias", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
@@ -377,8 +380,8 @@ internal fun TaskHintsCard(data: AppData, store: Store, onEdit: (String) -> Unit
         Hint("Se calcula en el iPhone con tus tareas (sin IA ni internet). Nada cambia hasta que tocas un botón.")
         msg?.let { Text(it, color = AllThisColors.SageDeep, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("sugerencia-mensaje")) }
     }
-    splitting?.let { h ->
-        var step by remember(h.key) { mutableStateOf("") }
+    splitting?.takeIf { gone == null }?.let { h ->
+        var step by rememberField("", false, h.key)
         AlertDialog(
             onDismissRequest = { splitting = null },
             containerColor = AllThisColors.Surface,
@@ -391,7 +394,7 @@ internal fun TaskHintsCard(data: AppData, store: Store, onEdit: (String) -> Unit
                 }
             },
             confirmButton = {
-                TextButton({ h.taskId?.let { store.splitTask(it, step) }; msg = "Apuntado para hoy: «${step.trim()}»."; splitting = null }, Modifier.testTag("confirmar-partir"), enabled = step.isNotBlank()) {
+                TextButton({ if (h.taskId?.let { store.splitTask(it, step) } == true) msg = "Apuntado para hoy: «${step.trim()}»."; splitting = null }, Modifier.testTag("confirmar-partir"), enabled = step.isNotBlank()) {
                     Text("Apuntar", color = AllThisColors.SageDeep)
                 }
             },

@@ -291,6 +291,11 @@ object QrInfo {
     /** ¿El contenido es secreto (contraseña Wi-Fi)? Se usa para ocultarlo y no compartirlo por descuido. */
     fun hasSecret(raw: String): Boolean = wifi(raw)?.let { it.security != "nopass" && it.password.isNotEmpty() } == true
 
+    /** Lleva una contraseña o una clave (red Wi-Fi, código de verificación, dirección con usuario y clave): no se recuerda tras un bloqueo. */
+    fun isPrivate(raw: String): Boolean = hasSecret(raw) || QrPayload.parse(raw).secret != null || raw.trim().startsWith("otpauth", true) || PRIVATE.containsMatchIn(raw)
+    /** Usuario y clave en una dirección, un parámetro que es una clave o «contraseña: …». */
+    private val PRIVATE = Regex("""://[^/\s:@]*:[^/\s@]+@|[?&#;](password|passwd|pass|pwd|clave|token|access_token|secret|key|apikey|api_key|sig|signature)=[^&\s]|\b(contraseña|password|clave|pin)\s*[:=]\s*\S""", RegexOption.IGNORE_CASE)
+
     private fun firstUnescaped(s: String, ch: Char): Int {
         var i = 0
         while (i < s.length) { if (s[i] == '\\') { i += 2; continue }; if (s[i] == ch) return i; i++ }

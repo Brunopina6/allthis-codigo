@@ -469,9 +469,12 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     fun editTimer(id: String, label: String, seconds: Int, work: Int = 25, brk: Int = 5, long: Int = 15, rounds: Int = 4) = timer(id) { t, _ ->
         if (t.pomodoro) {
             if (!Pomodoro.valid(work, brk, long, rounds)) t
+            // Solo el nombre: lo que esté contando sigue.
+            else if (work == t.workMin && brk == t.breakMin && long == t.longBreakMin && rounds == t.rounds) t.copy(label = label.trim().ifBlank { "Pomodoro" })
             else t.copy(label = label.trim().ifBlank { "Pomodoro" }, workMin = work, breakMin = brk, longBreakMin = long, rounds = rounds, phase = Pomodoro.WORK, round = 1,
                 totalSec = work * 60, endsAt = null, leftMs = work * 60_000L)
         } else if (seconds !in 1..TimerMath.MAX_SECONDS) t
+        else if (seconds == t.totalSec) t.copy(label = label.trim().ifBlank { Time.clock(seconds * 1000L) })
         else t.copy(label = label.trim().ifBlank { Time.clock(seconds * 1000L) }, totalSec = seconds, endsAt = null, leftMs = seconds * 1000L)
     }
     /** Pomodoro: pasar a la fase siguiente y ponerla en marcha. */

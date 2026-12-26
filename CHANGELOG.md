@@ -1,5 +1,18 @@
 # Changelog
 
+## Sin versión · Herramientas, fichaje, códigos QR y compra · 26-dic-2026 · sin publicar
+
+- Corregido un cierre de la app: pasaba al corregir un fichaje con la hora de entrada a medio escribir y la salida puesta.
+- Lo que escribes en fichajes, calculadoras, temporizadores, códigos QR, la lista de la compra y «Si pierdes el iPhone» sigue ahí tras un bloqueo.
+- Cada calculadora conserva lo suyo también al pasar a otra.
+- Corregir un fichaje ya no borra la salida que se fiche mientras tanto con Atajos.
+- Cerrar un fichaje a mano con una pausa en curso la descuenta, y se dice cuántos minutos son.
+- Un turno de más de 24 horas ya no pierde un día al cambiar su nota o su entrada.
+- Cambiar solo el nombre de un temporizador ya no para la cuenta.
+- Un código leído de una foto que llega con la app bloqueada se enseña al volver.
+- Las contraseñas (la de la red Wi-Fi y la del PDF) no se recuerdan tras un bloqueo: hay que volver a escribirlas.
+- Lo escrito se guarda solo en memoria: si iOS cierra la app, se pierde.
+
 ## Sin versión · Documentos, tareas y notas · 26-dic-2026 · sin publicar
 
 - Si la app se bloquea o sales mientras se guardan varios documentos, se guardan todos. Antes se perdían los que faltaban.

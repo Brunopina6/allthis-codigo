@@ -87,9 +87,14 @@ fun ClockScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val now = rememberNow(15_000)
     val today = Time.local(now).date
     val open = data.clock.firstOrNull { it.end == null }
-    var editing by remember { mutableStateOf<ClockEntry?>(null) }
-    var hoursText by remember { mutableStateOf(Calc.show(data.weeklyHours)) }
-    editing?.let { e -> ClockEditScreen(e, { store.saveClock(it); editing = null }, { store.deleteClock(e.id); editing = null }, { editing = null }); return }
+    var editing by rememberField<ClockEntry?>(null)
+    var hoursText by rememberField(Calc.show(data.weeklyHours), follow = true)
+    editing?.let { e ->
+        val close = { editing = null }
+        // El de ahora, no el de cuando se abrió: la salida se puede fichar con Atajos mientras tanto.
+        IfStillExists(e.id.ifBlank { null }, if (e.id.isBlank()) e else data.clock.firstOrNull { it.id == e.id }, close) { now -> if (now != null) ClockEditScreen(now, { store.saveClock(it); close() }, { close(); store.deleteClock(e.id) }, close) }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Fichaje y horas", onBack, icon = nodeStyle("work.clock").icon) {
             IconButton({ BackupFiles.share("fichajes-${Format.today()}.csv", ClockMath.csv(data.clock, now)) }) { Icon(AllThisIcons.Share, "Exportar CSV", tint = AllThisColors.SageDark) }
@@ -154,18 +159,24 @@ fun ClockScreen(data: AppData, store: Store, onBack: () -> Unit) {
 @Composable
 private fun ClockEditScreen(e: ClockEntry, onSave: (ClockEntry) -> Unit, onDelete: () -> Unit, onBack: () -> Unit) {
     val s = Time.local(e.start)
-    var day by remember { mutableStateOf<String?>(s.date.toString()) }
-    var start by remember { mutableStateOf(Time.hhmm(e.start)) }
-    var end by remember { mutableStateOf(e.end?.let(Time::hhmm).orEmpty()) }
-    var pause by remember { mutableStateOf(if (e.pauseMinutes > 0) e.pauseMinutes.toString() else "") }
-    var note by remember { mutableStateOf(e.note) }
+    var day by rememberField<String?>(s.date.toString(), true, e.id)
+    var start by rememberField(Time.hhmm(e.start), true, e.id)
+    var end by rememberField(e.end?.let(Time::hhmm).orEmpty(), true, e.id)
+    var pause by rememberField(if (e.pauseMinutes > 0) e.pauseMinutes.toString() else "", true, e.id)
+    var note by rememberField(e.note, true, e.id)
     var confirm by remember { mutableStateOf(false) }
     fun time(t: String) = Regex("""^(\d{1,2})[:.,h ]?(\d{2})$""").find(t.trim())?.let { m -> m.groupValues[1].toInt().takeIf { it < 24 }?.let { h -> m.groupValues[2].toInt().takeIf { it < 60 }?.let { LocalTime(h, it) } } }
     val d = day?.let { kotlinx.datetime.LocalDate.parse(it) }
     val st = time(start)
     val en = if (end.isBlank()) null else time(end)
-    val startMs = if (d != null && st != null) Time.millis(LocalDateTime(d, st)) else null
-    val endMs = if (d != null && en != null) Time.millis(LocalDateTime(if (en < st!!) d.plus(1, DateTimeUnit.DAY) else d, en)) else null
+    // Si no se tocan las horas, se dejan como están; al rehacerlas con HH:MM, un turno de más de 24 horas perdía un día.
+    val sameDay = day == s.date.toString()
+    val sameEnd = end == e.end?.let(Time::hhmm).orEmpty()
+    val untouched = sameDay && sameEnd && start == Time.hhmm(e.start)
+    val startMs = if (untouched) e.start else if (d != null && st != null) Time.millis(LocalDateTime(d, st)) else null
+    val endMs = if (e.end != null && (untouched || sameDay && sameEnd && e.end - e.start >= 86_400_000L)) e.end else if (d != null && st != null && en != null) Time.millis(LocalDateTime(if (en < st) d.plus(1, DateTimeUnit.DAY) else d, en)) else null
+    // La pausa en curso que se cierra con esta salida, si cae dentro del turno.
+    val openPause = if (startMs != null && endMs != null && e.end == null && e.pauseFrom != null && e.pauseFrom in startMs..endMs) ((endMs - e.pauseFrom) / 60_000).toInt() else 0
     val valid = startMs != null && (end.isBlank() || endMs != null)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(if (e.id.isBlank()) "Nuevo fichaje" else "Corregir fichaje", onBack) {
@@ -175,11 +186,15 @@ private fun ClockEditScreen(e: ClockEntry, onSave: (ClockEntry) -> Unit, onDelet
             DateField("Día", day, { day = it })
             AllThisTextField(start, { start = it }, "Entrada (HH:MM)", Modifier.fillMaxWidth().testTag("entrada"), isError = st == null)
             AllThisTextField(end, { end = it }, "Salida (HH:MM, vacío si sigues dentro)", Modifier.fillMaxWidth().testTag("salida"), isError = end.isNotBlank() && en == null)
-            AllThisTextField(pause, { pause = it.filter(Char::isDigit) }, "Pausa (minutos)", Modifier.fillMaxWidth(), number = true)
-            AllThisTextField(note, { note = it }, "Nota", Modifier.fillMaxWidth())
+            if (startMs != null && endMs != null && Time.local(endMs).date != d) Soft("La salida es del ${Format.longDate(Time.local(endMs).date)}: ${Time.hours((endMs - startMs) / 60_000)} desde la entrada.", Modifier.testTag("fichaje-otro-dia"))
+            if (openPause > 0) Soft("La pausa empezada a las ${Time.hhmm(e.pauseFrom!!)} se cierra con esta salida: suma $openPause min.", Modifier.testTag("fichaje-cierra-pausa"))
+            AllThisTextField(pause, { pause = it.filter(Char::isDigit) }, "Pausa (minutos)", Modifier.fillMaxWidth().testTag("fichaje-parada"), number = true)
+            AllThisTextField(note, { note = it }, "Nota", Modifier.fillMaxWidth().testTag("fichaje-nota"))
         }
         FormSaveBar {
-            PrimaryButton("Guardar", { onSave(e.copy(start = startMs!!, end = endMs, pauseMinutes = pause.toIntOrNull() ?: 0, note = note.trim())) },
+            PrimaryButton("Guardar", {
+                onSave(e.copy(start = startMs!!, end = endMs, pauseMinutes = (pause.toIntOrNull() ?: 0) + openPause, pauseFrom = e.pauseFrom.takeIf { endMs == null }, note = note.trim()))
+            },
                 Modifier.fillMaxWidth().testTag("guardar-fichaje"), enabled = valid)
         }
     }

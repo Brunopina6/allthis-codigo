@@ -134,9 +134,10 @@ internal fun Store.applyTaskHint(h: TaskHint): String {
 fun Store.dismissTaskHint(key: String) = update { d -> if (key in d.taskHintsDismissed) d else d.copy(taskHintsDismissed = d.taskHintsDismissed + key) }
 
 /** «Partirla»: se apunta el primer paso para hoy y la tarea grande deja de contar como atascada (sigue en la lista). */
-internal fun Store.splitTask(id: String, firstStep: String, today: LocalDate = Format.today()) {
-    val t = data.value.tasks.firstOrNull { it.id == id } ?: return
-    if (firstStep.isBlank()) return
+internal fun Store.splitTask(id: String, firstStep: String, today: LocalDate = Format.today()): Boolean {
+    val t = data.value.tasks.firstOrNull { it.id == id } ?: return false
+    if (firstStep.isBlank()) return false
     saveTask(TaskItem("", firstStep.trim(), due = today.toString(), createdAt = 0, notes = "Primer paso de «${t.title}»"))
     update { dd -> dd.copy(tasks = dd.tasks.map { if (it.id == id) it.copy(snoozeCount = 0) else it }) }
+    return true
 }

@@ -44,20 +44,27 @@ import com.allthis.ios.data.saveLostPhoneInfo
 @Composable
 fun LostPhoneScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val i = data.lostPhone
-    var carrier by remember { mutableStateOf(i.carrier) }
-    var carrierPhone by remember { mutableStateOf(i.carrierPhone) }
-    var bank by remember { mutableStateOf(i.bank) }
-    var bankPhone by remember { mutableStateOf(i.bankPhone) }
-    var imei by remember { mutableStateOf(i.imei) }
-    var serial by remember { mutableStateOf(i.serial) }
-    var note by remember { mutableStateOf(i.note) }
+    var carrier by rememberField(i.carrier, follow = true)
+    var carrierPhone by rememberField(i.carrierPhone, follow = true)
+    var bank by rememberField(i.bank, follow = true)
+    var bankPhone by rememberField(i.bankPhone, follow = true)
+    var imei by rememberField(i.imei, follow = true)
+    var serial by rememberField(i.serial, follow = true)
+    var note by rememberField(i.note, follow = true)
+    // Las contraseñas no se recuerdan si se bloquea.
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var msg by rememberField<String?>(null)
+    var keyMsg by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf(false) }
     val edited = LostPhoneInfo(carrier, carrierPhone, bank, bankPhone, imei, serial, note)
     val changed = edited != i.copy(planHash = "", planAt = 0)
-    fun save() { if (changed) store.saveLostPhoneInfo(edited) }
+    fun save() {
+        if (!changed) return
+        store.saveLostPhoneInfo(edited)
+        // Como queda guardado: con un espacio de más, el campo dejaría de seguir a lo guardado y lo pisaría después.
+        carrier = carrier.trim(); carrierPhone = carrierPhone.trim(); bank = bank.trim(); bankPhone = bankPhone.trim(); imei = imei.trim(); serial = serial.trim(); note = note.trim()
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Si pierdes el iPhone", onBack, icon = AllThisIcons.Lock)
@@ -85,7 +92,7 @@ fun LostPhoneScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     AllThisTextField(note, { note = it.take(500) }, "Nota (opcional: dónde guardas la factura…)", Modifier.fillMaxWidth().testTag("plan-nota"), singleLine = false, minLines = 2)
                     Text("Los contactos salen de Salud › Ficha de emergencia (solo nombre y teléfono, nunca datos de salud).",
                         style = MaterialTheme.typography.labelSmall, color = AllThisColors.InkMuted)
-                    SubtleButton("Guardar datos", { save(); msg = "Guardado." }, Modifier.testTag("plan-guardar"), icon = AllThisIcons.Check)
+                    SubtleButton("Guardar datos", { save(); keyMsg = null; msg = "Guardado." }, Modifier.testTag("plan-guardar"), icon = AllThisIcons.Check)
                 }
             }
             item {
@@ -103,7 +110,8 @@ fun LostPhoneScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     AllThisTextField(password, { password = it }, "Contraseña del PDF (mín. ${LostPhonePlan.MIN_PASSWORD})", Modifier.fillMaxWidth().testTag("plan-clave"), password = true)
                     AllThisTextField(repeat, { repeat = it }, "Repite la contraseña", Modifier.fillMaxWidth().testTag("plan-clave2"), password = true)
                     PrimaryButton("Crear el PDF y compartirlo", {
-                        LostPhonePlan.passwordProblem(password, repeat)?.let { msg = it; return@PrimaryButton }
+                        LostPhonePlan.passwordProblem(password, repeat)?.let { keyMsg = it; return@PrimaryButton }
+                        keyMsg = null
                         save()
                         val now = Store.now()
                         val bytes = PlanPdf.build(LostPhonePlan.content(store.data.value, now), password)
@@ -115,7 +123,7 @@ fun LostPhoneScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     }, Modifier.fillMaxWidth().testTag("plan-crear"), icon = AllThisIcons.Pdf)
                 }
             }
-            msg?.let { m -> item { Text(m, color = AllThisColors.InkSoft, modifier = Modifier.testTag("plan-mensaje")) } }
+            (keyMsg ?: msg)?.let { m -> item { Text(m, color = AllThisColors.InkSoft, modifier = Modifier.testTag("plan-mensaje")) } }
         }
     }
 }

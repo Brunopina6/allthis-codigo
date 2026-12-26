@@ -124,8 +124,13 @@ actual object Links {
 actual object QrDevice {
     var toScan: String? = null
     var sharedImage: String? = null
+    /** En las pruebas: lo leído de una foto llega cuando se llama a lo que recibe. */
+    var slow: ((() -> Unit) -> Unit)? = null
     actual fun scan(onResult: (String?, String?) -> Unit) = onResult(toScan, if (toScan == null) "Sin cámara en el ordenador." else null)
-    actual fun fromPhoto(onResult: (String?, String?) -> Unit) = onResult(toScan, if (toScan == null) "No se encontró ningún código en la foto." else null)
+    actual fun fromPhoto(onResult: (String?, String?) -> Unit) {
+        val send = { onResult(toScan, if (toScan == null) "No se encontró ningún código en la foto." else null) }
+        slow?.invoke(send) ?: send()
+    }
     actual fun shareImage(matrix: Array<BooleanArray>, fileName: String) { sharedImage = fileName }
 }
 
