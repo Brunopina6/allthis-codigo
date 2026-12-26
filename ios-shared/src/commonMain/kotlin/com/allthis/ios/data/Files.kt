@@ -48,6 +48,8 @@ expect object Device {
     fun startRecording(path: String): Boolean
     /** Para la grabación; devuelve los segundos grabados o null si falló. */
     fun stopRecording(): Double?
+    /** ¿Sigue grabando de verdad? Una llamada u otra app puede cortar la grabación sin que nadie la pare aquí. */
+    fun isRecording(): Boolean
     /** Nivel de sonido 0–1 mientras se graba. */
     fun recordingLevel(): Float
     fun play(path: String, onEnd: () -> Unit): Boolean

@@ -20,7 +20,11 @@ actual object AppDisk {
             .map { DiskEntry(it.path.replace('\\', '/'), it.length(), it.lastModified()) }.toList()
     }
 
+    /** Pruebas: retiene la lectura de un archivo grande hasta que la prueba quiera (se llama en el hilo que lee). */
+    var beforeRead: ((String) -> Unit)? = null
+
     actual fun read(path: String, offset: Long, max: Int): ByteArray? = runCatching {
+        beforeRead?.invoke(path)
         RandomAccessFile(path, "r").use { f ->
             if (offset >= f.length()) return ByteArray(0)
             f.seek(offset)

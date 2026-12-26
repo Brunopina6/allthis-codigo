@@ -19,6 +19,8 @@ sealed interface Incoming {
         val refund: Boolean = false,
         /** Moneda que no es el euro («USD»): [cents] queda null y la persona escribe lo que le cobró el banco en euros. */
         val currency: String = "",
+        /** Cuándo llegó (lo pone [IncomingLinks.handle]): sin fecha en el enlace, el gasto es de ese día aunque se confirme al siguiente. */
+        val receivedAt: Long = 0,
     ) : Incoming
     /**
      * `allthis://aparcar[?nota=…]` → guardar dónde está aparcado el coche (p. ej. desde una automatización de Atajos al desconectar
@@ -114,6 +116,7 @@ object IncomingLinks {
         runCatching { TechLog.link(r) }
         _pending.value = when (r) {
             is Incoming.Park -> r.copy(receivedAt = Store.now())
+            is Incoming.Expense -> r.copy(receivedAt = Store.now())
             is Incoming.Clock -> r.copy(receivedAt = Store.now())
             is Incoming.Done -> r.copy(receivedAt = Store.now())
             is Incoming.Car -> r.copy(receivedAt = Store.now())

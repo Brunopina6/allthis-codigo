@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -61,7 +60,7 @@ private fun hiddenNow(data: AppData): Set<String> {
 @Composable
 private fun ReplyCard(reply: OwnActionReply, code: String, store: Store, go: (Screen) -> Unit, onUndone: () -> Unit) {
     // Lo que dice OwnActions.undo de verdad (las horas extra no van a la papelera: se dice que se han quitado).
-    var undone by remember(reply) { mutableStateOf<String?>(null) }
+    var undone by rememberField<String?>(null, false, reply)
     AllThisCard(Modifier.fillMaxWidth().testTag("auto_accion_resultado")) {
         Text(undone ?: reply.message, color = if (reply.ok) AllThisColors.Ink else AllThisColors.InkSoft,
             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("auto_accion_mensaje"))
@@ -84,10 +83,13 @@ private fun perform(store: Store, r: OwnRequest, hidden: Set<String>): OwnAction
 @Composable
 fun IncomingActionScreen(item: Incoming.Action, data: AppData, store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
     val hidden = hiddenNow(data)
-    val parsed = remember(item) { OwnActions.parse(item.code, item.params, store.data.value, Format.nowLocal()) }
-    var reply by remember(item) { mutableStateOf<OwnActionReply?>(null) }
+    val fresh = remember(item) { OwnActions.parse(item.code, item.params, store.data.value, Format.nowLocal()) }
+    // Lo hecho se recuerda con lo que se leyó entonces: tras un bloqueo ni se ofrece otra vez ni se comprueba con los datos ya cambiados.
+    var made by rememberField<Pair<OwnParsed, OwnActionReply>?>(null, false, item)
+    val parsed = made?.first ?: fresh
+    val reply = made?.second
     val query = item.code in OwnActions.queries
-    LaunchedEffect(item, hidden) { if (query && parsed is OwnParsed.Ok) reply = perform(store, parsed.request, hidden) }
+    LaunchedEffect(item, hidden) { if (query && parsed is OwnParsed.Ok) made = parsed to perform(store, parsed.request, hidden) }
     Column(Modifier.fillMaxSize().testTag("auto_accion_enlace")) {
         ScreenTopBar("Acción de AllThis", onBack, icon = AllThisIcons.Bolt)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,7 +103,7 @@ fun IncomingActionScreen(item: Incoming.Action, data: AppData, store: Store, go:
                         Text("Llega desde un atajo o un enlace", style = MaterialTheme.typography.labelLarge, color = AllThisColors.SageDark)
                         Text(OwnActions.describe(parsed.request, Format.today(), hidden), style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.padding(top = 4.dp))
                         if (reply == null) Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PrimaryButton("Hacerlo", { reply = perform(store, parsed.request, hidden) }, Modifier.weight(1f).testTag("auto_accion_hacer"), icon = AllThisIcons.Check)
+                            PrimaryButton("Hacerlo", { made = parsed to perform(store, parsed.request, hidden) }, Modifier.weight(1f).testTag("auto_accion_hacer"), icon = AllThisIcons.Check)
                             SubtleButton("Cancelar", onBack, Modifier.testTag("auto_accion_cancelar"))
                         }
                     }
@@ -116,10 +118,14 @@ fun IncomingActionScreen(item: Incoming.Action, data: AppData, store: Store, go:
 @Composable
 internal fun OwnActionTester(code: String, data: AppData, store: Store, go: (Screen) -> Unit) {
     val hidden = hiddenNow(data)
-    var f by remember(code) { mutableStateOf(mapOf<String, String>()) }
-    var preview by remember(code) { mutableStateOf<OwnParsed?>(null) }
-    var reply by remember(code) { mutableStateOf<OwnActionReply?>(null) }
-    var locating by remember(code) { mutableStateOf(false) }
+    var f by rememberField(mapOf<String, String>(), false, code)
+    var preview by rememberField<OwnParsed?>(null, false, code)
+    var reply by rememberField<OwnActionReply?>(null, false, code)
+    var locating by rememberField(false, false, code)
+    // La respuesta puede llevar saldos o listas: si se dio con su sección abierta y ya se ha cerrado, no se enseña hasta que se abra.
+    val closed = OwnActions.nodeOf(code) in hidden
+    var openThen by rememberField(false, false, code)
+    fun answer(r: OwnActionReply) { reply = r; openThen = !closed }
     fun set(k: String, v: String?) { f = if (v.isNullOrBlank()) f - k else f + (k to v); preview = null; reply = null }
     fun field(k: String, label: String, multiline: Boolean = false) =
         @Composable { AllThisTextField(f[k].orEmpty(), { set(k, it.take(1_000)) }, label, Modifier.fillMaxWidth().testTag("auto_prueba_$k"), singleLine = !multiline, minLines = if (multiline) 3 else 1) }
@@ -161,16 +167,17 @@ internal fun OwnActionTester(code: String, data: AppData, store: Store, go: (Scr
                 else -> {}
             }
             fun check() {
+                reply = null
                 if (code == OwnActions.PARK) {
                     locating = true
                     Location.current { p, err ->
                         locating = false
-                        if (p == null) reply = OwnActionReply(false, err ?: "No se pudo leer la ubicación. No se ha guardado nada.")
+                        if (p == null) answer(OwnActionReply(false, err ?: "No se pudo leer la ubicación. No se ha guardado nada."))
                         else { f = f + ("lat" to p.lat.toString()) + ("lon" to p.lon.toString()); preview = OwnActions.parse(code, f, store.data.value, Format.nowLocal()) }
                     }
                 } else {
                     val p = OwnActions.parse(code, f, store.data.value, Format.nowLocal())
-                    if (code in OwnActions.queries && p is OwnParsed.Ok) reply = perform(store, p.request, hidden) else preview = p
+                    if (code in OwnActions.queries && p is OwnParsed.Ok) answer(perform(store, p.request, hidden)) else preview = p
                 }
             }
             if (preview !is OwnParsed.Ok || reply != null)
@@ -180,7 +187,7 @@ internal fun OwnActionTester(code: String, data: AppData, store: Store, go: (Scr
                 is OwnParsed.Ok -> if (reply == null) {
                     Text(OwnActions.describe(p.request, Format.today(), hidden), color = AllThisColors.Ink, modifier = Modifier.testTag("auto_prueba_vista_previa"))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PrimaryButton("Hacerlo", { reply = perform(store, p.request, hidden) }, Modifier.weight(1f).testTag("auto_prueba_hacer"), icon = AllThisIcons.Check)
+                        PrimaryButton("Hacerlo", { answer(perform(store, p.request, hidden)) }, Modifier.weight(1f).testTag("auto_prueba_hacer"), icon = AllThisIcons.Check)
                         SubtleButton("Cancelar", { preview = null }, Modifier.testTag("auto_prueba_cancelar"))
                     }
                 }
@@ -188,5 +195,8 @@ internal fun OwnActionTester(code: String, data: AppData, store: Store, go: (Scr
             }
         }
     }
-    reply?.let { ReplyCard(it, code, store, go) { } }
+    reply?.let {
+        if (closed && openThen) AllThisCard(Modifier.fillMaxWidth().testTag("auto_accion_tapada")) { Text("Su sección está protegida y se ha vuelto a cerrar: ábrela para ver la respuesta.", color = AllThisColors.InkSoft) }
+        else ReplyCard(it, code, store, go) { }
+    }
 }

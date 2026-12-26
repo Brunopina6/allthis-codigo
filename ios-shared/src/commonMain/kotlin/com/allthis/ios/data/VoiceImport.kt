@@ -1,5 +1,11 @@
 package com.allthis.ios.data
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -65,8 +71,14 @@ object VoiceImport {
      * ya estaban sin transcripción y reciben la del .txt (id → texto); [hadText]: .txt de notas que ya tenían una (no se pisa).
      */
     class Plan(val files: List<StoredFile>, val duplicates: Int, val refused: List<String>, val lonelyTexts: Int,
-               val texted: List<Pair<String, String>> = emptyList(), val hadText: Int = 0) {
+               val texted: List<Pair<String, String>> = emptyList(), val hadText: Int = 0,
+               /** Audios que no se pudieron copiar (sin espacio o dañados dentro del ZIP): hace falta el original para repetirlo. */
+               val notCopied: Int = 0,
+               /** Lo que venía en el ZIP y no es un audio ni un texto que se pueda leer: no se ha importado. */
+               val ignored: Int = 0) {
         val transcripts get() = files.count { it.text.isNotBlank() }
+        /** ¿Se ha aprovechado todo? Si no, el archivo original hace falta. */
+        val whole get() = notCopied == 0 && ignored == 0 && refused.isEmpty() && lonelyTexts == 0 && hadText == 0
         /** ¿Se ha hecho algo? (notas nuevas o transcripciones añadidas). */
         val changed get() = files.isNotEmpty() || texted.isNotEmpty()
     }
@@ -93,6 +105,7 @@ object VoiceImport {
         val audios = ArrayList<Candidate>()
         val texts = HashMap<String, String>()
         val refused = ArrayList<String>()
+        var ignored = 0
         fun refuse(name: String, why: String) { refused += "«${baseName(name)}.${name.substringAfterLast('.', "")}»: $why" }
         for (p in paths) {
             val name = originalName(p)
@@ -111,9 +124,12 @@ object VoiceImport {
                         if (e.name.endsWith("/") || en.startsWith(".") || e.name.startsWith("__MACOSX")) continue
                         when (kind(en)) {
                             Kind.AUDIO -> audios += Candidate(en, zip = z, entry = e, size = e.size)
-                            Kind.TEXT -> if (e.size <= MAX_TEXT * 4L) runCatching { z.readSmall(e).decodeToString() }.getOrNull()?.let { texts[baseName(en)] = it.take(MAX_TEXT).trim() }
+                            Kind.TEXT -> {
+                                val t = if (e.size <= MAX_TEXT * 4L) runCatching { z.readSmall(e).decodeToString() }.getOrNull() else null
+                                if (t != null) texts[baseName(en)] = t.take(MAX_TEXT).trim() else ignored++
+                            }
                             Kind.REFUSED -> refuse(en, "iOS no reproduce este formato (pasa con los audios de WhatsApp). Conviértelo a m4a o mp3.")
-                            else -> Unit
+                            else -> ignored++
                         }
                     }
                 }
@@ -125,6 +141,7 @@ object VoiceImport {
         val out = ArrayList<StoredFile>()
         val texted = LinkedHashMap<String, String>()
         var dup = 0
+        var notCopied = 0
         val used = HashSet<String>()
         audios.forEachIndexed { i, c ->
             val title = baseName(c.name).take(120)
@@ -142,20 +159,23 @@ object VoiceImport {
             val ext = c.name.substringAfterLast('.').lowercase()
             val rel = "$DIR/importada-$now-$i.$ext"
             val abs = "$docs/$rel"
+            var damaged = false
             val copied = when {
                 c.path != null -> BackupDisk.copy(c.path, abs)
                 c.zip != null && c.entry != null -> {
                     val partial = "$abs.partial"
                     BackupDisk.startFile(partial) && run {
                         val sink = FileSink(partial)
-                        val ok = runCatching { c.zip.copy(c.entry, sink) && sink.flush() }.getOrDefault(false) && AppDisk.move(partial, abs)
+                        val crc = Crc32()
+                        val ok = runCatching { c.zip.copy(c.entry, { b -> crc.update(b); sink(b) }) && sink.flush() }.getOrDefault(false) &&
+                            (crc.value() == c.entry.crc).also { damaged = !it } && AppDisk.move(partial, abs)
                         if (!ok) runCatching { AppDisk.delete(partial) }
                         ok
                     }
                 }
                 else -> false
             }
-            if (!copied) { refuse(c.name, "no se pudo copiar (¿falta espacio?)."); return@forEachIndexed }
+            if (!copied) { notCopied++; refuse(c.name, if (damaged) "está dañado dentro del ZIP." else "no se pudo copiar (¿falta espacio?)."); return@forEachIndexed }
             val secs = runCatching { AudioProbe.duration(abs) }.getOrNull()
             if (secs == null) {
                 // Lo que iOS no puede reproducir no se guarda: se quita la copia que acabamos de hacer (el original sigue donde estaba).
@@ -179,7 +199,21 @@ object VoiceImport {
                 else -> lonely++
             }
         }
-        return Plan(out, dup, refused, lonely, texted.toList(), hadText)
+        return Plan(out, dup, refused, lonely, texted.toList(), hadText, notCopied, ignored)
+    }
+
+    private val one = Mutex()
+    private val _running = MutableStateFlow(false)
+    /** Hay una importación en marcha, se pidiera donde se pidiera (sigue aunque se salga de esa pantalla). */
+    val running: StateFlow<Boolean> = _running
+
+    /** Prepara y anota [paths]. De una en una: la segunda ya ve lo que trajo la primera y no lo repite. */
+    suspend fun run(store: Store, paths: List<String>): Plan = one.withLock {
+        _running.value = true
+        try {
+            val existing = store.data.value.files
+            withContext(Dispatchers.Default) { prepare(paths, existing, Store.now()) }.also { apply(store, it) }
+        } finally { _running.value = false }
     }
 
     /** En el hilo principal: anota las notas de voz preparadas y las transcripciones (solo si la nota sigue sin ninguna). */
@@ -200,6 +234,7 @@ object VoiceImport {
         if (plan.duplicates > 0) append(" ${plan.duplicates} ya estaba${if (plan.duplicates == 1) "" else "n"}.")
         if (plan.hadText > 0) append(" ${plan.hadText} texto${if (plan.hadText == 1) "" else "s"} no se ha${if (plan.hadText == 1) "" else "n"} usado: esa nota ya tenía transcripción y no se cambia.")
         if (plan.lonelyTexts > 0) append(" ${plan.lonelyTexts} texto${if (plan.lonelyTexts == 1) "" else "s"} sin su audio no se ha${if (plan.lonelyTexts == 1) "" else "n"} usado (no hay ninguna nota de voz con ese nombre).")
+        if (plan.ignored > 0) append(" ${plan.ignored} archivo${if (plan.ignored == 1) "" else "s"} del ZIP no se ha${if (plan.ignored == 1) "" else "n"} importado: no ${if (plan.ignored == 1) "es" else "son"} audio ni texto que se pueda leer.")
         if (plan.refused.isNotEmpty()) append("\nNo se importó:\n" + plan.refused.take(10).joinToString("\n") { "• $it" } +
             if (plan.refused.size > 10) "\n… y ${plan.refused.size - 10} más." else "")
     }.trim()

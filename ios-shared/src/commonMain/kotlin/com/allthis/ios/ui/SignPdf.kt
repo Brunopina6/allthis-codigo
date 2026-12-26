@@ -6,8 +6,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,13 +35,13 @@ private val StrokeDp = 3.dp
 /** Firmar un PDF como en Android: dibujar la firma, elegir página, sitio y tamaño, y guardar un PDF nuevo. */
 @Composable
 fun SignPdfCard(store: Store, onMessage: (String) -> Unit) {
-    var source by remember { mutableStateOf<String?>(null) }
-    var pages by remember { mutableStateOf(0) }
-    var page by remember { mutableStateOf("") }
-    var spot by remember { mutableStateOf(SignSpot.BOTTOM_RIGHT) }
-    var size by remember { mutableStateOf(SignSize.MEDIUM) }
-    var addDate by remember { mutableStateOf(true) }
-    val strokes = remember { mutableStateListOf<List<Offset>>() }
+    var source by rememberField<String?>(null)
+    var pages by rememberField(0)
+    var page by rememberField("")
+    var spot by rememberField(SignSpot.BOTTOM_RIGHT)
+    var size by rememberField(SignSize.MEDIUM)
+    var addDate by rememberField(true)
+    val strokes = rememberField(mutableStateListOf<List<Offset>>()).value
     val strokePx = with(LocalDensity.current) { StrokeDp.toPx() }.toDouble()
     val today = Format.today().let { "${it.day.toString().padStart(2, '0')}/${(it.month.ordinal + 1).toString().padStart(2, '0')}/${it.year}" }
     AllThisCard(Modifier.fillMaxWidth()) {

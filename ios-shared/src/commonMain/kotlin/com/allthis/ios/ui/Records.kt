@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,8 +100,11 @@ fun RecordsScreen(
     summaryOf: (spec: com.allthis.ios.data.KindSpec, list: List<Rec>, today: kotlinx.datetime.LocalDate) -> String? = { s, l, t -> s.summary(l, t) },
 ) {
     val spec = node.kinds[tabIndex.coerceIn(0, node.kinds.lastIndex)]
-    var query by remember(spec.kind) { mutableStateOf("") }
-    var asList by remember(spec.kind) { mutableStateOf(false) }
+    var query by rememberField("", false, spec.kind)
+    var asList by rememberField(false, false, spec.kind)
+    val cards = rememberSaveableStateHolder()
+    var finding by rememberField(false)
+    var parkMsg by rememberField<String?>(null)
     val today = Format.today()
     val mine = records.filter { it.kind == spec.kind }
     val shown = mine
@@ -127,7 +131,7 @@ fun RecordsScreen(
             if (summary != null) item {
                 AllThisCard(Modifier.fillMaxWidth().testTag("resumen")) { Text(summary, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink) }
             }
-            item(key = "cabecera-${spec.kind}") { header(spec.kind) }
+            card(cards, "cabecera-${spec.kind}") { header(spec.kind) }
             // Los días del ciclo se ven en el calendario de la cabecera; la lista, solo si se pide.
             if (spec.kind in calendarKinds && mine.isNotEmpty()) item(key = "ver-lista") {
                 SubtleButton(if (asList) "Ocultar la lista" else "Ver la lista (${mine.size})", { asList = !asList }, Modifier.testTag("ver-lista"))
@@ -141,17 +145,18 @@ fun RecordsScreen(
                 EmptyState(st.icon, if (mine.isEmpty()) "Todavía no hay nada" else "Nada coincide", if (mine.isEmpty()) node.intro else "Prueba con otras palabras.")
             }
             if (spec.kind == "parking") item {
-                var msg by remember { mutableStateOf<String?>(null) }
                 PrimaryButton("Aparcar aquí (guardar ubicación)", {
-                    msg = "Buscando dónde estás…"
+                    if (finding) return@PrimaryButton
+                    finding = true; parkMsg = "Buscando dónde estás…"
                     com.allthis.ios.data.Location.current { p, err ->
-                        if (p == null) { msg = err; return@current }
-                        msg = null
+                        finding = false
+                        if (p == null) { parkMsg = err; return@current }
+                        parkMsg = null
                         val t = com.allthis.ios.data.Time.hhmm(com.allthis.ios.data.Store.now())
                         onQuickSave(Rec("", "parking", "Aparcado a las $t", date = today.toString(), lat = p.lat, lon = p.lon))
                     }
-                }, Modifier.fillMaxWidth().testTag("aparcar-aqui"))
-                msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
+                }, Modifier.fillMaxWidth().testTag("aparcar-aqui"), enabled = !finding)
+                parkMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("aparcar-mensaje")) }
             }
             if (mine.isEmpty()) item { PrimaryButton(spec.addLabel, { onOpen(spec.kind, null) }, Modifier.fillMaxWidth().testTag("anadir-registro"), icon = AllThisIcons.Add) }
             if (asBoard) RecordBoard.groups(spec.kind, shown).forEach { g ->

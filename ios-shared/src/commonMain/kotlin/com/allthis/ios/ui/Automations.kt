@@ -151,12 +151,12 @@ fun AutomationsScreen(data: AppData, store: Store, back: () -> Unit, go: (Screen
     val catalog = remember { AutoCatalog.bundled }
     val st = data.automations
     val host = remember { autoHost() }
-    var query by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf<AutoCategory?>(null) }
-    var sort by remember { mutableStateOf<AutoSort?>(null) }
-    var detail by remember { mutableStateOf<String?>(null) }
-    var own by remember { mutableStateOf<String?>(null) }
-    var topic by remember { mutableStateOf<ForumTopic?>(null) }
+    var query by rememberField("")
+    var category by rememberField<AutoCategory?>(null)
+    var sort by rememberField<AutoSort?>(null)
+    var detail by rememberField<String?>(null)
+    var own by rememberField<String?>(null)
+    var topic by rememberField<ForumTopic?>(null)
     var message by remember { mutableStateOf<String?>(null) }
     var ask by remember { mutableStateOf<ShortcutLinks.Check.Ask?>(null) }
     val busy by AutomationSync.busy.collectAsState()

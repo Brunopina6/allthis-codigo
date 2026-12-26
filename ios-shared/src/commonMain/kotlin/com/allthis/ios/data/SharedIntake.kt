@@ -1,5 +1,8 @@
 package com.allthis.ios.data
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
 // Recibir lo compartido (10-dic, plan 3.4, hueco 8). Lo que llega desde otras apps:
 //  - Instalada directamente: «Abrir con… › AllThis» / «Copiar a AllThis» en la hoja de compartir (CFBundleDocumentTypes del
 //    Info.plist). iOS deja una copia en Documents/Inbox y la entrega por `onOpenURL` con una URL file://.
@@ -92,6 +95,17 @@ object SharedIntake {
         .filterNot { it.path.endsWith(".partial") }
         .sortedByDescending { it.modified }
         .map { ReceivedFile(it.path, displayName(it.path.substringAfterLast('/')), it.size) }
+
+    private val _working = MutableStateFlow<Set<String>>(emptySet())
+    /** Archivos recibidos con los que se está haciendo algo ahora: no se ofrecen otra vez en otra pantalla hasta que acabe. */
+    val working: StateFlow<Set<String>> = _working
+
+    /** [job] con [f], si no hay ya otro en marcha con él. */
+    suspend fun work(f: ReceivedFile, job: suspend () -> Unit) {
+        if (f.path in _working.value) return
+        _working.value += f.path
+        try { job() } finally { _working.value -= f.path }
+    }
 
     /** El nombre sin el prefijo de hora que se le pone al copiarlo («1797…-factura.pdf» → «factura.pdf»). */
     fun displayName(stored: String): String = Regex("^\\d{10,}-").replaceFirst(stored, "")

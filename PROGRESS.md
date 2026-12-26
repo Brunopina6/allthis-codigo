@@ -1,5 +1,20 @@
 # Progreso
 
+## 26-dic-2026 · Bandeja, enlaces, capturas y grabadora (hecho en el PC)
+
+- Primero se probó el fallo: 21 de las 23 pruebas iniciales fallaban.
+- Grabar y dictar: al salir o bloquearse se para y se guarda el audio antes de transcribir. Cada medio segundo se mira si iOS ha cortado la grabación (una llamada).
+- `data/Transcripts.kt`: un solo turno para transcribir en toda la app, con cola. Si iOS no contesta en 10 minutos, lo dice y pasa a la siguiente; se mira cada minuto con la app abierta.
+- `Store.lastImportWhole`: dice si la última restauración entró entera y quedó guardada. Solo entonces se quita lo recibido.
+- Restaurar una copia: la contraseña mal escrita no borra la copia traída; «Cancelar» no hace nada mientras se añade; al abrir la app se borra cualquier copia descifrada que quedara a medias.
+- Importar audios de un ZIP comprueba el CRC de cada uno. Las copias `.allthis` ya se comprobaban con SHA-256.
+- Dos peticiones de ubicación a la vez ya no se pisan (solo compilado: esa parte es de iPhone).
+- Revisiones: 19 hallazgos en la primera, 7 en la segunda y 7 en la tercera, corregidos. Uno de los últimos (cerrarse al parar una grabación vacía) es solo una sospecha: lleva protección, pero no se ha podido comprobar sin un iPhone. Los arreglos de la tercera no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 102 de 102 clases y 1.642 pruebas en el PC. 70 fallos provocados, 68 detectados (8 después de reforzar las pruebas); los otros dos, según el código, no cambian nada para quien usa la app.
+- Si una foto de algo que está en «Eliminados recientemente» no cupo al restaurar, repetir la restauración no la recupera.
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** micrófono, llamada que corta la grabación, transcripción real, Face ID, cámara, fotos de iCloud, compartir y dos ubicaciones a la vez.
+- Sigue: documentos, tareas, herramientas y los demás formularios; después, la tabla de solo lectura.
+
 ## 26-dic-2026 · Finanzas y tarjetas de las fichas conservan lo escrito (hecho en el PC)
 
 - Primero se probó el fallo: 15 de las 16 pruebas iniciales fallaban por perder lo escrito; la otra tenía mal el nombre de un botón.

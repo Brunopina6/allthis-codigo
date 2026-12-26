@@ -59,12 +59,15 @@ import com.allthis.ios.data.PhotoClean
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.StoredFile
 import com.allthis.ios.data.Time
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.collectAsState
+import com.allthis.ios.data.Transcripts
 import kotlinx.coroutines.delay
 
 @Composable
 private fun FileRow(f: StoredFile, store: Store, extra: @Composable () -> Unit = {}) {
-    var renaming by remember { mutableStateOf(false) }
-    var name by remember(f.id) { mutableStateOf(f.name) }
+    var renaming by rememberField(false, false, f.id)
+    var name by rememberField(f.name, false, f.id)
     var confirm by remember { mutableStateOf(false) }
     AllThisCard(Modifier.fillMaxWidth().testTag("archivo")) {
         if (renaming) {
@@ -81,13 +84,15 @@ private fun FileRow(f: StoredFile, store: Store, extra: @Composable () -> Unit =
                 IconButton({ confirm = true }) { Icon(AllThisIcons.Delete, "Borrar", tint = AllThisColors.InkSoft) }
             }
             extra()
-            SubtleButton("Renombrar", { renaming = true })
+            SubtleButton("Renombrar", { name = f.name; renaming = true })
         }
     }
     if (confirm) ConfirmDelete("¿Borrar «${f.name}»? Se borra también el archivo del iPhone.", { confirm = false; store.deleteFile(f.id) }, { confirm = false })
 }
 
 // ───────────────────────────── Grabadora ─────────────────────────────
+
+internal const val RECORDING_CUT = "El iPhone ha cortado la grabación (una llamada, otra app o el bloqueo). Se ha guardado lo grabado hasta entonces."
 
 @Composable
 fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
@@ -96,11 +101,14 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
     var now by remember { mutableLongStateOf(0L) }
     var level by remember { mutableFloatStateOf(0f) }
     var playing by remember { mutableStateOf<String?>(null) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf<String?>(null) }
+    var msg by rememberField<String?>(null)
+    // La que se está transcribiendo, aunque se pidiera antes de salir y volver: de una en una.
+    val turn by Transcripts.busy.collectAsState()
     var copied by remember { mutableStateOf<String?>(null) }
-    var saved by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(path) { while (path != null) { now = Store.now(); level = Device.recordingLevel(); delay(100) } }
+    var saved by rememberField<String?>(null)
+    val shown = remember { booleanArrayOf(true) }
+    val cards = rememberSaveableStateHolder()
+    val importing = rememberField<String?>(null)
     // 9-dic: barra de progreso al reproducir y aviso de volumen bajo, como Android.
     var playProgress by remember { mutableFloatStateOf(0f) }
     var volumeMsg by remember { mutableStateOf<String?>(null) }
@@ -108,7 +116,7 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
         playProgress = 0f
         while (playing != null) { playProgress = Device.playbackProgress() ?: playProgress; delay(200) }
     }
-    fun stop() {
+    fun stop(cut: Boolean = false) {
         val p = path ?: return
         path = null
         val secs = Device.stopRecording()
@@ -116,11 +124,14 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
         else {
             store.addFile(StoredFile("", FileKind.VOICE, "Nota de voz ${Format.date(Format.today().toString())} ${Time.hhmm(Store.now())}", p, Store.now(), seconds = secs))
             saved = "Nota de voz guardada (${Time.clock((secs * 1000).toLong())})."
+            if (cut) msg = RECORDING_CUT
         }
     }
+    // Si iOS corta la grabación (una llamada), se guarda lo grabado y se dice: el reloj no sigue corriendo como si nada.
+    LaunchedEffect(path) { while (path != null) { if (!Device.isRecording()) { stop(cut = true); break }; now = Store.now(); level = Device.recordingLevel(); delay(100) } }
     // 9-dic: salir de la pantalla mientras graba guarda la grabación (como Android). Antes el micrófono seguía encendido y la
     // grabación se quedaba en el iPhone sin aparecer en la lista. También se para lo que esté sonando.
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { stop(); if (playing != null) Device.stopPlaying() } }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { shown[0] = false; stop(); if (playing != null) Device.stopPlaying() } }
     // Si se borra la nota que está sonando, deja de sonar.
     val voiceIds = data.files.filter { it.kind == FileKind.VOICE }.map { it.id }
     LaunchedEffect(voiceIds, playing) { if (playing != null && playing !in voiceIds) { Device.stopPlaying(); playing = null } }
@@ -133,11 +144,12 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         Text(Time.clock(now - started), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = AllThisColors.Danger, modifier = Modifier.testTag("tiempo-grabando"))
                         LinearProgressIndicator(progress = { level }, modifier = Modifier.fillMaxWidth(), color = ThemeState.current.accent)
                         Spacer(Modifier.height(10.dp))
-                        PrimaryButton("Parar y guardar", ::stop, Modifier.fillMaxWidth().testTag("parar"))
+                        PrimaryButton("Parar y guardar", { stop() }, Modifier.fillMaxWidth().testTag("parar"))
                     } else {
                         PrimaryButton("Grabar", {
                             Device.stopPlaying(); playing = null
                             Device.requestMic { ok ->
+                                if (!shown[0]) return@requestMic
                                 if (!ok) { msg = "Sin permiso de micrófono. Actívalo en Ajustes del iPhone (en LiveContainer, si lo usas)."; return@requestMic }
                                 val p = store.newFileName("Grabaciones", "m4a")
                                 if (Device.startRecording(p)) { path = p; started = Store.now(); now = started; msg = null; saved = null } else msg = "No se pudo empezar a grabar."
@@ -149,14 +161,14 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
             }
             // «Importar audio» y «Transcribir las que faltan» (10-dic, plan 3.4): las notas de voz de Android (ZIP de «Exportar todas»)
             // o cualquier audio suelto, con su .txt como transcripción.
-            if (path == null) item { VoiceImportCard(data, store, { saved = it; msg = null }) { msg = it } }
+            if (path == null) card(cards, "importar") { VoiceImportCard(data, store, importing, { saved = it; msg = null }) { msg = it } }
             msg?.let { item { Text(it, color = AllThisColors.Danger, modifier = Modifier.testTag("mensaje-grabadora")) } }
             saved?.let { item { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.SageDeep, modifier = Modifier.testTag("grabacion-guardada")) } }
             // Las más recientes primero, como en Android.
             val voices = VoiceNotesList.sorted(data.files)
             if (voices.isEmpty() && path == null) item { EmptyState(AllThisIcons.Search, "Sin notas de voz", "Pulsa «Grabar» para guardar una idea, una lista o un recordatorio.") }
             if (voices.isNotEmpty()) item { Text("Tus notas de voz (${voices.size})", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("num-notas-voz")) }
-            items(voices, key = { it.id }) { f ->
+            items(voices, key = { it.id }) { f -> cards.SaveableStateProvider(f.id) {
                 FileRow(f, store) {
                     Row {
                         SubtleButton(if (playing == f.id) "Parar" else "Escuchar", {
@@ -164,9 +176,10 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
                             else if (Device.play(f.path) { playing = null; volumeMsg = null }) { playing = f.id; volumeMsg = VoicePlayback.volumeWarning(Device.outputVolume()) }
                             else msg = "No se pudo reproducir."
                         }, Modifier.testTag("escuchar"))
-                        if (f.text.isBlank()) SubtleButton(if (busy == f.id) "Transcribiendo…" else "Transcribir", {
-                            busy = f.id
-                            Device.transcribe(f.path) { t, err -> busy = null; if (t != null) store.setFileText(f.id, t) else msg = err }
+                        if (f.text.isBlank()) SubtleButton(if (turn == f.path) "Transcribiendo…" else "Transcribir", {
+                            if (turn == null && importing.value == null) {
+                                Transcripts.ask(f.path) { t, err -> if (t != null) store.setFileText(f.id, t) else msg = err }
+                            }
                         }, Modifier.testTag("transcribir"))
                     }
                     if (playing == f.id) {
@@ -181,16 +194,15 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
                             SubtleButton("Copiar texto", { Clipboard.copy(f.text); msg = null; copied = f.id }, Modifier.testTag("copiar-transcripcion"), icon = AllThisIcons.Copy)
                             SubtleButton("Compartir texto", { BackupFiles.shareText(f.text) }, Modifier.testTag("compartir-transcripcion"), icon = AllThisIcons.Share)
                         }
-                        SubtleButton(if (busy == f.id) "Transcribiendo…" else "Volver a transcribir", {
-                            if (busy == null) {
-                                busy = f.id
-                                Device.transcribe(f.path) { t, err -> busy = null; if (t != null) store.setFileText(f.id, t) else msg = err }
+                        SubtleButton(if (turn == f.path) "Transcribiendo…" else "Volver a transcribir", {
+                            if (turn == null && importing.value == null) {
+                                Transcripts.ask(f.path) { t, err -> if (t != null) store.setFileText(f.id, t) else msg = err }
                             }
                         }, Modifier.testTag("retranscribir"))
                         if (copied == f.id) Text("Texto copiado.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     }
                 }
-            }
+            } }
         }
     }
 }
@@ -199,7 +211,8 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
 
 @Composable
 fun ScannerScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    var msg by remember { mutableStateOf<String?>(null) }
+    var msg by rememberField<String?>(null)
+    val cards = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Escanear a PDF", onBack, icon = nodeStyle("files.scanner").icon)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -216,7 +229,7 @@ fun ScannerScreen(data: AppData, store: Store, onBack: () -> Unit) {
             msg?.let { item { Text(it, color = AllThisColors.Danger) } }
             val scans = data.files.filter { it.kind == FileKind.SCAN || it.kind == FileKind.PDF || it.kind == FileKind.IMAGE || it.kind == FileKind.OTHER }
             if (scans.isEmpty()) item { EmptyState(AllThisIcons.Search, "Sin escaneos", "Escanea recibos, contratos o apuntes y compártelos como PDF.") }
-            items(scans, key = { it.id }) { f -> FileRow(f, store) }
+            items(scans, key = { it.id }) { f -> cards.SaveableStateProvider(f.id) { FileRow(f, store) } }
         }
     }
 }
@@ -225,12 +238,17 @@ fun ScannerScreen(data: AppData, store: Store, onBack: () -> Unit) {
 
 @Composable
 fun PdfToolsScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    var msg by remember { mutableStateOf<String?>(null) }
-    var source by remember { mutableStateOf<String?>(null) }
-    var sourcePages by remember { mutableStateOf(0) }
-    var range by remember { mutableStateOf("") }
-    var mergeList by remember { mutableStateOf<List<PdfPick>>(emptyList()) }
-    var quality by remember { mutableStateOf(PdfQuality.Good) }
+    var msg by rememberField<String?>(null)
+    var source by rememberField<String?>(null)
+    var sourcePages by rememberField(0)
+    var range by rememberField("")
+    var mergeList by rememberField<List<PdfPick>>(emptyList())
+    var quality by rememberField(PdfQuality.Good)
+    val here = LocalScreenHere.current
+    // La hoja de compartir solo se abre con esta pantalla a la vista: nunca encima del bloqueo ni de otra pantalla.
+    var toShare by rememberField<List<String>>(emptyList())
+    LaunchedEffect(toShare) { if (toShare.isNotEmpty()) { Device.shareMany(toShare); toShare = emptyList() } }
+    val cards = rememberSaveableStateHolder()
     fun saved(name: String, path: String, pages: Int?) {
         store.addFile(StoredFile("", FileKind.PDF, name, path, Store.now(), pages = pages))
         msg = "Hecho: «$name». Está abajo, listo para compartir."
@@ -309,21 +327,22 @@ fun PdfToolsScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     }
                 }
             }
-            item { SignPdfCard(store) { msg = it } }
+            card(cards, "firmar") { SignPdfCard(store) { msg = it } }
             item {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Text("Quitar la ubicación de fotos", fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink)
                     Text("Elige hasta ${PhotoClean.max} fotos: se crean copias sin GPS ni datos de la cámara y se abren juntas para compartirlas o guardarlas en Fotos. Las originales no se tocan.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     SubtleButton("Elegir fotos", {
                         Device.photosWithoutLocation(PhotoClean.max) { paths, err ->
-                            if (paths.isNotEmpty()) Device.shareMany(paths)
+                            if (here?.open == false) { paths.forEach { runCatching { Device.delete(it) } }; return@photosWithoutLocation }
+                            if (paths.isNotEmpty()) toShare = paths
                             if (paths.isNotEmpty() || err != null) msg = PhotoClean.summary(paths.size, err)
                         }
                     }, Modifier.testTag("foto-sin-ubicacion"))
                 }
             }
             msg?.let { item { Text(it, color = AllThisColors.Ink, modifier = Modifier.testTag("mensaje-pdf")) } }
-            items(data.files.filter { it.kind == FileKind.PDF }, key = { it.id }) { f -> FileRow(f, store) }
+            items(data.files.filter { it.kind == FileKind.PDF }, key = { it.id }) { f -> cards.SaveableStateProvider(f.id) { FileRow(f, store) } }
         }
     }
 }

@@ -14,10 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,10 +43,14 @@ import com.allthis.ios.data.SharedIntake
 import com.allthis.ios.data.SharedKind
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.TechLog
+import com.allthis.ios.data.Transcripts
 import com.allthis.ios.data.VoiceImport
 import com.allthis.ios.data.captureInbox
 import com.allthis.ios.data.saveLinkDoc
 import com.allthis.ios.data.setDocInbox
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,12 +61,13 @@ import kotlinx.coroutines.withContext
 /** Lo que llega de otra app (un enlace o un archivo): qué es y adónde puede ir. */
 @Composable
 fun ReceivedScreen(item: Incoming.Shared, data: AppData, store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
+    val cards = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Recibido", onBack, icon = AllThisIcons.Inbox)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { ReceivedHelp() }
-            item.link?.let { l -> item { ReceivedLinkCard(l, store, go, onBack) } }
-            item.file?.let { f -> item { ReceivedFileCard(f, data, store, go, onDone = onBack) } }
+            item.link?.let { l -> card(cards, "enlace") { ReceivedLinkCard(l, store, go, onBack) } }
+            item.file?.let { f -> card(cards, "archivo") { ReceivedFileCard(f, data, store, go, onDone = onBack) } }
         }
     }
 }
@@ -73,14 +75,17 @@ fun ReceivedScreen(item: Incoming.Shared, data: AppData, store: Store, go: (Scre
 /** Bandeja › Recibido: los archivos compartidos que siguen sin organizar. */
 @Composable
 fun ReceivedListScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
-    var tick by remember { mutableIntStateOf(0) }
-    val files = remember(tick, data) { SharedIntake.pending() }
+    val cards = rememberSaveableStateHolder()
+    // Lo ya organizado sigue a la vista, con lo que se ha hecho, hasta pulsar «Listo».
+    var closed by rememberField<List<ReceivedFile>>(emptyList())
+    val working by SharedIntake.working.collectAsState()
+    val files = remember(closed, data, working) { (SharedIntake.pending() + closed).distinctBy { it.path }.sortedByDescending { it.path } }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Recibido", onBack, icon = AllThisIcons.Inbox)
         LazyColumn(Modifier.testTag("recibido-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { ReceivedHelp() }
             if (files.isEmpty()) item { EmptyState(AllThisIcons.Inbox, "Nada pendiente", "Lo que compartas con AllThis desde otras apps aparecerá aquí hasta que lo organices.") }
-            items(files, key = { it.path }) { f -> ReceivedFileCard(f, data, store, go, onDone = { tick++ }) }
+            items(files, key = { it.path }) { f -> cards.SaveableStateProvider(f.path) { ReceivedFileCard(f, data, store, go, onFinished = { closed = closed + f }) { closed = closed - f } } }
         }
     }
 }
@@ -95,7 +100,7 @@ private fun ReceivedHelp() = AllThisCard(Modifier.fillMaxWidth().testTag("recibi
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReceivedLinkCard(link: String, store: Store, go: (Screen) -> Unit, onBack: () -> Unit) {
-    var msg by remember(link) { mutableStateOf<String?>(null) }
+    var msg by rememberField<String?>(null, false, link)
     val github = remember(link) { SharedIntake.isGithub(link) }
     AllThisCard(Modifier.fillMaxWidth().testTag("recibido-enlace")) {
         Text("Enlace", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
@@ -114,21 +119,34 @@ private fun ReceivedLinkCard(link: String, store: Store, go: (Screen) -> Unit, o
 /** Un archivo recibido con lo que se puede hacer según su tipo. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: (Screen) -> Unit, onDone: () -> Unit) {
-    val scope = rememberCoroutineScope()
+internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: (Screen) -> Unit, onFinished: () -> Unit = {}, onDone: () -> Unit) {
+    // Lo que se empezó acaba aunque se bloquee la app; si se salió de la pantalla se guarda igual, pero no se abre otra.
+    val scope = rememberOpenScope()
+    val here = LocalScreenHere.current
     val kind = remember(f.path) { SharedIntake.kindOf(f.name) }
     // Se conservan al ir a otra pantalla: al volver, el archivo ya está organizado.
-    var msg by androidx.compose.runtime.saveable.rememberSaveable(f.path) { mutableStateOf<String?>(null) }
-    var busy by remember(f.path) { mutableStateOf(false) }
-    var finished by androidx.compose.runtime.saveable.rememberSaveable(f.path) { mutableStateOf(false) }
-    var restoring by remember(f.path) { mutableStateOf(false) }
-    fun finish(text: String) { msg = text; finished = true; SharedIntake.done(f) }
+    var msg by rememberField<String?>(null, false, f.path)
+    val working by SharedIntake.working.collectAsState()
+    val busy = f.path in working
+    /** Abrir la pantalla siguiente, si al acabar ya se estaba en otra: no se pone encima, se deja a un toque. */
+    var next by rememberField<(() -> Unit)?>(null, false, f.path)
+    fun open(go: () -> Unit) { if (here?.onTop != false) go() else next = go }
+    fun work(job: suspend () -> Unit) { scope.launch { SharedIntake.work(f, job) } }
+    var finished by rememberField(false, false, f.path)
+    var restoring by rememberField(false, false, f.path)
+    /** Hecho, pero no se ha podido escribir en el iPhone: lo recibido se queda y solo se ofrece volver a guardar (repetir lo hecho lo duplicaría). */
+    var unsaved by rememberField<String?>(null, false, f.path)
+    fun finish(text: String): Boolean {
+        if (!store.flush()) { unsaved = text; msg = "No se ha podido guardar. Libera espacio y pulsa «Volver a guardar» sin cerrar AllThis. El archivo sigue aquí."; return false }
+        unsaved = null; msg = text; finished = true; onFinished(); SharedIntake.done(f); return true
+    }
     fun readText(): String? = if (f.size > 20L * 1024 * 1024) null else AppDisk.readText(f.path)
     AllThisCard(Modifier.fillMaxWidth().testTag("recibido-archivo")) {
         Text(f.name, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("recibido-nombre"))
         Text("${kind.label} · ${formatBytes(f.size)}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("recibido-tipo"))
         if (busy) Text("Un momento…", color = AllThisColors.InkSoft)
-        if (!finished && !busy && !restoring) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        unsaved?.let { t -> SubtleButton("Volver a guardar", { finish(t) }, Modifier.testTag("recibido-volver-a-guardar"), icon = AllThisIcons.Check) }
+        if (!finished && !busy && !restoring && unsaved == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             when (kind) {
                 SharedKind.BACKUP -> SubtleButton("Restaurar esta copia", { restoring = true }, Modifier.testTag("recibido-restaurar"), icon = AllThisIcons.Restore)
                 SharedKind.PLAYLIST -> SubtleButton("Añadir a IPTV", {
@@ -140,8 +158,7 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
                 SharedKind.CALENDAR -> SubtleButton("Añadir al calendario", {
                     val t = readText() ?: return@SubtleButton run { msg = "No se pudo leer el calendario." }
                     val r = store.importIcs(t)
-                    // Sin guardar, el archivo recibido se queda para volver a intentarlo.
-                    if (r.startsWith("Ese archivo no") || r.startsWith("El calendario no") || !store.flush()) msg = r else finish(r)
+                    if (r.startsWith("Ese archivo no") || r.startsWith("El calendario no")) msg = r else finish(r)
                 }, Modifier.testTag("recibido-ics"), icon = AllThisIcons.Calendar)
                 SharedKind.CSV -> SubtleButton("Importar extracto", {
                     val t = readText() ?: return@SubtleButton run { msg = "No se pudo leer el CSV." }
@@ -150,14 +167,9 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
                     SharedHandoff.putCsv(t); go(Screen.CsvImport)
                 }, Modifier.testTag("recibido-csv"), icon = AllThisIcons.Bank)
                 SharedKind.AUDIO, SharedKind.ZIP, SharedKind.TEXT -> SubtleButton(if (kind == SharedKind.TEXT) "Usar como transcripción" else "Importar como notas de voz", {
-                    busy = true
-                    val existing = store.data.value.files
-                    val now = Store.now()
-                    scope.launch {
-                        val plan = withContext(Dispatchers.Default) { VoiceImport.prepare(listOf(f.path), existing, now) }
-                        VoiceImport.apply(store, plan)
-                        busy = false
-                        if (plan.changed) finish(VoiceImport.message(plan)) else msg = VoiceImport.message(plan)
+                    work {
+                        val plan = VoiceImport.run(store, listOf(f.path))
+                        if (plan.changed && plan.whole) finish(VoiceImport.message(plan)) else msg = VoiceImport.message(plan) + if (plan.changed) " El archivo sigue en Recibido." else ""
                     }
                 }, Modifier.testTag("recibido-voz"), icon = AllThisIcons.Mic)
                 SharedKind.PDF, SharedKind.IMAGE -> {
@@ -165,18 +177,16 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
                     // lector. Ninguna nómina ni certificado se guarda hasta que la persona revisa los datos y pulsa «Guardar».
                     fun readAs(cert: Boolean) {
                         if (f.size > Docs.MAX_BYTES) { msg = "Pasa de 200 MB: Documentos no lo admite."; return }
-                        busy = true
-                        scope.launch {
+                        work {
                             val bytes = withContext(Dispatchers.Default) { AppDisk.read(f.path, 0, f.size.toInt()) }
                             val doc = when (val r = Docs.import(store, bytes, f.name, "compartido")) {
                                 is Docs.Imported.Added -> r.doc
                                 is Docs.Imported.Duplicate -> r.existing
-                                is Docs.Imported.Failed -> { busy = false; msg = r.reason; return@launch }
+                                is Docs.Imported.Failed -> { msg = r.reason; return@work }
                             }
-                            busy = false
-                            finish(if (cert) "Guardado en Documentos y abierto en el lector del certificado 10-T. No se guarda nada más hasta que lo revises."
-                                else "Guardado en Documentos y abierto en el lector de nóminas. La nómina no se guarda hasta que la revises.")
-                            if (cert) { SharedHandoff.putCertDoc(doc.id); go(Screen.Cert10T) } else { SharedHandoff.putPayslipDoc(doc.id); go(Screen.Payslip) }
+                            val saved = finish(if (cert) "Guardado en Documentos para el lector del certificado 10-T. No se guarda nada más hasta que lo revises."
+                                else "Guardado en Documentos para el lector de nóminas. La nómina no se guarda hasta que la revises.")
+                            if (saved) open { if (cert) { SharedHandoff.putCertDoc(doc.id); go(Screen.Cert10T) } else { SharedHandoff.putPayslipDoc(doc.id); go(Screen.Payslip) } }
                         }
                     }
                     // «Foto a realidad» (orden 7): la imagen compartida se lee en el iPhone y se proponen acciones; nada se guarda sin confirmar.
@@ -196,21 +206,19 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
             }, Modifier.testTag("recibido-texto-bandeja"), icon = AllThisIcons.Inbox)
             if (com.allthis.ios.data.DocCompare.canRead(Docs.mime(f.name)) && (kind == SharedKind.PDF || kind == SharedKind.TEXT || kind == SharedKind.IMAGE)) SubtleButton("Guardar y comparar con otra versión", {
                 if (f.size > Docs.MAX_BYTES) { msg = "Pasa de 200 MB: Documentos no lo admite."; return@SubtleButton }
-                busy = true
-                scope.launch {
+                work {
                     val bytes = withContext(Dispatchers.Default) { AppDisk.read(f.path, 0, f.size.toInt()) }
-                    val r = Docs.import(store, bytes, f.name, "compartido"); busy = false
-                    val doc = when (r) { is Docs.Imported.Added -> { store.setDocInbox(r.doc.id, true); r.doc }; is Docs.Imported.Duplicate -> r.existing; is Docs.Imported.Failed -> { msg = r.reason; return@launch } }
-                    finish(if (r is Docs.Imported.Duplicate) "Ya estaba en Documentos: «${doc.title}»." else "Guardado en Documentos (en la bandeja hasta que lo organices)."); go(Screen.DocCompare(doc.id))
+                    val r = Docs.import(store, bytes, f.name, "compartido")
+                    val doc = when (r) { is Docs.Imported.Added -> { store.setDocInbox(r.doc.id, true); r.doc }; is Docs.Imported.Duplicate -> r.existing; is Docs.Imported.Failed -> { msg = r.reason; return@work } }
+                    val saved = finish(if (r is Docs.Imported.Duplicate) "Ya estaba en Documentos: «${doc.title}»." else "Guardado en Documentos (en la bandeja hasta que lo organices).")
+                    if (saved) open { go(Screen.DocCompare(doc.id)) }
                 }
             }, Modifier.testTag("recibido-comparar"), icon = AllThisIcons.Compare)
             if (kind != SharedKind.BACKUP) SubtleButton("Guardar en Documentos", {
                 if (f.size > Docs.MAX_BYTES) { msg = "Pasa de 200 MB: Documentos no lo admite."; return@SubtleButton }
-                busy = true
-                scope.launch {
+                work {
                     val bytes = withContext(Dispatchers.Default) { AppDisk.read(f.path, 0, f.size.toInt()) }
                     val r = Docs.import(store, bytes, f.name, "compartido")
-                    busy = false
                     when (r) {
                         is Docs.Imported.Added -> { store.setDocInbox(r.doc.id, true); finish("Guardado en Documentos (en la bandeja hasta que lo organices).") }
                         is Docs.Imported.Duplicate -> finish("Ya estaba en Documentos: «${r.existing.title}».")
@@ -218,54 +226,59 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
                     }
                 }
             }, Modifier.testTag("recibido-documentos"), icon = AllThisIcons.Files)
-            SubtleButton("Quitar de Recibido", { SharedIntake.done(f); TechLog.event("compartir", "descartado"); msg = "Quitado. El original sigue en la app de la que vino."; finished = true },
+            SubtleButton("Quitar de Recibido", { onFinished(); SharedIntake.done(f); TechLog.event("compartir", "descartado"); msg = "Quitado. El original sigue en la app de la que vino."; finished = true },
                 Modifier.testTag("recibido-quitar"), color = AllThisColors.Danger)
         }
-        if (restoring && !finished) BlockRestoreCard(store, folder = null, refresh = 0, presetPath = f.path, presetName = f.name) { r -> finish(r) }
+        if (restoring && !finished) BlockRestoreCard(store, folder = null, refresh = 0, presetPath = f.path, presetName = f.name) { r, path, whole ->
+            // Solo se quita de Recibido si se ha restaurado esta copia entera: ni si falló, ni si faltó algo por guardar, ni si se eligió otra.
+            if (path == f.path) { if (whole) finish(r) else { msg = r; restoring = false } }
+        }
         msg?.let { Text(it, color = if (finished) AllThisColors.SageDeep else AllThisColors.Danger, modifier = Modifier.testTag("recibido-mensaje")) }
+        next?.let { go -> if (finished) SubtleButton("Abrir ›", { next = null; go() }, Modifier.testTag("recibido-abrir"), icon = AllThisIcons.Arrow) }
         if (finished) SubtleButton("Listo", onDone, Modifier.testTag("recibido-listo"))
     }
 }
 
 /** En la Grabadora: importar audios (sueltos o en ZIP, con su .txt) y transcribir las notas que faltan. */
 @Composable
-internal fun VoiceImportCard(data: AppData, store: Store, onSaved: (String) -> Unit, onError: (String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf<String?>(null) }
+internal fun VoiceImportCard(data: AppData, store: Store, transcribing: MutableState<String?>, onSaved: (String) -> Unit, onError: (String) -> Unit) {
+    val scope = rememberOpenScope()
+    var busy by transcribing
+    val importing by VoiceImport.running.collectAsState()
+    val turn by Transcripts.busy.collectAsState()
     val missing = remember(data.files) { VoiceImport.untranscribed(data.files) }
     // Transcribe una a una (iOS no deja varias a la vez); si una falla, se para y lo dice.
     fun transcribeNext(queue: List<String>, done: Int) {
         val id = queue.firstOrNull()
         val f = id?.let { i -> store.data.value.files.firstOrNull { it.id == i } }
+        // Borrada mientras se transcribían las demás: se sigue con la siguiente.
+        if (id != null && f == null) return transcribeNext(queue.drop(1), done)
         if (f == null) { busy = null; onSaved(if (done == 0) "No había nada que transcribir." else "Transcritas $done nota${if (done == 1) "" else "s"} de voz."); return }
         busy = "Transcribiendo ${done + 1} de ${done + queue.size}…"
-        Device.transcribe(f.path) { t, err ->
+        Transcripts.ask(f.path) { t, err ->
             if (t != null) { store.setFileText(f.id, t); transcribeNext(queue.drop(1), done + 1) }
+            // Borrada mientras esperaba su turno: se sigue con las demás.
+            else if (store.data.value.files.none { it.id == f.id }) transcribeNext(queue.drop(1), done)
             else { busy = null; onError((err ?: "No se pudo transcribir.") + if (done > 0) " ($done ya transcritas)." else "") }
         }
     }
     AllThisCard(Modifier.fillMaxWidth().testTag("voz-importar-tarjeta")) {
         Text("Las notas de voz de Android: en Android, Grabadora › «Exportar todas (ZIP)», y aquí «Importar audio». También vale cualquier m4a, mp3, wav o flac; " +
             "un .txt con el mismo nombre se usa como transcripción (también de una nota que ya tengas sin transcribir).", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-        busy?.let { Text(it, color = AllThisColors.SageDark, modifier = Modifier.testTag("voz-importando")) }
+        (busy ?: if (importing) "Importando…" else if (turn != null) "Transcribiendo…" else null)?.let { Text(it, color = AllThisColors.SageDark, modifier = Modifier.testTag("voz-importando")) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             SubtleButton("Importar audio", {
-                if (busy != null) return@SubtleButton
+                if (busy != null || importing) return@SubtleButton
                 FileIo.pickAny { paths ->
                     if (paths.isEmpty()) return@pickAny
-                    busy = "Importando…"
-                    val existing = store.data.value.files
-                    val now = Store.now()
                     scope.launch {
-                        val plan = withContext(Dispatchers.Default) { VoiceImport.prepare(paths, existing, now) }
-                        VoiceImport.apply(store, plan)
-                        busy = null
+                        val plan = VoiceImport.run(store, paths)
                         if (plan.changed) onSaved(VoiceImport.message(plan)) else onError(VoiceImport.message(plan))
                     }
                 }
             }, Modifier.testTag("voz-importar"), icon = AllThisIcons.Download)
             if (missing.isNotEmpty()) SubtleButton("Transcribir las que faltan (${missing.size})", {
-                if (busy == null) transcribeNext(missing.map { it.id }, 0)
+                if (busy == null && turn == null && !importing) transcribeNext(missing.map { it.id }, 0)
             }, Modifier.testTag("voz-transcribir-faltan"), icon = AllThisIcons.Text)
         }
     }

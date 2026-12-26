@@ -12,8 +12,13 @@ actual object FileIo {
     var previewedBytes: Pair<String, ByteArray>? = null
     var sharedBytes: Pair<String, ByteArray>? = null
 
-    actual fun pickAny(onPicked: (List<String>) -> Unit) = onPicked(picked)
-    actual fun readBytes(path: String): ByteArray? =
+    /** Los archivos elegidos llegan cuando la prueba lo dice. */
+    var slowPick: ((() -> Unit) -> Unit)? = null
+    actual fun pickAny(onPicked: (List<String>) -> Unit) { val slow = slowPick; if (slow != null) slow { onPicked(picked) } else onPicked(picked) }
+    /** Pruebas: se llama al leer cada archivo, en el hilo que lee (para retenerlo a medias). */
+    var beforeRead: ((String) -> Unit)? = null
+    actual fun readBytes(path: String): ByteArray? { beforeRead?.invoke(path); return bytesOf(path) }
+    private fun bytesOf(path: String): ByteArray? =
         fake[path] ?: Device.written[path] ?: File(path).takeIf { it.isAbsolute && it.isFile }?.readBytes()
     actual fun exists(path: String): Boolean = readBytes(path) != null
     actual fun preview(path: String) { previewed = path }

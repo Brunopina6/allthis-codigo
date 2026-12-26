@@ -70,7 +70,10 @@ actual object BackupFolder {
         val partial = File(d, "$name.partial")
         return runCatching { File(source).copyTo(partial, overwrite = true); check(partial.renameTo(final)); final.setLastModified(at); null }.getOrElse { "No se pudo escribir en la carpeta." }
     }
+    /** Pruebas: retiene la copia que se trae de la carpeta (se llama en el hilo que copia). */
+    var beforeFetch: (() -> Unit)? = null
     actual fun fetch(name: String, dest: String): String? {
+        beforeFetch?.invoke()
         val d = chosen ?: return "No hay carpeta elegida."
         return runCatching { File(d, name).copyTo(File(dest).apply { parentFile?.mkdirs() }, overwrite = true); null }.getOrElse { "No se pudo leer esa copia de la carpeta." }
     }

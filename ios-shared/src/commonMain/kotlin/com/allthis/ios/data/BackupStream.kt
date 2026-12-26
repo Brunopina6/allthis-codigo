@@ -192,7 +192,7 @@ internal class ZipStreamWriter(private val out: (ByteArray) -> Boolean) {
 
 /** Lector de ZIP por posiciones (el archivo está en disco y puede pasar de 2 GB). Solo lo que escriben AllThis y Java. */
 internal class ZipFileReader(private val size: Long, private val readAt: (Long, Int) -> ByteArray?) {
-    class Entry(val name: String, val method: Int, val headerOffset: Long, val compressed: Long, val size: Long)
+    class Entry(val name: String, val method: Int, val headerOffset: Long, val compressed: Long, val size: Long, val crc: Int)
 
     private fun bytes(pos: Long, len: Int): ByteArray =
         readAt(pos, len)?.takeIf { it.size == len } ?: throw AndroidImportException("La copia está incompleta.")
@@ -218,7 +218,7 @@ internal class ZipFileReader(private val size: Long, private val readAt: (Long, 
             val nl = le16(cd, p + 28); val el = le16(cd, p + 30); val cl = le16(cd, p + 32)
             val local = le32(cd, p + 42)
             if (p + 46 + nl > cd.size) throw AndroidImportException("El índice del ZIP está dañado.")
-            out += Entry(cd.decodeToString(p + 46, p + 46 + nl), method, local, csize, usize)
+            out += Entry(cd.decodeToString(p + 46, p + 46 + nl), method, local, csize, usize, le32(cd, p + 16).toInt())
             p += 46 + nl + el + cl
         }
         return out

@@ -317,7 +317,7 @@ actual object SharedFiles {
 @OptIn(ExperimentalForeignApi::class)
 actual object AudioProbe {
     actual fun duration(absPath: String): Double? {
-        val p = AVAudioPlayer(contentsOfURL = NSURL.fileURLWithPath(absPath), error = null)
-        return p?.duration?.takeIf { it > 0.0 }
+        // Con un archivo vacío o dañado iOS no crea el reproductor, y según la versión del puente eso puede lanzar un error.
+        return runCatching { AVAudioPlayer(contentsOfURL = NSURL.fileURLWithPath(absPath), error = null).duration }.getOrNull()?.takeIf { it > 0.0 }
     }
 }

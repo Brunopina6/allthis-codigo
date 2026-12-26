@@ -568,9 +568,13 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
      */
     fun importJson(text: String): String = restoreIPhone(text)
 
+    /** La última restauración o importación entró entera y quedó guardada. Si no, su copia hace falta para repetirla. */
+    var lastImportWhole = false
+        private set
+
     /** [message] tras importar, avisando delante si no ha quedado escrito en el archivo. Repetir la importación no duplica nada. */
-    internal fun savedOr(message: String): String =
-        if (flush()) message else "Ojo: no se ha podido guardar. Libera espacio y vuelve a intentarlo sin cerrar AllThis. $message"
+    internal fun savedOr(message: String, whole: Boolean = true): String =
+        if (flush().also { lastImportWhole = it && whole }) message else "Ojo: no se ha podido guardar. Libera espacio y vuelve a intentarlo sin cerrar AllThis. $message"
 
     /**
      * Restaura una copia del iPhone (JSON suelto o la completa de [IPhoneBackup], ya comprobada) sin borrar nada:
@@ -581,6 +585,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
      * La bóveda nunca va en la copia general. Devuelve el mensaje para la persona.
      */
     fun restoreIPhone(text: String, files: Map<String, ByteArray> = emptyMap(), preSaved: Set<String> = emptySet(), preLost: Int = 0): String {
+        lastImportWhole = false
         val other = try { json.decodeFromString(AppData.serializer(), text) } catch (e: Exception) { return "Ese archivo no es una copia de AllThis para iPhone. No se ha cambiado nada." }
         if (!canSave) return CANNOT_IMPORT
         val before = _data.value
@@ -608,6 +613,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             trash = located.trash.map { t -> DeletedItems.withoutMissingPhoto(t, ::here) },
         )
         val added = mergeIn(filtered)
+        val photos = fillPhotos(filtered)
         val rest = BackupMerge.fill(_data.value, filtered)
         if (rest.data != _data.value) update { rest.data }
         val items = added + rest.items
@@ -617,14 +623,15 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         val trashText = "$trashed elemento$pl borrado$pl en «Eliminados recientemente» (por si quieres recuperarlo$pl)"
         val trashTail = if (trashed == 0) "" else " Además, $trashText."
         val head = when {
+            items == 0 && rest.settings == 0 && trashed == 0 && photos > 0 -> "No había elementos nuevos."
             items == 0 && rest.settings == 0 && trashed == 0 -> "La copia no tenía nada nuevo: ya estaba todo."
             items == 0 && rest.settings == 0 -> "Importado: $trashText. No se ha borrado nada."
             items == 0 -> "Importado${if (rest.settings == 1) "" else "s"} ${rest.settings} ajuste${if (rest.settings == 1) "" else "s"} que aquí seguía${if (rest.settings == 1) "" else "n"} como de fábrica. No se ha borrado nada."
             else -> "Importado: $items elemento${if (items == 1) "" else "s"} nuevo${if (items == 1) "" else "s"}. No se ha borrado nada." +
                 if (rest.settings > 0) " También ${rest.settings} ajuste${if (rest.settings == 1) "" else "s"} que aquí seguía${if (rest.settings == 1) "" else "n"} como de fábrica." else ""
         }
-        return savedOr(head + (if (items == 0 && rest.settings == 0) "" else trashTail) + (if (lost > 0) " $lost archivo${if (lost == 1) "" else "s"} no se pudo guardar." else "") +
-            (if (_data.value != before && !undo) " (No se pudo guardar el estado anterior para deshacer.)" else ""))
+        return savedOr(head + (if (items == 0 && rest.settings == 0) "" else trashTail) + photosText(photos) + (if (lost > 0) " $lost archivo${if (lost == 1) "" else "s"} no se pudo guardar." else "") +
+            (if (_data.value != before && !undo) " (No se pudo guardar el estado anterior para deshacer.)" else ""), whole = lost == 0)
     }
 
     /**
@@ -675,6 +682,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
      * solo anota los que se han guardado bien. Importarla otra vez no duplica nada.
      */
     fun importAndroid(r: AndroidImport.Result): String {
+        lastImportWhole = false
         if (!canSave) return CANNOT_IMPORT
         val before = _data.value
         val snapshot = json.encodeToString(AppData.serializer(), before)
@@ -688,7 +696,9 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         val docs = r.data.docs.filter { Docs.isLink(it) || it.path in savedPaths }
         val recordsBefore = _data.value.records.associateBy { it.id }
         val cyclesBefore = _data.value.events.associate { it.id to it.cycles.size }
-        val added = mergeIn(r.data.copy(files = saved, events = events, docs = docs))
+        val traido = r.data.copy(files = saved, events = events, docs = docs)
+        val added = mergeIn(traido)
+        val photos = fillPhotos(traido)
         // Ciclos añadidos a cuentas atrás que ya estaban (hueco 22): se dicen aunque no haya ningún elemento nuevo.
         val cyclesAdded = _data.value.events.sumOf { e -> cyclesBefore[e.id]?.let { (e.cycles.size - it).coerceAtLeast(0) } ?: 0 }
         // 9-dic (segunda ronda): lo ya traído antes que se completa o se arregla al volver a importar (precio por litro de los
@@ -706,14 +716,18 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         val cyclesText = if (cyclesAdded == 0) "" else " Añadido${if (cyclesAdded == 1) "" else "s"} $cyclesAdded ciclo${if (cyclesAdded == 1) "" else "s"} al historial de cuentas atrás que ya estaban."
         val head = when {
             added == 0 && completed == 0 && cyclesAdded > 0 -> "No había elementos nuevos.$cyclesText No se ha borrado nada."
+            added == 0 && completed == 0 && photos > 0 -> "No había elementos nuevos."
             added == 0 && completed == 0 -> "Ya estaba todo: la copia de Android no tenía nada nuevo."
             added == 0 -> "No había elementos nuevos, pero $fixed No se ha borrado nada.$cyclesText"
             else -> "Traído de Android: $added elemento${if (added == 1) "" else "s"} (${r.summary}). No se ha borrado nada." + (if (completed > 0) " Además, $fixed" else "") + cyclesText
         }
-        return savedOr(head + (if (prefs > 0) " También $prefs ajuste${if (prefs == 1) "" else "s"} de Android (los que aquí no habías cambiado)." else "") +
+        return savedOr(head + (if (prefs > 0) " También $prefs ajuste${if (prefs == 1) "" else "s"} de Android (los que aquí no habías cambiado)." else "") + photosText(photos) +
             (if (lost > 0) " $lost archivo${if (lost == 1) "" else "s"} no se pudo guardar." else "") +
-            (if (r.vaultDocs.isNotEmpty()) " La copia trae ${r.vaultDocs.size} documento${if (r.vaultDocs.size == 1) "" else "s"} de la bóveda: no se han guardado sin cifrar; pulsa «Guardar en la bóveda» para cifrarlos aquí." else ""))
+            (if (r.vaultDocs.isNotEmpty()) " La copia trae ${r.vaultDocs.size} documento${if (r.vaultDocs.size == 1) "" else "s"} de la bóveda: no se han guardado sin cifrar; pulsa «Guardar en la bóveda» para cifrarlos aquí." else ""), whole = lost == 0 && r.vaultDocs.isEmpty())
     }
+
+    private fun fillPhotos(other: AppData): Int { var n = 0; if (BackupMerge.photos(_data.value, other).second > 0) update { d -> BackupMerge.photos(d, other).also { n = it.second }.first }; return n }
+    private fun photosText(n: Int) = if (n == 0) "" else " Recuperada${if (n == 1) "" else "s"} $n foto${if (n == 1) "" else "s"} que faltaba${if (n == 1) "" else "n"}."
 
     /** Añade lo que no esté ya (por identificador). Nunca borra ni cambia lo que hay. Devuelve cuántos elementos se añadieron. */
     fun mergeIn(other: AppData): Int {

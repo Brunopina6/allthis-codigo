@@ -13,6 +13,8 @@ fun MainViewController(): UIViewController {
     com.allthis.ios.data.installCrashHook()
     // 11-dic: archivos de compartir y de la bóveda que quedaron en tmp si la app se cerró con la hoja abierta (no son datos tuyos).
     com.allthis.ios.data.SharedTemp.sweep()
+    // Y la copia descifrada de una restauración a medias (nunca una que esté abierta).
+    com.allthis.ios.data.BlockRestore.sweepTemp()
     return ComposeUIViewController(
         configure = {
             // La app ya deja sitio al teclado (márgenes de la ventana); que iOS no desplace además la pantalla.

@@ -65,35 +65,46 @@ import com.allthis.ios.data.captureInboxParts
 import com.allthis.ios.data.inboxToDocLink
 import com.allthis.ios.data.setDocInbox
 import com.allthis.ios.data.setInboxArchived
+import com.allthis.ios.data.Transcripts
+import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 
 /** Dictado para la bandeja: graba con la grabadora de AllThis y transcribe en el iPhone. El audio queda en la Grabadora. */
 @Composable
 internal fun DictateButton(store: Store, tag: String, onText: (String) -> Unit, onProblem: (String) -> Unit) {
     var path by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var busy by rememberField(false)
+    val shown = remember { booleanArrayOf(true) }
+    fun stop(cut: Boolean = false) {
+        val p = path ?: return
+        path = null
+        val secs = Device.stopRecording()
+        if (secs == null) { Device.delete(p); onProblem("La grabación salió vacía."); return }
+        busy = true
+        if (cut) onProblem(RECORDING_CUT)
+        // El audio se guarda antes de transcribirlo: si iOS corta la transcripción, sigue en la Grabadora.
+        val id = store.addFile(StoredFile("", FileKind.VOICE, "Bandeja ${Format.date(Format.today().toString())} ${Time.hhmm(Store.now())}", p, Store.now(), seconds = secs))
+        Transcripts.ask(p) { text, err ->
+            busy = false
+            if (!text.isNullOrBlank()) { store.setFileText(id, text); onText(text.trim()) } else onProblem((err ?: "No se entendió nada.") + " La grabación está en la Grabadora.")
+        }
+    }
+    // Salir o bloquearse a mitad de un dictado lo para y lo guarda, como en la Grabadora: si no, seguiría grabando sin botón para pararlo.
+    DisposableEffect(Unit) { onDispose { shown[0] = false; stop() } }
+    LaunchedEffect(path) { while (path != null) { delay(500); if (path != null && !Device.isRecording()) stop(cut = true) } }
     SubtleButton(
         when { busy -> "Transcribiendo…"; path != null -> "Parar dictado"; else -> "Dictar" },
         {
-            val p = path
             if (busy) return@SubtleButton
-            if (p == null) {
+            if (path == null) {
                 Device.requestMic { ok ->
+                    if (!shown[0]) return@requestMic
                     if (!ok) { onProblem("Sin permiso de micrófono. Actívalo en Ajustes del iPhone."); return@requestMic }
                     val np = store.newFileName("Grabaciones", "m4a")
                     if (Device.startRecording(np)) path = np else onProblem("No se pudo empezar a grabar.")
                 }
-            } else {
-                path = null
-                val secs = Device.stopRecording()
-                if (secs == null) { Device.delete(p); onProblem("La grabación salió vacía."); return@SubtleButton }
-                busy = true
-                Device.transcribe(p) { text, err ->
-                    busy = false
-                    store.addFile(StoredFile("", FileKind.VOICE, "Bandeja ${Format.date(Format.today().toString())} ${Time.hhmm(Store.now())}", p, Store.now(), seconds = secs, text = text.orEmpty()))
-                    if (!text.isNullOrBlank()) onText(text.trim()) else onProblem((err ?: "No se entendió nada.") + " La grabación está en la Grabadora.")
-                }
-            }
+            } else stop()
         },
         Modifier.testTag(tag), color = if (path != null) AllThisColors.Danger else AllThisColors.SageDark, icon = AllThisIcons.Mic,
     )
@@ -102,11 +113,11 @@ internal fun DictateButton(store: Store, tag: String, onText: (String) -> Unit, 
 /** Cabecera de la bandeja: apuntar escribiendo o dictando, y cómo mandar cosas desde Atajos. */
 @Composable
 fun InboxCaptureCard(store: Store, go: (Screen) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var text by rememberField("")
+    var msg by rememberField<String?>(null)
     // «Separar en asuntos» de Android (activado por defecto): cada línea, viñeta o «;» es un apunte distinto.
-    var split by remember { mutableStateOf(true) }
-    var dictated by remember { mutableStateOf(false) }
+    var split by rememberField(true)
+    var dictated by rememberField(false)
     val count = com.allthis.ios.data.InboxExtra.parts(text, split).size
     AllThisCard(Modifier.fillMaxWidth().testTag("bandeja-captura")) {
         AllThisTextField(text, { text = it.take(IncomingLinks.MAX_TEXT) }, "¿Qué tienes en la cabeza?", Modifier.fillMaxWidth().testTag("bandeja-texto"), singleLine = false, minLines = 2)
@@ -153,13 +164,11 @@ fun InboxCaptureCard(store: Store, go: (Screen) -> Unit) {
 @Composable
 fun InboxConvertCard(r: Rec, store: Store) {
     val suggestion = remember(r.id, r.title, r.note) { inboxSuggestion(r, Format.nowLocal()) }
-    var target by remember(r.id) {
-        mutableStateOf(when (suggestion.type) { CaptureType.LINK -> InboxTarget.LINK; CaptureType.TASK -> InboxTarget.TASK; CaptureType.NOTE -> InboxTarget.NOTE })
-    }
-    var title by remember(r.id) { mutableStateOf(suggestion.title.lineSequence().first().ifBlank { r.title }) }
-    var date by remember(r.id) { mutableStateOf(suggestion.due?.toString()) }
-    var time by remember(r.id) { mutableStateOf(suggestion.time?.let(HourMin::text)) }
-    var msg by remember(r.id) { mutableStateOf<String?>(null) }
+    var target by rememberField(when (suggestion.type) { CaptureType.LINK -> InboxTarget.LINK; CaptureType.TASK -> InboxTarget.TASK; CaptureType.NOTE -> InboxTarget.NOTE }, true, r.id)
+    var title by rememberField(suggestion.title.lineSequence().first().ifBlank { r.title }, true, r.id)
+    var date by rememberField(suggestion.due?.toString(), true, r.id)
+    var time by rememberField(suggestion.time?.let(HourMin::text), true, r.id)
+    var msg by rememberField<String?>(null, false, r.id)
     AllThisCard(Modifier.fillMaxWidth().testTag("bandeja-convertir")) {
         Text(if (r.done) "Ya procesado; puedes convertirlo otra vez" else "Convertir en…", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
         ChoiceChips(InboxTarget.entries, target, { it.label }, { target = it }, Modifier.padding(top = 6.dp))
@@ -299,8 +308,9 @@ private fun IncomingPark(item: Incoming.Park, store: Store, go: (Screen) -> Unit
 
 @Composable
 private fun IncomingCapture(item: Incoming.Capture, store: Store, onBack: () -> Unit) {
-    var text by remember(item) { mutableStateOf(item.text) }
-    var done by remember(item) { mutableStateOf<String?>(null) }
+    var text by rememberField(item.text, false, item)
+    // Lo ya guardado se recuerda: al volver de un bloqueo no se ofrece guardarlo otra vez.
+    var done by rememberField<String?>(null, false, item)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Apuntar en la bandeja", onBack, icon = AllThisIcons.Inbox)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -321,14 +331,13 @@ private fun IncomingCapture(item: Incoming.Capture, store: Store, onBack: () -> 
 /** Gasto rápido (de `allthis://gasto` o a mano): vista previa con importe, comercio, categoría y fecha; se guarda solo al confirmar. */
 @Composable
 fun QuickExpenseScreen(item: Incoming.Expense?, data: AppData, store: Store, onBack: () -> Unit) {
-    var amount by remember(item) { mutableStateOf(item?.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty()) }
-    var merchant by remember(item) { mutableStateOf(item?.merchant.orEmpty()) }
-    var note by remember(item) { mutableStateOf(item?.note.orEmpty()) }
-    var date by remember(item) { mutableStateOf(item?.date ?: Format.today().toString()) }
-    var category by remember(item) {
-        mutableStateOf(item?.merchant?.takeIf { it.isNotBlank() }?.let { Classify.category(it, false, data.merchantRules) }?.takeIf { it in Categories.expense } ?: "Otros")
-    }
-    var done by remember(item) { mutableStateOf<String?>(null) }
+    var amount by rememberField(item?.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty(), false, item)
+    var merchant by rememberField(item?.merchant.orEmpty(), false, item)
+    var note by rememberField(item?.note.orEmpty(), false, item)
+    var done by rememberField<String?>(null, false, item)
+    // Sin fecha en el enlace es el día en que llegó: un pago de las 23:50 no pasa a mañana por confirmarlo después.
+    var date by rememberField(item?.date ?: item?.receivedAt?.takeIf { it > 0 }?.let(Format::dayOf) ?: Format.today().toString(), false, item)
+    var category by rememberField(item?.merchant?.takeIf { it.isNotBlank() }?.let { Classify.category(it, false, data.merchantRules) }?.takeIf { it in Categories.expense } ?: "Otros", false, item)
     val cents = Format.parseMoney(amount)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Gasto rápido", onBack, icon = AllThisIcons.Wallet)

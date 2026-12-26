@@ -253,7 +253,7 @@ actual object PhotoLibrary {
         PHImageManager.defaultManager().requestImageForAsset(a, targetSize = CGSizeMake(2400.0, 2400.0), contentMode = PHImageContentModeAspectFit, options = opts) { img, _ ->
             // Se vuelve a codificar: el JPEG nuevo no lleva ubicación ni datos de la cámara.
             val jpg = img?.let { UIImageJPEGRepresentation(it, 0.92) }
-            val path = NSTemporaryDirectory() + "captura-nueva-${Store.now()}-$n.jpg"
+            val path = Device.tempFolder() + "/captura-$n.jpg"
             val ok = jpg?.writeToURL(NSURL.fileURLWithPath(path), atomically = true) == true
             main { if (ok) onResult(path, null) else onResult(null, "No se pudo copiar la captura (¿está solo en iCloud?).") }
         }

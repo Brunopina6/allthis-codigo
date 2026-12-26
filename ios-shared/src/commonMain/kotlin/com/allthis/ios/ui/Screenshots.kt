@@ -16,7 +16,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -57,6 +56,7 @@ import com.allthis.ios.data.shotProblem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -74,18 +74,22 @@ internal data class ShotItem(val key: String, val path: String, val state: ShotS
  */
 @Composable
 fun ScreenshotsScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberOpenScope()
+    val here = LocalScreenHere.current
+    val cards = rememberSaveableStateHolder()
     // Las capturas viven en un flujo: el OCR y el guardado pueden terminar en otro hilo y la pantalla lo recoge en el suyo.
-    val items = remember { MutableStateFlow<List<ShotItem>>(emptyList()) }
+    val items = rememberField(MutableStateFlow<List<ShotItem>>(emptyList())).value
     val list by items.collectAsState()
-    var msg by remember { mutableStateOf<String?>(null) }
-    val reading = remember { booleanArrayOf(false) }
+    var msg by rememberField<String?>(null)
+    val reading = rememberField(booleanArrayOf(false)).value
+    // Al salir de verdad se quitan las copias temporales de las que no se guardaron (las capturas siguen en Fotos). La que se está guardando la quita ella.
+    AtScreenEnd { items.value.filter { it.state == ShotState.READING || it.state == ShotState.READY }.forEach { runCatching { Device.delete(it.path) } } }
 
     fun change(key: String, f: (ShotItem) -> ShotItem) = items.update { l -> l.map { if (it.key == key) f(it) else it } }
 
     // Se leen de una en una (Vision gasta memoria): al acabar una, la siguiente.
     fun readNext() {
-        val next = items.value.firstOrNull { it.state == ShotState.READING }
+        val next = items.value.firstOrNull { it.state == ShotState.READING }.takeIf { here?.open != false }
         if (next == null) { reading[0] = false; return }
         reading[0] = true
         Ocr.recognize(next.path, Docs.ocrLanguages, {}) { text, err ->
@@ -100,6 +104,7 @@ fun ScreenshotsScreen(data: AppData, store: Store, onBack: () -> Unit) {
         val free = Screenshots.MAX - items.value.count { it.state != ShotState.SAVED }
         if (free <= 0) { msg = "Termina antes con las capturas de la lista (como mucho ${Screenshots.MAX} a la vez)."; return }
         Device.photosWithoutLocation(free) { paths, err ->
+            if (here?.open == false) { paths.forEach { runCatching { Device.delete(it) } }; return@photosWithoutLocation }
             if (paths.isEmpty()) { if (err != null) msg = err; return@photosWithoutLocation }
             if (err != null) msg = err
             val stamp = Store.now()
@@ -116,19 +121,26 @@ fun ScreenshotsScreen(data: AppData, store: Store, onBack: () -> Unit) {
     }
 
     // Capturas nuevas al abrir (plan 3.7): se copian sin ubicación y pasan por el mismo OCR y propuesta que las elegidas a mano.
-    val fresh by ShotInbox.pending.collectAsState()
+    // Las que ya están en la lista no son «nuevas sin revisar», aunque la búsqueda al volver las encuentre otra vez.
+    val pending by ShotInbox.pending.collectAsState()
+    val fresh = pending.filter { p -> list.none { it.photoId == p.id } }
+    /** Las que se están copiando de Fotos: pulsar «Leerlas» otra vez no las repite. */
+    val copying = rememberField(mutableSetOf<String>()).value
     var access by remember { mutableStateOf(runCatching { PhotoLibrary.status() }.getOrDefault(PhotoAccess.NOT_ASKED)) }
     val photoBlocked = remember { runCatching { PhotoLibrary.blocked() }.getOrNull() }
     LaunchedEffect(Unit) { ShotInbox.check(store) }
 
     fun readNew() {
         msg = null
-        val inList = items.value.mapNotNull { it.photoId }.toSet()
-        val free = Screenshots.MAX - items.value.count { it.state != ShotState.SAVED }
+        val inList = items.value.mapNotNull { it.photoId }.toSet() + copying
+        val free = Screenshots.MAX - items.value.count { it.state != ShotState.SAVED } - copying.size
         if (free <= 0) { msg = "Termina antes con las capturas de la lista (como mucho ${Screenshots.MAX} a la vez)."; return }
         fresh.filter { it.id !in inList }.take(free).forEach { p ->
+            copying += p.id
             PhotoLibrary.exportImage(p.id) { path, err ->
+                copying -= p.id
                 if (path == null) { msg = err ?: "No se pudo copiar una captura."; return@exportImage }
+                if (here?.open == false) { runCatching { Device.delete(path) }; return@exportImage }
                 items.update { l -> l + ShotItem("foto-${p.id}", path, ShotState.READING, photoId = p.id) }
                 ShotInbox.drop(listOf(p.id))
                 if (!reading[0]) readNext()
@@ -152,6 +164,7 @@ fun ScreenshotsScreen(data: AppData, store: Store, onBack: () -> Unit) {
         val withImage = keepImage || draft.target == ShotTarget.DOCUMENT
         shotProblem(draft, withImage)?.let { p -> change(item.key) { it.copy(message = p) }; return }
         change(item.key) { it.copy(state = ShotState.SAVING, message = null) }
+        fun failed(why: String?) { change(item.key) { it.copy(state = ShotState.READY, message = why) }; if (here?.open == false) runCatching { Device.delete(item.path) } }
         scope.launch {
             var docId: String? = null
             if (withImage) {
@@ -159,10 +172,10 @@ fun ScreenshotsScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 when (val r = Docs.import(store, bytes, "Captura ${Format.today()}.jpg", DocSource.PHOTO)) {
                     is Docs.Imported.Added -> { docId = r.doc.id; store.setDocOcr(r.doc.id, draft.text, if (draft.text.isBlank()) OcrState.EMPTY else OcrState.DONE) }
                     is Docs.Imported.Duplicate -> docId = r.existing.id
-                    is Docs.Imported.Failed -> { change(item.key) { it.copy(state = ShotState.READY, message = r.reason) }; return@launch }
+                    is Docs.Imported.Failed -> { failed(r.reason); return@launch }
                 }
             }
-            val text = runCatching { store.saveShot(draft, docId) }.getOrElse { e -> change(item.key) { it.copy(state = ShotState.READY, message = e.message) }; return@launch }
+            val text = runCatching { store.saveShot(draft, docId) }.getOrElse { e -> failed(e.message); return@launch }
             runCatching { Device.delete(item.path) }
             item.photoId?.let { store.markShotsSeen(listOf(it)) }
             change(item.key) { it.copy(state = ShotState.SAVED, draft = draft, message = text + if (docId != null && draft.target != ShotTarget.DOCUMENT) " La imagen está en Documentos." else "") }
@@ -209,7 +222,7 @@ fun ScreenshotsScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         Text(item.draft?.title.orEmpty().ifBlank { "Captura ${i + 1}" }, fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(item.message.orEmpty(), color = AllThisColors.InkSoft)
                     }
-                    else -> ShotCard(i, item, onSave = { d, keep -> save(item, d, keep) }, onDiscard = { discard(item) })
+                    else -> cards.SaveableStateProvider(item.key) { ShotCard(i, item, onSave = { d, keep -> save(item, d, keep) }, onDiscard = { discard(item) }) }
                 }
             }
         }
@@ -220,18 +233,18 @@ fun ScreenshotsScreen(data: AppData, store: Store, onBack: () -> Unit) {
 @Composable
 private fun ShotCard(i: Int, item: ShotItem, onSave: (ShotDraft, Boolean) -> Unit, onDiscard: () -> Unit) {
     val d = item.draft ?: return
-    var target by remember(item.key) { mutableStateOf(d.target) }
-    var title by remember(item.key) { mutableStateOf(d.title) }
-    var date by remember(item.key) { mutableStateOf(d.date) }
-    var time by remember(item.key) { mutableStateOf(d.time) }
-    var amount by remember(item.key) { mutableStateOf(d.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty()) }
-    var merchant by remember(item.key) { mutableStateOf(d.merchant) }
-    var category by remember(item.key) { mutableStateOf(d.category) }
-    var docCategory by remember(item.key) { mutableStateOf(d.docCategory) }
-    var url by remember(item.key) { mutableStateOf(d.url.orEmpty()) }
-    var keepImage by remember(item.key) { mutableStateOf(false) }
+    var target by rememberField(d.target, false, item.key)
+    var title by rememberField(d.title, false, item.key)
+    var date by rememberField(d.date, false, item.key)
+    var time by rememberField(d.time, false, item.key)
+    var amount by rememberField(d.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty(), false, item.key)
+    var merchant by rememberField(d.merchant, false, item.key)
+    var category by rememberField(d.category, false, item.key)
+    var docCategory by rememberField(d.docCategory, false, item.key)
+    var url by rememberField(d.url.orEmpty(), false, item.key)
+    var keepImage by rememberField(false, false, item.key)
     // 9-dic, revisión: el número y la caducidad leídos solo se guardan si la persona lo deja marcado (se ven antes de guardar).
-    var fillFound by remember(item.key) { mutableStateOf(true) }
+    var fillFound by rememberField(true, false, item.key)
     val saving = item.state == ShotState.SAVING
     val draft = d.copy(
         target = target, title = title, url = url.trim().ifBlank { null }, merchant = merchant, category = category, docCategory = docCategory,

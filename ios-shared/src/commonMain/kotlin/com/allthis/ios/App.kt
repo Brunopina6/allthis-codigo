@@ -553,7 +553,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         onDispose { stop() }
     }
     // La app abierta a medianoche: «hoy» cambia en lo que se está viendo. A ratos cortos: con el iPhone dormido una espera larga no avanza.
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); Format.newDay() } }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); Format.newDay(); com.allthis.ios.data.Transcripts.check() } }
     val opened = stack.toList()
     LaunchedEffect(opened) { com.allthis.ios.data.SharedHandoff.keepOnly(Screen.CsvImport in opened, Screen.Payslip in opened, Screen.Cert10T in opened) }
     // IA local (plan 3.7): modelo elegido y «Usar la IA local».

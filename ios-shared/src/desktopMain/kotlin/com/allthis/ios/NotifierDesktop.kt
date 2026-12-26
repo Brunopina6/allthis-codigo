@@ -153,9 +153,17 @@ actual object Device {
     var recording = false
     var playing: String? = null
 
-    actual fun requestMic(onResult: (Boolean) -> Unit) = onResult(micAllowed)
+    /** Con estas, la respuesta (permiso del micrófono, transcripción, fotos elegidas) llega cuando la prueba lo dice. */
+    var slowMic: ((() -> Unit) -> Unit)? = null
+    var slowTranscribe: ((() -> Unit) -> Unit)? = null
+    var slowPhotos: ((() -> Unit) -> Unit)? = null
+    private fun soon(slow: ((() -> Unit) -> Unit)?, f: () -> Unit) { if (slow != null) slow(f) else f() }
+    actual fun requestMic(onResult: (Boolean) -> Unit) = soon(slowMic) { onResult(micAllowed) }
     actual fun startRecording(path: String): Boolean { recording = true; created += path; return true }
     actual fun stopRecording(): Double? { recording = false; return recordSeconds }
+    /** Pruebas: iOS corta la grabación (una llamada). */
+    var interrupted = false
+    actual fun isRecording(): Boolean = recording && !interrupted
     actual fun recordingLevel(): Float = if (recording) 0.5f else 0f
     actual fun play(path: String, onEnd: () -> Unit): Boolean { playing = path; return true }
     actual fun stopPlaying() { playing = null }
@@ -164,7 +172,7 @@ actual object Device {
     var volume: Float? = 1f
     actual fun playbackProgress(): Float? = if (playing != null) progress else null
     actual fun outputVolume(): Float? = volume
-    actual fun transcribe(path: String, onResult: (String?, String?) -> Unit) = onResult(transcript, if (transcript == null) "No se pudo transcribir." else null)
+    actual fun transcribe(path: String, onResult: (String?, String?) -> Unit) = soon(slowTranscribe) { onResult(transcript, if (transcript == null) "No se pudo transcribir." else null) }
     actual fun scanDocument(path: String, onResult: (Int?, String?) -> Unit) { if (scanPages != null) created += path; onResult(scanPages, null) }
     actual fun pickPdfs(multiple: Boolean, onPicked: (List<String>) -> Unit) = onPicked(if (multiple) pickedPdfs else pickedPdfs.take(1))
     actual fun pdfPageCount(absPath: String): Int = pageCounts[absPath] ?: 0
@@ -186,7 +194,7 @@ actual object Device {
     actual fun photoWithoutLocation(onWait: () -> Unit, onResult: (String?, String?) -> Unit) { val p = photo; if (p != null) onWait(); val slow = slowPhoto; if (p != null && slow != null) slow { onResult(p, null) } else onResult(p, null) }
     /** Capturas que «elige» la persona en las pruebas. */
     var photos: List<String> = emptyList()
-    actual fun photosWithoutLocation(max: Int, onResult: (List<String>, String?) -> Unit) = onResult(photos.take(max), null)
+    actual fun photosWithoutLocation(max: Int, onResult: (List<String>, String?) -> Unit) = soon(slowPhotos) { onResult(photos.take(max), null) }
     actual fun fileSize(path: String): Long? = 2048
     actual fun share(path: String) { shared = path }
     var sharedMany: List<String> = emptyList()

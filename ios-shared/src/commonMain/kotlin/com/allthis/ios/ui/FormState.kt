@@ -47,7 +47,11 @@ internal class OpenScreens {
     fun close() { ends.keys.filter { it !in live }.forEach { ends.remove(it)?.invoke() }; fields.keys.retainAll { it in live } }
 }
 
-internal class ScreenHere(val key: String, val screens: OpenScreens) { val open: Boolean get() = key in screens.live }
+internal class ScreenHere(val key: String, val screens: OpenScreens) {
+    val open: Boolean get() = key in screens.live
+    /** Es la de arriba (aunque la tape un bloqueo): solo ella puede abrir otra cuando acaba algo que tardaba. */
+    val onTop: Boolean get() = key == screens.live.lastOrNull()
+}
 
 internal val LocalScreenHere = staticCompositionLocalOf<ScreenHere?> { null }
 

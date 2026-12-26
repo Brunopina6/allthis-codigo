@@ -198,6 +198,21 @@ object IPhoneBackup {
  * Trabaja sobre el JSON de [AppData]: un campo nuevo que mañana se añada a [AppData] se restaura solo, sin tocar este código.
  */
 internal object BackupMerge {
+    /**
+     * Fotos que no se pudieron guardar en una restauración anterior y ahora sí ([other] ya solo trae las que están en este iPhone). Solo
+     * se ponen si lo de aquí es igual que en la copia salvo la foto. Devuelve los datos y cuántas se han puesto.
+     */
+    fun photos(d: AppData, other: AppData): Pair<AppData, Int> {
+        var n = 0
+        val events = other.events.filter { it.photo.isNotBlank() }.associateBy { it.id }
+        val records = other.records.filter { it.kind in ParkingPhoto.kinds && ParkingPhoto.of(it).isNotBlank() }.associateBy { it.id }
+        val next = d.copy(
+            events = d.events.map { m -> events[m.id]?.takeIf { m.photo.isBlank() && it.copy(photo = m.photo) == m }?.also { n++ } ?: m },
+            records = d.records.map { m -> records[m.id]?.takeIf { ParkingPhoto.of(m).isBlank() && it.copy(extra = it.extra - ParkingPhoto.KEY) == m.copy(extra = m.extra - ParkingPhoto.KEY) }?.also { n++ } ?: m },
+        )
+        return (if (n > 0) next else d) to n
+    }
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     /** Los junta [Store.mergeIn] con sus propias reglas (y, en el caso de archivos y documentos, ya filtrados). */

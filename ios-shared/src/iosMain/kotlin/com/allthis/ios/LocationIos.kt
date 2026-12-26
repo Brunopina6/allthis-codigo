@@ -17,19 +17,20 @@ import platform.UIKit.UIApplication
 import platform.darwin.NSObject
 
 actual object Location {
-    private var manager: CLLocationManager? = null
-    private var delegate: Delegate? = null
+    /** iOS no retiene al delegado: cada petición se guarda aparte hasta que responde (dos a la vez no se pisan). */
+    private val waiting = mutableSetOf<Pair<CLLocationManager, Delegate>>()
 
     actual fun current(onResult: (LatLon?, String?) -> Unit) {
         val m = CLLocationManager()
         var done = false
+        var mine: Pair<CLLocationManager, Delegate>? = null
         val d = Delegate { p, err ->
             if (done) return@Delegate
             done = true
-            manager = null; delegate = null
+            mine?.let { waiting -= it }; mine = null
             onResult(p, err)
         }
-        manager = m; delegate = d
+        mine = (m to d).also { waiting += it }
         m.delegate = d
         m.desiredAccuracy = kCLLocationAccuracyHundredMeters
         when (m.authorizationStatus) {

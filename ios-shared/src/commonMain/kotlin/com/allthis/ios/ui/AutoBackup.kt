@@ -20,7 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +60,6 @@ import com.allthis.ios.data.Time
 import com.allthis.ios.data.setAutoBackup
 import com.allthis.ios.data.markBackupVerified
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -70,7 +69,8 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun AutoBackupScreen(data: AppData, store: Store, onBack: () -> Unit, drive: DriveSync = remember { DriveSync.shared() }) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberOpenScope()
+    val cards = rememberSaveableStateHolder()
     val run by AutoBackupRunner.status.collectAsState()
     // Lo que no está en AppData (Llavero, carpeta y estado local) se vuelve a leer al cambiar [refresh].
     var refresh by remember { mutableIntStateOf(0) }
@@ -78,7 +78,7 @@ fun AutoBackupScreen(data: AppData, store: Store, onBack: () -> Unit, drive: Dri
     val folder = remember(refresh) { runCatching { BackupFolder.chosenName() }.getOrNull() }
     val state = remember(refresh, run.running) { AutoBackupRunner.state() }
     val host = remember { runCatching { HostEnv.info() }.getOrNull() }
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by rememberField<String?>(null)
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var keyError by remember { mutableStateOf<String?>(null) }
@@ -200,7 +200,7 @@ fun AutoBackupScreen(data: AppData, store: Store, onBack: () -> Unit, drive: Dri
             }
             item { DriveAutoCard(data, store, drive, onMessage = { message = it }) }
             message?.let { m -> item { AllThisCard(Modifier.fillMaxWidth().testTag("auto-mensaje")) { Text(m, color = AllThisColors.Ink) } } }
-            item { BlockRestoreCard(store, folder, refresh) }
+            card(cards, "restaurar") { BlockRestoreCard(store, folder, refresh) }
         }
     }
 }
@@ -251,24 +251,29 @@ private fun DriveAutoCard(data: AppData, store: Store, drive: DriveSync, onMessa
  * desde otra app: [presetPath]). Se comprueba entera antes de tocar nada y solo se añade lo que falta.
  */
 @Composable
-internal fun BlockRestoreCard(store: Store, folder: String?, refresh: Int, presetPath: String? = null, presetName: String? = null, onDone: (String) -> Unit = {}) {
-    val scope = rememberCoroutineScope()
-    var source by remember { mutableStateOf(presetPath?.let { it to (presetName ?: it.substringAfterLast('/')) }) }
+internal fun BlockRestoreCard(store: Store, folder: String?, refresh: Int, presetPath: String? = null, presetName: String? = null, onDone: (message: String, path: String?, whole: Boolean) -> Unit = { _, _, _ -> }) {
+    // Lo empezado acaba aunque se bloquee la app. La contraseña y la copia ya abierta (datos en claro) no se conservan: se vuelve a pedir.
+    val scope = rememberOpenScope()
+    val here = LocalScreenHere.current
+    val shown = remember { booleanArrayOf(true) }
+    var source by rememberField(presetPath?.let { it to (presetName ?: it.substringAfterLast('/')) })
     var copies by remember { mutableStateOf<List<FolderEntry>?>(null) }
     var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf<String?>(null) }
+    var error by rememberField<String?>(null)
+    var busy by rememberField<String?>(null)
     var opened by remember { mutableStateOf<BlockRestore.Opened?>(null) }
-    var result by remember { mutableStateOf<String?>(null) }
+    var result by rememberField<String?>(null)
     LaunchedEffect(folder, refresh) { copies = null }
     // Revisión del 10-dic: el ZIP en claro de la copia abierta (y la copia traída de la carpeta o de Drive) no se queda en tmp/ si se
     // sale de la pantalla sin pulsar «Añadir» ni «Cancelar». Al entrar se barre lo que quedara de otras veces (la app se cerró…).
     DisposableEffect(Unit) {
-        if (presetPath == null) BlockRestore.sweepTemp()
+        // Al volver de un bloqueo no se barre la que se está trayendo o se acaba de traer.
+        if (presetPath == null && busy == null && source?.first?.let(::isFetchedTemp) != true) BlockRestore.sweepTemp()
         onDispose {
+            shown[0] = false
             // Si se está abriendo o añadiendo, lo cierra esa tarea al terminar (no se cancela a medias).
             if (busy != "abrir" && busy != "restaurar") BlockRestore.close(opened)
-            source?.first?.let { if (isFetchedTemp(it) && busy != "abrir") runCatching { com.allthis.ios.data.AppDisk.delete(it) } }
+            source?.first?.let { if (isFetchedTemp(it) && busy != "abrir") { runCatching { com.allthis.ios.data.AppDisk.delete(it) }; if (busy == null) source = null } }
         }
     }
     AllThisCard(Modifier.fillMaxWidth().testTag("restaurar-bloques")) {
@@ -284,7 +289,7 @@ internal fun BlockRestoreCard(store: Store, folder: String?, refresh: Int, prese
                 Text("La copia se ha abierto bien y está entera. Si solo querías comprobarla, pulsa «Cancelar».", style = MaterialTheme.typography.bodySmall, color = AllThisColors.SageDark)
                 PrimaryButton(if (busy == "restaurar") "Añadiendo…" else "Añadir a este iPhone", {
                     if (busy != null) return@PrimaryButton
-                    busy = "restaurar"
+                    busy = "restaurar"; val from = src?.first
                     scope.launch {
                         // saveFiles no se cancela a medias: si se sale de la pantalla, los datos se juntan igual y el ZIP se borra.
                         val msg = try {
@@ -293,11 +298,14 @@ internal fun BlockRestoreCard(store: Store, folder: String?, refresh: Int, prese
                                 is BlockRestore.Opened.Other -> when (val b = o.backup) { is OpenedBackup.Android -> store.importAndroid(b.result); is OpenedBackup.IPhone -> store.restoreIPhone(b.json) }
                             }
                         } finally { BlockRestore.close(o) }
-                        busy = null; opened = null; source = null; result = msg; onDone(msg)
+                        busy = null; opened = null; source = null; result = msg; onDone(msg, from, store.lastImportWhole)
                     }
                 }, Modifier.fillMaxWidth().testTag("restaurar-confirmar"))
-                SubtleButton("Cancelar", { BlockRestore.close(o); opened = null; source = null }, modifier = Modifier.fillMaxWidth().testTag("restaurar-cancelar"))
+                SubtleButton("Cancelar", { if (busy != null) return@SubtleButton; BlockRestore.close(o); opened = null; source = null }, modifier = Modifier.fillMaxWidth().testTag("restaurar-cancelar"))
             }
+            // Se bloqueó mientras se añadía: sigue, y aquí sale lo que diga.
+            busy == "restaurar" -> Text("Añadiendo la copia…", color = AllThisColors.InkSoft, modifier = Modifier.testTag("restaurar-siguiendo"))
+            busy == "traer" -> Text("Trayendo la copia…", color = AllThisColors.InkSoft, modifier = Modifier.testTag("restaurar-trayendo"))
             src != null -> {
                 Text("Copia: «${src.second}»", color = AllThisColors.Ink, modifier = Modifier.testTag("restaurar-origen"))
                 AllThisTextField(password, { password = it; error = null }, "Contraseña de la copia", Modifier.fillMaxWidth().testTag("restaurar-clave"), password = true,
@@ -309,20 +317,22 @@ internal fun BlockRestoreCard(store: Store, folder: String?, refresh: Int, prese
                     scope.launch {
                         val r = try { Result.success(BlockRestore.open(src.first, pw)) } catch (e: AndroidImportException) { Result.failure(e) } catch (e: Throwable) { Result.failure(AndroidImportException("No se pudo leer la copia.")) }
                         // Lo que se trajo de la carpeta o de Drive a tmp/ era una copia temporal: ya no hace falta.
-                        if (isFetchedTemp(src.first)) runCatching { com.allthis.ios.data.AppDisk.delete(src.first) }
+                        // Con la contraseña mal escrita se queda, para volver a probar.
+                        if (isFetchedTemp(src.first) && (r.isSuccess || !shown[0])) runCatching { com.allthis.ios.data.AppDisk.delete(src.first) }
                         // Se salió de la pantalla mientras se abría: la copia abierta no se usará, y su ZIP en claro se borra ya.
-                        if (!isActive) { r.getOrNull()?.let(BlockRestore::close); return@launch }
                         busy = null
+                        if (!shown[0]) { r.getOrNull()?.let(BlockRestore::close); if (isFetchedTemp(src.first)) source = null; error = r.exceptionOrNull()?.message ?: "La copia se cerró mientras se abría, por seguridad. Vuelve a abrirla."; return@launch }
                         r.onSuccess { opened = it; password = ""; store.markBackupVerifiedIfIPhone(it) }.onFailure { error = it.message }
                     }
                 }, Modifier.fillMaxWidth().testTag("restaurar-abrir"))
-                SubtleButton("Elegir otra", { source = null; password = ""; error = null }, modifier = Modifier.fillMaxWidth())
+                SubtleButton("Elegir otra", { if (busy != null) return@SubtleButton; if (isFetchedTemp(src.first)) runCatching { com.allthis.ios.data.AppDisk.delete(src.first) }; source = null; password = ""; error = null }, modifier = Modifier.fillMaxWidth())
             }
             else -> {
                 val latest = AutoBackupRunner.internalPath()
                 if (remember(refresh) { com.allthis.ios.data.AppDisk.exists(latest) }) SubtleButton("La última copia de este iPhone", { source = latest to "Última copia automática" },
                     Modifier.fillMaxWidth().testTag("restaurar-interna"))
                 if (folder != null) SubtleButton(if (busy == "lista") "Buscando…" else "De la carpeta «$folder»", {
+                    if (busy != null) return@SubtleButton
                     busy = "lista"
                     scope.launch {
                         val l = withContext(Dispatchers.Default) { BackupFolder.list() }
@@ -340,12 +350,13 @@ internal fun BlockRestoreCard(store: Store, folder: String?, refresh: Int, prese
                                 Text(formatBytes(f.size), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                             }
                             SubtleButton("Elegir", {
+                                if (busy != null) return@SubtleButton
                                 busy = "traer"
                                 scope.launch {
                                     val dest = "${com.allthis.ios.data.AppDisk.temp()}/carpeta-${Store.now()}.allthis"
                                     val err = withContext(Dispatchers.Default) { BackupFolder.fetch(f.name, dest) }
                                     busy = null
-                                    if (err != null) error = err else source = dest to f.name
+                                    if (err != null) error = err else if (here?.open != false) source = dest to f.name else runCatching { com.allthis.ios.data.AppDisk.delete(dest) }
                                 }
                             }, Modifier.testTag("restaurar-elegir-${f.name}"))
                         }
@@ -374,10 +385,14 @@ private fun Store.markBackupVerifiedIfIPhone(o: BlockRestore.Opened) {
 /** `allthis://copia` desde un atajo: Face ID si hay bloqueo, la copia y qué ha pasado. */
 @Composable
 fun IncomingBackupScreen(item: Incoming.Backup, data: AppData, store: Store, go: (com.allthis.ios.Screen) -> Unit, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    val scope = rememberOpenScope()
     val run by AutoBackupRunner.status.collectAsState()
-    var outcome by remember(item) { mutableStateOf<String?>(null) }
+    var outcome by rememberField<String?>(null, false, item)
+    // Una vez por enlace: al volver de un bloqueo no se hace otra copia.
+    var asked by rememberField(false, false, item)
     LaunchedEffect(item) {
+        if (asked) return@LaunchedEffect
+        asked = true
         guarded(data, "Hacer la copia", { outcome = it }) {
             val snapshot = store.data.value
             val at = Store.now()

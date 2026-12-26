@@ -1,5 +1,19 @@
 # Changelog
 
+## Sin versión · Bandeja, enlaces, capturas y grabadora · 26-dic-2026 · sin publicar
+
+- Si la app se bloquea o sales mientras dictas o grabas, la grabación se para y se guarda. Antes se perdía el botón de parar.
+- Una llamada que corta la grabación ya no deja la pantalla como si siguiera grabando.
+- Las transcripciones van de una en una en toda la app, y siguen aunque salgas de la pantalla.
+- Lo que escribes en la bandeja, el gasto rápido, los ajustes automáticos, tus acciones, la grabadora, el escáner, la firma y las herramientas de PDF sigue ahí tras un bloqueo.
+- Un enlace que pide hacer una copia la hace una vez, no en cada desbloqueo.
+- Una copia recibida solo se quita de «Recibido» si entró entera. Si faltó algún archivo, se queda para repetirlo.
+- Si escribes mal la contraseña de una copia traída de la carpeta, ya no hay que traerla otra vez.
+- Un audio dañado dentro de un ZIP ya no se importa como si estuviera bien. Si algo del ZIP no se importa, lo dice y el ZIP se queda.
+- Lo recibido no se quita hasta que lo importado queda guardado de verdad. Si no hay espacio, sale «Volver a guardar».
+- Al repetir una restauración a la que le faltó espacio, ahora se recuperan también las fotos que no cupieron (de cuentas atrás, aparcamientos y familia).
+- Lo escrito se guarda solo en memoria: si iOS cierra la app, se pierde. La contraseña y la copia abierta no se conservan nunca tras un bloqueo.
+
 ## Sin versión · Finanzas y fichas no pierden lo escrito · 26-dic-2026 · sin publicar
 
 - Lo que escribes en Finanzas (tiques, nóminas, 10-T, extractos, gastos compartidos y a medias, huchas, previsión) y en las tarjetas de deudas, préstamos, suscripciones, seguros, viajes, mascotas, gestiones e inventario sigue ahí tras un bloqueo.

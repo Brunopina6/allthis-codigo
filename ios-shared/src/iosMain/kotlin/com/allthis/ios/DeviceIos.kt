@@ -118,7 +118,7 @@ actual object Device {
             AVFormatIDKey to NSNumber(unsignedInt = kAudioFormatMPEG4AAC), AVSampleRateKey to NSNumber(double = 44100.0),
             AVNumberOfChannelsKey to NSNumber(int = 1), AVEncoderAudioQualityKey to NSNumber(long = AVAudioQualityHigh),
         )
-        val r = AVAudioRecorder(uRL = url(path), settings = settings, error = null)
+        val r = runCatching { AVAudioRecorder(uRL = url(path), settings = settings, error = null) }.getOrNull() ?: return false
         r.meteringEnabled = true
         if (!r.record()) return false
         recorder = r
@@ -130,8 +130,11 @@ actual object Device {
         val secs = r.currentTime
         r.stop()
         recorder = null
-        return secs.takeIf { it > 0.3 }
+        // Con el grabador ya parado por iOS (una llamada), currentTime vale 0 aunque haya audio: manda lo que dura el archivo.
+        return (secs.takeIf { it > 0.3 } ?: r.url.path?.let(AudioProbe::duration))?.takeIf { it > 0.3 }
     }
+
+    actual fun isRecording(): Boolean = recorder?.isRecording() == true
 
     actual fun recordingLevel(): Float {
         val r = recorder ?: return 0f
@@ -145,7 +148,7 @@ actual object Device {
         val s = AVAudioSession.sharedInstance()
         s.setCategory(AVAudioSessionCategoryPlayAndRecord, withOptions = AVAudioSessionCategoryOptionDefaultToSpeaker, error = null)
         s.setActive(true, error = null)
-        val p = AVAudioPlayer(contentsOfURL = NSURL.fileURLWithPath(abs(path)), error = null)
+        val p = runCatching { AVAudioPlayer(contentsOfURL = NSURL.fileURLWithPath(abs(path)), error = null) }.getOrNull() ?: return false
         val d = PlayerDelegate { player = null; playerDelegate = null; onEnd() }
         p.delegate = d
         if (!p.play()) return false
@@ -367,13 +370,22 @@ actual object Device {
         }
     }
 
+    /** Una carpeta temporal de las que [SharedTemp.sweep] vacía al abrir la app: si iOS la cierra antes, las copias no se quedan. */
+    internal fun tempFolder(): String {
+        val dir = NSTemporaryDirectory().trimEnd('/') + "/" + SharedTemp.folderPrefix + "fotos-" + platform.Foundation.NSUUID().UUIDString
+        fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+        return dir
+    }
+
     private var photosDelegate: PhotosDelegate? = null
 
     actual fun photosWithoutLocation(max: Int, onResult: (List<String>, String?) -> Unit) {
         val config = PHPickerConfiguration().apply { filter = PHPickerFilter.imagesFilter; selectionLimit = max.coerceIn(1, 50).toLong() }
         val picker = PHPickerViewController(configuration = config)
-        val d = PhotosDelegate { l, e -> photosDelegate = null; onResult(l, e) }
-        photosDelegate = d
+        // Como en [photoWithoutLocation]: si mientras llegan estas se abre otro selector, el suyo no se suelta.
+        var mine: PhotosDelegate? = null
+        val d = PhotosDelegate { l, e -> if (photosDelegate === mine) photosDelegate = null; mine = null; onResult(l, e) }
+        mine = d; photosDelegate = d
         picker.delegate = d
         BackupFiles.top()?.presentViewController(picker, animated = true, completion = null)
     }
@@ -386,12 +398,12 @@ actual object Device {
             if (results.isEmpty()) return done(emptyList(), null)
             val paths = arrayOfNulls<String>(results.size)
             var pending = results.size
-            val stamp = com.allthis.ios.data.Store.now()
+            val folder = tempFolder()
             results.forEachIndexed { i, r ->
                 r.itemProvider.loadDataRepresentationForTypeIdentifier("public.image") { data: NSData?, _: NSError? ->
                     val img = data?.let { UIImage(data = it) }
                     val jpg = img?.let { UIImageJPEGRepresentation(it, 0.92) }
-                    val path = NSTemporaryDirectory() + "captura-$stamp-$i.jpg"
+                    val path = "$folder/captura-$i.jpg"
                     val ok = jpg?.writeToURL(NSURL.fileURLWithPath(path), atomically = true) == true
                     // El recuento se lleva solo en el hilo principal.
                     dispatch_async(dispatch_get_main_queue()) {

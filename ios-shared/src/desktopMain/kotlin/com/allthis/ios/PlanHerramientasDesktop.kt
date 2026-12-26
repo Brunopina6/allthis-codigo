@@ -65,7 +65,10 @@ actual object PhotoLibrary {
     actual fun distances(ids: List<String>, cancelled: () -> Boolean, progress: (Int) -> Unit): List<Double?> =
         (0 until ids.size - 1).map { i -> progress(i + 1); if (cancelled()) null else distance(ids[i], ids[i + 1]) }
     actual fun thumbnail(id: String, onResult: (ByteArray?) -> Unit) = onResult(null)
-    actual fun exportImage(id: String, onResult: (String?, String?) -> Unit) {
+    /** Pruebas: la copia de la captura llega cuando la prueba lo dice. */
+    var slowExport: ((() -> Unit) -> Unit)? = null
+    actual fun exportImage(id: String, onResult: (String?, String?) -> Unit) { val slow = slowExport; if (slow != null) slow { exportNow(id, onResult) } else exportNow(id, onResult) }
+    private fun exportNow(id: String, onResult: (String?, String?) -> Unit) {
         exported += id
         val f = File(AppDisk.temp(), "captura-${id.filter { it.isLetterOrDigit() }}.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         onResult(f.path.replace('\\', '/'), null)
