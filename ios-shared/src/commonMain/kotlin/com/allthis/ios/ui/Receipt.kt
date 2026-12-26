@@ -18,12 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,8 +110,8 @@ private val photosOnTheWay = mutableStateMapOf<String, Unit>()
 
 /** Botones para elegir de dónde viene el papel: cámara (escáner de iOS), foto o archivo (PDF o imagen). */
 @Composable
-internal fun CaptureButtons(prefix: String, busy: Boolean, onPicked: (path: String, name: String, source: String) -> Unit, /** Qué decir si se eligen varios archivos y solo vale uno. Null: se usa el primero. */ onlyOne: String? = null, /** Lo que llegue se recoge aunque ya no se esté en esa pantalla. */ stays: Boolean = false, onError: (String) -> Unit) {
-    var here by remember { mutableStateOf(false) }; val waiting = here || prefix in photosOnTheWay
+internal fun CaptureButtons(prefix: String, busy: Boolean, onPicked: (path: String, name: String, source: String) -> Unit, /** Qué decir si se eligen varios archivos y solo vale uno. Null: se usa el primero. */ onlyOne: String? = null, /** Lo que llegue se recoge aunque ya no se esté en esa pantalla. */ stays: Boolean = false, /** Para saber qué se escribió mientras llegaba la foto. */ late: LateRead? = null, onError: (String) -> Unit) {
+    var here by rememberField(false); val waiting = here || prefix in photosOnTheWay
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         SubtleButton("Cámara", {
             if (!busy) {
@@ -123,7 +120,7 @@ internal fun CaptureButtons(prefix: String, busy: Boolean, onPicked: (path: Stri
             }
         }, Modifier.testTag("$prefix-camara"), icon = AllThisIcons.Scan)
         SubtleButton("Foto", {
-            if (!busy && !waiting) Device.photoWithoutLocation({ if (stays) photosOnTheWay[prefix] = Unit else here = true }) { p, err -> photosOnTheWay.remove(prefix); here = false; if (p != null) onPicked(p, "$prefix ${Format.today()}.jpg", DocSource.PHOTO) else if (err != null) onError(err) }
+            if (!busy && !waiting) Device.photoWithoutLocation({ late?.coming(); if (stays) photosOnTheWay[prefix] = Unit else here = true }) { p, err -> photosOnTheWay.remove(prefix); here = false; if (p == null) late?.notComing(); if (p != null) onPicked(p, "$prefix ${Format.today()}.jpg", DocSource.PHOTO) else if (err != null) onError(err) }
         }, Modifier.testTag("$prefix-foto"), icon = AllThisIcons.Photo)
         SubtleButton("Archivo", {
             // Solo se usa el primero; las copias temporales de los demás (iOS las hace con `asCopy`) se borran (revisión del garaje, 9-dic).
@@ -136,37 +133,41 @@ internal fun CaptureButtons(prefix: String, busy: Boolean, onPicked: (path: Stri
 /** Tique con la cámara, una foto o un PDF → gasto en Finanzas, con vista previa editable y el archivo guardado en Documentos. */
 @Composable
 fun ReceiptScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var busy by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var review by remember { mutableStateOf(false) }
-    var docId by remember { mutableStateOf<String?>(null) }
-    var parsed by remember { mutableStateOf<ParsedReceipt?>(null) }
-    var merchant by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(Format.today().toString()) }
-    var total by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Otros") }
-    var keepPrices by remember { mutableStateOf(true) }
-    val lines = remember { mutableStateListOf<ReceiptLine>() }
+    val scope = rememberOpenScope()
+    var busy by rememberField(false)
+    var msg by rememberField<String?>(null)
+    var review by rememberField(false)
+    var docId by rememberField<String?>(null)
+    var parsed by rememberField<ParsedReceipt?>(null)
+    var merchant by rememberField("")
+    var total by rememberField("")
+    // Sin nada escrito, el día es hoy aunque la pantalla siga abierta desde ayer.
+    var date by rememberField(Format.today().toString(), parsed?.date == null && merchant.isBlank() && total.isBlank())
+    var category by rememberField("Otros")
+    var keepPrices by rememberField(true)
+    val lines by rememberField(mutableStateListOf<ReceiptLine>())
+
+    val late by rememberField(LateRead())
 
     fun start(p: ParsedReceipt?, doc: String?) {
-        parsed = p; docId = doc
+        late.opened(); parsed = p; docId = doc
         merchant = p?.merchant.orEmpty()
         date = p?.date ?: Format.today().toString()
         total = p?.totalCents?.let { Format.money(it).removeSuffix(" €") }.orEmpty()
-        category = if (merchant.isNotBlank()) Classify.category(merchant, false, data.merchantRules).takeIf { it in Categories.expense } ?: "Otros" else "Otros"
+        category = if (merchant.isNotBlank()) Classify.category(merchant, false, store.data.value.merchantRules).takeIf { it in Categories.expense } ?: "Otros" else "Otros"
         lines.clear(); p?.lines?.let { lines.addAll(it) }
         review = true
     }
 
-    fun picked(path: String, name: String, source: String) {
-        busy = true; msg = null
-        importAndRead(store, scope, path, name, source) { id, text, problem ->
+    fun handle(id: String?, text: String, problem: String?) {
             busy = false
             val already = id?.let { store.data.value.receiptMovement(it) }
             when {
                 id == null -> msg = problem ?: "No se pudo guardar el archivo."
                 already != null -> msg = "Este tique ya está guardado: gasto de ${Format.money(already.cents)} del ${Format.date(already.date)}."
+                // Se empezó a escribir a mano mientras se leía: no se pisa ([LateRead]).
+                review -> { val link = late.whileTyping(id, docId == null); if (link) docId = id; msg = LateRead.typing(link) }
+                late.afterSaving(id) -> msg = LateRead.SAVED
                 else -> {
                     val p = ReceiptParser.parse(text)
                     start(p, id)
@@ -177,20 +178,25 @@ fun ReceiptScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     })
                 }
             }
-        }
+    }
+
+    fun picked(path: String, name: String, source: String) {
+        busy = true; msg = null; late.reading()
+        importAndRead(store, scope, path, name, source, ::handle)
     }
 
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar(if (review) "Revisar tique" else "Tique a gasto", { if (review) { review = false; msg = null } else onBack() }, icon = AllThisIcons.Receipt)
+        ScreenTopBar(if (review) "Revisar tique" else "Tique a gasto", { if (review) { late.left(docId); review = false; msg = null } else onBack() }, icon = AllThisIcons.Receipt)
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!review) {
                 item {
                     AllThisCard(Modifier.fillMaxWidth()) {
                         Text("Haz una foto del tique o elige un PDF", fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink)
                         Hint("Se lee en el propio iPhone (Vision). Antes de guardar ves el comercio, la fecha, el total y las líneas, y puedes corregirlos. El archivo se guarda en Documentos enlazado al gasto.")
-                        CaptureButtons("tique", busy, ::picked) { msg = it }
+                        CaptureButtons("tique", busy, ::picked, late = late) { msg = it }
                         SubtleButton("Apuntarlo a mano", { start(null, null); msg = null }, Modifier.testTag("tique-mano"), icon = AllThisIcons.Edit)
                         if (busy) Text("Leyendo el tique…", color = AllThisColors.InkSoft, modifier = Modifier.testTag("tique-leyendo"))
+                        LateReadOffer(late, "tique") { readDocText(store, it, ::handle) }
                     }
                 }
                 msg?.let { m -> item { AllThisCard(Modifier.fillMaxWidth().testTag("tique-mensaje")) { Text(m, color = AllThisColors.Ink) } } }
@@ -222,6 +228,7 @@ fun ReceiptScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 item {
                     AllThisCard(Modifier.fillMaxWidth()) {
                         AllThisTextField(merchant, { merchant = it.take(80) }, "Comercio", Modifier.fillMaxWidth().testTag("tique-comercio"))
+                        LateReadUnlink(late, docId, "tique") { docId = null; msg = LateRead.UNLINKED }
                         parsed?.nif?.let { Hint("NIF del comercio: $it") }
                         DateField("Fecha", date, { if (it != null) date = it }, Modifier.padding(top = 8.dp))
                         parsed?.time?.let { Hint("Hora del tique: $it") }
@@ -259,7 +266,7 @@ fun ReceiptScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     val cents = Format.parseMoney(total)
                     PrimaryButton("Guardar gasto", {
                         val id = store.saveReceipt(ReceiptDraft(merchant, date, cents!!, category, lines.toList(), docId, parsed?.nif, keepPrices))
-                        review = false
+                        review = false; late.saved()
                         msg = "Guardado: gasto de ${Format.money(cents)} en $category" + (if (docId != null) ", con el tique en Documentos." else ".")
                         if (id.isBlank()) msg = "No se pudo guardar."
                     }, Modifier.fillMaxWidth().testTag("tique-guardar"), enabled = cents != null && Format.parseDate(date) != null)

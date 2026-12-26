@@ -296,9 +296,8 @@ object Docs {
         readingNow.value = readingNow.value + id
         store.setDocOcr(id, d.ocr, OcrState.RUNNING, d.ocrGap); var gap: OcrGap? = null
         Ocr.recognize(d.path, ocrLanguages, { gap = it }) { text, err ->
-            readingNow.value = readingNow.value - id
-            val clean = text?.let(::cleanOcr).orEmpty()
-            val kept = saveOcr(store, d, clean, gap, err != null)
+            // Primero se guarda el texto y después se da por acabada: quien espera a [reading] lo encuentra puesto y no lee otra vez.
+            val kept = try { saveOcr(store, d, text?.let(::cleanOcr).orEmpty(), gap, err != null) } finally { readingNow.value = readingNow.value - id }
             onDone(err ?: kept)
         }
     }

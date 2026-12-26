@@ -15,8 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,12 +126,12 @@ internal fun InsuranceExtras(r: Rec, store: Store, go: (Screen) -> Unit) {
         return
     }
     val today = Format.today()
+    var amount by rememberField("", false, r.id)
     // Por defecto, el inicio del periodo que acaba en el vencimiento (un año antes); sin vencimiento, hoy.
-    var date by remember(r.id) { mutableStateOf(com.allthis.ios.data.Days.parse(r.endDate)?.plus(-1, kotlinx.datetime.DateTimeUnit.YEAR)?.toString() ?: today.toString()) }
-    var amount by remember(r.id) { mutableStateOf("") }
-    var msg by remember(r.id) { mutableStateOf<String?>(null) }
-    var linking by remember(r.id) { mutableStateOf(false) }
-    var query by remember(r.id) { mutableStateOf("") }
+    var date by rememberField(com.allthis.ios.data.Days.parse(r.endDate)?.plus(-1, kotlinx.datetime.DateTimeUnit.YEAR)?.toString() ?: today.toString(), amount.isBlank(), r.id)
+    var msg by rememberField<String?>(null, false, r.id)
+    var linking by rememberField(false, false, r.id)
+    var query by rememberField("", false, r.id)
     AllThisCard(Modifier.fillMaxWidth().testTag("seguro-primas")) {
         Text("Primas", fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink)
         Insurance.noticeText(r.endDate, today)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.SageDark) }

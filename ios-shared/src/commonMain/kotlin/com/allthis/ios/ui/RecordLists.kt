@@ -16,8 +16,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +67,7 @@ private fun RemoveButton(what: String, onClick: () -> Unit) =
 @Composable
 internal fun TripExtras(r: Rec, store: Store) {
     val pack = TripPlan.pack(r)
-    var item by remember(r.id) { mutableStateOf("") }
+    var item by rememberField("", false, r.id)
     AllThisCard(Modifier.fillMaxWidth().testTag("equipaje")) {
         ListTitle(if (pack.isEmpty()) "Equipaje" else "Equipaje: ${pack.count { it.done }} de ${pack.size}")
         if (pack.isNotEmpty()) Capsule(pack.count { it.done }.toFloat() / pack.size, AllThisColors.Sage, Modifier.padding(vertical = 6.dp))
@@ -95,13 +93,22 @@ internal fun TripExtras(r: Rec, store: Store) {
 @Composable
 private fun TripItinerary(r: Rec, store: Store) {
     val stops = TripPlan.stops(r)
-    var editing by remember(r.id) { mutableStateOf<TripStop?>(null) }
-    var day by remember(r.id) { mutableStateOf(r.date ?: Format.today().toString()) }
-    var time by remember(r.id) { mutableStateOf("") }
-    var what by remember(r.id) { mutableStateOf("") }
-    var place by remember(r.id) { mutableStateOf("") }
-    var note by remember(r.id) { mutableStateOf("") }
+    var editing by rememberField<TripStop?>(null, false, r.id)
+    var time by rememberField("", false, r.id)
+    var what by rememberField("", false, r.id)
+    var place by rememberField("", false, r.id)
+    var note by rememberField("", false, r.id)
+    var day by rememberField(r.date ?: Format.today().toString(), editing == null && listOf(time, what, place, note).all { it.isBlank() }, r.id)
     fun clear() { editing = null; time = ""; what = ""; place = ""; note = "" }
+    // Si la que se está cambiando se borra en otra pantalla, no se vuelve a crear; si cambia, lo que aquí no se ha tocado pasa a lo nuevo.
+    androidx.compose.runtime.LaunchedEffect(stops, editing) {
+        val was = editing ?: return@LaunchedEffect
+        val now = stops.firstOrNull { it.id == was.id }
+        if (now == null) clear() else if (now != was) {
+            day = adopted(day, was.date ?: day, now.date ?: day); time = adopted(time, was.time, now.time); what = adopted(what, was.title, now.title)
+            place = adopted(place, was.place, now.place); note = adopted(note, was.note, now.note); editing = now
+        }
+    }
     val badTime = time.isNotBlank() && TripPlan.parseTime(time) == null
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("itinerario")) {
@@ -143,10 +150,11 @@ private fun TripItinerary(r: Rec, store: Store) {
 @Composable
 internal fun PetExtras(r: Rec, store: Store) {
     val all = PetEvents.list(r).sortedWith(compareBy({ it.done }, { it.date ?: "9999" }))
-    var kind by remember(r.id) { mutableStateOf(PetEvents.kinds.first()) }
-    var title by remember(r.id) { mutableStateOf("") }
-    var day by remember(r.id) { mutableStateOf<String?>(Format.today().toString()) }
-    var notify by remember(r.id) { mutableStateOf(true) }
+    var kind by rememberField(PetEvents.kinds.first(), false, r.id)
+    var title by rememberField("", false, r.id)
+    // Sin nada escrito, el día es hoy aunque la pantalla siga abierta desde ayer.
+    var day by rememberField<String?>(Format.today().toString(), title.isBlank(), r.id)
+    var notify by rememberField(true, false, r.id)
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("mascota-citas")) {
         ListTitle("Citas")

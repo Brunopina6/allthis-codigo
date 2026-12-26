@@ -21,7 +21,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,9 +96,13 @@ fun ForecastScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val today = Format.today()
     val r = remember(data, today) { Forecast.build(data, today) }
     val charges = remember(data, today) { ExpectedCharges.detect(data, today) }
-    var balance by remember { mutableStateOf(data.forecastBalanceCents?.let { Format.money(kotlin.math.abs(it)).removeSuffix(" €") }.orEmpty()) }
     // El teclado numérico del iPhone no tiene signo menos: «En números rojos» lo pone (también vale escribir «-120»). 0 € también vale.
-    var negative by remember { mutableStateOf((data.forecastBalanceCents ?: 0) < 0) }
+    // Importe y signo van juntos: si el saldo se guarda en otra pantalla y aquí no se ha tocado, se ve el nuevo.
+    var saves by rememberField(0)
+    var fromBank by rememberField(false)
+    val stored = data.forecastBalanceCents?.takeIf { !fromBank }?.let { Format.money(kotlin.math.abs(it)).removeSuffix(" €") to (it < 0) } ?: ("" to false)
+    var typed by rememberField(stored, true, saves)
+    val (balance, negative) = typed
     val parsed = Forecast.parseBalance(balance)?.let { if (negative && it > 0) -it else it }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Previsión", onBack, icon = AllThisIcons.Trend)
@@ -142,19 +145,19 @@ fun ForecastScreen(data: AppData, store: Store, onBack: () -> Unit) {
                                     store.acceptCsvBalance()
                                     // El campo es para el saldo «de hoy»: no se rellena con el del extracto (es de otro día) para que
                                     // «Guardar saldo» no lo vuelva a fechar hoy por error. El saldo estimado de hoy sale debajo.
-                                    balance = ""; negative = false
+                                    fromBank = true; saves++
                                 }, Modifier.testTag("prevision-usar-extracto"))
                                 SubtleButton("No, gracias", { store.dismissCsvBalance() }, Modifier.testTag("prevision-rechazar-extracto"))
                             }
                         }
                     }
-                    AllThisTextField(balance, { balance = it }, "Saldo de hoy (€)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("prevision-saldo"), number = true,
+                    AllThisTextField(balance, { typed = it to negative }, "Saldo de hoy (€)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("prevision-saldo"), number = true,
                         isError = balance.isNotBlank() && parsed == null)
-                    SubtleButton(if (negative) "En números rojos (−): sí" else "En números rojos (−): no", { negative = !negative },
+                    SubtleButton(if (negative) "En números rojos (−): sí" else "En números rojos (−): no", { typed = balance to !negative },
                         Modifier.testTag("prevision-saldo-negativo"))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PrimaryButton("Guardar saldo", { store.setForecastBalance(parsed, today) }, Modifier.testTag("prevision-guardar-saldo"), enabled = parsed != null)
-                        if (data.forecastBalanceCents != null) SubtleButton("Quitar saldo", { store.setForecastBalance(null, today); balance = ""; negative = false }, Modifier.testTag("prevision-quitar-saldo"))
+                        PrimaryButton("Guardar saldo", { store.setForecastBalance(parsed, today); fromBank = false; saves++ }, Modifier.testTag("prevision-guardar-saldo"), enabled = parsed != null)
+                        if (data.forecastBalanceCents != null) SubtleButton("Quitar saldo", { store.setForecastBalance(null, today); fromBank = false; saves++ }, Modifier.testTag("prevision-quitar-saldo"))
                     }
                     r.balanceToday?.let { b ->
                         Text("Saldo estimado hoy: ${Format.money(b)}", color = AllThisColors.Ink, modifier = Modifier.padding(top = 6.dp).testTag("prevision-saldo-hoy"))
@@ -281,13 +284,15 @@ fun FinanceReportScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val today = Format.today()
     // Por defecto, el mes pasado (el que ya está completo).
     val prev = kotlinx.datetime.LocalDate(today.year, today.month, 1).plus(-1, kotlinx.datetime.DateTimeUnit.MONTH)
-    var year by remember { mutableStateOf(prev.year) }
-    var month by remember { mutableStateOf(prev.month.ordinal + 1) }
-    var wholeYear by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var pdf by remember { mutableStateOf<ByteArray?>(null) }
-    val scope = rememberCoroutineScope()
+    var year by rememberField(prev.year)
+    var month by rememberField(prev.month.ordinal + 1)
+    var wholeYear by rememberField(false)
+    var msg by rememberField<String?>(null)
+    var pdf by rememberField<Pair<com.allthis.ios.data.MonthReport, ByteArray>?>(null)
+    val scope = rememberOpenScope()
     val report = remember(data, year, month) { MonthReports.build(data, year, month) }
+    // Si los datos cambian con el PDF ya hecho, ese PDF ya no es el informe que se ve.
+    androidx.compose.runtime.LaunchedEffect(report) { if (pdf != null && pdf?.first != report) { pdf = null; msg = "Los datos han cambiado: crea el PDF otra vez." } }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Informe y exportar", onBack, icon = AllThisIcons.Export)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -326,10 +331,10 @@ fun FinanceReportScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     }
                 }
                 PrimaryButton("Crear el PDF del informe", {
-                    pdf = PdfRender.render(MonthReports.doc(report))
+                    pdf = PdfRender.render(MonthReports.doc(report))?.let { report to it }
                     msg = if (pdf == null) "No se pudo crear el PDF. Prueba otra vez." else "PDF listo. Guárdalo en Documentos o compártelo."
                 }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("informe-pdf"), icon = AllThisIcons.Pdf)
-                pdf?.let { bytes ->
+                pdf?.takeIf { it.first == report }?.second?.let { bytes ->
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         SubtleButton("Guardar en Documentos", {
                             scope.launch {

@@ -1,5 +1,19 @@
 # Progreso
 
+## 26-dic-2026 · Finanzas y tarjetas de las fichas conservan lo escrito (hecho en el PC)
+
+- Primero se probó el fallo: 15 de las 16 pruebas iniciales fallaban por perder lo escrito; la otra tenía mal el nombre de un botón.
+- `ui/LateRead.kt`: un papel que se lee mientras se escribe a mano. Solo se enlaza al primer formulario abierto desde que se eligió; si ya se guardó algo o puede ser de otro, se ofrece revisarlo aparte. Lo usan tiques, nóminas, 10-T y multas.
+- `Format.today()` avisa a las pantallas cuando cambia el día (al volver a la app y cada minuto con ella abierta). El estado se crea al dibujar la app: creado en otro hilo, leerlo podía cerrar la app (comprobado con una prueba).
+- Editar un 10-T, una parada o un mantenimiento que cambia en otra pantalla recoge lo nuevo en lo que no se ha tocado; si se borra, no se vuelve a crear.
+- Una lectura se da por acabada después de guardar su texto. Antes, quien esperaba podía encontrarlo vacío y leer otra vez.
+- Un papel pedido para leer que no llegó a abrirse por el bloqueo se olvida.
+- Revisiones: 13 hallazgos en la primera y 3 en la segunda, corregidos con prueba. Los últimos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila (EXIT 0), 101 de 101 clases y 1.591 pruebas en el PC. 62 fallos provocados, 61 detectados (4 después de reforzar las pruebas); el otro no cambia nada, porque ya lo cubre otro efecto.
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** Face ID, teclado, cámara, fotos de iCloud, lectura real y medianoche con el teléfono dormido.
+- Encontrado, sin arreglar aún: si la app se bloquea durante un dictado en la bandeja, se pierde el botón de parar y la grabación seguiría en marcha. Es lo siguiente.
+- Sigue: bandeja y dictado, los demás formularios y la tabla de solo lectura.
+
 ## 25-dic-2026 · Garaje y trabajo conservan lo escrito (hecho en el PC)
 
 - Primero se probó el fallo: 9 de las 11 pruebas iniciales fallaban por perder lo escrito.

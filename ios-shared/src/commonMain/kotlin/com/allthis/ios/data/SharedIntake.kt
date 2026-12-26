@@ -139,4 +139,6 @@ object SharedHandoff {
     /** «Leer como certificado 10-T»: el documento ya guardado que abre el lector del 10-T. */
     fun putCertDoc(docId: String) { certDoc = docId }
     fun takeCertDoc(): String? = certDoc.also { certDoc = null }
+    /** Lo que nadie recogió porque se salió de su pantalla antes de abrirla (estaba bloqueada) se olvida: si no, aparecería otro día sin pedirlo. */
+    fun keepOnly(csvOpen: Boolean, payslipOpen: Boolean, certOpen: Boolean) { if (!csvOpen) csv = null; if (!payslipOpen) payslipDoc = null; if (!certOpen) certDoc = null }
 }

@@ -148,8 +148,9 @@ private fun Legend() {
 @Composable
 internal fun ErrandHistoryCard(r: Rec, store: Store) {
     val list = ErrandHistory.list(r)
-    var day by remember(r.id) { mutableStateOf<String?>(Format.today().toString()) }
-    var text by remember(r.id) { mutableStateOf("") }
+    var text by rememberField("", false, r.id)
+    // Sin nada escrito, el día es hoy aunque la pantalla siga abierta desde ayer.
+    var day by rememberField<String?>(Format.today().toString(), text.isBlank(), r.id)
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("gestion-historial")) {
         CardTitle("Historial")
@@ -179,18 +180,29 @@ internal fun ErrandHistoryCard(r: Rec, store: Store) {
 internal fun InventoryMaintCard(r: Rec, store: Store) {
     val today = Format.today()
     val list = InventoryMaint.list(r)
-    var editing by remember(r.id) { mutableStateOf<Maint?>(null) }
-    var tplTitle by remember(r.id) { mutableStateOf(InventoryMore.templateOptions.first()) }
-    var title by remember(r.id) { mutableStateOf("") }
-    var every by remember(r.id) { mutableStateOf("") }
-    var unit by remember(r.id) { mutableStateOf("Meses") }
-    var last by remember(r.id) { mutableStateOf<String?>(null) }
-    var notify by remember(r.id) { mutableStateOf(true) }
-    var note by remember(r.id) { mutableStateOf("") }
+    var editing by rememberField<Maint?>(null, false, r.id)
+    var tplTitle by rememberField(InventoryMore.templateOptions.first(), false, r.id)
+    var title by rememberField("", false, r.id)
+    var every by rememberField("", false, r.id)
+    var unit by rememberField("Meses", false, r.id)
+    var last by rememberField<String?>(null, false, r.id)
+    var notify by rememberField(true, false, r.id)
+    var note by rememberField("", false, r.id)
     fun clear() { editing = null; tplTitle = InventoryMore.templateOptions.first(); title = ""; every = ""; unit = "Meses"; last = null; notify = true; note = "" }
+    fun tplOf(m: Maint) = InventoryMaint.template(m)?.title ?: InventoryMore.templateOptions.first()
+    fun unitOf(m: Maint) = if (m.unit == "Días") "Días" else "Meses"
     fun edit(m: Maint) {
-        editing = m; tplTitle = InventoryMaint.template(m)?.title ?: InventoryMore.templateOptions.first(); title = m.title
-        every = m.every?.toString().orEmpty(); unit = if (m.unit == "Días") "Días" else "Meses"; last = m.last; notify = m.notify; note = m.note
+        editing = m; tplTitle = tplOf(m); title = m.title
+        every = m.every?.toString().orEmpty(); unit = unitOf(m); last = m.last; notify = m.notify; note = m.note
+    }
+    // El que se está cambiando, como está ahora: «Hecho hoy» con el formulario abierto también cuenta, y si se borra no se vuelve a crear.
+    val now = editing?.let { e -> list.firstOrNull { it.id == e.id } }
+    androidx.compose.runtime.LaunchedEffect(now, editing) {
+        val was = editing ?: return@LaunchedEffect
+        if (now == null) clear() else if (now != was) {
+            tplTitle = adopted(tplTitle, tplOf(was), tplOf(now)); title = adopted(title, was.title, now.title); every = adopted(every, was.every?.toString().orEmpty(), now.every?.toString().orEmpty())
+            unit = adopted(unit, unitOf(was), unitOf(now)); last = adopted(last, was.last, now.last); notify = adopted(notify, was.notify, now.notify); note = adopted(note, was.note, now.note); editing = now
+        }
     }
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("inventario-mantenimientos")) {
@@ -240,7 +252,7 @@ internal fun InventoryMaintCard(r: Rec, store: Store) {
         val valid = (title.isNotBlank() || tpl != null) && !badEvery
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CardSaveButton(form, if (editing == null) "Añadir mantenimiento" else "Guardar cambios", {
-                store.saveInventoryMaint(r.id, (editing ?: Maint("")).copy(title = title, tpl = tpl?.key.orEmpty(), every = every.trim().toIntOrNull(), unit = unit,
+                store.saveInventoryMaint(r.id, (now ?: editing ?: Maint("")).copy(title = title, tpl = tpl?.key.orEmpty(), every = every.trim().toIntOrNull(), unit = unit,
                     last = last, notify = notify, note = note))
                 clear()
             }, Modifier.weight(1f).testTag("mantenimiento-guardar"), short = if (editing == null) "Añadir" else "Guardar", enabled = valid, icon = if (editing == null) AllThisIcons.Add else AllThisIcons.Check)

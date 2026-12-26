@@ -122,10 +122,11 @@ fun FinanceScreen(
     var amount by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(expenseCats.first()) }
     var note by rememberSaveable { mutableStateOf("") }
-    var date by rememberSaveable { mutableStateOf(today.toString()) }
-    var newCat by remember { mutableStateOf<String?>(null) }
+    // Sin nada escrito, el día es hoy aunque la pantalla siga abierta desde ayer.
+    var date by rememberField(today.toString(), editingId == null && amount.isBlank() && note.isBlank())
+    var newCat by rememberSaveable { mutableStateOf<String?>(null) }
     var filter by rememberSaveable { mutableStateOf("Todos") }
-    var showHeld by remember { mutableStateOf(false) }
+    var showHeld by rememberSaveable { mutableStateOf(false) }
     var heldDelete by remember { mutableStateOf<Movement?>(null) }
     val focus = LocalFocusManager.current
     val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -251,6 +252,8 @@ fun FinanceScreen(
                             if (cents!! > 0) { onAddTransfer(cents, note, validDate!!); showHeld = true }
                         } else if (refund && onAddRefund != null) onAddRefund(cents!!, category, note, validDate!!)
                         else onAdd(cents!!, income, category, note, validDate!!)
+                        // El día del que se ha corregido no se queda para el siguiente.
+                        if (ed != null) date = today.toString()
                         editingId = null; amount = ""; note = ""; focus.clearFocus()
                     }, Modifier.fillMaxWidth().testTag("guardar-movimiento"), enabled = cents != null && validDate != null, icon = if (ed != null) AllThisIcons.Check else AllThisIcons.Add)
                 }

@@ -85,6 +85,7 @@ fun SinkingFundsScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val today = Format.today()
     val proposals = remember(data, today) { Provisions.detect(data, today) }
     val funds = data.sinkingFunds.filter { it.doneAt == 0L }
+    val cards = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var confirm by remember { mutableStateOf<SinkingFund?>(null) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Huchas y recibos anuales", onBack, icon = AllThisIcons.Wallet)
@@ -109,8 +110,8 @@ fun SinkingFundsScreen(data: AppData, store: Store, onBack: () -> Unit) {
             if (funds.isEmpty()) item {
                 EmptyState(AllThisIcons.Wallet, "Sin huchas", "Crea una con una propuesta de arriba o a mano (Reyes, vuelta al cole, vacaciones…).")
             }
-            items(funds, key = { "f-" + it.id }) { f -> FundCard(f, data, store, today) { confirm = f } }
-            item { NewFundCard(store, today) }
+            funds.forEach { f -> card(cards, "f-" + f.id) { FundCard(f, data, store, today) { confirm = f } } }
+            card(cards, "nueva") { NewFundCard(store, today) }
         } }
     }
     confirm?.let { f ->
@@ -139,7 +140,7 @@ private fun ProvisionCard(p: Provision, store: Store, today: kotlinx.datetime.Lo
 private fun FundCard(f: SinkingFund, data: AppData, store: Store, today: kotlinx.datetime.LocalDate, onDelete: () -> Unit) {
     val plan = Provisions.plan(f, today)
     val paid = remember(data, f) { Provisions.charged(data, f, today) }
-    var other by remember(f.id) { mutableStateOf("") }
+    var other by rememberField("", false, f.id)
     AllThisCard(Modifier.fillMaxWidth().testTag("hucha-${f.id}")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(f.label, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -178,10 +179,10 @@ private fun FundCard(f: SinkingFund, data: AppData, store: Store, today: kotlinx
 
 @Composable
 private fun NewFundCard(store: Store, today: kotlinx.datetime.LocalDate) {
-    var name by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
-    var due by remember { mutableStateOf(today.plus(3, DateTimeUnit.MONTH).toString()) }
-    var every by remember { mutableStateOf(12) }
+    var name by rememberField("")
+    var amount by rememberField("")
+    var due by rememberField(today.plus(3, DateTimeUnit.MONTH).toString(), name.isBlank() && amount.isBlank())
+    var every by rememberField(12)
     val cents = Format.parseMoney(amount)
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("hucha-nueva")) {
@@ -236,7 +237,8 @@ fun SharedSpendScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val from = today.plus(-90, DateTimeUnit.DAY).toString()
     val recent = data.movements.filter { !it.income && MoveKind.counts(it) && it.kind != MoveKind.TRANSFER && it.date >= from }
         .sortedByDescending { it.date }.take(40)
-    var open by remember { mutableStateOf<String?>(null) }
+    val cards = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+    var open by rememberField<String?>(null)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("A medias y Bizum", onBack, icon = AllThisIcons.Handshake)
         CardSaveArea { LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -277,7 +279,7 @@ fun SharedSpendScreen(data: AppData, store: Store, onBack: () -> Unit) {
             }
             item { Title("Marcar un gasto a medias") }
             if (recent.isEmpty()) item { Soft("No hay gastos en los últimos 90 días.") }
-            items(recent, key = { "m-" + it.id }) { m -> ShareEditor(m, data, store, open == m.id) { open = if (open == m.id) null else m.id } }
+            recent.forEach { m -> card(cards, "m-" + m.id) { ShareEditor(m, data, store, open == m.id) { open = if (open == m.id) null else m.id } } }
         } }
     }
 }
@@ -285,6 +287,10 @@ fun SharedSpendScreen(data: AppData, store: Store, onBack: () -> Unit) {
 @Composable
 private fun ShareEditor(m: Movement, data: AppData, store: Store, expanded: Boolean, onToggle: () -> Unit) {
     val shares = data.sharedExpenses.filter { it.movementId == m.id }
+    // Fuera de lo desplegado: abrir otro gasto y volver no borra lo que se estaba poniendo en este.
+    var person by rememberField("")
+    var parts by rememberField(1)
+    var custom by rememberField("")
     val form = rememberCardForm()
     AllThisCard(Modifier.fillMaxWidth().cardForm(form).testTag("medias-gasto-${m.id}"), contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), onClick = onToggle) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -295,9 +301,6 @@ private fun ShareEditor(m: Movement, data: AppData, store: Store, expanded: Bool
             Text("−" + Format.money(m.cents), color = AllThisColors.Ink)
         }
         if (expanded) {
-            var person by remember(m.id) { mutableStateOf("") }
-            var parts by remember(m.id) { mutableStateOf(1) }
-            var custom by remember(m.id) { mutableStateOf("") }
             val owed = if (parts > 0) SharedSpend.equalShare(m.cents, parts) else Format.parseMoney(custom)
             AllThisTextField(person, { person = it }, "A medias con… (nombre)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("medias-persona-${m.id}"))
             ChoiceChips(listOf(1, 2, 3, 0), parts, { when (it) { 1 -> "La mitad"; 2 -> "Entre 3"; 3 -> "Entre 4"; else -> "Otra cantidad" } }, { parts = it }, Modifier.padding(top = 6.dp))

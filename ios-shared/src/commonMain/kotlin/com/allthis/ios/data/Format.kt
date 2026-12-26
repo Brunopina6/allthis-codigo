@@ -1,5 +1,7 @@
 package com.allthis.ios.data
 
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -16,7 +18,15 @@ object Format {
     /** El reloj del iPhone; las pruebas lo mueven para ver qué pasa al cambiar de día. */
     internal var clock: Clock = Clock.System
     @OptIn(ExperimentalTime::class)
-    fun today(): LocalDate = clock.todayIn(TimeZone.currentSystemDefault())
+    private fun realToday(): LocalDate = clock.todayIn(TimeZone.currentSystemDefault())
+    /** El último día que han visto las pantallas. Lo pone la app al dibujarse ([watchDay]): creado en otro hilo mientras se dibuja, leerlo fallaría. */
+    private var seen: MutableState<LocalDate>? = null
+    /** Solo desde la composición de la app. */
+    fun watchDay() { seen = mutableStateOf(realToday()) }
+    /** Hoy. Una pantalla que lo use se vuelve a dibujar cuando [newDay] ve que ha cambiado. */
+    fun today(): LocalDate { seen?.value; return realToday() }
+    /** La app vuelve a verse o han dado las doce: si es otro día, las pantallas abiertas se enteran. */
+    fun newDay() { val s = seen ?: return; realToday().let { if (it != s.value) s.value = it } }
 
     fun date(iso: String): String = runCatching { LocalDate.parse(iso) }.getOrNull()?.let { "${it.day} ${months[it.month.ordinal]} ${it.year}" } ?: iso
 

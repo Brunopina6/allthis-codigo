@@ -84,6 +84,9 @@ internal fun <T> rememberField(stored: T, follow: Boolean = false, vararg of: An
     return f.state
 }
 
+/** Un campo de algo que se está cambiando y que en otro sitio pasó de [was] a [now]: si aquí no se ha tocado, lo nuevo. */
+internal fun <T> adopted(mine: T, was: T, now: T): T = if (mine == was) now else mine
+
 /**
  * Una tarjeta con formulario dentro de una lista. La lista olvida lo de las tarjetas que no están a la vista cuando se bloquea la pantalla;
  * [cards] se guarda con la pantalla ([rememberSaveableStateHolder], fuera de la lista) y las recuerda todas.

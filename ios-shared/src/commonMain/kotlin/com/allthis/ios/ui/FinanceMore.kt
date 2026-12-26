@@ -161,10 +161,10 @@ fun BankInfoCard(onCsv: () -> Unit, onCapture: () -> Unit) {
 @Composable
 fun FinanceStatsScreen(data: AppData, onBack: () -> Unit) {
     val today = Format.today()
-    var byYear by remember { mutableStateOf(false) }
-    var year by remember { mutableStateOf(today.year) }
-    var month by remember { mutableStateOf(today.month.ordinal + 1) }
-    var income by remember { mutableStateOf(false) }
+    var byYear by rememberField(false)
+    var year by rememberField(today.year)
+    var month by rememberField(today.month.ordinal + 1)
+    var income by rememberField(false)
     val period = FinStats.inPeriod(data.movements, year, if (byYear) null else month)
     val slices = FinStats.byCategory(period, income)
     val total = slices.sumOf { it.second }
@@ -338,16 +338,16 @@ private fun DailyBars(values: List<Long>, color: Color, modifier: Modifier) {
 
 @Composable
 fun CsvImportScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    var text by remember { mutableStateOf("") }
-    var rows by remember { mutableStateOf<List<CsvPreview>>(emptyList()) }
-    var chosen by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
-    var cats by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var keep by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var open by remember { mutableStateOf<String?>(null) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var text by rememberField("")
+    var rows by rememberField<List<CsvPreview>>(emptyList())
+    var chosen by rememberField<Map<String, Boolean>>(emptyMap())
+    var cats by rememberField<Map<String, String>>(emptyMap())
+    var keep by rememberField<Set<String>>(emptySet())
+    var open by rememberField<String?>(null)
+    var msg by rememberField<String?>(null)
     // Saldo con el que acaba el extracto (columna «Saldo»), para proponerlo en la Previsión al importar.
-    var endBalance by remember { mutableStateOf<Pair<String, Long>?>(null) }
-    var notes by remember { mutableStateOf<List<String>>(emptyList()) }
+    var endBalance by rememberField<Pair<String, Long>?>(null)
+    var notes by rememberField<List<String>>(emptyList())
     fun show(res: com.allthis.ios.data.CsvResult) {
         endBalance = BankCsv.finalBalance(res.rows)
         rows = BankCsv.preview(res.rows, store.data.value)
@@ -396,7 +396,8 @@ fun CsvImportScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     }
                     msg = store.savedOr("Añadidos $n movimientos a Finanzas." + (note?.let { " $it" } ?: ""))
                     rows = BankCsv.preview(rows.map { it.tx }, store.data.value)
-                    chosen = rows.associate { it.source to (it.status == CsvPreview.Status.NEW) }
+                    // Lo que se dejó sin marcar sigue sin marcar.
+                    chosen = rows.associate { it.source to (it.status == CsvPreview.Status.NEW && chosen[it.source] == true) }
                 }, Modifier.fillMaxWidth().testTag("csv-importar"), enabled = toAdd.isNotEmpty(), icon = AllThisIcons.Add)
                 // Un extracto que ya estaba importado entero (por ejemplo, de antes de leer la columna «Saldo»): su saldo también se
                 // puede llevar a la Previsión, que lo propone con confirmación.
@@ -455,9 +456,9 @@ fun CsvImportScreen(data: AppData, store: Store, onBack: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SplitScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    var openId by remember { mutableStateOf<String?>(null) }
-    var name by remember { mutableStateOf("") }
-    var people by remember { mutableStateOf("") }
+    var openId by rememberField<String?>(null)
+    var name by rememberField("")
+    var people by rememberField("")
     var confirm by remember { mutableStateOf<SplitGroup?>(null) }
     val group = data.splitGroups.firstOrNull { it.id == openId }
     Column(Modifier.fillMaxSize()) {
@@ -494,11 +495,12 @@ fun SplitScreen(data: AppData, store: Store, onBack: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SplitGroupDetail(g: SplitGroup, store: Store) {
-    var title by remember(g.id) { mutableStateOf("") }
-    var amount by remember(g.id) { mutableStateOf("") }
-    var payer by remember(g.id) { mutableStateOf(g.people.first()) }
-    var among by remember(g.id) { mutableStateOf(g.people.toSet()) }
-    var day by remember(g.id) { mutableStateOf(Format.today().toString()) }
+    var title by rememberField("", false, g.id)
+    var amount by rememberField("", false, g.id)
+    // Sin nada escrito, el día es hoy aunque la pantalla siga abierta desde ayer.
+    var day by rememberField(Format.today().toString(), title.isBlank() && amount.isBlank(), g.id)
+    var payer by rememberField(g.people.first(), false, g.id)
+    var among by rememberField(g.people.toSet(), false, g.id)
     val cents = Format.parseMoney(amount)
     val balances = Split.balances(g)
     val transfers = Split.settle(balances)
@@ -598,8 +600,9 @@ private fun SectionTitle(t: String) = Text(t, style = MaterialTheme.typography.t
 private fun SubscriptionExtras(r: Rec, store: Store) {
     val today = Format.today()
     val next = Subs.next(r, today)
-    var price by remember(r.id) { mutableStateOf("") }
-    var since by remember(r.id) { mutableStateOf(today.toString()) }
+    var price by rememberField("", false, r.id)
+    // Sin nada escrito, el día es hoy aunque la pantalla siga abierta desde ayer.
+    var since by rememberField(Format.today().toString(), price.isBlank(), r.id)
     val cents = Format.parseMoney(price)
     AllThisCard(Modifier.fillMaxWidth()) {
         SectionTitle("Cobros")
@@ -642,8 +645,9 @@ private fun SubscriptionExtras(r: Rec, store: Store) {
 
 @Composable
 private fun DebtExtras(r: Rec, store: Store) {
-    var amount by remember(r.id) { mutableStateOf("") }
-    var day by remember(r.id) { mutableStateOf(Format.today().toString()) }
+    var amount by rememberField("", false, r.id)
+    // Sin nada escrito, el día es hoy aunque la pantalla siga abierta desde ayer.
+    var day by rememberField(Format.today().toString(), amount.isBlank(), r.id)
     val cents = Format.parseMoney(amount)
     var askDelete by remember(r.id) { mutableStateOf<RecEntry?>(null) }
     askDelete?.let { e -> ConfirmDelete("¿Quitar el pago de ${Format.money(e.cents ?: 0)} del ${Format.date(e.date)}?", { store.removeRecEntry(r.id, e); askDelete = null }, { askDelete = null }) }
@@ -671,9 +675,8 @@ private fun DebtExtras(r: Rec, store: Store) {
 private fun LoanExtras(r: Rec, store: Store) {
     val table = LoanCalc.of(r)
     val today = Format.today()
-    var all by remember(r.id) { mutableStateOf(false) }
-    var amount by remember(r.id) { mutableStateOf("") }
-    var day by remember(r.id) { mutableStateOf(today.toString()) }
+    var all by rememberField(false, false, r.id)
+    var amount by rememberField("", false, r.id)
     val cents = Format.parseMoney(amount)
     AllThisCard(Modifier.fillMaxWidth().testTag("cuadro")) {
         SectionTitle("Cuadro de amortización")
@@ -707,8 +710,10 @@ private fun LoanExtras(r: Rec, store: Store) {
         }
         SubtleButton(if (all) "Ver solo las próximas" else "Ver las ${table.rows.size} cuotas", { all = !all })
     }
-    var kind by remember(r.id) { mutableStateOf(com.allthis.ios.data.LoanEvents.EXTRA) }
-    var rate by remember(r.id) { mutableStateOf("") }
+    var kind by rememberField(com.allthis.ios.data.LoanEvents.EXTRA, false, r.id)
+    var rate by rememberField("", false, r.id)
+    // Sin nada escrito, el día es hoy aunque la pantalla siga abierta desde ayer.
+    var day by rememberField(Format.today().toString(), amount.isBlank() && rate.isBlank(), r.id)
     val newRate = rate.replace(',', '.').toDoubleOrNull()?.takeIf { it in 0.0..100.0 }
     // Quitar una amortización o un cambio de tipo rehace el cuadro entero: se confirma antes.
     var askDelete by remember(r.id) { mutableStateOf<RecEntry?>(null) }
@@ -757,7 +762,7 @@ private fun LoanExtras(r: Rec, store: Store) {
 @Composable
 private fun ToFinanceExtras(r: Rec, store: Store) {
     val linked = store.movementFor("rec:${r.id}", r.extra["movement"])
-    var category by remember(r.id) { mutableStateOf(if (r.kind == "order") "Otros" else "Casa") }
+    var category by rememberField(if (r.kind == "order") "Otros" else "Casa", false, r.id)
     AllThisCard(Modifier.fillMaxWidth()) {
         SectionTitle("Gasto en Finanzas")
         if (linked != null) Text("Apuntado: ${Format.money(linked.cents)} el ${Format.date(linked.date)} (${linked.category}).", color = AllThisColors.SageDeep, modifier = Modifier.testTag("en-finanzas"))

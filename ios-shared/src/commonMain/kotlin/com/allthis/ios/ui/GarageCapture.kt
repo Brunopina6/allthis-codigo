@@ -173,8 +173,10 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
     // Si la que se está cambiando se borra, el formulario se cierra: al guardar se perdería sin decirlo.
     androidx.compose.runtime.LaunchedEffect(data.records) { if (editing != null && data.records.none { it.id == editing?.id }) { form = false; editing = null } }
 
+    val late by rememberField(LateRead())
+
     fun open(r: Rec?, parsed: com.allthis.ios.data.ParsedFine? = null, doc: String? = null) {
-        editing = r; docId = doc ?: r?.extra?.get(Fines.KEY_DOC)
+        late.left(docId); late.opened(); editing = r; docId = doc ?: r?.extra?.get(Fines.KEY_DOC)
         concept = r?.title ?: parsed?.concept.orEmpty()
         notified = r?.date ?: parsed?.notified ?: today.toString()
         amount = (r?.amountCents ?: parsed?.amountCents)?.let { Format.money(it).removeSuffix(" €") }.orEmpty()
@@ -192,19 +194,18 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
             Hint("Plazo ORIENTATIVO: 20 días naturales desde el día siguiente a la notificación; si acaba en sábado, domingo o festivo nacional, pasa al siguiente hábil. " +
                 "No cuento los festivos de tu comunidad ni de tu municipio, y AllThis no se conecta con la DGT: compruébalo en la notificación o en miDGT.")
             if (!form) {
-                CaptureButtons("multa", busy, { path, name, source ->
-                    busy = true; msg = null
-                    importAndRead(store, scope, path, name, source) { id, text, problem ->
+                val read = read@{ id: String?, text: String, problem: String? ->
                         busy = false
-                        if (id == null) { msg = problem ?: "No se pudo guardar el archivo."; return@importAndRead }
+                        if (id == null) { msg = problem ?: "No se pudo guardar el archivo."; return@read }
                         val p = FineParser.parse(text)
                         // Se empezó a escribir otra mientras se leía: no se pisa; si es nueva, la notificación queda enlazada.
                         if (form) {
-                            val link = editing == null && docId == null
+                            val link = late.whileTyping(id, editing == null && docId == null)
                             if (link) docId = id
-                            msg = if (link) "La notificación está guardada en Documentos y enlazada a esta multa. No he cambiado lo que has escrito." else "La notificación está guardada en Documentos. No he cambiado lo que estás escribiendo."
-                            return@importAndRead
+                            msg = if (link) "La notificación está guardada en Documentos y enlazada a esta multa. No he cambiado lo que has escrito." else "La notificación está guardada en Documentos. No he cambiado lo que estás escribiendo; cuando acabes, puedes revisar lo leído."
+                            return@read
                         }
+                        if (late.afterSaving(id)) { msg = LateRead.SAVED; return@read }
                         open(null, p, id)
                         msg = sentences(missingPages(store, id), when {
                             text.isBlank() -> "No se ha podido leer texto${problem?.let { " ($it)" }.orEmpty()}. La notificación está guardada en Documentos: rellena los datos a mano."
@@ -212,8 +213,9 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
                             p.notified == null -> "Leída la notificación (guardada en Documentos). No dice la fecha de notificación: pon el día en que la recibiste."
                             else -> "Leída la notificación (guardada en Documentos). Revisa los datos antes de guardar."
                         })
-                    }
-                }) { msg = it }
+                }
+                CaptureButtons("multa", busy, { path, name, source -> busy = true; msg = null; late.reading(); importAndRead(store, scope, path, name, source, read) }, late = late) { msg = it }
+                LateReadOffer(late, "multa") { readDocText(store, it, read) }
                 SubtleButton("Apuntarla a mano", { open(null); msg = null }, Modifier.testTag("multa-mano"), icon = AllThisIcons.Edit)
             }
             if (busy) Text("Leyendo la notificación…", color = AllThisColors.InkSoft, modifier = Modifier.testTag("multa-leyendo"))
@@ -233,6 +235,7 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
             if (plate.isNotBlank() && v.place.isNotBlank() && clean(plate) != clean(v.place))
                 Text("La matrícula de la notificación (${plate}) no es la de ${v.title} (${v.place}). Comprueba que la multa es de este vehículo.",
                     style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("multa-matricula-aviso"))
+            LateReadUnlink(late, docId, "multa") { docId = null; msg = LateRead.UNLINKED }
             infraction?.let { Hint("Día de la infracción según la notificación: ${Format.date(it)}") }
             notified?.let(com.allthis.ios.data.Days::parse)?.let { n ->
                 val end = Fines.deadline(n)
@@ -248,9 +251,9 @@ internal fun FinesPanel(v: Rec, data: AppData, store: Store) {
                     if (id != null) docId?.let { d -> store.data.value.docs.firstOrNull { it.id == d } }?.let { doc ->
                         if (doc.recId == null) store.saveDoc(doc.copy(recId = id, category = "Coche", title = "Multa " + (file.trim().ifBlank { notified?.let(Format::date).orEmpty() })))
                     }
-                    form = false; editing = null; msg = null
+                    form = false; editing = null; msg = null; late.saved()
                 }, Modifier.weight(1f).testTag("multa-guardar"), closes = true, enabled = notified != null && (amount.isBlank() || cents != null))
-                SubtleButton("Cancelar", { form = false; editing = null }, Modifier.testTag("multa-cancelar"))
+                SubtleButton("Cancelar", { late.left(docId); form = false; editing = null }, Modifier.testTag("multa-cancelar"))
             }
         }
         Fines.forVehicle(data.records, v).sortedWith(compareBy({ if (Fines.isOpen(it)) 0 else 1 }, { Fines.deadline(it)?.toString() ?: "9999" })).forEach { r ->

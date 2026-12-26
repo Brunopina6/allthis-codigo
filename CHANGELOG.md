@@ -1,5 +1,16 @@
 # Changelog
 
+## Sin versión · Finanzas y fichas no pierden lo escrito · 26-dic-2026 · sin publicar
+
+- Lo que escribes en Finanzas (tiques, nóminas, 10-T, extractos, gastos compartidos y a medias, huchas, previsión) y en las tarjetas de deudas, préstamos, suscripciones, seguros, viajes, mascotas, gestiones e inventario sigue ahí tras un bloqueo.
+- Un papel que acaba de leerse mientras escribes a mano no borra lo escrito. Se enlaza solo si es seguro que es el mismo, se puede quitar, y si no, queda «Revisar el papel leído». También en multas.
+- «Hecho hoy» con el mantenimiento a medio editar ya no se deshace al guardar.
+- Corregir un gasto antiguo ya no deja su fecha puesta para el siguiente.
+- Lo que desmarcas de un extracto sigue desmarcado después de importar.
+- Una nómina con retención de 0,00 € ya se puede guardar.
+- Con la app abierta de un día para otro, «hoy» cambia solo en las pantallas abiertas.
+- Lo escrito se guarda solo en memoria: si iOS cierra la app, se pierde.
+
 ## Sin versión · Garaje y trabajo no pierden lo escrito · 25-dic-2026 · sin publicar
 
 - Lo que escribes en el garaje (ficha, repostajes, mantenimiento, gastos y multas) y en trabajo (empleo, día, turnos tipo, pluses y cuadrante) sigue ahí tras un bloqueo, al cambiar de pestaña o al mover la lista.

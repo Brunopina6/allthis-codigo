@@ -470,7 +470,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     ThemeState.current = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
     // Una pila nueva empieza sin pregunta pendiente del Asistente (la memoria es del proceso y podía sobrevivir a la pila).
     // Comparar documentos: lo leído solo vive mientras su pantalla sigue abierta, aunque el bloqueo la tape.
-    val stack = remember { com.allthis.ios.ui.AssistantMemory.forget(); mutableStateListOf<Screen>(Screen.Home).apply { if (start != Screen.Home) add(start) } }
+    val stack = remember { Format.watchDay(); com.allthis.ios.ui.AssistantMemory.forget(); mutableStateListOf<Screen>(Screen.Home).apply { if (start != Screen.Home) add(start) } }
     val focus = LocalFocusManager.current
     // Abrir el Asistente hacia delante (desde el Inicio, un enlace…) empieza de cero: la pregunta de «Preguntar» solo vuelve al
     // regresar con «Volver» desde el dato que se abrió. Antes se quedaba guardada y aparecía horas después (9-dic, segunda ronda).
@@ -523,6 +523,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             lockGate.background(store.data.value, store.readable, Store.now())
         }
         val stopFg = Biometrics.onForeground {
+            Format.newDay()
             // Si iOS arrancó la app en segundo plano con el iPhone bloqueado, ahora se pueden leer los datos (10-dic).
             store.retryIfUnreadable()
             // Después de leerlos: la puerta decide con el bloqueo de verdad (nunca con los datos vacíos del arranque en segundo plano).
@@ -551,6 +552,10 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         val stop = com.allthis.ios.data.AutomationHooks.install()
         onDispose { stop() }
     }
+    // La app abierta a medianoche: «hoy» cambia en lo que se está viendo. A ratos cortos: con el iPhone dormido una espera larga no avanza.
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(60_000); Format.newDay() } }
+    val opened = stack.toList()
+    LaunchedEffect(opened) { com.allthis.ios.data.SharedHandoff.keepOnly(Screen.CsvImport in opened, Screen.Payslip in opened, Screen.Cert10T in opened) }
     // IA local (plan 3.7): modelo elegido y «Usar la IA local».
     LaunchedEffect(data.aiModelId, data.aiEnabled) { runCatching { com.allthis.ios.data.LocalAiModel.configure(data.aiModelId, data.aiEnabled) } }
     // Base común (10-dic): al abrir, al volver a primer plano y cuando cambia Recordatorios con la app abierta se leen los buzones
