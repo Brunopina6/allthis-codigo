@@ -24,6 +24,10 @@ final class SheetLockTests: XCTestCase {
         app.launchEnvironment["ALLTHIS_PRUEBA_HOJA"] = what
         app.launch()
         XCTAssertTrue(behind.waitForExistence(timeout: 60), "No se abre la prueba")
+        // Se empieza sin copias de otra prueba: las quita la misma limpieza que hace la app al abrirse.
+        expectation(for: NSPredicate(format: "label == %@", "temporales 0"), evaluatedWith: behind)
+        waitForExpectations(timeout: 10)
+        app.buttons["hoja-abrir"].tap()
         let end = Date().addingTimeInterval(40)
         while behind.exists && behind.isHittable && Date() < end { usleep(300_000) }
         sleep(2)
@@ -40,6 +44,7 @@ final class SheetLockTests: XCTestCase {
         XCTAssertTrue(clear(within: 15), "El documento sigue a la vista")
         shot("hoja-vista-2-vuelta")
         sleep(1)
+        XCTAssertEqual(app.staticTexts["hoja-creadas"].label, "creadas 1", "No se había creado la copia: la prueba no vale")
         XCTAssertEqual(behind.label, "temporales 0", "Queda la copia descifrada")
     }
 
@@ -48,6 +53,7 @@ final class SheetLockTests: XCTestCase {
         XCTAssertTrue(clear(within: 15), "La hoja de compartir sigue abierta")
         shot("hoja-compartir-2-vuelta")
         sleep(1)
+        XCTAssertEqual(app.staticTexts["hoja-creadas"].label, "creadas 1", "No se había creado la copia: la prueba no vale")
         XCTAssertEqual(behind.label, "temporales 0", "Queda la copia descifrada")
     }
 

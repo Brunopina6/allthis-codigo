@@ -11,6 +11,9 @@ import platform.Foundation.NSTemporaryDirectory
  */
 @OptIn(ExperimentalForeignApi::class)
 object SheetCheck {
+    /** Como la app al abrirse (MainViewController), que aquí no se llega a crear. */
+    fun start() { SharedTemp.sweep() }
+
     fun open(share: Boolean, guarded: Boolean) {
         val d = AppData(lockedNodes = if (guarded) listOf("files.documents") else emptyList())
         Biometrics.onBackground { SheetGuard.leave(d, readable = true, vaultOpen = false, canAuth = true) }

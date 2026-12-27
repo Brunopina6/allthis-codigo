@@ -1,5 +1,33 @@
 # Progreso
 
+## 27-dic-2026 · El color no gira el vídeo: demostrado en un Mac, no en un iPhone
+
+- Ejecución 52115575262, commit `c83713c`, en ROJO por otras 3 pruebas.
+- **Orientación, PASA:** `testElColorNoGiraElVideo`, 159 comprobaciones y 0 fallos con el compositor real de Swift. Horizontal y vertical, giros 0, 90, 180 y 270, espejo; tal cual, girado, ampliado y con bandas. Con color, sin color y al quitarlo: misma orientación, encuadre y medidas, en los fotogramas del montaje y en lo exportado. Con el ajuste antiguo sale del revés, como en el iPhone de Bruno.
+- **Vídeo en pantalla, ROJO y sin conclusión:** el reproductor del simulador no carga el montaje ni sin color. La app no guardaba el motivo; ahora apunta el código del error en el registro técnico y la prueba lo enseña.
+- **Vista previa protegida, ROJO por la prueba:** el documento se cierra y su copia se borra. La pantalla de prueba volvía a abrirlo sola y contaba además la copia de la prueba anterior: la captura dice 1 y un segundo después 2. Ahora lo abre un toque, una vez, empieza sin copias y exige que la copia se haya creado.
+- **Sin nada protegido, ROJO por la prueba:** la app tardó 35 s en arrancar y la hoja ya tapaba el texto buscado. La abre el mismo toque.
+- **Compartir protegido, PASA.**
+- El resto de la ejecución, PASA: `testUsoCompleto` y `testZAlrededorConRedReal`, 2 de 2.
+- Las tres pruebas corregidas están PENDIENTES de ejecutar. **Nada de esto está validado en un iPhone.**
+
+## 27-dic-2026 · Batería por descubrimiento sobre `451bbbd`
+
+- 235 clases descubiertas en lo compilado y ejecutadas, todas con EXIT 0. 3.293 pruebas: 3.291 bien, 0 fallos, 2 omitidas, 0 ignoradas.
+- Omitidas: `BuscadorArchivosTest.redReal` (sale a internet) y `RecorridosTest.archivosReales` (necesita archivos reales).
+- Alcance: solo las pruebas de PC de `ios-shared`. No cuenta Android ni Swift. Hay código posterior: se repite sobre el commit final antes de la IPA.
+
+## 27-dic-2026 · Privacidad: segunda entrega (hecho en el PC)
+
+- Los archivos que creas o eliges (escaneos, PDF, fotos, contactos, códigos QR, tiques por leer) llevan la protección completa de iOS. Los vídeos, las descargas y las notas de voz no, a propósito: siguen con la pantalla bloqueada.
+- El Asistente con un modelo de tu red no sigue redirecciones: el texto no acaba en otro servidor. `Http.request` no cambia.
+- Una copia comprimida que declara un tamaño imposible se rechaza antes de reservar memoria.
+- Textos exactos sobre la copia del iPhone en iCloud y el uso de la ubicación.
+- Pruebas: `PrivacidadRestoTest` (3) y 13 clases que usan ese código, 251 en total, bien. Kotlin para iPhone y simulador compila (EXIT 0). La protección con el iPhone bloqueado solo se puede comprobar en un iPhone.
+- Revisión independiente de lo pendiente: 0 críticos, 0 altos, 3 medios, 5 bajos. Corregidos: Ajustes prometía cifrado para todo (ahora dice qué queda fuera), el buzón del coche guardaba sin proteger lo ilegible, una prueba no detectaba si se volvía a seguir redirecciones, la memoria al abrir un ZIP (tope de 512 MB por entrada), los avisos si iOS no aplica la protección, y los textos sobre motivos de varios tonos.
+- Una foto o un QR que se comparten nada más hacerlos usan `completeUnlessOpen` (iOS 5): si la otra app ya los leía al bloquear, puede acabar. Sin probar en un iPhone.
+- **Pendiente:** los documentos guardados con versiones anteriores no cambian de protección; solo los nuevos.
+
 ## 27-dic-2026 · Catálogo creativo, entrega 4: fondos y textos (hecho en el PC)
 
 - 25 motivos y texturas, 28 fondos hechos y 32 composiciones de texto. Todo propio, dibujado por cálculo; inventario en `docs/IOS_CATALOGO_CREATIVO.md`.
@@ -7,6 +35,8 @@
 - Las capturas enseñaron defectos que las pruebas no veían (rayas finas estiradas, texto fuera de su placa, placas del color del fondo, degradado cortado en las muestras). Corregidos y con prueba.
 - Una revisión independiente de las entregas 1 a 3 encontró fallos ya corregidos: versión del formato (6 en diseños, 2 en fotos), sombra de algo desenfocado, contorno por dentro, esquinas tapadas por el marco, margen de «Señal rota», estilos antiguos.
 - Kotlin para iPhone y simulador compila (EXIT 0). Sin probar en simulador ni en un iPhone. La legibilidad se calcula con el color del fondo de la página, no con una foto que haya debajo.
+- Repaso tras otra revisión independiente (0 críticos, 0 altos, 4 medios, 4 bajos): el motivo no desaparece al cambiar de color, las muestras llevan el fondo entero, las texturas grandes salen suaves, el tamaño mínimo no bloquea la app, los estilos guardan los efectos y un proyecto de foto dice qué versión necesita. `DisenoFondosTest` pasa a 13 pruebas.
+- Con un motivo de mucho contraste, como estrellas doradas sobre noche, ningún color se lee sobre todo a la vez. Se garantiza sobre el fondo liso y se elige el mejor posible sobre el motivo.
 
 ## 27-dic-2026 · Corrección: lo que se llamó «batería completa» no lo era
 

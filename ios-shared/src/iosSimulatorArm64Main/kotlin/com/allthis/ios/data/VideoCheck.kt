@@ -158,8 +158,7 @@ object VideoCheck {
         init { p.load(plain, dir, middle) }
         fun color(on: Boolean) = p.look(if (on) plain.copy(parts = plain.parts.map { it.copy(color = tint) }) else plain)
         val state: String get() = when {
-            problem != null -> "ERROR $problem"
-            p.player.currentItem?.status == AVPlayerItemStatusFailed -> "ERROR ${p.player.currentItem?.error?.localizedDescription}"
+            problem != null || p.player.currentItem?.status == AVPlayerItemStatusFailed -> "ERROR $problem ${p.fault().orEmpty()}"
             p.player.currentItem?.status == AVPlayerItemStatusReadyToPlay -> "LISTO"
             else -> "ESPERA"
         }

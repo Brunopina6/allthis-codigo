@@ -367,8 +367,16 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     private fun check(item: AVPlayerItem, me: Int, n: Int) {
         if (gone || me != token) return
         if (item.status == AVPlayerItemStatusReadyToPlay) { loading = false; go(); if (start) play(); return }
-        if (item.status == AVPlayerItemStatusFailed || n > 375) { loading = false; return onError("No se puede ver el montaje ahora.") }
+        if (item.status == AVPlayerItemStatusFailed || n > 375) {
+            loading = false; TechLog.event("video", "vista-no-lista", fault() ?: "sin respuesta")
+            return onError("No se puede ver el montaje ahora.")
+        }
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (40 * NSEC_PER_MSEC.toLong())), dispatch_get_main_queue()) { check(item, me, n + 1) }
+    }
+
+    /** Por qué no se puede ver, para el registro técnico: solo dominios y números, sin nombres de archivo. */
+    internal fun fault(): String? = player.currentItem?.error?.let { e ->
+        val under = e.userInfo[NSUnderlyingErrorKey] as? NSError; "${e.domain} ${e.code}" + (under?.let { " / ${it.domain} ${it.code}" }.orEmpty())
     }
 
     override fun look(plan: VideoPlan) {

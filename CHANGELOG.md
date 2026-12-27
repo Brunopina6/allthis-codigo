@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Archivos protegidos y textos de privacidad · 27-dic-2026 · sin publicar
+
+- Los escaneos, PDF, fotos y contactos que creas o eliges quedan ilegibles con el iPhone bloqueado.
+- Si el modelo de tu red que usa el Asistente intenta desviar la petición a otra dirección, AllThis no la sigue y te avisa.
+- Una copia dañada o preparada para agotar la memoria se rechaza.
+- Los avisos dicen que tus datos también van en la copia del iPhone en iCloud, si la tienes activada, y para qué se usa la ubicación.
+
 ## Sin versión · Fondos con motivo y textos con diseño · 27-dic-2026 · sin publicar
 
 - En «Fondo» hay 28 fondos hechos y 25 motivos y texturas (puntos, rayas, olas, hojas, estrellas, papel, lino…), con color, intensidad y tamaño, y en los que cambian al azar, «Otra disposición».
