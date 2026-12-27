@@ -67,6 +67,11 @@ class HojasBloqueoTest {
         }
     }
 
+    @Test fun conElPlazoVencidoSeCierranLasDosAlVolver() {
+        val s = con { it.copy(lockOn = true, lockAfterSeconds = 1) }
+        en(s) { abre(); Biometrics.succeed = false; sale(); assertEquals("Ficticio.pdf", SystemSheets.preview); Thread.sleep(2200); vuelve(); assertEquals(1, hay("bloqueo")); assertNull(SystemSheets.preview); assertNull(SystemSheets.share) }
+    }
+
     @Test fun sinNadaProtegidoNoSeCierraNada() = en(con { it }) { abre(); sale(); vuelve(); assertEquals("Ficticio.pdf", SystemSheets.preview); assertEquals("Ficticio.pdf", SystemSheets.share) }
 
     @Test fun sinCodigoEnElIphoneNoHayBloqueoYNoSeCierraNada() { Biometrics.available = null; en(con { it.copy(lockOn = true, lockedNodes = listOf("mind.notes")) }) { abre(); sale(); vuelve(); assertEquals("Ficticio.pdf", SystemSheets.preview) } }

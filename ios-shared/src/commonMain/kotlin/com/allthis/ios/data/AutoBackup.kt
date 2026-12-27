@@ -585,7 +585,8 @@ object BlockRestore {
     /** Guarda los archivos que faltan (fuera del hilo principal). Devuelve las rutas disponibles y cuántos fallaron. */
     suspend fun saveFiles(o: Opened.IPhone): Pair<Set<String>, Int> = withContext(NonCancellable + Dispatchers.Default) {
         val docs = AppDisk.documents()
-        IPhoneBackupStream.saveFiles(o.backup, exists = { rel -> AppDisk.exists("$docs/$rel") || FileIo.exists(rel) }) { rel, body ->
+        // «size», y no «exists»: una carpeta no es un archivo. Dada por buena, al borrar ese documento se borraría la carpeta entera.
+        IPhoneBackupStream.saveFiles(o.backup, exists = { rel -> AppDisk.size("$docs/$rel") != null || FileIo.exists(rel) }) { rel, body ->
             val abs = "$docs/$rel"
             val partial = "$abs.partial"
             if (!BackupDisk.startFile(partial)) return@saveFiles false

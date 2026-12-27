@@ -14,7 +14,9 @@ object Format {
     /** Celda de CSV: sin «;» ni saltos de línea, y sin empezar por =, +, - o @ (las hojas de cálculo lo tomarían por una fórmula). */
     fun csvCell(s: String): String {
         val t = s.replace(';', ',').replace('\r', ' ').replace('\n', ' ').trim()
-        return if (t.firstOrNull() in setOf('=', '+', '-', '@')) "'$t" else t
+        val plain = if (t.firstOrNull() in setOf('=', '+', '-', '@')) "'$t" else t
+        // Con comillas dentro va entera entre comillas: si no, la hoja de cálculo se las quita y lo de dentro vuelve a ser una fórmula.
+        return if ('"' in plain) "\"" + plain.replace("\"", "\"\"") + "\"" else plain
     }
 
     private val months = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")

@@ -24,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -367,8 +368,9 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
                 AllThisTextField(if (reason in WorkMore.reasons) "" else reason, { reason = it }, "Otro motivo", Modifier.fillMaxWidth())
                 Text("Justificante", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                 ChoiceChips(listOf("") + WorkMore.proofs, proof, { it.ifBlank { "—" } }, { proof = it })
+                val docsClosed = closedNode(store.data.collectAsState().value, "files.documents")
                 // Documento del justificante: uno que ya esté en Documentos (Android adjunta un archivo; aquí se elige de Documentos).
-                val linked = WorkMore.proofTitle(docs, docId)
+                val linked = WorkMore.proofTitle(docs, docId)?.let { if (docsClosed) "Documento protegido" else it }
                 if (docId.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("justificante-enlazado")) {
                     Icon(AllThisIcons.Attach, null, tint = AllThisColors.SageDark, modifier = Modifier.size(18.dp))
                     Text(linked ?: "El documento ya no está en Documentos", style = MaterialTheme.typography.bodyMedium,
@@ -376,8 +378,8 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
                     if (linked != null) SubtleButton("Ver", { go(Screen.Documents(docId)) }, Modifier.testTag("ver-justificante"))
                     SubtleButton("Quitar", { docId = "" }, Modifier.testTag("quitar-justificante"))
                 }
-                SubtleButton(if (docId.isBlank()) "Enlazar un documento" else "Cambiar documento", { pickDoc = !pickDoc }, Modifier.testTag("enlazar-justificante"), icon = AllThisIcons.Attach)
-                if (pickDoc) {
+                SubtleButton(if (docId.isBlank()) "Enlazar un documento" else "Cambiar documento", { withNode(store.data.value, "files.documents") { pickDoc = !pickDoc } }, Modifier.testTag("enlazar-justificante"), icon = AllThisIcons.Attach)
+                if (pickDoc && !docsClosed) {
                     val options = WorkMore.proofCandidates(docs, docQuery)
                     if (docs.isEmpty()) Text("No hay documentos. Guarda el justificante en Documentos y enlázalo aquí.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     else {

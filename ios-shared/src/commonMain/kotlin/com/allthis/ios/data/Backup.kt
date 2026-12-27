@@ -119,10 +119,10 @@ object IPhoneBackup {
             .filter { it.isNotBlank() }.distinct()
 
     /**
-     * Ruta relativa sin «..», sin barra inicial ni invertida: lo único que se guarda y se restaura. Tampoco la bóveda, las copias ni los datos de
-     * AllThis: una copia preparada por otro podría hacer pasar uno por un documento, y al borrarlo se perdería.
+     * Ruta relativa sin «..», sin barra inicial ni invertida: lo único que se guarda y se restaura. Tampoco la bóveda, las copias ni los datos y ajustes de
+     * AllThis (los .json sueltos): una copia preparada por otro podría hacer pasar uno por un documento, y al borrarlo se perdería.
      */
-    fun safePath(p: String) = !p.substringBefore('/').lowercase().let { it == "boveda" || it == "copias" || it.startsWith(Store.FILE) } && p.isNotBlank() && !p.startsWith("/") && '\\' !in p && ':' !in p && p.split('/').none { it.isEmpty() || it == "." || it == ".." }
+    fun safePath(p: String) = !p.substringBefore('/').lowercase().let { it == "boveda" || it == "copias" || it.startsWith(Store.FILE) || it.endsWith(".json") && '/' !in p } && p.isNotBlank() && !p.startsWith("/") && '\\' !in p && ':' !in p && p.split('/').none { it.isEmpty() || it == "." || it == ".." }
 
     fun build(d: AppData, now: Long, readFile: (String) -> ByteArray?, maxFilesBytes: Long = MAX_FILES_BYTES): Built {
         val data = dataJson(d).encodeToByteArray()

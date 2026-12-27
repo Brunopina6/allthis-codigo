@@ -4,7 +4,10 @@
 
 - Lo de una sección protegida ya no se ve ni sale desde otra: calendario exportado, suscripciones propuestas, notificación de una multa, PDF del 10-T, factura de un pedido, escaneos y fichajes. Se avisa o se pide Face ID.
 - Una copia preparada por otra persona ya no puede hacer pasar la bóveda o los datos de AllThis por un documento.
-- Las notas que empiezan por =, +, - o @ no salen como fórmulas en los CSV de fichaje y de trabajo.
+- Tampoco se ven desde otra sección el justificante de una ausencia ni el gasto enlazado a un pedido, si Documentos o Finanzas están protegidos.
+- Restaurar una copia cifrada preparada por otra persona ya no puede hacer pasar una carpeta entera por un documento.
+- Si la bóveda se cierra mientras se descifra un archivo, ya no se abre.
+- Las notas que empiezan por =, +, - o @ no salen como fórmulas en los CSV de fichaje y de trabajo, tampoco escritas entre comillas. El CSV de trabajo ya no lleva la nota de una ausencia protegida: pone «Protegida».
 
 ## Sin versión · Los documentos abiertos se cierran al bloquearse · 27-dic-2026 · sin publicar
 

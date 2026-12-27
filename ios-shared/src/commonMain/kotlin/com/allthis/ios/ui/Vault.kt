@@ -227,6 +227,8 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     fun withPlain(use: (ByteArray) -> Unit) = scope.launch {
                         val s = Vault.session()
                         val b = try { withContext(Dispatchers.Default) { Vault.fileBytes(item, s) } } finally { s.end() }
+                        // Se cerró mientras se descifraba (al salir de la app): ya no se enseña.
+                        if (!s.open) return@launch
                         if (b != null) use(b) else msg = "El archivo falta o se ha modificado: no se puede descifrar."
                     }
                     if (file?.id == item.id && m != null) FlowRow {

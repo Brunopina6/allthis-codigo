@@ -1,5 +1,14 @@
 # Progreso
 
+## 27-dic-2026 · Vídeo del revés: resultado en el iPhone simulado
+
+- Ejecución 52092848130, en ROJO: 14 fallos, todos de la vista previa.
+- **Causa demostrada:** con el ajuste antiguo de Core Image (`flipped=false`) el fotograma sale del revés; con el nuevo, derecho.
+- **Exportar, bien en lo probado:** 7 casos (horizontal, giros 0 y 90), con y sin color, misma orientación, encuadre y medidas.
+- **Vista previa, sin demostrar:** la prueba no recibió ninguna imagen, tampoco sin color. Al enganchar la lectura de fotogramas, el reproductor del simulador da el error -12784. Por eso tampoco llegaron a probarse 180, 270, espejo ni los vídeos verticales.
+- La prueba ahora saca el fotograma del mismo montaje y compositor que lleva el reproductor (`AVAssetImageGenerator.videoComposition`, iOS 4). Otra prueba nueva hace fotos de la vista previa del editor en pantalla, con 4 vídeos, sin color, con color y al quitarlo. PENDIENTE de ejecutar.
+- Sin probar en un iPhone.
+
 ## 27-dic-2026 · Seguridad y privacidad: primera entrega (hecho en el PC)
 
 Revisión independiente de solo lectura: 14 fallos y 6 sospechas. Ninguno se da por cierto solo por leerlo.
@@ -24,7 +33,9 @@ Revisión independiente de solo lectura: 14 fallos y 6 sospechas. Ninguno se da 
 | Otras 5 sospechas | Bajo | Sin comprobar |
 
 - Pruebas: `SeccionesCerradasTest` fallaba en 9 de 9 antes del arreglo; ahora 9 de 9. Se repitieron las clases de agenda, finanzas, trabajo, compras, documentos y copias. Una detectó que mi primera regla habría dejado fuera, al restaurar, documentos sin extensión; se cambió. iPhone compila la parte Kotlin (EXIT 0). Falta la batería completa con todo junto.
-- Los arreglos no han tenido otra lectura.
+- Otra lectura independiente (27-dic) encontró 7 huecos en estos arreglos. Los 7 se reprodujeron con una prueba que fallaba y se corrigieron: una carpeta entera pasaba por documento al restaurar una copia cifrada (al borrarlo se habría perdido), justificante de una ausencia, movimiento enlazado a un pedido, nota de una ausencia protegida en el CSV, comillas que escondían una fórmula, ajustes `.json` señalados desde una copia y la bóveda que se cierra mientras descifra. `SeccionesCerradasTest` 15 de 15 y `HojasBloqueoTest` 10 de 10.
+- La batería completa pasó antes de estos últimos cambios (113 clases, 1.830 pruebas). Después se han repetido 36 clases afectadas; hay que volver a pasarla entera antes de la próxima IPA.
+- Decisiones y límites: con algo protegido, la hoja de compartir se cierra al volver aunque lo compartido no lo estuviera (se puede perder un correo a medias). Mientras tanto se puede ver en el selector de apps si «Ocultar en el selector» está apagado.
 
 ## 27-dic-2026 · Documentos a la vista tras el bloqueo (hecho en el PC; prueba en el simulador pendiente)
 

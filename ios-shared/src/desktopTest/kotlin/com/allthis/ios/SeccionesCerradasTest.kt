@@ -4,8 +4,11 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -80,10 +83,50 @@ class SeccionesCerradasTest {
         }
     }
 
+    @Test fun elJustificanteDeUnaAusenciaNoEnsenaDocumentosCerrados() {
+        val s = con("files.documents") { it.copy(docs = listOf(doc("d1")), jobs = listOf(Job("j", "Empleo ficticio")), workShifts = listOf(WorkShift("s", "j", hoy.toString(), "Ausencia", docId = "d1"))) }
+        en(s, Screen.Work) {
+            onNodeWithTag("trabajo-lista").performScrollToNode(hasTestTag("dia-trabajo"))
+            onAllNodes(hasText("Ausencia", substring = true) and hasAnyAncestor(hasTestTag("dia-trabajo"))).onFirst().performClick(); waitForIdle()
+            assertEquals(1, hay("justificante-enlazado"), "la prueba tiene que ver el justificante"); assertEquals(0, dice("Papel d1"))
+            toca("enlazar-justificante"); assertEquals(0, dice("Papel d1"), "tampoco al elegir"); Biometrics.succeed = true; toca("enlazar-justificante"); assertTrue(dice("Papel d1") > 0)
+        }
+    }
+
+    @Test fun unPedidoNoDiceElMovimientoDeFinanzasCerrada() {
+        val f = { d: AppData -> d.copy(records = listOf(Rec(id = "p", kind = "order", title = "Pedido", amountCents = 1234, extra = mapOf("movement" to "m"))), movements = listOf(Movement("m", 4321, false, "Salud", "", "2027-01-07", 0))) }
+        en(con("finance.main", f = f), Screen.RecordEdit("order", "p")) { assertEquals(0, hay("en-finanzas")); assertEquals(0, dice("43,21")); assertEquals(1, hay("finanzas-cerrada")) }
+        en(con(f = f), Screen.RecordEdit("order", "p")) { assertEquals(1, hay("en-finanzas"), "sin proteger, como siempre") }
+    }
+
+    @Test fun elCsvDeTrabajoNoLlevaLaNotaDeUnaAusenciaProtegida() {
+        val w = WorkCalc.csv(listOf(Job("j", "Empleo")), listOf(WorkShift("s", "j", "2027-01-05", "Ausencia", note = "nota médica secreta", sensitive = true), WorkShift("t", "j", "2027-01-06", "Ausencia", note = "nota normal")), 2027, 1)
+        assertFalse("secreta" in w, w); assertTrue(";Protegida" in w && "nota normal" in w, w)
+    }
+
+    @Test fun siLaBovedaSeCierraMientrasDescifraNoSeAbreNada() {
+        Biometrics.succeed = true; val s = con { it }; Vault.unlock(s) { assertNull(it) }; Vault.addFile(s, byteArrayOf(1, 2, 3), "uno.jpg"); FileIo.previewedBytes = null
+        en(s, Screen.Vault) {
+            toca("elemento-boveda"); assertEquals(1, hay("ver-boveda")); val espera = java.util.concurrent.CountDownLatch(1); var leyendo = false
+            FileIo.beforeRead = { leyendo = true; espera.await(10, java.util.concurrent.TimeUnit.SECONDS) }
+            try { onNodeWithTag("ver-boveda").performClick(); val fin = System.nanoTime() + 5_000_000_000; while (!leyendo && System.nanoTime() < fin) { mainClock.advanceTimeByFrame(); Thread.sleep(5) }; assertTrue(leyendo); runOnUiThread { Vault.lock() } } finally { espera.countDown(); FileIo.beforeRead = null }
+            repeat(40) { Thread.sleep(10); waitForIdle() }; assertNull(FileIo.previewedBytes)
+        }
+    }
+
     // ───────────── Copias preparadas por otro ─────────────
 
+    @Test fun unaCopiaCifradaNoPuedeHacerPasarUnaCarpetaPorUnDocumento() {
+        // Lo mismo que hace «Restaurar» con una copia por bloques, con la carpeta Documentos ya creada en este iPhone.
+        val dir = java.io.File(AppDisk.documents()); java.io.File(dir, "Documentos").mkdirs(); java.io.File(dir, "Documentos/mio.pdf").writeBytes(byteArrayOf(7))
+        val zip = IPhoneBackup.build(AppData(docs = listOf(doc("x").copy(path = "Documentos"), doc("z"))), 1000, { byteArrayOf(1) }).zip
+        val o = BlockRestore.Opened.IPhone(IPhoneBackupStream.open(zip.size.toLong(), { at, n -> zip.copyOfRange(at.toInt(), minOf(zip.size, at.toInt() + n)) }), "sin-temporal")
+        val saved = kotlinx.coroutines.runBlocking { BlockRestore.saveFiles(o) }; assertEquals(setOf("Documentos/z.pdf") to 1, saved)
+        val s = Store(); BlockRestore.restore(s, o, saved); assertEquals(listOf("z"), s.data.value.docs.map { it.id }); assertTrue(java.io.File(dir, "Documentos/mio.pdf").isFile)
+    }
+
     @Test fun unaCopiaPreparadaNoPuedeSenalarLaBovedaNiLosDatos() {
-        for (p in listOf("Boveda", "Boveda/v1.bin", "boveda/v1.bin", "Copias/a.allthis", "allthis.json", "allthis.json.diaria-1", "../fuera.pdf")) {
+        for (p in listOf("Boveda", "Boveda/v1.bin", "boveda/v1.bin", "Copias/a.allthis", "allthis.json", "allthis.json.diaria-1", "../fuera.pdf", "google-drive.json", "copia-automatica.json", "avisos-entrega.json")) {
             FileIo.fake[p] = byteArrayOf(1); val s = Store(); s.restoreIPhone("""{"docs":[{"id":"x","title":"Trampa","fileName":"a.pdf","path":"$p","mime":"application/pdf","size":1,"sha256":"h","createdAt":0}],"files":[{"id":"y","kind":"PDF","name":"Trampa","path":"$p","at":0}]}""")
             assertTrue(s.data.value.docs.isEmpty() && s.data.value.files.isEmpty(), p)
         }
@@ -105,6 +148,10 @@ class SeccionesCerradasTest {
     }
 
     // ───────────── Hojas de cálculo ─────────────
+
+    @Test fun lasComillasNoEscondenUnaFormula() {
+        assertEquals("\"\"\"=1+1\"\"\"", Format.csvCell("\"=1+1\"")); assertEquals("\"'=\"\"a\"\"\"", Format.csvCell("=\"a\"")); assertEquals("normal", Format.csvCell("normal"))
+    }
 
     @Test fun unaNotaNoSaleComoFormula() {
         val c = ClockMath.csv(listOf(ClockEntry("k", 0, 3_600_000, note = "=1+1")), 3_600_000); assertTrue(";'=1+1" in c, c)

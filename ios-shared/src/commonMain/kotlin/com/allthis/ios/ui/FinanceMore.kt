@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -765,7 +766,8 @@ private fun ToFinanceExtras(r: Rec, store: Store) {
     var category by rememberField(if (r.kind == "order") "Otros" else "Casa", false, r.id)
     AllThisCard(Modifier.fillMaxWidth()) {
         SectionTitle("Gasto en Finanzas")
-        if (linked != null) Text("Apuntado: ${Format.money(linked.cents)} el ${Format.date(linked.date)} (${linked.category}).", color = AllThisColors.SageDeep, modifier = Modifier.testTag("en-finanzas"))
+        if (linked != null && closedNode(store.data.collectAsState().value, "finance.main")) Text("Apuntado. Finanzas está protegida.", color = AllThisColors.InkSoft, modifier = Modifier.testTag("finanzas-cerrada"))
+        else if (linked != null) Text("Apuntado: ${Format.money(linked.cents)} el ${Format.date(linked.date)} (${linked.category}).", color = AllThisColors.SageDeep, modifier = Modifier.testTag("en-finanzas"))
         else if ((r.amountCents ?: 0) <= 0) Text("Pon el precio para poder pasarlo a Finanzas.", color = AllThisColors.InkSoft)
         else {
             ChoiceChips(Categories.expense, category, { it }, { category = it })

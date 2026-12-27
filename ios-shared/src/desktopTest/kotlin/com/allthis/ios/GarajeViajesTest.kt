@@ -123,7 +123,7 @@ class GarajeViajesTest {
         assertEquals(5, lines.size) // cabecera + 4 trayectos del mes (el del mes anterior no)
         assertEquals("${day(2)};Casa - Oficina;30;Laboral;Coche;;7,80", lines[1])
         assertEquals("${day(3)};Compra;10;Personal;Coche;súper, y farmacia;2,60", lines[2])
-        assertTrue(lines[3].startsWith("${day(4)};'=HYPERLINK(\"x\");12,5;Personal;Moto;;3,25"), lines[3])
+        assertTrue(lines[3].startsWith("${day(4)};\"'=HYPERLINK(\"\"x\"\")\";12,5;Personal;Moto;;3,25"), lines[3])
         assertEquals("${day(5)};Sin km;;Laboral;;;", lines[4])
         assertEquals("fecha;trayecto;km;tipo;vehiculo;nota", Trips.csv(emptyList(), month, null).trim())
     }
