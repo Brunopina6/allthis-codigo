@@ -168,7 +168,7 @@ internal fun ManyPanel(p: DesignPage, saved: DesignPage, ids: Set<Int>, used: Li
         EditorAction(AllThisIcons.Delete, "Quitar", delete, Modifier.testTag("diseno-varios-quitar"), enabled = free)
     }
     if (!free) return DesignHint("Hay algo fijado entre lo elegido, así que no se mueve ni se cambia nada. Pulsa «Soltar» para editarlo todo.", Modifier.testTag("diseno-varios-fijado"))
-    val painted = l.filter { it.kind != DesignKind.IMAGE }
+    val painted = l.filter { it.painted }
     val tools = if (painted.isEmpty()) listOf(ManyTool.PLACE, ManyTool.SIZE) else ManyTool.entries
     val t = if (tool in tools) tool else ManyTool.PLACE
     // Medidas del conjunto: [b], ahora; [was], antes del cambio, que es de donde se cuenta.

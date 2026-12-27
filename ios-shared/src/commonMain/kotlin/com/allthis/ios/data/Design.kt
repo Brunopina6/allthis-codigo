@@ -10,7 +10,43 @@ import kotlin.math.sin
 // cómo cambia. Lo dibuja ui/DesignDraw.kt, el mismo código para la pantalla y para exportar.
 
 @Serializable enum class DesignKind { TEXT, IMAGE, SHAPE }
-@Serializable enum class DesignShape(val label: String) { RECT("Rectángulo"), ROUND("Redondeado"), ELLIPSE("Elipse"), TRIANGLE("Triángulo"), STAR("Estrella"), LINE("Línea") }
+/** [d]: el contorno en un cuadro de 1000 × 1000 ([ArtPath]); null en las que se dibujan aparte. [ratio]: ancho partido por alto con el que se añade. */
+@Serializable enum class DesignShape(val label: String, val d: String? = null, val ratio: Float = 1f) {
+    RECT("Rectángulo"), ROUND("Redondeado"), ELLIPSE("Elipse"), TRIANGLE("Triángulo"), STAR("Estrella"), LINE("Línea"),
+    HEART("Corazón", "m500 1000c-300-263-500-474-500-705c0-190 130-295 270-295c110 0 190 63 230 158c40-95 120-158 230-158c140 0 270 105 270 295c0 231-200 442-500 705z", 1.053f),
+    DIAMOND("Rombo", "m500 0l500 500l-500 500l-500-500z", 1.000f),
+    PENTAGON("Pentágono", "m500 0l500 382l-191 618l-618 0l-191-618z", 1.051f),
+    HEXAGON("Hexágono", "m1000 500l-250 500l-500 0l-250-500l250-500l500 0z", 1.155f),
+    PARALLELOGRAM("Inclinado", "m250 0l750 0l-250 1000l-750 0z", 1.000f),
+    TRAPEZOID("Trapecio", "m200 0l600 0l200 1000l-1000 0z", 1.000f),
+    HALF("Medio círculo", "m0 1000c0-552 224-1000 500-1000c276 0 500 448 500 1000z", 2.000f),
+    QUARTER("Cuarto de círculo", "m0 0c552 0 1000 448 1000 1000l-1000 0z", 1.000f),
+    ARCH("Arco", "m0 1000l0-500c0-276 224-500 500-500c276 0 500 224 500 500l0 500z", 1.000f),
+    LEAF("Hoja", "m0 0l500 0c276 0 500 224 500 500l0 500l-500 0c-276 0-500-224-500-500z", 1.000f),
+    DROP("Gota", "m500 0c150 227 500 409 500 636c0 201-224 364-500 364c-276 0-500-163-500-364c0-227 350-409 500-636z", 0.727f),
+    MOON("Luna", "m680 20c-268-73-550 61-647 307c-97 246 25 520 279 629c254 108 554 14 688-216c-183 3-349-100-419-258c-71-159-31-342 99-462z", 0.939f),
+    CLOUD("Nube", "m206 988c-107-10-193-129-205-281c-11-153 54-296 157-340c6-170 88-314 203-355c115-42 235 30 296 176c66-27 138-6 192 57c53 64 82 161 76 260c74 82 96 227 54 345c-43 119-138 177-227 138z", 1.438f),
+    BLOB1("Mancha suave", "m1000 507c1 92-128 198-212 280c-84 82-198 215-293 213c-95-2-196-144-279-226c-82-82-211-173-216-267c-5-93 105-209 188-294c82-84 208-216 307-213c99 3 201 149 286 234c84 85 218 181 219 273z", 0.957f),
+    BLOB2("Mancha alargada", "m1000 515c-1 137-165 331-250 408c-85 77-170 47-260 53c-91 6-201 60-283-17c-82-77-215-308-207-444c8-136 171-287 253-372c82-86 153-134 237-141c83-8 180 10 265 95c85 86 246 280 245 418z", 1.571f),
+    BLOB3("Mancha irregular", "m1000 481c5 159-59 431-152 498c-94 68-289-46-409-91c-121-46-244-65-315-181c-70-116-161-408-109-515c52-107 288-101 422-129c133-27 287-104 381-35c94 70 177 295 182 453z", 1.198f),
+    FLOWER("Flor", "m500 500c-149-307-166-472 0-500c166 28 149 193 0 500zm0 0c112-322 216-451 354-354c97 138-32 242-354 354zm0 0c307-149 472-166 500 0c-28 166-193 149-500 0zm0 0c322 112 451 216 354 354c-138 97-242-32-354-354zm0 0c149 307 166 472 0 500c-166-28-149-193 0-500zm0 0c-112 322-216 451-354 354c-97-138 32-242 354-354zm0 0c-307 149-472 166-500 0c28-166 193-149 500 0zm0 0c-322-112-451-216-354-354c138-97 242 32 354 354z", 1.000f),
+    SCALLOP("Galleta", "m500 33c37-30 86-40 133-28c46 12 83 46 101 91c47-8 95 8 128 42c34 33 50 81 42 128c45 18 79 55 91 101c12 47 2 96-28 133c30 37 40 86 28 133c-12 46-46 83-91 101c8 47-8 95-42 128c-33 34-81 50-128 42c-18 45-55 79-101 91c-47 12-96 2-133-28c-37 30-86 40-133 28c-46-12-83-46-101-91c-47 8-95-8-128-42c-34-33-50-81-42-128c-45-18-79-55-91-101c-12-47-2-96 28-133c-30-37-40-86-28-133c12-46 46-83 91-101c-8-47 8-95 42-128c33-34 81-50 128-42c18-45 55-79 101-91c47-12 96-2 133 28z", 1.000f),
+    BURST("Explosión", "m500 0l76 117l115-79l26 138l137-30l-30 137l138 26l-79 115l117 76l-117 76l79 115l-138 26l30 137l-137-30l-26 138l-115-79l-76 117l-76-117l-115 79l-26-138l-137 30l30-137l-138-26l79-115l-117-76l117-76l-79-115l138-26l-30-137l137 30l26-138l115 79z", 1.000f),
+    SPARK("Destello", "m500 0c30 350 150 470 500 500c-350 30-470 150-500 500c-30-350-150-470-500-500c350-30 470-150 500-500z", 1.000f),
+    STAR8("Estrella de ocho", "m500 0l119 214l235-68l-68 235l214 119l-214 119l68 235l-235-68l-119 214l-119-214l-235 68l68-235l-214-119l214-119l-68-235l235 68z", 1.000f),
+    RING("Anillo", "m0 500c0-276 224-500 500-500c276 0 500 224 500 500c0 276-224 500-500 500c-276 0-500-224-500-500zm160 0c0 188 152 340 340 340c188 0 340-152 340-340c0-188-152-340-340-340c-188 0-340 152-340 340z", 1.000f),
+    FRAME("Marco", "m0 0l1000 0l0 1000l-1000 0zm80 80l0 840l840 0l0-840z", 1.000f),
+    CROSS("Cruz", "m330 0l340 0l0 330l330 0l0 340l-330 0l0 330l-340 0l0-330l-330 0l0-340l330 0z", 1.000f),
+    ARROW("Flecha", "m0 300l600 0l0-300l400 500l-400 500l0-300l-600 0z", 1.4f),
+    CHEVRON("Punta", "m0 0l600 0l400 500l-400 500l-600 0l400-500z", 1.000f),
+    BUBBLE("Bocadillo", "m120 0l760 0c66 0 120 54 120 120l0 510c0 66-54 120-120 120l-460 0l-220 250l20-250l-100 0c-66 0-120-54-120-120l0-510c0-66 54-120 120-120z", 1.000f),
+    BUBBLE2("Bocadillo redondo", "m500 0c195 0 373 91 455 234c81 142 51 309-77 428c-128 118-331 166-519 122l-240 216l60-293c-161-108-221-285-149-443c71-158 259-264 470-264z", 0.999f),
+    RIBBON("Cinta", "m0 0l1000 0l-120 500l120 500l-1000 0l120-500z", 5f),
+    TICKET("Entrada", "m0 0l1000 0l0 320c-99 0-180 81-180 180c0 99 81 180 180 180l0 320l-1000 0l0-320c99 0 180-81 180-180c0-99-81-180-180-180z", 2.2f),
+    PENNANT("Banderín", "m0 0l1000 0l0 1000l-500-240l-500 240z", 0.6f),
+    WAVE("Ola", "m0 343c170-438 330-438 500-110c170 329 330 329 500-109l0 876l-1000 0z", 3f);
+    internal val outlines by lazy { d?.let(ArtPath::outlines).orEmpty() }
+}
 @Serializable enum class DesignAlign(val label: String) { LEFT("Izquierda"), CENTER("Centro"), RIGHT("Derecha") }
 
 /** Letras del sistema del iPhone, con otras parecidas por si falta la primera. Solo se ofrecen las que tenga el aparato. */
@@ -45,6 +81,10 @@ data class DesignItem(
     val top: Boolean = false,
     /** Letra traída por la persona: manda sobre [font]. */
     val own: DesignLetter? = null,
+    /** Dibujo del catálogo ([ArtShelf]) en vez de una forma. [color]: el de un icono o el de la ropa de una ilustración; [ink]: el de sus líneas (null = negro). */
+    val art: String? = null, val ink: Long? = null,
+    /** Vuelto de izquierda a derecha. */
+    val mirror: Boolean = false,
 ) {
     /** Hueco de una plantilla que espera una foto. */
     val empty get() = kind == DesignKind.IMAGE && file == null
@@ -58,7 +98,9 @@ data class DesignItem(
     /** Otra foto en el mismo marco, centrada. */
     fun with(img: DesignImage) = copy(file = img.file, fileW = img.width, fileH = img.height, zoom = 1f, panX = 0f, panY = 0f)
 
-    fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> if (empty) "Hueco de foto" else "Imagen"; DesignKind.SHAPE -> shape.label }
+    /** Sus colores se pueden cambiar. Una foto y una pegatina llevan los suyos. */
+    val painted get() = kind != DesignKind.IMAGE && art?.startsWith(ArtKind.STICKER.prefix) != true
+    fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> if (empty) "Hueco de foto" else "Imagen"; DesignKind.SHAPE -> if (art != null) ArtShelf.find(art)?.name ?: "Dibujo" else shape.label }
 
     /** Medio ancho y medio alto del rectángulo recto que lo contiene ya girado. */
     fun halfBounds(): Pair<Float, Float> {
@@ -77,14 +119,16 @@ data class DesignItem(
 
     /** ¿Hay dibujo en ese punto? Como [hits], pero con el contorno de la forma: la esquina de una elipse está vacía. */
     fun covers(px: Float, py: Float): Boolean {
-        if (!hits(px, py) || w <= 0 || h <= 0) return false
-        val (lx, ly) = local(px, py); val u = lx / w; val v = ly / h
+        // Un dibujo del catálogo tiene huecos y muchos colores: no cuenta como fondo de un texto.
+        if (!hits(px, py) || w <= 0 || h <= 0 || art != null) return false
+        val (lx, ly) = local(px, py); val u = if (mirror) -lx / w else lx / w; val v = ly / h
         return when (shape) {
             DesignShape.RECT, DesignShape.LINE -> true
             DesignShape.ROUND -> { val r = minOf(w, h) * 0.18; val a = abs(lx) - (w / 2 - r); val b = abs(ly) - (h / 2 - r); a <= 0 || b <= 0 || a * a + b * b <= r * r }
             DesignShape.ELLIPSE -> u * u + v * v <= 0.25
             DesignShape.TRIANGLE -> abs(u) <= (v + 0.5) / 2
             DesignShape.STAR -> Designs.star.indices.count { n -> val (ax, ay) = Designs.star[n]; val (bx, by) = Designs.star[(n + 1) % 10]; (ay > v) != (by > v) && u < (bx - ax) * (v - ay) / (by - ay) + ax } % 2 == 1
+            else -> ArtPath.inside(shape.outlines, ((u + 0.5) * 1000).toFloat(), ((v + 0.5) * 1000).toFloat())
         }
     }
 }
@@ -175,6 +219,7 @@ object Designs {
         rotation = angle(ok(i.rotation, 0f)), opacity = ok(i.opacity, 1f).coerceIn(0f, 1f), fontSize = ok(i.fontSize, 64f).coerceIn(6f, 2_000f), text = cut(i.text, MAX_TEXT),
         gradient = angle(ok(i.gradient, 0f)), spacing = ok(i.spacing, 0f).coerceIn(-0.1f, 1f), line = ok(i.line, 0f).let { if (it <= 0f) 0f else it.coerceIn(0.7f, 3f) }, group = maxOf(0, i.group),
         zoom = ok(i.zoom, 1f).coerceIn(1f, 5f), panX = ok(i.panX, 0f).coerceIn(-1f, 1f), panY = ok(i.panY, 0f).coerceIn(-1f, 1f), room = ok(i.room, 0f).coerceIn(0f, 20_000f), roomFont = ok(i.roomFont, 0f).coerceIn(0f, 2_000f),
+        art = i.art?.takeIf { i.kind == DesignKind.SHAPE && ArtShelf.valid(it) },
     )
 
     /** [i] a [f] veces su tamaño, sin deformarse aunque llegue a un límite. En un texto crece también la letra. */
@@ -257,7 +302,14 @@ object Designs {
 
     /** Objeto nuevo en el centro, con un tamaño proporcionado al lienzo. */
     fun text(p: DesignPage, text: String): DesignItem { val f = minOf(p.width, p.height) * 0.08f; return DesignItem(0, DesignKind.TEXT, p.width / 2f, p.height / 2f, p.width * 0.8f, f * 1.4f, text = text, fontSize = f, bold = true, color = if (p.background?.let(::dark) == true) 0xFFFFFFFF else 0xFF1A1A1A) }
-    fun shape(p: DesignPage, s: DesignShape): DesignItem { val m = minOf(p.width, p.height) * 0.35f; return DesignItem(0, DesignKind.SHAPE, p.width / 2f, p.height / 2f, if (s == DesignShape.LINE) m * 1.6f else m, if (s == DesignShape.LINE) m * 0.03f + MIN_ITEM else m, shape = s, color = 0xFF3F6E46) }
+    fun shape(p: DesignPage, s: DesignShape): DesignItem { val m = minOf(p.width, p.height) * 0.35f; return DesignItem(0, DesignKind.SHAPE, p.width / 2f, p.height / 2f, if (s == DesignShape.LINE) m * 1.6f else if (s.ratio >= 1) m else m * s.ratio, if (s == DesignShape.LINE) m * 0.03f + MIN_ITEM else if (s.ratio >= 1) m / s.ratio else m, shape = s, color = 0xFF3F6E46) }
+    /** Un dibujo del catálogo. Una ilustración entra más grande que un icono. */
+    fun art(p: DesignPage, a: Art): DesignItem {
+        val k = minOf(p.width, p.height) * (if (a.kind == ArtKind.DRAWING) 0.6f else 0.3f) / maxOf(a.w, a.h)
+        return DesignItem(0, DesignKind.SHAPE, p.width / 2f, p.height / 2f, a.w * k, a.h * k, art = a.id, color = if (a.kind == ArtKind.DRAWING) 0xFFEF6F6C else 0xFF3F6E46)
+    }
+    /** Otro dibujo en el mismo sitio, con el mismo giro y ocupando lo mismo. */
+    fun swap(i: DesignItem, a: Art): DesignItem { val k = maxOf(i.w, i.h) / maxOf(a.w, a.h); return i.copy(art = a.id, w = a.w * k, h = a.h * k) }
     fun image(p: DesignPage, file: String, w: Int, h: Int): DesignItem {
         val k = minOf(p.width * 0.7f / w, p.height * 0.7f / h)
         return DesignItem(0, DesignKind.IMAGE, p.width / 2f, p.height / 2f, w * k, h * k, file = file, fileW = w, fileH = h)

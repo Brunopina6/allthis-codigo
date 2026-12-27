@@ -4,7 +4,9 @@ package com.allthis.ios.data
 // librería hay que añadirla aquí.
 
 enum class LicenseKind(val label: String, val text: String) {
-    APACHE("Apache 2.0", LicenseTexts.APACHE), MIT("MIT", LicenseTexts.MIT), BSD("BSD de 3 cláusulas", LicenseTexts.BSD)
+    APACHE("Apache 2.0", LicenseTexts.APACHE), MIT("MIT", LicenseTexts.MIT), BSD("BSD de 3 cláusulas", LicenseTexts.BSD),
+    /** No obliga a nada; se nombra igualmente. */
+    CC0("CC0 1.0 (dominio público)", "Quien hizo esta obra la dedica al dominio público y renuncia a sus derechos sobre ella en todo el mundo, hasta donde permite la ley. Se puede copiar, cambiar, distribuir y usar, también con fines comerciales, sin pedir permiso. Se ofrece tal cual, sin garantías.\n\nTexto legal completo: https://creativecommons.org/publicdomain/zero/1.0/legalcode")
 }
 
 /** [copyright]: la línea que MIT y BSD obligan a conservar. */
@@ -17,6 +19,9 @@ object Licenses {
         LibraryLicense("kotlinx.coroutines", LicenseKind.APACHE, "https://github.com/Kotlin/kotlinx.coroutines"),
         LibraryLicense("kotlinx.serialization", LicenseKind.APACHE, "https://github.com/Kotlin/kotlinx.serialization"),
         LibraryLicense("kotlinx-datetime", LicenseKind.APACHE, "https://github.com/Kotlin/kotlinx-datetime"),
+        LibraryLicense("Fluent Emoji (pegatinas)", LicenseKind.MIT, "https://github.com/microsoft/fluentui-emoji", "Copyright (c) Microsoft Corporation."),
+        LibraryLicense("Phosphor Icons (iconos del estudio de diseño)", LicenseKind.MIT, "https://github.com/phosphor-icons/core", "Copyright (c) 2023 Phosphor Icons"),
+        LibraryLicense("Open Doodles, de Pablo Stanley (ilustraciones)", LicenseKind.CC0, "https://www.opendoodles.com"),
         LibraryLicense("Skiko", LicenseKind.APACHE, "https://github.com/JetBrains/skiko"),
         LibraryLicense("Skia", LicenseKind.BSD, "https://github.com/google/skia", "Copyright (c) 2011 Google Inc. All rights reserved."),
         LibraryLicense("MLX Swift", LicenseKind.MIT, "https://github.com/ml-explore/mlx-swift", "Copyright (c) 2023 ml-explore"),

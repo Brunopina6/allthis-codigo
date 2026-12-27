@@ -60,7 +60,8 @@ class DisenoMiEstiloTest {
         val k = DesignKitData(listOf(0xFF7A1FA2, 0xFFF7D9FF))
         for (forma in DesignShape.entries) { val f = DesignItem(1, DesignKind.SHAPE, 500f, 500f, 800f, 800f, color = 0xFF1A1A1A, shape = forma)
             for ((x, y) in listOf(160f to 135f, 500f to 500f, 840f to 135f)) { val r = k.on(listOf(DesignPage(1000, 1000, 0xFFFFFFFF, listOf(f, texto(x, y, 60f))))).single(); val dentro = f.covers(x, y)
-                assertEquals(forma == DesignShape.RECT || forma == DesignShape.LINE || forma == DesignShape.ROUND || x == 500f, dentro, "$forma $x"); assertTrue(DesignTones.contrast(r.items[1].color, if (dentro) r.items[0].color else r.background!!) >= 4.5, "$forma $x") } }
+                // Las que llevan su contorno se comparan punto por punto con lo pintado en DisenoDibujosTest.
+                if (forma.d == null) assertEquals(forma == DesignShape.RECT || forma == DesignShape.LINE || forma == DesignShape.ROUND || x == 500f, dentro, "$forma $x"); assertTrue(DesignTones.contrast(r.items[1].color, if (dentro) r.items[0].color else r.background!!) >= 4.5, "$forma $x") } }
         assertTrue(!DesignItem(1, DesignKind.SHAPE, 500f, 500f, 800f, 800f, shape = DesignShape.ROUND).covers(105f, 105f)); assertTrue(DesignItem(1, DesignKind.SHAPE, 500f, 500f, 800f, 800f, shape = DesignShape.STAR).covers(500f, 120f)); assertTrue(!DesignItem(1, DesignKind.SHAPE, 500f, 500f, 800f, 800f, shape = DesignShape.STAR).covers(250f, 250f))
         // Alineado a la izquierda en una caja ancha: las letras están en el borde, no en el centro.
         val r = k.on(listOf(DesignPage(1000, 1000, 0xFFFFFFFF, listOf(DesignItem(1, DesignKind.SHAPE, 700f, 500f, 500f, 200f, color = 0xFF1A1A1A), texto(500f, 500f, 900f).copy(align = DesignAlign.LEFT))))).single(); assertTrue(DesignTones.contrast(r.items[1].color, r.background!!) >= 4.5)

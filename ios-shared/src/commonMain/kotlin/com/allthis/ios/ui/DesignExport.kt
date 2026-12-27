@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.allthis.ios.data.AppDisk
+import com.allthis.ios.data.ArtShelf
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignProject
@@ -87,6 +88,10 @@ internal object DesignExport {
         fun no(why: String): ExportResult { written.forEach(PhotoExport::discard); return ExportResult(null, w, h, 0, why) }
         try {
             val stop = { cancelled() || !isActive }
+            // Sin uno de sus dibujos tampoco se exporta.
+            val arts = pages.flatMap { p -> p.items.mapNotNull { it.art } }
+            if (arts.isNotEmpty() && !ArtShelf.load()) return@one no("No se ha podido abrir el catálogo de dibujos. El diseño no ha cambiado; puedes reintentarlo.")
+            if (arts.any { ArtShelf.find(it) == null }) return@one no("El diseño lleva un dibujo que no está en esta versión de AllThis. Quítalo o cámbialo por otro para exportar.")
             if (pages.any { r.scale !in scales(it) }) return@one no("Ese tamaño es demasiado grande. Elige uno menor.")
             val free = AppDisk.space()?.free
             if (free != null && free < neededBytes(pages, r)) return@one no("No hay espacio libre suficiente. El diseño no ha cambiado: libera espacio y vuelve a intentarlo.")

@@ -149,4 +149,33 @@ class CapturasDisenoTest {
         listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l -> for (p in listOf(d, v)) { com.allthis.ios.data.DesignShelf.look(p.id, com.allthis.ios.data.DesignShelf.Look.LIST); captura("adaptar_${p.name.take(4)}_${w}_letra${(l * 100).toInt()}", "sage", w, h, l, Screen.Design(p.id)) } } }
         IosThemes.all.forEach { captura("adaptar_tema_${it.key}", it.key, 390, 844, 1f, Screen.Design(d.id)) }
     }
+
+    /** Catálogo creativo, entrega 1: el selector, los paneles y un ejemplo con todo. */
+    @Test fun dibujos() {
+        val shelf = com.allthis.ios.data.ArtShelf; kotlinx.coroutines.runBlocking { assertTrue(shelf.load()) }
+        fun arte(id: String) = Designs.art(DesignProjects.load(this.id).project!!.page, shelf.find(id)!!)
+        fun uno(k: com.allthis.ios.data.ArtKind, q: String) = arte(shelf.search(k, q).first().id)
+        val peg = com.allthis.ios.data.ArtKind.STICKER; val ico = com.allthis.ios.data.ArtKind.ICON; val dib = com.allthis.ios.data.ArtKind.DRAWING
+        fun DesignItem.en(x: Float, y: Float, lado: Float) = (lado / maxOf(w, h)).let { copy(x = x, y = y, w = w * it, h = h * it) }
+        fun forma(s: com.allthis.ios.data.DesignShape, x: Float, y: Float, w: Float, h: Float, c: Long, c2: Long? = null) = DesignItem(0, DesignKind.SHAPE, x, y, w, h, shape = s, color = c, color2 = c2)
+        val s = com.allthis.ios.data.DesignShape.entries.associateBy { it.name }
+        val hoja = listOf(forma(s["BLOB1"]!!, 300f, 330f, 760f, 700f, 0xFFFFD9C7), forma(s["BURST"]!!, 880f, 210f, 260f, 260f, 0xFFF4C430), uno(dib, "").en(540f, 560f, 720f),
+            uno(peg, "tarta").en(190f, 980f, 190f), uno(peg, "globo").en(900f, 900f, 230f), uno(peg, "corazon").en(180f, 200f, 150f), uno(ico, "flecha").en(880f, 210f, 120f), forma(s["RIBBON"]!!, 540f, 1200f, 860f, 150f, 0xFFEE4266, 0xFF7A1FA2),
+            DesignItem(0, DesignKind.TEXT, 540f, 1200f, 640f, 80f, text = "Ejemplo inventado", fontSize = 60f, color = 0xFFFFFFFF, bold = true)).fold(DesignProjects.load(id).project!!.page.copy(background = 0xFFFFF8EE, items = emptyList())) { p, i -> p.plus(i) }
+        val p = DesignProjects.create("Ejemplo", listOf(hoja)).getOrThrow()
+        listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 1.5f, 2f).forEach { l ->
+            val fin = "${w}_letra${(l * 100).toInt()}"
+            captura("dibujos_anadir_$fin", "sage", w, h, l, Screen.Design(p.id), listOf(grupo(w, h, 0))); captura("dibujos_panel_$fin", "sage", w, h, l, Screen.Design(p.id), listOf(Offset(w / 2f, h * 0.27f)))
+        } }
+        val antes = com.allthis.core.designsystem.theme.ThemeState.current
+        fun una(nombre: String, tema: String, w: Int, h: Int, letra: Float, k: com.allthis.ios.data.ArtKind?) {
+            com.allthis.core.designsystem.theme.ThemeState.current = IosThemes.byKey(tema)
+            val scene = ImageComposeScene(w * 2, h * 2, Density(2f, letra)) { com.allthis.core.designsystem.theme.AllThisTheme { androidx.compose.material3.Surface(color = com.allthis.core.designsystem.theme.AllThisColors.Background) { com.allthis.ios.ui.DesignArtScreen("Elementos", k, {}, {}) {} } } }
+            repeat(20) { scene.render(it * 50_000_000L).close(); Thread.sleep(20) }; File(out, "$nombre.png").writeBytes(scene.render(1_100_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes); scene.close()
+        }
+        try {
+            for ((w, h) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) (listOf(null) + com.allthis.ios.data.ArtKind.entries).forEach { una("elementos_${it?.label ?: "Formas"}_${w}_letra${(l * 100).toInt()}", "sage", w, h, l, it) }
+            IosThemes.all.forEach { una("elementos_tema_${it.key}", it.key, 390, 844, 1f, ico) }
+        } finally { com.allthis.core.designsystem.theme.ThemeState.current = antes }
+    }
 }

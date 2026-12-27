@@ -45,7 +45,7 @@ object DesignAdapt {
         fun held(lo: Float, hi: Float, total: Int, k: Float, o: Float, new: Int, s: Float): Float { val half = (hi - lo) * s / 2; val a = lo <= near; val b = hi >= total - near; return if (a && !b) lo * s + half else if (b && !a) new + (hi - total) * s - half else o + (lo + hi) / 2 * k }
         /** Lo que cruza el lienzo de lado a lado lo sigue cruzando, aunque vaya con otras cosas. */
         fun across(i: DesignItem, at: DesignItem): DesignItem {
-            if (i.kind == DesignKind.TEXT || i.rotation != 0f || i.shape !in setOf(DesignShape.RECT, DesignShape.ROUND, DesignShape.LINE)) return at
+            if (i.kind == DesignKind.TEXT || i.rotation != 0f || i.art != null || i.shape !in setOf(DesignShape.RECT, DesignShape.ROUND, DesignShape.LINE)) return at
             val l = i.x - i.w / 2; val r = i.x + i.w / 2; val t = i.y - i.h / 2; val d = i.y + i.h / 2; var out = at
             if (l <= near && r >= p.width - near) { val a = edge(l, p.width, kx, ox, w); val b = edge(r, p.width, kx, ox, w); out = out.copy(x = (a + b) / 2, w = b - a) }
             if (t <= near && d >= p.height - near) { val a = edge(t, p.height, ky, oy, h); val b = edge(d, p.height, ky, oy, h); out = out.copy(y = (a + b) / 2, h = b - a) }
@@ -78,7 +78,7 @@ object DesignAdapt {
         fun thin(i: DesignItem): Boolean { if (i.kind == DesignKind.TEXT) return false; val b = p.box(setOf(i.id))!!; return left(b) != right(b) && b.w < free.first || up(b) != down(b) && b.h < free.second }
         /** Tres o más figuras iguales en fila (unos banderines) no se separan aunque las de los extremos toquen un borde. */
         fun row(i: DesignItem): Set<Int> { if (free == 0f to 0f || i.kind != DesignKind.SHAPE || i.group != 0) return setOf(i.id)
-            val same = p.items.filter { it.kind == i.kind && it.group == 0 && it.shape == i.shape && abs(it.w - i.w) < 1 && abs(it.h - i.h) < 1 && it.rotation == i.rotation }
+            val same = p.items.filter { it.kind == i.kind && it.group == 0 && it.shape == i.shape && it.art == i.art && abs(it.w - i.w) < 1 && abs(it.h - i.h) < 1 && it.rotation == i.rotation }
             return listOf(same.filter { abs(it.y - i.y) < 1 }, same.filter { abs(it.x - i.x) < 1 }).firstOrNull { it.size > 2 }?.map { it.id }?.toSet() ?: setOf(i.id) }
         p.items.forEachIndexed { n, i ->
             val own = when { i.group != 0 -> p.box(p.withGroup(i.id)); stiff(p, i) || thin(i) -> p.box(row(i)); else -> null }
@@ -134,7 +134,7 @@ object DesignAdapt {
     private fun stiff(p: DesignPage, i: DesignItem): Boolean {
         if (i.rotation != 0f) return true
         if (i.kind == DesignKind.TEXT) return false
-        if (i.shape in setOf(DesignShape.ELLIPSE, DesignShape.TRIANGLE, DesignShape.STAR)) return true
+        if (i.art != null || i.shape.d != null || i.shape in setOf(DesignShape.ELLIPSE, DesignShape.TRIANGLE, DesignShape.STAR)) return true
         val small = i.w < p.width * 0.35f && i.h < p.height * 0.35f
         // Una foto pequeña que se ve entera suele ser un logo: recortarla lo estropearía.
         if (i.kind == DesignKind.IMAGE) return !i.empty && small && i.zoom == 1f && abs(i.w / i.h - i.fileW.toFloat() / i.fileH) < 0.02f * i.w / i.h

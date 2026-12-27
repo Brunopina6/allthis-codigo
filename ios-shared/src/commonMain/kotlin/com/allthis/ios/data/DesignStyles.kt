@@ -12,7 +12,7 @@ data class DesignStyle(
     /** El texto, el tamaño y el sitio no cambian. */
     fun on(i: DesignItem): DesignItem = when (i.kind) {
         DesignKind.IMAGE -> i
-        DesignKind.SHAPE -> i.copy(color = color, color2 = color2, gradient = gradient, opacity = opacity)
+        DesignKind.SHAPE -> if (i.painted) i.copy(color = color, color2 = color2, gradient = gradient, opacity = opacity) else i.copy(opacity = opacity)
         DesignKind.TEXT -> i.copy(color = color, color2 = color2, gradient = gradient, opacity = opacity).let { if (kind == DesignKind.TEXT) it.copy(font = font, own = own, bold = bold, italic = italic, align = align, spacing = spacing, line = line) else it }
     }
 }

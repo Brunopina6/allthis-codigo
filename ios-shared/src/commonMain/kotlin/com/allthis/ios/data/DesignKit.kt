@@ -34,18 +34,18 @@ data class DesignKitData(val colors: List<Long> = emptyList(), val title: Design
     /** Un diseño ya hecho con este estilo: cada color pasa al propio que le toca por lo claro que es, y todo texto se sigue leyendo, salvo encima de una foto. Lo fijado no cambia. */
     fun on(pages: List<DesignPage>): List<DesignPage> {
         val t = tones() ?: return pages.map(::lettered)
-        val free = pages.flatMap { p -> p.items.filter { !it.locked && it.kind != DesignKind.IMAGE }.flatMap { listOfNotNull(it.color, it.color2) } + listOfNotNull(p.background, p.background2) }
+        val free = pages.flatMap { p -> p.items.filter { !it.locked && it.painted }.flatMap { listOfNotNull(it.color, it.color2) } + listOfNotNull(p.background, p.background2) }
         val to = KitColors.match(free, tones(t))
         return pages.map { p ->
             val q = p.copy(background = p.background?.let(to::getValue), background2 = p.background2?.let(to::getValue), items = p.items.map { i ->
-                if (i.locked || i.kind == DesignKind.IMAGE) i else i.copy(color = to.getValue(i.color), color2 = i.color2?.let(to::getValue))
+                if (i.locked || !i.painted) i else i.copy(color = to.getValue(i.color), color2 = i.color2?.let(to::getValue))
             })
             // Un texto fijado conserva su color: lo que tiene debajo solo puede pasar a uno con el que se siga leyendo como antes.
             val fixed = p.items.indices.filter { p.items[it].kind == DesignKind.TEXT && p.items[it].locked }.flatMap { n -> grounds(p, n).map { g -> Triple(g, n, minOf(need(p, n), least(inks(p, n), colors(p, g)))) } }
             fun ok(g: Int, c: Long) = fixed.all { (at, n, need) -> at != g || least(inks(p, n), listOf(c)) >= need - 0.001 }
             fun keeps(g: Int, now: Long, before: Long) = if (ok(g, now)) now else tones(t).filter { ok(g, it) }.minByOrNull { DesignTones.contrast(it, now) } ?: listOf(KitColors.WHITE, KitColors.BLACK).firstOrNull { ok(g, it) } ?: before
             val held = q.copy(background = q.background?.let { keeps(-1, it, p.background!!) }, background2 = q.background2?.let { keeps(-1, it, p.background2!!) }, items = q.items.mapIndexed { g, i ->
-                if (i.locked || i.kind != DesignKind.SHAPE) i else i.copy(color = keeps(g, i.color, p.items[g].color), color2 = i.color2?.let { keeps(g, it, p.items[g].color2!!) })
+                if (i.locked || i.kind != DesignKind.SHAPE || !i.painted) i else i.copy(color = keeps(g, i.color, p.items[g].color), color2 = i.color2?.let { keeps(g, it, p.items[g].color2!!) })
             })
             fun all(from: DesignPage) = from.items.indices.fold(from) { l, n -> if (l.items[n].kind == DesignKind.TEXT && !l.items[n].locked) readable(l, n, t, ::ok) else l }
             // Dos textos pueden compartir fondo: si el segundo lo ha cambiado, se vuelve a mirar el primero.

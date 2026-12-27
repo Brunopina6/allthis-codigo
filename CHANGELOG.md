@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Pegatinas, iconos, ilustraciones y más formas · 27-dic-2026 · sin publicar
+
+- En el estudio de diseño, «Añadir» trae 282 pegatinas, 188 iconos y 32 ilustraciones, con buscador y grupos. Funcionan sin internet.
+- 32 formas nuevas: corazón, nube, cinta, bocadillo, entrada, estallido… También valen como marco de una foto.
+- Todo se puede mover, girar, ampliar sin perder nitidez, volver del revés («Espejo») y cambiar por otro. Los iconos y las formas toman el color o degradado que elijas; en las ilustraciones se cambia el de los detalles y el de las líneas.
+- Los orígenes y sus licencias están en Licencias.
+
 ## Sin versión · Secciones protegidas y copias preparadas · 27-dic-2026 · sin publicar
 
 - Lo de una sección protegida ya no se ve ni sale desde otra: calendario exportado, suscripciones propuestas, notificación de una multa, PDF del 10-T, factura de un pedido, escaneos y fichajes. Se avisa o se pide Face ID.

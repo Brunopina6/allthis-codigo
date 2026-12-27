@@ -1,5 +1,14 @@
 # Progreso
 
+## 27-dic-2026 · Catálogo creativo, entrega 1: elementos (hecho en el PC)
+
+- Bruno reclama un catálogo como el de Canva. La IPA 0.18.0 solo tiene 6 formas y ningún dibujo. Inventario, procedencia y licencias: `docs/IOS_CATALOGO_CREATIVO.md`.
+- 38 formas, 282 pegatinas, 188 iconos y 32 ilustraciones en la pantalla nueva «Elementos» (`ui/DesignArtScreen.kt`, `data/DesignArt.kt`).
+- `DisenoDibujosTest`, 13 pruebas: se leen los 502 dibujos, ninguno sale vacío ni repetido, búsqueda, guardar, deshacer, espejo, colores, opacidad, catálogo que no se abre, dibujo desconocido, y el archivo exportado igual que lo pintado. Las 9 clases anteriores del estudio, bien. Capturas revisadas a 320 y 430 con letra al 100 y 200 %, y en un tema oscuro.
+- `DisenoMiEstiloTest`: la regla «las esquinas quedan fuera» solo vale para las 6 formas antiguas; las nuevas se comparan con lo pintado, punto por punto, en la clase nueva.
+- Kotlin para iPhone y simulador compila. Sin probar en simulador ni en un iPhone.
+- Sigue: efectos de los objetos, efectos y superposiciones de fotos, fondos y composiciones de texto. No es paridad con Canva.
+
 ## 27-dic-2026 · Vídeo del revés: resultado en el iPhone simulado
 
 - Ejecución 52092848130, en ROJO: 14 fallos, todos de la vista previa.

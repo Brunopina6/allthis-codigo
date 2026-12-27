@@ -60,6 +60,7 @@ internal class DesignFrame(p: DesignPage, area: Size, margin: Float) {
 internal fun DesignPreview(p: DesignPage, images: (String) -> ImageBitmap?, modifier: Modifier = Modifier) {
     val m = rememberTextMeasurer()
     val hole = AllThisColors.Outline
+    rememberDesignArts(p)
     Canvas(modifier) { paper(p, DesignFrame(p, size, 0f), images, m, hole) }
 }
 

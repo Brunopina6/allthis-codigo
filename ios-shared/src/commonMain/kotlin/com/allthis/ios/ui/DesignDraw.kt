@@ -14,11 +14,13 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
@@ -36,6 +38,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.allthis.ios.data.Art
+import com.allthis.ios.data.ArtKind
+import com.allthis.ios.data.ArtPath
+import com.allthis.ios.data.ArtShelf
 import com.allthis.ios.data.DesignAdapt
 import com.allthis.ios.data.DesignAlign
 import com.allthis.ios.data.DesignBox
@@ -45,6 +51,7 @@ import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
+import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -115,7 +122,7 @@ internal object DesignDraw {
         }
     }
 
-    private fun DrawScope.place(i: DesignItem, draw: DrawScope.() -> Unit) = withTransform({ translate(i.x, i.y); rotate(i.rotation, Offset.Zero); translate(-i.w / 2, -i.h / 2) }, draw)
+    private fun DrawScope.place(i: DesignItem, draw: DrawScope.() -> Unit) = withTransform({ translate(i.x, i.y); rotate(i.rotation, Offset.Zero); if (i.mirror) scale(-1f, 1f, Offset.Zero); translate(-i.w / 2, -i.h / 2) }, draw)
 
     /** El hueco de una foto: gris, con un paisaje dibujado. */
     private fun DrawScope.slot(i: DesignItem) = place(i) {
@@ -147,12 +154,12 @@ internal object DesignDraw {
                 fun DrawScope.whole() = drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)), alpha = i.opacity, filterQuality = q)
                 if (i.shape == DesignShape.RECT && w - i.w < 1 && h - i.h < 1) whole() else clipPath(outline(i.shape, box)) { translate(x, y) { whole() } }
             } ?: hole?.let { drawRect(it, size = box, alpha = i.opacity) }
-            DesignKind.SHAPE -> when (i.shape) {
+            DesignKind.SHAPE -> if (i.art != null) ArtShelf.find(i.art)?.let { art(it, i, box) } ?: Unit else when (i.shape) {
                 DesignShape.RECT, DesignShape.LINE -> drawRect(color, size = box, alpha = i.opacity)
                 DesignShape.ROUND -> drawRoundRect(color, size = box, cornerRadius = CornerRadius(minOf(i.w, i.h) * 0.18f), alpha = i.opacity)
                 DesignShape.ELLIPSE -> drawOval(color, size = box, alpha = i.opacity)
                 DesignShape.TRIANGLE -> drawPath(Path().apply { moveTo(i.w / 2, 0f); lineTo(i.w, i.h); lineTo(0f, i.h); close() }, color, alpha = i.opacity)
-                DesignShape.STAR -> drawPath(star(box), color, alpha = i.opacity)
+                else -> drawPath(outline(i.shape, box), color, alpha = i.opacity)
             }
         }
     }
@@ -174,7 +181,34 @@ internal object DesignDraw {
         DesignShape.ELLIPSE -> Path().apply { addOval(Rect(Offset.Zero, s)) }
         DesignShape.TRIANGLE -> Path().apply { moveTo(s.width / 2, 0f); lineTo(s.width, s.height); lineTo(0f, s.height); close() }
         DesignShape.STAR -> star(s)
+        else -> path(shape.d!!, s.width / 1000, s.height / 1000)
     }
+
+    private fun path(d: String, kx: Float, ky: Float) = Path().apply {
+        ArtPath.each(d) { c, v -> when (c) {
+            'm' -> moveTo(v[0] * kx, v[1] * ky); 'l' -> lineTo(v[0] * kx, v[1] * ky)
+            'q' -> quadraticTo(v[0] * kx, v[1] * ky, v[2] * kx, v[3] * ky); 'c' -> cubicTo(v[0] * kx, v[1] * ky, v[2] * kx, v[3] * ky, v[4] * kx, v[5] * ky)
+            else -> close()
+        } }
+    }
+
+    private class Ready(val color: Long?, val path: Path)
+    /** Los últimos dibujos ya preparados. Se cambia la tabla entera, nunca por dentro: se pinta en la pantalla y, a la vez, al exportar. */
+    @Volatile private var ready = emptyMap<String, List<Ready>>()
+
+    private fun parts(a: Art): List<Ready> = ready[a.id] ?: a.parts.map { p -> Ready(p.color, path(p.d, 1f, 1f).also { if (p.evenOdd) it.fillType = PathFillType.EvenOdd }) }
+        .also { ready = (if (ready.size < 120) ready else emptyMap()) + (a.id to it) }
+
+    /** Un dibujo del catálogo llenando [box]. Los trozos se tapan unos a otros: la opacidad se pone al conjunto, no a cada uno. */
+    private fun DrawScope.art(a: Art, i: DesignItem, box: Size) {
+        val see = i.opacity < 1; val own = brush(i.color, i.color2, i.gradient, Size(a.w.toFloat(), a.h.toFloat())); val drawing = a.kind == ArtKind.DRAWING
+        if (see) drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, box), Paint().apply { alpha = i.opacity }) }
+        scale(box.width / a.w, box.height / a.h, Offset.Zero) { parts(a).forEach { p -> if (p.color == null) drawPath(p.path, own) else drawPath(p.path, Color(if (drawing) i.ink ?: p.color else p.color)) } }
+        if (see) drawIntoCanvas { it.restore() }
+    }
+
+    /** Un dibujo o una forma sueltos, para elegirlos: caben enteros y centrados. */
+    fun DrawScope.sample(i: DesignItem) { val k = minOf(size.width / i.w, size.height / i.h); withTransform({ translate(size.width / 2, size.height / 2); scale(k, k, Offset.Zero) }) { item(i.copy(x = 0f, y = 0f), { null }, { error("sin texto") }, k, null) } }
 
     /** Un color, o el paso de uno a otro de borde a borde de [s] en la dirección [angle]. */
     fun brush(a: Long, b: Long?, angle: Float, s: Size): Brush {

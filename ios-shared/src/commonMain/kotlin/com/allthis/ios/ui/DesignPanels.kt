@@ -52,6 +52,7 @@ import com.allthis.core.designsystem.component.pressable
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
+import com.allthis.ios.data.ArtKind
 import com.allthis.ios.data.DesignAlign
 import com.allthis.ios.data.DesignImage
 import com.allthis.ios.data.DesignItem
@@ -74,7 +75,7 @@ internal enum class ItemTool(val label: String) { CONTENT("Contenido"), FONT("Le
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
 
 @Composable
-internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onLogo: (DesignImage) -> Unit, onShape: (DesignShape) -> Unit) {
+internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onLogo: (DesignImage) -> Unit, onArts: (ArtKind?) -> Unit, onShape: (DesignShape) -> Unit) {
     val logos = rememberKit().getOrNull()?.logos.orEmpty()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PrimaryButton("Texto", onText, Modifier.fillMaxWidth().testTag("diseno-anadir-texto"), icon = AllThisIcons.Text)
@@ -85,8 +86,12 @@ internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, o
     if (logos.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         logos.forEachIndexed { n, l -> LogoView(l, Modifier.size(64.dp).clip(RoundedCornerShape(Radii.md)).alpha(if (adding) 0.5f else 1f).pressable(!adding) { onLogo(l) }.semantics { role = Role.Button; contentDescription = "Añadir el logo ${n + 1}" }.testTag("diseno-anadir-logo-$n")) }
     }
-    Text("Formas", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 16.dp))
-    ToolChips(DesignShape.entries, null, { it.label }, { "diseno-forma-${it.name.lowercase()}" }, onShape)
+    ToolChips(ArtKind.entries, null, { it.label }, { "diseno-elementos-${it.label.lowercase()}" }, onArts)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Formas", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+        SubtleButton("Ver todas", { onArts(null) }, Modifier.semantics { contentDescription = "Ver todas las formas" }.testTag("diseno-elementos-formas"))
+    }
+    ShapeStrip(DesignShape.entries, null, { "diseno-forma-${it.name.lowercase()}" }, onPick = onShape)
 }
 
 /** Una foto en camino: se dice y, mientras baja, se puede cancelar. */
@@ -129,7 +134,7 @@ internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) 
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onPhoto: () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -141,14 +146,14 @@ internal fun ItemPanel(
     p.withGroup(i.id).size.let { n -> if (n > 1) SubtleButton("Solo este. Elegir el grupo de $n", wholeGroup, Modifier.padding(horizontal = 12.dp).testTag("diseno-grupo-entero")) }
     if (i.locked) return DesignHint("Está fijado: no se mueve ni se cambia sin querer. Pulsa «Soltar» para editarlo.", Modifier.testTag("diseno-fijado"))
 
-    val tools = ItemTool.entries.filter { t -> when (t) { ItemTool.FONT -> i.kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> i.kind != DesignKind.IMAGE; else -> true } }
+    val tools = ItemTool.entries.filter { t -> when (t) { ItemTool.FONT -> i.kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> i.painted; else -> true } }
     val t = if (tool in tools) tool else ItemTool.SIZE
-    ToolChips(tools, t, { if (it != ItemTool.CONTENT) it.label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> "Forma" } }, { "diseno-h-${it.name.lowercase()}" }, onTool)
+    ToolChips(tools, t, { if (it != ItemTool.CONTENT) it.label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> if (i.art != null) "Dibujo" else "Forma" } }, { "diseno-h-${it.name.lowercase()}" }, onTool)
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     when (t) {
         ItemTool.CONTENT -> if (i.kind == DesignKind.IMAGE) {
             SubtleButton(if (adding) "Trayendo la foto…" else if (i.empty) "Elegir una foto" else "Cambiar la foto", { if (!adding) onPhoto() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-foto"), icon = AllThisIcons.Photo)
-            ToolChips(DesignShape.entries - DesignShape.LINE, i.shape, { it.label }, { "diseno-marco-${it.name.lowercase()}" }, { s -> set { it.copy(shape = s) } })
+            ShapeStrip(DesignShape.entries - DesignShape.LINE, i.shape, { "diseno-marco-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
             if (!i.empty) {
                 EditorSlider("Acercar", i.zoom, 1f..5f, "${(i.zoom * 100).roundToInt()} %", 1f, "diseno-foto-zoom", { n -> change { it.copy(zoom = n) } }, commit, reset = "Al 100 %", resetLabel = "Quitar el acercamiento", step = 0.05f)
                 // Solo se puede mover hacia donde sobra foto.
@@ -165,10 +170,17 @@ internal fun ItemPanel(
             }
             ToolChips(DesignAlign.entries, i.align, { it.label }, { "diseno-alinear-${it.name.lowercase()}" }, { a -> set { it.copy(align = a) } })
             if (i.room > 0) DesignHint("Si escribes más, la letra baja para no invadir lo demás.")
-        } else ToolChips(DesignShape.entries, i.shape, { it.label }, { "diseno-cambiar-${it.name.lowercase()}" }, { s -> set { it.copy(shape = s) } })
+        } else if (i.art != null) ArtPanel(i, onSwap) { set { it.copy(mirror = !it.mirror) } }
+        else { ShapeStrip(DesignShape.entries, i.shape, { "diseno-cambiar-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
+            Row(Modifier.padding(horizontal = 16.dp)) { Toggle("Espejo", i.mirror, "diseno-espejo") { set { it.copy(mirror = !it.mirror) } } } }
         ItemTool.FONT -> FontPanel(i, saved, change, commit)
         ItemTool.STYLE -> StylePanel(i) { s -> set(s::on) }
-        ItemTool.COLOR -> Fill(i.color, i.color2, i.gradient, false, used, "diseno-color", { f -> set { val (a, b) = f(it.color, it.color2); it.copy(color = a ?: it.color, color2 = b) } }, { g -> change { it.copy(gradient = g) } }, commit)
+        ItemTool.COLOR -> { val lines = i.art?.startsWith(ArtKind.DRAWING.prefix) == true; var ink by remember(i.id) { mutableStateOf(false) }
+            // Una ilustración lleva dos: el de los detalles y el de las líneas.
+            if (lines) Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Toggle("Detalles", !ink, "diseno-color-detalles", radio = true) { ink = false }; Toggle("Líneas", ink, "diseno-color-lineas", radio = true) { ink = true } }
+            if (lines && ink) Swatches(i.ink ?: 0xFF000000, false, used, "diseno-linea") { c -> set { it.copy(ink = c) } }
+            else Fill(i.color, i.color2, i.gradient, false, used, "diseno-color", { f -> set { val (a, b) = f(it.color, it.color2); it.copy(color = a ?: it.color, color2 = b) } }, { g -> change { it.copy(gradient = g) } }, commit)
+        }
         ItemTool.SIZE -> {
             val big = maxOf(p.width, p.height) * 2f
             @Composable fun px(label: String, v: Float, was: Float, max: Float, tag: String, f: DesignItem.(Float) -> DesignItem) =
@@ -179,6 +191,7 @@ internal fun ItemPanel(
                     px("Ancho del texto", i.w, saved.w, p.width.toFloat(), "diseno-ancho") { copy(w = it) }
                 }
                 DesignKind.SHAPE -> {
+                    if (i.art != null) px("Tamaño", i.w, saved.w, big, "diseno-tamano") { Designs.scaled(this, it / w) }
                     px("Ancho", i.w, saved.w, big, "diseno-ancho") { copy(w = it) }
                     px("Alto", i.h, saved.h, big, "diseno-alto") { copy(h = it) }
                 }
@@ -227,6 +240,7 @@ internal fun LayersPanel(p: DesignPage, selected: Set<Int>, onSelect: (Int) -> U
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (i.kind == DesignKind.IMAGE) Icon(AllThisIcons.Photo, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))
+                    else if (!i.painted) Icon(AllThisIcons.Star, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))
                     else Box(Modifier.size(20.dp).clip(CircleShape).background(Color(i.color)).border(1.dp, AllThisColors.InkMuted, CircleShape))
                     // El punto de color ya dice que es un texto: con letra grande, aquí solo caben sus palabras.
                     Text(if (i.kind == DesignKind.TEXT) Designs.cut(i.text.replace('\n', ' '), 60) else name, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {})

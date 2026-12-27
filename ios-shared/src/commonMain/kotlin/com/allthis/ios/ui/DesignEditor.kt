@@ -60,6 +60,7 @@ import com.allthis.ios.data.DesignShelf
 import com.allthis.ios.data.DesignSpot
 import com.allthis.ios.data.Designs
 import com.allthis.ios.data.Device
+import com.allthis.ios.data.ArtKind
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.Store
@@ -82,6 +83,9 @@ private val canvasMargin = 14.dp
 
 /** Texto que se está escribiendo: de un objeto que ya existe ([id]) o de uno nuevo. [before]: lo que decía al abrirlo. */
 private data class Writing(val id: Int?, val before: String, val text: String = before)
+
+/** Qué se elige en «Elementos»: algo nuevo o lo que sustituye al objeto [id]. */
+private data class Choosing(val id: Int?, val kind: ArtKind?)
 
 /**
  * Editor de un diseño. El lienzo manda: se toca, se arrastra y se amplía directamente; abajo, lo mismo con controles exactos (también
@@ -126,6 +130,8 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     var tab by rememberField(if (base().items.any { it.empty || it.room > 0 }) "objeto" else "anadir", false, id)
     var tool by rememberField(ItemTool.CONTENT, false, id)
     var writing by remember(id) { mutableStateOf(draft?.let { d -> base().item(d.item).let { i -> Writing(i?.id, i?.text.orEmpty(), d.text) } }) }
+    /** Se está eligiendo un elemento del catálogo. */
+    var choosing by rememberField<Choosing?>(null, false, id)
     var request by rememberField(DesignExportRequest(), false, id)
     val pages = project.history.pages; val at = here()
     val page = live ?: pages[at]
@@ -247,6 +253,13 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
             DesignShelf.say(id, "Ahora mide ${l[0].width} × ${l[0].height}. Con Deshacer vuelve como estaba.")
         }
     }
+    choosing?.let { c ->
+        val old = c.id?.let(base()::item)
+        return DesignArtScreen(if (old == null) "Elementos" else "Cambiar por otro", c.kind, { s ->
+            choosing = null; if (old == null) add(Designs.shape(base(), s)) else now { p -> p.edit(old.id) { it.copy(art = null, shape = s) } }
+        }, { a -> choosing = null; if (old == null) add(Designs.art(base(), a)) else now { p -> p.edit(old.id) { Designs.swap(it, a) } } }) { choosing = null }
+    }
+    val arts = rememberDesignArts(page)
     var area by remember(id) { mutableStateOf(IntSize.Zero) }
     val margin = with(LocalDensity.current) { canvasMargin.toPx() }
     val width = minOf(area.width - 2 * margin, (area.height - 2 * margin) * page.width / page.height).toInt()
@@ -298,12 +311,15 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                 }
             }
         }
+        arts.problem?.let { why -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(why, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-falta-dibujo")); arts.retry?.let { SubtleButton("Reintentar", it) }
+        } }
         val panel: @Composable (Modifier) -> Unit = { m ->
             // Cada grupo y cada herramienta empiezan arriba, no donde se quedó el anterior.
             Column(m.verticalScroll(key(tab, tool, if (tab == "objeto") shown else null) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val item = selected.singleOrNull()?.let(page::item)
                 when (tab) {
-                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }, { l -> DesignShelf.logo(id, l, DesignSpot(null, null, shown, logo = true), main) }) { add(Designs.shape(base(), it)) }
+                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }, { l -> DesignShelf.logo(id, l, DesignSpot(null, null, shown, logo = true), main) }, { choosing = Choosing(null, it) }) { add(Designs.shape(base(), it)) }
                     "objeto" -> { if (shelf.adding == id) Arriving(shelf.receiving)
                     if (selected.size > 1) ManyPanel(
                         page, base(), selected, used, { f -> now(f) }, { f -> change(selected, f) }, { f -> live = fit(f(base()), selected) }, { commit() },
@@ -313,7 +329,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                         page, item, base().item(item.id) ?: item, used, tool, { tool = it }, { f -> change(setOf(item.id), f) }, { commit() }, { writing = Writing(item.id, item.text) },
                         duplicate = { commit(); val (p, copies) = base().duplicated(selected); commit(p); selected = copies },
                         delete = { now { it.minus(item.id) }; selected = emptySet() },
-                        wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) },
+                        wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onSwap = { commit(); choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) },
                     )
                     if (selected.isEmpty() && kit?.dresses == true) SubtleButton("Poner mi estilo en todo el diseño", {
                         val was = project.history
