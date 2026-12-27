@@ -1,5 +1,12 @@
 # Progreso
 
+## 27-dic-2026 · Versión de prueba 0.19.0 (22): preparación
+
+- Batería por descubrimiento sobre `4bf02d8`, sin cambios sin guardar: 236 clases descubiertas y ejecutadas, todas con EXIT 0. 3.298 pruebas: 3.296 bien, 0 fallos, 2 omitidas, 0 ignoradas.
+- Omitidas, con motivo: `BuscadorArchivosTest.redReal` (sale a internet) y `RecorridosTest.archivosReales` (necesita archivos reales).
+- Alcance: pruebas de PC de `ios-shared`. No incluye Android ni Swift; Swift se prueba en el Mac de GitHub.
+- Después de `4bf02d8` solo cambia este archivo. IPA y simulador, PENDIENTES. Sin probar en un iPhone.
+
 ## 27-dic-2026 · El color no gira el vídeo: demostrado en un Mac, no en un iPhone
 
 - Ejecución 52115575262, commit `c83713c`, en ROJO por otras 3 pruebas.
