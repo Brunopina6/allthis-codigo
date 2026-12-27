@@ -1,5 +1,14 @@
 # Changelog
 
+## iPhone 0.20.0 (23) · 28-dic-2026 · versión de prueba, sin publicar
+
+Reúne los apartados «Sin publicar» y «Sin versión» de abajo, hasta la 0.19.0 (22). Sin probar en un iPhone:
+
+- Reglas propias en Automatizaciones, con vista previa, historial y deshacer.
+- La vista previa del vídeo se recupera sola si iOS falla al dibujar.
+- 22 plantillas más en el estudio de diseño (54 en total).
+- Los documentos guardados con versiones anteriores también quedan protegidos con el iPhone bloqueado.
+
 ## Sin publicar · Reglas propias (iPhone)
 
 - **Automatizaciones › Reglas** ya funciona: «cuando pase esto, si cumple esto, haz esto», con datos que ya están en AllThis. Seis situaciones (gasto nuevo, documento o producto que caduca, producto acabado, tarea atrasada, nota nueva) y seis acciones (crear tarea, apuntar en la compra, pasar a hoy, subir prioridad, etiqueta y carpeta).
