@@ -1,5 +1,12 @@
 # Progreso
 
+## 27-dic-2026 · IPA 0.19.0 (22): compilada y comprobada, sin probar en un iPhone
+
+- Ejecución 52128297314, commit `1ae5f3e`: pruebas y IPA, bien; simulador, en ROJO por los tres casos anotados abajo. La orientación con el compositor real pasó.
+- Comprobado en el archivo: 0.19.0 (22), `com.allthis.ios`, arm64, iOS 17 o posterior, Xcode 26.6 (SDK 26.5), sin firmar, 43,6 MB. Sin pantallas de prueba y sin claves de los formatos buscados.
+- SHA-256 `56bfab58015ef73c154e2c7fc238130fd542540229a940c0b17a1f4d56db3f3a`.
+- No se publica. **Falta Bruno:** cambiar el color de un vídeo real en su iPhone.
+
 ## 27-dic-2026 · Batería por descubrimiento sobre `0f1187f`
 
 - 237 clases descubiertas y ejecutadas, todas con EXIT 0. 3.303 pruebas: 3.301 bien, 0 fallos, 2 omitidas, 0 ignoradas. Sin cambios sin guardar en `ios-shared`.
