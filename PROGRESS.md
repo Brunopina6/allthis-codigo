@@ -1,5 +1,16 @@
 # Progreso
 
+## 27-dic-2026 · Resultado del simulador para la 0.19.0 (22)
+
+Ejecución 52128297314, commit `1ae5f3e`. El trabajo del simulador acabó en ROJO. Siete casos:
+
+- **PASAN:** `testElColorNoGiraElVideo` (compositor real; segunda vez), `testVistaPreviaProtegidaSeCierraAlSalir`, `testCompartirProtegidoSeCierraAlVolver` y `testUsoCompleto`.
+- **`testZAlrededorConRedReal`, fallo de la prueba:** el vídeo enseña la app bien, con unos 50 lugares de Mapas de Apple. La prueba subía 12 veces como mucho y no llegaba al principio. Ahora, hasta 40; exige lo mismo.
+- **`testSinProteccionSigueAbierta`, sin resultado válido:** la comprobación ya había pasado; la captura de pantalla de después tardó unos 850 s y agotó el plazo. Causa sin conocer. No se ha cambiado: hay que repetirla.
+- **`testEnPantallaNoSeGira`, sin conclusión:** error -11800 / -12784, también sin color. En el foro de Apple hay un caso con los mismos códigos (hilo 837179): montaje con compositor propio, falla con Xcode 27 y va con el 26. Encaja, pero no demuestra que sea la misma causa.
+- Para salir de dudas, el trabajo nuevo `pantalla` hace esa prueba en iOS 26 y no admite que se omita. En iOS 27, solo ese error sale como omitida y «SIN COMPROBAR».
+- Los cambios de las pruebas están **PENDIENTES de ejecutar** en un Mac. **La vista previa en un iPhone con iOS 27 no se ha comprobado.**
+
 ## 27-dic-2026 · Catálogo creativo, entrega 5: plantillas ilustradas (hecho en el PC)
 
 - 22 plantillas propias en `data/DesignTemplatesArt.kt`, repartidas en las ocho categorías. Ahora son 54.

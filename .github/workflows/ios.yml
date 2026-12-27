@@ -369,3 +369,98 @@ jobs:
             iosApp/xcodebuild-compilar.log
             iosApp/xcodebuild.log
           retention-days: 14
+
+  # El vídeo tal como sale en la pantalla, con y sin color, en iOS 26: el simulador de iOS 27 no reproduce montajes (error -12784, 52128297314).
+  # Va aparte para que una falta de máquinas macos-26 no tumbe lo demás. Etiqueta estándar y gratuita en un repositorio público.
+  pantalla:
+    needs: pruebas
+    if: ${{ inputs.simulador || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') }}
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar la máquina, Xcode 26.6 y Metal
+        timeout-minutes: 25
+        run: |
+          [ "$(uname -m)" = arm64 ] || { echo "::error::Se esperaba arm64 y es $(uname -m)"; exit 1; }
+          [ -d "$DEVELOPER_DIR" ] || { echo "::error::No existe $DEVELOPER_DIR"; ls -d /Applications/Xcode*; exit 1; }
+          xcodebuild -version
+          printf '#include <metal_stdlib>\nusing namespace metal;\nkernel void prueba(device float *a [[buffer(0)]], uint i [[thread_position_in_grid]]) { a[i] += 1; }\n' > "$RUNNER_TEMP/prueba.metal"
+          listo() { xcrun -sdk iphoneos metal -c -target air64-apple-ios17.0 "$RUNNER_TEMP/prueba.metal" -o "$RUNNER_TEMP/prueba.air"; }
+          for intento in 1 2 3; do
+            if listo; then echo "Metal listo"; exit 0; fi
+            xcodebuild -downloadComponent MetalToolchain || sleep 20
+          done
+          listo || { echo "::error::No se ha podido instalar el componente Metal de Xcode"; exit 1; }
+      - name: Más memoria para Kotlin/Native (solo en esta máquina de CI)
+        run: sed -i '' 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' gradle.properties
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Caché de Kotlin/Native
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Generar el proyecto de Xcode
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+          cd iosApp && xcodegen
+      # Tiene que ser iOS 26: en otro, la prueba no comprobaría lo que promete.
+      - name: Elegir un iPhone simulado con iOS 26
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, re, sys
+          c = []
+          for k, v in json.load(sys.stdin)['devices'].items():
+              m = re.search(r'iOS-26-(\d+)', k)
+              if m:
+                  c += [(int(m[1]), 'Pro Max' in x['name'], x['udid']) for x in v if x['name'].startswith('iPhone')]
+          print(max(c)[2] if c else '')
+          ")
+          [ -n "$UDID" ] || { echo "::error::No hay ningún iPhone simulado con iOS 26"; xcrun simctl list runtimes; exit 1; }
+          xcrun simctl list devices available | grep "$UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Compilar para el iPhone simulado
+        run: |
+          cd iosApp
+          if ! xcodebuild build-for-testing -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
+               -derivedDataPath build -skipMacroValidation -skipPackagePluginValidation \
+               CODE_SIGNING_ALLOWED=NO >xcodebuild-compilar.log 2>&1; then
+            grep -E "error|failed" xcodebuild-compilar.log | tail -40
+            tail -60 xcodebuild-compilar.log
+            exit 1
+          fi
+      - name: Arrancar el iPhone simulado
+        run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+      - name: Probar el vídeo en pantalla
+        id: prueba
+        timeout-minutes: 25
+        run: |
+          cd iosApp
+          set -o pipefail
+          xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build -resultBundlePath Pantalla.xcresult -only-testing:AllThisUITests/VideoColorTests/testEnPantallaNoSeGira \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-pantalla.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|TEST (EXECUTE )?(FAILED|SUCCEEDED)"
+          # Tiene que haberse ejecutado y pasado: una prueba omitida no vale como comprobada.
+          grep -qE "testEnPantallaNoSeGira.* passed" xcodebuild-pantalla.log || { echo "::error::La prueba en pantalla no se ha ejecutado"; exit 1; }
+      - name: Sacar las capturas
+        if: always() && steps.prueba.outcome != 'skipped'
+        timeout-minutes: 10
+        continue-on-error: true
+        run: cd iosApp && mkdir -p pantalla && xcrun xcresulttool export attachments --path Pantalla.xcresult --output-path pantalla && ls -la pantalla
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AllThis-ios-pantalla
+          path: |
+            iosApp/pantalla
+            iosApp/xcodebuild-compilar.log
+            iosApp/xcodebuild-pantalla.log
+          retention-days: 14

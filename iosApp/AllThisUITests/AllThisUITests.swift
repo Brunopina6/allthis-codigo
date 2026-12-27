@@ -288,10 +288,10 @@ final class AllThisUITests: XCTestCase {
         return f.midY > topEdge() && f.midY < bottom && f.midX > w.minX && f.midX < w.maxX ? f : nil
     }
 
-    /// Vuelve hacia arriba del Inicio hasta que se pueda tocar el elemento.
-    private func scrollUpTo(_ id: String) {
+    /// Vuelve hacia arriba hasta que se pueda tocar el elemento. [limit]: cuántos deslizamientos como mucho.
+    private func scrollUpTo(_ id: String, limit: Int = 12) {
         var tries = 0
-        while !onScreen(el(id)) && tries < 12 { swipeDown(); tries += 1 }
+        while !onScreen(el(id)) && tries < limit { swipeDown(); tries += 1 }
         settle(el(id), id)
     }
 
@@ -495,7 +495,8 @@ final class AllThisUITests: XCTestCase {
         shot("11 Alrededor")
         // Lo que se valida es Mapas de Apple: si contestó OpenStreetMap (porque Apple falló), la prueba falla y queda apuntado.
         XCTAssertTrue(source.hasPrefix("Lugares de Mapas de Apple"), "No contestó Mapas de Apple: \(source)")
-        scrollUpTo("cerca-cuantos")
+        // Cada deslizamiento sube unas 4 fichas. Con unos 50 lugares, 12 no llegaban arriba (52128297314, visto en el vídeo).
+        scrollUpTo("cerca-cuantos", limit: 40)
         let count = el("cerca-cuantos").label
         note("alrededor: \(count)")
         // «N lugar(es) · …»: hace falta un número mayor que cero y al menos una fila de lugar de verdad en pantalla.
