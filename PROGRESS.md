@@ -1,5 +1,13 @@
 # Progreso
 
+## 27-dic-2026 · Batería por descubrimiento sobre `0f1187f`
+
+- 237 clases descubiertas y ejecutadas, todas con EXIT 0. 3.303 pruebas: 3.301 bien, 0 fallos, 2 omitidas, 0 ignoradas. Sin cambios sin guardar en `ios-shared`.
+- Omitidas, con motivo: `BuscadorArchivosTest.redReal` (sale a internet) y `RecorridosTest.archivosReales` (necesita archivos reales).
+- La primera pasada, sobre `1ceb836`, dio 1 fallo: `ArquitecturaTest`, porque la protección de documentos dependía del módulo de fotos. Corregido en `0f1187f` sin tocar la regla.
+- Kotlin para iPhone y simulador compila en `0f1187f` (EXIT 0).
+- Alcance: pruebas de PC de `ios-shared`. No incluye Android ni Swift. Nada de esto va en la 0.19.0 (22).
+
 ## 27-dic-2026 · Repaso antes de la siguiente IPA (hecho en el PC)
 
 Revisión independiente de los documentos antiguos, las plantillas y el flujo: 0 críticos, 0 altos, 3 medios, 6 bajos. Corregidos:
