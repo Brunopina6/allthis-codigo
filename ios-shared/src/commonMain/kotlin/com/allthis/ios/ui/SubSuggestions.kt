@@ -29,6 +29,8 @@ import com.allthis.ios.data.dismissSubSuggestion
 /** Posibles suscripciones vistas en Finanzas: la persona decide si las añade o las descarta. */
 @Composable
 fun SubSuggestionsCard(data: AppData, store: Store) {
+    // Salen de los movimientos: con Finanzas cerrada no se enseñan.
+    if (closedNode(data, "finance.main")) return
     val list = remember(data.movements, data.records, data.subsDismissed) { SubDetect.detect(data) }
     var msg by remember { mutableStateOf<String?>(null) }
     if (list.isEmpty() && msg == null) return

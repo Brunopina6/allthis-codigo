@@ -113,6 +113,7 @@ expect object FileIo {
     fun pickAny(onPicked: (List<String>) -> Unit)
     /** Bytes de un archivo (ruta relativa a la carpeta de la app o absoluta), o null si no se puede leer. */
     fun readBytes(path: String): ByteArray?
+    /** Solo archivos: una carpeta no cuenta. Si contara, un documento de una copia preparada podría señalar una y al borrarlo se iría entera. */
     fun exists(path: String): Boolean
     /** Vista previa de iOS (QuickLook) de un archivo guardado. */
     fun preview(path: String)

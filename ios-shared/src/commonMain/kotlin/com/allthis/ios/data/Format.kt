@@ -11,6 +11,12 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
 object Format {
+    /** Celda de CSV: sin «;» ni saltos de línea, y sin empezar por =, +, - o @ (las hojas de cálculo lo tomarían por una fórmula). */
+    fun csvCell(s: String): String {
+        val t = s.replace(';', ',').replace('\r', ' ').replace('\n', ' ').trim()
+        return if (t.firstOrNull() in setOf('=', '+', '-', '@')) "'$t" else t
+    }
+
     private val months = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
     private val monthsLong = listOf("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre")
 

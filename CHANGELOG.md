@@ -1,5 +1,11 @@
 # Changelog
 
+## Sin versión · Secciones protegidas y copias preparadas · 27-dic-2026 · sin publicar
+
+- Lo de una sección protegida ya no se ve ni sale desde otra: calendario exportado, suscripciones propuestas, notificación de una multa, PDF del 10-T, factura de un pedido, escaneos y fichajes. Se avisa o se pide Face ID.
+- Una copia preparada por otra persona ya no puede hacer pasar la bóveda o los datos de AllThis por un documento.
+- Las notas que empiezan por =, +, - o @ no salen como fórmulas en los CSV de fichaje y de trabajo.
+
 ## Sin versión · Los documentos abiertos se cierran al bloquearse · 27-dic-2026 · sin publicar
 
 - Con la app bloqueada, una sección protegida o la bóveda abierta, la vista previa de un documento se cierra al salir de AllThis, y la hoja de compartir, al volver. Antes podían seguir a la vista sin Face ID.

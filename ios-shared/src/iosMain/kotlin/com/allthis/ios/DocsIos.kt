@@ -2,6 +2,7 @@ package com.allthis.ios.data
 
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.BooleanVar
 import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.autoreleasepool
@@ -107,7 +108,7 @@ actual object FileIo {
 
     actual fun readBytes(path: String): ByteArray? = NSData.create(contentsOfURL = NSURL.fileURLWithPath(appPath(path)))?.toByteArray()
 
-    actual fun exists(path: String): Boolean = fileManager.fileExistsAtPath(appPath(path))
+    actual fun exists(path: String): Boolean = memScoped { val folder = alloc<BooleanVar>(); fileManager.fileExistsAtPath(appPath(path), isDirectory = folder.ptr) && !folder.value }
 
     actual fun preview(path: String) = show(NSURL.fileURLWithPath(appPath(path)), null)
 

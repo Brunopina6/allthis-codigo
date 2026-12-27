@@ -490,8 +490,10 @@ object Vault {
                 ?.takeIf { it.format == FORMAT } ?: return ImportReady(emptyList(), 0, "Ese archivo no es una copia de la bóveda.")
             val have = store.data.value.vault.associateBy { it.id }
             var failed = 0
-            for (e in export.items) {
+            for (item in export.items) {
                 s.check()
+                // El número da nombre al archivo: uno con otra cosa podría salirse de la carpeta. Se le pone otro y no se pierde.
+                val e = if (item.id.length in 1..64 && item.id.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' || it == '_' }) item else item.copy(id = newId())
                 val old = have[e.id]
                 if (old != null && meta(old, s.key) != null) continue
                 if (e.data == null) { done += VaultItem(e.id, sealMeta(e.id, e.meta, s.key), at = e.at, remindOn = remindDay(e.meta)); continue }

@@ -124,10 +124,7 @@ object Trips {
     }
 
     /** Celda de CSV: sin «;» ni saltos de línea, y sin empezar por =, +, - o @ (las hojas de cálculo lo tomarían por una fórmula). */
-    internal fun cell(s: String): String {
-        val t = s.replace(';', ',').replace('\r', ' ').replace('\n', ' ').trim()
-        return if (t.firstOrNull() in setOf('=', '+', '-', '@')) "'$t" else t
-    }
+    internal fun cell(s: String): String = Format.csvCell(s)
 
     /** CSV del mes para la declaración de kilómetros (con «;», como el resto de exportaciones). Una fila por trayecto, por fecha. */
     fun csv(records: List<Rec>, month: String, priceMilli: Long?): String = buildString {

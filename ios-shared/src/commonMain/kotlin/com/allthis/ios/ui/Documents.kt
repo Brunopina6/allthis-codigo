@@ -44,6 +44,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.feature.dashboard.nodeStyle
 import com.allthis.ios.Screen
+import com.allthis.ios.data.countFailedUnlock
 import com.allthis.ios.data.AppData
 import com.allthis.ios.data.Days
 import com.allthis.ios.data.Device
@@ -161,6 +162,8 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
 
     if (fromApp) {
         com.allthis.ios.OverrideBack { fromApp = false }
+        // Los escaneos son de «Escáner»: con esa sección cerrada, ni sus nombres.
+        if (closedNode(data, "files.scanner")) return NodeLockScreen("files.scanner", com.allthis.ios.data.Biometrics.kind() ?: "el código", { fromApp = false }, onFail = { store.countFailedUnlock() })
         val files = data.files.filter { it.kind != FileKind.VOICE }
         Column(Modifier.fillMaxSize()) {
             ScreenTopBar("Elegir de AllThis", { fromApp = false })

@@ -32,11 +32,25 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.data.AppData
 import com.allthis.ios.data.Biometrics
 import com.allthis.ios.data.NodeLock
+import androidx.compose.runtime.collectAsState
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.setNodeLocked
 
 /** Nombre de un nodo para enseñarlo («Medicación, citas e historial»). */
 internal fun nodeName(id: String): String = com.allthis.ios.data.RecordSpecs.byNode[id]?.title ?: com.allthis.ios.data.OwnNodes.byId(id)?.name ?: id
+
+/** ¿Está protegida [nodeId] y sin abrir? Para lo suyo que se enseña desde otra sección. */
+@Composable
+internal fun closedNode(data: AppData, nodeId: String): Boolean {
+    val open by NodeLock.unlocked.collectAsState()
+    return nodeId in NodeLock.locked(data, open, Biometrics.kind() != null)
+}
+
+/** Hace [action], que enseña algo de [nodeId]; si está protegida y sin abrir, antes pide Face ID. */
+internal fun withNode(data: AppData, nodeId: String, action: () -> Unit) {
+    if (nodeId !in NodeLock.locked(data, NodeLock.unlocked.value, Biometrics.kind() != null)) return action()
+    Biometrics.authenticate("Abrir ${nodeName(nodeId)}") { ok -> if (ok) { NodeLock.unlock(nodeId); action() } }
+}
 
 /** Pantalla de un nodo protegido: pide Face ID (o el código) al aparecer y con el botón. */
 @Composable

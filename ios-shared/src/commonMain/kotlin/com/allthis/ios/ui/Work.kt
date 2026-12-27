@@ -133,7 +133,9 @@ fun WorkScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -> 
                         SubtleButton("Exportar CSV del mes", {
                             BackupFiles.share("trabajo-$year-${month.toString().padStart(2, '0')}.csv", WorkCalc.csv(data.jobs, data.workShifts.filter { it.jobId == job.id }, year, month))
                         }, Modifier.testTag("exportar-csv"))
-                        if (pendingClock > 0) SubtleButton("Pasar $pendingClock fichaje${if (pendingClock == 1) "" else "s"} del mes al calendario", {
+                        // Con Fichaje cerrado no se dice cuántos hay ni se copian: primero Face ID, y luego se ve el botón de siempre.
+                        if (pendingClock > 0 && closedNode(data, "work.clock")) SubtleButton("Pasar fichajes (protegidos)", { withNode(data, "work.clock") {} }, Modifier.testTag("pasar-fichajes"), icon = AllThisIcons.Lock)
+                        else if (pendingClock > 0) SubtleButton("Pasar $pendingClock fichaje${if (pendingClock == 1) "" else "s"} del mes al calendario", {
                             val n = store.importClock(job.id, year, month); msg = "Pasados $n fichajes a ${job.name}."
                         }, Modifier.testTag("pasar-fichajes"))
                         SubtleButton("Nóminas oficiales ›", { go(Screen.Records("work.main", 1)) })

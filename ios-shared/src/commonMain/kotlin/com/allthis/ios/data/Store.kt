@@ -349,10 +349,10 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         d.copy(calendar = d.calendar.map { c -> if (c.id == id) c.copy(exdates = (c.exdates + date).distinct().sorted(), rdates = c.rdates - date) else c })
     }
 
-    /** Calendario en .ics con todo lo que tiene fecha (tareas, cuentas atrás y citas). */
+    /** Calendario en .ics con todo lo que tiene fecha (tareas, cuentas atrás y citas), menos lo de las secciones [closed]. */
     @OptIn(ExperimentalTime::class)
-    fun exportIcs(zone: kotlinx.datetime.TimeZone = kotlinx.datetime.TimeZone.currentSystemDefault()): String =
-        Ics.write(Ics.fromData(_data.value), zone, Clock.System.now().toLocalDateTime(kotlinx.datetime.TimeZone.UTC))
+    fun exportIcs(zone: kotlinx.datetime.TimeZone = kotlinx.datetime.TimeZone.currentSystemDefault(), closed: Set<String> = emptySet()): String =
+        Ics.write(Ics.fromData(NodeLock.mask(_data.value, closed)), zone, Clock.System.now().toLocalDateTime(kotlinx.datetime.TimeZone.UTC))
 
     /**
      * Importa un .ics sin borrar nada: los VEVENT pasan a citas y los VTODO a tareas. Lo que ya está (mismo UID y fecha)

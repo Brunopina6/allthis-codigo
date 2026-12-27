@@ -77,7 +77,7 @@ object ClockMath {
     fun csv(l: List<ClockEntry>, now: Long): String = buildString {
         append("fecha;entrada;salida;pausa_min;trabajado_min;nota\n")
         l.sortedBy { it.start }.forEach { e ->
-            append("${day(e)};${Time.hhmm(e.start)};${e.end?.let(Time::hhmm).orEmpty()};${e.pauseMinutes};${worked(e, now)};${e.note.replace(";", ",").replace("\n", " ")}\n")
+            append("${day(e)};${Time.hhmm(e.start)};${e.end?.let(Time::hhmm).orEmpty()};${e.pauseMinutes};${worked(e, now)};${Format.csvCell(e.note)}\n")
         }
     }
 }

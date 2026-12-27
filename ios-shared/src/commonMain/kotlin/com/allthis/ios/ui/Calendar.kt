@@ -221,7 +221,12 @@ internal fun CalendarScreen(data: AppData, store: Store, go: (Screen) -> Unit, b
                         SubtleButton("Importar .ics", {
                             BackupFiles.pickText { text -> message = if (text == null) "No se eligió ningún archivo." else store.importIcs(text) }
                         }, Modifier.testTag("importar-ics"), icon = AllThisIcons.Download)
-                        SubtleButton("Exportar .ics", { BackupFiles.share("allthis-calendario.ics", store.exportIcs()); message = "Calendario listo para compartir." },
+                        SubtleButton("Exportar .ics", {
+                            val d = store.data.value; val closed = com.allthis.ios.data.NodeLock.locked(d, com.allthis.ios.data.NodeLock.unlocked.value, com.allthis.ios.data.Biometrics.kind() != null)
+                            val shown = com.allthis.ios.data.NodeLock.mask(d, closed); val less = shown.tasks.size < d.tasks.size || shown.events.size < d.events.size || shown.calendar.size < d.calendar.size
+                            BackupFiles.share("allthis-calendario.ics", store.exportIcs(closed = closed))
+                            message = "Calendario listo para compartir." + if (less) " No lleva lo de las secciones protegidas que siguen cerradas." else ""
+                        },
                             Modifier.testTag("exportar-ics"), icon = AllThisIcons.Share)
                     }
                     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("mensaje-ics")) }

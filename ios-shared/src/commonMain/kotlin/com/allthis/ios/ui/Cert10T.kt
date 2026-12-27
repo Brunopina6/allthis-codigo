@@ -341,7 +341,7 @@ private fun CertBalance(data: AppData, store: Store, r: Rec, ui: CertUi, late: L
         val doc = r.extra["doc"]?.let { d -> data.docs.firstOrNull { it.id == d } }
         // Puede ser un PDF o una foto; y si el archivo ya no está en el iPhone, se dice (como en la ficha de Documentos).
         if (doc != null) SubtleButton(if (doc.mime == "application/pdf") "Ver el PDF" else "Ver el archivo", {
-            if (FileIo.exists(doc.path)) FileIo.preview(doc.path) else set { it.copy(msg = "No se encuentra el archivo en este iPhone.") }
+            withNode(data, "files.documents") { if (FileIo.exists(doc.path)) FileIo.preview(doc.path) else set { it.copy(msg = "No se encuentra el archivo en este iPhone.") } }
         }, Modifier.testTag("diez-t-ver-pdf"), icon = AllThisIcons.Files)
         SubtleButton("Llevar a la papelera", { set { it.copy(confirmDelete = true) } }, Modifier.testTag("diez-t-borrar"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)
     }

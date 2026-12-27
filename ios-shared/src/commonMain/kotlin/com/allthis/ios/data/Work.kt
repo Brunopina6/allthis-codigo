@@ -164,8 +164,8 @@ object WorkCalc {
             val rate = s.rateCents ?: job?.rates?.firstOrNull { it.name == s.rate.ifBlank { "Normal" } }?.cents
             val amount = if (s.kind == WORK && s.comp != "time" && rate != null) Format.money(amount(m, rate)).removeSuffix(" €") else ""
             val date = if (s.endDate != null && s.endDate != s.date) "${s.date} a ${s.endDate}" else s.date
-            appendLine(listOf(date, job?.name.orEmpty(), s.kind, s.start?.let(::clock).orEmpty(), s.end?.let(::clock).orEmpty(), s.breakMin.toString(),
-                m.toString(), if (s.kind == WORK) s.rate else "", amount, s.note.replace(';', ',').replace('\n', ' ')).joinToString(";") +
+            appendLine(listOf(date, Format.csvCell(job?.name.orEmpty()), Format.csvCell(s.kind), s.start?.let(::clock).orEmpty(), s.end?.let(::clock).orEmpty(), s.breakMin.toString(),
+                m.toString(), if (s.kind == WORK) Format.csvCell(s.rate) else "", amount, Format.csvCell(s.note)).joinToString(";") +
                 if (withPluses) ";" + (job?.let { Pluses.lines(it, listOf(s), Pluses.holidays(shifts, it.id)).sumOf { p -> p.cents } }?.takeIf { it > 0 }?.let { Format.money(it).removeSuffix(" €") } ?: "") else "")
         }
     }

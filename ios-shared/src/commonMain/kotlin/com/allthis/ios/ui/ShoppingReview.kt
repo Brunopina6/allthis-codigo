@@ -151,7 +151,8 @@ fun OrderExtras(r: Rec, store: Store) {
     AllThisCard(Modifier.fillMaxWidth().testTag("pedido-acciones")) {
         CardTitle("Pedido")
         ret?.let { Text("Devolución: ${OrderDeadline.describe(it)} (hasta el ${Format.date(it.date.toString())}).", color = if (it.state == DeadlineState.OK) AllThisColors.SageDeep else AllThisColors.Danger) }
-        doc?.let { Text("Factura o documento: ${it.title}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
+        val hidden = closedNode(store.data.value, "files.documents")
+        doc?.let { Text(if (hidden) "Factura o documento: en Documentos, protegido" else "Factura o documento: ${it.title}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
         if (canDeliver) PrimaryButton("Recibido hoy", { store.markOrderDelivered(r.id) }, Modifier.fillMaxWidth().testTag("pedido-recibido"))
         if (url != null) SubtleButton("Abrir el seguimiento", { Links.open(url) }, Modifier.testTag("pedido-seguimiento"))
     }

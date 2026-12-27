@@ -1,5 +1,31 @@
 # Progreso
 
+## 27-dic-2026 · Seguridad y privacidad: primera entrega (hecho en el PC)
+
+Revisión independiente de solo lectura: 14 fallos y 6 sospechas. Ninguno se da por cierto solo por leerlo.
+
+| Hallazgo | Impacto | Estado |
+|---|---|---|
+| 1. Documento a la vista tras el bloqueo | Alto | Reproducido y corregido (entrada siguiente) |
+| 2. El .ics exportado lleva lo protegido | Medio | Reproducido y corregido |
+| 3. Suscripciones enseña movimientos de Finanzas cerrada | Medio | Reproducido y corregido |
+| 4. Documentos y escaneos cerrados se abren desde otra sección | Medio | Reproducido y corregido en multa, pedido y escaneos. El botón del 10-T lleva el mismo arreglo, sin prueba propia |
+| 5. Algunos archivos sin la protección completa de iOS | Medio | Pendiente. Solo leído: se comprueba en un iPhone |
+| 6. Una copia preparada puede señalar la bóveda o los datos | Medio | Reproducido y corregido. Que una carpeta no cuente como archivo solo se puede probar en iOS |
+| 7. ZIP descifrado que se queda en tmp | — | Descartado: `MainViewController` ya llama a `BlockRestore.sweepTemp()` al arrancar |
+| 8. Copias temporales de archivos elegidos | Bajo | Pendiente. Solo leído |
+| 9. El número de un elemento de la bóveda se usa como ruta | Bajo | Reproducido y corregido |
+| 10. Avisos de gasto ilegibles sin caducidad | Bajo | Pendiente. Solo leído |
+| 11. Fórmulas en dos CSV | Bajo | Reproducido y corregido |
+| 12. Fichajes cerrados pasan a Trabajo | Bajo | Reproducido y corregido |
+| 13. «Solo en este iPhone» no menciona la copia de iCloud | Bajo | Pendiente. Solo leído |
+| 14. El texto del permiso de ubicación se queda corto | Bajo | Pendiente. Solo leído |
+| Sospecha: Face ID que responde tarde | Medio | Reproducida y corregida (entrada siguiente) |
+| Otras 5 sospechas | Bajo | Sin comprobar |
+
+- Pruebas: `SeccionesCerradasTest` fallaba en 9 de 9 antes del arreglo; ahora 9 de 9. Se repitieron las clases de agenda, finanzas, trabajo, compras, documentos y copias. Una detectó que mi primera regla habría dejado fuera, al restaurar, documentos sin extensión; se cambió. iPhone compila la parte Kotlin (EXIT 0). Falta la batería completa con todo junto.
+- Los arreglos no han tenido otra lectura.
+
 ## 27-dic-2026 · Documentos a la vista tras el bloqueo (hecho en el PC; prueba en el simulador pendiente)
 
 - La vista previa y la hoja de compartir son de iOS y quedan por encima de nuestra pantalla de bloqueo. `data/SystemSheets.kt` decide cuándo cerrarlas, y todas las hojas de compartir salen ahora de `SystemSheetsIos.kt`.

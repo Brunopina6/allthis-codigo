@@ -282,7 +282,7 @@ private fun FineCard(r: Rec, v: Rec, data: AppData, store: Store, today: kotlinx
         Fines.badge(r, today)?.let { b -> Column(Modifier.testTag("multa-plazo-${r.id}")) { BadgePill(b) } }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             r.extra[Fines.KEY_DOC]?.let { d -> data.docs.firstOrNull { it.id == d } }?.let { doc ->
-                SubtleButton("Ver notificación", { FileIo.preview(doc.path) }, Modifier.testTag("multa-ver-${r.id}"), icon = AllThisIcons.Attach)
+                SubtleButton("Ver notificación", { withNode(store.data.value, "files.documents") { FileIo.preview(doc.path) } }, Modifier.testTag("multa-ver-${r.id}"), icon = AllThisIcons.Attach)
             }
             if (Fines.isOpen(r)) {
                 SubtleButton("Pagada", { paying = !paying }, Modifier.testTag("multa-pagada-${r.id}"))
