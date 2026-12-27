@@ -282,6 +282,8 @@ enum class FilterGroup(val label: String) { NATURAL("Naturales"), CINE("Cine"), 
 data class PhotoFilter(val id: String, val name: String, val matrix: FloatArray, val group: FilterGroup = FilterGroup.NATURAL, val tone: PhotoTone = PhotoTone())
 
 object PhotoFilters {
+    /** Los de antes de la versión 2 del formato ([PhotoProjects.VERSION]). */
+    internal val first = setOf("calido", "frio", "vivo", "suave", "byn", "byn-contraste", "sepia", "mate")
     private fun m(vararg v: Float) = floatArrayOf(*v)
     /** Lo oscuro pasa a [dark] y lo claro a [light], con los intermedios mezclados. */
     private fun duo(dark: Long, light: Long) = FloatArray(20).also { o -> for (i in 0..2) { val a = ((dark shr (16 - 8 * i)) and 255) / 255f; val b = ((light shr (16 - 8 * i)) and 255) / 255f; o[i * 5] = 0.2126f * (b - a); o[i * 5 + 1] = 0.7152f * (b - a); o[i * 5 + 2] = 0.0722f * (b - a); o[i * 5 + 4] = a }; o[18] = 1f }

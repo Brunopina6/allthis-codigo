@@ -132,7 +132,7 @@ actual object PhotoEngine {
         val pics = under.map { Strips(it, plan.width, plan.height, cs) }
         if (pics.any { !it.ready }) { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para poner la otra foto a este tamaño." }
         val img = plan.passes(out, multiplied = true, pics).takeIf { it.isNotEmpty() }?.let { l ->
-            detailed(flat, l, plan.width, plan.height, cs) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para aplicar las zonas, la nitidez, el ruido o la viñeta a este tamaño." }
+            detailed(flat, l, plan.width, plan.height, cs) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para aplicar los efectos (zonas, detalle, viñeta, luces, grano o marco) a este tamaño." }
         } ?: flat
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
         val fm = NSFileManager.defaultManager

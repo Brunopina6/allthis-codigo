@@ -30,6 +30,8 @@ data class PhotoProject(
     /** Nombre de la copia exacta del original en su carpeta. Los primeros proyectos no lo llevaban: eran JPEG. */
     val file: String = PhotoProjects.ORIGINAL,
 ) {
+    /** La versión más antigua que entiende todo lo que lleva. */
+    val needs get() = if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
     fun exported(r: PhotoExportRecord) = copy(exports = (exports + r).takeLast(20))
 }
 
@@ -49,6 +51,8 @@ object PhotoProjects {
     const val ORIGINAL = "original.jpg"
     const val FILE = "proyecto.json"
     const val THUMB = "vista-"
+    /** 2: luces, texturas, grano, marcos y los filtros de la segunda tanda. Solo se escribe si la foto lo usa. */
+    const val VERSION = 2
     /** Lado mayor de la vista previa y de la miniatura. */
     const val PREVIEW_SIDE = 1600
     const val THUMB_SIDE = 480
@@ -102,7 +106,7 @@ object PhotoProjects {
         if (!safeId(p.id)) return Result.failure(IllegalArgumentException("Proyecto no válido"))
         // Sin la foto no hay proyecto: guardar aquí volvería a crear la carpeta de uno ya borrado.
         if (!AppDisk.exists(original(p))) return Result.failure(IllegalStateException("Falta la copia de la foto: no se puede guardar."))
-        val text = json.encodeToString(PhotoProject.serializer(), p)
+        val text = json.encodeToString(PhotoProject.serializer(), p.copy(version = p.needs))
         return if (AppDisk.writeText(dir(p.id) + "/" + FILE, text)) Result.success(Unit)
         else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
     }
@@ -112,6 +116,7 @@ object PhotoProjects {
         val text = AppDisk.readText(dir(id) + "/" + FILE) ?: return ProjectEntry(id, null, "No se puede leer el proyecto ahora")
         val p = runCatching { json.decodeFromString(PhotoProject.serializer(), text) }.getOrNull()
             ?: return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
+        if (p.version > VERSION) return ProjectEntry(id, null, "Se hizo con una versión más nueva de AllThis; no se ha tocado")
         if (p.id != id) return ProjectEntry(id, null, "El proyecto no coincide con su carpeta")
         if (!safeFile(p.file) || p.history.states.any { e -> e.zones.any { it.photo?.safe == false } }) return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
         if (!AppDisk.exists(original(p))) return ProjectEntry(id, p.copy(history = p.history.sane()), "Falta la copia de la foto")

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.allthis.ios.data.PhotoEdit
+import com.allthis.ios.data.PhotoFx
 import com.allthis.ios.data.PhotoFinder
 import com.allthis.ios.data.PhotoProject
 import com.allthis.ios.data.PhotoProjects
@@ -63,6 +64,9 @@ internal class CornersUi {
 
 /** Sobre lo que se marca: la foto entera, con sus giros de cuarto y su color. */
 internal fun PhotoEdit.unshaped() = copy(corners = emptyList(), tiltV = 0f, tiltH = 0f, straighten = 0f, aspect = null, zoom = 1f, cx = 0.5f, cy = 0.5f)
+
+/** Lo que se enseña al marcar: sin marco ni texturas, que taparían las esquinas. */
+internal fun PhotoEdit.marking() = unshaped().copy(fx = PhotoFx())
 
 private val NAMES = listOf("Arriba a la izquierda", "Arriba a la derecha", "Abajo a la derecha", "Abajo a la izquierda")
 

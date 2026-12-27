@@ -45,6 +45,8 @@ data class PhotoFx(
         val g = ok(grain, 0f)
         return PhotoFx(g, if (g == 0f) 0.3f else ok(grainSize, 0.3f), overlay, if (overlay == null) 0.8f else ok(amount, 0.8f), if (overlay?.random == true) seed and 0xFFFF else 0, frame, if (frame == null) 0.4f else ok(frameSize, 0.4f), if (frame == null) 0xFFFFFFFF else frameColor or 0xFF000000)
     }
+    /** Hasta dónde a los lados mira un efecto, en una imagen de [w] × [h]: para dibujar solo un trozo hace falta ese margen. */
+    fun reach(w: Int, h: Int): Int = if (overlay == PhotoOverlay.GLITCH) (max(w, h) * 0.056f * amount).toInt() + 2 else 0
     fun with(o: PhotoOverlay?) = if (o == overlay) this else copy(overlay = o, amount = 0.8f, seed = 0)
     fun with(f: PhotoFrame?) = if (f == frame) this else copy(frame = f, frameColor = f?.color ?: 0xFFFFFFFF)
 }
@@ -251,10 +253,12 @@ class FxMap private constructor(private val d: PhotoFx, private val fullW: Int, 
                         // El borde, de un píxel: la función dividida por lo deprisa que cambia ahí.
                         val gx = 6 * u * m * m - 2 * u * v * v * v; val gy = 6 * v * m * m - 3 * u * u * v * v; k * (0.5f - f / max(0.15f, sqrt(gx * gx + gy * gy)) * size / 1.15f / px).coerceIn(0f, 1f) } }
                 PhotoOverlay.DUST -> {
+                    // Cada grupo con su propio azar: una mota de más o de menos no cambia de sitio los pelos ni las rayas.
+                    val hair = Dice(seed * 31 + 501); val line = Dice(seed * 31 + 502)
                     many(520) { val size = max(px * 0.6f, r.of(0.0006f, 0.0028f)); val k = r.of(0.35f, 1f); val long = r.of(1f, 2.6f); s.light(r.of(0f, w), r.of(0f, h), size * 5, 1f, 0.97f, 0.9f) { dx, dy -> k * gauss(dx * dx + dy * dy * long, size) } }
                     // Pelos: arcos finos.
-                    many(30) { val far = r.of(0.02f, 0.07f); val from = r.of(-3f, 3f); val open = r.of(0.5f, 1.6f); val k = r.of(0.3f, 0.7f); s.light(r.of(0f, w), r.of(0f, h), far * 1.1f, 1f, 0.97f, 0.9f) { dx, dy -> val a = kotlin.math.atan2(dy, dx) - from; val d = sqrt(dx * dx + dy * dy) - far; if (abs(a) > open) 0f else k * gauss(d * d, px * 0.7f) } }
-                    repeat(5) { val x = r.of(0f, w); val k = r.of(0.25f, 0.6f); val wave = r.of(0.5f, 3f); s.near(x, h / 2, 1f) { at, dx, y -> val q = dx - 0.002f * sin(y * 6 * wave); if (abs(q) < 3 * px) { val v = k * gauss(q * q, px * 0.6f) * smooth(y * 9 + 40, seed + it); for (i in 0..2) s.px[at + i] += v } } }
+                    many(30) { val far = hair.of(0.02f, 0.07f); val from = hair.of(-3f, 3f); val open = hair.of(0.5f, 1.6f); val k = hair.of(0.3f, 0.7f); s.light(hair.of(0f, w), hair.of(0f, h), far * 1.1f, 1f, 0.97f, 0.9f) { dx, dy -> val a = kotlin.math.atan2(dy, dx) - from; val d = sqrt(dx * dx + dy * dy) - far; if (abs(a) > open) 0f else k * gauss(d * d, px * 0.7f) } }
+                    repeat(5) { val x = line.of(0f, w); val k = line.of(0.25f, 0.6f); val wave = line.of(0.5f, 3f); s.near(x, h / 2, 1f) { at, dx, y -> val q = dx - 0.002f * sin(y * 6 * wave); if (abs(q) < 3 * px) { val v = k * gauss(q * q, px * 0.6f) * smooth(y * 9 + 40, seed + it); for (i in 0..2) s.px[at + i] += v } } }
                 }
                 PhotoOverlay.PAPER -> { val x0 = r.of(0f, 90f); val folds = List(3) { Triple(r.of(-0.6f, 0.6f) + (if (it == 1) 1.57f else 0f), r.of(0.25f, 0.75f), r.of(0.5f, 1f)) }
                     s.near(0f, 0f, 2f) { at, x, y -> var v = 0.98f - 0.3f * (1 - cloud(x * 3 + x0, y * 3, seed, 4)) - 0.16f * cloud(x * 160 + x0, y * 160, seed + 3, 2)

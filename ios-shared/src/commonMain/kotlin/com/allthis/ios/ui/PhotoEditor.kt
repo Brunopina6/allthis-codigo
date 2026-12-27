@@ -201,7 +201,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     val ui = LocalUiContext.current
     LaunchedEffect(id, retry) { withContext(ui) {
         // Con la vista al 100 % puesta, esta no se ve: dibujarla solo haría esperar a la otra.
-        snapshotFlow { if (closer()) null else if (before) PhotoEdit() else if (corners.marks != null) project.history.current.unshaped() else live ?: project.history.current }.conflate().collect { e ->
+        snapshotFlow { if (closer()) null else if (before) PhotoEdit() else if (corners.marks != null) project.history.current.marking() else live ?: project.history.current }.conflate().collect { e ->
             if (e == null) return@collect
             val (img, err) = preview(loaded, e, PhotoProjects.PREVIEW_SIDE, "vista-$id")
             if (img != null) { image = img; drawn = e }
@@ -287,7 +287,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                         if (!before && edit.clears) Canvas(Modifier.fillMaxSize().testTag("editor-cuadros")) { checks() }
                         Image(img, if (before) "Vista previa de la foto original" else "Vista previa de la foto editada", Modifier.fillMaxSize().testTag("editor-vista"), contentScale = ContentScale.Fit)
                         if (cropping && shape != ShapeTool.TURN) ThirdsGrid(Modifier.fillMaxSize())
-                        if (corners.marks != null && drawn == edit.unshaped()) CornersOverlay(loaded, edit, img, corners, Modifier.fillMaxSize())
+                        if (corners.marks != null && drawn == edit.marking()) CornersOverlay(loaded, edit, img, corners, Modifier.fillMaxSize())
                         if (tab == "zonas" && !before && find.things.picking) ThingsOverlay(edit, find.things, Modifier.fillMaxSize())
                         else if (tab == "zonas" && !before) ZonesOverlay(loaded, edit, zone, { zone = it }, brush, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
                     }

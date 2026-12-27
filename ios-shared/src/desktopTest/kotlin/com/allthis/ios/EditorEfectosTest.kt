@@ -11,6 +11,8 @@ import com.allthis.ios.data.PhotoFrame
 import com.allthis.ios.data.PhotoFx
 import com.allthis.ios.data.PhotoGeometry
 import com.allthis.ios.data.PhotoOverlay
+import com.allthis.ios.data.PhotoProjects
+import com.allthis.ios.ui.marking
 import kotlinx.serialization.json.Json
 import org.junit.Before
 import org.junit.Test
@@ -75,6 +77,26 @@ class EditorEfectosTest {
             // Lo que corre la fila de lado no puede leer fuera de la ventana: el editor la pide con margen.
             if (d > (if (e.fx.overlay in setOf(PhotoOverlay.GLITCH, PhotoOverlay.SCAN)) 0.2 else 0.0)) mal += "$n, ventana: $d" }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
+    }
+
+    /** Con el margen que pide el editor, la señal rota sale en la vista al 100 % igual que en la foto entera. */
+    @Test fun laSenalRotaEnteraTambienDeCerca() {
+        val w = 2400; val h = 1600; val src = archivo(paisaje(w, h)); val e = fx(PhotoOverlay.GLITCH, 1f); val all = haz(src, w, h, e); val m = e.fx.reach(w, h); assertTrue(m in 1..699)
+        val out = AppDisk.temp() + "/v.png"; assertNull(PhotoEngine.render(src, PhotoGeometry.plan(w, h, e).window(700 - m, 300, 500 + 2 * m, 400), 1f, out))
+        assertEquals(0.0, distintos(all.getSubimage(700, 300, 500, 400), ImageIO.read(File(out)).getSubimage(m, 0, 500, 400), 1)); PhotoOverlay.entries.filter { it != PhotoOverlay.GLITCH }.forEach { assertEquals(0, fx(it, 1f).fx.reach(w, h)) }
+    }
+
+    /** Una foto con lo nuevo se guarda como versión 2 y una de una versión que no existe aún no se toca. Sin nada nuevo, sigue siendo la 1. */
+    @Test fun laVersionProtegeLoNuevo() {
+        val p = PhotoProjects.create(archivo(paisaje(300, 200)), "Ficticia", 1000).getOrThrow(); val f = File(System.getProperty("allthis.ios.dir")).walk().single { it.name == PhotoProjects.FILE }; fun guarda(e: PhotoEdit) { PhotoProjects.save(p.copy(history = p.history.push(e))).getOrThrow() }
+        fun version() = Regex("\"version\"\\s*:\\s*(\\d+)").find(f.readText())?.groupValues?.get(1)?.toInt() ?: 1
+        guarda(PhotoEdit(filter = "sepia")); assertEquals(1, version()); guarda(PhotoEdit(filter = "cine")); assertEquals(2, version()); guarda(PhotoEdit(fx = PhotoFx(grain = 0.2f))); assertEquals(2, version()); assertEquals(0.2f, PhotoProjects.load(p.id).project!!.history.current.fx.grain)
+        val futuro = f.readText().replaceFirst(Regex("\"version\"\\s*:\\s*2"), "\"version\":${PhotoProjects.VERSION + 1}"); f.writeText(futuro); val r = PhotoProjects.load(p.id); assertNull(r.project); assertTrue("más nueva" in r.problem.orEmpty(), "${r.problem}"); assertEquals(futuro, f.readText())
+    }
+
+    /** Al marcar las esquinas no se ve el marco ni la textura, que las taparían; al acabar vuelven. */
+    @Test fun alMarcarEsquinasNoEstorbaElMarco() {
+        val e = PhotoEdit(exposure = 0.3f, fx = PhotoFx(grain = 0.4f).with(PhotoFrame.TORN)); assertEquals(PhotoFx(), e.marking().fx); assertEquals(0.3f, e.marking().exposure); assertNotEquals(PhotoFx(), e.fx)
     }
 
     @Test fun elGranoNoCambiaElBrillo() {
