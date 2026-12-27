@@ -1,5 +1,15 @@
 # Progreso
 
+## 27-dic-2026 · Vista de tabla de solo lectura (hecho en el PC)
+
+- Aporte de la propuesta «Qotion»: otra vista sobre los mismos datos, sin copiarlos. Solo se guarda qué vista se prefiere. Sin servidor ni servicios nuevos.
+- No la tienen los días del ciclo, el aparcamiento ni la ficha de emergencia.
+- Revisión independiente: 0 graves, 4 medianos y 8 leves. Corregidos los 4 medianos y 7 leves. Una segunda lectura dio 4 leves más, también corregidos.
+- **Queda igual (leve):** al restaurar una copia hecha con la tabla puesta, vuelve la tabla aunque después se eligiera la lista. El tablero ya lo hacía. No afecta a los registros.
+- **Límite:** al ordenar por cantidad solo se igualan gramos, kilos y litros; otras unidades van por su número.
+- Pruebas: iPhone compila la parte Kotlin (EXIT 0), 110 de 110 clases y 1.805 pruebas en el PC. Capturas ficticias en los 15 temas y a 320 y 430 puntos con texto al 100, 150 y 200 %. Los 4 últimos arreglos son posteriores a esa batería: después se repitieron las 11 clases que usan estas listas (TablaTest, 12 pruebas) y la compilación de iPhone, todo bien. Fallos provocados: 33. Uno no se nota (ordenar importes por su texto da el mismo orden). Los 4 últimos arreglos tienen pruebas, pero no se han provocado fallos en ellos.
+- **Sin probar en un iPhone:** el gesto de deslizar a los lados y VoiceOver.
+
 ## 27-dic-2026 · Asistente, diseño, ciclo, equipos, permisos y editores conservan lo escrito (hecho en el PC)
 
 - Revisión independiente: 0 graves, 3 medianos y 5 leves, todos corregidos. Los arreglos no han tenido otra lectura.

@@ -21,7 +21,8 @@ internal object RecordBoard {
     fun supports(kind: String): Boolean = kind in byKind
     fun statuses(kind: String): List<String> = byKind[kind].orEmpty()
     /** La vista guardada para [kind]; una que no se conozca es la lista. */
-    fun view(views: Map<String, String>, kind: String): String = if (supports(kind) && views[kind] == BOARD) BOARD else LIST
+    fun view(views: Map<String, String>, kind: String): String = views[kind]?.takeIf { knows(kind, it) } ?: LIST
+    fun knows(kind: String, view: String): Boolean = if (view == BOARD) supports(kind) else view == RecordTable.TABLE && RecordTable.supports(kind)
 
     /** En qué estado está. Una gestión marcada con el interruptor «Resuelta» lo está, diga lo que diga su estado, como en su etiqueta. */
     fun of(r: Rec): String {
@@ -77,5 +78,5 @@ internal fun Store.undoRecs(u: Undoable.Recs): Boolean {
 
 /** Qué vista se prefiere para [kind]. La lista es la de siempre y no ocupa sitio. */
 internal fun Store.setRecordView(kind: String, view: String) = update { d ->
-    d.copy(recordViews = if (view == RecordBoard.BOARD && RecordBoard.supports(kind)) d.recordViews + (kind to view) else d.recordViews - kind)
+    d.copy(recordViews = if (RecordBoard.knows(kind, view)) d.recordViews + (kind to view) else d.recordViews - kind)
 }

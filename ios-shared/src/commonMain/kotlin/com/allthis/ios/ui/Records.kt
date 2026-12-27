@@ -58,6 +58,8 @@ import com.allthis.ios.data.KindSpec
 import com.allthis.ios.data.NodeSpec
 import com.allthis.ios.data.Rec
 import com.allthis.ios.data.RecordBoard
+import com.allthis.ios.data.RecordTable
+import com.allthis.ios.data.TableOrder
 import com.allthis.ios.data.Tone
 
 private fun toneColors(t: Tone): Pair<Color, Color> = when (t) {
@@ -76,7 +78,7 @@ fun BadgePill(b: Badge, maxLines: Int = 1) {
 /** Tipos que se ven como calendario (la lista queda detrás de «Ver la lista»). */
 internal val calendarKinds = setOf("cycleday")
 
-/** Lo que la pantalla necesita para la vista en tablero: qué vista toca y cómo mover ([RecordBoard]). */
+/** Lo que la pantalla necesita para verse en tablero o en tabla: qué vista toca y cómo mover ([RecordBoard]). */
 class BoardHooks(val view: (kind: String) -> String, val onView: (kind: String, view: String) -> Unit, val onMove: (id: String, to: String) -> Unit)
 
 /** Lista de una sección hecha con registros (una pestaña por tipo). */
@@ -94,7 +96,7 @@ fun RecordsScreen(
     cardExtra: @Composable (Rec) -> Unit = {},
     /** Tarjetas propias de un tipo encima de la lista (qué puedo cocinar, previsión de suministros…). */
     header: @Composable (kind: String) -> Unit = {},
-    /** Vista en tablero de los tipos que la tienen (null = solo lista). */
+    /** Vistas en tablero y en tabla de los tipos que las tienen (null = solo lista). */
     board: BoardHooks? = null,
     /** Resumen de arriba; por defecto el del tipo. 11-dic: el del ciclo con la duración típica, como la pantalla nueva. */
     summaryOf: (spec: com.allthis.ios.data.KindSpec, list: List<Rec>, today: kotlinx.datetime.LocalDate) -> String? = { s, l, t -> s.summary(l, t) },
@@ -112,7 +114,13 @@ fun RecordsScreen(
         .sortedWith(compareBy<Rec>({ it.done }, { spec.sortKey(it, today) }))
     val st = nodeStyle(node.nodeId)
     val hasBoard = board != null && RecordBoard.supports(spec.kind) && mine.isNotEmpty()
-    val asBoard = hasBoard && board!!.view(spec.kind) == RecordBoard.BOARD
+    val view = board?.view(spec.kind) ?: RecordBoard.LIST
+    val asBoard = hasBoard && view == RecordBoard.BOARD
+    val hasTable = board != null && RecordTable.offered(spec.kind, mine.size, view == RecordTable.TABLE)
+    val columns = if (hasTable && view == RecordTable.TABLE) remember(spec.kind, shown, today) { RecordTable.columns(spec, shown, today) } else null
+    var order by rememberField<TableOrder?>(null, false, spec.kind)
+    val rows = if (columns == null) emptyList() else remember(columns, order) { RecordTable.sorted(shown, columns, order) }
+    val across = androidx.compose.runtime.key(spec.kind) { rememberScrollState() }
     // Estados abiertos o plegados a mano. Aquí y no en la pantalla de la pila: allí cada toque la cambiaría por otra y la lista volvería arriba.
     var flipped by rememberSaveable(spec.kind) { mutableStateOf(emptyList<String>()) }
     var moving by remember(spec.kind) { mutableStateOf<String?>(null) }
@@ -137,8 +145,8 @@ fun RecordsScreen(
                 SubtleButton(if (asList) "Ocultar la lista" else "Ver la lista (${mine.size})", { asList = !asList }, Modifier.testTag("ver-lista"))
             }
             if (spec.kind in calendarKinds && !asList) return@LazyColumn
-            if (hasBoard) item(key = "vista-${spec.kind}") {
-                ChoiceChips(listOf(RecordBoard.LIST, RecordBoard.BOARD), if (asBoard) RecordBoard.BOARD else RecordBoard.LIST, { if (it == RecordBoard.BOARD) "Tablero" else "Lista" }, { board!!.onView(spec.kind, it) }, Modifier.testTag("vista-registros"))
+            if (hasBoard || hasTable) item(key = "vista-${spec.kind}") {
+                ChoiceChips(listOfNotNull(RecordBoard.LIST, RecordBoard.BOARD.takeIf { hasBoard }, RecordTable.TABLE.takeIf { hasTable }), if (asBoard || columns != null) view else RecordBoard.LIST, { when (it) { RecordBoard.BOARD -> "Tablero"; RecordTable.TABLE -> "Tabla"; else -> "Lista" } }, { board!!.onView(spec.kind, it) }, Modifier.testTag("vista-registros"))
             }
             if (mine.size > 4) item { AllThisTextField(query, { query = it }, "Buscar", Modifier.fillMaxWidth(), leading = AllThisIcons.Search) }
             if (shown.isEmpty()) item {
@@ -168,6 +176,12 @@ fun RecordsScreen(
                         SubtleButton("Cambiar estado", { moving = r.id }, Modifier.heightIn(min = 48.dp).testTag("cambiar-estado-${r.id}").spokenName("Cambiar estado de ${r.title.ifBlank { "Sin nombre" }}"))
                     }
                 }
+            } else if (columns != null) {
+                if (shown.isNotEmpty()) item(key = "tabla-${spec.kind}") {
+                    Text("Toca un título para ordenar y una fila para abrirla." + if (columns.size > 2) " Desliza a los lados para ver más columnas." else "", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+                    TableHeader(columns, order, across) { order = RecordTable.next(order, it) }
+                }
+                items(rows, key = { it.id }) { r -> TableRow(r, columns, across) { onOpen(spec.kind, r.id) } }
             } else items(shown, key = { it.id }) { r -> RecordCard(spec, r, today, { onOpen(spec.kind, r.id) }, { onAction(r.id) }, extra = cardExtra) }
         }
     }

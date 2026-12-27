@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Ver los registros en tabla · 27-dic-2026 · sin publicar
+
+- Suscripciones, pedidos, gestiones, inventario, turnos y casi todas las listas se pueden ver también en tabla, con 5 registros o más.
+- Toca un título para ordenar por esa columna: de menor a mayor, al revés y como estaba. Lo vacío va siempre al final.
+- Toca una fila para abrir su ficha. La tabla no cambia ningún dato: son los mismos registros de la lista.
+- Solo salen las columnas que tienen algo escrito. Lo que calcula la tarjeta (próximo cobro, kilómetros, fin de garantía, lo que queda de un préstamo) sale igual.
+
 ## Sin versión · Asistente, diseño, ciclo, equipos, permisos y editores · 27-dic-2026 · sin publicar
 
 - Lo escrito y lo elegido sigue ahí tras un bloqueo en: Asistente, Mi servidor, estudio de diseño, plantillas, Mi estilo, ciclo, captura del banco, equipos, accesos rápidos y permisos.
