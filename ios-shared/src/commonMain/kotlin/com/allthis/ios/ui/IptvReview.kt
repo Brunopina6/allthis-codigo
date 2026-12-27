@@ -84,14 +84,14 @@ private const val BATCH = 30
 
 @Composable
 internal fun PlaylistScreen(p: Playlist, store: Store, onBack: () -> Unit) {
-    var q by remember { mutableStateOf("") }
-    var group by remember { mutableStateOf("Todos") }
-    var status by remember { mutableStateOf("Cualquier estado") }
-    var sort by remember { mutableStateOf("Importación") }
+    var q by rememberField("", false, p.id)
+    var group by rememberField("Todos", false, p.id)
+    var status by rememberField("Cualquier estado", false, p.id)
+    var sort by rememberField("Importación", false, p.id)
     var checking by remember { mutableStateOf<Job?>(null) }
     var askCreds by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf(false) }
-    var openChannel by remember { mutableStateOf<String?>(null) }
+    var renaming by rememberField(false, false, p.id)
+    var openChannel by rememberField<String?>(null, false, p.id)
     val scope = rememberCoroutineScope()
     val groups = IptvQuery.groups(p.channels)
     val statusFilters = linkedMapOf("Cualquier estado" to null, "Responden" to IptvState.OK, "Sin permiso" to IptvState.AUTH, "No existen" to IptvState.MISSING,
@@ -112,9 +112,11 @@ internal fun PlaylistScreen(p: Playlist, store: Store, onBack: () -> Unit) {
         store.setChannelCheck(p.id, c.url, out.state, Store.now() - t0)
     }
     // 9-dic: aviso (sin permiso o sin conexión), confirmación del permiso y progreso de la pasada, como Android.
-    var notice by remember { mutableStateOf<String?>(null) }
+    var notice by rememberField<String?>(null, false, p.id)
     var askPermission by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0 to 0) }
+    // Con la app en pausa iOS corta la red: seguir marcaría como caídos canales que funcionan.
+    StoppedByLock({ checking != null }, { checking?.cancel(); checking = null }) { notice = "$STOPPED_BY_LOCK Los canales ya comprobados se han guardado." }
     fun check(list: List<Channel>) {
         // Como Android: sin «Tengo permiso» no se hace ninguna petición, y sin conexión se avisa en vez de marcar todo «No responde».
         IptvRules.blockReason(p, NetPath.current())?.let { notice = it; return }
@@ -234,7 +236,7 @@ internal fun PlaylistScreen(p: Playlist, store: Store, onBack: () -> Unit) {
         dismissButton = { TextButton({ askPermission = false }) { Text("Cancelar", color = AllThisColors.Ink) } },
     )
     if (renaming) {
-        var name by remember { mutableStateOf(p.name) }
+        var name by rememberField(p.name)
         AlertDialog(
             onDismissRequest = { renaming = false },
             containerColor = AllThisColors.Surface,

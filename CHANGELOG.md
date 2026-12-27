@@ -1,5 +1,17 @@
 # Changelog
 
+## Sin versión · A mi alrededor, Transporte, File Finder e IPTV · 27-dic-2026 · sin publicar
+
+- Lo escrito, lo elegido y lo encontrado siguen ahí tras un bloqueo. Lo que se estaba buscando termina; al salir de la pantalla se corta.
+- Transporte ya no enseña una ruta de hace horas como si fuera de ahora: dice a qué hora se calculó y marca las salidas que ya se han ido.
+- Elegir otra zona corta la descarga de horarios de la anterior aunque su tarjeta no esté a la vista.
+- El mapa de Transporte vuelve a refrescar los vehículos después de una actualización muy rápida. Antes podía quedarse parado.
+- File Finder dice de qué búsqueda son los resultados si ya has escrito otra cosa.
+- Una dirección con usuario o clave no se recuerda tras un bloqueo ni entra en las últimas búsquedas de File Finder.
+- IPTV: lo leído de una foto va debajo de lo que ya habías escrito, sin borrarlo.
+- IPTV y taller de red: al salir de la app, una comprobación en marcha se para y lo dice, también sin bloqueo. Antes podía marcar como caídos canales que funcionan.
+- Al exportar una lista IPTV también se quitan `client_secret`, `refresh_token` e `id_token`.
+
 ## iPhone 0.18.0 (21) · 27-dic-2026 · versión de prueba, sin publicar
 
 Reúne lo hecho desde la 0.17.1 (20). Sin probar en un iPhone. Incluye todos los apartados «Sin versión» de más abajo, hasta la 0.17.1:

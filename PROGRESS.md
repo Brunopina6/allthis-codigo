@@ -1,5 +1,14 @@
 # Progreso
 
+## 27-dic-2026 · A mi alrededor, Transporte, File Finder e IPTV conservan lo escrito (hecho en el PC)
+
+- Primero se probó el fallo: las 11 pruebas iniciales fallaban.
+- Revisión independiente en dos vueltas: 0 graves, 9 medianos y 10 leves. Corregidos, salvo una excepción aceptada: la vista previa de una lista IPTV sigue en memoria tras un bloqueo, con las claves tapadas en pantalla. Los últimos arreglos no han tenido otra lectura.
+- Se descartó recordar «Buscar en esta zona del mapa»: al volver, el mapa se crea con el encuadre de lo buscado y el botón hablaría de otra zona.
+- Pruebas: iPhone compila la parte Kotlin (EXIT 0), 107 de 107 clases y 1754 pruebas en el PC. Fallos provocados: de 121, las pruebas detectan 111; 8 se aceptan porque otra comprobación hace lo mismo o llegan demasiado tarde para reproducirlos, 1 era de un código que se ha quitado y 1 tiene prueba nueva sin volver a provocarlo. Una de esas pruebas encontró un fallo real, ya corregido: el mapa dejaba de refrescarse tras una actualización muy rápida.
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** ubicación, mapa, red real, Face ID, cámara y VoiceOver.
+- Sigue: los formularios que quedan (vídeos y fotos de CleanThis, acciones de foto, diseño, TV, automatizaciones, captura del banco, inicio, asistente, ciclo y calendario) y la tabla de solo lectura.
+
 ## 27-dic-2026 · Versión de prueba 0.18.0 (21)
 
 - Reúne lo acumulado desde la 0.17.1 (20). Bruno autorizó subirla para compilar la IPA y probar en el iPhone simulado. No es una publicación.

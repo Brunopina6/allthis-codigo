@@ -9,13 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +42,8 @@ import com.allthis.ios.data.TransitRepo
 import com.allthis.ios.data.VehiclePos
 import com.allthis.ios.ui.SpacesLayout
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -56,25 +56,28 @@ import kotlinx.coroutines.launch
  * oficiales de Moveuskadi y se ven las próximas salidas de las paradas cercanas. Cada salida dice si es «Horario» o «En directo».
  */
 @Composable
-fun TransitSection(center: LatLon?) {
-    val scope = rememberCoroutineScope()
-    var feeds by remember { mutableStateOf<List<TransitIndex.Feed>?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var chosen by rememberSaveable { mutableStateOf("") }
+internal fun TransitSection(center: LatLon?, scope: CoroutineScope = rememberScreenWork(), last: MutableState<Job?> = rememberZoneLoad(center)) {
+    var feeds by rememberField<List<TransitIndex.Feed>?>(null)
+    var query by rememberField("")
+    var chosen by rememberField("")
     // Todo esto es de la zona buscada: al cambiar de centro se empieza de cero, y una descarga que llegue tarde de la zona anterior
     // escribe en el estado viejo, que ya no se enseña.
-    var status by remember(center) { mutableStateOf<String?>(null) }
-    var busy by remember(center) { mutableStateOf(false) }
-    var deps by remember(center) { mutableStateOf<List<Departure>>(emptyList()) }
-    var vehicles by remember(center) { mutableStateOf<String?>(null) }
-    var vehiclesAt by remember(center) { mutableStateOf<Long?>(null) }
-    var request by remember(center) { mutableStateOf(0) }
-    var feed by remember(center) { mutableStateOf<com.allthis.ios.data.GtfsFeed?>(null) }
-    var open by remember(center) { mutableStateOf<Departure?>(null) }
+    var status by rememberField<String?>(null, false, center)
+    var busy by rememberField(false, false, center)
+    var deps by rememberField<List<Departure>>(emptyList(), false, center)
+    var vehicles by rememberField<String?>(null, false, center)
+    var vehiclesAt by rememberField<Long?>(null, false, center)
+    /** Cuándo se dijo [vehicles], cuándo contestó por última vez el archivo de posiciones y a qué hora no había salidas: nada de eso vale para siempre. */
+    var saidAt by rememberField<Long?>(null, false, center)
+    var heardAt by rememberField<Long?>(null, false, center)
+    var noneAt by rememberField<kotlinx.datetime.LocalDateTime?>(null, false, center)
+    var request by rememberField(0, false, center)
+    var feed by rememberField<com.allthis.ios.data.GtfsFeed?>(null, false, center)
+    var open by rememberField<Departure?>(null, false, center)
     /** Vehículos en directo para el mapa (tal como llegan, sin mover), el operador cargado y si el refresco llegó a su tope. */
-    var cars by remember(center) { mutableStateOf<List<VehiclePos>>(emptyList()) }
-    var live by remember(center) { mutableStateOf<TransitIndex.Feed?>(null) }
-    var stopped by remember(center) { mutableStateOf(false) }
+    var cars by rememberField<List<VehiclePos>>(emptyList(), false, center)
+    var live by rememberField<TransitIndex.Feed?>(null, false, center)
+    var stopped by rememberField(false, false, center)
     /** Trazado oficial de la salida abierta (vacío si no hay) y qué se dice de él. */
     var shape by remember(center) { mutableStateOf<List<LatLon>>(emptyList()) }
     var shapeNote by remember(center) { mutableStateOf<String?>(null) }
@@ -82,9 +85,9 @@ fun TransitSection(center: LatLon?) {
      * La carga en curso: «Cancelar», otro operador u otra zona la cortan, no solo la ignoran. La descarga también se corta: la de
      * Transporte cancela su petición de red (`TransitNet`, en el iPhone `URLSessionTask.cancel()`).
      */
-    val loading = remember(center) { mutableStateOf<Job?>(null) }
-    DisposableEffect(center) { onDispose { loading.value?.cancel() } }
-    var showAll by remember { mutableStateOf(false) }
+    val loading by rememberField(remember(center) { mutableStateOf<Job?>(null) }, false, center)
+    var rounds by rememberField(0, false, center)
+    var showAll by rememberField(false)
 
     /** La lista de operadores solo se guarda si se ha podido leer: una vacía por falta de conexión se vuelve a pedir. */
     suspend fun index(): TransitRepo.IndexAnswer = feeds?.let { TransitRepo.IndexAnswer(it, false) } ?: TransitRepo.index().also { if (it.feeds.isNotEmpty()) feeds = it.feeds }
@@ -98,6 +101,8 @@ fun TransitSection(center: LatLon?) {
     fun showCars(name: String, c: LatLon, f: TransitIndex.Feed, pos: List<VehiclePos>?, at: Long) {
         val fresh = pos?.filter { Transit.fresh(it.at, at) }
         if (fresh != null) cars = fresh
+        // Posiciones que el operador no confirma no permiten decir «ninguno cerca».
+        saidAt = at; if (pos != null && (pos.isEmpty() || !fresh.isNullOrEmpty())) heardAt = at
         vehiclesAt = fresh?.takeIf { it.isNotEmpty() }?.minOf { it.at!! }
         vehicles = when {
             f.positions == null -> "$name no publica posiciones en directo."
@@ -150,6 +155,8 @@ fun TransitSection(center: LatLon?) {
         showCars(name, c, f, pos, Transit.clock())
         live = f
         busy = false
+        // Si es que el horario no vale para hoy, eso no caduca en un rato.
+        if (list.isEmpty() && got.validity?.let { now.date in it.first..it.second } == true) noneAt = now
         status = when {
             list.isEmpty() && got.validity.let { it == null || now.date !in it.first..it.second } -> "No hay salidas: ${Transit.validityText(got.validity, now.date).replaceFirstChar { it.lowercase() }}"
             list.isEmpty() -> "No hay salidas en las próximas 2 horas en las paradas cercanas."
@@ -171,10 +178,12 @@ fun TransitSection(center: LatLon?) {
         stop()
         val mine = request
         busy = true
-        loading.value = scope.launch {
+        val j = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 step(mine)
             } catch (e: Throwable) {
+                // Cortada por otra zona: al volver a esta no puede seguir diciendo «Descargando».
+                if (e is CancellationException && mine == request) status = null
                 if (e is CancellationException) ensureActive()
                 TechLog.event("transporte", "fallo", e::class.simpleName ?: "")
                 if (mine == request) status = failure
@@ -182,12 +191,13 @@ fun TransitSection(center: LatLon?) {
                 if (mine == request) { busy = false; loading.value = null }
             }
         }
+        loading.value = j; last.value = j; j.start()
     }
 
     fun load(name: String) {
         val c = center ?: run { status = "Elige primero una zona o usa tu ubicación."; return }
-        status = "Descargando los horarios de $name…"; deps = emptyList(); vehicles = null; vehiclesAt = null; feed = null; open = null
-        cars = emptyList(); live = null; stopped = false
+        status = "Descargando los horarios de $name…"; deps = emptyList(); vehicles = null; vehiclesAt = null; saidAt = null; heardAt = null; noneAt = null; feed = null; open = null
+        cars = emptyList(); live = null; stopped = false; rounds = 0
         start("Algo ha fallado al leer los horarios de $name. Pulsa «Actualizar $name» para volver a intentarlo.") { mine -> fetch(name, c, mine) }
     }
 
@@ -195,13 +205,16 @@ fun TransitSection(center: LatLon?) {
      * Posiciones del mapa: se vuelven a pedir cada 20 s solo mientras esta tarjeta está en pantalla (al salir de ella, otra
      * carga u otra zona, se cancela), una petición detrás de otra (nunca dos a la vez) y como mucho 30 veces (10 min).
      */
-    LaunchedEffect(feed, live) {
+    // [request] también manda: una carga tan rápida que no da tiempo a redibujar deja [feed] y [live] como estaban.
+    LaunchedEffect(feed, live, request) {
         val f = live?.takeIf { it.positions != null } ?: return@LaunchedEffect
         val c = center ?: return@LaunchedEffect
         if (feed == null) return@LaunchedEffect
-        repeat(TransitRepo.limits.refreshRounds) {
+        // El tope cuenta entre bloqueos: volver a la app no lo empieza de nuevo.
+        while (rounds < TransitRepo.limits.refreshRounds) {
             delay(TransitRepo.limits.refreshMs)
             if (busy) return@LaunchedEffect
+            rounds++
             val mine = request
             val pos = TransitRepo.positions(f)
             if (mine != request || busy) return@LaunchedEffect
@@ -259,14 +272,15 @@ fun TransitSection(center: LatLon?) {
         }
         if (busy) SubtleButton("Cancelar", { cancel() }, Modifier.testTag("transporte-cancelar"), icon = AllThisIcons.Close)
         if (chosen.isNotBlank() && !busy) SubtleButton("Actualizar $chosen", { load(chosen) }, Modifier.testTag("transporte-actualizar"), icon = AllThisIcons.Restore)
-        status?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("transporte-estado")) }
-        if (chosen.isNotBlank() && !busy && status == null && deps.isEmpty()) Text("Pulsa «Actualizar $chosen» para ver las salidas de esta zona.",
-            style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("transporte-zona"))
         // Cada 15 s, mientras se ve: la cuenta atrás avanza, se quitan las que ya han salido y lo caducado deja de ser «En directo».
         var tick by remember { mutableStateOf(0) }
-        androidx.compose.runtime.LaunchedEffect(deps, vehiclesAt) { while (deps.isNotEmpty() || vehiclesAt != null) { kotlinx.coroutines.delay(15_000); tick++ } }
-        val epoch = remember(tick, deps, vehiclesAt, cars) { Transit.clock() }
+        LaunchedEffect(deps, saidAt, noneAt) { while (deps.isNotEmpty() || saidAt != null || noneAt != null) { delay(15_000); tick++ } }
+        val epoch = remember(tick, deps, vehiclesAt, saidAt, noneAt, cars) { Transit.clock() }
         val now = Transit.now()
+        val old = noneAt?.takeIf { stale(it, now) }
+        (if (old != null) "${calculated(old, now)} no había salidas en las 2 horas siguientes en las paradas cercanas. Pulsa «Actualizar $chosen»." else status)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("transporte-estado")) }
+        if (chosen.isNotBlank() && !busy && status == null && deps.isEmpty()) Text("Pulsa «Actualizar $chosen» para ver las salidas de esta zona.",
+            style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp).testTag("transporte-zona"))
         val shown = Transit.current(deps, epoch)
         val expired = deps.any { it.live } && shown.none { it.live }
         if (expired || deps.isNotEmpty() && shown.isEmpty()) Text(
@@ -287,14 +301,23 @@ fun TransitSection(center: LatLon?) {
                 }
             }
         }
-        vehicles?.takeIf { vehiclesAt?.let { t -> Transit.fresh(t, epoch) } ?: true }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vehiculos")) }
-        feed?.let { g -> if (center != null && !busy) TransitMap(g, center, cars, epoch, chosen, live?.positions != null, stopped, shape) }
+        vehicles?.takeIf { vehiclesAt?.let { t -> Transit.fresh(t, epoch) } ?: (live?.positions == null || Transit.fresh(saidAt, epoch)) }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vehiculos")) }
+        feed?.let { g -> if (center != null && !busy) TransitMap(g, center, cars, epoch, chosen, live?.positions != null, stopped, shape, Transit.fresh(heardAt, epoch)) }
         feed?.let { g ->
-            TransitPlanner(chosen, g)
+            TransitPlanner(chosen, g, scope, center, now)
             Text(Transit.validityText(g.validity, now.date), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp).testTag("transporte-vigencia"))
         }
         Text(TransitIndex.SOURCE, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 8.dp).testTag("transporte-fuente"))
     }
+}
+
+/** La descarga de horarios en curso. Sigue tras un bloqueo y se corta al cambiar de zona ([center]); al salir la corta la pantalla. */
+@Composable
+internal fun rememberZoneLoad(center: LatLon?): MutableState<Job?> {
+    var zone by rememberField(center)
+    val load = rememberField<Job?>(null)
+    LaunchedEffect(center) { if (zone != center) { load.value?.cancel(); load.value = null; zone = center } }
+    return load
 }
 
 @Composable

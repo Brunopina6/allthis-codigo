@@ -166,7 +166,7 @@ fun CyberWifiPanel(store: Store?, onMsg: (String) -> Unit) {
         val pings by rememberField(remember { mutableStateListOf<IcmpOutcome>() })
         var pingMsg by rememberField<String?>(null)
         var pingJob by remember { mutableStateOf<Job?>(null) }
-        StoppedByLock({ pingJob != null }) { pingMsg = STOPPED_BY_LOCK }
+        StoppedByLock({ pingJob != null }, { pingJob?.cancel(); pingJob = null }) { pingMsg = STOPPED_BY_LOCK }
         var pingTarget by rememberField<String?>(null)
         // El consejo es para un ping entero: parado a medias no dice nada.
         var pingDone by rememberField(false)
@@ -205,7 +205,7 @@ fun CyberWifiPanel(store: Store?, onMsg: (String) -> Unit) {
         val hops by rememberField(remember { mutableStateListOf<Hop>() })
         var trMsg by rememberField<String?>(null)
         var trJob by remember { mutableStateOf<Job?>(null) }
-        StoppedByLock({ trJob != null }) { trMsg = STOPPED_BY_LOCK }
+        StoppedByLock({ trJob != null }, { trJob?.cancel(); trJob = null }) { trMsg = STOPPED_BY_LOCK }
         AllThisCard(Modifier.fillMaxWidth().testTag("tarjeta-traceroute")) {
             CtTitle("Traceroute (ruta)")
             CtNote("Muestra por qué routers pasa tu conexión hasta un servidor y cuánto tarda cada salto. Sirve para ver si el corte está en tu casa, en tu operador o más allá. Un eco por salto, hasta ${Traceroute.MAX_HOPS}. El nombre de cada salto se pregunta por DNS inverso al DNS de tu conexión (como hace el traceroute de un ordenador).")
@@ -289,7 +289,7 @@ private fun InventoryCard(store: Store?, onMsg: (String) -> Unit) {
     var confirmClear by remember { mutableStateOf(false) }
     var stopBrowse by remember { mutableStateOf<(() -> Unit)?>(null) }
     DisposableEffect(Unit) { onDispose { stopBrowse?.invoke() } }
-    StoppedByLock({ job != null }) { msg = "$STOPPED_BY_LOCK No se ha guardado nada." }
+    StoppedByLock({ job != null }, { job?.cancel() }) { msg = "$STOPPED_BY_LOCK No se ha guardado nada." }
 
     AllThisCard(Modifier.fillMaxWidth().testTag("tarjeta-inventario")) {
         CtTitle("Aparatos de mi Wi-Fi")

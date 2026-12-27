@@ -53,10 +53,7 @@ import com.allthis.ios.data.QrDevice
 import com.allthis.ios.data.Severity
 import com.allthis.ios.data.UrlInspector
 import com.allthis.ios.data.UrlReport
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
@@ -121,10 +118,14 @@ internal const val STOPPED_BY_LOCK = "Se paró al bloquearse la app o salir de a
 
 /**
  * Un análisis de red en marcha se para al dejar de verse: con la app en pausa iOS corta las conexiones y daría por ausente lo que sí está.
- * Si estaba [running], [say] lo cuenta en vez de dejar un resultado a medias como si estuviera entero.
+ * Si estaba [running], [say] lo cuenta en vez de dejar un resultado a medias como si estuviera entero. Con «Volver a bloquear tras…» o sin
+ * bloqueo la pantalla no se tapa al salir de la app: ahí lo corta [stop].
  */
 @Composable
-internal fun StoppedByLock(running: () -> Boolean, say: () -> Unit) = DisposableEffect(Unit) { onDispose { if (running()) say() } }
+internal fun StoppedByLock(running: () -> Boolean, stop: () -> Unit, say: () -> Unit) = DisposableEffect(Unit) {
+    val off = com.allthis.ios.data.Biometrics.onBackground { if (running()) { say(); stop() } }
+    onDispose { off(); if (running()) say() }
+}
 
 /**
  * CyberLab en el iPhone: generador de contraseñas, inspector de URL y QR sin abrirlos, y huella y tipo real de un
@@ -163,9 +164,7 @@ fun CyberLabScreen(store: com.allthis.ios.data.Store? = null, onBack: () -> Unit
 
     // Archivo
     // Sigue aunque la app se bloquee o se mire otra pestaña; al salir de CyberLab se para.
-    val open = rememberOpenScope()
-    var work by rememberField<CoroutineScope?>(null)
-    val scope = work ?: CoroutineScope(open.coroutineContext + SupervisorJob(open.coroutineContext[Job])).also { work = it }
+    val scope = rememberScreenWork()
     val cards = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var file by rememberField<FileResult?>(null)
     var busy by rememberField(false)

@@ -118,7 +118,7 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
         var diagDone by rememberField<String?>(null)
         var diagJob by remember { mutableStateOf<Job?>(null) }
         var diagMsg by rememberField<String?>(null)
-        StoppedByLock({ diagJob != null }) { diagMsg = STOPPED_BY_LOCK }
+        StoppedByLock({ diagJob != null }, { diagJob?.cancel(); diagJob = null }) { diagMsg = STOPPED_BY_LOCK }
         AllThisCard(Modifier.fillMaxWidth().testTag("tarjeta-diagnostico")) {
             Title("Diagnóstico de conexión")
             Note("Comprueba por pasos si hay red, si el DNS resuelve y si un dominio conocido responde por HTTPS, con el tiempo de cada paso. Solo hace una consulta DNS y una petición normal: no escanea nada.")
@@ -199,7 +199,7 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
         var latMsg by rememberField<String?>(null)
         var latJob by remember { mutableStateOf<Job?>(null) }
         var latOf by rememberField<String?>(null)
-        StoppedByLock({ latJob != null }) { latMsg = STOPPED_BY_LOCK }
+        StoppedByLock({ latJob != null }, { latJob?.cancel(); latJob = null }) { latMsg = STOPPED_BY_LOCK }
         AllThisCard(Modifier.fillMaxWidth()) {
             Title("Latencia")
             AllThisTextField(latHost, { latHost = it }, "Servidor (p. ej. ejemplo.com o 192.168.1.1:80)", Modifier.fillMaxWidth().testTag("latencia-host"))
@@ -282,7 +282,7 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
         var stop by remember { mutableStateOf<(() -> Unit)?>(null) }
         var timer by remember { mutableStateOf<Job?>(null) }
         var bonjourMsg by rememberField<String?>(null)
-        StoppedByLock({ browsing }) { bonjourMsg = STOPPED_BY_LOCK }
+        StoppedByLock({ browsing }, { timer?.cancel(); stop?.invoke(); stop = null; browsing = false }) { bonjourMsg = STOPPED_BY_LOCK }
         DisposableEffect(Unit) { onDispose { stop?.invoke() } }
         AllThisCard(Modifier.fillMaxWidth()) {
             Title("Equipos en tu red (Bonjour)")
@@ -311,7 +311,7 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
         var portsDone by rememberField(false)
         val results by rememberField(remember { mutableStateListOf<PortCheck.Result>() })
         var portJob by remember { mutableStateOf<Job?>(null) }
-        StoppedByLock({ portJob != null }) { portMsg = "$STOPPED_BY_LOCK Comprobados ${results.size} de ${PortAdvice.common.size}." }
+        StoppedByLock({ portJob != null }, { portJob?.cancel(); portJob = null }) { portMsg = "$STOPPED_BY_LOCK Comprobados ${results.size} de ${PortAdvice.common.size}." }
         var checkedIp by rememberField<String?>(null)
         AllThisCard(Modifier.fillMaxWidth().testTag("tarjeta-puertos")) {
             Title("Puertos de un equipo tuyo")

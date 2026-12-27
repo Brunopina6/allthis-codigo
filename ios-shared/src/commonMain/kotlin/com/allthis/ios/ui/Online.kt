@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,37 +55,46 @@ import com.allthis.ios.data.fetch
 import com.allthis.ios.data.removeFinderFileFav
 import com.allthis.ios.data.toggleFinderFileFav
 import com.allthis.core.designsystem.component.pressable
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 // ───────────────────────────── File Finder ─────────────────────────────
 
 @Composable
 fun FinderScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    var q by remember { mutableStateOf("") }
-    var repos by remember { mutableStateOf<List<GitHub.Repo>?>(null) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var open by remember { mutableStateOf<String?>(null) }
-    var favMsg by remember { mutableStateOf<String?>(null) }
-    val favScope = rememberCoroutineScope()
+    var q by rememberPlain()
+    var shownFor by rememberField("")
+    var repos by rememberField<List<GitHub.Repo>?>(null)
+    var status by rememberField<String?>(null)
+    var open by rememberField<String?>(null)
+    var favMsg by rememberField<String?>(null)
+    // Lo pedido sigue tras un bloqueo; al salir se corta.
+    val favScope = rememberScreenWork()
+    AtScreenEnd { favScope.cancel() }
+    var asked by rememberField(0)
     // 9-dic: buscar también ARCHIVOS dentro de las publicaciones, como Android (por defecto, proyectos como antes).
     // 16-dic: se abre en «Archivos», que es lo que se viene a buscar y donde están todos los sitios. «Proyectos» es solo GitHub.
-    var what by remember { mutableStateOf("Archivos") }
-    val files = remember { FileSearchState() }
+    var what by rememberField("Archivos")
+    val files by rememberField(remember { FileSearchState() })
+    androidx.compose.runtime.DisposableEffect(files) { onDispose { if (hasLogin(files.query)) files.query = "" } }
     fun search(text: String) {
         val t = text.trim()
         if (t.isBlank()) return
         GitHub.repoFromLink(t)?.let { open = it; return }
         store.addFinderSearch(t)
-        status = "Buscando en GitHub…"; repos = null
+        status = "Buscando en GitHub…"; repos = null; shownFor = ""; val mine = ++asked
         Net.get(GitHub.searchUrl(t)) { body ->
+            // La de otra búsqueda que contesta tarde no pisa a la última.
+            if (mine != asked) return@get
             val r = body?.let(GitHub::repos)
-            repos = r
+            repos = r; shownFor = if (hasLogin(t)) "" else t
             status = when { r == null -> "GitHub no responde o se ha llegado al límite de búsquedas (10 por minuto sin cuenta). Espera un poco."; r.isEmpty() -> "Sin resultados."; else -> null }
         }
     }
     // Un enlace de GitHub compartido desde otra app (10-dic, plan 3.4): se abre como si se hubiera pegado aquí.
     androidx.compose.runtime.LaunchedEffect(Unit) { com.allthis.ios.data.SharedHandoff.takeGithub()?.let { what = "Proyectos"; q = it; search(it) } }
-    open?.let { repo -> RepoScreen(repo, repo in data.finderFavs, { store.toggleFinderFav(repo) }, { open = null }, store, data.finderFileFavs); return }
+    open?.let { repo -> RepoScreen(repo, repo in data.finderFavs, { store.toggleFinderFav(repo) }, { open = null }, store, favScope, data.finderFileFavs); return }
     val pending = com.allthis.ios.data.FinderUpdates.pending(data).toMap()
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("File Finder", onBack, icon = nodeStyle("tools.finder").icon)
@@ -130,6 +138,10 @@ fun FinderScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 TextButton(onClick = { store.clearFinderSearches() }, modifier = Modifier.testTag("borrar-busquedas")) { Text("Borrar búsquedas recientes") }
             }
             status?.let { item { AllThisCard(Modifier.fillMaxWidth().testTag("estado-github")) { Text(it, color = AllThisColors.Ink) } } }
+            // Se ha escrito otra cosa sin buscarla: se dice de qué son.
+            if (what == "Proyectos" && shownFor.isNotBlank() && q.trim() != shownFor) item {
+                Text("Esto es de «$shownFor»." + if (q.isBlank()) "" else " Pulsa «Buscar» para buscar lo escrito ahora.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("resultados-de"))
+            }
             if (what == "Proyectos") items(repos.orEmpty(), key = { it.fullName }) { r ->
                 AllThisCard(Modifier.fillMaxWidth().testTag("repo"), onClick = { open = r.fullName }) {
                     Text(r.fullName, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
@@ -146,13 +158,13 @@ fun FinderScreen(data: AppData, store: Store, onBack: () -> Unit) {
 }
 
 @Composable
-private fun RepoScreen(repo: String, fav: Boolean, onFav: () -> Unit, onBack: () -> Unit, store: Store, fileFavs: List<com.allthis.ios.data.FinderFileFav> = emptyList()) {
-    var releases by remember { mutableStateOf<List<GitHub.Release>?>(null) }
-    var status by remember { mutableStateOf<String?>("Cargando versiones…") }
-    var kind by remember { mutableStateOf("Todos") }
-    var dlMsg by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
+private fun RepoScreen(repo: String, fav: Boolean, onFav: () -> Unit, onBack: () -> Unit, store: Store, scope: CoroutineScope, fileFavs: List<com.allthis.ios.data.FinderFileFav> = emptyList()) {
+    var releases by rememberField<List<GitHub.Release>?>(null, false, repo)
+    var status by rememberField<String?>("Cargando versiones…", false, repo)
+    var kind by rememberField("Todos", false, repo)
+    var dlMsg by rememberField<String?>(null, false, repo)
     androidx.compose.runtime.LaunchedEffect(repo) {
+        if (releases != null) return@LaunchedEffect // al volver de un bloqueo ya están
         val r = Net.fetch(GitHub.releasesUrl(repo))?.let(GitHub::releases)
         releases = r
         status = when { r == null -> "No se pudieron cargar las versiones (límite de GitHub o sin conexión)."; r.isEmpty() -> "Este proyecto no publica versiones descargables."; else -> null }
@@ -199,14 +211,19 @@ private fun RepoScreen(repo: String, fav: Boolean, onFav: () -> Unit, onBack: ()
 
 @Composable
 fun IptvScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    var openId by remember { mutableStateOf<String?>(null) }
-    var preview by remember { mutableStateOf<M3u.Parsed?>(null) }
-    var name by remember { mutableStateOf("") }
-    var paste by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var openId by rememberField<String?>(null)
+    var preview by rememberField<M3u.Parsed?>(null)
+    var name by rememberField("")
+    // Una lista pegada puede llevar usuario y clave en los enlaces: esa no se recuerda tras un bloqueo.
+    // La vista previa sí sigue: tapa las claves, y al guardarla van con la lista, como hasta ahora.
+    val private = { t: String -> hasLogin(t) || com.allthis.ios.data.IptvSecrets.secretRangesInText(t).isNotEmpty() }
+    var paste by rememberPlain(private)
+    val seen by rememberField(remember { booleanArrayOf(false) })
+    androidx.compose.runtime.DisposableEffect(seen) { seen[0] = true; onDispose { seen[0] = false } }
+    var msg by rememberField<String?>(null)
     var confirm by remember { mutableStateOf<Playlist?>(null) }
-    var reading by remember { mutableStateOf(false) }
-    var ocrNote by remember { mutableStateOf<String?>(null) }
+    var reading by rememberField(false)
+    var ocrNote by rememberField<String?>(null)
     data.playlists.firstOrNull { it.id == openId }?.let { p -> PlaylistScreen(p, store, { openId = null }); return }
     fun load(text: String?) {
         if (text == null) return
@@ -253,12 +270,15 @@ fun IptvScreen(data: AppData, store: Store, onBack: () -> Unit) {
                                         runCatching { com.allthis.ios.data.Device.delete(p) }
                                         val fixed = t?.let(com.allthis.ios.data.IptvOcr::fix).orEmpty()
                                         if (fixed.isBlank()) { msg = err ?: "No se ha encontrado texto en la foto."; ocrNote = null }
-                                        else { paste = fixed; msg = null; ocrNote = "Texto leído de la foto. Corrige lo que haga falta (sobre todo los enlaces) y pulsa «Revisar lo pegado»." }
+                                        // Llega con la app bloqueada y lleva usuario o clave: no se guarda, y se dice.
+                                        else if (!seen[0] && private(fixed)) { msg = "La foto lleva un usuario o una clave y la app se bloqueó mientras se leía: no se ha guardado. Vuelve a leerla."; ocrNote = null }
+                                        // Debajo de lo que ya hubiera escrito, sin pisarlo.
+                                        else { paste = if (paste.isBlank()) fixed else paste.trimEnd() + "\n" + fixed; msg = null; ocrNote = "Texto leído de la foto. Corrige lo que haga falta (sobre todo los enlaces) y pulsa «Revisar lo pegado»." }
                                     }
                                 }
                             }, Modifier.testTag("iptv-foto"), icon = AllThisIcons.Photo)
                         }
-                        ocrNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("iptv-ocr-aviso")) }
+                        ocrNote?.takeIf { paste.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("iptv-ocr-aviso")) }
                     }
                 }
             }

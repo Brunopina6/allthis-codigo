@@ -24,13 +24,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +70,7 @@ import com.allthis.ios.data.PlaceSearch
 import com.allthis.ios.data.Time
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -85,36 +85,39 @@ private fun radiusLabel(m: Int) = if (m < 1000) "$m m" else "${m / 1000} km"
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var center by remember { mutableStateOf(NearbyRepo.saved()?.let { LatLon(it.lat, it.lon) }) }
+    // Lo escrito, lo buscado y lo que se está buscando siguen tras un bloqueo; al salir se corta.
+    val scope = rememberScreenWork()
+    val cards = rememberSaveableStateHolder()
+    var center by rememberField(remember { NearbyRepo.saved()?.let { LatLon(it.lat, it.lon) } })
+    // No se recuerda: al volver, el mapa se crea otra vez con el encuadre de lo buscado, no con el que se dejó.
     var movedTo by remember { mutableStateOf<LatLon?>(null) }
-    var centerLabel by remember { mutableStateOf(if (center != null) "Última zona buscada" else "") }
-    var me by remember { mutableStateOf<LatLon?>(null) }
-    var filter by remember { mutableStateOf(NearbyFilter()) }
-    var places by remember { mutableStateOf<List<NearbyPlace>>(emptyList()) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var searched by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    var hits by remember { mutableStateOf<List<PlaceHit>>(emptyList()) }
-    var selected by remember { mutableStateOf<String?>(null) }
+    var centerLabel by rememberField(if (center != null) "Última zona buscada" else "")
+    var me by rememberField<LatLon?>(null)
+    var filter by rememberField(NearbyFilter())
+    var places by rememberField<List<NearbyPlace>>(emptyList())
+    var status by rememberField<String?>(null)
+    var loading by rememberField(false)
+    var searched by rememberField(false)
+    var query by rememberField("")
+    var hits by rememberField<List<PlaceHit>>(emptyList())
+    var selected by rememberField<String?>(null)
     // Lugar tocado en el mapa: su ficha se abre al pie (en la lista quedaría mucho más abajo, sin verse).
-    var sheet by remember { mutableStateOf(false) }
+    var sheet by rememberField(false)
 
-    var request by remember { mutableStateOf(0) }
-    var job by remember { mutableStateOf<Job?>(null) }
-    var source by remember { mutableStateOf<NearbySource?>(null) }
+    var request by rememberField(0)
+    var job by rememberField<Job?>(null)
+    var source by rememberField<NearbySource?>(null)
     // Tipos y radio de lo que se enseña: si la persona los cambia después, hay que volver a buscar.
-    var asked by remember { mutableStateOf<Pair<Set<NearbyKind>, Int>?>(null) }
-    var slow by remember { mutableStateOf(false) }
+    var asked by rememberField<Pair<Set<NearbyKind>, Int>?>(null)
+    var slow by rememberField(false)
     // Última elección de sitio (ubicación, zona, opción o mapa): una respuesta de ubicación o de zona que llegue después de otra
     // elección no cambia el centro ni busca.
-    var pick by remember { mutableStateOf(0) }
+    var pick by rememberField(0)
     // Zona escrita que el iPhone está buscando (21-dic: en GitHub no contestó en 16 s y la pantalla no decía nada). Se ve, tiene
     // plazo ([NearbyRepo.zoneMs]) y se puede cancelar; cualquier otra elección la corta y su respuesta tardía se descarta.
-    var zoneAsked by remember { mutableStateOf<String?>(null) }
-    var zoneCancel by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var zoneTimer by remember { mutableStateOf<Job?>(null) }
+    var zoneAsked by rememberField<String?>(null)
+    var zoneCancel by rememberField<(() -> Unit)?>(null)
+    var zoneTimer by rememberField<Job?>(null)
     fun dropZone() {
         zoneTimer?.cancel(); zoneTimer = null
         val cancel = zoneCancel; zoneCancel = null; cancel?.invoke()
@@ -125,7 +128,9 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
      * llamar al bloque de la petición cancelada (revisión de Codex): esa respuesta ya no es la última y se descarta.
      */
     fun newPick(): Int { val mine = ++pick; dropZone(); return mine }
-    DisposableEffect(Unit) { onDispose { pick++; dropZone() } }
+    AtScreenEnd { pick++; dropZone(); scope.cancel() }
+    // Aquí y no en su tarjeta: otra zona corta la descarga de horarios aunque la tarjeta no esté a la vista.
+    val transit = rememberZoneLoad(center)
 
     /** Una búsqueda a la vez: la nueva corta la anterior, y solo la última toca la pantalla, también si acaba mal. */
     fun launchSearch(block: suspend (Long) -> NearbyResult) {
@@ -315,7 +320,7 @@ fun NearbyScreen(onBack: () -> Unit, onBat: () -> Unit) {
                     color = AllThisColors.InkSoft, modifier = Modifier.testTag("cerca-cuantos"))
             }
             items(rows, key = { it.place.id }) { r -> PlaceRow(r, r.place.id == selected && !sheet) { selected = r.place.id; sheet = false } }
-            item(key = "transporte") { TransitSection(center) }
+            card(cards, "transporte") { TransitSection(center, scope, transit) }
             item(key = "tarjetas") { TransitCardsCard(onBat) }
             // De dónde salen los lugares: solo cuando un buscador ha contestado (antes de buscar no se atribuye nada a nadie).
             source?.let { s -> item { Text(when (s) {

@@ -23,6 +23,8 @@ import com.allthis.core.designsystem.component.ScreenTopBar
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.ios.data.Device
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 
 /*
  * Lo que se está escribiendo en un formulario no se pierde al bloquearse la app o su sección, ni al abrir otra pantalla y volver.
@@ -92,14 +94,14 @@ internal fun <T> rememberField(stored: T, follow: Boolean = false, vararg of: An
  * Un texto donde se puede pegar una dirección. Sigue tras un bloqueo, salvo que lleve usuario o clave dentro: esa se olvida al dejar de verse.
  */
 @Composable
-internal fun rememberPlain(): MutableState<String> {
+internal fun rememberPlain(secret: (String) -> Boolean = ::hasLogin): MutableState<String> {
     val f = rememberField("")
-    DisposableEffect(f) { onDispose { if (com.allthis.ios.data.QrInfo.isPrivate(f.value) || LOGIN.containsMatchIn(f.value)) f.value = "" } }
+    DisposableEffect(f) { onDispose { if (secret(f.value)) f.value = "" } }
     return f
 }
 
-/** «ana:clave@ejemplo.com» sin «https://» delante, que los campos de red también aceptan. */
-private val LOGIN = Regex("""^\s*(?!mailto:)[^/\s@]+:[^/\s@]+@""", RegexOption.IGNORE_CASE)
+/** Lleva usuario, contraseña o clave dentro, con «https://» o sin él. */
+internal fun hasLogin(t: String): Boolean = com.allthis.ios.data.QrInfo.hasLogin(t)
 
 /** Un campo de algo que se está cambiando y que en otro sitio pasó de [was] a [now]: si aquí no se ha tocado, lo nuevo. */
 internal fun <T> adopted(mine: T, was: T, now: T): T = if (mine == was) now else mine
@@ -113,6 +115,17 @@ internal fun LazyListScope.card(cards: SaveableStateHolder, key: String, content
 /** Para trabajo que se pide en una pantalla y tiene que acabar aunque se bloquee (leer un papel que se acaba de elegir). */
 @Composable
 internal fun rememberOpenScope(): CoroutineScope { val own = rememberCoroutineScope(); return LocalScreenHere.current?.screens?.scope ?: own }
+
+/**
+ * Lo pedido en esta pantalla (buscar, descargar horarios): sigue aunque la app se bloquee y se corta al salir de verdad, con
+ * `AtScreenEnd { work.cancel() }`. El fallo de una petición no corta las demás.
+ */
+@Composable
+internal fun rememberScreenWork(): CoroutineScope {
+    val open = rememberOpenScope()
+    var work by rememberField<CoroutineScope?>(null)
+    return work ?: CoroutineScope(open.coroutineContext + SupervisorJob(open.coroutineContext[Job])).also { work = it }
+}
 
 /** Una foto ya copiada ([rel]) que puede llegar con la pantalla tapada: se usa igual ([use]); si ya se salió de ella, se borra la copia. */
 internal fun ScreenHere?.arrived(rel: String, use: () -> Unit) { if (this?.open == false) runCatching { Device.delete(rel) } else use() }

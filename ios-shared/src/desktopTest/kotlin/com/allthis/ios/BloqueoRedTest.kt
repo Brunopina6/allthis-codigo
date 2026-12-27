@@ -53,7 +53,7 @@ class BloqueoRedTest {
     @Before fun antes() { System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-red").toFile().path); UndoCenter.reset(); NodeLock.lockAll(); Biometrics.available = "Face ID"; Biometrics.succeed = true; limpia(); LanInventory.bonjourMs = 0; NetProbe.fakeInterfaces = listOf(NetInterface("en0", "192.168.1.23", 24, false)); Net.fake = { null }; Http.fullHandler = { _, _, _, _ -> HttpReply(0, null) } }
     @After fun luego() { limpia(); LanInventory.bonjourMs = 10_000 }
     private fun limpia() { NetLab.reset(); NetProbe.fakeInterfaces = null; NetProbe.fakeTcp = null; NetProbe.fakeTcpLater = null; NetProbe.fakeBrowse = null; NetProbe.fakeResolve = null; NetProbe.fakeResolveLater = null; NetProbe.fakeTls = null; NetProbe.slowTls = null; NetProbe.fakeHead = null; Http.fullHandler = null; Http.slowFull = null; Http.handler = null; Net.fake = null; QrDevice.slow = null; QrDevice.toScan = null; FileIo.picked = emptyList(); FileIo.slowPick = null; NetLab.holdEcho = false; com.allthis.ios.data.NvdCve.window.clear(); com.allthis.ios.data.Device.deleted.clear() }
-    private fun con(f: (com.allthis.ios.data.AppData) -> com.allthis.ios.data.AppData = { it }) = Store().also { s -> s.update { f(it.copy(animationsOn = false, hapticsOn = false, lockOn = true, lockAfterSeconds = 0)) } }
+    private fun con(espera: Int = 0, f: (com.allthis.ios.data.AppData) -> com.allthis.ios.data.AppData = { it }) = Store().also { s -> s.update { f(it.copy(animationsOn = false, hapticsOn = false, lockOn = true, lockAfterSeconds = espera)) } }
     private fun en(s: Store, prueba: SkikoComposeUiTest.() -> Unit) = enUnHilo { runSkikoComposeUiTest(Size(390f, 9000f), Density(1f, 1f)) { setContent { AllThisIosApp(s, Screen.CyberLab) }; waitForIdle(); prueba() } }
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().size
     private fun SkikoComposeUiTest.dice(t: String) = onAllNodesWithText(t, substring = true).fetchSemanticsNodes().size
@@ -85,7 +85,7 @@ class BloqueoRedTest {
         en(con()) {
             for ((p, campos) in porPestana) { pestana(p); escribe(*campos.toTypedArray()); sale(); assertEquals(1, elegido(p)); siguen(*campos.toTypedArray()) }
             for ((p, campos) in porPestana) { pestana(p); siguen(*campos.toTypedArray()) }
-            pestana(util); toca("subred-calcular"); assertEquals(1, hay("subred-red")); sale(); assertEquals(1, hay("subred-red"))
+            pestana(util); com.allthis.ios.data.Decoders.Kind.entries.last().label.let { k -> chip(k); sale(); assertEquals(1, elegido(k)) }; toca("subred-calcular"); assertEquals(1, hay("subred-red")); sale(); assertEquals(1, hay("subred-red"))
             pestana(consultas); chip("MX"); chip(com.allthis.ios.data.Doh.Provider.entries.last().label); sale(); assertEquals(1, elegido("MX")); assertEquals(1, elegido(com.allthis.ios.data.Doh.Provider.entries.last().label))
             pestana(red); chip("HTTP"); sale(); assertEquals(1, elegido("HTTP"))
         }
@@ -145,7 +145,7 @@ class BloqueoRedTest {
         val f = java.io.File.createTempFile("grande", ".bin").also { it.writeBytes(ByteArray(3_000_000)) }; FileIo.picked = listOf(f.path); val sigue = java.util.concurrent.CountDownLatch(1)
         com.allthis.ios.data.AppDisk.beforeRead = { p -> if (p == f.path) sigue.await(20, java.util.concurrent.TimeUnit.SECONDS) }
         try { en(con()) {
-            pestana(archivo); toca("elegir-archivo"); assertEquals(1, hay("cancelar-huella")); sale(); assertEquals(1, hay("cancelar-huella")); FileIo.picked = listOf("tmp/otro.txt"); com.allthis.ios.data.Device.deleted.clear()
+            pestana(archivo); toca("elegir-archivo"); assertEquals(1, hay("cancelar-huella")); val antes = texto("progreso-texto"); assertTrue(" de " in antes, antes); sale(); assertEquals(1, hay("cancelar-huella")); assertEquals(antes, texto("progreso-texto")); FileIo.picked = listOf("tmp/otro.txt"); com.allthis.ios.data.Device.deleted.clear()
             toca("cancelar-huella"); sigue.countDown(); hasta("cancelar") { hay("cancelar-huella") == 0 }; assertEquals(0, hay("huella")); assertEquals("Cancelado.", texto("mensaje-cyberlab")); assertEquals(listOf(f.path), com.allthis.ios.data.Device.deleted.toList()); sale(); assertEquals("Cancelado.", texto("mensaje-cyberlab"))
         } } finally { sigue.countDown(); com.allthis.ios.data.AppDisk.beforeRead = null; f.delete() }
     }
@@ -161,10 +161,12 @@ class BloqueoRedTest {
             pestana(consultas); escribe("doh-nombre" to "uno.com"); chip("TXT"); toca("doh-consultar"); escribe("doh-nombre" to "dos.com"); contesta(); assertEquals(1, hay("doh-registro")); assertEquals("Consultado: uno.com", texto("doh-de")); sale(); assertEquals("Consultado: uno.com", texto("doh-de"))
             // Revisar el correo de otro no deja debajo los registros del primero.
             toca("doh-correo"); assertEquals(0, hay("doh-registro")); assertEquals("Consultado: dos.com", texto("doh-de")); contesta(); assertEquals(1, hay("guardar-correo"))
-            escribe("cabeceras-url" to "uno.com/a?token=abc"); toca("cabeceras-comprobar"); escribe("cabeceras-url" to "dos.com"); contesta(); assertEquals(1, hay("cabeceras-nota")); assertEquals("Consultado: https://uno.com/a", texto("cabeceras-de")); toca("guardar-cabeceras"); assertEquals("https://uno.com/a", s.data.value.cyberReports.first().target); assertTrue(s.data.value.cyberReports.none { "abc" in it.text || "abc" in it.markdown })
+            escribe("cabeceras-url" to "http://uno.com"); toca("cabeceras-comprobar"); assertEquals(1, hay("cabeceras-mensaje")); sale(); assertEquals(1, hay("cabeceras-mensaje"))
+            escribe("cabeceras-url" to "uno.com/a?token=abc"); toca("cabeceras-comprobar"); sale(); assertEquals("Comprobando…", texto("cabeceras-comprobar")); escribe("cabeceras-url" to "dos.com"); contesta(); assertEquals(1, hay("cabeceras-nota")); assertEquals("Consultado: https://uno.com/a", texto("cabeceras-de")); toca("guardar-cabeceras"); assertEquals("https://uno.com/a", s.data.value.cyberReports.first().target); assertTrue(s.data.value.cyberReports.none { "abc" in it.text || "abc" in it.markdown })
             // El resultado sigue tras un bloqueo, sin la clave de la dirección.
             sale(); assertEquals(1, hay("cabeceras-nota")); assertEquals("Consultado: https://uno.com/a", texto("cabeceras-de")); assertEquals(0, dice("abc"))
-            escribe("cve-producto" to "openssh"); toca("cve-buscar"); escribe("cve-producto" to "nginx"); hasta("la lista") { contesta(); hay("cve-item") >= 1 }; assertEquals("Consultado: openssh", texto("cve-de")); sale(); assertTrue(hay("cve-item") >= 1); assertEquals(1, hay("cve-total")); assertEquals("Consultado: openssh", texto("cve-de"))
+            escribe("cve-producto" to "openssh"); toca("cve-buscar"); val buscando = texto("cve-buscar"); sale(); assertEquals(buscando, texto("cve-buscar"), "sigue buscando"); escribe("cve-producto" to "nginx"); hasta("la lista") { contesta(); hay("cve-item") >= 1 }; assertNotEquals(buscando, texto("cve-buscar")); assertEquals("Consultado: openssh", texto("cve-de")); val total = texto("cve-total"); assertTrue(total.isNotBlank()); sale(); assertEquals(total, texto("cve-total")); assertTrue(hay("cve-item") >= 1); assertEquals(1, hay("cve-total")); assertEquals("Consultado: openssh", texto("cve-de"))
+            val libre = texto("ipv6-comprobar"); toca("ipv6-comprobar"); val mirando = texto("ipv6-comprobar"); assertNotEquals(libre, mirando); sale(); assertEquals(mirando, texto("ipv6-comprobar")); hasta("IPv4 e IPv6") { contesta(); texto("ipv6-comprobar") == libre }; assertEquals(1, hay("ipv6-resumen")); sale(); assertEquals(1, hay("ipv6-resumen"))
             Http.fullHandler = { _, _, _, _ -> HttpReply(404, null) }; escribe("rdap-consulta" to "uno.com"); toca("rdap-consultar"); escribe("rdap-consulta" to "dos.com"); contesta(); assertEquals(1, hay("rdap-mensaje")); assertEquals("Consultado: uno.com", texto("rdap-de")); sale(); assertEquals(1, hay("rdap-mensaje")); assertEquals("Consultado: uno.com", texto("rdap-de"))
         }
     }
@@ -179,7 +181,7 @@ class BloqueoRedTest {
     /** Salir a media búsqueda de CVE devuelve las peticiones que no se hicieron: al volver a entrar se puede buscar. */
     @Test fun salirDeCveNoGastaElLimite() {
         val esperan = mutableListOf<() -> Unit>(); Http.slowFull = { esperan += it }; val s = con()
-        for (contestadas in 0..1) { com.allthis.ios.data.NvdCve.window.clear(); esperan.clear(); Http.log.clear(); Http.fullHandler = { _, _, _, _ -> HttpReply(200, """{"totalResults":5000,"vulnerabilities":[]}""".encodeToByteArray()) }
+        for (contestadas in 0..2) { com.allthis.ios.data.NvdCve.window.clear(); esperan.clear(); Http.log.clear(); Http.fullHandler = { _, _, _, _ -> HttpReply(200, """{"totalResults":5000,"vulnerabilities":[]}""".encodeToByteArray()) }
             en(s) { pestana(consultas); escribe("cve-producto" to "openssh"); toca("cve-buscar"); assertEquals(1, Http.log.size); repeat(contestadas) { runOnIdle { esperan.removeAt(0)() }; waitForIdle() }; val n = Http.log.size; assertEquals(1 + contestadas, n); vuelve(); esperan.toList().forEach { r -> runOnIdle { r() }; waitForIdle() }; assertEquals(n, Http.log.size) }
             // Quedan 5 menos las hechas.
             assertEquals(0L, com.allthis.ios.data.NvdCve.window.tryAcquire(com.allthis.ios.data.Store.now(), 4 - contestadas)); assertTrue(com.allthis.ios.data.NvdCve.window.tryAcquire(com.allthis.ios.data.Store.now(), 1) > 0) }
@@ -240,7 +242,7 @@ class BloqueoRedTest {
             val eco0 = NetLab.fakeEcho; NetLab.fakeEcho = { _, _ -> IcmpOutcome(IcmpKind.TIMEOUT) }; mainClock.autoAdvance = false; onNodeWithTag("ping-iniciar").performSemanticsAction(SemanticsActions.OnClick); mainClock.advanceTimeBy(1_500); assertTrue(hay("ping-linea") >= 1); assertEquals(0, hay("ping-consejo")); mainClock.autoAdvance = true; sale(); assertEquals(0, hay("ping-consejo")); escribe("ping-host" to "192.168.1.2"); assertEquals(0, hay("ping-consejo"))
             toca("ping-iniciar"); mainClock.advanceTimeBy(20_000); hasta("el consejo") { hay("ping-consejo") == 1 }; sale(); assertEquals(1, hay("ping-consejo")); NetLab.fakeEcho = eco0
             // Un encendido a distancia: lo que se dijo sigue.
-            escribe("wol-mac" to "00:11:32:AA:BB:CC"); toca("wol-enviar"); assertEquals(1, hay("wol-resultado")); sale(); assertEquals(1, hay("wol-resultado"))
+            escribe("wol-mac" to "00:11:32:AA:BB:CC"); toca("wol-mio"); sale(); toca("wol-enviar"); assertTrue("Marca primero" in texto("wol-resultado"), "el permiso no se recuerda"); assertEquals(1, hay("wol-resultado")); sale(); assertEquals(1, hay("wol-resultado"))
             // Una ruta a medias.
             val eco = NetLab.fakeEcho; NetLab.fakeEcho = { _, _ -> IcmpOutcome(IcmpKind.TIMEOUT) }; NetLab.fakeReverse = { null }; escribe("traza-host" to "1.1.1.1"); NetLab.holdEcho = true; toca("traza-iniciar"); assertEquals(1, hay("traza-parar")); sale(); assertEquals(1, hay("traza-iniciar")); assertTrue(paso() in texto("traza-resumen")); NetLab.holdEcho = false; NetLab.fakeEcho = eco
             toca("traza-iniciar"); mainClock.advanceTimeBy(60_000); hasta("la ruta") { hay("traza-iniciar") == 1 && hay("traza-resumen") == 1 }; val k = hay("traza-salto"); assertTrue(k > 0); sale(); assertEquals(k, hay("traza-salto")); assertEquals(1, hay("traza-resumen"))
@@ -259,6 +261,8 @@ class BloqueoRedTest {
             espera.clear(); escribe("latencia-host" to "192.168.1.1:80"); toca("medir"); runOnIdle { espera.removeAt(0)(TcpOutcome(true, 7, null)) }; waitForIdle(); sale(); assertEquals(1, hay("medir")); assertTrue(paso() in texto("latencia-mensaje")); assertEquals(1, hay("muestras"))
             NetProbe.fakeTcpLater = null; NetProbe.fakeTcp = { _, _ -> TcpOutcome(true, 7, null) }; toca("medir"); mainClock.advanceTimeBy(10_000); hasta("medir") { hay("latencia-resumen") == 1 }; sale(); assertEquals(1, hay("latencia-resumen")); assertEquals("Medido: 192.168.1.1:80 (TCP)", texto("latencia-de"))
             toca("equipo-propio"); toca("comprobar-puertos"); mainClock.advanceTimeBy(60_000); hasta("los puertos") { hay("guardar-puertos") == 1 }; sale(); assertEquals(1, hay("guardar-puertos")); assertTrue("Terminado" in texto("puertos-mensaje"))
+            // Uno entero y después otro cortado: el segundo tampoco se puede guardar.
+            NetProbe.fakeTcp = null; NetProbe.fakeTcpLater = { _, _, r -> espera += r }; espera.clear(); toca("equipo-propio"); toca("comprobar-puertos"); runOnIdle { espera.removeAt(0)(TcpOutcome(true, 3, null)) }; waitForIdle(); sale(); assertEquals(1, hay("puerto-abierto")); assertEquals(0, hay("guardar-puertos"), "el segundo quedó a medias"); NetProbe.fakeTcpLater = null; NetProbe.fakeTcp = { _, _ -> TcpOutcome(true, 7, null) }
             NetProbe.fakeResolve = { listOf("10.0.0.1") }; NetProbe.fakeHead = { 200 }; toca("diagnosticar"); hasta("el diagnóstico") { hay("diagnostico-resumen") == 1 }; sale(); assertEquals(1, hay("diagnostico-resumen")); assertEquals(1, hay("paso-0"))
         }
     }
@@ -284,13 +288,32 @@ class BloqueoRedTest {
     @Test fun inventarioDeOtraRed() {
         val s = con { it.copy(cyberInventory = aparatos) }; NetProbe.fakeInterfaces = listOf(NetInterface("en0", "192.168.7.23", 24, false)); NetLab.fakeGateways = listOf("192.168.7.1"); NetLab.fakeEcho = { _, _ -> IcmpOutcome(IcmpKind.TIMEOUT) }; NetProbe.fakeTcpLater = { _, _, _ -> }
         en(s) { pestana(wifi); toca("inventario-mi-red"); toca("analizar-wifi"); assertEquals(1, hay("cancelar-inventario")); sale(); assertTrue(paso() in texto("inventario-mensaje")); toca("guardar-inventario"); assertEquals("Red 192.168.1.x", s.data.value.cyberReports.first().target)
-            NetProbe.fakeTcpLater = null; NetProbe.fakeTcp = { h, _ -> TcpOutcome(h == "192.168.7.1", 3, null) }; toca("inventario-mi-red"); toca("analizar-wifi"); hasta("el router") { dice("· router") == 1 }; sale(); assertEquals(1, dice("· router")); toca("guardar-inventario"); assertEquals("Red 192.168.7.x", s.data.value.cyberReports.first().target) }
+            NetProbe.fakeTcpLater = null; NetProbe.fakeTcp = { h, _ -> TcpOutcome(h == "192.168.7.1", 3, null) }; toca("inventario-mi-red"); toca("analizar-wifi"); hasta("el router") { dice("· router") == 1 }; sale(); assertEquals(1, dice("· router")); toca("guardar-inventario"); assertEquals("Red 192.168.7.x", s.data.value.cyberReports.first().target)
+            // Se repite y se corta: lo que se ve es la lista guardada, sin señalar el router del análisis anterior.
+            NetProbe.fakeTcp = null; NetProbe.fakeTcpLater = { _, _, _ -> }; toca("inventario-mi-red"); toca("analizar-wifi"); assertEquals(1, hay("cancelar-inventario")); sale(); assertEquals(1, hay("aparato")); assertEquals(0, dice("· router")) }
     }
 
     @Test fun bonjourConBloqueo() {
         NetProbe.fakeBrowse = listOf(BonjourService("Impresora", "_ipp._tcp"))
         en(con()) { pestana(red); toca("buscar-bonjour"); if (hay("parar-bonjour") == 1) { val n = NetProbe.browseStops; sale(); assertEquals(n + 1, NetProbe.browseStops); assertEquals(1, hay("buscar-bonjour")); assertEquals(1, hay("bonjour")); assertTrue(paso() in texto("bonjour-mensaje")) } else throw AssertionError("acabó antes de tiempo")
             toca("buscar-bonjour"); assertEquals(0, hay("bonjour-mensaje")); toca("parar-bonjour"); sale(); pestana(wifi); pestana(red); assertEquals(1, hay("bonjour")); assertEquals(0, hay("bonjour-mensaje")) }
+    }
+
+    /** Con «Volver a bloquear tras…» la pantalla no se tapa, pero iOS corta la red igual: cada análisis se para, lo dice y se puede repetir. */
+    @Test fun salirDeLaAppSinBloqueoTambienPara() {
+        NetProbe.fakeTcpLater = { _, _, _ -> }; NetProbe.fakeResolveLater = { _, _ -> }; NetProbe.fakeBrowse = emptyList(); NetLab.fakeEcho = { _, _ -> IcmpOutcome(IcmpKind.TIMEOUT) }; NetLab.fakeReverse = { null }; NetLab.holdEcho = true
+        en(con(300)) {
+            fun para(inicia: String, cancela: String, mensaje: String) {
+                toca(inicia); assertEquals(1, hay(cancela), inicia); runOnIdle { Biometrics.background!!.invoke() }; waitForIdle(); assertEquals(0, hay("bloqueo")); runOnIdle { Biometrics.foreground!!.invoke() }; waitForIdle()
+                assertEquals(0, hay("bloqueo")); assertEquals(1, hay(inicia), inicia); assertEquals(0, hay(cancela), inicia); assertTrue(paso() in texto(mensaje), inicia)
+            }
+            pestana(red); para("diagnosticar", "cancelar-diagnostico", "diagnostico-mensaje"); para("buscar-bonjour", "parar-bonjour", "bonjour-mensaje")
+            escribe("latencia-host" to "192.168.1.1:80"); para("medir", "cancelar-latencia", "latencia-mensaje"); escribe("ip-equipo" to "192.168.1.20"); toca("equipo-propio"); para("comprobar-puertos", "cancelar-puertos", "puertos-mensaje"); para("medir", "cancelar-latencia", "latencia-mensaje")
+            pestana(wifi); escribe("ping-host" to "192.168.1.1"); para("ping-iniciar", "ping-parar", "ping-resumen")
+            // También al mirar otra pestaña: se para y lo dice al volver.
+            toca("ping-iniciar"); assertEquals(1, hay("ping-parar")); pestana(red); pestana(wifi); assertEquals(1, hay("ping-iniciar")); assertTrue(paso() in texto("ping-resumen"))
+            escribe("traza-host" to "1.1.1.1"); para("traza-iniciar", "traza-parar", "traza-resumen"); toca("inventario-mi-red"); para("analizar-wifi", "cancelar-inventario", "inventario-mensaje")
+        }
     }
 
     /** Parar y volver a buscar antes de los 15 segundos: el reloj de la primera no corta la segunda. */

@@ -293,6 +293,10 @@ object QrInfo {
 
     /** Lleva una contraseña o una clave (red Wi-Fi, código de verificación, dirección con usuario y clave): no se recuerda tras un bloqueo. */
     fun isPrivate(raw: String): Boolean = hasSecret(raw) || QrPayload.parse(raw).secret != null || raw.trim().startsWith("otpauth", true) || PRIVATE.containsMatchIn(raw)
+    /** Lo mismo y también «ana:clave@ejemplo.com» sin «https://» delante, que los campos de red y las búsquedas aceptan. */
+    fun hasLogin(raw: String): Boolean = isPrivate(raw) || LOGIN.containsMatchIn(raw)
+    /** Una línea por cada dirección. Las que empiezan por «#» son títulos de una lista M3U («#EXTINF:-1,Cine@Casa»). */
+    private val LOGIN = Regex("""^\s*(?!mailto:|#)[^/\s@]+:[^/\s@]+@""", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
     /** Usuario y clave en una dirección, un parámetro que es una clave o «contraseña: …». */
     private val PRIVATE = Regex("""://[^/\s@]+@|[?&#;](password|passwd|pass|pwd|clave|token|access_token|id_token|refresh_token|secret|client_secret|key|apikey|api_key|sig|signature)=[^&\s]|\b(contraseña|password|clave|pin)\s*[:=]\s*\S""", RegexOption.IGNORE_CASE)
 

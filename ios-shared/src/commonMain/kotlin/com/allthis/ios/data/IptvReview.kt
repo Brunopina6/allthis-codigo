@@ -13,7 +13,7 @@ object IptvSecrets {
     private val SENSITIVE_PARAMS = setOf(
         "username", "user", "usuario", "login", "email", "password", "pass", "passwd", "pwd", "clave", "contrasena",
         "token", "access_token", "auth", "auth_token", "authtoken", "key", "apikey", "api_key", "secret", "sig", "signature",
-        "hash", "session", "sessionid", "sid", "mac", "serial", "sn", "deviceid", "device_id",
+        "client_secret", "refresh_token", "id_token", "hash", "session", "sessionid", "sid", "mac", "serial", "sn", "deviceid", "device_id",
     )
     internal val PATH_PREFIXES = setOf("live", "movie", "movies", "series", "timeshift")
     internal val SHORT_FORM_LAST = Regex("""^\d+(\.[A-Za-z0-9]{2,4})?$""")

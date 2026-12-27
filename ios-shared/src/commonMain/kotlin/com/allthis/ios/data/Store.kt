@@ -511,7 +511,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
     // File Finder
     fun toggleFinderFav(repo: String) = update { d -> d.copy(finderFavs = if (repo in d.finderFavs) d.finderFavs - repo else d.finderFavs + repo) }
     /** Búsquedas recientes como Android: sin repetir aunque cambien mayúsculas, hasta 50. */
-    fun addFinderSearch(q: String) = update { d -> val t = q.trim(); if (t.isBlank()) d else d.copy(finderHistory = (listOf(t) + d.finderHistory.filter { !it.equals(t, ignoreCase = true) }).take(50)) }
+    fun addFinderSearch(q: String) = update { d -> val t = q.trim(); if (t.isBlank() || QrInfo.hasLogin(t)) d else d.copy(finderHistory = (listOf(t) + d.finderHistory.filter { !it.equals(t, ignoreCase = true) }).take(50)) }
     fun clearFinderSearches() = update { it.copy(finderHistory = emptyList()) }
     fun addCleanRecord(r: CleanRecord) = update { it.copy(cleanHistory = CleanHistory.add(it.cleanHistory, r)) }
     fun clearCleanHistory() = update { it.copy(cleanHistory = emptyList()) }

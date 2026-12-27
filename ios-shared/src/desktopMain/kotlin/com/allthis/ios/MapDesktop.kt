@@ -23,6 +23,8 @@ internal object MapDesktop {
     var lastPins: List<MapPin> = emptyList()
     /** Últimas líneas dibujadas (trazados oficiales). */
     var lastLines: List<MapLine> = emptyList()
+    /** El punto «estás aquí» que se le pasó. */
+    var lastMe: LatLon? = null
     /** Punto que «elige» el botón `mapa-elegir` (simula mantener pulsado el mapa). */
     var pickPoint: LatLon = LatLon(42.8467, -2.6716)
     /** Centro al que «arrastra» el botón `mapa-mover` (simula mover el mapa con el dedo). */
@@ -34,6 +36,7 @@ actual fun AllThisMap(pins: List<MapPin>, frame: MapFrame?, selected: String?, o
     MapDesktop.lastFrame = frame
     MapDesktop.lastPins = pins
     MapDesktop.lastLines = lines
+    MapDesktop.lastMe = me
     Column(Modifier.testTag("mapa")) {
         Text("Mapa (${pins.size} puntos)", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
         pins.forEach { p ->
