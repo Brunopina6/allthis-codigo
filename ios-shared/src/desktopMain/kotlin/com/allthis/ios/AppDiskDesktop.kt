@@ -37,6 +37,10 @@ actual object AppDisk {
         }
     }.getOrNull()
 
+    /** Pruebas: los que se han protegido, y los que iOS no deja. */
+    val secured = mutableListOf<String>(); var refuse: (String) -> Boolean = { false }
+    actual fun protect(path: String): Boolean = !refuse(path) && secured.add(path)
+
     actual fun size(path: String): Long? = File(path).takeIf { it.isFile }?.length()
     actual fun exists(path: String): Boolean = File(path).exists()
 

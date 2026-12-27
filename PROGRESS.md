@@ -1,5 +1,12 @@
 # Progreso
 
+## 27-dic-2026 · Protección para los documentos ya guardados (hecho en el PC)
+
+- Al abrir la app, `OldFiles` pone la protección completa de iOS a los documentos, fotos y archivos de la bóveda guardados con versiones anteriores. No mueve ni reescribe nada. Con el iPhone bloqueado espera a otra vez.
+- Fuera, a propósito: descargas, notas de voz, vídeos, copias y los buzones de los atajos.
+- Prueba con archivos ficticios: cuáles sí, cuáles no, contenido intacto, iOS que no deja con uno y iPhone bloqueado. Fueron bien 10 clases (3 del cambio y 7 que usan ese código). Kotlin para iPhone y simulador compila (EXIT 0).
+- **NO va en la 0.19.0 (22)**, que ya se estaba compilando. Sin probar en un iPhone.
+
 ## 27-dic-2026 · Versión de prueba 0.19.0 (22): preparación
 
 - Batería por descubrimiento sobre `4bf02d8`, sin cambios sin guardar: 236 clases descubiertas y ejecutadas, todas con EXIT 0. 3.298 pruebas: 3.296 bien, 0 fallos, 2 omitidas, 0 ignoradas.

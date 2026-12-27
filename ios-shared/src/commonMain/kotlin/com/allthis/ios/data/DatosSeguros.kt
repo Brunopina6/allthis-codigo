@@ -357,3 +357,30 @@ object PlainExport {
         "escaneos, fotos ni la bóveda. Para una copia completa usa «Exportar copia cifrada». Al cerrar la hoja de compartir, AllThis " +
         "borra su archivo temporal."
 }
+
+/**
+ * Los documentos y fotos guardados con versiones anteriores a la 0.19 no llevaban la protección completa de iOS. Se les pone al abrir la
+ * app, sin moverlos ni reescribirlos. Lo que trabaja con la pantalla bloqueada (descargas, voz, vídeo, buzones de los atajos) no se toca.
+ */
+object OldFiles {
+    private val apart = setOf("Descargas", "descargas", "finder", "ia", "ia-local", "Grabaciones", "video", "BuzonCoche", "BuzonGastos", "Copias")
+    private val kinds = setOf("pdf", "jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "tif", "tiff", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods")
+
+    /** [rel]: ruta desde Documentos de la app. */
+    internal fun wanted(rel: String): Boolean {
+        val first = rel.substringBefore('/', ""); if (first in apart) return false
+        return first == Vault.DIR || rel.substringAfterLast('/').substringAfterLast('.', "").lowercase() in kinds
+    }
+
+    /** Cuántos se han quedado sin protección. Con el iPhone bloqueado no hace nada: lo intentará al abrir otra vez. */
+    fun protect(): Int {
+        val base = AppDisk.documents().trimEnd('/') + "/"; var failed = 0
+        for (f in AppDisk.list(base.trimEnd('/'))) {
+            if (!wanted(f.path.removePrefix(base))) continue
+            if (!BackupDisk.protectedDataAvailable()) return failed
+            if (!AppDisk.protect(f.path)) failed++
+        }
+        if (failed > 0) TechLog.event("datos", "proteccion-no-aplicada", "antiguos n=$failed")
+        return failed
+    }
+}

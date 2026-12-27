@@ -328,7 +328,7 @@ fun SettingsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen)
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Text("Tus datos", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
                     Text(
-                        "Se guardan en este iPhone, en la carpeta de AllThis, cifrados por iOS. Con el teléfono bloqueado no se pueden leer tus datos ni los documentos y fotos que guardes desde esta versión. " +
+                        "Se guardan en este iPhone, en la carpeta de AllThis, cifrados por iOS. Con el teléfono bloqueado no se pueden leer tus datos, tus documentos ni tus fotos. " +
                             "Las notas de voz, las descargas y los vídeos sí se pueden usar entonces, para no cortarse al apagar la pantalla. " +
                             "AllThis no los envía a ningún servidor propio: sus copias van solo adonde tú elijas. Si tienes activada la copia de seguridad del iPhone en iCloud, también van en ella.",
                         style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 4.dp),

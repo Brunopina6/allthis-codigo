@@ -64,6 +64,12 @@ actual object AppDisk {
     actual fun caches(): String = dir(NSCachesDirectory)
     actual fun temp(): String = NSTemporaryDirectory().trimEnd('/')
 
+    actual fun protect(path: String): Boolean {
+        fun now() = fm.attributesOfItemAtPath(path, error = null)?.get(NSFileProtectionKey) as? String == NSFileProtectionComplete
+        // Se borró mientras se repasaba: no es un fallo.
+        return !fm.fileExistsAtPath(path) || now() || fm.setAttributes(mapOf(NSFileProtectionKey to NSFileProtectionComplete), ofItemAtPath = path, error = null)
+    }
+
     actual fun list(dir: String): List<DiskEntry> {
         val out = ArrayList<DiskEntry>()
         val sub = fm.subpathsOfDirectoryAtPath(dir, error = null) ?: return out

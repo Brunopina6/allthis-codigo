@@ -620,6 +620,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     // (lo que se programó sin permiso, iOS lo rechazó).
     val notifyPermission by store.notifyPermission.collectAsState()
     LaunchedEffect(Unit) { store.retryIfUnreadable(); store.checkNotifyPermission() }
+    LaunchedEffect(Unit) { com.allthis.ios.data.BackupDisk.protectedDataAvailable(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { com.allthis.ios.data.OldFiles.protect() } } }
     LaunchedEffect(notifyPermission) {
         val p = notifyPermission ?: return@LaunchedEffect
         if (reminderSync.permission(p.allowed)) runCatching { store.tickReminders(Format.nowLocal(), reminderSync, force = true) }

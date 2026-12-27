@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin versión · Documentos de antes, también protegidos · 27-dic-2026 · sin publicar
+
+- Los documentos, fotos y archivos de la bóveda guardados con versiones anteriores tampoco se pueden leer con el iPhone bloqueado. Los archivos no cambian.
+
 ## iPhone 0.19.0 (22) · 27-dic-2026 · versión de prueba, sin publicar
 
 Reúne los apartados «Sin versión» de abajo, hasta la 0.18.0 (21). Sin probar en un iPhone:

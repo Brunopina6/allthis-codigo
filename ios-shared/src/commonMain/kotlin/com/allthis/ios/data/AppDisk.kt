@@ -40,5 +40,7 @@ expect object AppDisk {
     fun leftOut(path: String): Boolean?
     /** Pone o quita esa marca a una carpeta, con todo lo que tenga dentro. Falso si iOS no la acepta. */
     fun leaveOut(path: String, out: Boolean): Boolean
+    /** Pone a un archivo que ya existe la protección de [writeText]: con el iPhone bloqueado no se puede leer. Falso si iOS no la aplica. */
+    fun protect(path: String): Boolean
     fun space(): DiskSpace?
 }
