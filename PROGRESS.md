@@ -9,6 +9,7 @@
   - Segundo intento: optimiza por tamaño (`smallBinary`, experimental), devuelve memoria sin usar, apunta la memoria cada 2 minutos y limita el paso a 115 minutos. La app puede ir algo más lenta: hay que mirarlo en el iPhone.
   - Resultado del segundo intento (commit 3bb66c0, ejecución 52045489449): falló. «The action 'Enlazar el framework de Kotlin antes de Xcode' has timed out after 115 minutes». La memoria aguantó (Java entre 6 y 8 GB, hasta 3 GB de intercambio) y el enlace seguía trabajando. No se llegó a compilar Swift ni a crear la IPA.
   - Tercer intento: hasta 240 minutos para ese paso y 330 para el trabajo (gratis en un repositorio público), y el registro dice cuánto tarda cada fase del compilador.
+  - Resultado del tercer intento (commit 78ce925, ejecución 52059498388): falló a los 6 minutos, antes de enlazar, por la red de la máquina de GitHub: «Failed to connect to github.com port 443 after 75009 ms» mientras Homebrew compilaba XcodeGen. El cuarto usa el binario oficial de XcodeGen 2.49.1 con su huella comprobada y reintentos.
 
 ## 27-dic-2026 · Taller de red (CyberLab) conserva lo escrito (hecho en el PC)
 
