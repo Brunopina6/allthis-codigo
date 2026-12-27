@@ -1,5 +1,15 @@
 # Progreso
 
+## 27-dic-2026 · Documentos a la vista tras el bloqueo (hecho en el PC; prueba en el simulador pendiente)
+
+- La vista previa y la hoja de compartir son de iOS y quedan por encima de nuestra pantalla de bloqueo. `data/SystemSheets.kt` decide cuándo cerrarlas, y todas las hojas de compartir salen ahora de `SystemSheetsIos.kt`.
+- La vista previa se cierra al salir. La de compartir, al volver: cerrarla antes podría cortar un guardado.
+- Con «Volver a bloquear tras…» se decide al volver, según el tiempo fuera.
+- `SheetGuard.intime` descarta un «sí» de Face ID pedido antes de salir, en todos los sitios que lo piden.
+- Pruebas: `HojasBloqueoTest` fallaba en 6 de 9 antes del arreglo; ahora 9 de 9. Repetidas 21 clases de bloqueo, bóveda y archivos, todas bien. iPhone compila la parte Kotlin (EXIT 0).
+- `SheetLockTests.swift` abre las hojas reales de iOS con un documento ficticio. **Sin ejecutar todavía.**
+- **Límites:** los selectores de fotos, archivos y contactos, la cámara y el escáner no se cierran: enseñan cosas de iOS, no de AllThis. **Sin probar en un iPhone:** Face ID real y la miniatura del selector de apps.
+
 ## 27-dic-2026 · Vídeo del revés al cambiar el color (arreglo escrito; prueba en Mac pendiente)
 
 - Fallo visto por Bruno en la IPA 0.18.0 (21).

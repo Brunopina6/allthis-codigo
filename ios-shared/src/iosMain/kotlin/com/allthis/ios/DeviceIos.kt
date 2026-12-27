@@ -427,13 +427,13 @@ actual object Device {
 
     actual fun share(path: String) {
         val u = NSURL.fileURLWithPath(abs(path))
-        BackupFiles.top()?.presentViewController(UIActivityViewController(activityItems = listOf(u), applicationActivities = null), animated = true, completion = null)
+        SystemSheets.share(listOf(u))
     }
 
     actual fun shareMany(paths: List<String>) {
         if (paths.isEmpty()) return
         val urls = paths.map { NSURL.fileURLWithPath(abs(it)) }
-        BackupFiles.top()?.presentViewController(UIActivityViewController(activityItems = urls, applicationActivities = null), animated = true, completion = null)
+        SystemSheets.share(urls)
     }
 
     actual fun delete(path: String): Boolean {

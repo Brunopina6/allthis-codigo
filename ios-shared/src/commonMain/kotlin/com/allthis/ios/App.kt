@@ -522,6 +522,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     }
     androidx.compose.runtime.DisposableEffect(Unit) {
         val stopBg = Biometrics.onBackground {
+            // Lo primero: iOS hace la foto del selector de apps al terminar este aviso, y aún se sabe si la bóveda estaba abierta.
+            com.allthis.ios.data.SheetGuard.leave(store.data.value, store.readable, com.allthis.ios.data.Vault.unlocked.value, Biometrics.kind() != null)
             com.allthis.ios.data.Vault.lock(); com.allthis.ios.data.NodeLock.lockAll()
             lockGate.background(store.data.value, store.readable, Store.now())
         }
@@ -531,6 +533,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             store.retryIfUnreadable()
             // Después de leerlos: la puerta decide con el bloqueo de verdad (nunca con los datos vacíos del arranque en segundo plano).
             lockGate.foreground(store.data.value, store.readable, Store.now())
+            com.allthis.ios.data.SheetGuard.back(lockGate.locked(store.data.value, store.readable, Biometrics.kind() != null))
             // Al volver (p. ej. de Ajustes del iPhone tras dar o quitar el permiso de avisos) se pregunta otra vez a iOS.
             store.checkNotifyPermission()
             // Y se pone al día el calendario «AllThis» (lo cambiado mientras tanto, p. ej. desde un aviso).

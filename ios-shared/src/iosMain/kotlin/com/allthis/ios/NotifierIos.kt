@@ -269,14 +269,11 @@ actual object BackupFiles {
         val ok = text.encodeToByteArray().toNSData()
             .writeToURL(url, options = platform.Foundation.NSDataWritingAtomic or platform.Foundation.NSDataWritingFileProtectionComplete, error = null)
         if (!ok) { fm.removeItemAtPath(dir, error = null); throw IllegalStateException("No se pudo preparar la copia") }
-        val sheet = UIActivityViewController(activityItems = listOf(url), applicationActivities = null)
-        sheet.completionWithItemsHandler = { _, _, _, _ -> fm.removeItemAtPath(dir, error = null) }
-        val top = top()
-        if (top == null) fm.removeItemAtPath(dir, error = null) else top.presentViewController(sheet, animated = true, completion = null)
+        SystemSheets.share(listOf(url)) { fm.removeItemAtPath(dir, error = null) }
     }
 
     actual fun shareText(text: String) {
-        top()?.presentViewController(UIActivityViewController(activityItems = listOf(text), applicationActivities = null), animated = true, completion = null)
+        SystemSheets.share(listOf(text))
     }
 
     actual fun pickText(onPicked: (String?) -> Unit) = present(listOf(platform.UniformTypeIdentifiers.UTTypePlainText, platform.UniformTypeIdentifiers.UTTypeData), onPicked)
@@ -447,9 +444,9 @@ actual object Biometrics {
     }
 
     actual fun authenticate(reason: String, onResult: (Boolean) -> Unit) {
-        val ctx = platform.LocalAuthentication.LAContext()
+        val ctx = platform.LocalAuthentication.LAContext(); val answer = SheetGuard.intime(onResult)
         ctx.evaluatePolicy(platform.LocalAuthentication.LAPolicyDeviceOwnerAuthentication, localizedReason = reason) { ok, _ ->
-            dispatch_async(dispatch_get_main_queue()) { onResult(ok) }
+            dispatch_async(dispatch_get_main_queue()) { answer(ok) }
         }
     }
 

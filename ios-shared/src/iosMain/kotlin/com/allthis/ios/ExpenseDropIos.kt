@@ -108,8 +108,6 @@ actual object ExpenseDrop {
 
     actual fun shareBundledShortcut(): Boolean {
         val p = bundledShortcut() ?: return false
-        val top = BackupFiles.top() ?: return false
-        top.presentViewController(UIActivityViewController(activityItems = listOf(NSURL.fileURLWithPath(p)), applicationActivities = null), animated = true, completion = null)
-        return true
+        return SystemSheets.share(listOf(NSURL.fileURLWithPath(p)))
     }
 }

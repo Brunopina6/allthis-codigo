@@ -1,5 +1,11 @@
 # Changelog
 
+## Sin versión · Los documentos abiertos se cierran al bloquearse · 27-dic-2026 · sin publicar
+
+- Con la app bloqueada, una sección protegida o la bóveda abierta, la vista previa de un documento se cierra al salir de AllThis, y la hoja de compartir, al volver. Antes podían seguir a la vista sin Face ID.
+- Una respuesta de Face ID que llega después de salir ya no abre nada.
+- Sin nada protegido, todo sigue como estaba.
+
 ## Sin versión · El color ya no da la vuelta al vídeo · 27-dic-2026 · sin publicar
 
 - Al cambiar el color de un vídeo, la imagen salía del revés. Corregido al verlo y al exportarlo. Los vídeos originales no se tocan. Falta confirmarlo en un iPhone.

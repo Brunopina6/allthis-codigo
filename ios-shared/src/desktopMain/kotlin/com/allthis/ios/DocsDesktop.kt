@@ -21,9 +21,9 @@ actual object FileIo {
     private fun bytesOf(path: String): ByteArray? =
         fake[path] ?: Device.written[path] ?: File(path).takeIf { it.isAbsolute && it.isFile }?.readBytes()
     actual fun exists(path: String): Boolean = readBytes(path) != null
-    actual fun preview(path: String) { previewed = path }
-    actual fun previewBytes(bytes: ByteArray, fileName: String) { previewedBytes = fileName to bytes }
-    actual fun shareBytes(bytes: ByteArray, fileName: String) { sharedBytes = fileName to bytes }
+    actual fun preview(path: String) { previewed = path; SystemSheets.preview = path }
+    actual fun previewBytes(bytes: ByteArray, fileName: String) { previewedBytes = fileName to bytes; SystemSheets.preview = fileName }
+    actual fun shareBytes(bytes: ByteArray, fileName: String) { sharedBytes = fileName to bytes; SystemSheets.share = fileName }
     /** Lo que «hace» la persona en la hoja de compartir: true = la guarda; false = la cierra sin guardar. */
     var shareCompletes = true
     actual fun shareBytesThen(bytes: ByteArray, fileName: String, onDone: (Boolean) -> Unit) { sharedBytes = fileName to bytes; onDone(shareCompletes) }

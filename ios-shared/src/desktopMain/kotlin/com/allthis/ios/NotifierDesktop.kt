@@ -219,7 +219,12 @@ actual object Biometrics {
     var succeed = true
     var asked = 0
     actual fun kind(): String? = available
-    actual fun authenticate(reason: String, onResult: (Boolean) -> Unit) { asked++; onResult(succeed) }
+    actual fun authenticate(reason: String, onResult: (Boolean) -> Unit) { asked++; val r = SheetGuard.intime(onResult); if (hold) held += r else r(succeed) }
+    /** Pruebas: con [hold], iOS no contesta hasta [answer]. */
+    var hold = false
+    private val held = mutableListOf<(Boolean) -> Unit>()
+    val waiting: Int get() = held.size
+    fun answer(ok: Boolean) { val l = held.toList(); held.clear(); l.forEach { it(ok) } }
     // Lista de oyentes (10-dic): la app y [AppTriggers] escuchan a la vez y las pruebas no se pisan. [background] y [foreground]
     // avisan a todos los que escuchan (null si no escucha nadie), como antes.
     private val bgListeners = mutableListOf<() -> Unit>()

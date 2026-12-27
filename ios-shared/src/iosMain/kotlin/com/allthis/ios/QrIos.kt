@@ -115,7 +115,7 @@ actual object QrDevice {
         val data = UIImagePNGRepresentation(image) ?: return
         val url = NSURL.fileURLWithPath(NSTemporaryDirectory() + ShareNames.safe(fileName)) // 9-dic: una «/» en el nombre impedía escribirlo
         if (!data.writeToURL(url, atomically = true)) return
-        BackupFiles.top()?.presentViewController(UIActivityViewController(activityItems = listOf(url), applicationActivities = null), animated = true, completion = null)
+        SystemSheets.share(listOf(url))
     }
 
     /** Busca un QR en una imagen con el detector de Core Image. */

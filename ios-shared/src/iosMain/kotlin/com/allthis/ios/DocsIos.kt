@@ -129,33 +129,38 @@ actual object FileIo {
 
     actual fun shareBytes(bytes: ByteArray, fileName: String) {
         val p = tempFile(bytes, fileName) ?: return
-        val vc = UIActivityViewController(activityItems = listOf(NSURL.fileURLWithPath(p)), applicationActivities = null)
-        vc.completionWithItemsHandler = { _, _, _, _ -> removeTemp(p) }
-        val top = BackupFiles.top()
-        if (top == null) removeTemp(p) else top.presentViewController(vc, animated = true, completion = null)
+        SystemSheets.share(listOf(NSURL.fileURLWithPath(p))) { removeTemp(p) }
     }
 
     actual fun shareBytesThen(bytes: ByteArray, fileName: String, onDone: (Boolean) -> Unit) {
         val p = tempFile(bytes, fileName) ?: return onDone(false)
-        val vc = UIActivityViewController(activityItems = listOf(NSURL.fileURLWithPath(p)), applicationActivities = null)
-        // iOS llama a este bloque en el hilo principal: «completed» es false si se cierra la hoja sin elegir nada o se cancela.
-        vc.completionWithItemsHandler = { _, completed, _, _ -> removeTemp(p); onDone(completed) }
-        val top = BackupFiles.top()
-        if (top == null) { removeTemp(p); onDone(false) } else top.presentViewController(vc, animated = true, completion = null)
+        SystemSheets.share(listOf(NSURL.fileURLWithPath(p))) { completed -> removeTemp(p); onDone(completed) }
     }
 
     /** Vista previa de iOS (QuickLook) con UIDocumentInteractionController: PDF, imágenes, Office, texto… */
     private fun show(url: NSURL, onEnd: (() -> Unit)?) {
         val c = UIDocumentInteractionController.interactionControllerWithURL(url)
-        val d = PreviewDelegate { interaction = null; previewDelegate = null; onEnd?.invoke() }
+        // Una sola vez: al cerrarla nosotros, iOS puede avisar además por su cuenta, y para entonces puede haber otra abierta.
+        var ended = false
+        val d = PreviewDelegate { if (!ended) { ended = true; if (interaction === c) { interaction = null; previewDelegate = null }; onEnd?.invoke() } }
         c.delegate = d
         interaction = c; previewDelegate = d
         if (!c.presentPreviewAnimated(true)) d.end()
     }
 
+    /** Cierra la vista previa abierta, con lo que tenga encima (su propia hoja de compartir), y borra su copia temporal. */
+    internal fun closePreview() {
+        val c = interaction ?: return; val d = previewDelegate; val under = d?.under
+        c.dismissPreviewAnimated(false)
+        if (under?.presentedViewController != null) under.dismissViewControllerAnimated(false, completion = null)
+        d?.end?.invoke()
+    }
+
     private class PreviewDelegate(val end: () -> Unit) : NSObject(), UIDocumentInteractionControllerDelegateProtocol {
         override fun documentInteractionControllerViewControllerForPreview(controller: UIDocumentInteractionController): UIViewController =
-            BackupFiles.top() ?: UIViewController()
+            (BackupFiles.top() ?: UIViewController()).also { under = it }
+        /** La pantalla sobre la que se ha abierto. */
+        var under: UIViewController? = null
         override fun documentInteractionControllerDidEndPreview(controller: UIDocumentInteractionController) = end()
     }
 }
