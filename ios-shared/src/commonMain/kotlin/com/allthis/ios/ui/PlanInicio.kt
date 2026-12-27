@@ -82,9 +82,9 @@ private fun Numbered(steps: List<String>, modifier: Modifier = Modifier) {
 fun QuickAccessCard(store: Store) {
     val data by store.data.collectAsState()
     val info = remember { host() }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var place by remember { mutableStateOf<AccessPlace?>(null) }
-    var pasted by remember { mutableStateOf("") }
+    var msg by rememberField<String?>(null)
+    var place by rememberField<AccessPlace?>(null)
+    var pasted by rememberPlain()
     AllThisCard(Modifier.fillMaxWidth().testTag("atajo-pantalla-inicio")) {
         Text("Accesos en el Centro de control, la pantalla de inicio, «Tocar atrás» y Siri", fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink)
         Small(when (info.mode) {
@@ -130,11 +130,17 @@ fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit, onGuide: 
     val info = remember { host() }
     var snap by remember { mutableStateOf<PermSnapshot?>(null) }
     // Cada respuesta, junto a su permiso: al final de la lista no se veía.
-    var answers by remember { mutableStateOf(emptyMap<String, com.allthis.ios.data.PermAnswer>()) }
-    var asking by remember { mutableStateOf<String?>(null) }
-    var slow by remember { mutableStateOf(false) }
+    var answers by rememberField(emptyMap<String, com.allthis.ios.data.PermAnswer>())
+    var asking by rememberField<String?>(null)
+    var slow by rememberField(false)
     var round by remember { mutableStateOf(0) }
-    LaunchedEffect(round) { Permissions.snapshot { snap = it } }
+    LaunchedEffect(round) { Permissions.snapshot { s ->
+        snap = s
+        // Lo que se contestó antes no vale si en Ajustes se ha cambiado después, ni se espera por lo que ya está decidido.
+        val rows = Permissions.rows(s, info).associateBy { it.key }
+        answers = answers.filter { (k, a) -> a.state == PermState.UNKNOWN || a.state == rows[k]?.state }
+        if (asking != null && rows[asking]?.action != PermAction.REQUEST) { asking = null; slow = false }
+    } }
     // Al volver de Ajustes del iPhone se vuelve a mirar (sin preguntar nada).
     androidx.compose.runtime.DisposableEffect(Unit) {
         val stop = com.allthis.ios.data.Biometrics.onForeground { round++ }
@@ -221,7 +227,7 @@ fun PrivateScreenRow(data: AppData, store: Store) {
 @Composable
 fun WidgetScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val info = remember { host() }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var msg by rememberField<String?>(null)
     val w = data.widget
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Widget en la pantalla de inicio", onBack, icon = AllThisIcons.Home)

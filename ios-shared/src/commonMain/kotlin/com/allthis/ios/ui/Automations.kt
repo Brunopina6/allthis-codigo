@@ -94,6 +94,8 @@ import com.allthis.ios.data.setAutoNotify
 import com.allthis.ios.data.setAutoOwned
 import com.allthis.ios.data.startAutoInstall
 import com.allthis.ios.data.toggleAutoFavorite
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 // Centro de automatizaciones (10-dic): catálogo de atajos de Apple con autor y procedencia, buscador en español, recetas y atajos
@@ -157,7 +159,7 @@ fun AutomationsScreen(data: AppData, store: Store, back: () -> Unit, go: (Screen
     var detail by rememberField<String?>(null)
     var own by rememberField<String?>(null)
     var topic by rememberField<ForumTopic?>(null)
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by rememberField<String?>(null)
     var ask by remember { mutableStateOf<ShortcutLinks.Check.Ask?>(null) }
     val busy by AutomationSync.busy.collectAsState()
     val scope = rememberCoroutineScope()
@@ -682,10 +684,10 @@ private fun OwnDetail(a: OwnAutomation, host: HostInfo, lcLaunchUrl: String, onB
 
 @Composable
 private fun TopicDetail(t: ForumTopic, st: AutomationState, catalog: AutoCatalog, store: Store, onBack: () -> Unit, openItem: (String) -> Unit, openLink: (String) -> Unit) {
-    var links by remember(t.id) { mutableStateOf<List<ForumLink>?>(null) }
-    var failed by remember(t.id) { mutableStateOf(false) }
+    var links by rememberField<List<ForumLink>?>(null, false, t.id)
+    var failed by rememberField(false, false, t.id)
     // Al abrir el tema (y solo entonces) se leen sus enlaces de atajos.
-    LaunchedEffect(t.id) { val r = runCatching { AutomationSync.topicLinks(t.id, catalog, store = store) }.getOrNull(); links = r.orEmpty(); failed = r == null }
+    LaunchedEffect(t.id) { if (links != null && !failed) return@LaunchedEffect; links = null; failed = false; val r = runCatching { AutomationSync.topicLinks(t.id, catalog, store = store) }.getOrNull(); currentCoroutineContext().ensureActive(); links = r.orEmpty(); failed = r == null }
     Column(Modifier.fillMaxSize().testTag("auto_ficha_tema")) {
         ScreenTopBar(t.title, onBack = onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

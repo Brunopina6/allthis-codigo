@@ -164,16 +164,17 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
     // La acción solo se da por disponible si la app trae Metadata.appintents (se mira al ejecutarse, no se da por hecho).
     val metadata = remember { "acciones" in InstallModes.built }
     val action = info.mode == InstallMode.DIRECT && metadata
-    var msg by remember { mutableStateOf<String?>(null) }
+    var msg by rememberField<String?>(null)
     // Permiso de avisos de iOS (sin preguntar): para decir si el aviso «Gasto anotado» puede salir.
     var notifyPermission by remember { mutableStateOf<Boolean?>(true) }
     LaunchedEffect(Unit) { runCatching { Notifier.permission { notifyPermission = it } } }
     var consent by remember { mutableStateOf(false) }
-    var guide by remember { mutableStateOf(CaptureSource.WALLET) }
-    var link by remember { mutableStateOf(data.capture.shortcutLink) }
-    var editing by remember { mutableStateOf<String?>(null) }
+    var guide by rememberField(CaptureSource.WALLET)
+    var link by rememberField(data.capture.shortcutLink, true)
+    ForgetLogin({ link }) { link = store.data.value.capture.shortcutLink }
+    var editing by rememberField<String?>(null)
     // «Hacerlo a mano»: null = según haya enlace del atajo (plegado) o no (abierto); si no, lo que eligió la persona.
-    var manualOpen by remember { mutableStateOf<Boolean?>(null) }
+    var manualOpen by rememberField<Boolean?>(null)
     val prepared = ExpenseCapture.INBOX_KEY in data.reminderListIds
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Captura automática de gastos", onBack, icon = AllThisIcons.Wallet)
@@ -357,6 +358,7 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
             }
             // ── Pagos que se completaron en Recordatorios sin llegar a Finanzas ──
             if (prepared) AllThisCard(Modifier.fillMaxWidth().testTag("captura-recuperar")) {
+                // No se guarda: lo que falta puede apuntarse a mano mientras tanto, y se añadiría dos veces.
                 var lost by remember { mutableStateOf<List<LostPayment>?>(null) }
                 var note by remember { mutableStateOf<String?>(null) }
                 fun search(then: String? = null) = ExpenseRecovery.find(store) { l, err ->

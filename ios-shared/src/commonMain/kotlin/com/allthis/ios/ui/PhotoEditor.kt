@@ -145,20 +145,22 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     var live by remember(id) { mutableStateOf<PhotoEdit?>(null) }
     var before by remember(id) { mutableStateOf(false) }
     var saveError by remember(id) { mutableStateOf(stillUnsaved) }
-    var request by remember(id) { mutableStateOf(ExportRequest()) }
+    var request by rememberField(ExportRequest(), false, id)
     var askLeave by remember(id) { mutableStateOf(false) }
-    var tab by remember(id) { mutableStateOf("editar") }
-    var color by remember(id) { mutableStateOf(ColorView()) }
-    var effect by remember(id) { mutableStateOf(EffectSection.FILTERS) }
+    var tab by rememberField("editar", false, id)
+    var color by rememberField(ColorView(), false, id)
+    var effect by rememberField(EffectSection.FILTERS, false, id)
     /** Vista al 100 % y el punto que se mira. */
     var close by remember(id) { mutableStateOf(false) }
     val looksUi = remember(id) { LooksUi() }
-    var zone by remember(id) { mutableStateOf(0) }
-    var brush by remember(id) { mutableStateOf(BrushView()) }
+    var zone by rememberField(0, false, id)
+    /** Las zonas que había al taparse la pantalla: si mientras tanto se quitó o llegó otra, el número ya no dice cuál era. */
+    var zonesLeft by rememberField<List<PhotoZone>?>(null, false, id)
+    var brush by rememberField(BrushView(), false, id)
     val find = remember(id) { FindUi() }
     val spot = remember(id) { mutableStateOf(Offset(0.5f, 0.5f)) }
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
-    var shape by remember(id) { mutableStateOf(ShapeTool.CROP) }
+    var shape by rememberField(ShapeTool.CROP, false, id)
     val corners = remember(id) { CornersUi() }
     /** Null, aún no se sabe; dentro, null si no se puede revelar. */
     var raw by remember(id) { mutableStateOf<Result<RawInfo?>?>(null) }
@@ -208,6 +210,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     DisposableEffect(id) {
         val record: (PhotoExportRecord) -> Unit = { store(project.copy(exports = project.exported(it).exports)) }
         PhotoExporter.attach(id, record); BrushMask.opened()
+        if (zonesLeft.let { it != null && it != project.history.current.zones }) zone = 0
         // La foto elegida para una zona, llegue cuando llegue. Se queda en la mano para colocarla.
         var here = true
         val photo: suspend (ZonePhoto, () -> BackSpot) -> Boolean? = { f, where ->
@@ -220,7 +223,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         if (saveError == null) PhotoProjects.dropUnused(id, project.history)
         onDispose {
             PhotoExporter.detach(id, record); PhotoBacks.detach(id, photo); here = false
-            commit()
+            commit(); zonesLeft = project.history.current.zones
             // La pantalla también se cierra sola (bloqueo de la app, un enlace): lo que no quepa en el disco se guarda para volver.
             if (saveError != null) store(project)
             if (saveError != null) PhotoProjects.keepUnsaved(project)

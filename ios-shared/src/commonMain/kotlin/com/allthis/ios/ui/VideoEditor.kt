@@ -98,12 +98,12 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     }
     // Lo que ya no usa ningún paso se quita al abrir, cuando no hay nada a medias.
     val desk = remember(id) { VideoDesk(if (stillUnsaved == null && !PhotoExporter.busy && VideoShelf.state.value.let { !it.busy || it.id != id }) VideoProjects.tidy(loaded) else loaded, stillUnsaved) }
-    var tab by remember(id) { mutableStateOf("montaje") }; val band = remember(id) { TimelineView() }
-    var ask by remember(id) { mutableStateOf(VideoRequest()) }
+    var tab by rememberField("montaje", false, id); val band = remember(id) { TimelineView() }
+    var ask by rememberField(VideoRequest(), false, id)
     var askLeave by remember(id) { mutableStateOf(false) }
-    var color by remember(id) { mutableStateOf(ColorView()) }; var part by remember(id) { mutableStateOf(VideoColorPart.FILTERS) }; val looks = remember(id) { LooksUi() }
+    var color by rememberField(ColorView(), false, id); var part by rememberField(VideoColorPart.FILTERS, false, id); val looks = remember(id) { LooksUi() }
     /** En Sonido: se le cambia a la música, no al trozo. */
-    var onMusic by remember(id) { mutableStateOf(false) }
+    var onMusic by rememberField(false, false, id)
     val ui = LocalUiContext.current; val main = mainContext()
     val shelf by VideoShelf.state.collectOnUi()
     val exports by PhotoExporter.states.collectOnUi(); val export = exports[id]

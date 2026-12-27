@@ -129,7 +129,7 @@ internal fun CycleScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBa
     var tab by CycleTab.state
     val setup = recs.isEmpty() && !data.cycleSetupSkipped
     // Paso del asistente aquí arriba: la flecha de la barra y el gesto de volver retroceden igual (revisión del 11-dic).
-    var setupStep by remember { mutableStateOf(0) }
+    var setupStep by rememberField(0)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Ciclo", { if (setup && setupStep > 0) setupStep-- else onBack() }, icon = AllThisIcons.Cycle) {
             IconButton({ go(Screen.CycleSettings) }, Modifier.testTag("ciclo-ajustes")) { Icon(AllThisIcons.Bell, "Avisos y ajustes", tint = AllThisColors.SageDark) }
@@ -174,9 +174,9 @@ private fun CycleTabs(selected: Int, onSelect: (Int) -> Unit) {
 @Composable
 private fun CycleSetup(store: Store, today: LocalDate, step: Int, setStep: (Int) -> Unit) {
     // Sin día elegido de entrada: pulsar «Siguiente» sin leer no apunta una regla que no se ha dado (revisión del 11-dic).
-    var last by remember { mutableStateOf<String?>(null) }
-    var cycle by remember { mutableStateOf<Int?>(28) }
-    var period by remember { mutableStateOf<Int?>(5) }
+    var last by rememberField<String?>(null)
+    var cycle by rememberField<Int?>(28)
+    var period by rememberField<Int?>(5)
     OverrideBack(enabled = step > 0) { setStep(step - 1) }
     val pal = CycleColors.current
     fun finish() {
@@ -408,10 +408,11 @@ private fun MiniStat(label: String, value: String, sub: String?, dot: Color, mod
 @Composable
 private fun PeriodButtons(store: Store, recs: List<Rec>, today: LocalDate, pal: CyclePalette, typicalPeriod: Int) {
     val state = CycleActions.state(recs, today, typicalPeriod)
+    // No se guarda: con la pantalla tapada se puede cambiar esa ficha en otro sitio, y deshacer la pisaría.
     var undo by remember { mutableStateOf<Pair<String, Rec?>?>(null) }
-    var other by remember { mutableStateOf(false) }
-    var otherDate by remember { mutableStateOf<String?>(today.plus(-1, DateTimeUnit.DAY).toString()) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var other by rememberField(false)
+    var otherDate by rememberField<String?>(today.plus(-1, DateTimeUnit.DAY).toString())
+    var msg by rememberField<String?>(null)
     LaunchedEffect(undo) { if (undo != null) { delay(10_000); undo = null } }
     val label = when (state) {
         PeriodButton.Start -> "Ha empezado el periodo"

@@ -74,9 +74,9 @@ fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> U
     val ui = LocalUiContext.current
     val main = mainContext()
     var list by remember { mutableStateOf<List<DesignEntry>?>(null) }
-    var creating by remember { mutableStateOf(false) }
+    var creating by rememberField(false)
     var toDelete by remember { mutableStateOf<DesignEntry?>(null) }
-    var toRename by remember { mutableStateOf<DesignEntry?>(null) }
+    var toRename by rememberField<DesignEntry?>(null)
     val shelf by DesignShelf.state.collectOnUi()
     LaunchedEffect(shelf.changes) { withContext(ui) { list = withContext(Dispatchers.Default) { DesignProjects.list() } } }
 
@@ -127,8 +127,8 @@ fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> U
         r.exceptionOrNull()?.message
     }
     toRename?.let { e ->
-        var name by remember(e.id) { mutableStateOf(e.project?.name.orEmpty()) }
-        var problem by remember(e.id) { mutableStateOf<String?>(null) }
+        var name by rememberField(e.project?.name.orEmpty(), false, e.id)
+        var problem by rememberField<String?>(null, false, e.id)
         AlertDialog(
             onDismissRequest = { toRename = null },
             title = { Text("Nombre del diseño") },
@@ -151,10 +151,10 @@ fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> U
 /** [create] devuelve el motivo si no se ha podido crear. */
 @Composable
 private fun NewDesignDialog(close: () -> Unit, create: (String, Int, Int) -> String?) {
-    var size by remember { mutableStateOf<DesignSize?>(Designs.sizes.first()) }
-    var w by remember { mutableStateOf("") }
-    var h by remember { mutableStateOf("") }
-    var problem by remember { mutableStateOf<String?>(null) }
+    var size by rememberField<DesignSize?>(Designs.sizes.first())
+    var w by rememberField("")
+    var h by rememberField("")
+    var problem by rememberField<String?>(null)
     AlertDialog(
         onDismissRequest = close,
         title = { Text("¿De qué tamaño?") },

@@ -51,7 +51,7 @@ import com.allthis.ios.data.Store
 
 /** Nodos protegidos que siguen bloqueados ahora mismo (como los calcula App.kt). */
 @Composable
-private fun hiddenNow(data: AppData): Set<String> {
+internal fun hiddenNow(data: AppData): Set<String> {
     val unlocked by NodeLock.unlocked.collectAsState()
     return remember(data.lockedNodes, unlocked) { NodeLock.locked(data, unlocked, runCatching { Biometrics.kind() != null }.getOrDefault(false)) }
 }

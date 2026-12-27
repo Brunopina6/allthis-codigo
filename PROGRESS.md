@@ -1,5 +1,12 @@
 # Progreso
 
+## 27-dic-2026 · Asistente, diseño, ciclo, equipos, permisos y editores conservan lo escrito (hecho en el PC)
+
+- Revisión independiente: 0 graves, 3 medianos y 5 leves, todos corregidos. Los arreglos no han tenido otra lectura.
+- **A propósito no se conservan:** los permisos por confirmar, «Pagos que faltan» y «Deshacer» del ciclo. Si los datos cambian con la pantalla tapada, se podría apuntar algo dos veces o pisar un cambio.
+- Pruebas: iPhone compila la parte Kotlin (EXIT 0), 109 de 109 clases y 1.794 pruebas en el PC. En la primera pasada falló ArquitecturaTest porque se añadió código del bloque siguiente a mitad; repetida solo con este, bien. Fallos provocados: 95. En 21 las pruebas no notan nada: casi todos son avisos y opciones menores de los editores que no se comprueban uno a uno.
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** el modelo de IA real, los permisos de iOS, un TV real, Face ID y VoiceOver.
+
 ## 27-dic-2026 · CleanThis, Limpiar Fotos y Foto a realidad conservan lo elegido (hecho en el PC)
 
 - Revisión independiente: 2 graves, 4 medianos y 3 leves. Corregidos 8. Los arreglos no han tenido otra lectura.

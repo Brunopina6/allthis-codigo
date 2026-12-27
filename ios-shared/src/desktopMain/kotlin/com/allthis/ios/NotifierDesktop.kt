@@ -262,11 +262,13 @@ actual object Translator {
 actual object Http {
     /** En las pruebas: respuesta para cada petición (método, url, cabeceras, cuerpo) → (código, cuerpo). */
     var handler: ((String, String, Map<String, String>, ByteArray?) -> Pair<Int, ByteArray?>)? = null
+    /** Pruebas: la respuesta de [handler] llega cuando la prueba lo dice. */
+    var slow: ((() -> Unit) -> Unit)? = null
     val log = mutableListOf<Pair<String, String>>()
     actual fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray?, onResult: (Int, ByteArray?) -> Unit) {
         log += method to url
-        val (c, b) = handler?.invoke(method, url, headers, body) ?: (0 to null)
-        onResult(c, b)
+        val r = { val (c, b) = handler?.invoke(method, url, headers, body) ?: (0 to null); onResult(c, b) }
+        slow?.invoke(r) ?: r()
     }
     /** En las pruebas: respuesta completa (con cabeceras). Sin él, se usa [handler] sin cabeceras. */
     var fullHandler: ((String, String, Map<String, String>, ByteArray?) -> HttpReply)? = null

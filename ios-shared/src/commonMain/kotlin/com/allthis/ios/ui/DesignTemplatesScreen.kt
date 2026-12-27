@@ -75,11 +75,11 @@ private const val FAVS = "Favoritas"
 /** Plantillas propias del estudio: buscar, marcar, probar colores y empezar un diseño con una. */
 @Composable
 fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(ALL) }
+    var query by rememberField("")
+    var filter by rememberField(ALL)
     var favs by remember { mutableStateOf(DesignFavourites.load()) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    var chosen by remember { mutableStateOf<DesignTemplate?>(null) }
+    var problem by rememberField<String?>(null)
+    var chosen by rememberField<DesignTemplate?>(null)
     val measurer = rememberTextMeasurer(cacheSize = 32)
     val grid = rememberLazyGridState()
     val marked = favs.getOrNull().orEmpty()
@@ -151,8 +151,8 @@ internal fun Turn(icon: ImageVector, says: String, on: Boolean, tag: String, go:
 /** La plantilla en grande, con las combinaciones de color. Hasta pulsar «Usar» no se crea nada. */
 @Composable
 private fun TemplatePreview(t: DesignTemplate, kit: DesignKitData?, fav: Boolean, measurer: TextMeasurer, problem: String?, star: () -> Unit, close: () -> Unit, use: (String) -> Unit) {
-    var palette by remember { mutableStateOf(t.palette) }
-    var n by remember { mutableStateOf(0) }
+    var palette by rememberField(t.palette, false, t.id)
+    var n by rememberField(0, false, t.id)
     val page = remember(palette, n, kit) { DesignDraw.fitted(t.dressed(palette, kit)[n], measurer) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(t.name, close)

@@ -47,17 +47,17 @@ internal fun TvHead(text: String, modifier: Modifier = Modifier) =
     Text(text, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink, modifier = modifier)
 
 /** Entrada de Device Tools: el último conectado, los que se ven en la red, los guardados y añadir por IP. */
-internal fun LazyListScope.devicesSection(vm: DeviceToolsController, s: DevState, devices: List<TvDevice>, autoSearch: Boolean?) {
+internal fun LazyListScope.devicesSection(cards: androidx.compose.runtime.saveable.SaveableStateHolder, vm: DeviceToolsController, s: DevState, devices: List<TvDevice>, autoSearch: Boolean?) {
     val last = devices.filter { it.lastConnected != null }.maxByOrNull { it.lastConnected ?: 0 }
     val others = devices.filter { it.id != last?.id }.sortedWith(compareBy({ !it.favorite }, { it.alias.lowercase() }))
     if (last != null) {
         item("titulo-ultimo") { TvHead("Último conectado") }
-        item("equipo-${last.id}") { DeviceCard(vm, last, s.reach(last)) }
+        card(cards, "equipo-${last.id}") { DeviceCard(vm, last, s.reach(last)) }
     }
     item("buscar") { SearchCard(vm, s, autoSearch, devices) }
     if (others.isNotEmpty()) item("titulo-guardados") { TvHead("Guardados") }
-    others.forEach { d -> item("equipo-${d.id}") { DeviceCard(vm, d, s.reach(d)) } }
-    item("anadir") { AddDeviceCard(vm) }
+    others.forEach { d -> card(cards, "equipo-${d.id}") { DeviceCard(vm, d, s.reach(d)) } }
+    card(cards, "anadir") { AddDeviceCard(vm) }
     item("ayuda") { HelpCard(open = devices.isEmpty()) }
 }
 
@@ -122,7 +122,7 @@ private fun FoundRow(vm: DeviceToolsController, f: Discovered, saved: TvDevice?)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DeviceCard(vm: DeviceToolsController, d: TvDevice, reach: Reach) {
-    var editing by remember { mutableStateOf(false) }
+    var editing by rememberField(false)
     var more by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (editing) EditDeviceDialog(vm, d) { editing = false }
     AllThisCard(Modifier.fillMaxWidth().testTag("equipo-${d.alias}")) {
@@ -152,9 +152,9 @@ private fun DeviceCard(vm: DeviceToolsController, d: TvDevice, reach: Reach) {
 
 @Composable
 private fun AddDeviceCard(vm: DeviceToolsController) {
-    var alias by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var alias by rememberField("")
+    var address by rememberPlain()
+    var error by rememberField<String?>(null)
     AllThisCard(Modifier.fillMaxWidth()) {
         TvHead("Añadir por IP")
         AllThisTextField(alias, { alias = it }, "Nombre (p. ej. Ugoos del salón)", Modifier.fillMaxWidth().testTag("devtools-alias"))

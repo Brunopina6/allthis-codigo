@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -55,7 +56,8 @@ import androidx.compose.ui.semantics.semantics
 import com.allthis.feature.dashboard.nodeStyle
 
 /** Lo que devolvió la IA local en una acción («Preguntar» o «Mi día»): solo se muestra. */
-private class AiAnswer(val action: String) {
+/** [seen]: las secciones que estaban cerradas al pedirla. Lleva datos de las demás. */
+private class AiAnswer(val action: String, val seen: Set<String>) {
     var text by mutableStateOf("")
     var error by mutableStateOf<String?>(null)
     var done by mutableStateOf(false)
@@ -71,14 +73,17 @@ private class AiAnswer(val action: String) {
 fun AssistantScreen(data: AppData, store: Store, onBack: () -> Unit, go: (com.allthis.ios.Screen) -> Unit = {}) {
     // Al volver de abrir uno de los datos de «Preguntar», la pregunta sigue ahí.
     val resume = remember { AssistantMemory.resume.also { AssistantMemory.resume = null } }
-    var tab by remember { mutableStateOf(if (resume != null) "Preguntar" else "Organizar") }
-    var text by remember { mutableStateOf("") }
-    val items = remember { mutableStateListOf<Organized>() }
-    val keep = remember { mutableStateListOf<Boolean>() }
-    var question by remember { mutableStateOf(resume.orEmpty()) }
-    var msg by remember { mutableStateOf<String?>(null) }
+    var tab by rememberField(if (resume != null) "Preguntar" else "Organizar")
+    var text by rememberField("")
+    val items by rememberField(mutableStateListOf<Organized>())
+    val keep by rememberField(mutableStateListOf<Boolean>())
+    var question by rememberField(resume.orEmpty())
+    var msg by rememberField<String?>(null)
     var partial by remember { mutableStateOf("") }
-    var answer by remember { mutableStateOf<AiAnswer?>(null) }
+    var answer by rememberField<AiAnswer?>(null)
+    var organizing by rememberField(false)
+    val hidden = hiddenNow(data)
+    val cards = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val st by LocalAiModel.status.collectAsState()
 
     DisposableEffect(Unit) {
@@ -86,14 +91,15 @@ fun AssistantScreen(data: AppData, store: Store, onBack: () -> Unit, go: (com.al
         onDispose { LocalAiModel.release() }
     }
 
-    fun stopAi() { LocalAiModel.cancel(); partial = ""; answer?.let { if (!it.done) { it.done = true; it.error = "Detenido." } } }
+    fun stopAi() { LocalAiModel.cancel(); organizing = false; partial = ""; answer?.let { if (!it.done) { it.done = true; it.error = "Detenido." } } }
 
     fun organizeWithAi() {
         items.clear(); keep.clear(); msg = null; partial = ""
         val original = text
         if (original.isBlank()) { msg = "Escribe algo primero."; return }
+        organizing = true
         LocalAiModel.run(LlmPrompts.organizeSystem, LlmPrompts.organizePrompt(original), LlmPrompts.ORGANIZE_TOKENS, { partial = it }) { out, err ->
-            partial = ""
+            organizing = false; partial = ""
             val now = Time.local(Store.now())
             val result = if (out != null) LlmPrompts.parseOrganize(out, original, now) else Capture.organize(original, now)
             result.forEach { items += it; keep += true }
@@ -107,7 +113,7 @@ fun AssistantScreen(data: AppData, store: Store, onBack: () -> Unit, go: (com.al
 
     fun askAi(hits: List<DataSearch.Hit>) {
         msg = null
-        val a = AiAnswer("preguntar")
+        val a = AiAnswer("preguntar", hidden)
         answer = a
         // Sin resultados en tus datos no se llama al modelo (no hay nada en lo que basar la respuesta).
         val prompt = LlmPrompts.askOrNull(question, hits) ?: run { a.text = LlmPrompts.NOTHING; a.done = true; return }
@@ -119,7 +125,7 @@ fun AssistantScreen(data: AppData, store: Store, onBack: () -> Unit, go: (com.al
 
     fun summarizeDay(s: DaySummary) {
         msg = null
-        val a = AiAnswer("dia")
+        val a = AiAnswer("dia", hidden)
         answer = a
         // Como Android (`summarize(emptyList())` = null): sin nada del día no se llama al modelo.
         if (!LlmPrompts.hasDayData(s)) { a.text = LlmPrompts.NOTHING_TODAY; a.done = true; return }
@@ -130,6 +136,12 @@ fun AssistantScreen(data: AppData, store: Store, onBack: () -> Unit, go: (com.al
     }
 
     val running = st.phase == LlmPhase.GENERATING || st.phase == LlmPhase.LOADING
+    // Al taparse la pantalla, o si iOS pide memoria, el modelo se libera sin contestar: se dice que se ha cortado y no se enseña a medias como si estuviera entero.
+    LaunchedEffect(running) {
+        if (running) return@LaunchedEffect
+        if (organizing) { organizing = false; partial = ""; msg = "La IA se detuvo antes de terminar. Tu texto sigue aquí: vuelve a pulsar." }
+        answer?.let { if (!it.done) { it.done = true; it.error = "La IA se detuvo antes de terminar. Vuelve a pulsar." } }
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Asistente", onBack, icon = nodeStyle("ai.assistant").icon)
@@ -196,7 +208,7 @@ fun AssistantScreen(data: AppData, store: Store, onBack: () -> Unit, go: (com.al
                         PrimaryButton(if (running) "La IA está trabajando…" else "Responder con la IA del iPhone", { askAi(hits) },
                             Modifier.fillMaxWidth().testTag("preguntar-ia"), enabled = !st.busy, icon = AllThisIcons.AI)
                     }
-                    answer?.takeIf { it.action == "preguntar" }?.let { a -> item { AiAnswerCard(a, running, "Con ${minOf(hits.size, LlmPrompts.MAX_FACTS)} resultados de tus datos (abajo).") { stopAi() } } }
+                    answer?.takeIf { it.action == "preguntar" }?.let { a -> item { AiAnswerCard(a, hidden, running, "Con ${minOf(hits.size, LlmPrompts.MAX_FACTS)} resultados de tus datos (abajo).") { stopAi() } } }
                     if (question.isNotBlank() && hits.isEmpty()) item { Text("No he encontrado nada relacionado en tus datos.", color = AllThisColors.InkSoft) }
                     items(hits) { h ->
                         // 9-dic: cada dato en que se basa la respuesta se puede abrir (como un resultado del buscador).
@@ -213,10 +225,10 @@ fun AssistantScreen(data: AppData, store: Store, onBack: () -> Unit, go: (com.al
                         PrimaryButton(if (running) "La IA está trabajando…" else "Resumir con la IA del iPhone", { summarizeDay(s) },
                             Modifier.fillMaxWidth().testTag("resumir-ia"), enabled = !st.busy, icon = AllThisIcons.AI)
                     }
-                    answer?.takeIf { it.action == "dia" }?.let { a -> item { AiAnswerCard(a, running, "Resumen de la lista de abajo, hecha por la app.") { stopAi() } } }
+                    answer?.takeIf { it.action == "dia" }?.let { a -> item { AiAnswerCard(a, hidden, running, "Resumen de la lista de abajo, hecha por la app.") { stopAi() } } }
                     dayCards(s)
                 }
-                else -> item { AiServerPanel(data, store) }
+                else -> card(cards, "servidor") { AiServerPanel(data, store) }
             }
             msg?.let { m -> item { Text(m, color = AllThisColors.Ink, modifier = Modifier.testTag("mensaje-asistente")) } }
             item {
@@ -260,7 +272,8 @@ private fun AiLiveCard(partial: String, onStop: () -> Unit) {
 }
 
 @Composable
-private fun AiAnswerCard(a: AiAnswer, running: Boolean, source: String, onStop: () -> Unit) {
+private fun AiAnswerCard(a: AiAnswer, hidden: Set<String>, running: Boolean, source: String, onStop: () -> Unit) {
+    if (!a.seen.containsAll(hidden)) { ClosedSince(); return }
     AllThisCard(Modifier.fillMaxWidth().testTag("respuesta-ia")) {
         Text("IA del iPhone (solo se muestra; no hace nada por su cuenta)", style = MaterialTheme.typography.labelMedium, color = AllThisColors.InkSoft)
         when {
@@ -283,3 +296,7 @@ internal object AssistantMemory {
     /** Se olvida la pregunta (al abrir el Asistente hacia delante o con una pila de pantallas nueva). */
     fun forget() { resume = null }
 }
+
+/** Una respuesta hecha con datos de una sección que ahora está cerrada. */
+@Composable
+internal fun ClosedSince() = Text("Hay una respuesta hecha con secciones que ahora están cerradas. Ábrelas para volver a verla.", color = AllThisColors.InkSoft, modifier = Modifier.testTag("respuesta-cerrada"))

@@ -242,9 +242,10 @@ internal fun AcceptStep(vm: DeviceToolsController, pkg: String, accepted: Boolea
 
 @Composable
 internal fun EditDeviceDialog(vm: DeviceToolsController, d: TvDevice, onClose: () -> Unit) {
-    var alias by remember { mutableStateOf(d.alias) }
-    var address by remember { mutableStateOf("${d.host}:${d.port}") }
-    var problem by remember { mutableStateOf<String?>(null) }
+    var alias by rememberField(d.alias, true)
+    var address by rememberField("${d.host}:${d.port}", true)
+    ForgetLogin({ address }) { address = "${d.host}:${d.port}" }
+    var problem by rememberField<String?>(null)
     AlertDialog(
         onDismissRequest = onClose, containerColor = AllThisColors.Surface,
         title = { Text("Editar equipo", color = AllThisColors.Ink) },

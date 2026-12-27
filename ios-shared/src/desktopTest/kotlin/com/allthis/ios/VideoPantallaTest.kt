@@ -100,6 +100,13 @@ class VideoPantallaTest {
         ve(0); toca("video-reproducir"); runOnIdle { f.t.time(2 * S); f.t.end() }; waitForIdle(); toca("video-reproducir"); assertTrue(texto("video-tiempo").startsWith("0:02,0")); assertTrue(f.t.suena)
     }
 
+    /** Tras un bloqueo se vuelve a la misma pestaña. */
+    @Test fun pestanaTrasElBloqueo() = runSkikoComposeUiTest(Size(390f, 844f)) {
+        val b = com.allthis.ios.data.Biometrics; b.available = "Face ID"; b.succeed = true; val store = Store().apply { update { it.copy(animationsOn = false, lockOn = true, lockAfterSeconds = 0) } }
+        setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle(); fun puesta(t: String) = onNodeWithTag("editor-grupo-$t").fetchSemanticsNode().config[SemanticsProperties.Selected]
+        toca("editor-grupo-encuadre"); b.succeed = false; runOnIdle { b.background!!() }; waitForIdle(); assertTrue(hay("bloqueo")); b.succeed = true; runOnIdle { b.foreground!!() }; waitForIdle(); assertTrue(puesta("encuadre"))
+    }
+
     @Test fun siNoSePuedeVerSeReintenta() = en { runOnIdle { f.t.error("No se puede ver el montaje ahora.") }; waitForIdle(); val n = f.t.planes.size; assertTrue(hay("editor-vista-error")); onNodeWithText("Reintentar").performClick(); waitForIdle(); assertEquals(n + 1, f.t.planes.size); assertTrue(!hay("editor-vista-error")) }
 
     @Test fun lasHerramientasValenParaElTrozoQueSeVe() = en {

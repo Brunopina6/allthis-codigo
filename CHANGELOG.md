@@ -1,5 +1,16 @@
 # Changelog
 
+## Sin versión · Asistente, diseño, ciclo, equipos, permisos y editores · 27-dic-2026 · sin publicar
+
+- Lo escrito y lo elegido sigue ahí tras un bloqueo en: Asistente, Mi servidor, estudio de diseño, plantillas, Mi estilo, ciclo, captura del banco, equipos, accesos rápidos y permisos.
+- Los editores de foto, diseño y vídeo vuelven a la pestaña en que estabas.
+- Si el bloqueo corta a la IA del iPhone, se dice. Media respuesta ya no se queda como si estuviera entera.
+- Una respuesta hecha con datos de una sección se oculta mientras esa sección esté otra vez cerrada.
+- Mi servidor: si cambia lo que está cerrado, hay que volver a mirar lo que se va a enviar.
+- Una dirección con usuario o clave dentro se olvida al dejar de verla.
+- Permisos: una respuesta antigua no se enseña si el permiso ha cambiado en Ajustes.
+- Un tema del foro que no se pudo leer ya no aparece como «sin enlaces» al volver.
+
 ## Sin versión · CleanThis, Limpiar Fotos y Foto a realidad · 27-dic-2026 · sin publicar
 
 - Lo elegido, lo analizado y lo leído de una foto siguen ahí tras un bloqueo. El análisis termina con la pantalla tapada y no se repite al volver; al salir se corta.

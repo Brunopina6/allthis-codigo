@@ -74,9 +74,9 @@ internal fun rememberKit(): Result<DesignKitData> { remember { DesignKit.load() 
 fun DesignKitScreen(onBack: () -> Unit) {
     val read = rememberKit(); val main = mainContext()
     val shelf by DesignShelf.state.collectOnUi()
-    var problem by remember { mutableStateOf<String?>(null) }
+    var problem by rememberField<String?>(null)
     /** Color que se está escribiendo; el segundo es el que se cambia, si ya estaba. */
-    var writing by remember { mutableStateOf<Pair<String, Long?>?>(null) }
+    var writing by rememberField<Pair<String, Long?>?>(null)
     var toDelete by remember { mutableStateOf<DesignImage?>(null) }
     var goodbye by remember { mutableStateOf<DesignLetter?>(null) }
     val kit = read.getOrNull()

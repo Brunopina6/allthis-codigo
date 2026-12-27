@@ -38,14 +38,19 @@ import com.allthis.ios.data.Store
 @Composable
 fun AiServerPanel(data: AppData, store: Store) {
     val srv = data.aiServer
-    var url by remember { mutableStateOf(srv.url) }
-    var model by remember { mutableStateOf(srv.model) }
-    var question by remember { mutableStateOf("") }
-    var withDay by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<String?>(null) }
-    var sending by remember { mutableStateOf(false) }
-    var answer by remember { mutableStateOf<String?>(null) }
-    var err by remember { mutableStateOf<String?>(null) }
+    val hidden = hiddenNow(data)
+    var url by rememberField(srv.url, true)
+    ForgetLogin({ url }) { url = store.data.value.aiServer.url }
+    var model by rememberField(srv.model, true)
+    var question by rememberField("")
+    var withDay by rememberField(false)
+    // Lo que se va a enviar puede llevar el resumen del día: si cambia lo que está cerrado, se vuelve a preparar.
+    var preview by rememberField<String?>(null, false, hidden)
+    var sending by rememberField(false)
+    var answer by rememberField<String?>(null)
+    /** Las secciones cerradas al enviar, si iba el resumen del día. */
+    var seen by rememberField<Set<String>?>(null)
+    var err by rememberField<String?>(null)
     val (endpoint, endpointErr) = LocalAi.endpoint(url)
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -78,12 +83,13 @@ fun AiServerPanel(data: AppData, store: Store) {
                 SelectionContainer { Text(body, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = AllThisColors.Ink, modifier = Modifier.testTag("cuerpo-envio")) }
                 PrimaryButton(if (sending) "Esperando respuesta…" else "Enviar", {
                     if (!sending) {
-                        sending = true
+                        sending = true; seen = if (withDay) hidden else null
                         LocalAi.send(srv, body) { a, e -> sending = false; answer = a; err = e }
                     }
                 }, Modifier.fillMaxWidth().testTag("enviar-servidor"), enabled = !sending)
             }
-            answer?.let { a ->
+            if (sending && preview == null) Text("Esperando respuesta…", color = AllThisColors.InkSoft, modifier = Modifier.testTag("servidor-esperando"))
+            if (answer != null && seen?.containsAll(hidden) == false) ClosedSince() else answer?.let { a ->
                 Text("Respuesta (solo se muestra; AllThis no hace nada por su cuenta):", style = MaterialTheme.typography.labelMedium, color = AllThisColors.InkSoft)
                 SelectionContainer { Text(a, color = AllThisColors.Ink, modifier = Modifier.testTag("respuesta-servidor")) }
                 SubtleButton("Copiar", { Clipboard.copy(a) }, icon = AllThisIcons.Copy)

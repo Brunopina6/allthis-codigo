@@ -100,6 +100,10 @@ internal fun rememberPlain(secret: (String) -> Boolean = ::hasLogin): MutableSta
     return f
 }
 
+/** Igual que [rememberPlain], para un campo que empieza con lo guardado: con un usuario o clave dentro, [reset] al dejar de verse. */
+@Composable
+internal fun ForgetLogin(value: () -> String, reset: () -> Unit) = DisposableEffect(Unit) { onDispose { if (hasLogin(value())) reset() } }
+
 /** Lleva usuario, contraseña o clave dentro, con «https://» o sin él. */
 internal fun hasLogin(t: String): Boolean = com.allthis.ios.data.QrInfo.hasLogin(t)
 

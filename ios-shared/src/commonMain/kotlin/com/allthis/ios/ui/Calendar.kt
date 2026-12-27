@@ -365,7 +365,7 @@ internal fun EntryEditScreen(entry: CalendarEntry?, initialDate: String?, data: 
                 Hint(iosNotice)
             }
             if (entry != null) {
-                var appleMsg by remember { mutableStateOf<String?>(null) }
+                var appleMsg by rememberField<String?>(null)
                 if (data.appleLinks[entry.id] != null) Hint("Ya está en el Calendario de Apple (los cambios de aquí no se copian allí).")
                 else SubtleButton("Añadir al Calendario de Apple", {
                     AppleCalendar.add(AppleMerge.draft(entry)) { id, why ->

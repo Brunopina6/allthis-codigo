@@ -88,6 +88,7 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
     val x by vm.extras.state.collectOnUi()
     val plus by vm.plus.state.collectOnUi()
     val active = data.tvDevices.firstOrNull { it.id == s.activeId }
+    val cards = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Device Tools", onBack, icon = AllThisIcons.Tv)
@@ -109,7 +110,7 @@ internal fun DeviceToolsScreen(store: Store, onBack: () -> Unit) {
                     }
                 }
             }
-            if (active == null) devicesSection(vm, s, data.tvDevices, data.tvAutoSearch) else {
+            if (active == null) devicesSection(cards, vm, s, data.tvDevices, data.tvAutoSearch) else {
                 item("estado") { StatusCard(vm, s, active) }
                 if (s.connected) {
                     item("pestanas") {

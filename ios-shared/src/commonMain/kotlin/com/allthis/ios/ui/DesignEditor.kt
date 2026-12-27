@@ -110,9 +110,9 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     /** Lo que se ve mientras se arrastra; al soltar pasa al historial. */
     var live by remember(id) { mutableStateOf<DesignPage?>(null) }
     var guides by remember(id) { mutableStateOf<Pair<Float?, Float?>>(null to null) }
-    var selected by remember(id) { mutableStateOf(emptySet<Int>()) }
+    var selected by rememberField<Set<Int>>(emptySet<Int>(), false, id)
     /** Con «Varios», cada toque suma o quita un objeto de la elección. */
-    var several by remember(id) { mutableStateOf(false) }
+    var several by rememberField(false, false, id)
     var saveError by remember(id) { mutableStateOf(stillUnsaved) }
     var touching by remember(id) { mutableStateOf(false) }
     var waiting by remember(id) { mutableStateOf(emptyList<Pair<DesignImage, DesignSpot?>>()) }
@@ -123,10 +123,10 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     var looking by remember(id) { mutableStateOf(DesignShelf.looking(id)) }
     fun look(from: DesignShelf.Look?) { looking = from; DesignShelf.look(id, from) }
     /** Un diseño por rellenar (viene de una plantilla) empieza por la lista de lo que hay que cambiar. */
-    var tab by remember(id) { mutableStateOf(if (base().items.any { it.empty || it.room > 0 }) "objeto" else "anadir") }
-    var tool by remember(id) { mutableStateOf(ItemTool.CONTENT) }
+    var tab by rememberField(if (base().items.any { it.empty || it.room > 0 }) "objeto" else "anadir", false, id)
+    var tool by rememberField(ItemTool.CONTENT, false, id)
     var writing by remember(id) { mutableStateOf(draft?.let { d -> base().item(d.item).let { i -> Writing(i?.id, i?.text.orEmpty(), d.text) } }) }
-    var request by remember(id) { mutableStateOf(DesignExportRequest()) }
+    var request by rememberField(DesignExportRequest(), false, id)
     val pages = project.history.pages; val at = here()
     val page = live ?: pages[at]
     /** Los colores de la página que se ve y, detrás, los de las demás. */
