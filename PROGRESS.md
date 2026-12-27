@@ -3,7 +3,10 @@
 ## 27-dic-2026 · Versión de prueba 0.18.0 (21)
 
 - Reúne lo acumulado desde la 0.17.1 (20). Bruno autorizó subirla para compilar la IPA y probar en el iPhone simulado. No es una publicación.
-- Es la primera vez que se compilan en un Mac `VideoPainter.swift` y el exportador de vídeo. El resultado se apunta aquí cuando termine.
+- Es la primera vez que se compilan en un Mac `VideoPainter.swift` y el exportador de vídeo. Resultado del primer intento (commit 1ea63af, ejecución 52033205319):
+  - Simulador (iPhone 18 Pro Max, Xcode 27.1): compila sin errores y pasan sus 2 pruebas completas. Que el exportador compile no dice que exporte bien: falta probarlo con vídeos reales en un iPhone.
+  - IPA: falló. «The hosted runner lost communication with the server», tras 91 minutos enlazando Kotlin. Lo más probable es falta de memoria, sin demostrar: el registro se perdió. En las cuatro IPA anteriores que se han mirado ese paso tardó entre 54 y 99 minutos.
+  - Segundo intento: optimiza por tamaño (`smallBinary`, experimental), devuelve memoria sin usar, apunta la memoria cada 2 minutos y limita el paso a 115 minutos. La app puede ir algo más lenta: hay que mirarlo en el iPhone.
 
 ## 27-dic-2026 · Taller de red (CyberLab) conserva lo escrito (hecho en el PC)
 

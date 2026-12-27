@@ -71,8 +71,12 @@ jobs:
             echo "::error::Esta máquina tiene ${GB} GB: el enlace Release no cabe (con 6 GB para Gradle se agotó el 16-dic)"
             exit 1
           fi
-          sed -i '' "s/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx${HEAP}g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/" gradle.properties
-          grep '^org.gradle.jvmargs' gradle.properties
+          sed -i '' "s/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx${HEAP}g -XX:MaxMetaspaceSize=1g -XX:G1PeriodicGCInterval=60000 -Dfile.encoding=UTF-8/" gradle.properties
+          # 27-dic (52033205319): GitHub perdió el contacto con la máquina tras 91 min de enlace; con 18.000 líneas más, lo probable es que
+          # se quedara sin memoria (el registro no se guardó). smallBinary (Kotlin 2.2.20, experimental) optimiza por tamaño: menos
+          # trabajo de LLVM a cambio de posible lentitud en la app, que hay que mirar en el iPhone. G1PeriodicGC devuelve memoria sin usar.
+          printf '\nkotlin.native.binary.smallBinary=true\n' >> gradle.properties
+          grep -E '^org.gradle.jvmargs|smallBinary' gradle.properties
       # 16-dic: la IA local (mlx-swift) compila Metal, y esta imagen llegó sin ese componente de Xcode: falló después de 82 min de enlace.
       # Se comprueba aquí, al principio, compilando un archivo de verdad para iPhone.
       - name: Componente Metal de Xcode
@@ -115,7 +119,15 @@ jobs:
       # en linkReleaseFrameworkIosArm64) porque Xcode compila Swift a la vez. Se enlaza antes, solo, con el compilador dentro del
       # proceso de Gradle (sin un segundo demonio que reserve otros 2 GB); luego el paso de Xcode lo encuentra hecho.
       - name: Enlazar el framework de Kotlin antes de Xcode
-        run: ./gradlew --no-daemon -Pallthis.iosOnly=true -Pkotlin.compiler.execution.strategy=in-process --max-workers=1 :ios-shared:linkReleaseFrameworkIosArm64
+        # Con límite propio: si se atasca, el paso acaba y queda el registro, con la memoria cada 2 minutos.
+        timeout-minutes: 115
+        run: |
+          ( while sleep 120; do
+              echo "[memoria] $(date -u +%H:%M) java $(ps -Ao rss,comm | awk '/java/ {s+=$1} END {print int(s/1024)}') MB · $(sysctl -n vm.swapusage) · $(memory_pressure -Q 2>/dev/null | tail -1)"
+            done ) &
+          VIGIA=$!
+          trap 'kill $VIGIA 2>/dev/null || true' EXIT
+          ./gradlew --no-daemon -Pallthis.iosOnly=true -Pkotlin.compiler.execution.strategy=in-process --max-workers=1 :ios-shared:linkReleaseFrameworkIosArm64
       - name: Guardar el enlace de Kotlin
         if: steps.enlace.outputs.cache-hit != 'true'
         continue-on-error: true
