@@ -8,6 +8,8 @@ actual object NetLab {
     /** (host, ttl) → resultado del eco. */
     var fakeEcho: ((String, Int) -> IcmpOutcome)? = null
     var fakeReverse: ((String) -> String?)? = null
+    /** Pruebas: el eco se queda sin contestar. */
+    var holdEcho = false
     /** (ip, puerto, ¿difusión?) → null si se «envió» o el motivo. */
     var fakeUdp: ((String, Int, Boolean) -> String?)? = null
     val echoLog = java.util.Collections.synchronizedList(mutableListOf<Pair<String, Int>>())
@@ -15,6 +17,7 @@ actual object NetLab {
 
     actual fun echo(host: String, ttl: Int, ident: Int, seq: Int, timeoutMs: Int, onResult: (IcmpOutcome) -> Unit) {
         echoLog += host to ttl
+        if (holdEcho) return
         onResult(fakeEcho?.invoke(host, ttl) ?: IcmpOutcome(IcmpKind.TIMEOUT))
     }
 

@@ -113,11 +113,12 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // ── Diagnóstico de conexión ──
-        var diagHost by remember { mutableStateOf("") }
-        var diag by remember { mutableStateOf<List<DiagStep>?>(null) }
-        var diagDone by remember { mutableStateOf<String?>(null) }
+        var diagHost by rememberPlain()
+        var diag by rememberField<List<DiagStep>?>(null)
+        var diagDone by rememberField<String?>(null)
         var diagJob by remember { mutableStateOf<Job?>(null) }
-        var diagMsg by remember { mutableStateOf<String?>(null) }
+        var diagMsg by rememberField<String?>(null)
+        StoppedByLock({ diagJob != null }) { diagMsg = STOPPED_BY_LOCK }
         AllThisCard(Modifier.fillMaxWidth().testTag("tarjeta-diagnostico")) {
             Title("Diagnóstico de conexión")
             Note("Comprueba por pasos si hay red, si el DNS resuelve y si un dominio conocido responde por HTTPS, con el tiempo de cada paso. Solo hace una consulta DNS y una petición normal: no escanea nada.")
@@ -173,25 +174,32 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
         }
 
         // ── DNS ──
-        var dnsHost by remember { mutableStateOf("") }
-        var dns by remember { mutableStateOf<String?>(null) }
+        var dnsHost by rememberPlain()
+        var dns by rememberField<String?>(null)
+        // Cada cambio o pregunta lleva su número: lo que contesta tarde a otra no se enseña.
+        var dnsAsk by rememberField(0)
+        var dnsOf by rememberField<String?>(null)
         AllThisCard(Modifier.fillMaxWidth()) {
             Title("Resolver un nombre (DNS)")
-            AllThisTextField(dnsHost, { dnsHost = it; dns = null }, "Nombre (p. ej. ejemplo.com)", Modifier.fillMaxWidth().testTag("dns-nombre"))
+            AllThisTextField(dnsHost, { dnsHost = it; dns = null; dnsAsk++ }, "Nombre (p. ej. ejemplo.com)", Modifier.fillMaxWidth().testTag("dns-nombre"))
             SubtleButton("Resolver", {
                 val hp = HostInput.parse(dnsHost)
-                if (hp == null) dns = "Nombre no válido." else { dns = "Resolviendo…"; NetProbe.resolve(hp.host) { ips, err -> dns = ips?.joinToString("\n") ?: err } }
+                dnsOf = hp?.host
+                if (hp == null) dns = "Nombre no válido." else { val mine = ++dnsAsk; dns = "Resolviendo…"; NetProbe.resolve(hp.host) { ips, err -> if (dnsAsk == mine) dns = ips?.joinToString("\n") ?: err } }
             }, Modifier.testTag("resolver"), icon = AllThisIcons.Search)
+            if (dns != null) dnsOf?.let { Note("Consultado: $it", "dns-de") }
             dns?.let { Line(it, "dns-resultado") }
         }
 
         // ── Latencia ──
-        var latHost by remember { mutableStateOf("") }
-        var latMode by remember { mutableStateOf("TCP") }
-        val samples = remember { mutableStateListOf<Long?>() }
-        var latStats by remember { mutableStateOf<LatencyStats?>(null) }
-        var latMsg by remember { mutableStateOf<String?>(null) }
+        var latHost by rememberPlain()
+        var latMode by rememberField("TCP")
+        val samples by rememberField(remember { mutableStateListOf<Long?>() })
+        var latStats by rememberField<LatencyStats?>(null)
+        var latMsg by rememberField<String?>(null)
         var latJob by remember { mutableStateOf<Job?>(null) }
+        var latOf by rememberField<String?>(null)
+        StoppedByLock({ latJob != null }) { latMsg = STOPPED_BY_LOCK }
         AllThisCard(Modifier.fillMaxWidth()) {
             Title("Latencia")
             AllThisTextField(latHost, { latHost = it }, "Servidor (p. ej. ejemplo.com o 192.168.1.1:80)", Modifier.fillMaxWidth().testTag("latencia-host"))
@@ -200,12 +208,12 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
                 if (latJob == null) SubtleButton("Medir (${Latency.SAMPLES} muestras)", {
                     val hp = HostInput.parse(latHost)
                     if (hp == null) { latMsg = "Escribe un nombre o una IP válidos."; return@SubtleButton }
-                    samples.clear(); latStats = null; latMsg = null
+                    samples.clear(); latStats = null; latMsg = null; val mode = latMode; latOf = hp.host + (hp.port?.let { ":$it" } ?: "") + " ($mode)"
                     latJob = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                         try {
                             repeat(Latency.SAMPLES) { i ->
                                 if (i > 0) delay(300)
-                                val s = if (latMode == "TCP") NetProbe.tcpAwait(hp.host, hp.port ?: 443, 3000).let { if (it.ok) it.ms else null }
+                                val s = if (mode == "TCP") NetProbe.tcpAwait(hp.host, hp.port ?: 443, 3000).let { if (it.ok) it.ms else null }
                                 else {
                                     val t0 = Store.now()
                                     val h = if (':' in hp.host) "[${hp.host}]" else hp.host
@@ -222,23 +230,28 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
                 }, Modifier.testTag("medir"), icon = AllThisIcons.Timer)
                 else SubtleButton("Cancelar", { latJob?.cancel(); latJob = null; latMsg = "Cancelado." }, Modifier.testTag("cancelar-latencia"), color = AllThisColors.Danger)
             }
+            if (samples.isNotEmpty()) latOf?.let { Note("Medido: $it", "latencia-de") }
             if (samples.isNotEmpty()) Line(samples.joinToString("  ") { it?.let { ms -> "$ms ms" } ?: "—" }, "muestras")
             latStats?.let { s -> Line("Mín. ${s.min} ms · media ${s.avg} ms · máx. ${s.max} ms" + if (s.lost > 0) " · sin respuesta: ${s.lost}" else "", "latencia-resumen") }
             latMsg?.let { Note(it, "latencia-mensaje") }
         }
 
         // ── Certificado TLS ──
-        var tlsHost by remember { mutableStateOf("") }
-        var tls by remember { mutableStateOf<TlsReport?>(null) }
-        var tlsMsg by remember { mutableStateOf<String?>(null) }
+        var tlsHost by rememberPlain()
+        var tls by rememberField<TlsReport?>(null)
+        var tlsMsg by rememberField<String?>(null)
+        var tlsAsk by rememberField(0)
+        var tlsOf by rememberField<String?>(null)
         AllThisCard(Modifier.fillMaxWidth().testTag("tarjeta-tls")) {
             Title("Certificado TLS de un dominio")
-            AllThisTextField(tlsHost, { tlsHost = it; tls = null; tlsMsg = null }, "Dominio (p. ej. ejemplo.com)", Modifier.fillMaxWidth().testTag("tls-host"))
+            AllThisTextField(tlsHost, { tlsHost = it; tls = null; tlsMsg = null; tlsAsk++ }, "Dominio (p. ej. ejemplo.com)", Modifier.fillMaxWidth().testTag("tls-host"))
             SubtleButton("Comprobar certificado", {
                 val hp = HostInput.parse(tlsHost)
+                tlsOf = hp?.host
                 if (hp == null) { tlsMsg = "Dominio no válido."; return@SubtleButton }
-                tlsMsg = "Conectando…"; tls = null
+                val mine = ++tlsAsk; tlsMsg = "Conectando…"; tls = null
                 NetProbe.tls(hp.host, hp.port ?: 443) { raw, err ->
+                    if (tlsAsk != mine) return@tls
                     val r = raw?.let { TlsReport.of(hp.host, it, Store.now()) }
                     tls = r
                     tlsMsg = if (r == null) err ?: "No se pudo leer el certificado." else null
@@ -259,14 +272,17 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
                 f.forEach { FindingCard(it) }
                 SaveShare(store, "Certificado TLS", r.host, f, listOf("Cadena de ${r.chainSize} certificados."), "tls", onMsg)
             }
+            if (tlsMsg != null) tlsOf?.let { Note("Consultado: $it", "tls-de") }
             tlsMsg?.let { Note(it, "tls-mensaje") }
         }
 
         // ── Bonjour ──
-        val found = remember { mutableStateListOf<BonjourService>() }
+        val found by rememberField(remember { mutableStateListOf<BonjourService>() })
         var browsing by remember { mutableStateOf(false) }
         var stop by remember { mutableStateOf<(() -> Unit)?>(null) }
-        var bonjourMsg by remember { mutableStateOf<String?>(null) }
+        var timer by remember { mutableStateOf<Job?>(null) }
+        var bonjourMsg by rememberField<String?>(null)
+        StoppedByLock({ browsing }) { bonjourMsg = STOPPED_BY_LOCK }
         DisposableEffect(Unit) { onDispose { stop?.invoke() } }
         AllThisCard(Modifier.fillMaxWidth()) {
             Title("Equipos en tu red (Bonjour)")
@@ -277,7 +293,7 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
                     val i = found.indexOfFirst { it.name == s.name && it.type == s.type }
                     if (i < 0) found += s else if (s.host != null) found[i] = s
                 }, { e -> bonjourMsg = e })
-                scope.launch { delay(15_000); stop?.invoke(); stop = null; browsing = false }
+                timer?.cancel(); timer = scope.launch { delay(15_000); stop?.invoke(); stop = null; browsing = false }
             }, Modifier.testTag("buscar-bonjour"), icon = AllThisIcons.Search)
             else SubtleButton("Parar", { stop?.invoke(); stop = null; browsing = false }, Modifier.testTag("parar-bonjour"), color = AllThisColors.Danger)
             found.groupBy { Bonjour.label(it.type) }.forEach { (label, l) ->
@@ -288,12 +304,15 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
         }
 
         // ── Puertos de un equipo propio ──
-        var ip by remember { mutableStateOf("") }
+        var ip by rememberPlain()
         var mine by remember { mutableStateOf(false) }
-        var portMsg by remember { mutableStateOf<String?>(null) }
-        val results = remember { mutableStateListOf<PortCheck.Result>() }
+        var portMsg by rememberField<String?>(null)
+        // Solo un repaso entero se resume y se guarda: a medias parecería que no hay nada abierto.
+        var portsDone by rememberField(false)
+        val results by rememberField(remember { mutableStateListOf<PortCheck.Result>() })
         var portJob by remember { mutableStateOf<Job?>(null) }
-        var checkedIp by remember { mutableStateOf<String?>(null) }
+        StoppedByLock({ portJob != null }) { portMsg = "$STOPPED_BY_LOCK Comprobados ${results.size} de ${PortAdvice.common.size}." }
+        var checkedIp by rememberField<String?>(null)
         AllThisCard(Modifier.fillMaxWidth().testTag("tarjeta-puertos")) {
             Title("Puertos de un equipo tuyo")
             Text("Solo para equipos de tu red local que sean tuyos o que tengas permiso para revisar. Comprobar equipos ajenos puede ser ilegal. Nunca se comprueban equipos de Internet ni rangos de direcciones.",
@@ -308,10 +327,11 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
                 when (val t = NetPolicy.portTarget(ip)) {
                     is NetPolicy.Target.Rejected -> portMsg = t.reason
                     is NetPolicy.Target.Allowed -> {
-                        results.clear(); portMsg = null; checkedIp = t.ip
+                        results.clear(); portMsg = null; portsDone = false; checkedIp = t.ip
                         portJob = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                             try {
                                 PortCheck.run(t, onEach = { results += it })
+                                portsDone = true
                                 portMsg = "Terminado: ${PortCheck.summary(results)} (de ${results.size})."
                             } finally { portJob = null }
                         }
@@ -327,6 +347,7 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
             val outside = remember(checkedIp) { checkedIp?.let { Subnet.outside(it, NetProbe.interfaces()) } == true }
             if (outside) Text("Esta IP no está en la subred de tu Wi-Fi actual. Asegúrate de que es un equipo tuyo (p. ej. otra red de casa).",
                 color = AllThisColors.Danger, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("fuera-subred"))
+            checkedIp?.let { Note("Equipo comprobado: $it", "puertos-equipo") }
             portMsg?.let { Note(it, "puertos-mensaje") }
             results.filter { it.open }.sortedBy { it.port }.forEach { r ->
                 Column(Modifier.testTag("puerto-abierto")) {
@@ -340,10 +361,10 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
                 val ports = results.filter { it.state == s }.map { it.port }.sorted()
                 if (ports.isNotEmpty()) Note("${s.label} (${ports.size}): ${ports.joinToString(", ")}", "puertos-${s.name.lowercase()}")
             }
-            if (portJob == null && results.isNotEmpty() && results.none { it.state == PortState.CLOSED } && results.none { it.open })
+            if (portsDone && results.isNotEmpty() && results.none { it.state == PortState.CLOSED } && results.none { it.open })
                 Note("Ningún puerto contestó: puede que el equipo esté apagado, no exista o tenga un cortafuegos que no responde.", "puertos-sin-respuesta")
             val done = checkedIp
-            if (portJob == null && done != null && results.isNotEmpty()) {
+            if (portsDone && done != null && results.isNotEmpty()) {
                 SaveShare(store, "Puertos de un equipo propio", NetPolicy.mask(done), PortCheck.findings(results),
                     listOf("Comprobados ${results.size} puertos comunes con espera corta; «abierto» = acepta conexiones.", "Servicio probable, no comprobado."), "puertos", onMsg)
             }
@@ -355,7 +376,7 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
 /** Informes guardados en el iPhone. */
 @Composable
 fun CyberHistoryPanel(store: Store?, reports: List<CyberSaved>) {
-    var open by remember { mutableStateOf<String?>(null) }
+    var open by rememberField<String?>(null)
     var confirm by remember { mutableStateOf<CyberSaved?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (reports.isNotEmpty()) Note("${reports.size} de ${CyberHistory.MAX} informes guardados. Solo en este iPhone; «Markdown» exporta uno como archivo .md.", "informes-cuenta")

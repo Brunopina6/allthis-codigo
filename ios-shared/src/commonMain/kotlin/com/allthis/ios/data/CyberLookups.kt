@@ -479,19 +479,25 @@ object NvdCve {
         if (NetPath.current() == NetLink.OFFLINE) return Outcome.Failed("Sin conexión.")
         val wait = window.tryAcquire(now, 3)
         if (wait > 0) return Outcome.Wait(wait)
-        val r = httpAwait("GET", url(keywords))
-        if (r.status != 200) { window.giveBack(2); return Outcome.Failed(failure(r.status)) }
-        val (total, first) = parse(r.body) ?: run { window.giveBack(2); return Outcome.Failed("Respuesta no válida del NVD.") }
-        if (total <= PAGE) { window.giveBack(2); return Outcome.Ok(total, first) }
-        val newest = httpAwait("GET", url(keywords, startIndex = total - PAGE)).let { n -> if (n.status == 200) parse(n.body)?.second else null }
-        val kevReply = httpAwait("GET", url(keywords, kev = true))
-        val kev = if (kevReply.status == 200) parse(kevReply.body) else null
-        val items = ((newest ?: first) + kev?.second.orEmpty()).distinctBy { it.id }.sortedWith(order)
-        val partial = listOfNotNull(
-            "no llegaron los más recientes (se muestran los $PAGE más antiguos)".takeIf { newest == null },
-            "no llegó la lista de explotados".takeIf { kev == null },
-        ).joinToString(" y ").ifBlank { null }
-        return Outcome.Ok(total, items, newest = newest != null, kevTotal = kev?.first ?: 0, partial = partial)
+        // Las reservadas que no llegan a hacerse se devuelven, también si se sale de la pantalla a medias.
+        var unsent = 2
+        try {
+            val r = httpAwait("GET", url(keywords))
+            if (r.status != 200) return Outcome.Failed(failure(r.status))
+            val (total, first) = parse(r.body) ?: return Outcome.Failed("Respuesta no válida del NVD.")
+            if (total <= PAGE) return Outcome.Ok(total, first)
+            unsent = 1
+            val newest = httpAwait("GET", url(keywords, startIndex = total - PAGE)).let { n -> if (n.status == 200) parse(n.body)?.second else null }
+            unsent = 0
+            val kevReply = httpAwait("GET", url(keywords, kev = true))
+            val kev = if (kevReply.status == 200) parse(kevReply.body) else null
+            val items = ((newest ?: first) + kev?.second.orEmpty()).distinctBy { it.id }.sortedWith(order)
+            val partial = listOfNotNull(
+                "no llegaron los más recientes (se muestran los $PAGE más antiguos)".takeIf { newest == null },
+                "no llegó la lista de explotados".takeIf { kev == null },
+            ).joinToString(" y ").ifBlank { null }
+            return Outcome.Ok(total, items, newest = newest != null, kevTotal = kev?.first ?: 0, partial = partial)
+        } finally { window.giveBack(unsent) }
     }
 
     /** Frase de cabecera de los resultados, que dice qué se está viendo. */

@@ -270,9 +270,11 @@ actual object Http {
     }
     /** En las pruebas: respuesta completa (con cabeceras). Sin él, se usa [handler] sin cabeceras. */
     var fullHandler: ((String, String, Map<String, String>, ByteArray?) -> HttpReply)? = null
+    /** Pruebas: la respuesta de [fullHandler] llega cuando la prueba lo dice. */
+    var slowFull: ((() -> Unit) -> Unit)? = null
     actual fun requestFull(method: String, url: String, headers: Map<String, String>, body: ByteArray?, onResult: (HttpReply) -> Unit) {
         val full = fullHandler
-        if (full != null) { log += method to url; onResult(full(method, url, headers, body)); return }
+        if (full != null) { log += method to url; val r = { onResult(full(method, url, headers, body)) }; slowFull?.invoke(r) ?: r(); return }
         request(method, url, headers, body) { c, b -> onResult(HttpReply(c, b)) }
     }
 }

@@ -88,6 +88,19 @@ internal fun <T> rememberField(stored: T, follow: Boolean = false, vararg of: An
     return f.state
 }
 
+/**
+ * Un texto donde se puede pegar una dirección. Sigue tras un bloqueo, salvo que lleve usuario o clave dentro: esa se olvida al dejar de verse.
+ */
+@Composable
+internal fun rememberPlain(): MutableState<String> {
+    val f = rememberField("")
+    DisposableEffect(f) { onDispose { if (com.allthis.ios.data.QrInfo.isPrivate(f.value) || LOGIN.containsMatchIn(f.value)) f.value = "" } }
+    return f
+}
+
+/** «ana:clave@ejemplo.com» sin «https://» delante, que los campos de red también aceptan. */
+private val LOGIN = Regex("""^\s*(?!mailto:)[^/\s@]+:[^/\s@]+@""", RegexOption.IGNORE_CASE)
+
 /** Un campo de algo que se está cambiando y que en otro sitio pasó de [was] a [now]: si aquí no se ha tocado, lo nuevo. */
 internal fun <T> adopted(mine: T, was: T, now: T): T = if (mine == was) now else mine
 

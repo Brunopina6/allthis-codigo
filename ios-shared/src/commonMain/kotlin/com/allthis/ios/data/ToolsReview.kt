@@ -294,7 +294,7 @@ object QrInfo {
     /** Lleva una contraseña o una clave (red Wi-Fi, código de verificación, dirección con usuario y clave): no se recuerda tras un bloqueo. */
     fun isPrivate(raw: String): Boolean = hasSecret(raw) || QrPayload.parse(raw).secret != null || raw.trim().startsWith("otpauth", true) || PRIVATE.containsMatchIn(raw)
     /** Usuario y clave en una dirección, un parámetro que es una clave o «contraseña: …». */
-    private val PRIVATE = Regex("""://[^/\s:@]*:[^/\s@]+@|[?&#;](password|passwd|pass|pwd|clave|token|access_token|secret|key|apikey|api_key|sig|signature)=[^&\s]|\b(contraseña|password|clave|pin)\s*[:=]\s*\S""", RegexOption.IGNORE_CASE)
+    private val PRIVATE = Regex("""://[^/\s@]+@|[?&#;](password|passwd|pass|pwd|clave|token|access_token|id_token|refresh_token|secret|client_secret|key|apikey|api_key|sig|signature)=[^&\s]|\b(contraseña|password|clave|pin)\s*[:=]\s*\S""", RegexOption.IGNORE_CASE)
 
     private fun firstUnescaped(s: String, ch: Char): Int {
         var i = 0

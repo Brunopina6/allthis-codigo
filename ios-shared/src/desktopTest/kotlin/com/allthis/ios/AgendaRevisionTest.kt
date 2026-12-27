@@ -301,7 +301,7 @@ class AgendaRevisionTest {
         rule.setContent { AllThisIosApp(store, Screen.Calendar) }
         rule.waitForIdle()
         rule.onNodeWithTag("ir-a-hoy").assertDoesNotExist()
-        rule.onNodeWithContentDescription(com.allthis.ios.data.CalendarText.dayTitle(Format.today().plus(1, DateTimeUnit.DAY), Format.today())).performClick()
+        rule.onNodeWithContentDescription(com.allthis.ios.data.CalendarText.dayTitle(Format.today().plus(1, DateTimeUnit.DAY), Format.today())).performScrollTo().performClick() // un domingo, mañana cae en otra fila, bajo la ventana
         rule.waitForIdle()
         rule.onNodeWithTag("ir-a-hoy").performClick()
         rule.waitForIdle()

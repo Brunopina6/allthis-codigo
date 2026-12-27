@@ -25,7 +25,11 @@ actual object NetProbe {
     var fakeTcpLater: ((String, Int, (TcpOutcome) -> Unit) -> Unit)? = null
     var fakeHead: ((String) -> Int?)? = null
     var fakeTls: ((String, Int) -> TlsRaw?)? = null
+    /** Pruebas: el certificado llega cuando la prueba lo dice. */
+    var slowTls: ((() -> Unit) -> Unit)? = null
     var fakeBrowse: List<BonjourService>? = null
+    /** Pruebas: veces que se paró la búsqueda. */
+    var browseStops = 0
     /** Aviso de Bonjour de la búsqueda en curso, para mandarle anuncios cuando la prueba quiera (anuncios tardíos). */
     var browseFound: ((BonjourService) -> Unit)? = null
     val tcpLog = java.util.Collections.synchronizedList(mutableListOf<Pair<String, Int>>())
@@ -82,7 +86,7 @@ actual object NetProbe {
     }
 
     actual fun tls(host: String, port: Int, onResult: (TlsRaw?, String?) -> Unit) {
-        fakeTls?.let { val r = it(host, port); onResult(r, if (r == null) "No se pudo conectar." else null); return }
+        fakeTls?.let { f -> val go = { val r = f(host, port); onResult(r, if (r == null) "No se pudo conectar." else null) }; slowTls?.invoke(go) ?: go(); return }
         bg {
             val r = runCatching {
                 (SSLSocketFactory.getDefault().createSocket() as SSLSocket).use { s ->
@@ -99,7 +103,7 @@ actual object NetProbe {
         val list = fakeBrowse ?: run { onError("Bonjour no está disponible en el ordenador."); return {} }
         browseFound = onFound
         list.filter { s -> types.any { s.type.startsWith(it) } }.forEach(onFound)
-        return {}
+        return { browseStops++ }
     }
 }
 
