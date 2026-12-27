@@ -47,7 +47,7 @@ class PrivacidadRestoTest {
     @Test fun losDocumentosAntiguosTambienSeProtegen() {
         val dir = File(System.getProperty("java.io.tmpdir"), "antiguos-" + System.nanoTime()); val antes = System.getProperty("allthis.ios.dir"); System.setProperty("allthis.ios.dir", dir.path)
         try {
-            val si = listOf("Documentos/a1-Contrato.PDF", "Boveda/7.bin", "foto.jpg", "disenos/x/1.png", "Documentos/b2-notas.txt", "Documentos/c3-sin extension", "Documentos/audio.mp3", "editor/p/original.DNG")
+            val si = listOf("Documentos/a1-Contrato.PDF", "Boveda/7.bin", "foto.jpg", "disenos/x/1.png", "Documentos/b2-notas.txt", "Documentos/c3-sin extension", "Documentos/audio.mp3", "${com.allthis.ios.data.PhotoProjects.DIR}/p/original.DNG")
             val no = listOf("Grabaciones/nota.m4a", "video/p/clip.mov", "video/p/portada.jpg", "Descargas/manual.pdf", "finder/9.part", "BuzonGastos/gasto-1.json", "ultimo-cierre.txt")
             for (n in si + no) File(dir, n).apply { parentFile.mkdirs(); writeText("contenido de $n") }
             AppDisk.secured.clear(); assertEquals(0, OldFiles.protect())

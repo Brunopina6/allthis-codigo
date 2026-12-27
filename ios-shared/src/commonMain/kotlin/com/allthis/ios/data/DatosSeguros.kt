@@ -368,8 +368,9 @@ object PlainExport {
  */
 object OldFiles {
     private val apart = setOf("Descargas", "descargas", "finder", "ia", "ia-local", "Grabaciones", "video", "BuzonCoche", "BuzonGastos", "Copias")
+    private val whole = setOf(Vault.DIR, Docs.DIR, "editor")
     internal const val NOTE = "documentos-antiguos"
-    private val kinds = setOf("pdf", "jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "tif", "tiff", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods") + PhotoFormats.raws
+    private val kinds = setOf("pdf", "jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "tif", "tiff", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods")
     /** Ya se han repasado todos en esta sesión: los nuevos nacen protegidos. */
     private var done = false
     private var busy = false
@@ -377,8 +378,8 @@ object OldFiles {
     /** [rel]: ruta desde Documentos de la app. */
     internal fun wanted(rel: String): Boolean {
         val first = rel.substringBefore('/', ""); if (first in apart) return false
-        // Al importar un documento se admite cualquier tipo de archivo.
-        return first == Vault.DIR || first == Docs.DIR || rel.substringAfterLast('/').substringAfterLast('.', "").lowercase() in kinds
+        // Enteras: en Documentos cabe cualquier tipo de archivo, y en la del editor de fotos hay RAW de muchas marcas.
+        return first in whole || rel.substringAfterLast('/').substringAfterLast('.', "").lowercase() in kinds
     }
 
     /** Al abrir y cada vez que se vuelve a la app, hasta que se haya podido con todos. Se llama desde el hilo principal. */
