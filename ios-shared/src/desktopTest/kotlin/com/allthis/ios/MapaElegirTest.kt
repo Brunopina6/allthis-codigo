@@ -168,7 +168,7 @@ class MapaElegirTest {
         desplaza("lista-o-mapa")
         rule.onNodeWithText("Lista").performClick()
         rule.waitForIdle()
-        rule.onAllNodesWithTag("gasolinera").assertCountEquals(2)
+        desplaza("estrella-2"); desplaza("estrella-3"); rule.onAllNodesWithTag("gasolinera").assertCountEquals(2)
         // «Cerca de mí» vuelve a buscar desde tu ubicación.
         Location.fake = LatLon(42.8429, -2.5192)
         desplaza("cerca")
@@ -213,7 +213,7 @@ class MapaElegirTest {
         desplaza("lista-o-mapa")
         rule.onNodeWithText("Lista").performClick()
         rule.waitForIdle()
-        rule.onAllNodesWithTag("punto-recarga").assertCountEquals(1)
+        desplaza("punto-recarga"); rule.onAllNodesWithTag("punto-recarga").assertCountEquals(1)
     }
 
     @Test fun nuevoLugarColocadoEnElMapa() {

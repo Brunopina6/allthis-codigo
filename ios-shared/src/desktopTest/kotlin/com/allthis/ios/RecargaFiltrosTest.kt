@@ -283,7 +283,7 @@ class RecargaFiltrosTest {
         desplaza("cuenta-recarga")
         rule.onNodeWithTag("cuenta-recarga").assertTextContains("2 de 4 puntos", substring = true)
         desplaza("titulo-favoritos")
-        rule.onAllNodesWithTag("favorito-recarga").assertCountEquals(1)
+        desplaza("favorito-recarga"); rule.onAllNodesWithTag("favorito-recarga").assertCountEquals(1)
         desplaza("quitar-filtros")
         rule.onNodeWithTag("quitar-filtros").performClick()
         rule.waitForIdle()

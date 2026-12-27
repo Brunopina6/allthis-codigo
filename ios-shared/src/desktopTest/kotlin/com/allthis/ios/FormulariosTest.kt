@@ -71,7 +71,7 @@ class FormulariosTest {
     @Test fun fichajeConTeclado() = guardarALaVista("fichaje", Screen.Clock, "guardar-fichaje") { rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("Añadir a mano")); rule.onNodeWithText("Añadir a mano").performClick() }
     @Test fun temporizadorConTeclado() {
         val s = Store(); s.update { it.copy(timers = listOf(com.allthis.ios.data.TimerItem("t", "Pasta", 600))) }
-        guardarALaVista("temporizador", Screen.Timers, "guardar-temporizador", s) { rule.onNodeWithTag("editar-temporizador").performScrollTo().performClick() }
+        guardarALaVista("temporizador", Screen.Timers, "guardar-temporizador", s) { rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag("editar-temporizador")); rule.onNodeWithTag("editar-temporizador").performScrollTo().performClick() }
     }
     @Test fun cicloConTeclado() = guardarALaVista("ciclo", Screen.CycleDay(com.allthis.ios.data.Format.today().toString()), "ciclo-guardar")
     @Test fun documentoConTecladoSoloSiHayCambios() {

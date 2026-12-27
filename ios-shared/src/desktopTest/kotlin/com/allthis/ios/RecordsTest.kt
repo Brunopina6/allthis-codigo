@@ -3,6 +3,7 @@ package com.allthis.ios
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -130,7 +131,7 @@ class RecordsTest {
         rule.waitForIdle()
         val r = Store().data.value.records.single()
         assertEquals(42.85, r.lat)
-        rule.onNodeWithText("Cómo volver").performClick()
+        rule.onNodeWithTag("lista-registros").performScrollToNode(androidx.compose.ui.test.hasText("Cómo volver")); rule.onNodeWithText("Cómo volver").performClick()
         assertEquals("https://maps.apple.com/?daddr=42.85,-2.67&dirflg=w", com.allthis.ios.data.Links.opened)
         com.allthis.ios.data.Location.fake = null
     }
