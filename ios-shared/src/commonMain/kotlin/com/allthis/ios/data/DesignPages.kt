@@ -92,4 +92,4 @@ data class DesignHistory(val states: List<DesignPage>, val index: Int = 0, val s
 fun DesignPage.blank() = copy(items = emptyList())
 
 /** El fondo de [from] en todas; lo demás de cada una no cambia. */
-fun List<DesignPage>.withBackground(from: DesignPage) = map { it.copy(background = from.background, background2 = from.background2, gradient = from.gradient) }
+fun List<DesignPage>.withBackground(from: DesignPage) = map { it.copy(background = from.background, background2 = from.background2, gradient = from.gradient, back = from.back) }

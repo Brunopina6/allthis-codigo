@@ -38,6 +38,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.AllThisTextField
+import com.allthis.ios.data.DesignBack
+import com.allthis.ios.data.DesignMotif
+import com.allthis.ios.data.ReadyBack
 import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.core.designsystem.component.pressable
 import com.allthis.core.designsystem.icon.AllThisIcons
@@ -118,6 +121,34 @@ internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: Stri
 
 @Composable
 internal fun BackgroundPanel(p: DesignPage, used: List<Long>, change: ((DesignPage) -> DesignPage) -> Unit, commit: () -> Unit) {
+    fun set(b: DesignBack?) { change { it.copy(back = b) }; commit() }
+    BackStrip("Fondos hechos", ReadyBack.all, { it.name }, { "diseno-fondo-hecho-${it.id}" }, { it.on(p) == p }, { it.on(p) }) { r -> change { r.on(it) }; commit() }
     Fill(p.background, p.background2, p.gradient, true, used, "diseno-fondo", { f -> change { val (a, b) = f(it.background, it.background2); it.copy(background = a, background2 = b) }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
     if (p.background == null) DesignHint("Los cuadros grises no salen: solo indican lo transparente. Se conserva al exportar en PNG.")
+    val back = p.back
+    BackStrip("Motivo o textura", listOf<DesignMotif?>(null) + DesignMotif.entries, { it?.label ?: "Ninguno" }, { "diseno-motivo-${it?.name?.lowercase() ?: "ninguno"}" }, { it == back?.motif }, { m -> p.copy(back = m?.let { b(back, it, p) }) }) { m -> set(m?.let { b(back, it, p) }) }
+    if (back != null) {
+        Swatches(back.color, false, used, "diseno-motivo-color") { c -> if (c != null) set(back.copy(color = c)) }
+        EditorSlider("Intensidad", back.amount, 0f..1f, "${(back.amount * 100).roundToInt()} %", 1f, "diseno-motivo-intensidad", { v -> change { it.copy(back = it.back?.copy(amount = v)) } }, commit, reset = "Al 100 %", resetLabel = "Intensidad al 100 %")
+        EditorSlider("Tamaño", back.size, 0f..1f, "${(back.size * 100).roundToInt()} %", 0.4f, "diseno-motivo-tamano", { v -> change { it.copy(back = it.back?.copy(size = v)) } }, commit, reset = "Al 40 %", resetLabel = "Tamaño al 40 %")
+        if (back.motif.random) SubtleButton("Otra disposición", { set(back.copy(seed = back.seed + 1)) }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-motivo-otro"), icon = AllThisIcons.Refresh)
+    }
 }
+
+/** El motivo [m] con lo que ya estaba elegido o, si es el primero, con un color suave. */
+private fun b(now: DesignBack?, m: DesignMotif, p: DesignPage) = now?.copy(motif = m) ?: DesignBack(m, DesignBack.tint(p.background))
+
+/** Una tira de fondos dibujados de verdad, con su nombre. */
+@Composable
+private fun <T> BackStrip(title: String, all: List<T>, name: (T) -> String, tag: (T) -> String, on: (T) -> Boolean, look: (T) -> DesignPage, pick: (T) -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp).testTag("diseno-tira-${title.substringBefore(' ').lowercase()}"))
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        all.forEach { x -> val sel = on(x); val p = look(x).copy(width = 400, height = 300, items = emptyList())
+            Column(Modifier.clip(RoundedCornerShape(Radii.md)).pressable { if (!sel) pick(x) }.semantics(mergeDescendants = true) { selected = sel; role = Role.Button }.testTag(tag(x)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DesignPreview(p, { null }, Modifier.size(84.dp, 63.dp).clip(RoundedCornerShape(Radii.sm)).border(if (sel) 3.dp else 1.dp, if (sel) AllThisColors.SageDeep else AllThisColors.Outline, RoundedCornerShape(Radii.sm)))
+                Text(name(x), style = MaterialTheme.typography.labelMedium, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1)
+            }
+        }
+    }
+}
+

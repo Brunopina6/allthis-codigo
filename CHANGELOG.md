@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Fondos con motivo y textos con diseño · 27-dic-2026 · sin publicar
+
+- En «Fondo» hay 28 fondos hechos y 25 motivos y texturas (puntos, rayas, olas, hojas, estrellas, papel, lino…), con color, intensidad y tamaño, y en los que cambian al azar, «Otra disposición».
+- «Textos con diseño»: 32 composiciones en siete grupos, como titulares, ofertas, citas o fechas. Se ven con los colores del diseño antes de ponerlas, y luego se cambia cada palabra, letra y color.
+- Corregido: el contorno, la sombra de algo desenfocado, marcar las esquinas de una foto con marco y la vista al 100 % con «Señal rota».
+- Un diseño o una foto hechos con lo nuevo no se abren en una versión anterior de AllThis: avisa y no los toca, en vez de perder lo que no entiende.
+
 ## Sin versión · Más filtros, luces, texturas, grano y marcos para las fotos · 27-dic-2026 · sin publicar
 
 - El editor de fotos pasa de 8 a 27 filtros, ordenados por grupos y con intensidad. Los filtros también valen para los vídeos.

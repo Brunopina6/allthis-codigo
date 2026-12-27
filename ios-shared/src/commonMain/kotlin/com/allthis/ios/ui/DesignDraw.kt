@@ -127,6 +127,7 @@ internal object DesignDraw {
         withTransform({ clipRect(0f, 0f, size.width, size.height); scale(k, size.height / p.height, Offset.Zero) }) {
             val all = Size(p.width.toFloat(), p.height.toFloat())
             p.background?.let { drawRect(brush(it, p.background2, p.gradient, all), Offset.Zero, all) }
+            p.back?.let { with(MotifPaint) { motif(it, all.width, all.height) } }
             p.items.forEach { if (it.empty) { if (slots) slot(it) } else item(it, images, texts, k, hole) }
         }
     }
@@ -155,7 +156,7 @@ internal object DesignDraw {
             if (i.opacity < 1) layer(area, Paint().apply { alpha = i.opacity }) { both(i.copy(opacity = 1f)) } else both(i)
         }
         fun DrawScope.soft() = if (i.soft > 0) layer(area, blurPaint(sigma(i.soft * i.unit))) { whole() } else whole()
-        i.shadow?.takeIf { it.alpha > 0 }?.let { s -> val (dx, dy) = i.shadowOffset(s); layer(area, shadowPaint(dx, dy, sigma(s.blur * i.unit), Color(s.color).copy(alpha = s.alpha))) { soft() } }
+        i.shadow?.takeIf { it.alpha > 0 }?.let { s -> val (dx, dy) = i.shadowOffset(s); layer(area.inflate(3 * sigma(i.soft * i.unit)), shadowPaint(dx, dy, sigma(s.blur * i.unit), Color(s.color).copy(alpha = s.alpha))) { soft() } }
         soft()
     }
 
@@ -168,6 +169,8 @@ internal object DesignDraw {
         when {
             i.kind == DesignKind.TEXT -> drawText(texts(rim(i)))
             a != null -> { val kx = i.w / a.w; val ky = i.h / a.h; scale(kx, ky, Offset.Zero) { parts(a).forEach { drawPath(it.path, c, style = Stroke(wide * 2 / (kx + ky), join = StrokeJoin.Round, cap = StrokeCap.Round)) } } }
+            // Una foto puede tener partes transparentes: la mitad de dentro de la línea se vería a través. Queda un píxel debajo para que no haya junta.
+            i.kind == DesignKind.IMAGE -> clipPath(Path().apply { addPath(outline(i.shape, Size(maxOf(1f, i.w - 2), maxOf(1f, i.h - 2))), Offset(1f, 1f)) }, ClipOp.Difference) { drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT) StrokeJoin.Miter else StrokeJoin.Round)) }
             i.art == null -> drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT || i.shape == DesignShape.LINE) StrokeJoin.Miter else StrokeJoin.Round))
         }
     }
@@ -213,7 +216,7 @@ internal object DesignDraw {
     private const val COLOURED = "\u231A\u231B\u23E9\u23EA\u23EB\u23EC\u23F0\u23F3\u25FD\u25FE\u2614\u2615\u2648\u2649\u264A\u264B\u264C\u264D\u264E\u264F\u2650\u2651\u2652\u2653\u267F\u2693\u26A1\u26AA\u26AB\u26BD\u26BE\u26C4\u26C5\u26CE\u26D4\u26EA\u26F2\u26F3\u26F5\u26FA\u26FD\u2705\u270A\u270B\u2728\u274C\u274E\u2753\u2754\u2755\u2757\u2795\u2796\u2797\u27B0\u27BF\u2B1B\u2B1C\u2B50\u2B55"
 
     /** El borde de una forma de tamaño [s]: marco de las fotos. */
-    private fun outline(shape: DesignShape, s: Size) = when (shape) {
+    fun outline(shape: DesignShape, s: Size) = when (shape) {
         DesignShape.RECT, DesignShape.LINE -> Path().apply { addRect(Rect(Offset.Zero, s)) }
         DesignShape.ROUND -> Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, s), CornerRadius(minOf(s.width, s.height) * 0.18f))) }
         DesignShape.ELLIPSE -> Path().apply { addOval(Rect(Offset.Zero, s)) }

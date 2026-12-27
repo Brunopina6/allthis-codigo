@@ -260,7 +260,7 @@ class DisenoPantallaTest {
     @Test fun siNoSePuedeGuardarNoSePierde() {
         val p = con(forma); abreDiseno(p)
         val tmp = File(DesignProjects.path(p.id, DesignProjects.FILE) + ".tmp").apply { mkdirs(); File(this, "x").writeText("x") }
-        toca("diseno-forma-ellipse"); espera("editor-sin-guardar"); assertEquals(1, disco(p).page.items.size)
+        tocaPanel("diseno-forma-ellipse"); espera("editor-sin-guardar"); assertEquals(1, disco(p).page.items.size)
         toca("diseno-volver"); espera("diseno-salir-reintentar"); toca("diseno-salir-reintentar"); assertTrue(hay("diseno-lienzo"), "sigue aquí")
         // La pantalla se cierra sola: al volver está lo que no se guardó.
         pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("diseno-lienzo"); espera("editor-sin-guardar")

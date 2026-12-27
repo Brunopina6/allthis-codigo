@@ -50,7 +50,7 @@ data class DesignKitData(val colors: List<Long> = emptyList(), val title: Design
             fun all(from: DesignPage) = from.items.indices.fold(from) { l, n -> if (l.items[n].kind == DesignKind.TEXT && !l.items[n].locked) readable(l, n, t, ::ok) else l }
             // Dos textos pueden compartir fondo: si el segundo lo ha cambiado, se vuelve a mirar el primero.
             var r = all(held); repeat(3) { r = all(r) }
-            lettered(r)
+            lettered(r).let { q -> q.copy(back = p.back?.let { b -> b.copy(color = KitColors.calm(q.background, KitColors.match(listOf(b.color), tones(t)).getValue(b.color), p.background, b.color)) }) }
         }
     }
 
@@ -104,6 +104,13 @@ internal object KitColors {
     const val BLACK = 0xFF000000; const val WHITE = 0xFFFFFFFF
     /** [c] hacia [to], lo justo para que se cumpla [ok]. */
     private fun until(c: Long, to: Long, ok: (Long) -> Boolean): Long { for (n in 0..50) mix(c, to, n / 50.0).let { if (ok(it)) return it }; return to }
+
+    /** El color de un motivo sobre un fondo nuevo: hacia [to], sin destacar más de lo que destacaba [was] sobre [old], para que lo de encima se siga leyendo. */
+    fun calm(ground: Long?, to: Long, old: Long?, was: Long): Long {
+        if (ground == null || old == null) return to
+        val top = maxOf(DesignTones.contrast(old, was), 1.15)
+        return (50 downTo 0).map { mix(ground, to, it / 50.0) }.first { DesignTones.contrast(it, ground) <= top }
+    }
 
     /** Cinco tonos de oscuro a claro a partir de los colores elegidos, sean los que sean, con contraste de sobra entre los extremos. */
     fun five(colors: List<Long>): List<Long> {

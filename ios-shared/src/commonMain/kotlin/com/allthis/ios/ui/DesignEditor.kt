@@ -68,6 +68,7 @@ import com.allthis.ios.data.blank
 import com.allthis.ios.data.canMove
 import com.allthis.ios.data.chosen
 import com.allthis.ios.data.duplicated
+import com.allthis.ios.data.receive
 import com.allthis.ios.data.usedColors
 import com.allthis.ios.data.withBackground
 import com.allthis.ios.data.withGroup
@@ -132,6 +133,8 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     var writing by remember(id) { mutableStateOf(draft?.let { d -> base().item(d.item).let { i -> Writing(i?.id, i?.text.orEmpty(), d.text) } }) }
     /** Se está eligiendo un elemento del catálogo. */
     var choosing by rememberField<Choosing?>(null, false, id)
+    /** Se está eligiendo un texto con diseño. */
+    var texting by rememberField(false, false, id)
     var request by rememberField(DesignExportRequest(), false, id)
     val pages = project.history.pages; val at = here()
     val page = live ?: pages[at]
@@ -256,9 +259,14 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     choosing?.let { c ->
         val old = c.id?.let(base()::item)
         return DesignArtScreen(if (old == null) "Elementos" else "Cambiar por otro", c.kind, { s ->
-            choosing = null; if (old == null) add(Designs.shape(base(), s)) else now { p -> p.edit(old.id) { it.copy(art = null, shape = s) } }
+            choosing = null; if (old == null) add(Designs.shape(base(), s)) else now { p -> p.edit(old.id) { Designs.swap(p, it, s) } }
         }, { a -> choosing = null; if (old == null) add(Designs.art(base(), a)) else now { p -> p.edit(old.id) { Designs.swap(it, a) } } }) { choosing = null }
     }
+    if (texting) return DesignTextsScreen(page, used, { name, l ->
+        texting = false; commit()
+        val (p, new) = base().receive(l.map { DesignDraw.fitted(Designs.sane(it), measurer) })
+        commit(p); selected = new; several = false; tab = "objeto"; tool = ItemTool.CONTENT; DesignShelf.say(id, "«$name» ya está en el diseño. Toca una de sus palabras para cambiarla.")
+    }) { texting = false }
     val arts = rememberDesignArts(page)
     var area by remember(id) { mutableStateOf(IntSize.Zero) }
     val margin = with(LocalDensity.current) { canvasMargin.toPx() }
@@ -319,7 +327,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
             Column(m.verticalScroll(key(tab, tool, if (tab == "objeto") shown else null) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val item = selected.singleOrNull()?.let(page::item)
                 when (tab) {
-                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }, { l -> DesignShelf.logo(id, l, DesignSpot(null, null, shown, logo = true), main) }, { choosing = Choosing(null, it) }) { add(Designs.shape(base(), it)) }
+                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }, { l -> DesignShelf.logo(id, l, DesignSpot(null, null, shown, logo = true), main) }, { texting = true }, { choosing = Choosing(null, it) }) { add(Designs.shape(base(), it)) }
                     "objeto" -> { if (shelf.adding == id) Arriving(shelf.receiving)
                     if (selected.size > 1) ManyPanel(
                         page, base(), selected, used, { f -> now(f) }, { f -> change(selected, f) }, { f -> live = fit(f(base()), selected) }, { commit() },

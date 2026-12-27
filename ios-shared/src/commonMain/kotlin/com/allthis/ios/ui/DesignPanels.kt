@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -75,11 +76,13 @@ internal enum class ItemTool(val label: String) { CONTENT("Contenido"), FONT("Le
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
 
 @Composable
-internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onLogo: (DesignImage) -> Unit, onArts: (ArtKind?) -> Unit, onShape: (DesignShape) -> Unit) {
+internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onLogo: (DesignImage) -> Unit, onTexts: () -> Unit, onArts: (ArtKind?) -> Unit, onShape: (DesignShape) -> Unit) {
     val logos = rememberKit().getOrNull()?.logos.orEmpty()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PrimaryButton("Texto", onText, Modifier.fillMaxWidth().testTag("diseno-anadir-texto"), icon = AllThisIcons.Text)
-        PrimaryButton(if (adding && receiving) "Trayendo la foto…" else if (adding) "Abriendo la foto…" else "Foto", onImage, Modifier.fillMaxWidth().testTag("diseno-anadir-foto"), enabled = !adding, icon = AllThisIcons.Photo)
+        // Texto y foto van juntos para que lo demás no quede fuera de la vista; con letra grande no caben y van uno debajo del otro.
+        if (LocalDensity.current.fontScale > 1.3f) { AddText(onText, Modifier.fillMaxWidth()); AddPhoto(adding, receiving, onImage, Modifier.fillMaxWidth()) }
+        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AddText(onText, Modifier.weight(1f)); AddPhoto(adding, receiving, onImage, Modifier.weight(1f)) }
+        SubtleButton("Textos con diseño", onTexts, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("diseno-textos"), icon = AllThisIcons.Star)
         if (adding && receiving) SubtleButton("Cancelar", { PhotoPicker.cancel() }, Modifier.testTag("diseno-cancelar-foto"))
         if (logos.isNotEmpty()) Text("Tus logos", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
     }
@@ -93,6 +96,13 @@ internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, o
     }
     ShapeStrip(DesignShape.entries, null, { "diseno-forma-${it.name.lowercase()}" }, onPick = onShape)
 }
+
+@Composable
+private fun AddText(onText: () -> Unit, modifier: Modifier) = PrimaryButton("Texto", onText, modifier.testTag("diseno-anadir-texto"), icon = AllThisIcons.Text)
+
+@Composable
+private fun AddPhoto(adding: Boolean, receiving: Boolean, onImage: () -> Unit, modifier: Modifier) =
+    PrimaryButton(if (adding && receiving) "Trayendo…" else if (adding) "Abriendo…" else "Foto", onImage, modifier.testTag("diseno-anadir-foto"), enabled = !adding, icon = AllThisIcons.Photo)
 
 /** Una foto en camino: se dice y, mientras baja, se puede cancelar. */
 @Composable

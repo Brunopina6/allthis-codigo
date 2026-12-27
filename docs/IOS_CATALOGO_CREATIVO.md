@@ -5,7 +5,7 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 
 ## Inventario
 
-| | IPA 0.18.0 (21) | Entregas 1 a 3 (sin publicar) |
+| | IPA 0.18.0 (21) | Entregas 1 a 4 (sin publicar) |
 |---|---|---|
 | Formas (también marcos de foto) | 6 | 38 |
 | Pegatinas en color | 0 | 282 |
@@ -18,6 +18,9 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 | Luces, ambiente, texturas y pantallas sobre la foto | 0 | 17 |
 | Grano de foto | no | sí, con tamaño |
 | Marcos en el editor de fotos | 0 | 10 |
+| Motivos y texturas para el fondo de un diseño | 0 | 25 |
+| Fondos hechos | 0 | 28 |
+| Composiciones de texto | 0 | 32 |
 
 ## Entrega 1: elementos
 
@@ -28,7 +31,7 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 
 ## Entrega 2: efectos
 
-En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, sombra dura, resplandor, pegatina, contorno y desenfocado, con cada medida ajustable. Se guardan en los estilos. En una foto, el contorno sigue al marco, no a la silueta de lo que sale en ella.
+En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, sombra dura, resplandor, pegatina, contorno y desenfocado, con cada medida ajustable. En textos, formas, iconos e ilustraciones se guardan en los estilos; las fotos y las pegatinas no usan estilos. En una foto, el contorno sigue al marco, no a la silueta de lo que sale en ella.
 
 ## Entrega 3: fotos
 
@@ -37,6 +40,12 @@ En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, so
 - Marcos: con grosor y color. Tapan el borde de la foto; no cambian su tamaño.
 - Límites: se aplica un efecto de luz y un marco a la vez. En los vídeos solo hay filtros. Con el fondo de la foto quitado, el efecto y el marco también se recortan.
 
+## Entrega 4: fondos y textos
+
+- Fondo: motivo o textura con color, intensidad y tamaño, encima de un color, un degradado o nada. Va con el diseño y «Mi estilo» le pone sus colores.
+- Textos con diseño: titulares, ofertas, citas, fechas, etiquetas, listas y datos, y celebraciones. Son textos y formas normales, agrupados. Los colores salen del diseño, de «Mi estilo» o de las combinaciones, y se eligen para que se lean sobre el fondo de la página.
+- Límites: si debajo hay una foto, la legibilidad no se calcula. Sin probar en un iPhone, donde las letras son las del sistema de Apple y no las del PC.
+
 ## Procedencia y licencias
 
 | Colección | Origen | Licencia | Qué se ha cambiado |
@@ -44,7 +53,7 @@ En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, so
 | Pegatinas | [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), estilo plano, versión `1ffb34c752ecf5d402f04cfb4b392c77f57c54bc` | MIT, Copyright (c) Microsoft Corporation. | Selección; trazos pasados a números enteros; nombres en español |
 | Iconos | [Phosphor](https://github.com/phosphor-icons/core), estilo relleno, versión `2b75f3ad12b420c9504ef05df8d2564a28f8500e` | MIT, Copyright (c) 2023 Phosphor Icons | Igual |
 | Ilustraciones | [Open Doodles](https://www.opendoodles.com), de Pablo Stanley | CC0 1.0 | Igual; el color de los detalles se puede elegir |
-| Formas, filtros, luces, texturas, grano y marcos | Propios, dibujados por cálculo | — | — |
+| Formas, filtros, luces, texturas, grano, marcos, motivos, fondos y composiciones | Propios, dibujados por cálculo | — | — |
 
 Las tres figuran en la app, en Licencias. Descartado: unDraw, porque su licencia no permite repartir sus dibujos como colección dentro de otra app.
 
@@ -52,4 +61,5 @@ Archivos: `ios-shared/src/commonMain/composeResources/files/arte/*.txt`. Una lí
 
 ## Lo siguiente
 
-4. Fondos con textura, motivos y degradados, y composiciones de texto.
+5. Plantillas nuevas que usen estos recursos.
+6. Efectos y elementos encima de los vídeos, cuando su orientación esté comprobada en un Mac y con un vídeo real.

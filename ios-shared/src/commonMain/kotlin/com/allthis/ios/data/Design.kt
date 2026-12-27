@@ -144,7 +144,9 @@ data class DesignPage(val width: Int, val height: Int, val background: Long? = 0
     /** Segundo color del fondo, si es un degradado. */
     val background2: Long? = null, val gradient: Float = 90f,
     /** Número propio de la página dentro del diseño: no cambia al ordenarlas. */
-    val pid: Int = 0) {
+    val pid: Int = 0,
+    /** Motivo o textura sobre el color del fondo. */
+    val back: DesignBack? = null) {
     fun item(id: Int?) = items.firstOrNull { it.id == id }
     /** Nombre de cada objeto; los que se llaman igual van numerados, para distinguirlos sin verlos. */
     fun titles(): Map<Int, String> = items.groupBy { it.title() }.flatMap { (t, l) -> l.sortedBy { it.id }.mapIndexed { n, i -> i.id to if (l.size == 1) t else "$t, ${n + 1} de ${l.size}" } }.toMap()
@@ -314,6 +316,8 @@ object Designs {
     }
     /** Otro dibujo en el mismo sitio, con el mismo giro y ocupando lo mismo. */
     fun swap(i: DesignItem, a: Art): DesignItem { val k = maxOf(i.w, i.h) / maxOf(a.w, a.h); return i.copy(art = a.id, w = a.w * k, h = a.h * k) }
+    /** Una forma en el sitio de otra cosa, con su proporción: una línea no sale cuadrada. */
+    fun swap(p: DesignPage, i: DesignItem, s: DesignShape): DesignItem { if (i.art == null) return i.copy(shape = s); val n = shape(p, s); val k = maxOf(i.w, i.h) / maxOf(n.w, n.h); return i.copy(art = null, shape = s, w = n.w * k, h = maxOf(MIN_ITEM, n.h * k)) }
     fun image(p: DesignPage, file: String, w: Int, h: Int): DesignItem {
         val k = minOf(p.width * 0.7f / w, p.height * 0.7f / h)
         return DesignItem(0, DesignKind.IMAGE, p.width / 2f, p.height / 2f, w * k, h * k, file = file, fileW = w, fileH = h)

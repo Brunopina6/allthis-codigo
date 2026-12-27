@@ -1,5 +1,19 @@
 # Progreso
 
+## 27-dic-2026 · Catálogo creativo, entrega 4: fondos y textos (hecho en el PC)
+
+- 25 motivos y texturas, 28 fondos hechos y 32 composiciones de texto. Todo propio, dibujado por cálculo; inventario en `docs/IOS_CATALOGO_CREATIVO.md`.
+- `DisenoFondosTest`, 11 pruebas: cada motivo se ve y sale igual al exportar, texturas sin junta, cada composición en 8 combinaciones y 4 fondos (cabe, se lee, no se sale de su placa) y las placas no se confunden con el fondo. Capturas revisadas a 320 y 430 con letra al 100 y 200 %, en un tema claro y uno oscuro.
+- Las capturas enseñaron defectos que las pruebas no veían (rayas finas estiradas, texto fuera de su placa, placas del color del fondo, degradado cortado en las muestras). Corregidos y con prueba.
+- Una revisión independiente de las entregas 1 a 3 encontró fallos ya corregidos: versión del formato (6 en diseños, 2 en fotos), sombra de algo desenfocado, contorno por dentro, esquinas tapadas por el marco, margen de «Señal rota», estilos antiguos.
+- Kotlin para iPhone y simulador compila (EXIT 0). Sin probar en simulador ni en un iPhone. La legibilidad se calcula con el color del fondo de la página, no con una foto que haya debajo.
+
+## 27-dic-2026 · Corrección: lo que se llamó «batería completa» no lo era
+
+- Las pasadas de los días 22 a 27 de diciembre usaban una lista de clases escrita a mano. Llegó a 117 y dejaba fuera 114, entre ellas las de desbloqueo y privacidad. Donde este archivo dice en esas fechas «batería completa», «113 clases» o «105 de 105», se lee «todas las de la lista».
+- Las 114 se han ejecutado sobre el código de `6ca3ce1`: 110 bien y 4 con 5 pruebas en rojo (`FormulariosTest`, `MapaElegirTest`, `RecargaFiltrosTest`, `RecordsTest`). No era un fallo de la app: las listas habían crecido y esas pruebas buscaban algo que ya no estaba a la vista. Ahora se desplazan hasta ello y comprueban lo mismo; pasan.
+- Desde ahora las clases se descubren en lo compilado, y se anotan el commit, los fallos y las omisiones. Pendiente de pasar entera antes de otra IPA.
+
 ## 27-dic-2026 · Catálogo creativo, entrega 3: efectos y marcos de foto (hecho en el PC)
 
 - 27 filtros (antes 8), 17 luces y texturas, grano y 10 marcos (`data/PhotoFx.kt`, `ui/PhotoFxPanel.kt`). Se dibujan con cálculo propio: sin imágenes de terceros y con el mismo código en la vista previa, la exportación, el PC y el iPhone.
@@ -57,7 +71,7 @@ Revisión independiente de solo lectura: 14 fallos y 6 sospechas. Ninguno se da 
 
 - Pruebas: `SeccionesCerradasTest` fallaba en 9 de 9 antes del arreglo; ahora 9 de 9. Se repitieron las clases de agenda, finanzas, trabajo, compras, documentos y copias. Una detectó que mi primera regla habría dejado fuera, al restaurar, documentos sin extensión; se cambió. iPhone compila la parte Kotlin (EXIT 0). Falta la batería completa con todo junto.
 - Otra lectura independiente (27-dic) encontró 7 huecos en estos arreglos. Los 7 se reprodujeron con una prueba que fallaba y se corrigieron: una carpeta entera pasaba por documento al restaurar una copia cifrada (al borrarlo se habría perdido), justificante de una ausencia, movimiento enlazado a un pedido, nota de una ausencia protegida en el CSV, comillas que escondían una fórmula, ajustes `.json` señalados desde una copia y la bóveda que se cierra mientras descifra. `SeccionesCerradasTest` 15 de 15 y `HojasBloqueoTest` 10 de 10.
-- La batería completa pasó antes de estos últimos cambios (113 clases, 1.830 pruebas). Después se han repetido 36 clases afectadas; hay que volver a pasarla entera antes de la próxima IPA.
+- (Corrección del 27-dic: era una lista a mano, no todas las clases.) La batería completa pasó antes de estos últimos cambios (113 clases, 1.830 pruebas). Después se han repetido 36 clases afectadas; hay que volver a pasarla entera antes de la próxima IPA.
 - Decisiones y límites: con algo protegido, la hoja de compartir se cierra al volver aunque lo compartido no lo estuviera (se puede perder un correo a medias). Mientras tanto se puede ver en el selector de apps si «Ocultar en el selector» está apagado.
 
 ## 27-dic-2026 · Documentos a la vista tras el bloqueo (hecho en el PC; prueba en el simulador pendiente)
@@ -161,7 +175,7 @@ Revisión independiente de solo lectura: 14 fallos y 6 sospechas. Ninguno se da 
 - En gasolineras, la descarga en curso se comparte y una vieja que falla no tapa la nueva. El criterio de 30 minutos no cambia.
 - En iPhone cada foto elegida va a su propia carpeta temporal, que se quita con la última foto.
 - Revisión en dos vueltas: 3 graves, 5 medianos y 6 leves, además de otros que ya existían. Corregidos. Los últimos arreglos no han tenido otra lectura.
-- Pruebas: iPhone compila (EXIT 0), 105 de 105 clases y 1.706 pruebas en el PC. La batería completa dio 1.704; las 2 últimas se añadieron después y se pasaron con su clase. 79 fallos provocados: 62 detectados a la primera, 14 tras reforzar pruebas y 3 en código que sobraba o no compensaba, ya quitado.
+- Pruebas: iPhone compila (EXIT 0), 105 de 105 clases y 1.706 pruebas en el PC. La batería completa (corrección del 27-dic: era una lista a mano, no todas las clases) dio 1.704; las 2 últimas se añadieron después y se pasaron con su clase. 79 fallos provocados: 62 detectados a la primera, 14 tras reforzar pruebas y 3 en código que sobraba o no compensaba, ya quitado.
 - Prueba intermitente, explicada: en el PC, Compose avisa de los cambios desde otro hilo y la lista se quedaba a veces con el dato anterior (unas 44 de 240 repeticiones con el equipo cargado). En un solo hilo, como en el iPhone, 0 de 240. Esta clase usa `enUnHilo`; las demás clases siguen como estaban y podrían tener el mismo problema.
 - **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** ubicación real, cámara, fotos de iCloud, borrado de las carpetas temporales, Face ID y VoiceOver.
 - Sigue: taller de red (CyberLab) y demás formularios; después, la tabla de solo lectura.
