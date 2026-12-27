@@ -14,7 +14,7 @@ registros: Records RecordLists RecordLogic RecordMore RecordBoard RecordTable Re
 garaje: Garage GarageFixes GarageKmPace GarageReview CarLog Fines FuelTicket Trips MotionTrips ParkingAddress LostPhonePlan
 movilidad: Mobility TransitTable ChargeFilters FuelCache MapPins Electricity Nearby NearbySearch Transit TransitRepo TransitShapes BatPrototype
 compras: PriceAlerts ProductVision HomeShop ShoppingReview PriceCompare
-automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch AutomationSync OwnAutomations OwnActions DoneLinks ClockLinks
+automatizaciones: AutomationCatalog AutomationCatalogJson AutomationSearch AutomationSync OwnAutomations OwnActions DoneLinks ClockLinks Rules
 copias: Backup BackupStream AutoBackup DriveSync GoogleDrive AndroidImport
 herramientas: Tools ToolsHooks ToolsMejoras ToolsReview Qr Screenshots PhotoActions PhotoMore CleanDupesScan CleanReview CleanThis PhotoClean Translate TranslateMore VoiceImport Transcripts VoiceSearch Finder FinderDownloads FinderFileFavs FinderSearch FinderSources FinderTerms FinderVersions BgDownloads IptvNetCheck IptvOcr IptvReview
 seguridad: CyberDiag CyberFiles CyberLab CyberLan CyberLookups CyberNet CyberPasswords CyberTools CyberUrl PwnedCheck NetPath SafetyCheck

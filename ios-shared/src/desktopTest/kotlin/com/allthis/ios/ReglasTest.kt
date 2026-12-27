@@ -1,0 +1,286 @@
+package com.allthis.ios
+
+import com.allthis.ios.data.*
+import kotlinx.datetime.LocalDate
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Reglas propias (27-dic): qué cuenta, qué hacen, que no se repiten, que se deshacen y que nunca tocan lo protegido. */
+class ReglasTest {
+    private val hoy = LocalDate(2026, 12, 27)
+    private val ahora = 1_798_370_000_000L
+    private val dia = 86_400_000L
+
+    @Before fun limpio() {
+        System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-reglas").toFile().path)
+        UndoCenter.reset(); NodeLock.lockAll(); LocalFiles.failWrites = false
+    }
+    @After fun fin() { LocalFiles.failWrites = false; UndoCenter.reset(); AppTriggers.reset() }
+
+    private fun regla(w: RuleWhen, t: RuleThen, id: String = "r1", hacer: OwnRule.() -> OwnRule = { this }) = OwnRule(id, whenCode = w.code, thenCode = t.code, what = Rules.suggested(w, t)).hacer()
+    private fun gasto(id: String, cents: Long, comercio: String = "Tienda Ficticia", creado: Long = ahora, fecha: String = "2026-12-27", cat: String = "Casa") =
+        Movement(id, cents, false, cat, "", fecha, creado, merchant = comercio)
+    private fun doc(id: String, titulo: String, caduca: String?, cat: String = "Identidad") = DocItem(id, titulo, "$titulo.pdf", "Documentos/$id.pdf", category = cat, expires = caduca)
+    private fun producto(id: String, titulo: String, caduca: String? = null, acabado: String? = null) = Rec(id, "pantry", titulo, endDate = caduca, done = acabado != null, doneAt = acabado)
+    private fun tarea(id: String, titulo: String, dia: String?) = TaskItem(id, titulo, dia, createdAt = 1)
+    private fun Store.pon(f: (AppData) -> AppData) = update(f)
+
+    // ── Qué cuenta ──
+
+    @Test fun gastosSoloLosNuevosQueCumplenTodo() {
+        val r = regla(RuleWhen.EXPENSE, RuleThen.TASK) { copy(minCents = 10_000, text = "fictícia", category = "casa", since = ahora - 1000) }
+        val d = AppData(movements = listOf(
+            gasto("bien", 10_000), gasto("barato", 9_999), gasto("viejo", 20_000, creado = ahora - 1000), gasto("otro", 20_000, comercio = "Bar"), gasto("ocio", 20_000, cat = "Ocio"),
+            gasto("antiguo", 20_000, fecha = "2026-10-01"), gasto("ejemplo", 20_000).copy(isDemo = true), gasto("ingreso", 20_000).copy(income = true),
+            gasto("propia", 20_000).copy(kind = MoveKind.TRANSFER), gasto("anulado", 20_000).copy(status = MoveKind.CANCELLED), gasto("doble", 20_000).copy(status = MoveKind.DUPLICATE)))
+        assertEquals(listOf("bien"), Rules.hits(d, r, hoy).map { it.id })
+        val p = Rules.plan(d, r, hoy, ahora)
+        assertEquals("Revisar el gasto de Tienda Ficticia: ${Format.money(10_000)}", p.data.tasks.single().title)
+        assertEquals("2026-12-27", p.data.tasks.single().due)
+    }
+
+    @Test fun documentosQueCaducanDentroDelMargenYNoLosYaCaducados() {
+        val r = regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30, dueDays = 60, priority = 1) }
+        val d = AppData(docs = listOf(doc("a", "DNI ficticio", "2027-01-26"), doc("b", "Pasaporte", "2027-01-27"), doc("c", "Carné", "2026-12-26"), doc("d", "Sin fecha", null)))
+        val t = Rules.plan(d, r, hoy, ahora).data.tasks.single()
+        assertEquals("Renovar DNI ficticio", t.title)
+        assertEquals("2027-01-26", t.due, "La tarea nunca es para después de la caducidad")
+        assertEquals(1, t.priority)
+        assertTrue(Rules.hits(d, r.copy(category = "Coche"), hoy).isEmpty())
+    }
+
+    @Test fun despensaAcabadaVaALaCompraUnaVez() {
+        val r = regla(RuleWhen.PANTRY_DONE, RuleThen.SHOP) { copy(since = ahora) }
+        val d = AppData(records = listOf(producto("l", "Leche", acabado = "2026-12-27"), producto("a", "Arroz"), producto("p", "Pan", acabado = "2026-12-27")),
+            shopping = listOf(ShoppingItem("s1", "pan")))
+        val p = Rules.plan(d, r, hoy, ahora)
+        assertEquals(listOf("pan", "Leche"), p.data.shopping.map { it.title }, "Lo que ya está apuntado no se repite")
+        assertEquals(2, p.done.size)
+        assertTrue(Rules.plan(p.data, r.copy(done = p.done), hoy, ahora).steps.isEmpty())
+    }
+
+    @Test fun atrasadasPasanAHoySinPerderSerieNiVecesPospuestas() {
+        val r = regla(RuleWhen.LATE, RuleThen.TODAY) { copy(days = 2) }
+        val serie = tarea("s", "Regar", "2026-12-20").copy(repeat = Repeat.WEEKLY, anchor = "2026-12-20", snoozeCount = 4)
+        val d = AppData(tasks = listOf(serie, tarea("ayer", "Ayer", "2026-12-26"), tarea("hoy", "Hoy", "2026-12-27"), tarea("sin", "Sin fecha", null), tarea("ya", "Hecha", "2026-12-01").copy(done = true)))
+        val n = Rules.plan(d, r, hoy, ahora).data.tasks
+        assertEquals(listOf("2026-12-27", "2026-12-26", "2026-12-27", null, "2026-12-01"), n.map { it.due })
+        assertEquals("2026-12-20", n.first().anchor); assertEquals(4, n.first().snoozeCount)
+    }
+
+    @Test fun prioridadSoloSube() {
+        val d = AppData(tasks = listOf(tarea("a", "A", "2026-12-01"), tarea("b", "B", "2026-12-01").copy(priority = 2)))
+        val p = Rules.plan(d, regla(RuleWhen.LATE, RuleThen.PRIORITY) { copy(priority = 1) }, hoy, ahora)
+        assertEquals(listOf(1, 2), p.data.tasks.map { it.priority }); assertEquals(1, p.steps.size)
+    }
+
+    @Test fun notasEtiquetaYCarpetaSinQuitarLoDeLaPersona() {
+        val notas = listOf(Note("a", "Receta de pan", "", createdAt = ahora, updatedAt = 5, tags = listOf("casa")), Note("b", "Otra", "receta", createdAt = ahora, updatedAt = 5, folder = "Mía"), Note("v", "Receta vieja", "", createdAt = 1, updatedAt = 5))
+        val d = AppData(notes = notas)
+        val e = Rules.plan(d, regla(RuleWhen.NOTE, RuleThen.TAG) { copy(text = "receta", what = "#Cocina", since = ahora - 1) }, hoy, ahora).data.notes
+        assertEquals(listOf(listOf("casa", "Cocina"), listOf("Cocina"), emptyList()), e.map { it.tags })
+        assertTrue(e.all { it.updatedAt == 5L })
+        val c = Rules.plan(d, regla(RuleWhen.NOTE, RuleThen.FOLDER) { copy(text = "receta", what = "Cocina", since = ahora - 1) }, hoy, ahora).data.notes
+        assertEquals(listOf("Cocina", "Mía", ""), c.map { it.folder })
+    }
+
+    // ── Topes, repeticiones y bucles ──
+
+    @Test fun elTopeDejaElRestoParaLasSiguientes() {
+        val r = regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30, max = 5) }
+        var d = AppData(docs = (1..12).map { doc("d$it", "Doc $it", "2027-01-10") }, ownRules = listOf(r))
+        assertEquals(7, Rules.plan(d, r, hoy, ahora).left)
+        for (n in listOf(5, 10, 12, 12)) { d = Rules.run(d, hoy, ahora); assertEquals(n, d.tasks.size) }
+        assertEquals(12, d.tasks.map { it.id }.distinct().size); assertEquals(3, d.ruleRuns.size)
+    }
+
+    @Test fun sinNadaNuevoNoEscribeNada() {
+        val d = AppData(docs = listOf(doc("a", "DNI", "2027-01-01")), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) }))
+        val uno = Rules.run(d, hoy, ahora)
+        assertTrue(Rules.run(uno, hoy, ahora + dia) === uno)
+    }
+
+    @Test fun loBorradoPorLaPersonaNoVuelveAunqueLaReglaPierdaLaMemoria() {
+        val s = Store()
+        s.pon { it.copy(docs = listOf(doc("a", "DNI", "2027-01-01")), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) })) }
+        assertEquals(1, s.runRules(hoy, ahora))
+        s.deleteTask(s.data.value.tasks.single().id)
+        assertEquals(0, s.runRules(hoy, ahora)); assertTrue(s.data.value.tasks.isEmpty())
+        // Una copia antigua, con la regla sin su lista de atendidos.
+        s.pon { d -> d.copy(ownRules = d.ownRules.map { it.copy(done = emptyList()) }) }
+        assertEquals(0, s.runRules(hoy, ahora)); assertTrue(s.data.value.tasks.isEmpty())
+    }
+
+    @Test fun laMemoriaNoCreceConLoQueYaNoCumple() {
+        val r = regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) }
+        val d = Rules.run(AppData(docs = listOf(doc("a", "DNI", "2027-01-01")), ownRules = listOf(r)), hoy, ahora)
+        assertEquals(1, d.ownRules.single().done.size)
+        // Renovado: la fecha nueva queda lejos y se olvida la vieja.
+        val e = Rules.run(d.copy(docs = listOf(doc("a", "DNI", "2036-01-01"))), hoy, ahora)
+        assertTrue(e.ownRules.single().done.isEmpty()); assertEquals(1, e.tasks.size)
+    }
+
+    @Test fun elHistorialTieneTope() {
+        var d = AppData(ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30, max = 1) }), docs = (1..50).map { doc("d$it", "Doc $it", "2027-01-10") })
+        repeat(50) { d = Rules.run(d, hoy, ahora + it) }
+        assertEquals(50, d.tasks.size); assertEquals(Rules.MAX_RUNS, d.ruleRuns.size)
+    }
+
+    // ── Encender, apagar y pausar ──
+
+    @Test fun loQuePasoAntesDeEncenderNoCuenta() {
+        val s = Store()
+        s.pon { it.copy(movements = listOf(gasto("viejo", 50_000, creado = ahora - 5)), records = listOf(producto("l", "Leche", acabado = "2026-12-27"))) }
+        assertNotNull(s.saveRule(regla(RuleWhen.EXPENSE, RuleThen.TASK, ""), hoy, ahora))
+        assertNotNull(s.saveRule(regla(RuleWhen.PANTRY_DONE, RuleThen.SHOP, ""), hoy, ahora))
+        assertEquals(0, s.runRules(hoy, ahora + 1))
+        s.pon { it.copy(movements = it.movements + gasto("nuevo", 700, creado = ahora + 5), records = it.records + producto("p", "Pan", acabado = "2026-12-27")) }
+        assertEquals(2, s.runRules(hoy, ahora + 10))
+        assertEquals("Pan", s.data.value.shopping.single().title)
+    }
+
+    @Test fun apagadaYEnPausaNoHacenNadaNiSePonenAlDia() {
+        val s = Store()
+        val id = s.saveRule(regla(RuleWhen.EXPENSE, RuleThen.TASK, ""), hoy, ahora)!!
+        s.setRuleOn(id, false)
+        s.pon { it.copy(movements = listOf(gasto("m1", 100, creado = ahora + 5))) }
+        assertEquals(0, s.runRules(hoy, ahora + 6))
+        s.setRuleOn(id, true, hoy, ahora + 10)
+        assertEquals(0, s.runRules(hoy, ahora + 11))
+        s.pauseRules(true)
+        s.pon { it.copy(movements = it.movements + gasto("m2", 100, creado = ahora + 15)) }
+        assertEquals(0, s.runRules(hoy, ahora + 16))
+        s.pauseRules(false, hoy, ahora + 20)
+        assertEquals(0, s.runRules(hoy, ahora + 21))
+        s.pon { it.copy(movements = it.movements + gasto("m3", 100, creado = ahora + 25)) }
+        assertEquals(1, s.runRules(hoy, ahora + 26))
+    }
+
+    @Test fun cambiarSoloElTextoDeLaTareaNoRepiteLoHecho() {
+        val s = Store()
+        s.pon { it.copy(docs = listOf(doc("a", "DNI", "2027-01-01"))) }
+        val id = s.saveRule(regla(RuleWhen.DOC, RuleThen.TASK, "") { copy(days = 30) }, hoy, ahora)!!
+        assertEquals(1, s.runRules(hoy, ahora))
+        s.setRuleOn(id, false)
+        s.saveRule(s.data.value.ownRules.single().copy(what = "Pedir cita: {nombre}"), hoy, ahora + 5)
+        assertFalse(s.data.value.ownRules.single().on, "Cambiar una regla apagada no la enciende")
+        s.setRuleOn(id, true, hoy, ahora + 6)
+        assertEquals(0, s.runRules(hoy, ahora + 7)); assertEquals(1, s.data.value.tasks.size)
+    }
+
+    // ── Deshacer ──
+
+    @Test fun deshacerDejaTodoComoEstabaYNoLoVuelveAHacer() {
+        val s = Store()
+        s.pon { it.copy(docs = listOf(doc("a", "DNI", "2027-01-01")), tasks = listOf(tarea("t", "Llamar", "2026-12-01")), notes = listOf(Note("n", "Receta", "", createdAt = ahora, updatedAt = 1)),
+            ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) }, regla(RuleWhen.LATE, RuleThen.TODAY, "r2"), regla(RuleWhen.NOTE, RuleThen.TAG, "r3") { copy(what = "Cocina", since = ahora - 1) })) }
+        val antes = s.data.value
+        assertEquals(3, s.runRules(hoy, ahora))
+        s.data.value.ruleRuns.map { it.id }.forEach { assertEquals(1, s.undoRun(it)) }
+        assertEquals(antes.tasks, s.data.value.tasks); assertEquals(antes.notes, s.data.value.notes); assertTrue(s.data.value.trash.isEmpty())
+        assertEquals(0, s.runRules(hoy, ahora + 1)); assertEquals(antes.tasks, s.data.value.tasks)
+        // Dos veces no hace nada, y sigue igual al volver a abrir.
+        assertEquals(0, s.undoRun(s.data.value.ruleRuns.first().id))
+        assertTrue(Store().data.value.ruleRuns.all { it.undoneAt > 0 })
+    }
+
+    @Test fun deshacerRespetaLoCambiadoDespues() {
+        val s = Store()
+        s.pon { it.copy(docs = listOf(doc("a", "DNI", "2027-01-01"), doc("b", "Carné", "2027-01-02")), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) })) }
+        s.runRules(hoy, ahora)
+        val tocada = s.data.value.tasks.first()
+        s.saveTask(tocada.copy(notes = "Cita a las 10"))
+        val run = s.data.value.ruleRuns.single().id
+        assertEquals(1, s.undoRun(run))
+        assertEquals(tocada.id, s.data.value.tasks.single().id); assertEquals("Cita a las 10", s.data.value.tasks.single().notes)
+        assertEquals(1, s.data.value.ruleRuns.single().undone)
+    }
+
+    // ── Privacidad y seguridad ──
+
+    @Test fun conUnaSeccionProtegidaNoSaleNiUnNombre() {
+        val s = Store()
+        s.pon { it.copy(docs = listOf(doc("a", "Informe privado", "2027-01-01")), lockedNodes = listOf("files.documents"), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) })) }
+        assertEquals(0, s.runRules(hoy, ahora))
+        // Aunque se acabe de abrir con Face ID: la tarea se quedaría a la vista después.
+        NodeLock.unlock("files.documents")
+        assertEquals(0, s.runRules(hoy, ahora)); assertTrue(s.data.value.tasks.isEmpty()); assertTrue(s.data.value.ruleRuns.isEmpty())
+    }
+
+    @Test fun siNoSePuedeGuardarNoCambiaNada() {
+        val s = Store()
+        s.pon { it.copy(docs = listOf(doc("a", "DNI", "2027-01-01")), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) })) }
+        val antes = s.data.value
+        LocalFiles.failWrites = true
+        assertEquals(0, s.runRules(hoy, ahora)); assertEquals(antes, s.data.value)
+        LocalFiles.failWrites = false
+        assertEquals(1, s.runRules(hoy, ahora))
+        LocalFiles.failWrites = true
+        assertNull(s.undoRun(s.data.value.ruleRuns.single().id)); assertEquals(1, s.data.value.tasks.size)
+        assertNull(s.saveRule(regla(RuleWhen.LATE, RuleThen.TODAY, "")))
+    }
+
+    @Test fun nuncaBorraNiTocaElDinero() {
+        val d = AppData(movements = listOf(gasto("m", 50_000)), docs = listOf(doc("a", "DNI", "2027-01-01")), records = listOf(producto("l", "Leche", "2026-12-28"), producto("p", "Pan", acabado = "2026-12-27")),
+            tasks = listOf(tarea("t", "Llamar", "2026-12-01")), notes = listOf(Note("n", "Nota", "", createdAt = ahora, updatedAt = 1)),
+            ownRules = RuleWhen.entries.flatMap { w -> w.thens.map { t -> regla(w, t, "${w.code}-${t.code}") { copy(what = what.ifBlank { "algo" }, days = 30, since = ahora - 1) } } }.take(Rules.MAX_RULES))
+        val e = Rules.run(d, hoy, ahora)
+        assertTrue(e.ruleRuns.size >= 10)
+        assertEquals(d.movements, e.movements); assertEquals(d.docs, e.docs); assertEquals(d.records, e.records); assertEquals(d.trash, e.trash)
+        assertTrue(e.tasks.map { it.id }.containsAll(d.tasks.map { it.id })); assertEquals(d.notes.map { it.id }, e.notes.map { it.id })
+    }
+
+    @Test fun unaReglaDeOtraVersionNoHaceNadaYSeConserva() {
+        val s = Store()
+        s.pon { it.copy(ownRules = listOf(OwnRule("x", whenCode = "luna-llena", thenCode = "aullar"))) }
+        assertEquals(0, s.runRules(hoy, ahora)); assertNotNull(Rules.problem(s.data.value.ownRules.single())); assertEquals(1, Store().data.value.ownRules.size)
+    }
+
+    @Test fun textosQueFaltanNoSeGuardan() {
+        assertNotNull(Rules.problem(regla(RuleWhen.NOTE, RuleThen.TAG)))
+        assertNotNull(Rules.problem(regla(RuleWhen.EXPENSE, RuleThen.SHOP)))
+        assertNull(Store().saveRule(regla(RuleWhen.NOTE, RuleThen.TAG, "")))
+        Rules.samples.forEach { assertNull(Rules.problem(it), it.id); assertFalse('{' in Rules.sentence(it), Rules.sentence(it)) }
+    }
+
+    // ── Con el resto de la app ──
+
+    @Test fun seMiranAlAbrirYAlVolverPeroNoConLaAppCerrada() {
+        val s = Store()
+        val quitar = RuleHooks.install()
+        s.pon { it.copy(docs = listOf(doc("a", "DNI", Format.today().toString())), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK))) }
+        AppTriggers.fire(s, AppTrigger.BACKGROUND); AppTriggers.fire(s, AppTrigger.REMINDERS_CHANGED)
+        assertTrue(s.data.value.tasks.isEmpty())
+        AppTriggers.fire(s, AppTrigger.FOREGROUND)
+        assertEquals("Renovar DNI", s.data.value.tasks.single().title)
+        val aviso = UndoCenter.notice.value!!.text
+        assertTrue("1 cambio" in aviso && "DNI" !in aviso, aviso)
+        quitar()
+    }
+
+    @Test fun noQuitaElDeshacerDeLaPersona() {
+        val s = Store(); val quitar = RuleHooks.install()
+        s.pon { it.copy(docs = listOf(doc("a", "DNI", Format.today().toString())), notes = listOf(Note("n", "Nota", "", createdAt = 1, updatedAt = 1)), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK))) }
+        s.deleteNote("n")
+        AppTriggers.fire(s, AppTrigger.FOREGROUND)
+        assertEquals(1, s.data.value.tasks.size)
+        assertNotNull(UndoCenter.last); assertNotNull(UndoCenter.notice.value?.undo)
+        quitar()
+    }
+
+    @Test fun vanEnLaCopiaYNoSeDuplicanAlRestaurar() {
+        val s = Store()
+        s.pon { it.copy(docs = listOf(doc("a", "DNI", "2027-01-01")), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) })) }
+        s.runRules(hoy, ahora)
+        val copia = s.exportJson()
+        s.restoreIPhone(copia)
+        assertEquals(1, s.data.value.ownRules.size); assertEquals(1, s.data.value.ruleRuns.size)
+        assertEquals(0, s.runRules(hoy, ahora)); assertEquals(1, s.data.value.tasks.size)
+    }
+}

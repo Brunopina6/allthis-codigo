@@ -1,5 +1,11 @@
 # Changelog
 
+## Sin publicar · Reglas propias (iPhone)
+
+- **Automatizaciones › Reglas** ya funciona: «cuando pase esto, si cumple esto, haz esto», con datos que ya están en AllThis. Seis situaciones (gasto nuevo, documento o producto que caduca, producto acabado, tarea atrasada, nota nueva) y seis acciones (crear tarea, apuntar en la compra, pasar a hoy, subir prioridad, etiqueta y carpeta).
+- Vista previa antes de guardar, tope de cambios por vez, historial con «Deshacer», pausa de todas y cinco ejemplos para empezar.
+- Se miran al abrir la app y al volver a ella; con la app cerrada no hacen nada. Nunca borran, pagan, envían ni consultan internet.
+
 ## Sin versión · Vista previa del vídeo más fiable · 27-dic-2026 · sin publicar
 
 - Si iOS falla al dibujar el vídeo en el editor, la vista se prepara otra vez sola en el mismo punto. Si no puede, lo dice en vez de quedarse en blanco.

@@ -252,7 +252,7 @@ internal object BackupMerge {
         "appleRemindersOn" to "recordatorios", "shotsAutoCheck" to "fotos", "motionTripsOn" to "movimiento")
 
     /** Listas que se juntan pero no cuentan como «elementos nuevos» (no salen en ninguna lista de la app): lo último abierto. */
-    private val quiet = setOf("recent", "captureLog", "carLog")
+    private val quiet = setOf("recent", "captureLog", "carLog", "ruleRuns")
     /** «Eliminados recientemente»: se juntan y se cuentan aparte ([Result.trashed]). */
     private const val TRASH = "trash"
 

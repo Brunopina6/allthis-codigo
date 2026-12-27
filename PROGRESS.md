@@ -1,5 +1,15 @@
 # Progreso
 
+## 28-dic-2026 · Reglas dentro de la app (punto 7 del plan del 22-dic)
+
+- El apartado previsto «Reglas CUANDO · SI · ENTONCES» pasa a funcionar en el iPhone: `data/Rules.kt` (motor puro) y `ui/RulesScreen.kt`. Android no cambia.
+- No repite: cada regla recuerda lo atendido y lo que crea lleva siempre el mismo identificador (tampoco vuelve lo que la persona borró y sigue en «Eliminados recientemente»). Lo anterior a encenderla no cuenta como nuevo.
+- «Deshacer» solo devuelve lo que sigue como lo dejó la regla; lo tocado después se queda, y se dice.
+- Si una sección que usa la regla está protegida con Face ID, la regla se para y su historial no enseña nombres hasta abrirla.
+- No duplica las reglas de categoría por comercio de Finanzas, que ya existían.
+- Evidencia en el PC: `ReglasTest` 24, `ReglasPantallaTest` 9, y las de arquitectura, copias, bloqueo, todas las pantallas y áreas, en verde; Kotlin de iPhone compila (EXIT 0). Capturas ficticias a 320/430 con letra al 100/150/200 % y en los 15 temas, fuera del repositorio.
+- PENDIENTE: usarlo en un iPhone.
+
 ## 27-dic-2026 · Vídeo en pantalla: la app no llegó a abrirse
 
 - Ejecución 52178035992, commit `e4e0655`, en ROJO: Xcode agotó su minuto para abrir la app y no hay ni una línea suya en el registro. No dice nada del arreglo de la vista previa, que sigue PENDIENTE de probar con el reproductor real.

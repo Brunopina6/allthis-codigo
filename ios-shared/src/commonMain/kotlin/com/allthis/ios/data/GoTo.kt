@@ -67,6 +67,7 @@ object GoTo {
         OwnNodes.DESIGN to listOf("diseno", "disenar", "cartel", "invitacion", "poster", "crear tarjeta", "publicacion", "historia", "felicitacion", "plantilla", "plantillas", "collage", "tarjeta de visita"),
         OwnNodes.VIDEO to listOf("editar video", "video", "videos", "cortar video", "recortar video", "unir videos", "montaje", "montar video", "dividir video"),
         OwnNodes.SHORTCUTS to listOf("atajos", "atajos de apple", "automatizaciones", "automatizar", "shortcuts", "routinehub", "recetas"),
+        Rules.NODE to listOf("reglas", "regla", "cuando pase", "automatico", "automatizar", "tareas automaticas"),
         "family.people" to listOf("familia", "cumpleanos", "hijos", "pareja", "aniversario", "santo"),
         // 0.14: la captura automática de gastos (Apple Pay y Atajos) es el apartado «Gastos desde avisos del banco».
         "finance.bank" to listOf("captura de gastos", "captura automatica", "apple pay", "wallet", "gasto automatico", "kutxabank"),

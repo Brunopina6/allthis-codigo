@@ -483,6 +483,12 @@ data class AppData(
     val recordViews: Map<String, String> = emptyMap(),
     /** Mis páginas ([Pages]): texto propio y referencias a datos que ya existen. */
     val pages: List<OwnPage> = emptyList(),
+    // ── Reglas propias (27-dic), [Rules] ──
+    val ownRules: List<OwnRule> = emptyList(),
+    /** Pausa de todas las reglas a la vez. */
+    val rulesPaused: Boolean = false,
+    /** Lo último que hicieron, para verlo y deshacerlo (como mucho [Rules.MAX_RUNS]). */
+    val ruleRuns: List<RuleRun> = emptyList(),
 )
 
 /** Enlace entre dos datos: «tipo:id» de cada lado ([Relations.Ref.key]), en el orden en que se enlazaron. */

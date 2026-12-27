@@ -264,6 +264,10 @@ sealed interface Screen {
     data object Widget : Screen
     /** Centro de automatizaciones (10-dic): catálogo de atajos, recetas y atajos propios de AllThis ([com.allthis.ios.data.OwnNodes.SHORTCUTS]). */
     data object Automations : Screen
+    /** Reglas propias (27-dic): «cuando pase esto, haz esto» con datos de AllThis. */
+    data object Rules : Screen
+    /** Una regla (null = nueva; [sample]: ejemplo de [com.allthis.ios.data.Rules.samples] con el que empieza). */
+    data class RuleEdit(val id: String?, val sample: String? = null) : Screen
     /** Compras › Comparar precios (17-dic). */
     data object PriceCompare : Screen
     /** Ciclo menstrual (11-dic): anillo del ciclo, registro de hoy, calendario e historial. Los registros siguen en [Records] («Registros antiguos»). */
@@ -340,6 +344,7 @@ object IosAvailability {
             "health.cycle" to Screen.Cycle,
             // Centro de automatizaciones (10-dic): nodo solo del iPhone ([com.allthis.ios.data.OwnNodes]).
             com.allthis.ios.data.OwnNodes.SHORTCUTS to Screen.Automations,
+            com.allthis.ios.data.Rules.NODE to Screen.Rules,
             // Comparador inteligente (17-dic): nodo solo del iPhone en Compras.
             com.allthis.ios.data.OwnNodes.COMPARE to Screen.PriceCompare,
             com.allthis.ios.data.OwnNodes.PAGES to Screen.Pages,
@@ -396,6 +401,7 @@ object IosAvailability {
 internal fun screenNode(s: Screen): String? = when (s) {
     is Screen.NoteEdit -> "mind.notes"
     is Screen.PageEdit -> com.allthis.ios.data.OwnNodes.PAGES
+    is Screen.RuleEdit -> com.allthis.ios.data.Rules.NODE
     is Screen.TaskEdit -> "agenda.reminders"
     Screen.WeekReview -> "agenda.reminders"
     is Screen.CountdownEdit -> "agenda.countdown"
@@ -553,6 +559,11 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     // Herramientas (10-dic, plan 3.7): descargas en segundo plano, capturas nuevas y versiones de File Finder al abrir y al volver.
     androidx.compose.runtime.DisposableEffect(store) {
         val stop = com.allthis.ios.data.ToolsHooks.install()
+        onDispose { stop() }
+    }
+    // Reglas propias (27-dic): al abrir y al volver a la app, nunca con ella cerrada.
+    androidx.compose.runtime.DisposableEffect(store) {
+        val stop = com.allthis.ios.data.RuleHooks.install()
         onDispose { stop() }
     }
     // Centro de automatizaciones (10-dic): versiones nuevas de los favoritos al abrir, al volver y en segundo plano (una vez al día).
@@ -957,6 +968,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         is Screen.PermissionGuide -> com.allthis.ios.ui.PermissionGuideScreen(store, s.auto, back)
                         Screen.Widget -> com.allthis.ios.ui.WidgetScreen(data, store, back)
                         Screen.Automations -> com.allthis.ios.ui.AutomationsScreen(data, store, back, go)
+                        Screen.Rules -> com.allthis.ios.ui.RulesScreen(data, store, go, back)
+                        is Screen.RuleEdit -> com.allthis.ios.ui.RuleEditScreen(s.id, s.sample, data, store, back)
                         Screen.Cycle -> com.allthis.ios.ui.CycleScreen(data, store, go, back)
                         is Screen.CycleDay -> com.allthis.ios.ui.CycleDayScreen(s.date, data, store, go, back)
                         Screen.CycleSettings -> com.allthis.ios.ui.CycleSettingsScreen(data, store, go, back)

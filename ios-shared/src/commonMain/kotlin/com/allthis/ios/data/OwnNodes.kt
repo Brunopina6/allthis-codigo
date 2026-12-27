@@ -90,6 +90,7 @@ object OwnNodes {
             "Espacio libre del iPhone y lo que ocupa AllThis", "Archivos grandes y duplicados de AllThis", "Temporales y caché",
             "Papelera propia con restaurar", "Limpiar Fotos: duplicados, ráfagas y capturas (con permiso)",
         ),
+        Rules.NODE to listOf("Cuando pase algo en AllThis, crear una tarea, apuntar en la compra u ordenar una nota", "Vista previa antes de encenderla", "Historial con deshacer y pausa de todas"),
     )
 
     /** Funciones que se enseñan de un apartado: las del iPhone si son distintas; si no, las del árbol. */
@@ -101,6 +102,8 @@ object OwnNodes {
      */
     private val iosPlanned: Map<String, List<String>> = mapOf(
         "auto.notifications" to listOf("Historial de los avisos que envía AllThis (tareas, recordatorios, gastos anotados)", "Buscar y convertir en tarea"),
+        // Ya está hecho en el iPhone: no queda nada previsto que anunciar.
+        Rules.NODE to emptyList(),
     )
 
     /** Lo previsto de un apartado: lo del iPhone si es distinto; si no, lo del árbol. */

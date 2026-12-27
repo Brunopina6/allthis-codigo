@@ -244,7 +244,7 @@ class Arreglos014Test {
     @Test fun ningunApartadoDiceEnAndroid() {
         OwnNodes.everything.forEach { n -> assertNotEquals("En Android", IosAvailability.statusLabel(n.id), n.id) }
         // Los que ni siquiera existían en Android: «Previsto».
-        listOf("auto.notifications", "auto.rules", "family.shared", "tools.nfc").forEach { id ->
+        listOf("auto.notifications", "family.shared", "tools.nfc").forEach { id ->
             assertTrue(NodeTree.byId(id) != null, id)
             assertEquals("Previsto", IosAvailability.statusLabel(id), id)
         }
@@ -258,10 +258,11 @@ class Arreglos014Test {
         rule.waitForIdle()
         assertTrue(rule.onAllNodesWithText("Previsto").fetchSemanticsNodes().isNotEmpty())
         assertTrue(rule.onAllNodesWithText("En Android").fetchSemanticsNodes().isEmpty())
-        rule.onNodeWithText("Reglas CUANDO · SI · ENTONCES").performScrollTo().performClick()
+        // Las reglas ya funcionan (27-dic): el previsto de esta área es el historial de avisos.
+        rule.onNodeWithText("Historial de notificaciones").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals("Previsto", textOf("nodo-estado"))
-        rule.onNodeWithText("• Editor visual").assertExists()
+        rule.onNodeWithText("• Buscar y convertir en tarea").assertExists()
         assertTrue(rule.onAllNodesWithText("Todavía solo en Android").fetchSemanticsNodes().isEmpty())
         assertTrue(rule.onAllNodesWithText("Qué hace en Android").fetchSemanticsNodes().isEmpty())
     }

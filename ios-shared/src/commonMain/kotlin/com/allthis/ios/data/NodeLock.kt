@@ -28,6 +28,8 @@ object NodeLock {
         OwnNodes.SHORTCUTS,
         // Mis páginas (25-dic): lo escrito en ellas. Lo que reúnen sigue protegido por su propia sección.
         OwnNodes.PAGES,
+        // Reglas (27-dic): lo que buscan y su historial.
+        Rules.NODE,
     )
     val protectable: List<String> get() = (own + RecordSpecs.nodes.map { it.nodeId }).distinct()
 
