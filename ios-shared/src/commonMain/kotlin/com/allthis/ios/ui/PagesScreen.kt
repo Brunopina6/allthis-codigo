@@ -236,7 +236,7 @@ private fun PickForPage(page: OwnPage, data: AppData, onPick: (Relations.Ref) ->
         AllThisTextField(query, { query = it }, "Buscar qué añadir", Modifier.fillMaxWidth().focusRequester(focus).testTag("pagina-buscar"), leading = AllThisIcons.Search)
         if (query.trim().length >= 2 && found.isEmpty()) Text("No hay nada con ese texto que se pueda añadir.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 6.dp))
         found.forEach { c ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = "Añadir a la página") { onPick(c.ref) }.padding(vertical = 6.dp).testTag("pagina-poner-${c.ref.key}"), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Añadir a la página") { onPick(c.ref) }.padding(vertical = 6.dp).testTag("pagina-poner-${c.ref.key}"), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(c.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
                     Text(c.section, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)

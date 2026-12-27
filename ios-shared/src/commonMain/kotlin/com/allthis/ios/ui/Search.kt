@@ -125,7 +125,7 @@ internal fun RecentRow(shown: List<Recent.Shown>, data: AppData, go: (Screen) ->
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             shown.forEach { s ->
                 val target = recentScreen(s, data)
-                Pill(s.label, Modifier.clickable(enabled = target != null, onClickLabel = "Abrir") { target?.let(go) }.testTag("seguir-${s.ref.kind}-${s.ref.id}"), icon = AllThisIcons.History)
+                Pill(s.label, Modifier.clickable(enabled = target != null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir") { target?.let(go) }.testTag("seguir-${s.ref.kind}-${s.ref.id}"), icon = AllThisIcons.History)
             }
         }
     }
@@ -190,7 +190,7 @@ fun SearchScreen(data: AppData, go: (Screen) -> Unit, onBack: () -> Unit, store:
             if (completions.isNotEmpty()) item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("sugerencias")) {
                     completions.forEach { s ->
-                        Pill(s, Modifier.clickable(onClickLabel = "Buscar «$s»") { SearchMemory.query = "$s " }.testTag("sugerencia"), icon = AllThisIcons.Search)
+                        Pill(s, Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Buscar «$s»") { SearchMemory.query = "$s " }.testTag("sugerencia"), icon = AllThisIcons.Search)
                     }
                 }
             }
@@ -209,7 +209,7 @@ fun SearchScreen(data: AppData, go: (Screen) -> Unit, onBack: () -> Unit, store:
                 AllThisCard(Modifier.fillMaxWidth().testTag("ir-a"), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
                     Text("Ir a", style = MaterialTheme.typography.titleSmall, color = AllThisColors.InkMuted)
                     dests.forEach { d ->
-                        Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Abrir ${d.label}") { store?.rememberSearch(q); goToScreen(d.key)?.let(go) }
+                        Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir ${d.label}") { store?.rememberSearch(q); goToScreen(d.key)?.let(go) }
                             .padding(vertical = 8.dp).testTag("ir-a-${d.key}"), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(d.label, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
@@ -231,7 +231,7 @@ fun SearchScreen(data: AppData, go: (Screen) -> Unit, onBack: () -> Unit, store:
                         saved.forEachIndexed { i, s ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(s.name, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink,
-                                    modifier = Modifier.weight(1f).clickable(onClickLabel = "Buscar «${s.name}»") { SearchMemory.query = s.query }.padding(vertical = 8.dp).testTag("guardada-$i"))
+                                    modifier = Modifier.weight(1f).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Buscar «${s.name}»") { SearchMemory.query = s.query }.padding(vertical = 8.dp).testTag("guardada-$i"))
                                 SubtleButton("Quitar", { store?.deleteQuery(s.query) }, Modifier.testTag("quitar-guardada-$i"))
                             }
                         }
@@ -246,7 +246,7 @@ fun SearchScreen(data: AppData, go: (Screen) -> Unit, onBack: () -> Unit, store:
                             SubtleButton("Borrar", { store?.clearSearchHistory() }, Modifier.testTag("borrar-historial"))
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            history.forEach { h -> Pill(h, Modifier.clickable { SearchMemory.query = h }.testTag("reciente"), icon = AllThisIcons.History) }
+                            history.forEach { h -> Pill(h, Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { SearchMemory.query = h }.testTag("reciente"), icon = AllThisIcons.History) }
                         }
                     }
                 }
@@ -256,7 +256,7 @@ fun SearchScreen(data: AppData, go: (Screen) -> Unit, onBack: () -> Unit, store:
             } else {
                 if (suggestion != null) item {
                     Text("Quizá quisiste decir: $suggestion", style = MaterialTheme.typography.bodyMedium, color = ThemeState.current.accent,
-                        modifier = Modifier.clickable { SearchMemory.query = suggestion }.testTag("quisiste-decir"))
+                        modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button) { SearchMemory.query = suggestion }.testTag("quisiste-decir"))
                 }
                 if (hits.isEmpty()) item {
                     Text("Sin resultados para «$q»${if (group != "Todo") " en $group" else ""}.", color = AllThisColors.InkSoft, modifier = Modifier.testTag("sin-resultados"))

@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -122,7 +123,7 @@ fun FinderScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         Text(f.name, color = AllThisColors.Ink, style = MaterialTheme.typography.titleSmall)
                         Text(listOfNotNull(f.from.label, f.repo.takeIf { it != f.from.label }, f.tag.ifBlank { null }, if (f.size > 0) GitHub.size(f.size) else null).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.pressable { if (f.from == com.allthis.ios.data.FinderSource.GITHUB) open = f.repo else Links.open(f.page) })
-                        Row {
+                        FlowRow {
                             SubtleButton("Descargar", { favScope.launch { favMsg = startDownload(store, f.repo, f.release(), f.asset()) } }, Modifier.testTag("descargar-favorito-${f.name}"), icon = AllThisIcons.Download)
                             SubtleButton("Quitar", { store.removeFinderFileFav(f.url) }, Modifier.testTag("quitar-favorito-${f.name}"))
                         }
@@ -258,7 +259,7 @@ fun IptvScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         PrimaryButton("Abrir archivo M3U", { BackupFiles.pickText(::load) }, Modifier.fillMaxWidth().testTag("abrir-m3u"))
                         Spacer(Modifier.height(8.dp))
                         AllThisTextField(paste, { paste = it }, "O pega aquí la lista o los enlaces", Modifier.fillMaxWidth().testTag("pegar-m3u"), singleLine = false, minLines = 3)
-                        Row {
+                        FlowRow {
                             SubtleButton("Revisar lo pegado", { load(paste) }, Modifier.testTag("revisar"))
                             // Lista en una foto o captura: se lee con OCR y se deja en el cuadro para corregirla antes de revisarla y guardarla.
                             SubtleButton(if (reading) "Leyendo…" else "Leer de una foto", {

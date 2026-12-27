@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -188,7 +189,7 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 AllThisCard(Modifier.fillMaxWidth()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         SubtleButton("Nota", { note = null to VaultMeta(VaultMeta.NOTE, "") }, Modifier.testTag("boveda-nota"), icon = AllThisIcons.Note)
                         SubtleButton(if (busy) "Cifrando…" else "Archivo", { if (!busy) FileIo.pickAny { l -> addFiles(l.map { it to it.substringAfterLast('/') }) } }, Modifier.testTag("boveda-archivo"), icon = AllThisIcons.Attach)
                         SubtleButton("Foto", { if (!busy) Device.photoWithoutLocation { p, e -> if (p != null) addFiles(listOf(p to "Foto ${Format.today()}.jpg")) else if (e != null) msg = e } }, Modifier.testTag("boveda-foto"), icon = AllThisIcons.Photo)
@@ -228,7 +229,7 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         val b = try { withContext(Dispatchers.Default) { Vault.fileBytes(item, s) } } finally { s.end() }
                         if (b != null) use(b) else msg = "El archivo falta o se ha modificado: no se puede descifrar."
                     }
-                    if (file?.id == item.id && m != null) Row {
+                    if (file?.id == item.id && m != null) FlowRow {
                         SubtleButton("Ver", { withPlain { FileIo.previewBytes(it, m.fileName) } }, Modifier.testTag("ver-boveda"), icon = AllThisIcons.Visibility)
                         SubtleButton("Compartir", { withPlain { FileIo.shareBytes(it, m.fileName) } }, icon = AllThisIcons.Share)
                         SubtleButton("Borrar", { confirm = item }, color = AllThisColors.Danger, icon = AllThisIcons.Delete)
@@ -256,7 +257,7 @@ private fun VaultOpenScreen(data: AppData, store: Store, onBack: () -> Unit) {
                                 }
                                 Text("$k: $v" + if (before.isNotBlank() && k != "Tipo") " (ahora: $before)" else "", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink)
                             }
-                            Row {
+                            FlowRow {
                                 SubtleButton("Guardar cambios", {
                                     undo = item.id to m
                                     Vault.applyFound(store, item, f.number, f.expires, f.remindDays?.takeIf { f.expires != null }, f.category)

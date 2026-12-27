@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -82,7 +83,7 @@ fun DatosSegurosCard(store: Store) {
             else {
                 Small("Se guardará aparte una copia de tus datos tal como los dejó la versión nueva y, desde ahora, esta versión guardará tus " +
                     "cambios. Lo que solo entiende la versión nueva no se verá aquí, pero seguirá en esa copia.", Modifier.padding(top = 4.dp))
-                Row {
+                FlowRow {
                     SubtleButton("Sí, usar con esta versión", { message = store.keepNewerAndContinue(); askNewer = false; refresh++ }, Modifier.testTag("datos-usar-version-si"))
                     SubtleButton("Cancelar", { askNewer = false })
                 }

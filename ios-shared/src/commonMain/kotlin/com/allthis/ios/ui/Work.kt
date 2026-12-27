@@ -1,5 +1,9 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.perRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -105,14 +109,13 @@ fun WorkScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen) -> 
                 item {
                     AllThisCard(Modifier.fillMaxWidth()) {
                         if (data.jobs.size > 1) ChoiceChips(data.jobs, job, { it.name }, { jobId = it.id })
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(job.name, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+                        BesideOrBelow({ m -> WordText(job.name, m, MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), AllThisColors.Ink) }) {
                             SubtleButton(if (editJob) "Cerrar" else "Editar", { editJob = !editJob; creating = false; times++ })
                             SubtleButton(if (creating) "Cerrar" else "+ Empleo", { creating = !creating; editJob = false; times++ })
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             MonthArrow(false) { move(-1) }
-                            Text(Format.month(year, month), style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).testTag("mes-trabajo"))
+                            WordText(Format.month(year, month), style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).testTag("mes-trabajo"))
                             MonthArrow(true) { move(1) }
                         }
                         MonthGrid(year, month, selected, data.workShifts.filter { it.jobId == job.id }) { selected = it }
@@ -199,27 +202,29 @@ private fun MonthGrid(year: Int, month: Int, selected: String, shifts: List<Work
             Row {
                 (0 until 7).forEach { i ->
                     val d = week.getOrNull(i)
-                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp)) {
+                    Box(Modifier.weight(1f).heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
                         if (d != null) {
                             val iso = d.toString()
                             val kinds = kindsByDay[iso].orEmpty()
                             val sel = iso == selected
-                            Box(
-                                Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp))
-                                    .background(if (sel) AllThisColors.SageContainer else Color.Transparent)
-                                    .then(if (iso == today) Modifier.border(1.dp, ThemeState.current.accent, RoundedCornerShape(10.dp)) else Modifier)
-                                    .pressable { onPick(iso) }
+                            // Se toca la casilla entera, no solo el recuadro.
+                            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("trabajo-dia-$iso").pressable { onPick(iso) }
                                     // VoiceOver: qué día es hoy y cuál está elegido (antes solo se veía por el color y el borde).
                                     .semantics {
                                         contentDescription = "Día ${d.day}" + (if (iso == today) ", hoy" else "") + if (kinds.isNotEmpty()) ": ${kinds.distinct().joinToString(", ")}" else ""
                                         this.selected = sel
-                                    },
+                                    }, contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(if (sel) AllThisColors.SageContainer else Color.Transparent)
+                                    .then(if (iso == today) Modifier.border(1.dp, ThemeState.current.accent, RoundedCornerShape(10.dp)) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("${d.day}", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
+                                WordText("${d.day}", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
                                 if (kinds.isNotEmpty()) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     kinds.distinct().take(3).forEach { k -> Box(Modifier.size(6.dp).clip(CircleShape).background(kindColor(k))) }
                                 }
+                            }
                             }
                         }
                     }
@@ -316,7 +321,7 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
         Text(if (editing != null) "Editar" else "Apuntar", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 8.dp))
         // Una ausencia protegida a medio cambiar tampoco se ve hasta otro Face ID; lo escrito espera.
         if (editing?.sensitive == true && !revealed) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubtleButton("Ver la ausencia protegida", { com.allthis.ios.data.Biometrics.authenticate("Ver la ausencia protegida") { ok -> if (ok) revealed = true } }, Modifier.testTag("ausencia-ver"))
                 SubtleButton("Cancelar", { clear() })
             }
@@ -334,12 +339,12 @@ private fun DayPanel(job: Job, all: List<WorkShift>, day: String, store: Store, 
             }
         }
         if (kind == WorkCalc.WORK) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AllThisTextField(start, { start = it }, "Entrada (hh:mm)", Modifier.weight(1f).testTag("turno-entrada"), isError = start.isNotBlank() && a == null)
                 AllThisTextField(end, { end = it }, "Salida (hh:mm)", Modifier.weight(1f).testTag("turno-salida"), isError = end.isNotBlank() && b == null)
             }
             if (a != null && b != null && b < a) Text("Acaba al día siguiente: cuenta en este día.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AllThisTextField(brk, { brk = it }, "Pausa (min)", Modifier.weight(1f).testTag("turno-pausa"), number = true, isError = NumInput.whole(brk) != null, supporting = NumInput.whole(brk))
                 AllThisTextField(hours, { hours = it }, "…o solo horas", Modifier.weight(1f).testTag("turno-horas"), number = true)
             }
@@ -509,7 +514,7 @@ private fun ShiftTypesCard(data: AppData, job: Job, store: Store) {
         }
         if (types.isEmpty()) Text("Crea «Mañana», «Noche»… y elígelos al apuntar el día.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         AllThisTextField(name, { name = it }, "Nombre del turno", Modifier.fillMaxWidth().testTag("turno-tipo-nombre"))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AllThisTextField(start, { start = it }, "Entrada", Modifier.weight(1f).testTag("turno-tipo-entrada"), isError = start.isNotBlank() && a == null)
             AllThisTextField(end, { end = it }, "Salida", Modifier.weight(1f).testTag("turno-tipo-salida"), isError = end.isNotBlank() && b == null)
             AllThisTextField(brk, { brk = it }, "Pausa", Modifier.weight(1f), number = true, isError = NumInput.whole(brk) != null, supporting = NumInput.whole(brk))

@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -120,7 +121,7 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(t.name, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 2)
+                            WordText(t.name, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 2)
                             Text(t.category.label + (if (t.count > 1) " · ${t.count} páginas" else ""), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                         }
                         Star(t, t.id in marked) { star(t) }
@@ -145,7 +146,7 @@ private fun Star(t: DesignTemplate, on: Boolean, toggle: () -> Unit) = Box(
 
 @Composable
 internal fun Turn(icon: ImageVector, says: String, on: Boolean, tag: String, go: () -> Unit) = Box(
-    Modifier.size(48.dp).clip(CircleShape).pressable(on, go).semantics { role = Role.Button; contentDescription = says; if (!on) disabled() }.testTag(tag), contentAlignment = Alignment.Center,
+    Modifier.size(48.dp).clip(CircleShape).pressable(on, onClick = go).semantics { role = Role.Button; contentDescription = says; if (!on) disabled() }.testTag(tag), contentAlignment = Alignment.Center,
 ) { Icon(icon, null, tint = if (on) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.55f), modifier = Modifier.size(24.dp)) }
 
 /** La plantilla en grande, con las combinaciones de color. Hasta pulsar «Usar» no se crea nada. */

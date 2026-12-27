@@ -191,7 +191,7 @@ fun CountdownEditorScreen(
                 Spacer(Modifier.height(14.dp))
                 Text("Color", style = MaterialTheme.typography.labelLarge, color = AllThisColors.InkSoft)
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     EventPalettes.all.forEach { p -> ColorDot(p.liquidBottom, p.key == s.colorKey, { vm.update { it.copy(colorKey = p.key) } }) }
                 }
                 Spacer(Modifier.height(14.dp))

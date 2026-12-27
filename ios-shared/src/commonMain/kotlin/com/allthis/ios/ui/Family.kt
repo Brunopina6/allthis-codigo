@@ -303,7 +303,7 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
                         Text("Del carrete, guardada sin ubicación en AllThis", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     }
                 }
-                Row {
+                FlowRow {
                     SubtleButton(if (photo.isBlank()) "Elegir foto" else "Cambiar", {
                         Device.photoWithoutLocation { p, err ->
                             if (p == null) { if (err != null) msg = err; return@photoWithoutLocation }
@@ -324,7 +324,7 @@ internal fun MemberEditScreen(member: Rec?, data: AppData, store: Store, go: (Sc
                     Text("¿Borrar a ${member.title}?", fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink)
                     Text("Va a «Eliminados recientemente» con su cuenta atrás de cumpleaños (se pueden recuperar desde Ajustes). Los demás acontecimientos se conservan, sin persona.",
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-                    Row {
+                    FlowRow {
                         SubtleButton("Sí, borrar", { store.deleteMember(member.id); onBack() }, Modifier.testTag("persona-borrar-confirmar"), color = AllThisColors.Danger)
                         SubtleButton("Cancelar", { confirmDelete = false })
                     }

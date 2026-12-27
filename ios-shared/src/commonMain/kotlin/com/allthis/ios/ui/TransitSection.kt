@@ -322,7 +322,7 @@ internal fun rememberZoneLoad(center: LatLon?): MutableState<Job?> {
 
 @Composable
 private fun DepartureRow(d: Departure, whenText: String, leave: String? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Ver el recorrido", onClick = onClick).padding(top = 4.dp).testTag("transporte-salida").semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Ver el recorrido", onClick = onClick).padding(top = 4.dp).testTag("transporte-salida").semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
         // Un nombre largo (Metro Bilbao no usa números) va encima del destino: en una etiqueta no dejaba sitio para leerlo.
         val line = Transit.lineLabel(d.line); val long = line.length > 12
         if (!long) Pill(line, container = AllThisColors.SurfaceSubtle, content = AllThisColors.Ink)

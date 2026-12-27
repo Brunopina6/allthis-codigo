@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -107,7 +108,7 @@ internal fun LazyListScope.downloadItems(data: AppData, store: Store, onTrash: (
                 style = MaterialTheme.typography.bodySmall, color = if (d.verified == true) AllThisColors.SageDark else AllThisColors.InkMuted)
             if (SafeName.misleading(d.name)) Text("Ojo: doble extensión engañosa.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger)
             if (!present) Text("El archivo ya no está (¿en la papelera de CleanThis?).", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (present) SubtleButton("Compartir o abrir con…", { Device.share(d.path) }, Modifier.testTag("compartir-descarga"), icon = AllThisIcons.Share)
                 SubtleButton("A la papelera", { onTrash(d) }, Modifier.testTag("papelera-descarga"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)
             }

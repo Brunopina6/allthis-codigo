@@ -1,5 +1,11 @@
 package com.allthis.ios.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,7 +78,7 @@ private fun FileRow(f: StoredFile, store: Store, extra: @Composable () -> Unit =
     AllThisCard(Modifier.fillMaxWidth().testTag("archivo")) {
         if (renaming) {
             AllThisTextField(name, { name = it }, "Nombre", Modifier.fillMaxWidth().testTag("renombrar"))
-            Row { SubtleButton("Guardar nombre", { store.renameFile(f.id, name); renaming = false }); SubtleButton("Cancelar", { name = f.name; renaming = false }) }
+            FlowRow { SubtleButton("Guardar nombre", { store.renameFile(f.id, name); renaming = false }); SubtleButton("Cancelar", { name = f.name; renaming = false }) }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -170,7 +176,7 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
             if (voices.isNotEmpty()) item { Text("Tus notas de voz (${voices.size})", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("num-notas-voz")) }
             items(voices, key = { it.id }) { f -> cards.SaveableStateProvider(f.id) {
                 FileRow(f, store) {
-                    Row {
+                    FlowRow {
                         SubtleButton(if (playing == f.id) "Parar" else "Escuchar", {
                             if (playing == f.id) { Device.stopPlaying(); playing = null; volumeMsg = null }
                             else if (Device.play(f.path) { playing = null; volumeMsg = null }) { playing = f.id; volumeMsg = VoicePlayback.volumeWarning(Device.outputVolume()) }
@@ -190,7 +196,7 @@ fun RecorderScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     if (f.text.isNotBlank()) {
                         Text("«${f.text}»", color = AllThisColors.Ink, modifier = Modifier.testTag("transcripcion"))
                         // Como Android: copiar o compartir el texto y volver a transcribir.
-                        Row {
+                        FlowRow {
                             SubtleButton("Copiar texto", { Clipboard.copy(f.text); msg = null; copied = f.id }, Modifier.testTag("copiar-transcripcion"), icon = AllThisIcons.Copy)
                             SubtleButton("Compartir texto", { BackupFiles.shareText(f.text) }, Modifier.testTag("compartir-transcripcion"), icon = AllThisIcons.Share)
                         }
@@ -251,10 +257,12 @@ fun PdfToolsScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val cards = rememberSaveableStateHolder()
     fun saved(name: String, path: String, pages: Int?) {
         store.addFile(StoredFile("", FileKind.PDF, name, path, Store.now(), pages = pages))
-        msg = "Hecho: «$name». Está abajo, listo para compartir."
+        msg = "Hecho: «$name». Está en la lista, listo para compartir."
     }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("PDF e imágenes", onBack, icon = nodeStyle("tools.pdf").icon)
+        // Fuera de la lista: dentro quedaba bajo la pantalla y no se veía por qué no se hacía nada.
+        msg?.let { Text(it, color = AllThisColors.Ink, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }.testTag("mensaje-pdf")) }
         LazyColumn(Modifier.testTag("pdf-lista"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 AllThisCard(Modifier.fillMaxWidth()) {
@@ -297,7 +305,7 @@ fun PdfToolsScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         Text("${src.substringAfterLast('/')} · $sourcePages páginas", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                         AllThisTextField(range, { range = it }, "Páginas (p. ej. 1-3, 5)", Modifier.fillMaxWidth().testTag("paginas"),
                             isError = range.isNotBlank() && PageRanges.parse(range, sourcePages) == null)
-                        Row {
+                        FlowRow {
                             SubtleButton("Sacar páginas", {
                                 val pages = PageRanges.parse(range, sourcePages)
                                 if (pages == null) msg = "Escribe páginas entre 1 y $sourcePages."
@@ -315,11 +323,11 @@ fun PdfToolsScreen(data: AppData, store: Store, onBack: () -> Unit) {
                                 }
                             }, Modifier.testTag("comprimir"))
                         }
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             PdfQuality.entries.forEach { q ->
                                 com.allthis.core.designsystem.component.Pill(
                                     if (q == quality) "✓ ${q.label}" else q.label,
-                                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).clickable { quality = q }.testTag("calidad-${q.name}"),
+                                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).clickable(role = androidx.compose.ui.semantics.Role.Button) { quality = q }.semantics { selected = q == quality }.heightIn(min = 40.dp).testTag("calidad-${q.name}"),
                                 )
                             }
                         }
@@ -341,7 +349,6 @@ fun PdfToolsScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     }, Modifier.testTag("foto-sin-ubicacion"))
                 }
             }
-            msg?.let { item { Text(it, color = AllThisColors.Ink, modifier = Modifier.testTag("mensaje-pdf")) } }
             items(data.files.filter { it.kind == FileKind.PDF }, key = { it.id }) { f -> cards.SaveableStateProvider(f.id) { FileRow(f, store) } }
         }
     }

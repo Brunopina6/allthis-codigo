@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -237,7 +238,7 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 }
                 CleanTab.TEMP -> {
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SubtleButton("Marcar todo", { selected = selected + CleanThis.regenerable(all).map { it.path } }, Modifier.testTag("marcar-temporales"))
                             SubtleButton("Desmarcar", { selected = selected - visible.map { it.path }.toSet() })
                         }
@@ -255,7 +256,7 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         trash = Trash.entries(); trashSel = trashSel - e.id; scan()
                     } }
                     if (trash.isNotEmpty()) item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SubtleButton("Marcar todo", { trashSel = trash.map { it.id }.toSet() })
                             SubtleButton("Borrar definitivamente (${trashSel.size})", { if (trashSel.isNotEmpty()) confirmPurge = true }, Modifier.testTag("borrar-definitivo"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)
                         }

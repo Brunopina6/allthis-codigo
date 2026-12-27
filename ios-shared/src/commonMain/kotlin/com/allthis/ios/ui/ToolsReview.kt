@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.perRow
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -118,7 +120,7 @@ fun TimersScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     ChoiceChips(listOf("Temporizador", "Pomodoro"), mode, { it }, { mode = it })
                     Spacer(Modifier.height(8.dp))
                     if (mode == "Temporizador") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AllThisTextField(min, { min = it.filter { c -> c.isDigit() || c == ',' || c == '.' } }, "Minutos", Modifier.weight(1f).testTag("minutos"), number = true)
                             AllThisTextField(label, { label = it.take(40) }, "Nombre (opcional)", Modifier.weight(1.4f).testTag("nombre-temporizador"))
                         }
@@ -136,11 +138,11 @@ fun TimersScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         Spacer(Modifier.height(6.dp))
                         ChoiceChips(listOf(1, 3, 5, 10, 15, 20, 30, 45, 60), -1, { "$it min" }, { add("", it * 60) })
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AllThisTextField(work, { work = it.filter(Char::isDigit) }, "Concentración (min)", Modifier.weight(1f).testTag("pomodoro-trabajo"), number = true)
                             AllThisTextField(brk, { brk = it.filter(Char::isDigit) }, "Descanso (min)", Modifier.weight(1f).testTag("pomodoro-descanso"), number = true)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AllThisTextField(long, { long = it.filter(Char::isDigit) }, "Descanso largo (min)", Modifier.weight(1f).testTag("pomodoro-largo"), number = true)
                             AllThisTextField(rounds, { rounds = it.filter(Char::isDigit) }, "Rondas", Modifier.weight(1f).testTag("pomodoro-rondas"), number = true)
                         }
@@ -231,15 +233,15 @@ private fun TimerEditScreen(t: TimerItem, onSave: (String, Int, Int, Int, Int, I
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AllThisTextField(label, { label = it.take(40) }, "Nombre", Modifier.fillMaxWidth().testTag("editar-nombre"))
             if (t.pomodoro) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AllThisTextField(work, { work = it.filter(Char::isDigit) }, "Concentración (min)", Modifier.weight(1f), number = true)
                     AllThisTextField(brk, { brk = it.filter(Char::isDigit) }, "Descanso (min)", Modifier.weight(1f), number = true)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AllThisTextField(long, { long = it.filter(Char::isDigit) }, "Descanso largo (min)", Modifier.weight(1f), number = true)
                     AllThisTextField(rounds, { rounds = it.filter(Char::isDigit) }, "Rondas", Modifier.weight(1f), number = true)
                 }
-            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            } else FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AllThisTextField(h, { time = listOf(it.filter(Char::isDigit).take(2), m, s) }, "Horas", Modifier.weight(1f).testTag("editar-horas"), number = true)
                 AllThisTextField(m, { time = listOf(h, it.filter(Char::isDigit).take(3), s) }, "Minutos", Modifier.weight(1f).testTag("editar-minutos"), number = true)
                 AllThisTextField(s, { time = listOf(h, m, it.filter(Char::isDigit).take(3)) }, "Segundos", Modifier.weight(1f).testTag("editar-segundos"), number = true)
@@ -473,7 +475,7 @@ private fun CurrencyCalc(data: AppData, store: Store) {
         ChoiceChips(list, from, { it }, { from = it })
         Spacer(Modifier.height(6.dp)); RSoft("A")
         ChoiceChips(list, to, { it }, { to = it })
-        Row {
+        FlowRow {
             SubtleButton("Intercambiar", { val f = from; from = to; to = f }, Modifier.testTag("intercambiar"), icon = AllThisIcons.Swap)
             SubtleButton(if (all) "Menos monedas" else "Todas las monedas (${t.currencies.size})", { all = !all })
         }

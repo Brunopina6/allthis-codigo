@@ -48,7 +48,7 @@ fun RelatedCard(me: Relations.Ref, data: AppData, store: Store, go: (Screen) -> 
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("relacionado-vacio"))
         list.forEach { r ->
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).clickable(onClickLabel = "Abrir") { open(r, go) }.semantics(mergeDescendants = true) {}.testTag("relacionado-${r.ref.key}")) {
+                Column(Modifier.weight(1f).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir") { open(r, go) }.semantics(mergeDescendants = true) {}.testTag("relacionado-${r.ref.key}")) {
                     Text(r.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
                     Text("${r.section} · ${r.reason}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                 }

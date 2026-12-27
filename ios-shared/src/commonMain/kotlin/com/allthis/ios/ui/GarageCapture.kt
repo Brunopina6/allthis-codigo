@@ -152,6 +152,9 @@ internal fun PendingFinesCard(data: AppData, go: (Screen) -> Unit) {
 /** Pestaña de las multas en la ficha del vehículo. */
 internal const val VEHICLE_TAB_FINES = 4
 
+/** Pestaña «Repostajes» de la ficha del vehículo. */
+internal const val VEHICLE_TAB_REFUEL = 2
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FinesPanel(v: Rec, data: AppData, store: Store) {

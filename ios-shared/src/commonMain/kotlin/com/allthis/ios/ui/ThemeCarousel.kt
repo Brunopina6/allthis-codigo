@@ -84,9 +84,9 @@ internal fun ThemeCarousel(currentKey: String, onApply: (String) -> Unit) {
             ThemePreview(
                 t, inUse = t.key == currentKey,
                 modifier = Modifier.graphicsLayer { val s = 1f - 0.1f * away; scaleX = s; scaleY = s; alpha = 1f - 0.4f * away }
-                    .pressable { if (i != pager.currentPage) goTo(i) }
+                    .pressable(role = Role.RadioButton) { if (i != pager.currentPage) goTo(i) }
                     .testTag("tema-${t.key}")
-                    .semantics { role = Role.RadioButton; selected = t.key == currentKey },
+                    .semantics { selected = t.key == currentKey },
             )
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -115,7 +115,7 @@ private fun themeKind(t: AppTheme): String =
 private fun ArrowButton(left: Boolean, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(CircleShape).background(if (enabled) AllThisColors.SurfaceSubtle else Color.Transparent)
-            .pressable(enabled, onClick).testTag(if (left) "tema-anterior" else "tema-siguiente")
+            .pressable(enabled, onClick = onClick).testTag(if (left) "tema-anterior" else "tema-siguiente")
             .clearAndSetSemantics { contentDescription = if (left) "Tema anterior" else "Tema siguiente"; role = Role.Button },
         contentAlignment = Alignment.Center,
     ) {

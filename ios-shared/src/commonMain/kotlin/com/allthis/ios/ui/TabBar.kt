@@ -84,9 +84,9 @@ internal fun ThemedTabBar(layout: HomeLayout, current: String?, onTab: (String) 
                     Column(
                         Modifier.weight(1f).fillMaxSize().padding(vertical = 6.dp).clip(RoundedCornerShape(18.dp))
                             .then(if (isSelected && !flat) Modifier.background(if (filled) Color.Black.copy(alpha = 0.14f) else AllThisColors.SageContainer) else Modifier)
-                            .pressable { onTab(key) }.testTag("pestana-$key")
+                            .pressable(role = Role.Tab) { onTab(key) }.testTag("pestana-$key")
                             // Solo la etiqueta accesible (sin texto suelto): así no se confunde con las tarjetas que se llaman igual.
-                            .clearAndSetSemantics { contentDescription = HomeLogic.tabLabel(key); role = Role.Tab; selected = isSelected },
+                            .clearAndSetSemantics { contentDescription = HomeLogic.tabLabel(key); selected = isSelected },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(tabIcon(key, isSelected), null, tint = fg, modifier = Modifier.size(24.dp))

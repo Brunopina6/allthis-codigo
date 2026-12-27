@@ -300,8 +300,8 @@ private enum class AgendaMark { DOT, BAR, NONE }
 @Composable
 private fun ToggleMark(t: TaskItem, mark: AgendaMark, color: Color, onToggle: () -> Unit, width: androidx.compose.ui.unit.Dp = 30.dp) {
     Box(
-        Modifier.size(width = width, height = 44.dp).clip(RoundedCornerShape(10.dp)).pressable(onClick = onToggle)
-            .semantics { role = Role.Checkbox; stateDescription = if (t.done) "Hecha" else "Pendiente"; contentDescription = t.title },
+        Modifier.size(width = width, height = 44.dp).clip(RoundedCornerShape(10.dp)).pressable(role = Role.Checkbox, onClick = onToggle)
+            .semantics { stateDescription = if (t.done) "Hecha" else "Pendiente"; contentDescription = t.title },
         contentAlignment = Alignment.CenterStart,
     ) {
         when {
@@ -406,8 +406,8 @@ private fun TimelineAgenda(rows: List<TaskItem>, overdue: Set<Long>, zone: ZoneI
         shown.forEachIndexed { i, t ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                 // Línea de tiempo continua: anillo y tramos que unen con la tarea anterior y la siguiente.
-                Box(Modifier.width(30.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp)).pressable { onToggle(t.id, !t.done) }
-                    .semantics { role = Role.Checkbox; stateDescription = if (t.done) "Hecha" else "Pendiente"; contentDescription = t.title }) {
+                Box(Modifier.width(30.dp).fillMaxHeight().clip(RoundedCornerShape(10.dp)).pressable(role = Role.Checkbox) { onToggle(t.id, !t.done) }
+                    .semantics { stateDescription = if (t.done) "Hecha" else "Pendiente"; contentDescription = t.title }) {
                     if (i > 0) Box(Modifier.align(Alignment.TopCenter).width(2.dp).fillMaxHeight(0.5f).background(AllThisColors.Sage.copy(alpha = 0.55f)))
                     if (i < shown.lastIndex) Box(Modifier.align(Alignment.BottomCenter).width(2.dp).fillMaxHeight(0.5f).background(AllThisColors.Sage.copy(alpha = 0.55f)))
                     Box(
@@ -642,7 +642,7 @@ private fun SageToday(rows: List<TaskItem>, overdue: Set<Long>, zone: ZoneId, on
 @Composable
 private fun SageTaskLine(t: TaskItem, overdue: Boolean, zone: ZoneId, onToggle: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().pressable(onClick = onToggle).semantics(mergeDescendants = true) { role = Role.Checkbox; stateDescription = if (t.done) "Hecha" else "Pendiente" }
+        Modifier.fillMaxWidth().pressable(role = Role.Checkbox, onClick = onToggle).semantics(mergeDescendants = true) { stateDescription = if (t.done) "Hecha" else "Pendiente" }
             .padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

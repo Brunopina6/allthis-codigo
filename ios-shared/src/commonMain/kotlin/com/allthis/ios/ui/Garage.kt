@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.perRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -202,11 +203,11 @@ private fun VehicleForm(v: Rec?, store: Store, onSaved: (String) -> Unit) {
             ChoiceChips(products, products.firstOrNull { it.name == product } ?: products.first(), { it.label }, { product = it.name }, Modifier.testTag("vehiculo-carburante"))
         }
         AllThisTextField(km, { km = it }, "Kilómetros", Modifier.fillMaxWidth().testTag("vehiculo-km"), number = true, isError = NumInput.number(km) != null, supporting = NumInput.number(km))
-        if (!electric) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!electric) FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AllThisTextField(cons, { cons = it }, "Consumo (L/100 km)", Modifier.weight(1f).testTag("vehiculo-consumo"), number = true, isError = NumInput.number(cons) != null, supporting = NumInput.number(cons))
             AllThisTextField(tank, { tank = it }, "Depósito (L)", Modifier.weight(1f).testTag("vehiculo-deposito"), number = true, isError = NumInput.number(tank) != null, supporting = NumInput.number(tank))
         }
-        if (electric || plugIn) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (electric || plugIn) FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AllThisTextField(econs, { econs = it }, "Consumo (kWh/100 km)", Modifier.weight(1f).testTag("vehiculo-econsumo"), number = true, isError = NumInput.number(econs) != null, supporting = NumInput.number(econs))
             AllThisTextField(battery, { battery = it }, "Batería (kWh)", Modifier.weight(1f).testTag("vehiculo-bateria"), number = true, isError = NumInput.number(battery) != null, supporting = NumInput.number(battery))
         }
@@ -284,7 +285,7 @@ fun VehicleScreen(id: String, data: AppData, store: Store, onBack: () -> Unit, s
             when (tab) {
                 0 -> card(cards, "ficha") { VehicleForm(v, store) {} }
                 1 -> maintenanceItems(this, v, data, store, cards)
-                2 -> card(cards, "repostajes") { RefuelPanel(v, data, store) }
+                VEHICLE_TAB_REFUEL -> card(cards, "repostajes") { RefuelPanel(v, data, store) }
                 VEHICLE_TAB_FINES -> card(cards, "multas") { FinesPanel(v, data, store) }
                 else -> card(cards, "costes") { CostsPanel(v, data, store) }
             }
@@ -325,7 +326,7 @@ private fun MaintenanceForm(v: Rec, store: Store) {
         if (type == "Otro") AllThisTextField(custom, { custom = it.take(60); started = true }, "¿Qué mantenimiento? (p. ej. «Bujías»)", Modifier.fillMaxWidth().testTag("mant-otro-nombre"))
         DateField("Última vez", last, { last = it }, allowClear = true)
         AllThisTextField(lastKm, { lastKm = it; started = true }, "Km la última vez", Modifier.fillMaxWidth().testTag("mant-ultima-km"), number = true, isError = !MaintInput.kmOk(lastKm))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AllThisTextField(months, { months = it; started = true }, "Cada (meses)", Modifier.weight(1f).testTag("mant-meses"), number = true, isError = !MaintInput.monthsOk(months))
             AllThisTextField(everyKm, { everyKm = it; started = true }, "Cada (km)", Modifier.weight(1f).testTag("mant-km"), number = true, isError = !MaintInput.kmOk(everyKm))
         }
@@ -390,7 +391,7 @@ private fun MaintenanceCard(m: Maintenance, v: Rec, store: Store, pace: KmPace.P
             AllThisTextField(eName, { eName = it.take(60) }, "Nombre", Modifier.fillMaxWidth().testTag("mant-editar-nombre"))
             DateField("Última vez", eLast, { eLast = it }, allowClear = true)
             AllThisTextField(eLastKm, { eLastKm = it }, "Km la última vez", Modifier.fillMaxWidth().testTag("mant-editar-ultima-km"), number = true, isError = !MaintInput.kmOk(eLastKm))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AllThisTextField(eMonths, { eMonths = it }, "Cada (meses)", Modifier.weight(1f).testTag("mant-editar-meses"), number = true, isError = !MaintInput.monthsOk(eMonths))
                 AllThisTextField(eKm, { eKm = it }, "Cada (km)", Modifier.weight(1f).testTag("mant-editar-km"), number = true, isError = !MaintInput.kmOk(eKm))
             }
@@ -485,7 +486,7 @@ private fun RefuelPanel(v: Rec, data: AppData, store: Store) {
                 t.date?.let { d -> if (Days.parse(d)?.let { it <= Format.today() } == true) day = d }
             }, onKm = { km = numText(it) })
             DateField("Día", day, { day = it })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AllThisTextField(litres, { litres = it }, if (qtyUnit == "kWh") "kWh" else "Litros", Modifier.weight(1f).testTag("repostaje-litros"), number = true, isError = badLitres)
                 AllThisTextField(price, { price = it }, "Precio (€/$qtyUnit)", Modifier.weight(1f).testTag("repostaje-precio"), number = true, isError = badPrice)
             }
@@ -582,7 +583,7 @@ private fun OtherCosts(v: Rec, year: Int, store: Store) {
             ChoiceChips(kinds, kind, { it }, { kind = it })
             AllThisTextField(concept, { concept = it }, "Concepto (opcional)", Modifier.fillMaxWidth().testTag("otro-gasto-concepto"))
             DateField("Día", day, { day = it })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AllThisTextField(amount, { amount = it }, "Importe (€)", Modifier.weight(1f).testTag("otro-gasto-importe"), number = true, isError = amount.isNotBlank() && cents == null)
                 AllThisTextField(km, { km = it }, "Km (opcional)", Modifier.weight(1f).testTag("otro-gasto-km"), number = true)
             }

@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,7 +39,7 @@ fun SubSuggestionsCard(data: AppData, store: Store) {
             Text("${s.merchant}: ${Format.money(s.typicalCents)} ${s.label}", color = AllThisColors.Ink, modifier = Modifier.padding(top = 8.dp))
             Text("${s.occurrences} cobros, el último el ${Format.date(s.lastDate)}" + (s.nextCharge()?.let { " · próximo hacia el ${Format.date(it)}" } ?: ""),
                 style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-            Row {
+            FlowRow {
                 SubtleButton("Añadir", { store.acceptSubSuggestion(s); msg = "Añadida «${s.merchant}» a Suscripciones." }, Modifier.testTag("sus-anadir-${s.key}"), icon = AllThisIcons.Add)
                 SubtleButton("No es una suscripción", { store.dismissSubSuggestion(s.key); msg = "No se volverá a proponer «${s.merchant}»." }, Modifier.testTag("sus-descartar-${s.key}"), color = AllThisColors.InkSoft)
             }

@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -170,7 +171,7 @@ internal fun InsuranceExtras(r: Rec, store: Store, go: (Screen) -> Unit) {
         val linked = Insurance.docId(r)?.let { id -> data.docs.firstOrNull { it.id == id } }
         if (linked != null) {
             Text("Enlazada: ${linked.title}", color = AllThisColors.Ink, modifier = Modifier.testTag("poliza-enlazada"))
-            Row {
+            FlowRow {
                 SubtleButton("Ver", { go(Screen.Documents(linked.id)) }, Modifier.testTag("poliza-ver"), icon = AllThisIcons.Visibility)
                 SubtleButton("Quitar", { store.setInsuranceDoc(r.id, null) }, Modifier.testTag("poliza-quitar"))
             }

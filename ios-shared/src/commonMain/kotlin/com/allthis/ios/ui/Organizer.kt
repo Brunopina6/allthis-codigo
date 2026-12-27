@@ -48,7 +48,7 @@ fun ShoppingScreen(products: List<ShoppingItem>, add: (String, String) -> Unit, 
                         }
                         SubtleButton("Borrar", { confirm = item.id })
                     }
-                    if (confirm == item.id) Row {
+                    if (confirm == item.id) FlowRow {
                         SubtleButton("Cancelar", { confirm = null })
                         SubtleButton("Confirmar", { delete(item.id); confirm = null }, color = AllThisColors.Danger)
                     }

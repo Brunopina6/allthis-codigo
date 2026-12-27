@@ -1,7 +1,9 @@
 package com.allthis.ios
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -1033,9 +1036,9 @@ private fun AreaScreen(areaId: String, data: com.allthis.ios.data.AppData, store
                 com.allthis.ios.ui.ToolGroups.split(shown) { it.id }.forEach { (g, nodes) ->
                     val open = g.key !in closedGroups
                     item(key = "grupo-${g.key}") {
-                        Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Plegar" else "Abrir") { closedText = (if (open) closedGroups + g.key else closedGroups - g.key).joinToString(",") }
-                            .padding(vertical = 6.dp).testTag("grupo-${g.key}"), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${g.title} (${nodes.size})", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+                        Row(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = if (open) "Plegar" else "Abrir") { closedText = (if (open) closedGroups + g.key else closedGroups - g.key).joinToString(",") }
+                            .heightIn(min = 44.dp).padding(vertical = 6.dp).testTag("grupo-${g.key}"), verticalAlignment = Alignment.CenterVertically) {
+                            WordText("${g.title} (${nodes.size})", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
                             Text(if (open) "Plegar ▴" else "Abrir ▾", style = MaterialTheme.typography.labelLarge, color = AllThisColors.InkSoft)
                         }
                     }
@@ -1054,14 +1057,18 @@ private fun AreaScreen(areaId: String, data: com.allthis.ios.data.AppData, store
 private fun NodeRow(node: NodeEntry, pinned: Boolean? = null, onPin: () -> Unit = {}, onClick: () -> Unit) {
     val st = com.allthis.ios.ui.iosNodeStyle(node.id)
     val ready = node.id in IosAvailability.ready
+    val stacked = com.allthis.core.designsystem.component.stacked()
     AllThisCard(Modifier.fillMaxWidth().testTag("apartado-${node.id}"), onClick = onClick) {
+        val words: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                WordText(node.name, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
+                val functions = com.allthis.ios.data.OwnNodes.functionsOf(node)
+                if (functions.isNotEmpty()) WordText(functions.take(3).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = if (stacked) 4 else 2)
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.allthis.core.designsystem.component.IconBadge(st.icon, st.container, st.accent, size = 40.dp)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(node.name, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
-                val functions = com.allthis.ios.data.OwnNodes.functionsOf(node)
-                if (functions.isNotEmpty()) Text(functions.take(3).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 2)
-            }
+            if (stacked) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) else words(Modifier.weight(1f).padding(start = 12.dp))
             if (pinned != null) androidx.compose.material3.IconButton(onPin, Modifier.testTag("fijar-${node.id}")) {
                 androidx.compose.material3.Icon(AllThisIcons.Pin, if (pinned) "Quitar del Inicio: ${node.name}" else "Fijar en Inicio: ${node.name}",
                     tint = if (pinned) AllThisColors.Sage else AllThisColors.InkMuted)
@@ -1071,6 +1078,8 @@ private fun NodeRow(node: NodeEntry, pinned: Boolean? = null, onPin: () -> Unit 
             if (ready) androidx.compose.material3.Icon(AllThisIcons.ChevronRight, null, tint = AllThisColors.InkMuted)
             else Pill(IosAvailability.statusLabel(node.id), container = AllThisColors.SurfaceSubtle, content = AllThisColors.InkSoft)
         }
+        // Con la letra muy grande, el nombre va debajo y a todo el ancho: al lado del icono se partía a media palabra.
+        if (stacked) words(Modifier.padding(top = 8.dp))
     }
 }
 
@@ -1085,7 +1094,8 @@ private fun NodeInfoScreen(id: String, back: () -> Unit) {
     val node = NodeTree.byId(id)
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(node?.name ?: "", onBack = back)
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Con la letra grande no cabía entero y lo de abajo no se veía.
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AllThisCard(Modifier.fillMaxWidth()) {
                 val reason = IosAvailability.impossible[id]
                 // 0.14: sin «solo en Android» ni «llegará»: quien compra AllThis para iPhone no tiene Android, y no se promete fecha.

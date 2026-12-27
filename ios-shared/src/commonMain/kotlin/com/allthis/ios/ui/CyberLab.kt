@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import com.allthis.core.designsystem.component.WordText
 import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -96,7 +98,7 @@ private fun CyberSwitch(text: String, checked: Boolean, tag: String, onChange: (
 @Composable
 private fun Stepper(label: String, value: Int, range: IntRange, tag: String, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+        WordText(label, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
         SubtleButton("−", { onChange((value - 1).coerceIn(range)) }, Modifier.testTag("$tag-menos"))
         Text("$value", color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag(tag))
         SubtleButton("+", { onChange((value + 1).coerceIn(range)) }, Modifier.testTag("$tag-mas"))
@@ -299,7 +301,7 @@ private fun LazyListScope.passwordItems(
                 }
                 val s = PasswordGenerator.strength(g.entropyBits)
                 Text("${g.entropyBits.roundToInt()} bits de entropía · ${s.label}", color = AllThisColors.InkSoft, modifier = Modifier.testTag("entropia"))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SubtleButton("Copiar", { onCopy(g.value) }, Modifier.testTag("copiar-contrasena"), icon = AllThisIcons.Copy)
                     SubtleButton("Otra", onGenerate, icon = AllThisIcons.Refresh)
                 }
@@ -334,7 +336,7 @@ private fun LazyListScope.urlItems(
     item { AllThisTextField(url, onUrl, "URL o texto de un QR", Modifier.fillMaxWidth().testTag("url"), singleLine = false, minLines = 2) }
     item { PrimaryButton("Inspeccionar", onInspect, Modifier.fillMaxWidth().testTag("inspeccionar"), icon = AllThisIcons.Search) }
     item {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SubtleButton("Escanear un QR", onScan, Modifier.testTag("escanear-qr"), icon = AllThisIcons.Qr)
             SubtleButton("QR de una foto", onPhoto, Modifier.testTag("qr-foto"))
         }
@@ -348,7 +350,7 @@ private fun LazyListScope.urlItems(
                 r.registeredDomain?.let { Field("Dominio registrado", it, "dominio-registrado") }
                 r.port?.let { Field("Puerto", "$it") }
                 if (r.warnings.isEmpty()) Text("Sin avisos. Aun así, ábrela solo si confías en quien te la envió.", color = AllThisColors.Ink)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SubtleButton("Compartir informe", { onShare(r) }, Modifier.testTag("compartir-url"), icon = AllThisIcons.Share)
                     if (onSave != null) SubtleButton("Guardar informe", { onSave(r) }, Modifier.testTag("guardar-url"), icon = AllThisIcons.History)
                 }
@@ -427,15 +429,15 @@ private fun LazyListScope.fileItems(
                 if (r.sha1.isNotEmpty()) Field("SHA-1 (débil)", r.sha1, "huella-sha1")
                 if (r.md5.isNotEmpty()) Field("MD5 (débil)", r.md5, "huella-md5")
                 if (r.sha1.isNotEmpty() || r.md5.isNotEmpty()) Text(weakHashWarning, style = MaterialTheme.typography.bodySmall, color = warningTextColor(), modifier = Modifier.testTag("aviso-debiles"))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SubtleButton("Copiar SHA-256", { onCopy(r.sha256) }, icon = AllThisIcons.Copy)
                     if (r.sha512.isNotEmpty()) SubtleButton("Copiar SHA-512", { onCopy(r.sha512) }, Modifier.testTag("copiar-512"), icon = AllThisIcons.Copy)
                 }
-                if (r.sha1.isNotEmpty() || r.md5.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (r.sha1.isNotEmpty() || r.md5.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (r.sha1.isNotEmpty()) SubtleButton("Copiar SHA-1", { onCopy(r.sha1) }, Modifier.testTag("copiar-sha1"), icon = AllThisIcons.Copy)
                     if (r.md5.isNotEmpty()) SubtleButton("Copiar MD5", { onCopy(r.md5) }, Modifier.testTag("copiar-md5"), icon = AllThisIcons.Copy)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SubtleButton("Compartir informe", { onShare(r) }, Modifier.testTag("compartir-archivo"), icon = AllThisIcons.Share)
                     if (onSave != null) SubtleButton("Guardar informe", { onSave(r) }, Modifier.testTag("guardar-archivo"), icon = AllThisIcons.History)
                 }

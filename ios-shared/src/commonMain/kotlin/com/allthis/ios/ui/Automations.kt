@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -400,7 +402,7 @@ private fun sortCaption(i: AutomationItem, sort: AutoSort?): String? = when (sor
 @Composable
 private fun CategoryChip(label: String, c: AutoCategory?, selected: Boolean, onClick: () -> Unit) {
     val tag = "auto_categoria_" + (c?.name?.lowercase() ?: "todas")
-    Pill(label, Modifier.clip(CircleShape).testTag(tag).clickable(onClick = onClick),
+    Pill(label, Modifier.clip(CircleShape).testTag(tag).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).semantics { this.selected = selected }.heightIn(min = 36.dp),
         container = if (selected) AllThisColors.SageContainer else AllThisColors.SurfaceSubtle,
         content = if (selected) AllThisColors.SageDeep else AllThisColors.InkSoft,
         icon = c?.let { glyph(it).icon })

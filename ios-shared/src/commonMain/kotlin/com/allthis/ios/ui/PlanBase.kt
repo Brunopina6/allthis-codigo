@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -137,11 +138,11 @@ private fun InboxRow(store: Store, key: String, onMessage: (String) -> Unit) {
         if (explain && !ready) Column(Modifier.padding(top = 4.dp).testTag("buzon-aviso-$key")) {
             // Antes del aviso de iOS: su texto (project.yml) habla de «Ver mis Recordatorios»; aquí se dice lo que hace el buzón.
             Text(Inboxes.consentText(spec), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
-            Row {
+            FlowRow {
                 SubtleButton("Preparar", { explain = false; Inboxes.prepare(store, key, onMessage) }, Modifier.testTag("buzon-aviso-seguir-$key"), icon = AllThisIcons.Check)
                 SubtleButton("Cancelar", { explain = false }, Modifier.testTag("buzon-aviso-cancelar-$key"))
             }
-        } else Row {
+        } else FlowRow {
             SubtleButton(if (ready) "Preparar otra vez" else "Preparar", { if (ready) Inboxes.prepare(store, key, onMessage) else explain = true },
                 Modifier.testTag("buzon-preparar-$key"), icon = AllThisIcons.Check)
             if (ready) SubtleButton("Probar", { Inboxes.test(store, key, onMessage) }, Modifier.testTag("buzon-probar-$key"), icon = AllThisIcons.Repeat)
@@ -202,14 +203,14 @@ fun TechLogCard() {
             if (lines.isEmpty()) Text("Vacío", style = mono, color = AllThisColors.InkSoft)
             lines.takeLast(15).reversed().forEach { Text(it, style = mono, color = AllThisColors.Ink) }
         }
-        Row {
+        FlowRow {
             SubtleButton("Copiar", { Clipboard.copy(TechLog.export(hostInfo())); msg = "Registro copiado." }, Modifier.testTag("registro-copiar"), icon = AllThisIcons.Copy)
             SubtleButton("Compartir", { BackupFiles.share("registro-tecnico.txt", TechLog.export(hostInfo())) }, Modifier.testTag("registro-compartir"), icon = AllThisIcons.Share)
         }
         if (!confirm) Row { SubtleButton("Vaciar", { confirm = true }, Modifier.testTag("registro-vaciar"), color = AllThisColors.Danger, icon = AllThisIcons.Delete) }
         else Column(Modifier.testTag("registro-vaciar-confirmar")) {
             Text("¿Vaciar el registro técnico y el último cierre? No se toca ningún dato tuyo.", color = AllThisColors.Ink, style = MaterialTheme.typography.bodyMedium)
-            Row {
+            FlowRow {
                 SubtleButton("Vaciar", { TechLog.clear(); confirm = false; msg = "Registro vaciado." }, Modifier.testTag("registro-vaciar-si"), color = AllThisColors.Danger)
                 SubtleButton("Cancelar", { confirm = false }, Modifier.testTag("registro-vaciar-no"))
             }

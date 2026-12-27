@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,7 +55,7 @@ fun LocalAiCard(st: LlmStatus, wifiOnly: Boolean = true, onWifiOnly: ((Boolean) 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("IA en el iPhone", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
             if (canSet) Text(if (settings) "Ocultar ajustes" else "Modelo y ajustes", style = MaterialTheme.typography.labelLarge, color = AllThisColors.SageDark,
-                modifier = Modifier.clickable(onClickLabel = "Modelo y ajustes de la IA") { settings = !settings }.testTag("ajustes-ia"))
+                modifier = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Modelo y ajustes de la IA") { settings = !settings }.testTag("ajustes-ia"))
         }
         if (data != null && store != null && st.engine) {
             if (settings) {
@@ -115,7 +116,7 @@ fun LocalAiCard(st: LlmStatus, wifiOnly: Boolean = true, onWifiOnly: ((Boolean) 
                 }
                 if (confirmDelete) {
                     Text("¿Borrar el modelo (${LlmFormat.mb(spec.totalBytes)})? Tendrías que volver a descargarlo para usar la IA.", color = AllThisColors.Ink)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SubtleButton("Sí, borrar", { confirmDelete = false; LocalAiModel.delete() }, Modifier.testTag("confirmar-borrar-ia"), color = AllThisColors.Danger)
                         SubtleButton("No", { confirmDelete = false })
                     }
@@ -144,7 +145,7 @@ private fun LocalAiModels(st: LlmStatus, store: Store) {
     LlmCatalog.all.forEach { s ->
         val chosen = s.id == st.specId
         Column(
-            Modifier.fillMaxWidth().clickable(enabled = !st.busy && !chosen, onClickLabel = "Elegir ${s.name}") {
+            Modifier.fillMaxWidth().clickable(enabled = !st.busy && !chosen, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Elegir ${s.name}") {
                 val err = LocalAiModel.select(s.id)
                 if (err == null) { store.update { it.copy(aiModelId = s.id) }; msg = memory?.let { LlmAdvisor.warning(s, it.second) } } else msg = err
             }.padding(vertical = 6.dp).testTag("modelo-ia-${s.id}"),
@@ -156,7 +157,7 @@ private fun LocalAiModels(st: LlmStatus, store: Store) {
             }
             Text("${LlmFormat.mb(s.totalBytes)} · ${s.blurb}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             if (s.id in installed && !chosen && !st.busy) {
-                if (deleting == s.id) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (deleting == s.id) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SubtleButton("Sí, borrar ${s.name}", { deleting = null; LocalAiModel.delete(s.id) }, Modifier.testTag("confirmar-borrar-modelo-${s.id}"), color = AllThisColors.Danger)
                     SubtleButton("No", { deleting = null })
                 } else SubtleButton("Borrar este modelo", { deleting = s.id }, Modifier.testTag("borrar-modelo-${s.id}"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)

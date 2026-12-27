@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.perRow
+import androidx.compose.foundation.layout.FlowRow
 import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -177,7 +179,7 @@ fun QrGenScreen(store: Store, onBack: () -> Unit, initial: String? = null) {
                             Text("Todo el día", color = AllThisColors.Ink, modifier = Modifier.weight(1f))
                             Switch(allDay, { allDay = it }, colors = SwitchDefaults.colors(checkedTrackColor = ThemeState.current.accent), modifier = Modifier.testTag("qr-todo-el-dia").spokenName("Todo el día"))
                         }
-                        if (!allDay) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!allDay) FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AllThisTextField(start, { start = it }, "Empieza (HH:MM)", Modifier.weight(1f).testTag("qr-inicio"), isError = parseTime(start) == null)
                             AllThisTextField(end, { end = it }, "Termina (HH:MM)", Modifier.weight(1f).testTag("qr-fin"), isError = parseTime(end) == null)
                         }
@@ -192,7 +194,7 @@ fun QrGenScreen(store: Store, onBack: () -> Unit, initial: String? = null) {
                     Text(if (type == "Wi-Fi" && security != "nopass") "Quien lo escanee podrá conectarse a «${a.trim()}» sin escribir la contraseña."
                         else "Pruébalo con la cámara de otro móvil antes de imprimirlo.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                     Spacer(Modifier.height(10.dp))
-                    Row {
+                    FlowRow {
                         SubtleButton("Compartir imagen", { QrDevice.shareImage(matrix, "QR-${Format.today()}.png") }, icon = AllThisIcons.Share)
                         SubtleButton(if (saved) "Guardado" else "Guardar en el historial", { store.addQr(payload, "creado", defaultLabel); saved = true }, Modifier.testTag("guardar-qr"))
                     }
@@ -330,7 +332,7 @@ private fun QrPreview(t: String, asQr: Boolean, toggle: () -> Unit, clipSeconds:
         copied?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("qr-copiado")) }
         // 9-dic: el código grande, a pantalla completa y con el brillo al máximo (entradas, tarjetas de embarque…).
         if (show != null && QrCode.encode(t) != null) SubtleButton("Enseñar en grande", show, Modifier.testTag("ensenar-qr-leido"), icon = AllThisIcons.Qr)
-        Row {
+        FlowRow {
             if (kind != "PRODUCT" && QrCode.encode(t) != null) SubtleButton(if (asQr) "Ocultar QR" else "Ver como QR", toggle)
             if (p.secret == null) SubtleButton("Guardar en la bandeja", { keep(if (QrInfo.safeUrl(t) != null) "Enlace leído de un código" else "Texto leído de un código") }, Modifier.testTag("bandeja-qr"))
         }

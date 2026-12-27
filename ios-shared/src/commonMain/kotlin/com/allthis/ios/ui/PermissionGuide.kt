@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -127,7 +128,7 @@ fun PermissionGuideScreen(store: Store, auto: Boolean = false, onBack: () -> Uni
                         Text("Es lo que dicen iOS y AllThis ahora mismo.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(bottom = 8.dp))
                         PermissionManager.order.mapNotNull(rows::get).forEach { r ->
                             Row(Modifier.padding(top = 5.dp)) {
-                                Text(r.title, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+                                WordText(r.title, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
                                 Text(r.state.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("asistente-estado-${r.key}"),
                                     color = when (r.state) { PermState.GRANTED -> AllThisColors.SageDeep; PermState.DENIED, PermState.RESTRICTED -> AllThisColors.Danger; else -> AllThisColors.InkSoft })
                             }

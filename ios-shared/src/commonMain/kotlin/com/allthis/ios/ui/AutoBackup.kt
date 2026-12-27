@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -118,7 +119,7 @@ fun AutoBackupScreen(data: AppData, store: Store, onBack: () -> Unit, drive: Dri
                     if (hasKey && !changingKey) {
                         Text("Guardada en el Llavero de este iPhone. Sin ella nadie puede abrir las copias, tampoco AllThis: apúntala en un lugar seguro.",
                             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("auto-clave-guardada"))
-                        Row {
+                        FlowRow {
                             SubtleButton("Cambiar", { changingKey = true }, Modifier.testTag("auto-cambiar-clave"))
                             SubtleButton("Olvidar", {
                                 AutoBackupKeys.forget(); refresh++
@@ -153,7 +154,7 @@ fun AutoBackupScreen(data: AppData, store: Store, onBack: () -> Unit, drive: Dri
                         color = AllThisColors.Ink, modifier = Modifier.testTag("auto-carpeta-nombre"))
                     if (host?.mode == InstallMode.LIVECONTAINER) Text("En LiveContainer: deja apagado «(Legacy) Fix File Picker» en los ajustes de AllThis; con él encendido el selector da una copia temporal y no la carpeta.",
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("auto-carpeta-lc"))
-                    Row {
+                    FlowRow {
                         SubtleButton(if (folder == null) "Elegir carpeta" else "Cambiar carpeta", {
                             BackupFolder.pick { name, err -> refresh++; message = err ?: name?.let { "Carpeta elegida: «$it». Las copias se guardarán ahí." } }
                         }, Modifier.testTag("auto-carpeta-elegir"), icon = AllThisIcons.FolderOpen)

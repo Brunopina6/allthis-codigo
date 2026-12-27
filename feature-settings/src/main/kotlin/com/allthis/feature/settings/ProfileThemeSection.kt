@@ -124,8 +124,8 @@ internal fun ThemeSection(p: UserPrefs, vm: SettingsViewModel) {
 @Composable
 private fun TintSwatch(t: AppTheme, name: String, selected: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.width(74.dp).clip(RoundedCornerShape(16.dp)).pressable(onClick = onClick)
-            .semantics(mergeDescendants = true) { role = Role.RadioButton; this.selected = selected; contentDescription = "Tono $name" }
+        Modifier.width(74.dp).clip(RoundedCornerShape(16.dp)).pressable(role = Role.RadioButton, onClick = onClick)
+            .semantics(mergeDescendants = true) { this.selected = selected; contentDescription = "Tono $name" }
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -151,7 +151,7 @@ private fun ThemeCard(t: AppTheme, selected: Boolean, modifier: Modifier, onClic
     val shape = RoundedCornerShape(18.dp)
     Column(
         modifier.clip(shape).background(t.background).border(if (selected) 2.5.dp else 1.dp, if (selected) AllThisColors.Sage else AllThisColors.Outline, shape)
-            .pressable(onClick = onClick).semantics(mergeDescendants = true) { role = Role.RadioButton; this.selected = selected; contentDescription = "Tema ${t.name}" + if (t.isDark) ", oscuro" else "" }
+            .pressable(role = Role.RadioButton, onClick = onClick).semantics(mergeDescendants = true) { this.selected = selected; contentDescription = "Tema ${t.name}" + if (t.isDark) ", oscuro" else "" }
             .padding(12.dp),
     ) {
         // Mini cápsula con líquido.
@@ -180,7 +180,7 @@ private fun ClassicRow(selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(t.background).border(if (selected) 2.5.dp else 1.dp, if (selected) AllThisColors.Sage else AllThisColors.Outline, shape)
-            .pressable(onClick = onClick).semantics(mergeDescendants = true) { role = Role.RadioButton; this.selected = selected; contentDescription = "Diseño clásico" }
+            .pressable(role = Role.RadioButton, onClick = onClick).semantics(mergeDescendants = true) { this.selected = selected; contentDescription = "Diseño clásico" }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

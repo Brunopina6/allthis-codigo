@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -98,7 +99,7 @@ internal fun CycleDayScreen(date: String, data: AppData, store: Store, go: (Scre
                         Icon(AllThisIcons.ChevronLeft, "Día anterior", tint = AllThisColors.Ink)
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(Format.longDate(day), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink,
+                        WordText(Format.longDate(day), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink,
                             textAlign = TextAlign.Center, modifier = Modifier.testTag("ciclo-registro-dia"))
                         // En el modo embarazo no hay fase ni «Retraso»: la predicción está en pausa.
                         val ins = if (future || CyclePregnancy.active(data.cyclePregnancyLmp, today)) null

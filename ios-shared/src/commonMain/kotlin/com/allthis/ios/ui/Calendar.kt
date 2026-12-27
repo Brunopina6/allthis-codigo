@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -240,7 +242,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dayItems(data: AppDat
 private fun Nav(title: String, prev: () -> Unit, next: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(prev) { Icon(AllThisIcons.ChevronLeft, "Anterior", tint = AllThisColors.Ink) }
-        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+        WordText(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.weight(1f))
         IconButton(next) { Icon(AllThisIcons.ChevronRight, "Siguiente", tint = AllThisColors.Ink) }
     }
 }
@@ -270,20 +272,22 @@ private fun MonthGrid(data: AppData, selected: LocalDate, apple: List<AppleEvent
                     val d = day
                     val inMonth = d.month == selected.month
                     val n = counts[d] ?: 0
+                    // Se toca la casilla entera, no solo el círculo: en un iPhone estrecho medía 34.
+                    Box(Modifier.weight(1f).heightIn(min = 44.dp).testTag("agenda-dia-$d").pressable { onSelect(d) }
+                        .semantics { contentDescription = CalendarText.dayDescription(d, today, n, d == selected) }, contentAlignment = Alignment.Center) {
                     Column(
-                        Modifier.weight(1f).aspectRatio(1f).padding(2.dp).clip(CircleShape)
+                        Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).clip(CircleShape)
                             .then(if (d == selected) Modifier.background(AllThisColors.SageContainer) else Modifier)
-                            .then(if (d == today) Modifier.border(1.5.dp, accent, CircleShape) else Modifier)
-                            .pressable { onSelect(d) }
-                            .semantics { contentDescription = CalendarText.dayDescription(d, today, n, d == selected) },
+                            .then(if (d == today) Modifier.border(1.5.dp, accent, CircleShape) else Modifier),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(d.day.toString(), color = if (inMonth) AllThisColors.Ink else AllThisColors.InkMuted, style = MaterialTheme.typography.bodyMedium)
+                        WordText(d.day.toString(), color = if (inMonth) AllThisColors.Ink else AllThisColors.InkMuted, style = MaterialTheme.typography.bodyMedium)
                         // Puntos por color, como en Android: uno por color distinto (hasta 3); las cuentas atrás con el suyo.
                         val dots = if (inMonth) (colors[d] ?: emptyList()).take(3) else emptyList()
                         Row(Modifier.height(5.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             dots.forEach { c -> Box(Modifier.size(5.dp).clip(CircleShape).background(if (c.isEmpty()) accent else com.allthis.core.designsystem.theme.EventPalettes.byKey(c).accent)) }
                         }
+                    }
                     }
                     day = day.plus(1, DateTimeUnit.DAY)
                 }

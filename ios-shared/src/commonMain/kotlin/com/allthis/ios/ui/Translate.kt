@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -95,7 +96,7 @@ fun TranslateScreen(onBack: () -> Unit, data: com.allthis.ios.data.AppData? = nu
                         else { text = clean; msg = listOf("Texto leído de la imagen.", gap, "Revísalo y pulsa «Traducir».").filter { it.isNotEmpty() }.joinToString(" ") }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SubtleButton("Texto de una foto", {
                         if (!busy) com.allthis.ios.data.Device.photoWithoutLocation { p, e -> if (p != null) read(p) else if (e != null) msg = e }
                     }, Modifier.testTag("traducir-foto"), icon = AllThisIcons.Photo)
@@ -137,7 +138,7 @@ fun TranslateScreen(onBack: () -> Unit, data: com.allthis.ios.data.AppData? = nu
                 item {
                     AllThisCard(Modifier.fillMaxWidth()) {
                         SelectionContainer { Text(r, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("traduccion").semantics { contentDescription = "Traducción" }) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SubtleButton("Copiar", { Clipboard.copy(r); msg = "Traducción copiada" }, icon = AllThisIcons.Copy)
                             SubtleButton("Compartir", { com.allthis.ios.data.BackupFiles.shareText(r) }, icon = AllThisIcons.Share)
                         }

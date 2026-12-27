@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.perRow
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -142,7 +144,7 @@ internal fun LazyListScope.fileSearchItems(s: FileSearchState, data: AppData, st
                 Text(saved.name, color = AllThisColors.Ink, style = MaterialTheme.typography.titleSmall)
                 Text(listOfNotNull(saved.match.label, saved.sortKey.label, if (saved.filter.active) "con filtros" else null).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-                Row {
+                FlowRow {
                     SubtleButton("Buscar", { s.load(saved); s.run(store, scope) }, Modifier.testTag("repetir-${saved.query}"), icon = AllThisIcons.Search)
                     SubtleButton("Quitar", { store.removeFinderSaved(saved.query) }, Modifier.testTag("quitar-guardada-${saved.query}"))
                 }
@@ -212,7 +214,7 @@ private fun FileFilters(s: FileSearchState) {
             s.filter = f.copy(from = if (d == 0) "" else FinderFilter.withinDays(d), to = "")
         }, Modifier.testTag("filtro-fecha"))
         Text("Con fecha de publicación desconocida no entran si filtras por fecha.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AllThisTextField(f.minVersion, { s.filter = s.filter.copy(minVersion = it.trim()) }, "Versión desde", Modifier.weight(1f).testTag("version-desde"))
             AllThisTextField(f.maxVersion, { s.filter = s.filter.copy(maxVersion = it.trim()) }, "Versión hasta", Modifier.weight(1f).testTag("version-hasta"))
         }

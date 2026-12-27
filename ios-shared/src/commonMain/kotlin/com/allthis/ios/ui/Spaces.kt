@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -104,7 +105,7 @@ internal fun SpacesList(cells: List<Any>, go: (Screen) -> Unit) {
             AllThisCard(Modifier.fillMaxWidth().testTag("acceso-$id"), onClick = { go(target as Screen) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(st.icon, st.container, st.accent, size = 40.dp)
-                    Text(name as String, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    WordText(name as String, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f).padding(start = 12.dp))
                     if ((cell as? HomeTile)?.pinned == true) Icon(AllThisIcons.Pin, "Favorito", tint = st.accent)
                     Icon(AllThisIcons.ChevronRight, null, tint = AllThisColors.InkMuted)
                 }

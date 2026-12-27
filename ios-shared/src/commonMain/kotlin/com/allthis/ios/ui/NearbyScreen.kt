@@ -372,7 +372,7 @@ private fun PlaceInfo(r: NearbyRow, selected: Boolean) {
                 SubtleButton("Coche", { Links.open(NearbyList.routeUrl(p, 'd')) })
                 SubtleButton("Transporte", { Links.open(NearbyList.routeUrl(p, 'r')) })
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (p.website.isNotBlank()) SubtleButton("Web", { Links.open(p.website) })
                 if (p.phone.isNotBlank()) SubtleButton("Llamar", { Links.open("tel:" + p.phone.filter { it.isDigit() || it == '+' }) })
             }

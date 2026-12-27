@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -132,6 +134,15 @@ fun FinanceScreen(
     val amountFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val formIndex = if (links.isNotEmpty()) 2 else 1
     fun clearForm() { editingId = null; amount = ""; note = ""; date = today.toString() }
+    // Desde «Añadir › Gasto o ingreso» se llega a escribir, no al resumen. Lo que hubiera a medias se queda como estaba.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (QuickAddContext.writeMovement) {
+            QuickAddContext.writeMovement = false
+            listState.scrollToItem(formIndex)
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { amountFocus.requestFocus() }
+        }
+    }
     // Si el que se editaba ya no está (borrado desde otro sitio), el formulario vuelve a «nuevo» en vez de crear una copia.
     androidx.compose.runtime.LaunchedEffect(editingId, editing == null) { if (editingId != null && editing == null) clearForm() }
     val kindNow = if (transfer) "Transferencia" else if (refund) "Devolución" else if (income) "Ingreso" else "Gasto"
@@ -183,7 +194,7 @@ fun FinanceScreen(
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MonthArrow(false) { if (month == 1) { month = 12; year-- } else month-- }
-                        Text(Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink,
+                        WordText(Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink,
                             modifier = Modifier.weight(1f).testTag("mes-finanzas"))
                         MonthArrow(true) { if (month == 12) { month = 1; year++ } else month++ }
                     }
@@ -314,7 +325,7 @@ fun FinanceScreen(
                         Column(Modifier.padding(top = 8.dp)) {
                             Text("${Format.date(h.date)} · ${h.note.ifBlank { h.category }} · ${Format.money(h.cents)}", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(com.allthis.ios.data.MoveKind.statusLabel(h) ?: com.allthis.ios.data.MoveKind.typeLabel(h), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (h.status == com.allthis.ios.data.MoveKind.DUPLICATE) SubtleButton("Es distinto: que cuente", { onKeepHeld(h.id) })
                                 SubtleButton("Borrar", { heldDelete = h }, color = AllThisColors.Danger)
                             }

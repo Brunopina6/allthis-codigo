@@ -314,7 +314,7 @@ private fun MonitorTab(vm: DeviceToolsController, s: DevState) {
         }, "monitor-bateria")
         m?.uptime?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 4.dp).testTag("monitor-encendido")) }
         Text("«No disponible» = el fabricante no deja leerlo por ADB.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             SubtleButton("Actualizar", { vm.refreshMonitor() }, Modifier.testTag("monitor-actualizar"), icon = AllThisIcons.Refresh)
             SubtleButton(
                 if (s.monitorAuto) "Parar el refresco" else "Cada ${DeviceToolsController.monitorEveryMs / 1000} s",
@@ -352,7 +352,7 @@ private fun FilesTab(vm: DeviceToolsController, s: DevState) {
     AllThisCard(Modifier.fillMaxWidth()) {
         Title("Archivos e instalación")
         Body("Envía un archivo del iPhone a la carpeta abierta del TV (Download si estás en la principal), o instala una aplicación: APK, XAPK, APKM o APKS. Antes se comprueba y se enseña su huella SHA-256.")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             SubtleButton("Enviar archivo", { FileIo.pickAny { p -> p.firstOrNull()?.let(vm::sendFile) } }, Modifier.testTag("devtools-enviar-archivo"), icon = AllThisIcons.Upload)
             SubtleButton("Instalar app", { FileIo.pickAny { p -> p.firstOrNull()?.let(vm::prepareInstall) } }, Modifier.testTag("devtools-instalar"))
         }

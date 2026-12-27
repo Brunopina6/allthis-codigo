@@ -269,7 +269,7 @@ internal fun Stepper(value: Int, range: IntRange, tag: String, unit: String = "d
 @Composable
 private fun RoundButton(text: String, desc: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Box(modifier.size(48.dp).clip(CircleShape).background(if (enabled) AllThisColors.SageContainer else AllThisColors.SurfaceSubtle)
-        .pressable(enabled, onClick).semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
+        .pressable(enabled, onClick = onClick).semantics { contentDescription = desc }, contentAlignment = Alignment.Center) {
         Text(text, style = MaterialTheme.typography.headlineSmall, color = if (enabled) AllThisColors.SageDeep else AllThisColors.InkMuted)
     }
 }
@@ -281,8 +281,9 @@ internal fun SoftChip(text: String, selected: Boolean, modifier: Modifier = Modi
         modifier.clip(RoundedCornerShape(50)).background(if (selected) AllThisColors.SageContainer else AllThisColors.Surface)
             .border(1.dp, if (selected) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(50))
             .pressable(onClick = onClick).semantics { contentDescription = text + if (selected) ", elegido" else "" }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    ) { Text((if (selected) "✓ " else "") + text, style = MaterialTheme.typography.labelLarge, color = if (selected) AllThisColors.SageDeep else AllThisColors.InkSoft) }
+            .heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) { com.allthis.core.designsystem.component.WordText((if (selected) "✓ " else "") + text, style = MaterialTheme.typography.labelLarge, color = if (selected) AllThisColors.SageDeep else AllThisColors.InkSoft) }
 }
 
 /** Fila con interruptor que se activa tocando toda la fila. */

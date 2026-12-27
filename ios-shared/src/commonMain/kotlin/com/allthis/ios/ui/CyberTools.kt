@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -116,7 +117,7 @@ private fun CtFinding(f: Finding, tag: String? = null) {
 
 @Composable
 private fun CtSaveShare(store: Store?, kind: String, target: String, findings: List<Finding>, notes: List<String>, tag: String, onMsg: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (store != null) SubtleButton("Guardar informe", { onMsg(CyberHistory.savedMessage(CyberHistory.add(store, kind, target, findings, notes))) }, Modifier.testTag("guardar-$tag"), icon = AllThisIcons.History)
         SubtleButton("Compartir", { BackupFiles.shareText(CyberReport.plain(kind, target, findings, notes)) }, Modifier.testTag("compartir-$tag"), icon = AllThisIcons.Share)
     }
@@ -375,7 +376,7 @@ private fun InventoryCard(store: Store?, onMsg: (String) -> Unit) {
                 if (inventory != null && current == null && d.lastSeen < inventory.at) CtNote(LanInventory.seenText(d, inventory.at))
                 if (editing?.let { it.key == d.key && it.ip == d.ip } == true && store != null) {
                     AllThisTextField(alias, { alias = it }, "Nombre que le das (p. ej. «Tele del salón»)", Modifier.fillMaxWidth().testTag("alias-aparato"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SubtleButton("Guardar nombre", {
                             LanInventory.setAlias(store, d, alias)
                             current = current?.map { if (it.key == d.key && it.ip == d.ip) it.copy(alias = alias.trim().take(40)) else it }
@@ -449,7 +450,7 @@ fun CyberLookupPanel(store: Store?, scope: CoroutineScope, onMsg: (String) -> Un
             AllThisTextField(dnsName, { dnsName = it; dnsMsg = null }, "Dominio (p. ej. ejemplo.com)", Modifier.fillMaxWidth().testTag("doh-nombre"))
             ChoiceChips(Doh.Provider.entries.toList(), provider, { it.label }, { provider = it }, Modifier.testTag("doh-proveedor"))
             ChoiceChips(listOf("Todos") + Doh.types, dnsType, { it }, { dnsType = it }, Modifier.testTag("doh-tipo"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubtleButton(if (dnsBusy) "Consultando…" else "Consultar", {
                     if (dnsBusy) return@SubtleButton
                     val name = DnsName.normalize(dnsName) ?: run { dnsMsg = "Escribe un dominio válido (p. ej. ejemplo.com)."; return@SubtleButton }
@@ -695,7 +696,7 @@ fun CyberUtilPanel(onMsg: (String) -> Unit) {
             CtNote("Base64, hexadecimal, URL (%) y JWT. Sirve para leer qué lleva un enlace raro, un token de sesión o un dato de configuración. El JWT se lee sin comprobar su firma. Todo en el iPhone.")
             ChoiceChips(Decoders.Kind.entries.toList(), kind, { it.label }, { kind = it; output = null }, Modifier.testTag("decod-tipo"))
             AllThisTextField(input, { input = it; output = null }, "Texto", Modifier.fillMaxWidth().testTag("decod-entrada"), singleLine = false, minLines = 2)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubtleButton("Decodificar", { output = Decoders.decode(kind, input) }, Modifier.testTag("decod-decodificar"))
                 if (kind != Decoders.Kind.JWT) SubtleButton("Codificar", { output = Decoders.encode(kind, input) }, Modifier.testTag("decod-codificar"))
             }

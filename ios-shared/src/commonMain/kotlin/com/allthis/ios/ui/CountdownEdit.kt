@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -162,7 +163,7 @@ internal fun CountdownEditScreen(event: CountdownEvent?, data: AppData, store: S
                 Spacer(Modifier.height(12.dp))
                 // Fotografía (como en Android): copia sin ubicación en la carpeta de la app; la original no se toca.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Fotografía", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+                    WordText("Fotografía", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
                     if (photo.isNotBlank()) SubtleButton("Quitar", { photo = "" }, Modifier.testTag("quitar-foto-evento"), color = AllThisColors.Danger)
                     SubtleButton(if (photo.isBlank()) "Elegir foto" else "Cambiar", {
                         Device.photoWithoutLocation { p, err ->

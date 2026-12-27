@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.perRow
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,7 +79,7 @@ internal fun RotaCard(data: AppData, job: Job, store: Store) {
         if (open) {
             AllThisTextField(pattern, { pattern = it; msg = null }, "Patrón (p. ej. 2M 2T 2N 2L)", Modifier.fillMaxWidth().testTag("cuadrante-patron"))
             Info("M, T y N son tus turnos tipo de mañana, tarde y noche; también vale el principio de cualquier otro. L es libre y V, vacaciones." + if (types.isEmpty()) " Aún no tienes turnos tipo: créalos más abajo." else "")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 DateField("Desde", from, { from = it; msg = null }, Modifier.weight(1f).testTag("cuadrante-desde"), allowClear = true)
                 DateField("Hasta", until, { until = it; msg = null }, Modifier.weight(1f).testTag("cuadrante-hasta"), allowClear = true)
             }
@@ -144,7 +146,7 @@ internal fun PlusesCard(job: Job, store: Store) {
             ChoiceChips(listOf(PayPlus.HOUR, PayPlus.SHIFT), per, { if (it == PayPlus.HOUR) "Por hora" else "Por turno" }, { per = it }, Modifier.testTag("plus-por"))
             Info("Qué días")
             ChoiceChips(Pluses.dayChoices.map { it.second }, whenDays, { c -> Pluses.dayChoices.first { it.second == c }.first }, { whenDays = it }, Modifier.testTag("plus-dias"))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 AllThisTextField(from, { from = it }, "De", Modifier.weight(1f).testTag("plus-de"), isError = from.isNotBlank() && WorkCalc.parseTime(from) == null)
                 AllThisTextField(to, { to = it }, "A", Modifier.weight(1f).testTag("plus-a"), isError = to.isNotBlank() && WorkCalc.parseTime(to) == null)
             }

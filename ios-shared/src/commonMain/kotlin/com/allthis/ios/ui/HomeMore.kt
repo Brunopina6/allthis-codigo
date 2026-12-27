@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,16 @@ import com.allthis.ios.data.HomeLogic
 object QuickAddContext {
     var from: Screen? = null
 
+    /** Se ha pedido apuntar un gasto: Finanzas se abre por el formulario, listo para escribir, una sola vez. */
+    var writeMovement = false
+
+    /** Repostaje: el coche del que se viene o, si solo hay uno, ese; con varios se elige en el garaje. */
+    fun refuelScreen(data: AppData, from: Screen?): Screen {
+        val mine = com.allthis.ios.data.GarageMore.active(data.records)
+        val car = (from as? Screen.Vehicle)?.let { s -> mine.firstOrNull { it.id == s.id } } ?: mine.singleOrNull() ?: return Screen.Garage
+        return Screen.Vehicle(car.id, VEHICLE_TAB_REFUEL)
+    }
+
     fun keyFor(s: Screen?): String? = when (s) {
         Screen.Calendar, Screen.Tasks, is Screen.TaskEdit -> "task"
         Screen.Finance, Screen.FinanceStats -> "money"
@@ -91,11 +102,15 @@ fun QuickAddScreen(data: AppData, go: (Screen) -> Unit, back: () -> Unit) {
             QuickAddContext.ordered(HomeLogic.addOptionsFor(data.disabledModules), { it.key }, suggested).forEach { o ->
                 item(key = o.key) {
                     val (icon, colors) = addLook(o.key)
-                    AllThisCard(Modifier.fillMaxWidth().testTag("rapido-${o.key}"), onClick = { back(); go(addScreen(o.key)) }, contentPadding = PaddingValues(14.dp)) {
+                    AllThisCard(Modifier.fillMaxWidth().testTag("rapido-${o.key}"), onClick = {
+                        val to = if (o.key == "refuel") QuickAddContext.refuelScreen(data, QuickAddContext.from) else addScreen(o.key)
+                        QuickAddContext.writeMovement = o.key == "money"
+                        back(); go(to)
+                    }, contentPadding = PaddingValues(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconBadge(icon, colors.first, colors.second, size = 46.dp)
                             Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                                Text(o.label, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
+                                WordText(o.label, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink)
                                 Text(o.sub, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                             }
                             if (o.key == suggested) com.allthis.core.designsystem.component.Pill("Sugerido aquí", Modifier.testTag("rapido-sugerido"),
@@ -210,7 +225,7 @@ private fun BigNumber(n: Int, label: String) {
 private fun WeekBars(w: HomeLogic.Week, today: kotlinx.datetime.LocalDate) {
     val max = (w.total.maxOrNull() ?: 0).coerceAtLeast(1)
     val names = listOf("L", "M", "X", "J", "V", "S", "D")
-    Row(Modifier.fillMaxWidth().height(110.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().height(110.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
         w.days.forEachIndexed { i, d ->
             val total = w.total[i]; val done = w.done[i]
             val isToday = d == today

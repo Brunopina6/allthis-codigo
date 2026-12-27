@@ -2,6 +2,7 @@ package com.allthis.ios
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -139,7 +140,7 @@ class HerramientasPendientesTest {
         assertEquals(PdfQuality.Minimum, Device.compressQuality)
         assertEquals(1, store.data.value.files.size, "no se guarda un PDF más pesado")
         assertTrue(Device.deleted.isNotEmpty())
-        rule.onNodeWithTag("pdf-lista").performScrollToNode(hasTestTag("mensaje-pdf"))
+        rule.onNodeWithTag("mensaje-pdf").assertIsDisplayed()
         assertTrue(textOf("mensaje-pdf").startsWith("Ese PDF ya es ligero"), textOf("mensaje-pdf"))
         Device.compressedSize = 900
         rule.onNodeWithTag("pdf-lista").performScrollToNode(hasTestTag("comprimir"))
@@ -153,7 +154,7 @@ class HerramientasPendientesTest {
         rule.onNodeWithTag("foto-sin-ubicacion").performClick()
         rule.waitForIdle()
         assertEquals(Device.photos, Device.sharedMany)
-        rule.onNodeWithTag("pdf-lista").performScrollToNode(hasTestTag("mensaje-pdf"))
+        rule.onNodeWithTag("mensaje-pdf").assertIsDisplayed()
         assertEquals("3 fotos listas sin ubicación ni datos de la cámara.", textOf("mensaje-pdf"))
     }
 

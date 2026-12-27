@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -98,7 +99,7 @@ private fun FindingCard(f: Finding) {
 
 @Composable
 private fun SaveShare(store: Store?, kind: String, target: String, findings: List<Finding>, notes: List<String>, tag: String, onMsg: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (store != null) SubtleButton("Guardar informe", { onMsg(CyberHistory.savedMessage(CyberHistory.add(store, kind, target, findings, notes))) }, Modifier.testTag("guardar-$tag"), icon = AllThisIcons.History)
         SubtleButton("Compartir", { BackupFiles.shareText(CyberReport.plain(kind, target, findings, notes)) }, Modifier.testTag("compartir-$tag"), icon = AllThisIcons.Share)
     }
@@ -159,7 +160,7 @@ fun CyberNetPanel(store: Store?, onMsg: (String) -> Unit) {
         var askingIp by remember { mutableStateOf(false) }
         AllThisCard(Modifier.fillMaxWidth().testTag("tarjeta-ip")) {
             Title("Mi conexión")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubtleButton("IP local", { ifaces = NetProbe.interfaces() }, Modifier.testTag("ip-local"), icon = AllThisIcons.Wifi)
                 SubtleButton(if (askingIp) "Preguntando…" else "IP pública", {
                     if (!askingIp) { askingIp = true; Net.get(PublicIp.SERVICE) { t -> askingIp = false; publicIp = PublicIp.parse(t) ?: "No se pudo saber (sin conexión)." } }
@@ -387,7 +388,7 @@ fun CyberHistoryPanel(store: Store?, reports: List<CyberSaved>) {
                 Note("${formatMillis(r.at)} · Severidad máxima: ${r.severity}")
                 if (open == r.id) {
                     SelectionContainer { Text(r.text, color = AllThisColors.Ink, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SubtleButton("Compartir", { BackupFiles.shareText(r.text) }, icon = AllThisIcons.Share)
                         SubtleButton("Markdown", { CyberHistory.exportMarkdown(r) }, Modifier.testTag("exportar-md"), icon = AllThisIcons.Share)
                         SubtleButton("Borrar", { confirm = r }, Modifier.testTag("borrar-informe"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)

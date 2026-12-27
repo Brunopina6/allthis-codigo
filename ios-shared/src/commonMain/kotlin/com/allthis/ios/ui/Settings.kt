@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -299,7 +301,7 @@ fun SettingsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Screen)
                     SwitchRow("Guardar los códigos QR leídos", data.qrHistory, store::setQrHistory, Modifier.testTag("historial-qr"),
                         subtitle = "En el historial de Leer códigos. Los que creas solo se guardan si lo pides")
                     Text("Los datos de ejemplo se marcan como tales y nunca se mezclan con los tuyos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SubtleButton("Añadir ejemplos", { store.addDemo(); message = "Datos de ejemplo añadidos" }, Modifier.testTag("anadir-ejemplos"), icon = AllThisIcons.Add)
                         if (Demo.has(data)) SubtleButton("Eliminar ejemplos", { store.removeDemo(); message = "Datos de ejemplo eliminados. Lo tuyo sigue igual." },
                             Modifier.testTag("eliminar-ejemplos"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)
@@ -350,7 +352,7 @@ private fun ProfileCard(data: AppData, store: Store, onMessage: (String?) -> Uni
             Spacer(Modifier.width(12.dp))
             AllThisTextField(data.userName, store::setUserName, "Tu nombre (para el saludo)", Modifier.weight(1f).testTag("nombre"))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SubtleButton(if (data.avatarPath.isBlank()) "Elegir foto" else "Cambiar foto", {
                 // La foto se guarda sin ubicación ni datos de la cámara, en la carpeta de la app; la original no se toca.
                 Device.photoWithoutLocation { p, err ->
@@ -381,7 +383,7 @@ internal fun NavLine(icon: ImageVector, title: String, subtitle: String, modifie
         Icon(icon, null, tint = ThemeState.current.accent, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
+            WordText(title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         }
         Icon(AllThisIcons.Arrow, null, tint = AllThisColors.InkMuted)

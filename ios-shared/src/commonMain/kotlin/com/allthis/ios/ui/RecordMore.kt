@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import com.allthis.core.designsystem.component.WordText
 import com.allthis.core.designsystem.component.spokenName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -82,7 +85,7 @@ internal fun CycleCalendarCard(records: List<Rec>, typicalCycle: Int = 0, typica
     AllThisCard(Modifier.fillMaxWidth().testTag("ciclo-calendario")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton({ ym-- }, Modifier.testTag("ciclo-mes-anterior")) { Icon(AllThisIcons.ChevronLeft, "Mes anterior", tint = AllThisColors.Ink) }
-            Text(Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink,
+            WordText(Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink,
                 textAlign = TextAlign.Center, modifier = Modifier.weight(1f).testTag("ciclo-mes"))
             IconButton({ ym++ }, Modifier.testTag("ciclo-mes-siguiente")) { Icon(AllThisIcons.ChevronRight, "Mes siguiente", tint = AllThisColors.Ink) }
         }
@@ -91,7 +94,7 @@ internal fun CycleCalendarCard(records: List<Rec>, typicalCycle: Int = 0, typica
             Row(Modifier.fillMaxWidth()) {
                 for (i in 0 until 7) {
                     val c = week.getOrNull(i)
-                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
                         if (c != null) CycleDayCell(c, today, onDay)
                     }
                 }
@@ -108,20 +111,20 @@ private fun CycleDayCell(d: CycleCalendar.Day, today: kotlinx.datetime.LocalDate
     val bg = when { d.period -> AllThisColors.Pink; d.predicted -> AllThisColors.PinkContainer; d.fertile -> AllThisColors.TealContainer; else -> Color.Transparent }
     val fg = when { d.period -> AllThisColors.OnAccent; d.predicted -> AllThisColors.Pink; d.fertile -> AllThisColors.Teal; else -> AllThisColors.Ink }
     val desc = CycleCalendar.describe(d)
+    // Se toca la casilla entera, no solo el círculo.
+    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = desc }.testTag("ciclo-dia-${d.date}").pressable { onDay(d.date.toString(), d.dayId) }, contentAlignment = Alignment.Center) {
     Box(
-        Modifier.fillMaxSize().clip(CircleShape).background(bg)
-            .then(if (d.date == today) Modifier.border(2.dp, AllThisColors.SageDark, CircleShape) else if (d.predicted) Modifier.border(1.dp, AllThisColors.Pink, CircleShape) else Modifier)
-            .semantics { contentDescription = desc }
-            .testTag("ciclo-dia-${d.date}")
-            .pressable { onDay(d.date.toString(), d.dayId) },
+        Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).clip(CircleShape).background(bg)
+            .then(if (d.date == today) Modifier.border(2.dp, AllThisColors.SageDark, CircleShape) else if (d.predicted) Modifier.border(1.dp, AllThisColors.Pink, CircleShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Text(d.date.day.toString(), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (d.date == today) FontWeight.Bold else FontWeight.Normal), color = fg)
+        WordText(d.date.day.toString(), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (d.date == today) FontWeight.Bold else FontWeight.Normal), color = fg)
         // Marcas pequeñas: lavanda = relaciones; gris = síntomas, ánimo o nota.
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             if (d.sex) Box(Modifier.size(5.dp).clip(CircleShape).background(if (d.period) AllThisColors.OnAccent else AllThisColors.Lavender))
             if (d.notes) Box(Modifier.size(5.dp).clip(CircleShape).background(if (d.period) AllThisColors.OnAccent else AllThisColors.InkSoft))
         }
+    }
     }
 }
 
@@ -268,7 +271,7 @@ internal fun PantryEndCard(r: Rec, store: Store) {
     AllThisCard(Modifier.fillMaxWidth().testTag("despensa-fin")) {
         if (!r.done) {
             CardTitle("¿Se ha acabado?")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubtleButton(PantryEnd.USED, { store.finishPantry(r.id, PantryEnd.USED) }, Modifier.testTag("despensa-gastado"), icon = AllThisIcons.Check)
                 SubtleButton(PantryEnd.WASTED, { store.finishPantry(r.id, PantryEnd.WASTED) }, Modifier.testTag("despensa-tirado"), icon = AllThisIcons.Close)
             }

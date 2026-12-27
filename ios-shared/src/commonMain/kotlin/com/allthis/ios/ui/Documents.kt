@@ -300,7 +300,7 @@ fun DocumentsScreen(data: AppData, store: Store, go: (Screen) -> Unit, onBack: (
                             }
                             RecordSpecs.documents.badge(r, today)?.let { BadgePill(it) }
                         }
-                        Row {
+                        FlowRow {
                             SubtleButton("Adjuntar archivo", { pickFiles(r.id) }, Modifier.testTag("adjuntar-${r.id}"), icon = AllThisIcons.Attach)
                             SubtleButton("De AllThis", { attachTo = r.id; fromApp = true })
                         }
@@ -456,11 +456,11 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                             Text((if (isLink) "Enlace" else "${formatBytes(d.size)} · ${d.source}") + " · ${Format.date(Format.dayOf(d.createdAt))}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
                         }
                     }
-                    if (isLink) Row {
+                    if (isLink) FlowRow {
                         // Como Android: un enlace solo se abre después de confirmarlo.
                         SubtleButton("Abrir enlace", { confirmUrl = true }, Modifier.testTag("abrir-enlace"), icon = AllThisIcons.OpenExternal)
                         SubtleButton("Compartir", { BackupFiles.shareText(listOf(d.title, d.url).filter { it.isNotBlank() }.distinct().joinToString("\n")) }, Modifier.testTag("compartir-documento"), icon = AllThisIcons.Share)
-                    } else Row {
+                    } else FlowRow {
                         SubtleButton("Ver", { if (FileIo.exists(d.path)) FileIo.preview(d.path) else msg = "No se encuentra el archivo en este iPhone." }, Modifier.testTag("ver-documento"), icon = AllThisIcons.Visibility)
                         // Como «Ver»: si el archivo ya no está (copia restaurada sin archivos, por ejemplo) se dice, en vez de abrir una hoja vacía.
                         SubtleButton("Compartir", { if (FileIo.exists(d.path)) Device.share(d.path) else msg = "No se encuentra el archivo en este iPhone: no se puede compartir." },
@@ -482,7 +482,7 @@ private fun DocDetailScreen(d: DocItem, store: Store, onBack: () -> Unit, go: (S
                     found.notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
                     Text("Revísalo: la lectura automática puede equivocarse. No se guarda nada hasta que pulses «Guardar cambios».",
                         style = MaterialTheme.typography.labelSmall, color = AllThisColors.InkMuted)
-                    Row {
+                    FlowRow {
                         SubtleButton("Rellenar", {
                             found.category?.let { category = it }
                             found.number?.let { reference = it }

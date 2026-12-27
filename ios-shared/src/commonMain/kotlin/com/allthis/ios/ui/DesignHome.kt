@@ -162,7 +162,7 @@ private fun NewDesignDialog(close: () -> Unit, create: (String, Int, Int) -> Str
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 (Designs.sizes + null).forEach { s ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(Radii.md)).pressable { size = s; problem = null }.semantics(mergeDescendants = true) { selected = s == size; role = Role.RadioButton }
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(Radii.md)).pressable(role = Role.RadioButton) { size = s; problem = null }.semantics(mergeDescendants = true) { selected = s == size }
                             .testTag("diseno-tamano-${s?.let { Designs.sizes.indexOf(it) } ?: "propio"}"),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {

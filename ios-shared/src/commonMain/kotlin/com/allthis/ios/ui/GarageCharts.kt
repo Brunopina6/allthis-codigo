@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -181,7 +182,7 @@ fun GarageTripsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Scre
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("minutos-trayectos"))
                     if (s.withoutKm > 0) Text("${s.withoutKm} ${if (s.withoutKm == 1) "trayecto sin km" else "trayectos sin km"}: complétalos para la declaración.",
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger)
-                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         SubtleButton(price?.let { "Coste: ${Trips.formatPrice(it)}" } ?: "Coste por km", { editingPrice = true }, Modifier.testTag("precio-km"), icon = AllThisIcons.Wallet)
                         SubtleButton("Exportar CSV", {
                             if (s.count == 0) msg = "No hay trayectos en este mes."
@@ -219,7 +220,7 @@ fun GarageTripsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Scre
             // Inicio y fin con CarPlay, Bluetooth o «Conducción» a través de Atajos (10-dic, plan 3.5).
             item(key = "coche-automatico") { SubtleButton("Trayectos automáticos con Atajos ›", { go(Screen.CarAuto) }, Modifier.testTag("trayectos-ir-coche"), icon = AllThisIcons.Car) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     SubtleButton("Añadir trayecto", { go(Screen.RecordEdit("drive", null)) }, Modifier.testTag("anadir-trayecto"), icon = AllThisIcons.Add)
                     SubtleButton("Todos los trayectos ›", { go(Screen.Records("garage.trips")) })
                 }
@@ -262,8 +263,8 @@ fun GarageTripsScreen(data: AppData, store: Store, onBack: () -> Unit, go: (Scre
 @Composable
 private fun TripCell(title: String, km: String, count: String, costCents: Long?, modifier: Modifier) {
     Column(modifier) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = AllThisColors.InkSoft)
-        Text(km, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
+        com.allthis.core.designsystem.component.WordText(title, style = MaterialTheme.typography.labelLarge, color = AllThisColors.InkSoft)
+        com.allthis.core.designsystem.component.WordText(km, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink)
         Text(listOfNotNull(count, costCents?.let(Format::money)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
     }
 }

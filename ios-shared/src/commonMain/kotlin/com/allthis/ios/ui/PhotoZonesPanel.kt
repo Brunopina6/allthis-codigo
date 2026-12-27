@@ -113,7 +113,7 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
     } }
     find.error?.let { Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp)) {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-zona-buscar-error"))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { SubtleButton("Reintentar", { find.start(find.last) }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-buscar-reintentar"), enabled = room); SubtleButton("Cerrar", find::stop, Modifier.heightIn(min = 48.dp).testTag("editor-zona-buscar-cerrar")) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { SubtleButton("Reintentar", { find.start(find.last) }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-buscar-reintentar"), enabled = room); SubtleButton("Cerrar", find::stop, Modifier.heightIn(min = 48.dp).testTag("editor-zona-buscar-cerrar")) }
     } }
     val bringing = backStatus(p.id)
     if (!room) Text("Caben ${PhotoZone.LIMIT} zonas. Quita una para poner otra.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-zona-tope"))

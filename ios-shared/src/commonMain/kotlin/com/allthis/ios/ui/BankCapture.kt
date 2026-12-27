@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -225,11 +226,11 @@ fun BankCaptureScreen(store: Store, onBack: () -> Unit, onCuts: () -> Unit) {
                     // excepción, y se dice aquí antes de pedirlo (revisión del 10-dic).
                     Soft("En este buzón sí se copia: el importe, el comercio y la tarjeta de cada recordatorio de «${ExpenseCapture.LIST_NAME}» se guardan como gasto en Finanzas. " +
                         "Es la única lista que AllThis copia; el texto del permiso de iOS habla de tus otros Recordatorios.", Modifier.testTag("captura-buzon-aviso-gastos"))
-                    Row {
+                    FlowRow {
                         SubtleButton("Preparar", { consent = false; Inboxes.prepare(store, ExpenseCapture.INBOX_KEY) { msg = it } }, Modifier.testTag("captura-buzon-seguir"), icon = AllThisIcons.Check)
                         SubtleButton("Cancelar", { consent = false }, Modifier.testTag("captura-buzon-cancelar"))
                     }
-                } else Row {
+                } else FlowRow {
                     SubtleButton(if (prepared) "Preparar otra vez" else "Preparar", { if (prepared) Inboxes.prepare(store, ExpenseCapture.INBOX_KEY) { msg = it } else consent = true },
                         Modifier.testTag("captura-buzon-preparar"), icon = AllThisIcons.Check)
                     SubtleButton("Revisar ahora", {

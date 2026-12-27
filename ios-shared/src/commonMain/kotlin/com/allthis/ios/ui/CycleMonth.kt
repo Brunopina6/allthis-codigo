@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -69,7 +71,7 @@ internal fun CycleMonth(records: List<Rec>, typicalCycle: Int, typicalPeriod: In
     AllThisCard(Modifier.fillMaxWidth().testTag("ciclo-cal")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton({ stored = ym - 1 }, Modifier.testTag("ciclo-cal-anterior")) { Icon(AllThisIcons.ChevronLeft, "Mes anterior", tint = AllThisColors.Ink) }
-            Text(Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink,
+            WordText(Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink,
                 textAlign = TextAlign.Center, modifier = Modifier.weight(1f).testTag("ciclo-cal-mes"))
             IconButton({ stored = ym + 1 }, Modifier.testTag("ciclo-cal-siguiente")) { Icon(AllThisIcons.ChevronRight, "Mes siguiente", tint = AllThisColors.Ink) }
         }
@@ -84,7 +86,7 @@ internal fun CycleMonth(records: List<Rec>, typicalCycle: Int, typicalPeriod: In
             Row(Modifier.fillMaxWidth()) {
                 for (i in 0 until 7) {
                     val c = week.getOrNull(i)
-                    Box(Modifier.weight(1f).aspectRatio(1f).padding(2.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
                         if (c != null) MonthCell(c, today, pal, onDay)
                     }
                 }
@@ -130,21 +132,21 @@ private fun MonthCell(d: CycleCalendar.Day, today: LocalDate, pal: CyclePalette,
         else -> AllThisColors.Ink
     }
     val desc = CycleCalendar.describe(d) + if (isToday) ", hoy" else ""
+    // Se toca la casilla entera, no solo el círculo.
+    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { contentDescription = desc }.testTag("ciclo-cal-dia-${d.date}").pressable { onDay(d.date.toString()) }, contentAlignment = Alignment.Center) {
     Box(
-        Modifier.fillMaxSize().clip(CircleShape).background(bg)
+        Modifier.fillMaxWidth().aspectRatio(1f).padding(2.dp).clip(CircleShape).background(bg)
             .then(if (d.predicted && !d.period) Modifier.dashedCircle(pal.period) else Modifier)
             .then(if (d.ovulation) Modifier.border(2.dp, pal.ovulation, CircleShape) else Modifier)
-            .then(if (isToday) Modifier.padding(1.dp).border(2.dp, AllThisColors.SageDark, CircleShape) else Modifier)
-            .semantics { contentDescription = desc }
-            .testTag("ciclo-cal-dia-${d.date}")
-            .pressable { onDay(d.date.toString()) },
+            .then(if (isToday) Modifier.padding(1.dp).border(2.dp, AllThisColors.SageDark, CircleShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Text(d.date.day.toString(), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal), color = fg)
+        WordText(d.date.day.toString(), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal), color = fg)
         if (d.ovulation) Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp).size(4.dp).clip(CircleShape).background(pal.ovulation))
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             if (d.notes) Box(Modifier.size(4.dp).clip(CircleShape).background(if (d.period) pal.onPeriod else AllThisColors.InkSoft))
             if (d.sex) Box(Modifier.size(4.dp).clip(CircleShape).background(if (d.period) pal.onPeriod else AllThisColors.Lavender))
         }
+    }
     }
 }

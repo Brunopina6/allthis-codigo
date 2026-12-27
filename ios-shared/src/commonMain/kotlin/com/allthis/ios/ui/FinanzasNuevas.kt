@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -305,7 +306,7 @@ fun FinanceReportScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         MonthArrow(true, "Año siguiente") { year++; pdf = null }
                     } else {
                         MonthArrow(false) { if (month == 1) { month = 12; year-- } else month--; pdf = null }
-                        Text(Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink,
+                        WordText(Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink,
                             modifier = Modifier.weight(1f).testTag("informe-periodo"))
                         MonthArrow(true) { if (month == 12) { month = 1; year++ } else month++; pdf = null }
                     }

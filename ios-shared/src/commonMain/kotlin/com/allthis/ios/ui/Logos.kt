@@ -108,8 +108,8 @@ internal fun LogoSettings(logo: Int, onLogo: (Int) -> Unit) {
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
                         .border(if (chosen) 2.dp else 1.dp, if (chosen) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(18.dp))
-                        .pressable { onLogo(l) }.padding(10.dp).testTag("logo-$l")
-                        .semantics(mergeDescendants = true) { role = Role.RadioButton; selected = chosen; contentDescription = AppLogo.label(l) },
+                        .pressable(role = Role.RadioButton) { onLogo(l) }.padding(10.dp).testTag("logo-$l")
+                        .semantics(mergeDescendants = true) { selected = chosen; contentDescription = AppLogo.label(l) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Image(painterResource(if (l == AppLogo.ALT) Res.drawable.logo_icono_2 else Res.drawable.logo_icono_1), null,

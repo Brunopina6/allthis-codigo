@@ -1,11 +1,13 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -109,11 +111,9 @@ fun QuickAccessCard(store: Store) {
             }
         }
         Text("Dónde ponerlo", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink, modifier = Modifier.padding(top = 8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AccessPlace.entries.take(2).forEach { p -> SubtleButton(p.title, { place = if (place == p) null else p }, Modifier.testTag("acceso-sitio-${p.name.lowercase()}")) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AccessPlace.entries.drop(2).forEach { p -> SubtleButton(p.title, { place = if (place == p) null else p }, Modifier.testTag("acceso-sitio-${p.name.lowercase()}")) }
+        // En filas que se reparten solas: «Pantalla de inicio» quedaba en una columna de una letra en un iPhone estrecho.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AccessPlace.entries.forEach { p -> SubtleButton(p.title, { place = if (place == p) null else p }, Modifier.testTag("acceso-sitio-${p.name.lowercase()}")) }
         }
         place?.let { p -> Numbered(QuickAccesses.placeSteps(p), Modifier.testTag("acceso-pasos")) }
         Small("AllThis no puede poner sus propios controles ni widgets en iOS (son extensiones: dentro de LiveContainer no se cargan y, instalada directamente, cada una gasta un identificador de la cuenta gratuita). Por eso se usa un atajo de Apple.",
@@ -153,7 +153,7 @@ fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit, onGuide: 
                 AllThisCard(Modifier.fillMaxWidth().testTag("permisos-intro")) {
                     Small("Aquí solo se mira lo que dice iOS: no se vuelve a pedir nada que ya hayas decidido. «Pedir» sale solo si iOS aún no te ha preguntado.")
                     Permissions.notes(info).forEach { Small(it, Modifier.padding(top = 4.dp)) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SubtleButton("Volver a mirar", { round++ }, Modifier.testTag("permisos-refrescar"), icon = AllThisIcons.Refresh)
                         SubtleButton("Abrir Ajustes del iPhone", { Links.open("app-settings:") }, Modifier.testTag("permisos-abrir-ajustes"), icon = AllThisIcons.Settings)
                     }
@@ -179,7 +179,7 @@ fun PermissionsScreen(data: AppData, store: Store, onBack: () -> Unit, onGuide: 
                 val r = rows[i]
                 AllThisCard(Modifier.fillMaxWidth().testTag("permiso-${r.key}")) {
                     Row {
-                        Text(r.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+                        WordText(r.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
                         Text(r.state.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.testTag("permiso-estado-${r.key}"),
                             color = when (r.state) { PermState.GRANTED, PermState.NOT_NEEDED -> AllThisColors.SageDeep; PermState.DENIED, PermState.RESTRICTED -> AllThisColors.Danger; else -> AllThisColors.InkSoft })
                     }
@@ -251,7 +251,7 @@ fun WidgetScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     Small(if (w.folderBookmark.isBlank()) "Todavía no has elegido carpeta." else "Carpeta: ${w.folderName}", Modifier.testTag("widget-carpeta-nombre"))
                     if (w.lastWrittenAt > 0) Small("Último archivo: ${Format.date(Format.dayOf(w.lastWrittenAt))} a las ${Time.hhmm(w.lastWrittenAt)}.", Modifier.testTag("widget-ultimo"))
                     if (w.lastError.isNotBlank()) Small(w.lastError, Modifier.testTag("widget-error"), AllThisColors.Danger)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SubtleButton(if (w.folderBookmark.isBlank()) "Elegir carpeta" else "Cambiar carpeta", {
                             WidgetFolder.pick { p, err ->
                                 if (p != null) {

@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -118,7 +119,7 @@ fun TrashScreen(visible: AppData, all: AppData, store: Store, locked: Set<String
                                 modifier = Modifier.testTag("borrado-ejemplo-${t.id}"))
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         SubtleButton("Recuperar", {
                             message = if (store.restoreTrashed(t.id)) "«${DeletedItems.shownLabel(t)}» ha vuelto a ${t.section}." else "No se pudo recuperar. No se ha cambiado nada."
                         }, Modifier.testTag("recuperar-${t.id}"), icon = AllThisIcons.Restore)

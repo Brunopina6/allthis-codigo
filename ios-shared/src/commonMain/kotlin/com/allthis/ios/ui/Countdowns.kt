@@ -152,7 +152,7 @@ private fun TaskCapsuleCard(t: TaskItem, now: kotlinx.datetime.LocalDateTime, on
         LiquidPill(
             progress = HomeLogic.taskProgress(t, now), liquidTop = pal.liquidTop, liquidBottom = pal.liquidBottom,
             look = PillLook.GLASS, rim = pal.accent, glow = pal.liquidTop,
-            modifier = Modifier.fillMaxWidth().height(118.dp), contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxWidth().height(pillHeight()), contentAlignment = Alignment.Center,
         ) {
             // Mismo velo que las cuentas atrás en los temas oscuros (Amatista, Neón) para que el texto se lea con la cápsula llena.
             val veil = if (AllThisColors.isDark) Modifier.clip(RoundedCornerShape(14.dp)).background(AllThisColors.Surface.copy(alpha = 0.78f)).padding(horizontal = 10.dp, vertical = 4.dp) else Modifier
@@ -173,6 +173,10 @@ private fun TaskCapsuleCard(t: TaskItem, now: kotlinx.datetime.LocalDateTime, on
     }
 }
 
+/** La cápsula crece con la letra del iPhone: con alto fijo, la fecha quedaba aplastada. */
+@Composable
+private fun pillHeight() = 118.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
+
 @Composable
 private fun CountdownCard(e: CountdownEvent, now: kotlinx.datetime.LocalDateTime, seconds: Boolean, family: String?, onOpen: () -> Unit, onPin: () -> Unit) {
     val pal = EventPalettes.byKey(e.color)
@@ -182,7 +186,7 @@ private fun CountdownCard(e: CountdownEvent, now: kotlinx.datetime.LocalDateTime
             lava = Birthdays.isBirthday(e),
             progress = Countdowns.progress(e, now), liquidTop = pal.liquidTop, liquidBottom = pal.liquidBottom,
             look = PillLook.GLASS, rim = pal.accent, glow = pal.liquidTop,
-            modifier = Modifier.fillMaxWidth().height(118.dp), contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxWidth().height(pillHeight()), contentAlignment = Alignment.Center,
         ) {
             // Temas oscuros (Amatista, Neón): el texto es claro y el líquido de la cápsula, pastel; con la cápsula llena no se leía.
             // Un velo del color de la tarjeta detrás del texto lo hace legible en cualquier fase.

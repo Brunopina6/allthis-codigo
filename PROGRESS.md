@@ -1,5 +1,24 @@
 # Progreso
 
+## 27-dic-2026 · Menús y recorridos (hecho en el PC)
+
+- `MedidaMenusTest` abre 495 pantallas y mide títulos, papeles para VoiceOver, tamaño de lo que se toca y palabras partidas, a 430 y 320 puntos y con letra al 200 %. La medida de «antes» era algo menos exigente que la de «después».
+
+| Qué se mide | Antes | Después |
+|---|---|---|
+| Pantallas sin título | 479 | 0 (64 más son combinaciones que la app nunca abre) |
+| Cosas que se tocan sin decir qué son | 1.651 | 0 (2 son del mapa de prueba del PC) |
+| Difíciles de acertar a 430 | 47 | 0 (3 son del mapa de prueba del PC) |
+| Difíciles de acertar a 320 | 155 | Solo los días de los calendarios: 36–39 puntos de ancho por 44 de alto, porque son 7 columnas |
+| Palabras partidas con letra al 200 % | 167 | 19, apuntadas una a una en la prueba |
+
+- Revisión independiente: 1 grave, 7 medianos y 5 leves. Corregidos, salvo lo de «Límites». Los arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila la parte Kotlin (EXIT 0), 111 clases y 1.812 pruebas en el PC. La última batería dio 110 de 111: en «PDF e imágenes» el aviso «Escribe páginas entre 1 y 3» quedaba fuera de la pantalla. Ahora sale fijo arriba; se repitieron las 6 clases afectadas y la compilación de iPhone, todo bien. La app de Android compila (`:app:assembleDebug`, EXIT 0); no se ha probado en un móvil. Fallos provocados: 25; 24 detectados (uno tras añadir su prueba) y 1 que no cambia nada.
+- Capturas ficticias: 252. Miradas Inicio y Agenda en los 15 temas y una selección a 320 y 430 con letra al 100 y 200 %. Las del 150 % están hechas, pero no se han mirado.
+- **Límites:** la primera vez, una palabra larga puede verse un instante antes de encogerse. Algunas filas son un poco más altas. Queda por comprobar en Android si la pantalla de sección cerrada se mete bajo las barras del sistema.
+- **Sin probar en un iPhone:** VoiceOver, el tacto y la letra grande de iOS.
+- Sigue: seguridad defensiva y privacidad.
+
 ## 27-dic-2026 · Vista de tabla de solo lectura (hecho en el PC)
 
 - Aporte de la propuesta «Qotion»: otra vista sobre los mismos datos, sin copiarlos. Solo se guarda qué vista se prefiere. Sin servidor ni servicios nuevos.
@@ -43,6 +62,10 @@
   - Resultado del segundo intento (commit 3bb66c0, ejecución 52045489449): falló. «The action 'Enlazar el framework de Kotlin antes de Xcode' has timed out after 115 minutes». La memoria aguantó (Java entre 6 y 8 GB, hasta 3 GB de intercambio) y el enlace seguía trabajando. No se llegó a compilar Swift ni a crear la IPA.
   - Tercer intento: hasta 240 minutos para ese paso y 330 para el trabajo (gratis en un repositorio público), y el registro dice cuánto tarda cada fase del compilador.
   - Resultado del tercer intento (commit 78ce925, ejecución 52059498388): falló a los 6 minutos, antes de enlazar, por la red de la máquina de GitHub: «Failed to connect to github.com port 443 after 75009 ms» mientras Homebrew compilaba XcodeGen. El cuarto usa el binario oficial de XcodeGen 2.49.1 con su huella comprobada y reintentos.
+  - Resultado del cuarto intento (commit 974aa1c, ejecución 52061429291): el enlace de Kotlin terminó en 2 h 3 min y quedó guardado, pero la máquina de GitHub se perdió en el paso de Xcode a los 57 minutos («The hosted runner lost communication with the server»). Causa sin demostrar.
+  - **Quinto intento (commit 01cc652, ejecución 52080981990): IPA creada.** Limita Xcode a 2 tareas a la vez y Gradle a 5 GB. Xcode tardó 19 minutos con un 86 % de memoria libre.
+- **IPA comprobada en el PC:** 0.18.0 (21), `com.allthis.ios`, arm64, iOS 17 o posterior, 42.945.842 bytes, SHA-256 `53eec4f6bab162b19167d7cae4eb47d98939d768d308b51b805ac56d0c2870cb`. Sin firmar y sin archivos de claves. El código de la app es el mismo que pasó en el simulador. El artefacto «AllThis-ios» caduca el 10-ene-2027.
+- **Sin validar en un iPhone.** No es una publicación. No incluye los menús y recorridos.
 
 ## 27-dic-2026 · Taller de red (CyberLab) conserva lo escrito (hecho en el PC)
 
@@ -1374,7 +1397,7 @@ presupuesto (no hay precios fiables).
 
 | Tema | Estado | Motivo |
 |---|---|---|
-| Plan del 22-dic (encargos ampliados de Codex) | En curso, por bloques completos | Orden: 1) buscador universal con operadores — hecho `7832f63`; 2) **editor de fotos y vídeo** (bloque 1 hecho en el PC, sin probar en iPhone; 1b, fidelidad del original, hecho en el PC; estudio de diseño D1, hecho en el PC el 23-dic; siguen los bloques 2–8 y D2–D7), capacidades gratuitas y premium de las referencias con medios propios o con licencia compatible, plan y matriz en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md` (8 bloques; empieza por la base de proyectos y exportación; Windows no valida AVFoundation, así que cada bloque queda pendiente de simulador/iPhone); 3) comparar dos versiones de un contrato o factura; 4) panel de acciones y multiselección; 5) menús y recorridos; 6) seguridad defensiva y privacidad; 7) reglas dentro de la app; después, lo pendiente de la lista de 20 (CSV de luz, deudas, sobres…). Hecho: vehículos en el mapa `b881281`, trazado oficial `e59e15a`, relaciones `c193cc6` |
+| Plan del 22-dic (encargos ampliados de Codex) | En curso, por bloques completos | Orden: 1) buscador universal con operadores — hecho `7832f63`; 2) **editor de fotos y vídeo** (bloque 1 hecho en el PC, sin probar en iPhone; 1b, fidelidad del original, hecho en el PC; estudio de diseño D1, hecho en el PC el 23-dic; siguen los bloques 2–8 y D2–D7), capacidades gratuitas y premium de las referencias con medios propios o con licencia compatible, plan y matriz en `docs/IOS_EDITOR_MULTIMEDIA_PLAN.md` (8 bloques; empieza por la base de proyectos y exportación; Windows no valida AVFoundation, así que cada bloque queda pendiente de simulador/iPhone); 3) comparar dos versiones de un contrato o factura; 4) panel de acciones y multiselección; 5) menús y recorridos (hecho en el PC el 27-dic); 6) seguridad defensiva y privacidad; 7) reglas dentro de la app; después, lo pendiente de la lista de 20 (CSV de luz, deudas, sobres…). Hecho: vehículos en el mapa `b881281`, trazado oficial `e59e15a`, relaciones `c193cc6` |
 | Enlazar la app y probar en el iPhone todo lo de hoy | Pendiente | El Kotlin de iPhone compila en Windows; enlazar y el Swift necesitan macOS / GitHub Actions; sin gasto ni subida |
 | Suite de escritorio completa | Hecha (19-dic, sobre `7fd32d7`) | 154 clases en 12 grupos en serie: 2.004 pruebas, 0 fallos. Antes, sobre `46b0e2d`: 1.996. Antes, sobre `a458c5f`: 151 clases en 12 grupos en serie: 1.955 pruebas, 0 fallos. Antes, sobre `91c0065`: 149 clases en 12 grupos en serie: 1.931 pruebas, 0 fallos (un corte por memoria paró el grupo 1, que se repitió entero). Antes, sobre `1b7948b`: 1.912. Después cambió solo el mover archivos de Device Tools: repetidas las 4 clases que usan el TV simulado y `ArquitecturaTest`. Una omitida a propósito: `BuscadorArchivosTest.redReal` (necesita Internet, `ALLTHIS_RED=1`). Segundos por grupo (0–11): 47, 42, 46, 38, 46, 123, 93, 156, 56, 51, 23, 56 |
 | Compilar Android tras tocar archivos compartidos (`HomeDecor.kt`, `Inputs.kt`) | Hecho (19-dic) | `:app:assembleDebug` sin conexión con el botón nuevo y la pestaña Tarjetas, salida 0. Falta verlo en un móvil |

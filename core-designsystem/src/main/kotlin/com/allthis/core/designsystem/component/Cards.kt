@@ -1,5 +1,6 @@
 package com.allthis.core.designsystem.component
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 
@@ -7,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +41,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -58,9 +64,9 @@ fun Modifier.softShadow(elevation: Dp = 10.dp, shape: Shape = RoundedCornerShape
         spotColor = AllThisColors.Shadow.copy(alpha = if (AllThisColors.isDark) 0.6f else 0.16f),
     )
 
-/** Clic con escala y háptica configurable. */
+/** Clic con escala y háptica configurable. [role]: un botón, salvo que sea una casilla, una pestaña… Lo dice TalkBack; en el iPhone Compose solo traduce botón, lista, imagen e interruptor, así que el estado va además en `selected` o en la descripción. */
 @Composable
-fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
+fun Modifier.pressable(enabled: Boolean = true, role: Role? = Role.Button, onClick: () -> Unit): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val prefs = LocalVisualPrefs.current
@@ -68,7 +74,7 @@ fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier {
     val scale by animateFloatAsState(if (pressed && prefs.animationsEnabled) 0.97f else 1f, spring(stiffness = 700f), label = "press")
     return this
         .scale(scale)
-        .clickable(interactionSource = interaction, indication = null, enabled = enabled) {
+        .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role) {
             if (prefs.hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         }
@@ -148,7 +154,7 @@ fun SectionHeader(
         Icon(icon, null, tint = iconTint, modifier = Modifier.size(30.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp), color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp), color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing?.invoke()
@@ -229,7 +235,7 @@ fun IconBadge(icon: ImageVector, container: Color, tint: Color, modifier: Modifi
 fun EmptyState(icon: ImageVector, title: String, message: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     Column(modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         IconBadge(icon, AllThisColors.SageContainer, AllThisColors.SageDark, size = 64.dp)
-        Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
+        WordText(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
         Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         action?.invoke()
     }
@@ -271,11 +277,9 @@ internal fun decimalEs(value: Double, decimals: Int): String {
  */
 @Composable
 fun LockedPanel(title: String, message: String, onUnlock: () -> Unit, modifier: Modifier = Modifier, error: String? = null, buttonLabel: String = "Desbloquear") {
-    Column(
-        modifier.fillMaxSize().background(AllThisColors.Background).padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
+    // Centrado si cabe y, si no (móvil pequeño con la letra grande), se desplaza: antes el botón de desbloquear quedaba fuera de la pantalla.
+    Box(modifier.fillMaxSize().background(AllThisColors.Background), contentAlignment = Alignment.Center) {
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         AllThisMark(size = 64.dp)
         Spacer(Modifier.height(24.dp))
         IconBadge(com.allthis.core.designsystem.icon.AllThisIcons.Lock, AllThisColors.SageContainer, AllThisColors.SageDark, size = 56.dp)
@@ -289,5 +293,6 @@ fun LockedPanel(title: String, message: String, onUnlock: () -> Unit, modifier: 
         }
         Spacer(Modifier.height(28.dp))
         PrimaryButton(buttonLabel, onUnlock, icon = com.allthis.core.designsystem.icon.AllThisIcons.Fingerprint)
+    }
     }
 }

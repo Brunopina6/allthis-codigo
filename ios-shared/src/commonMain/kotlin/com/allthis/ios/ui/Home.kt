@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -618,7 +619,7 @@ private fun EventCard(e: com.allthis.ios.data.CountdownEvent, now: kotlinx.datet
             IconBadge(EventIcons.byKey(e.icon), pal.container, pal.accent, size = 42.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(e.title, color = AllThisColors.Ink, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    WordText(e.title, color = AllThisColors.Ink, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (e.pinned) Icon(AllThisIcons.Pin, "Destacada", tint = AllThisColors.InkMuted, modifier = Modifier.padding(start = 6.dp).size(14.dp))
                 }
                 Text("${Countdowns.remainingText(e, now)} · ${Countdowns.whenText(e, now)}", color = AllThisColors.InkSoft, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -647,7 +648,7 @@ private fun UpcomingRow(e: com.allthis.ios.data.CountdownEvent, now: kotlinx.dat
         Spacer(Modifier.width(8.dp))
         IconBadge(EventIcons.byKey(e.icon), pal.container, pal.accent, size = 38.dp)
         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            Text(e.title, color = AllThisColors.Ink, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            WordText(e.title, color = AllThisColors.Ink, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(Countdowns.whenText(e, now), color = AllThisColors.InkSoft, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(Modifier.width(96.dp).padding(start = 8.dp)) {
@@ -708,7 +709,7 @@ private fun Stat(value: String, label: String, icon: ImageVector, container: Col
 internal fun HomeSectionTitle(text: String, action: String?, actionDescription: String? = null, onAction: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // Para VoiceOver el título es un encabezado (se salta de uno a otro con el rotor).
-        Text(text, style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp), color = AllThisColors.Heading,
+        WordText(text, style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp), color = AllThisColors.Heading,
             modifier = Modifier.weight(1f).semantics { heading() })
         // «Ver todos» a secas no dice qué abre: VoiceOver lee [actionDescription] («Ver todas las cuentas atrás») y que es un botón.
         if (action != null) Text(action, style = MaterialTheme.typography.labelLarge, color = AllThisColors.Sage,
@@ -719,14 +720,18 @@ internal fun HomeSectionTitle(text: String, action: String?, actionDescription: 
 
 @Composable
 private fun TaskLine(t: TaskItem, overdue: Boolean, todayIso: String, onToggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(24.dp).clip(CircleShape).background(if (t.done) AllThisColors.Sage else Color.Transparent)
-                .border(2.dp, if (overdue) AllThisColors.Danger else AllThisColors.Sage, CircleShape).pressable(onClick = onToggle)
-                .semantics { role = Role.Checkbox; contentDescription = if (t.done) "Marcar como pendiente: ${t.title}" else "Marcar como hecha: ${t.title}" },
-            contentAlignment = Alignment.Center,
-        ) { if (t.done) Icon(AllThisIcons.Check, null, tint = AllThisColors.OnAccent, modifier = Modifier.size(16.dp)) }
-        Spacer(Modifier.width(12.dp))
+            // El círculo mide 24; lo que se toca, 44 de alto (con las tareas seguidas costaba acertar).
+            Modifier.width(36.dp).height(44.dp).pressable(role = Role.Checkbox, onClick = onToggle)
+                .semantics { contentDescription = if (t.done) "Marcar como pendiente: ${t.title}" else "Marcar como hecha: ${t.title}" },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.size(24.dp).clip(CircleShape).background(if (t.done) AllThisColors.Sage else Color.Transparent)
+                .border(2.dp, if (overdue) AllThisColors.Danger else AllThisColors.Sage, CircleShape), contentAlignment = Alignment.Center) {
+                if (t.done) Icon(AllThisIcons.Check, null, tint = AllThisColors.OnAccent, modifier = Modifier.size(16.dp))
+            }
+        }
         Text(t.title, style = MaterialTheme.typography.bodyLarge, color = if (t.done) AllThisColors.InkMuted else AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             textDecoration = if (t.done) TextDecoration.LineThrough else null)
         HomeLogic.agendaTime(t, overdue, todayIso)?.let {
@@ -738,7 +743,7 @@ private fun TaskLine(t: TaskItem, overdue: Boolean, todayIso: String, onToggle: 
 /** Recordatorio de «Hoy» con campana (sin casilla), como en Android; al tocarlo abre Tareas. */
 @Composable
 private fun ReminderLine(t: TaskItem, todayIso: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable(onClick = onClick).padding(vertical = 6.dp).testTag("recordatorio-${t.id}"),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable(onClick = onClick).heightIn(min = 44.dp).padding(vertical = 6.dp).testTag("recordatorio-${t.id}"),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(AllThisIcons.Bell, "Recordatorio", tint = AllThisColors.Bell, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(13.dp))
@@ -761,6 +766,6 @@ private fun SpaceTile(id: String, name: String, ready: Boolean, pinned: Boolean,
             if (pinned) Icon(AllThisIcons.Pin, "Fijado", tint = st.accent, modifier = Modifier.size(14.dp))
             else if (ready) Box(Modifier.size(8.dp).clip(CircleShape).background(AllThisColors.Sage))
         }
-        Text(name, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp), color = if (AllThisColors.isDark) Color.White else AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        WordText(name, style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 17.sp), color = if (AllThisColors.isDark) Color.White else AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

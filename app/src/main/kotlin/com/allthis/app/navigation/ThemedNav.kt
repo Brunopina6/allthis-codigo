@@ -149,8 +149,8 @@ private fun BarItem(tab: ThemeTab, selected: Boolean, layout: HomeLayout, modifi
     }
     Box(modifier.fillMaxSize().padding(vertical = 6.dp, horizontal = 1.dp), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(bg).pressable(onClick = onClick)
-                .semantics(mergeDescendants = true) { role = Role.Tab; this.selected = selected; contentDescription = tab.label },
+            Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp)).background(bg).pressable(role = Role.Tab, onClick = onClick)
+                .semantics(mergeDescendants = true) { this.selected = selected; contentDescription = tab.label },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = fg, modifier = Modifier.size(27.dp))

@@ -207,8 +207,8 @@ internal fun ItemPanel(
 @Composable
 internal fun Toggle(label: String, on: Boolean?, tag: String, radio: Boolean = false, onClick: () -> Unit) = Box(
     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(Radii.pill)).background(if (on == true) AllThisColors.SageContainer else AllThisColors.Surface)
-        .border(1.dp, if (on == true) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable(onClick = onClick)
-        .semantics { role = if (radio) Role.RadioButton else Role.Button; if (on != null) { selected = on; if (!radio) stateDescription = if (on) "Activado" else "Desactivado" } }.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
+        .border(1.dp, if (on == true) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable(role = if (radio) Role.RadioButton else Role.Button, onClick = onClick)
+        .semantics { if (on != null) { selected = on; if (!radio) stateDescription = if (on) "Activado" else "Desactivado" } }.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
     contentAlignment = Alignment.Center,
 ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on == true) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
 
@@ -242,7 +242,7 @@ internal fun LayersPanel(p: DesignPage, selected: Set<Int>, onSelect: (Int) -> U
 
 @Composable
 private fun LayerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, enabled: Boolean, down: Boolean = false, onClick: () -> Unit) = Box(
-    Modifier.size(48.dp).clip(CircleShape).pressable(enabled, onClick).semantics { contentDescription = label; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.testTag(tag), contentAlignment = Alignment.Center,
+    Modifier.size(48.dp).clip(CircleShape).pressable(enabled, onClick = onClick).semantics { contentDescription = label; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.testTag(tag), contentAlignment = Alignment.Center,
 ) { Icon(icon, null, tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.45f), modifier = Modifier.size(20.dp).then(if (down) Modifier.rotate(180f) else Modifier)) }
 
 @Composable

@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -259,7 +260,7 @@ fun SharedSpendScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 AllThisCard(Modifier.fillMaxWidth().testTag("medias-pendiente-${s.id}")) {
                     Text("${s.person} te debe ${Format.money(s.owedCents)}", color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold)
                     Soft("De «${Merchant.display(FinMath.merchantOf(e)).ifBlank { e.category }}» (${Format.money(e.cents)}, ${Format.date(e.date)})" + if (s.isDemo) " · ejemplo" else "")
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
                         SubtleButton("Ya me lo ha devuelto", { store.settleShareManually(s.id) }, Modifier.testTag("medias-devuelto-${s.id}"))
                         SubtleButton("Quitar", { store.removeShare(s.id) }, Modifier.testTag("medias-quitar-${s.id}"), color = AllThisColors.Danger)
                     }

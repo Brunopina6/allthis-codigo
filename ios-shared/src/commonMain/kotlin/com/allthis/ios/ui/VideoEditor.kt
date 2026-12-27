@@ -239,7 +239,7 @@ private fun Transport(desk: VideoDesk) = BoxWithConstraints(Modifier.fillMaxWidt
 private fun Tool(icon: ImageVector, label: String, tag: String, enabled: Boolean, modifier: Modifier, says: String = label, onClick: () -> Unit) {
     val tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.55f); val d = LocalDensity.current
     Column(
-        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(Radii.md)).pressable(enabled, onClick)
+        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(Radii.md)).pressable(enabled, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.padding(horizontal = 2.dp, vertical = 6.dp).testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {

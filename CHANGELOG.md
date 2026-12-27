@@ -1,5 +1,15 @@
 # Changelog
 
+## Sin versión · Menús y recorridos · 27-dic-2026 · sin publicar
+
+- Con letra grande o en un iPhone estrecho, los botones pasan a la línea de abajo en vez de aplastarse, y las palabras no se parten por la mitad.
+- Botones, casillas y días de los calendarios más fáciles de acertar.
+- VoiceOver recibe los títulos de cada pantalla y sabe qué es un botón, una casilla o una opción.
+- «Añadir › Gasto» abre Finanzas en el formulario, con el importe listo para escribir. «Añadir › Repostaje» va a los repostajes de tu coche.
+- Corregido: con letra muy grande no se veía el botón «Crear la bóveda», una hoja no se podía desplazar, la fecha de una cuenta atrás salía aplastada y no se leía el nombre del empleo en Trabajo.
+- «PDF e imágenes»: los avisos salen siempre a la vista, arriba.
+- Los temas y sus colores no cambian.
+
 ## Sin versión · Ver los registros en tabla · 27-dic-2026 · sin publicar
 
 - Suscripciones, pedidos, gestiones, inventario, turnos y casi todas las listas se pueden ver también en tabla, con 5 registros o más.

@@ -1,5 +1,6 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -79,10 +80,9 @@ fun CustomizeHomeScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 AllThisCard(Modifier.fillMaxWidth()) {
                     val order = HomeSections.ordered(data.homeOrder)
                     order.forEachIndexed { i, key ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                SwitchRow(HomeSections.label(key), key !in data.homeHidden, { v -> store.setHomeHidden(key, !v) }, Modifier.testTag("tarjeta-$key"))
-                            }
+                        BesideOrBelow({ m -> Column(m) {
+                            SwitchRow(HomeSections.label(key), key !in data.homeHidden, { v -> store.setHomeHidden(key, !v) }, Modifier.testTag("tarjeta-$key"))
+                        } }) {
                             Arrows(i > 0, i < order.lastIndex, "tarjeta-$key", { store.moveHomeSection(key, -1) }, { store.moveHomeSection(key, 1) })
                         }
                     }
@@ -101,8 +101,7 @@ fun CustomizeHomeScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         val tiles = homeTiles(data)
                         val ids = tiles.map { it.id }
                         tiles.forEachIndexed { i, t ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(t.node.name + if (t.pinned) " (fijado)" else "", style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+                            BesideOrBelow({ m -> WordText(t.node.name + if (t.pinned) " (fijado)" else "", m, MaterialTheme.typography.bodyLarge, AllThisColors.Ink) }, Modifier.padding(vertical = 2.dp)) {
                                 if (t.pinned) IconButton({ store.setPinnedNode(t.id, false) }, Modifier.testTag("desfijar-${t.id}")) {
                                     Icon(AllThisIcons.Close, "Quitar de Inicio: ${t.node.name}", tint = AllThisColors.InkSoft)
                                 }
@@ -116,6 +115,13 @@ fun CustomizeHomeScreen(data: AppData, store: Store, onBack: () -> Unit) {
             }
         }
     }
+}
+
+/** Un nombre con sus botones al lado o, con la letra muy grande, debajo (si no, el nombre se queda sin sitio). */
+@Composable
+internal fun BesideOrBelow(name: @Composable (Modifier) -> Unit, modifier: Modifier = Modifier, buttons: @Composable () -> Unit) {
+    if (com.allthis.core.designsystem.component.stacked()) Column(modifier.fillMaxWidth()) { name(Modifier.fillMaxWidth()); Row(Modifier.align(Alignment.End)) { buttons() } }
+    else Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { name(Modifier.weight(1f)); buttons() }
 }
 
 @Composable

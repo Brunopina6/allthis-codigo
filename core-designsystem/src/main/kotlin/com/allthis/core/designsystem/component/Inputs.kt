@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -134,7 +135,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         contentPadding = PaddingValues(horizontal = 22.dp, vertical = 6.dp),
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+        WordText(text, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -143,7 +144,7 @@ fun SubtleButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
     val tint = if (enabled) color else AllThisColors.InkMuted
     TextButton(onClick = onClick, modifier = modifier, enabled = enabled) {
         if (icon != null) { Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, color = tint, style = MaterialTheme.typography.labelLarge)
+        WordText(text, color = tint, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -155,7 +156,7 @@ fun Modifier.spokenName(name: String): Modifier = semantics { contentDescription
 fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String? = null, enabled: Boolean = true) {
     Row(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted)
+            WordText(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         }
         Switch(
@@ -168,7 +169,8 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
 /** Fila de selección tipo «chip» con varias opciones. */
 @Composable
 fun <T> ChoiceChips(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // El margen separa dos grupos seguidos: cada opción conserva 44 puntos para el dedo.
+    androidx.compose.foundation.layout.FlowRow(modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o ->
             val sel = o == selected
             Box(
@@ -178,8 +180,10 @@ fun <T> ChoiceChips(options: List<T>, selected: T, label: (T) -> String, onSelec
                     .pressable { onSelect(o) }
                     // No solo por el color: el lector de pantalla dice cuál está elegida.
                     .semantics { this.selected = sel }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-            ) { Text(label(o), style = MaterialTheme.typography.labelLarge, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft) }
+                    // 40 de alto y 8 entre filas: 48 puntos para el dedo sin que se pisen.
+                    .heightIn(min = 40.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) { WordText(label(o), style = MaterialTheme.typography.labelLarge, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft) }
         }
     }
 }
@@ -187,7 +191,7 @@ fun <T> ChoiceChips(options: List<T>, selected: T, label: (T) -> String, onSelec
 @Composable
 fun ColorDot(color: Color, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
-        modifier.size(38.dp).clip(CircleShape).background(color)
+        modifier.size(40.dp).clip(CircleShape).background(color)
             .border(if (selected) 3.dp else 1.dp, if (selected) AllThisColors.SageDeep else Color.White, CircleShape)
             .pressable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -197,7 +201,7 @@ fun ColorDot(color: Color, selected: Boolean, onClick: () -> Unit, modifier: Mod
 @Composable
 fun FormSection(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()) {
-        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = AllThisColors.InkMuted, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+        Text(title.uppercase(), style = MaterialTheme.typography.labelMedium, color = AllThisColors.InkMuted, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp).semantics { heading() })
         AllThisCard(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) { content() }
     }
 }
@@ -214,7 +218,7 @@ fun ScreenTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modi
             }
         }
         if (icon != null) { Icon(icon, null, tint = AllThisColors.SageDark, modifier = Modifier.size(28.dp)); Spacer(Modifier.width(10.dp)) }
-        FitText(title, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), AllThisColors.Ink, Modifier.weight(1f), oneLine = LocalLowScreen.current)
+        FitText(title, MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), AllThisColors.Ink, Modifier.weight(1f), oneLine = LocalLowScreen.current, heading = true)
         actions()
     }
 }

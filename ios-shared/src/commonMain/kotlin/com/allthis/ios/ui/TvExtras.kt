@@ -134,7 +134,7 @@ internal fun LazyListScope.tvFiles(vm: DeviceToolsController, x: TvExtrasState) 
             val own = TvPath.isValid(x.dir)
             ChoiceChips(x.roots + "/", TvPath.root(x.dir) ?: "/", { if (it == TvPath.home) "Memoria del TV" else if (it == "/") "Sistema" else "USB ${it.substringAfterLast('/')}" }, vm.extras::openDir, Modifier.testTag("memorias"))
             Note(x.dir, Modifier.testTag("carpeta-actual"), AllThisColors.Ink)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (TvPath.parent(x.dir) != null) SubtleButton("Subir", vm.extras::up, Modifier.testTag("subir-carpeta"))
                 SubtleButton("Actualizar", { vm.extras.openDir(x.dir) }, icon = AllThisIcons.Refresh)
             }
@@ -204,7 +204,7 @@ internal fun RecordCard(vm: DeviceToolsController, x: TvExtrasState) {
         x.video?.let { v ->
             Note("Vídeo de ${SizeFormat.bytes(v.size.toLong())}. Se pierde si sales sin guardarlo.", Modifier.testTag("video-listo"), AllThisColors.Ink)
             SaveButtons({ vm.plus.saveVideo(v) }, null)
-            Row { SubtleButton("Compartir", vm.extras::shareVideo, Modifier.testTag("compartir-video"), icon = AllThisIcons.Share); SubtleButton("Descartar", { vm.extras.dropVideo() }) }
+            FlowRow { SubtleButton("Compartir", vm.extras::shareVideo, Modifier.testTag("compartir-video"), icon = AllThisIcons.Share); SubtleButton("Descartar", { vm.extras.dropVideo() }) }
         }
     }
 }

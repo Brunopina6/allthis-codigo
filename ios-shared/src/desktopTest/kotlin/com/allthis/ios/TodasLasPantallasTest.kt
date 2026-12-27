@@ -30,7 +30,7 @@ class TodasLasPantallasTest {
     @After fun fin() { Net.fake = null }
 
     /** Las que no piden nada salen solas de [Screen]; las que llevan parámetros, con todos los valores reales y uno que no existe. */
-    private fun screens(id: String, store: Store): List<Screen> {
+    internal fun screens(id: String, store: Store): List<Screen> {
         val types = Screen::class.java.declaredClasses.filter { Screen::class.java.isAssignableFrom(it) }
         val simple = types.mapNotNull { c -> c.declaredFields.firstOrNull { it.name == "INSTANCE" }?.get(null) as? Screen }
         val day = Format.today().toString(); val d = store.data.value

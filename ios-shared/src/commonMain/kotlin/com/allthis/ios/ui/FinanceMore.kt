@@ -1,4 +1,5 @@
 package com.allthis.ios.ui
+import com.allthis.core.designsystem.component.WordText
 import kotlinx.datetime.plus
 
 import androidx.compose.foundation.Canvas
@@ -121,8 +122,7 @@ private fun budgetColor(s: BudgetState): Color = when {
 fun BudgetCards(data: AppData, year: Int, month: Int, onManage: () -> Unit) {
     val states = Budgets.states(data.records, data.movements, year, month)
     AllThisCard(Modifier.fillMaxWidth().testTag("presupuestos")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Presupuestos", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.weight(1f))
+        BesideOrBelow({ m -> WordText("Presupuestos", m, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), AllThisColors.Ink) }) {
             SubtleButton(if (states.isEmpty()) "Poner límites ›" else "Cambiar ›", onManage)
         }
         if (states.isEmpty()) Text("Pon un límite al mes por categoría y AllThis te avisa al 50, 80 y 100 %.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
@@ -186,7 +186,7 @@ fun FinanceStatsScreen(data: AppData, onBack: () -> Unit) {
                     ChoiceChips(listOf(false, true), byYear, { if (it) "Año" else "Mes" }, { byYear = it })
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                         MonthArrow(false, if (byYear) "Año anterior" else "Mes anterior") { if (byYear) year-- else if (month == 1) { month = 12; year-- } else month-- }
-                        Text(if (byYear) "$year" else Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        WordText(if (byYear) "$year" else Format.month(year, month), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = AllThisColors.Ink, modifier = Modifier.weight(1f).testTag("periodo"))
                         MonthArrow(true, if (byYear) "Año siguiente" else "Mes siguiente") { if (byYear) year++ else if (month == 12) { month = 1; year++ } else month++ }
                     }
@@ -219,18 +219,18 @@ fun FinanceStatsScreen(data: AppData, onBack: () -> Unit) {
                             Spacer(Modifier.width(16.dp))
                             Column {
                                 Text("Total", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-                                Text(Format.money(total), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.testTag("total-categorias"))
+                                WordText(Format.money(total), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.testTag("total-categorias"))
                                 // Los movimientos del gráfico (gastos o ingresos que cuentan), no todos los del mes.
                                 if (!byYear) {
                                     val n = com.allthis.ios.data.FinStats.countIn(period, income)
-                                    Text("$n movimiento${if (n == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("num-movimientos"))
+                                    WordText("$n movimiento${if (n == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("num-movimientos"))
                                 }
                             }
                         }
                         slices.forEachIndexed { i, (cat, c) ->
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                                 Box(Modifier.size(12.dp).clip(CircleShape).background(colors[i % colors.size]))
-                                Text(cat, color = AllThisColors.Ink, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                                WordText(cat, color = AllThisColors.Ink, modifier = Modifier.weight(1f).padding(start = 8.dp))
                                 Text("${Format.money(c)} · ${FinStats.percent(c, total)} %", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
                             }
                         }

@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.perRow
+import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +57,7 @@ internal fun TimeField(label: String, hhmm: String?, onChange: (String?) -> Unit
     ) {
         Icon(AllThisIcons.Timer, null, tint = AllThisColors.SageDark, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f))
+        WordText(label, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f))
         Text(hhmm ?: "Sin hora", style = MaterialTheme.typography.bodyLarge, color = if (hhmm != null) AllThisColors.Ink else AllThisColors.InkMuted)
     }
     if (open) {
@@ -121,7 +123,7 @@ internal fun QuietHoursSetting(data: com.allthis.ios.data.AppData, store: com.al
         subtitle = if (data.quietOn) com.allthis.ios.data.Quiet.label(data.quietFrom, data.quietTo) + ": lo que toque dentro avisa al terminar." else "No avisar de noche.",
     )
     if (data.quietOn) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TimeField("Desde", HourMin.ofMinutes(data.quietFrom), { t -> HourMin.parse(t)?.let { store.setQuiet(true, it.hour * 60 + it.minute, data.quietTo) } }, Modifier.weight(1f), allowClear = false)
             TimeField("Hasta", HourMin.ofMinutes(data.quietTo), { t -> HourMin.parse(t)?.let { store.setQuiet(true, data.quietFrom, it.hour * 60 + it.minute) } }, Modifier.weight(1f), allowClear = false)
         }

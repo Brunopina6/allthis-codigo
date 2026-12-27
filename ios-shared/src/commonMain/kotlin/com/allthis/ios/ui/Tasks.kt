@@ -199,8 +199,7 @@ private data class TaskGroup(val view: TaskView, val shown: List<TaskItem>, val 
 /** Título, cuándo, avisos y prioridad: lo mismo en la lista y al elegir varias. */
 @Composable
 private fun TaskText(t: TaskItem, today: String, places: List<com.allthis.ios.data.Place>) {
-    Text(t.title, style = MaterialTheme.typography.bodyLarge, color = if (t.done) AllThisColors.InkMuted else AllThisColors.Ink,
-        textDecoration = if (t.done) TextDecoration.LineThrough else null)
+    com.allthis.core.designsystem.component.WordText(t.title, style = MaterialTheme.typography.bodyLarge.copy(textDecoration = if (t.done) TextDecoration.LineThrough else null), color = if (t.done) AllThisColors.InkMuted else AllThisColors.Ink)
     Tasks.whenText(t, today)?.let { w ->
         val late = !t.done && t.due != null && t.due < today
         Text(w, style = MaterialTheme.typography.bodySmall, color = if (late) AllThisColors.Danger else AllThisColors.InkSoft)

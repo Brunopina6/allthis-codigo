@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.perRow
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -123,7 +125,7 @@ fun CarCalcScreen(data: AppData, onBack: () -> Unit) {
 
             item { Title("Llenar el depósito") }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AllThisTextField(tank, { tank = it }, "Capacidad (l)", Modifier.weight(1f).testTag("deposito"), number = true)
                     AllThisTextField(level, { level = it }, "Nivel actual (%)", Modifier.weight(1f).testTag("nivel"), number = true)
                 }
@@ -139,7 +141,7 @@ fun CarCalcScreen(data: AppData, onBack: () -> Unit) {
             item { Title("¿Compensa ir a una más barata?") }
             item { AllThisTextField(liters, { liters = it }, "Litros que vas a echar", Modifier.fillMaxWidth().testTag("desvio-litros"), number = true) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AllThisTextField(nearPrice, { nearPrice = it }, "Cercana (€/l)", Modifier.weight(1f).testTag("desvio-cerca"), number = true)
                     AllThisTextField(farPrice, { farPrice = it }, "Barata (€/l)", Modifier.weight(1f).testTag("desvio-lejos"), number = true)
                 }
@@ -159,14 +161,14 @@ fun CarCalcScreen(data: AppData, onBack: () -> Unit) {
             item { Title("Recarga eléctrica") }
             item { AllThisTextField(battery, { battery = it }, "Batería útil (kWh)", Modifier.fillMaxWidth().testTag("bateria"), number = true) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AllThisTextField(from, { from = it }, "Desde (%)", Modifier.weight(1f).testTag("carga-desde"), number = true)
                     AllThisTextField(to, { to = it }, "Hasta (%)", Modifier.weight(1f).testTag("carga-hasta"), number = true)
                 }
             }
             item { AllThisTextField(kwhPrice, { kwhPrice = it }, "Precio (€/kWh, opcional)", Modifier.fillMaxWidth().testTag("precio-kwh"), number = true) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AllThisTextField(chargerKw, { chargerKw = it }, "Cargador (kW)", Modifier.weight(1f).testTag("cargador-kw"), number = true)
                     AllThisTextField(carKw, { carKw = it }, "Máx. del coche (kW)", Modifier.weight(1f).testTag("coche-kw"), number = true, placeholder = "Opcional")
                 }

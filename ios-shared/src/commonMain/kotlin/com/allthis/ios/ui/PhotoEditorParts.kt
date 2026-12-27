@@ -77,7 +77,7 @@ internal fun EditorAction(icon: ImageVector, label: String, onClick: () -> Unit,
     Column(
         modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(Radii.md))
             .then(if (on) Modifier.background(AllThisColors.SageContainer) else Modifier)
-            .pressable(enabled, onClick)
+            .pressable(enabled, onClick = onClick)
             .semantics { contentDescription = says; role = Role.Button; if (on) stateDescription = "Activado"; if (!enabled) stateDescription = "No disponible" }
             .padding(horizontal = 6.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -106,8 +106,8 @@ internal fun EditorTabs(tabs: List<EditorTab>, selected: String, onSelect: (Stri
             Column(
                 Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(Radii.md))
                     .background(if (sel) AllThisColors.SageContainer else Color.Transparent)
-                    .pressable { onSelect(t.key) }
-                    .semantics(mergeDescendants = true) { role = Role.Tab; this.selected = sel }
+                    .pressable(role = Role.Tab) { onSelect(t.key) }
+                    .semantics(mergeDescendants = true) { this.selected = sel }
                     .padding(horizontal = 1.dp, vertical = 6.dp).testTag("editor-grupo-${t.key}"),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
@@ -183,7 +183,7 @@ internal fun EditorSlider(
 
 @Composable
 private fun StepButton(sign: String, label: String, tag: String, enabled: Boolean, onClick: () -> Unit) = Box(
-    Modifier.size(44.dp).clip(CircleShape).background(AllThisColors.SurfaceSubtle).pressable(enabled, onClick)
+    Modifier.size(44.dp).clip(CircleShape).background(AllThisColors.SurfaceSubtle).pressable(enabled, onClick = onClick)
         .semantics { contentDescription = label; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.testTag(tag),
     contentAlignment = Alignment.Center,
 ) {

@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import com.allthis.core.designsystem.component.perRow
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -128,7 +130,8 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
                 AllThisCard(Modifier.fillMaxWidth()) {
                     Text("Un cuadrante, una reserva, una factura del taller, un tique, una receta o una captura de un chat: te propongo qué apuntar y tú decides.",
                         style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    // Dos por fila si caben; con la letra grande, uno debajo del otro.
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = if (com.allthis.core.designsystem.component.stacked()) 1 else 2, modifier = Modifier.padding(top = 8.dp)) {
                         PrimaryButton("Cámara", {
                             if (!busy) { val tmp = "tmp/foto-acciones-${Store.now()}.pdf"; Device.scanDocument(tmp) { pages, e -> if (pages != null) readPhoto(tmp, shared = false) else if (e != null) message = e } }
                         }, Modifier.weight(1f).testTag("foto-camara"), icon = AllThisIcons.Scan)
@@ -235,11 +238,11 @@ private fun ActionCard(a: PhotoAction, show: PhotoAction, shut: Boolean, saved: 
             AllThisTextField(a.detail, { onChange(a.copy(detail = it)) }, "Ingredientes (uno por línea)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-ingredientes-${a.id}"), singleLine = false)
             AllThisTextField(a.note, { onChange(a.copy(note = it)) }, "Pasos", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-pasos-${a.id}"), singleLine = false)
         }
-        if (a.kind !in undated) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        if (a.kind !in undated) FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             DateField("Fecha", a.date, { onChange(a.copy(date = it)) }, Modifier.weight(1f), allowClear = a.kind == PhotoActionKind.TASK)
             if (a.kind != PhotoActionKind.EXPENSE && !inJob) AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Hora (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
         }
-        if (inJob && !shut && a.dayKind == com.allthis.ios.data.WorkCalc.WORK) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        if (inJob && !shut && a.dayKind == com.allthis.ios.data.WorkCalc.WORK) FlowRow(maxItemsInEachRow = perRow(), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Entrada (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
             AllThisTextField(a.endTime.orEmpty(), { onChange(a.copy(endTime = it.ifBlank { null })) }, "Salida (HH:MM)", Modifier.weight(1f).testTag("foto-salida-${a.id}"))
         }
