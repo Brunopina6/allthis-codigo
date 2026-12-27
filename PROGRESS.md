@@ -1,5 +1,12 @@
 # Progreso
 
+## 27-dic-2026 · Catálogo creativo, entrega 5: plantillas ilustradas (hecho en el PC)
+
+- 22 plantillas propias en `data/DesignTemplatesArt.kt`, repartidas en las ocho categorías. Ahora son 54.
+- Pasan las reglas de las antiguas en 8 combinaciones y 21 estilos propios: caben, se leen, no se pisan y aguantan textos largos. `DisenoPlantillasArteTest` añade: los dibujos existen y no se deforman, ningún texto va suelto sobre un motivo o un dibujo, y se guardan y se abren iguales.
+- Hojas revisadas a ojo en dos combinaciones; tres retoques. 10 clases que usan plantillas, 130 pruebas, bien.
+- NO va en la 0.19.0 (22). Sin probar en simulador ni en un iPhone. No es paridad con Canva.
+
 ## 27-dic-2026 · Protección para los documentos ya guardados (hecho en el PC)
 
 - Al abrir la app, `OldFiles` pone la protección completa de iOS a los documentos, fotos y archivos de la bóveda guardados con versiones anteriores. No mueve ni reescribe nada. Con el iPhone bloqueado espera a otra vez.

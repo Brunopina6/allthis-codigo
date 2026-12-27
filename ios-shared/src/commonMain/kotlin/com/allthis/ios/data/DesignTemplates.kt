@@ -62,6 +62,13 @@ internal class Sheet(private val width: Int, private val height: Int, val t: Des
     /** Texto que se queda dentro de [w]×[h]: si se escribe más, baja la letra. */
     fun text(s: String, x: Float, y: Float, w: Float, h: Float, size: Float, c: Long, font: DesignFont = DesignFont.AVENIR, bold: Boolean = false, italic: Boolean = false, align: DesignAlign = DesignAlign.CENTER, spacing: Float = 0f, line: Float = 0f, turn: Float = 0f, top: Boolean = false) =
         put(DesignItem(0, DesignKind.TEXT, x, y, w, h, rotation = turn, color = c, text = s, fontSize = size * k, bold = bold, italic = italic, align = align, font = font, spacing = spacing, line = line, room = h * k, roomFont = size * k, top = top))
+    /** Dibujo de «Elementos» con [w] de ancho; [aw] × [ah], sus medidas en el catálogo. [ink]: las líneas de una ilustración. */
+    fun art(id: String, x: Float, y: Float, w: Float, aw: Int, ah: Int, c: Long = 0xFF222222, ink: Long? = null, turn: Float = 0f) =
+        put(DesignItem(0, DesignKind.SHAPE, x, y, w, w * ah / aw, rotation = turn, color = c, art = id, ink = ink))
+    /** Motivo sobre el color del fondo; se pone después de [back]. */
+    fun motif(m: DesignMotif, c: Long, amount: Float, size: Float) { page = page.copy(back = DesignBack(m, c, amount, size)) }
+    /** Efecto para lo último que se ha puesto. */
+    fun fx(l: DesignLook) { page = page.copy(items = page.items.dropLast(1) + l.on(page.items.last())) }
     fun page() = page
 }
 
@@ -83,7 +90,7 @@ object DesignTemplates {
     private val L = DesignAlign.LEFT; private val R = DesignAlign.RIGHT
     private val ROUND = DesignShape.ROUND; private val OVAL = DesignShape.ELLIPSE
 
-    val all: List<DesignTemplate> = listOf(
+    val all: List<DesignTemplate> = artTemplates + listOf(
         DesignTemplate("concierto", "Concierto", DesignCategory.POSTER, A4W, A4H, "musica directo grupo fiesta noche evento", "Noche") {
             back(t.ink); val on = t.on(t.ink)
             circle(150f, 250f, 700f, t.strong, t.mid); circle(290f, 390f, 420f, t.ink); circle(420f, 520f, 160f, t.vivid(t.ink))

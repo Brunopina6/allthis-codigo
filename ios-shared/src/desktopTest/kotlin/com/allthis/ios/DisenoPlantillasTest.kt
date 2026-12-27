@@ -43,8 +43,8 @@ class DisenoPlantillasTest {
         val l = DesignTemplates.all; assertEquals(l.size, l.map { it.id }.toSet().size); assertEquals(l.size, l.map { it.name }.toSet().size)
         DesignCategory.entries.forEach { c -> assertTrue(l.count { it.category == c } >= 4, c.label) }
         l.forEach { t -> val p = t.page(); assertNull(Designs.sizeProblem(p.width, p.height)); assertTrue(textos(p).isNotEmpty(), t.id); assertEquals(t.count, t.pages().map { it.pid }.toSet().size); assertTrue(t.pages().all { it.width == p.width && it.height == p.height && it.items.isNotEmpty() }); assertTrue(Designs.palettes.any { it.first == t.palette }) }
-        assertEquals(listOf("cumple", "felicidades"), DesignTemplates.find("CUMPLEAÑOS").map { it.id }); assertEquals(listOf("cuatro"), DesignTemplates.find("cuadrícula", DesignCategory.COLLAGE).map { it.id }); assertTrue(DesignTemplates.find("xyzzy").isEmpty())
-        assertEquals("boda", DesignTemplates.find("invitación de boda").single().id); assertEquals("concierto", DesignTemplates.find("un cartel para el concierto").single().id); assertEquals(4, DesignTemplates.find("carteles").size); assertTrue(DesignTemplates.find("invitaciones").size >= 4 && DesignTemplates.find("viajes").isNotEmpty())
+        assertEquals(setOf("fiesta-peques", "cumple", "felicidades"), DesignTemplates.find("CUMPLEAÑOS").map { it.id }.toSet()); assertEquals(listOf("cuatro"), DesignTemplates.find("cuadrícula", DesignCategory.COLLAGE).map { it.id }); assertTrue(DesignTemplates.find("xyzzy").isEmpty())
+        assertEquals(setOf("boda", "enlace-flores"), DesignTemplates.find("invitación de boda").map { it.id }.toSet()); assertTrue("concierto" in DesignTemplates.find("un cartel para el concierto").map { it.id }); assertEquals(8, DesignTemplates.find("carteles").size); assertTrue(DesignTemplates.find("invitaciones").size >= 4 && DesignTemplates.find("viajes").isNotEmpty())
         assertEquals(l, DesignTemplates.find("  ")); assertEquals(5, DesignTemplates.get("mosaico")!!.photos)
     }
 

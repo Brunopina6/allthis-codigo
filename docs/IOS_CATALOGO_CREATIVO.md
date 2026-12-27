@@ -47,6 +47,11 @@ En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, so
 - Límites: si debajo hay una foto, la legibilidad no se calcula. Sin probar en un iPhone, donde las letras son las del sistema de Apple y no las del PC.
 - Con un motivo de mucho contraste, el texto se lee bien sobre el fondo liso, pero puede costar donde cruza el dibujo. Se arregla bajando la intensidad o con una composición con placa.
 
+## Entrega 5: plantillas ilustradas
+
+- 22 plantillas nuevas (32 antes, 54 ahora): 4 carteles, 3 invitaciones, 3 tarjetas, 4 publicaciones, 3 historias, 2 collages, 1 presentación de 4 páginas y 2 documentos.
+- Usan los dibujos, fondos, formas y efectos de las entregas 1, 2 y 4. Las composiciones son propias. No van en la 0.19.0 (22).
+
 ## Procedencia y licencias
 
 | Colección | Origen | Licencia | Qué se ha cambiado |

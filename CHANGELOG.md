@@ -1,5 +1,10 @@
 # Changelog
 
+## Sin versión · 22 plantillas nuevas en el estudio de diseño · 27-dic-2026 · sin publicar
+
+- De 32 a 54 plantillas. Las nuevas llevan fondos, dibujos, formas y efectos: noche de verano, taller, carrera, mercado, bebé, fiesta infantil, boda con flores, vale regalo, menú del día, mascota, diario de viaje, diploma, planificador semanal y más.
+- Todo se puede cambiar, mover o quitar, y valen con las ocho combinaciones de color y con «Mi estilo».
+
 ## Sin versión · Documentos de antes, también protegidos · 27-dic-2026 · sin publicar
 
 - Los documentos, fotos y archivos de la bóveda guardados con versiones anteriores tampoco se pueden leer con el iPhone bloqueado. Los archivos no cambian.
