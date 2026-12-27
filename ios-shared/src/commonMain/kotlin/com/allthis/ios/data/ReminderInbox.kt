@@ -527,7 +527,7 @@ object AppTriggers {
         runCatching { store.retryIfUnreadable(); store.flush() }
         val done: (InboxStatus) -> Unit = { st ->
             onInboxes?.invoke(st)
-            if ((trigger == AppTrigger.OPEN || trigger == AppTrigger.FOREGROUND) && st.skipped == null && st.lists.values.any { it.saved > 0 }) runCatching { afterInbox?.invoke(store) }
+            if ((trigger == AppTrigger.OPEN || trigger == AppTrigger.FOREGROUND) && st.skipped == null) runCatching { afterInbox?.invoke(store) }
         }
         runCatching { Inboxes.sync(store, trigger, done) }.onFailure {
             TechLog.event("app", "fallo", "buzones")
@@ -554,7 +554,10 @@ object AppTriggers {
         return { stopFg(); stopChanged() }
     }
 
-    /** Al abrir o al volver, cuando los buzones han guardado algo: llega después que los demás oyentes. */
+    /**
+     * Al abrir o al volver, cuando los buzones han terminado: llega después que los demás oyentes. También si esta vuelta no guardó nada: pudo
+     * guardarlo la de justo antes, que empezó porque cambió Recordatorios.
+     */
     internal var afterInbox: ((Store) -> Unit)? = null
 
     internal fun reset() { hooks.clear(); afterInbox = null; hostDetail = "" }

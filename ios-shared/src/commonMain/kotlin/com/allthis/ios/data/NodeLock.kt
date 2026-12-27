@@ -17,8 +17,11 @@ object NodeLock {
     val unlocked: StateFlow<Set<String>> = _unlocked
 
     fun unlock(nodeId: String) = _unlocked.update { it + nodeId }
+    private val _locks = MutableStateFlow(0)
+    /** Cuántas veces se ha cerrado todo: lo que se escribió antes de la última puede ser de una sección que ya está cerrada. */
+    val locks: StateFlow<Int> = _locks
     /** Al pasar a segundo plano (y al cerrar): todo vuelve a quedar protegido. */
-    fun lockAll() { _unlocked.value = emptySet() }
+    fun lockAll() { _unlocked.value = emptySet(); _locks.update { it + 1 } }
 
     /** Nodos con datos propios en el iPhone que se pueden proteger (los de fichas, más estos). */
     private val own = listOf(

@@ -66,16 +66,18 @@ data class OwnRule(
     val fromBackup: Boolean = false,
 )
 
-/** Un cambio hecho por una regla: [type], [RuleThen.code]. [before] vacío: lo creó la regla. */
+/** Un cambio hecho por una regla: [type], [RuleThen.code]. [before] vacío: lo creó la regla. [undone]: este se deshizo. */
 @Serializable
-data class RuleStep(val type: String, val id: String, val before: String = "", val after: String = "")
+data class RuleStep(val type: String, val id: String, val before: String = "", val after: String = "", val undone: Boolean = false)
 
 /** Lo que hizo una regla una vez. [nodes]: secciones que intervienen; si alguna está cerrada, no se enseña lo que hizo. */
 @Serializable
 data class RuleRun(
     val id: String, val at: Long, val ruleId: String, val name: String, val nodes: List<String>, val lines: List<String>, val steps: List<RuleStep>,
-    val undoneAt: Long = 0, val undone: Int = 0,
-)
+    val undoneAt: Long = 0,
+) {
+    val undone: Int get() = steps.count { it.undone }
+}
 
 internal object Rules {
     const val NODE = "auto.rules"
@@ -215,8 +217,13 @@ internal object Rules {
         private companion object { val own = Regex("\"id\":\"(regla-[^\"]+)\"") }
     }
 
-    /** Siempre el mismo identificador: aunque se pierda la memoria de la regla (una copia antigua), no se crea dos veces. */
-    private fun idOf(r: OwnRule, h: Hit) = "regla-${r.id}-${h.key}"
+    /**
+     * Siempre el mismo identificador: aunque se pierda la memoria de la regla (una copia antigua), no se crea dos veces. Lleva de dónde salió
+     * ([RuleWhen.code]): así se sabe aunque la regla y su historial ya no estén.
+     */
+    private fun idOf(r: OwnRule, h: Hit) = "regla-${r.whenCode}-${r.id}-${h.key}"
+    /** La sección de la que sale lo que creó una regla; null si no lo creó una regla. */
+    private fun sourceOf(id: String): String? = if (id.startsWith("regla-")) RuleWhen.of(id.removePrefix("regla-").substringBefore('-'))?.node else null
 
     /** ¿Falta por hacer? No, si la tarea existe o se borró, el producto ya está apuntado, la nota ya tiene carpeta… */
     private fun needed(s: Seen, r: OwnRule, then: RuleThen, h: Hit, what: String): Boolean = when (then) {
@@ -246,12 +253,20 @@ internal object Rules {
             val (next, step, line) = change(data, r, then, h, what, today, now)
             data = next; steps += step; lines += line; seen += h.key
         }
-        // Solo se recuerda lo que todavía cumple la regla: la lista no crece sin fin. Una tarea pendiente se recuerda un mes: si la persona
-        // la devuelve a su fecha (o lo deshace), la regla no se la vuelve a llevar a hoy.
+        // Solo se recuerda lo que todavía cumple la regla: la lista no crece sin fin. De una tarea se recuerda el último mes, y de una pendiente
+        // también la última fecha atendida, por vieja que sea: si la persona la devuelve a su fecha (o lo deshace), la regla no se la vuelve a
+        // llevar a hoy. Lo que está en la papelera puede volver: tampoco se olvida.
         val still = all.mapTo(HashSet()) { it.key }
         val from = today.minus(WINDOW, DateTimeUnit.DAY).toString()
         val late = r.whenCode == RuleWhen.LATE.code
-        fun kept(key: String) = key in still || late && key.substringAfterLast('_') >= from && before.tasks[key.substringBeforeLast('_')]?.done == false
+        val binned by lazy { d.trash.mapTo(HashSet()) { DeletedItems.idOf(it) } }
+        val last = if (late) seen.groupBy { it.substringBeforeLast('_') }.values.mapTo(HashSet()) { it.max() } else emptySet()
+        fun kept(key: String): Boolean {
+            if (key in still) return true
+            val t = if (late) before.tasks[key.substringBeforeLast('_')] else null
+            if (t != null) return key.substringAfterLast('_') >= from || !t.done && key in last
+            return (key in binned || key.substringBeforeLast('_') in binned) && (!late || key in last)
+        }
         return Plan(lines, steps, left, data, seen.filter(::kept))
     }
 
@@ -321,37 +336,41 @@ internal object Rules {
         if (d.ruleRuns.none { r -> r.steps.any(::about) }) return d
         return d.copy(ruleRuns = d.ruleRuns.mapNotNull { r ->
             val keep = r.steps.indices.filterNot { about(r.steps[it]) }
-            if (keep.isEmpty()) null else r.copy(steps = keep.map { r.steps[it] }, lines = keep.mapNotNull { r.lines.getOrNull(it) }, undone = minOf(r.undone, keep.size))
+            if (keep.isEmpty()) null else r.copy(steps = keep.map { r.steps[it] }, lines = keep.mapNotNull { r.lines.getOrNull(it) })
         })
     }
 
     /** Lo que crearon reglas con datos de las secciones protegidas y sigue a la vista en otra que no lo está. */
     fun shownOutside(d: AppData): Int {
         if (d.lockedNodes.isEmpty()) return 0
-        fun hidden(from: String?, to: String?) = from != null && to != null && from != to && from in d.lockedNodes && to !in d.lockedNodes
-        val rules = d.ownRules.filter { hidden(RuleWhen.of(it.whenCode)?.node, RuleThen.of(it.thenCode)?.node) }.map { "regla-${it.id}-" }
-        val runs = d.ruleRuns.filter { hidden(it.nodes.firstOrNull(), it.nodes.lastOrNull()) }.flatMapTo(HashSet()) { r -> r.steps.map { it.id } }
-        if (rules.isEmpty() && runs.isEmpty()) return 0
-        return (d.tasks.map { it.id } + d.shopping.map { it.id }).count { id -> id.startsWith("regla-") && (id in runs || rules.any { id.startsWith(it) }) }
+        fun count(ids: List<String>, to: String) = if (to in d.lockedNodes) 0 else ids.count { id -> sourceOf(id).let { it != to && it in d.lockedNodes } }
+        return count(d.tasks.map { it.id }, RuleThen.TASK.node) + count(d.shopping.map { it.id }, RuleThen.SHOP.node)
     }
 
-    /** Las reglas que trae una copia a un iPhone con datos llegan apagadas: nadie ha visto aquí lo que harían. */
-    fun arrived(before: AppData, now: AppData): AppData {
+    /**
+     * Las reglas que trae una copia ([from]) a un iPhone con datos llegan apagadas: nadie ha visto aquí lo que harían. Las de aquí siguen como
+     * estaban, sin la pausa de la copia, y recuerdan también lo que ya atendieron allí: lo que vuelva con la copia no se hace otra vez.
+     */
+    fun arrived(before: AppData, now: AppData, from: AppData): AppData {
         if (!BackupReminder.hasData(before) && before.ownRules.isEmpty()) return now
-        val mine = before.ownRules.mapTo(HashSet()) { it.id }
-        return now.copy(ownRules = now.ownRules.map { if (it.id in mine) it else it.copy(on = false, fromBackup = true) })
+        val mine = before.ownRules.mapTo(HashSet()) { it.id }; val there = from.ownRules.associateBy { it.id }
+        return now.copy(rulesPaused = if (mine.isEmpty()) now.rulesPaused else before.rulesPaused, ownRules = now.ownRules.map { r ->
+            if (r.id !in mine) r.copy(on = false, fromBackup = true)
+            else there[r.id]?.done?.let { d -> r.copy(done = (r.done + d).distinct()) } ?: r
+        })
     }
 
     /** Al quitar la protección de [node]: lo que pasó mientras las reglas estaban paradas no cuenta. */
     fun opened(d: AppData, node: String, today: LocalDate, now: Long): AppData =
         if (d.ownRules.none { node in nodes(it) }) d else d.copy(ownRules = d.ownRules.map { if (node in nodes(it) && protected(d, it).isEmpty()) fromNow(d, it, today, now) else it })
 
-    /** Deshace lo que siga como lo dejó la regla; lo que se haya cambiado después se queda. Devuelve cuántos cambios se han deshecho. */
-    fun revert(d: AppData, run: RuleRun): Pair<AppData, Int> {
-        var data = d; var n = 0
+    /** Deshace lo que siga como lo dejó la regla; lo que se haya cambiado después se queda. Devuelve los datos y qué pasos se han deshecho. */
+    fun revert(d: AppData, run: RuleRun): Pair<AppData, Set<Int>> {
+        var data = d; val gone = mutableSetOf<Int>()
         // Lo que la persona ya ha enlazado o puesto en una página es suyo: quitarlo dejaría enlaces a nada.
         val used = (d.links.flatMap { listOf(it.a, it.b) } + d.pages.flatMap { p -> p.blocks.map { it.ref } }).mapTo(HashSet()) { it.substringAfter(':') }
-        for (s in run.steps.asReversed()) {
+        for (i in run.steps.indices.reversed()) {
+            val s = run.steps[i]
             if (s.before.isEmpty() && s.id.startsWith("regla-") && s.id in used) continue
             fun <T : Any> back(list: List<T>, ser: KSerializer<T>, id: (T) -> String): List<T>? {
                 val after = runCatching { json.decodeFromString(ser, s.after) }.getOrNull() ?: return null
@@ -368,9 +387,9 @@ internal object Rules {
                 RuleThen.FOLDER -> note({ it.folder == s.after }) { it.copy(folder = "") }
                 null -> null
             } ?: continue
-            data = next; n++
+            data = next; gone += i
         }
-        return data to n
+        return data to gone
     }
 }
 
@@ -409,12 +428,12 @@ internal fun Store.deleteRule(id: String) = update { d -> d.copy(ownRules = d.ow
 /** Deshace una vez de una regla. Null si no se ha podido guardar (no cambia nada). */
 internal fun Store.undoRun(id: String, now: Long = Store.now()): Int? {
     val run = data.value.ruleRuns.firstOrNull { it.id == id && it.undoneAt == 0L } ?: return 0
-    val (next, n) = Rules.revert(data.value, run)
+    val (next, gone) = Rules.revert(data.value, run)
     // Si todo ha cambiado después, no hay nada que deshacer y la entrada se queda como estaba.
-    if (n == 0) return 0
-    if (!commit { next.copy(ruleRuns = next.ruleRuns.map { if (it.id == id) it.copy(undoneAt = now, undone = n) else it }) }) return null
+    if (gone.isEmpty()) return 0
+    if (!commit { next.copy(ruleRuns = next.ruleRuns.map { r -> if (r.id == id) r.copy(undoneAt = now, steps = r.steps.mapIndexed { i, s -> if (i in gone) s.copy(undone = true) else s }) else r }) }) return null
     dropStaleUndo()
-    return n
+    return gone.size
 }
 
 /** Vacía el historial. Lo que hicieron se queda; lo que se vacía ya no se puede deshacer. */

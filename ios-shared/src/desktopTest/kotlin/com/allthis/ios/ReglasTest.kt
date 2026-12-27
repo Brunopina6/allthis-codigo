@@ -215,6 +215,28 @@ class ReglasTest {
         assertEquals(1, s.runRules(hoy, ahora + 5))
     }
 
+    @Test fun deshacerPasarAHoyTampocoSeRepiteConMuchoAtraso() {
+        val s = Store()
+        s.pon { it.copy(tasks = listOf(tarea("t", "Llamar", "2026-11-10")), ownRules = listOf(regla(RuleWhen.LATE, RuleThen.TODAY))) }
+        assertEquals(1, s.runRules(hoy, ahora)); assertEquals(0, s.runRules(hoy, ahora + 1))
+        assertEquals(1, s.undoRun(s.data.value.ruleRuns.single().id))
+        assertEquals(0, s.runRules(hoy, ahora + 2)); assertEquals(0, s.runRules(hoy, ahora + 3)); assertEquals("2026-11-10", s.data.value.tasks.single().due)
+        // Hecha y con fecha vieja, ya no hace falta recordarla.
+        s.pon { d -> d.copy(tasks = d.tasks.map { it.copy(done = true) }) }; s.runRules(hoy, ahora + 4); assertTrue(s.data.value.ownRules.single().done.isEmpty())
+    }
+
+    @Test fun pasarPorLaPapeleraNoHaceRepetirLoDeshecho() {
+        val s = Store()
+        s.pon { it.copy(notes = listOf(Note("n", "Receta", "", createdAt = ahora, updatedAt = 1)), tasks = listOf(tarea("t", "Llamar", "2026-11-10")),
+            ownRules = listOf(regla(RuleWhen.NOTE, RuleThen.FOLDER) { copy(what = "Ideas", since = ahora - 1) }, regla(RuleWhen.LATE, RuleThen.PRIORITY, "r2"))) }
+        assertEquals(2, s.runRules(hoy, ahora)); s.data.value.ruleRuns.map { it.id }.forEach { assertEquals(1, s.undoRun(it)) }
+        s.deleteNote("n"); s.deleteTask("t"); assertEquals(0, s.runRules(hoy, ahora + 1))
+        s.data.value.trash.map { it.id }.forEach { assertTrue(s.restoreTrashed(it)) }
+        assertEquals(0, s.runRules(hoy, ahora + 2)); assertEquals("", s.data.value.notes.single().folder); assertEquals(0, s.data.value.tasks.single().priority)
+        // Borrado del todo, se olvida.
+        s.deleteNote("n"); s.purgeTrashed(s.data.value.trash.single().id); s.runRules(hoy, ahora + 3); assertTrue(s.data.value.ownRules.first().done.isEmpty())
+    }
+
     @Test fun deshacerNoQuitaLoEnlazadoNiLoPuestoEnUnaPagina() {
         val s = Store()
         s.pon { it.copy(docs = listOf(doc("a", "DNI", "2027-01-01"), doc("b", "Carné", "2027-01-02"), doc("c", "Título", "2027-01-03")), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) })) }
@@ -240,6 +262,21 @@ class ReglasTest {
         // La que ya estaba aquí no cambia; en un iPhone vacío, todo vuelve como estaba.
         s.restoreIPhone(copia); assertTrue(s.data.value.ownRules.single().on)
         limpio(); val nuevo = Store(); nuevo.restoreIPhone(copia); assertTrue(nuevo.data.value.ownRules.single().on)
+    }
+
+    @Test fun unaCopiaEnPausaNoPausaLasReglasDeAquiYSeSumaLoAtendido() {
+        val s = Store()
+        s.pon { it.copy(notes = listOf(Note("n", "Receta", "", createdAt = ahora, updatedAt = 1)), ownRules = listOf(regla(RuleWhen.NOTE, RuleThen.TAG) { copy(what = "x", since = ahora - 1) })) }
+        s.runRules(hoy, ahora); s.undoRun(s.data.value.ruleRuns.single().id); s.pauseRules(true, hoy, ahora - 1)
+        val copia = s.exportJson()
+        // Aquí la nota ya no está ni en la papelera, y la regla la ha olvidado.
+        s.pauseRules(false, hoy, ahora - 1); s.deleteNote("n"); s.purgeTrashed(s.data.value.trash.single().id); s.runRules(hoy, ahora + 1)
+        assertTrue(s.data.value.ownRules.single().done.isEmpty())
+        s.restoreIPhone(copia)
+        assertFalse(s.data.value.rulesPaused); assertEquals("n", s.data.value.notes.single().id)
+        assertEquals(0, s.runRules(hoy, ahora + 2)); assertTrue(s.data.value.notes.single().tags.isEmpty())
+        // Sin reglas aquí, la pausa de la copia sí vale.
+        limpio(); val nuevo = Store(); nuevo.restoreIPhone(copia); assertTrue(nuevo.data.value.rulesPaused)
     }
 
     @Test fun alJuntarHistorialesQuedaLoMasReciente() {
@@ -269,8 +306,26 @@ class ReglasTest {
         s.pon { it.copy(docs = listOf(doc("a", "DNI", "2027-01-01")), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) })) }
         s.runRules(hoy, ahora); assertEquals(0, Rules.shownOutside(s.data.value))
         s.setNodeLocked("files.documents", true); assertEquals(1, Rules.shownOutside(s.data.value))
-        s.deleteRule("r1"); assertEquals(1, Rules.shownOutside(s.data.value), "Sin la regla, por el historial")
+        s.deleteRule("r1"); s.clearRuleRuns(); assertEquals(1, Rules.shownOutside(s.data.value), "Aunque ya no queden ni la regla ni el historial")
         s.setNodeLocked("agenda.reminders", true); assertEquals(0, Rules.shownOutside(s.data.value))
+    }
+
+    @Test fun siElArchivoNoSeBorraVuelvenElDocumentoYSuHistorial() {
+        val s = Store()
+        s.pon { it.copy(docs = listOf(doc("a", "DNI", "2027-01-01")), ownRules = listOf(regla(RuleWhen.DOC, RuleThen.TASK) { copy(days = 30) })) }
+        s.runRules(hoy, ahora); val antes = s.data.value.ruleRuns
+        try { Device.failDelete = true; assertFalse(s.deleteDoc("a")) } finally { Device.failDelete = false }
+        assertEquals(antes, s.data.value.ruleRuns); assertEquals("a", s.data.value.docs.single().id)
+        assertTrue(s.deleteDoc("a")); assertTrue(s.data.value.ruleRuns.isEmpty())
+    }
+
+    @Test fun trasDeshacerUnaParteElHistorialNoDiceQueSeDeshizoLoQueSigue() {
+        val s = Store()
+        s.pon { it.copy(notes = listOf(Note("a", "Una", "", createdAt = ahora, updatedAt = 1), Note("b", "Dos", "", createdAt = ahora, updatedAt = 1)), ownRules = listOf(regla(RuleWhen.NOTE, RuleThen.TASK) { copy(since = ahora - 1) })) }
+        assertEquals(2, s.runRules(hoy, ahora))
+        s.saveTask(s.data.value.tasks.last().copy(notes = "Mía")); assertEquals(1, s.undoRun(s.data.value.ruleRuns.single().id))
+        s.deleteNote("a"); s.purgeTrashed(s.data.value.trash.single().id)
+        val r = s.data.value.ruleRuns.single(); assertEquals(1, r.steps.size); assertEquals(0, r.undone)
     }
 
     @Test fun alQuitarLaProteccionNoSePoneAlDia() {
@@ -348,6 +403,17 @@ class ReglasTest {
         s.addMovement(500, false, "Comida", "Café ficticio", Format.today().toString()); AppTriggers.afterInbox!!(s)
         assertEquals(1, s.data.value.tasks.size)
         quitar(); assertNull(AppTriggers.afterInbox)
+    }
+
+    @Test fun lasReglasSeMiranCuandoTerminaElBuzonAunqueEsaVueltaNoGuardeNada() {
+        val s = Store(); var n = 0
+        val antes = AppleReminders.access
+        try {
+            AppleReminders.access = CalAccess.GRANTED; s.pon { it.copy(reminderListIds = mapOf(Inboxes.bandeja.key to "l1")) }
+            AppTriggers.afterInbox = { n++ }
+            AppTriggers.fire(s, AppTrigger.REMINDERS_CHANGED); assertEquals(0, n)
+            AppTriggers.fire(s, AppTrigger.FOREGROUND); assertEquals(1, n)
+        } finally { AppleReminders.access = antes }
     }
 
     @Test fun conMilesDeDatosNoSeAtasca() {

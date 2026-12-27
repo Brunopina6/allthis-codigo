@@ -618,7 +618,7 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         val added = mergeIn(filtered)
         val photos = fillPhotos(filtered)
         val rest = BackupMerge.fill(_data.value, filtered)
-        val settled = Rules.arrived(before, rest.data)
+        val settled = Rules.arrived(before, rest.data, other)
         val sleeping = settled.ownRules.count { r -> r.fromBackup && before.ownRules.none { it.id == r.id } }
         if (settled != _data.value) update { settled }
         val items = added + rest.items

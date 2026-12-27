@@ -43,7 +43,7 @@ class ReglasPantallaTest {
         store = Store()
     }
 
-    @After fun fin() { NodeLock.lockAll(); UndoCenter.reset(); Biometrics.available = "Face ID" }
+    @After fun fin() { NodeLock.lockAll(); UndoCenter.reset(); Biometrics.available = "Face ID"; Biometrics.succeed = true }
 
     private fun dia(n: Int) = Days.plus(Format.today().toString(), n)!!
     private fun conDocs(vararg titulos: String) = store.update { d -> d.copy(docs = titulos.mapIndexed { i, t -> DocItem("d$i", t, "$t.pdf", "Documentos/d$i.pdf", category = "Identidad", expires = dia(3 + i)) }) }
@@ -155,6 +155,63 @@ class ReglasPantallaTest {
         rule.runOnIdle { s.value = Screen.RuleEdit(id) }; rule.waitForIdle(); rule.onNodeWithTag("regla-cerrada").assertExists(); nada()
         rule.runOnIdle { s.value = Screen.RuleEdit(null, "gasto-grande") }; rule.waitForIdle(); toca("regla-elegir-categoria"); nada()
         rule.onNodeWithText("Comida").assertExists()
+    }
+
+    @Test fun unBorradorSeTapaAlCerrarseLaSeccionYNoSePierde() {
+        store.update { it.copy(userCategories = listOf(UserCategory("Psicología ficticia"))) }
+        store.setNodeLocked("finance.main", true); NodeLock.unlock("finance.main")
+        abre(Screen.RuleEdit(null, "gasto-grande"))
+        rule.onNodeWithTag("regla-texto").performScrollTo().performTextInput("Clínica Ejemplo")
+        toca("regla-elegir-categoria"); rule.onNodeWithText("Psicología ficticia").performScrollTo().performClick(); rule.waitForIdle()
+        fun hay(t: String) = rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty()
+        assertTrue(hay("Clínica Ejemplo") && hay("Psicología"))
+        rule.runOnIdle { NodeLock.lockAll() }; rule.waitForIdle()
+        rule.onNodeWithTag("regla-cerrada").assertExists(); assertFalse(hay("Clínica") || hay("Psicología"))
+        Biometrics.succeed = false; rule.onNodeWithTag("regla-desbloquear").performClick(); rule.waitForIdle(); rule.onNodeWithTag("regla-cerrada").assertExists()
+        Biometrics.succeed = true; rule.onNodeWithTag("regla-desbloquear").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("regla-cerrada").assertDoesNotExist(); assertTrue(hay("Clínica Ejemplo") && hay("Psicología"))
+    }
+
+    @Test fun conLaSeccionCerradaSePuedeEmpezarUnaReglaPeroAlSalirSeTapa() {
+        store.setNodeLocked("finance.main", true)
+        abre(Screen.RuleEdit(null, "gasto-grande"))
+        rule.onNodeWithTag("regla-texto").performScrollTo().performTextInput("Clínica"); rule.waitForIdle()
+        rule.onNodeWithTag("regla-cerrada").assertDoesNotExist()
+        rule.runOnIdle { NodeLock.lockAll() }; rule.waitForIdle(); rule.onNodeWithTag("regla-cerrada").assertExists()
+    }
+
+    @Test fun unaReglaNuevaVaciaNoSeTapa() {
+        store.setNodeLocked("home.pantry", true); NodeLock.unlock("home.pantry")
+        abre(Screen.RuleEdit(null)); rule.runOnIdle { NodeLock.lockAll() }; rule.waitForIdle()
+        rule.onNodeWithTag("regla-formulario").assertExists()
+    }
+
+    @Test fun alVolverDeOtraAppSigueLoQueSeEstabaCambiando() {
+        val id = store.saveRule(Rules.samples.first { it.id == "renovar" }.copy(id = ""))!!
+        store.setNodeLocked("files.documents", true); store.setNodeLocked("agenda.reminders", true); NodeLock.unlock("files.documents"); NodeLock.unlock("agenda.reminders")
+        abre(Screen.RuleEdit(id))
+        rule.onNodeWithTag("regla-dias").performScrollTo().performTextReplacement("60"); rule.onNodeWithTag("regla-nombre").performScrollTo().performTextInput("Papeles"); rule.waitForIdle()
+        rule.runOnIdle { NodeLock.lockAll() }; rule.waitForIdle(); rule.onNodeWithTag("regla-cerrada").assertExists()
+        rule.onNodeWithText("protegidas con Face ID", substring = true).assertExists()
+        rule.onNodeWithTag("regla-desbloquear").performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("regla-guardar").performClick(); rule.waitForIdle()
+        store.data.value.ownRules.single().let { assertEquals("Papeles", it.name); assertEquals(60, it.days) }
+    }
+
+    @Test fun unPlazoMalEscritoQueYaNoSeVeNoImpideGuardar() {
+        abre(Screen.RuleEdit(null, "renovar"))
+        rule.onNodeWithTag("regla-plazo").performScrollTo().performTextInput("999"); rule.waitForIdle(); rule.onNodeWithTag("regla-guardar").assertIsNotEnabled()
+        rule.onNodeWithText("Se acaba algo de la despensa").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Apuntarlo en la compra").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithTag("regla-guardar").assertIsEnabled()
+    }
+
+    @Test fun losBotonesDicenDeQueReglaSon() {
+        conDocs("DNI ficticio"); val id = store.saveRule(Rules.samples.first { it.id == "renovar" }.copy(id = "", name = "Papeles"))!!; store.runRules()
+        abre(Screen.Rules)
+        fun dicho(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString()
+        baja("regla-abrir-$id"); assertEquals("Ver o cambiar Papeles", dicho("regla-abrir-$id"))
+        val h = "hecho-deshacer-${store.data.value.ruleRuns.single().id}"; baja(h); assertTrue(dicho(h).startsWith("Deshacer Papeles, "), dicho(h))
     }
 
     @Test fun cambiarSoloElNombreAvisaDeLoQueHaraAlGuardar() {

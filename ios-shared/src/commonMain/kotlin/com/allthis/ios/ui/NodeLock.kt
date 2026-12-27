@@ -46,9 +46,12 @@ internal fun closedNode(data: AppData, nodeId: String): Boolean {
     return nodeId in NodeLock.locked(data, open, Biometrics.kind() != null)
 }
 
+/** Lo mismo que [closedNode], mirado en este momento y no en lo último pintado. */
+internal fun closedNow(data: AppData, nodeId: String): Boolean = nodeId in NodeLock.locked(data, NodeLock.unlocked.value, Biometrics.kind() != null)
+
 /** Hace [action], que enseña algo de [nodeId]; si está protegida y sin abrir, antes pide Face ID. */
 internal fun withNode(data: AppData, nodeId: String, action: () -> Unit) {
-    if (nodeId !in NodeLock.locked(data, NodeLock.unlocked.value, Biometrics.kind() != null)) return action()
+    if (!closedNow(data, nodeId)) return action()
     Biometrics.authenticate("Abrir ${nodeName(nodeId)}") { ok -> if (ok) { NodeLock.unlock(nodeId); action() } }
 }
 
@@ -94,7 +97,7 @@ internal fun NodeLockSettings(data: AppData, store: Store) {
         // Lo que una regla sacó antes de proteger la sección está en Tareas o en la compra: AllThis no lo borra, pero lo dice.
         val out = remember(data) { com.allthis.ios.data.Rules.shownOutside(data) }
         if (out > 0) Text((if (out == 1) "1 tarea o producto que creó una regla con datos de una sección protegida sigue" else "$out tareas o productos que crearon tus reglas con datos de secciones protegidas siguen") +
-            " a la vista en Tareas o en la compra. Bórralos si no quieres que se vean.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 6.dp).testTag("reglas-a-la-vista"))
+            " a la vista en Tareas o en la compra. " + if (out == 1) "Bórralo si no quieres que se vea." else "Bórralos si no quieres que se vean.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 6.dp).testTag("reglas-a-la-vista"))
         SubtleButton(if (open) "Ocultar la lista" else "Elegir secciones ›", { open = !open }, Modifier.testTag("elegir-secciones"))
         if (open) NodeLock.protectable.forEach { id ->
             val checked = id in data.lockedNodes

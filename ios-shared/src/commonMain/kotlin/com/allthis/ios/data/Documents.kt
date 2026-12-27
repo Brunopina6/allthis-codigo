@@ -345,14 +345,14 @@ internal fun Store.removeDoc(id: String, also: (AppData) -> AppData): DocRemoval
 
 private fun Store.takeDoc(id: String, also: (AppData) -> AppData): DocRemoval {
     val index = data.value.docs.indexOfFirst { it.id == id }
-    val doc = data.value.docs.getOrNull(index)
+    val doc = data.value.docs.getOrNull(index); val runs = data.value.ruleRuns
     if (!commit { a -> also(a.copy(docs = a.docs.filterNot { it.id == id })) }) return DocRemoval.NOT_SAVED
     // Un enlace no tiene archivo; y si «Escanear a PDF» (o una copia de Android) usa el mismo archivo, tampoco se borra.
     val path = doc?.path.orEmpty()
     if (doc == null || path.isBlank() || data.value.docs.any { it.path == path } || data.value.files.any { it.path == path }) return DocRemoval.DONE
     if (runCatching { Device.delete(path) }.getOrDefault(false)) return DocRemoval.DONE
     // El archivo sigue ahí: el documento vuelve a su sitio. Si no, quedaría una copia sin cifrar que nadie ve.
-    update { a -> a.copy(docs = a.docs.take(index) + doc + a.docs.drop(index)) }
+    update { a -> a.copy(docs = a.docs.take(index) + doc + a.docs.drop(index), ruleRuns = runs) }
     return DocRemoval.FILE_LEFT
 }
 

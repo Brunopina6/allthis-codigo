@@ -15,6 +15,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,14 +37,17 @@ import com.allthis.core.designsystem.component.PrimaryButton
 import com.allthis.core.designsystem.component.ScreenTopBar
 import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.core.designsystem.component.SwitchRow
+import com.allthis.core.designsystem.component.spokenName
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.Screen
 import com.allthis.ios.data.AppData
+import com.allthis.ios.data.Biometrics
 import com.allthis.ios.data.Categories
 import com.allthis.ios.data.DeletedItems
 import com.allthis.ios.data.Docs
 import com.allthis.ios.data.Format
+import com.allthis.ios.data.NodeLock
 import com.allthis.ios.data.OwnNodes
 import com.allthis.ios.data.OwnRule
 import com.allthis.ios.data.RuleRun
@@ -65,6 +70,8 @@ import com.allthis.ios.data.undoRun
 private const val SAVE_FAILED = "No se ha podido guardar, así que no ha cambiado nada. Inténtalo otra vez."
 
 private fun names(nodes: List<String>) = nodes.joinToString(" y ") { "«${OwnNodes.byId(it)?.name ?: it}»" }
+/** «Usa «Finanzas» y «Recordatorios», protegidas con Face ID.» */
+private fun uses(shut: List<String>) = "Usa ${names(shut)}, ${if (shut.size == 1) "protegida" else "protegidas"} con Face ID."
 
 @Composable
 private fun Head(text: String) = Text(text, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink,
@@ -89,7 +96,7 @@ internal fun RulesScreen(data: AppData, store: Store, go: (Screen) -> Unit, back
                 item {
                     AllThisCard(Modifier.fillMaxWidth()) {
                         SwitchRow("Pausar todas", data.rulesPaused, { store.pauseRules(it) }, Modifier.testTag("reglas-pausa"),
-                            subtitle = if (data.rulesPaused) "Ninguna regla hace nada. Lo que pase ahora no contará al quitar la pausa." else "Se miran al abrir AllThis y al volver a ella. Con la app cerrada no hacen nada.")
+                            subtitle = if (data.rulesPaused) "Ninguna regla hace nada. Al quitar la pausa, los gastos, las notas y lo que se acabe mientras tanto no contarán; las tareas atrasadas y lo que caduca, sí." else "Se miran al abrir AllThis y al volver a ella. Con la app cerrada no hacen nada.")
                     }
                 }
                 items(data.ownRules, key = { "r-" + it.id }) { r -> RuleCard(r, data, hidden, store) { go(Screen.RuleEdit(r.id)) } }
@@ -131,7 +138,7 @@ private fun RuleCard(r: OwnRule, data: AppData, hidden: Set<String>, store: Stor
     val shut = Rules.nodes(r).filter { it in hidden }
     if (shut.isNotEmpty()) return AllThisCard(Modifier.fillMaxWidth().testTag("regla-${r.id}")) {
         Text("Regla parada", style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
-        Hint("Usa ${names(shut)}, protegida con Face ID. Abre esa sección para ver la regla.", Modifier.testTag("regla-parada-${r.id}"))
+        Hint("${uses(shut)} ${if (shut.size == 1) "Abre esa sección" else "Abre las dos secciones"} para ver la regla.", Modifier.testTag("regla-parada-${r.id}"))
     }
     val closed = Rules.protected(data, r)
     val problem = Rules.problem(r)
@@ -143,7 +150,7 @@ private fun RuleCard(r: OwnRule, data: AppData, hidden: Set<String>, store: Stor
             r.fromBackup && !r.on -> Hint("Llegó con una copia de seguridad y está apagada. Mírala antes de encenderla.", Modifier.testTag("regla-copia-${r.id}"))
             closed.isNotEmpty() -> Hint("Parada: ${names(closed)} ${if (closed.size == 1) "está protegida" else "están protegidas"} con Face ID.", Modifier.testTag("regla-parada-${r.id}"))
         }
-        SubtleButton("Ver o cambiar", open, Modifier.testTag("regla-abrir-${r.id}"), icon = AllThisIcons.Edit)
+        SubtleButton("Ver o cambiar", open, Modifier.testTag("regla-abrir-${r.id}").spokenName("Ver o cambiar ${Rules.title(r)}"), icon = AllThisIcons.Edit)
     }
 }
 
@@ -165,7 +172,7 @@ private fun RunCard(run: RuleRun, closed: List<String>, said: String?, undo: () 
         if (run.undoneAt > 0) {
             val kept = run.steps.size - run.undone
             Hint("Deshecho" + if (kept > 0) ". ${TaskLots.n(kept, "cambio se queda porque lo tocaste después.", "cambios se quedan porque los tocaste después.")}" else ".", Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("hecho-deshecho-${run.id}"))
-        } else SubtleButton("Deshacer", undo, Modifier.testTag("hecho-deshacer-${run.id}"), icon = AllThisIcons.Undo)
+        } else SubtleButton("Deshacer", undo, Modifier.testTag("hecho-deshacer-${run.id}").spokenName("Deshacer ${run.name}, $at"), icon = AllThisIcons.Undo)
         if (!said.isNullOrBlank()) Hint(said, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("hecho-dicho-${run.id}"))
     }
 }
@@ -181,12 +188,6 @@ internal fun RuleEditScreen(id: String?, sample: String?, data: AppData, store: 
         Column(Modifier.fillMaxSize()) { ScreenTopBar("Regla", back, icon = AllThisIcons.Bolt); EmptyState(AllThisIcons.Bolt, "Esta regla ya no existe", "Vuelve atrás para ver las que tienes.") }
         return
     }
-    val hidden = hiddenNow(data)
-    val shut = if (id == null) emptyList() else Rules.nodes(stored).filter { it in hidden }
-    if (shut.isNotEmpty()) {
-        Column(Modifier.fillMaxSize().testTag("regla-cerrada")) { ScreenTopBar("Regla", back, icon = AllThisIcons.Bolt); EmptyState(AllThisIcons.Lock, "Sección cerrada", "Esta regla usa ${names(shut)}, protegida con Face ID. Abre esa sección y vuelve.") }
-        return
-    }
     var r by rememberField(if (id == null) stored.copy(id = "") else stored)
     var amount by rememberField(if (stored.minCents > 0) Format.money(stored.minCents).removeSuffix("€").trim() else "")
     var days by rememberField(if (stored.days > 0) stored.days.toString() else "")
@@ -197,6 +198,16 @@ internal fun RuleEditScreen(id: String?, sample: String?, data: AppData, store: 
     var sent by remember { mutableStateOf(false) }
     val w = RuleWhen.of(r.whenCode); val t = RuleThen.of(r.thenCode)
 
+    val hidden = hiddenNow(data)
+    val locks by NodeLock.locks.collectAsState()
+    // Lo escrito antes de cerrarse la sección (un comercio, una categoría) también se tapa, sin perderlo. Lo que se escribe con ella ya
+    // cerrada se ve mientras se escribe, hasta que se sale de la app.
+    var seen by rememberField(locks)
+    val typed = listOf(r.text, r.category, r.name, amount).any { it.isNotBlank() } || w != null && t != null && r.what != Rules.suggested(w, t)
+    val shut = ((if (id == null) emptyList() else Rules.nodes(stored)) + (if (typed && seen != locks) Rules.nodes(r) else emptyList())).distinct().filter { it in hidden }
+    if (shut.isNotEmpty()) return ShutRule(shut, back)
+    LaunchedEffect(locks, hidden, typed) { if (!typed || Rules.nodes(r).none { closedNow(data, it) }) seen = locks }
+
     fun pickWhen(n: RuleWhen) {
         if (n == w) return
         val then = t?.takeIf { it in n.thens } ?: n.thens.first()
@@ -206,7 +217,8 @@ internal fun RuleEditScreen(id: String?, sample: String?, data: AppData, store: 
 
     val cents = if (amount.isBlank()) 0L else Format.parseMoney(amount)
     val nDays = if (days.isBlank()) 0 else days.trim().toIntOrNull()?.takeIf { it in 0..365 }
-    val nDue = if (due.isBlank()) 0 else due.trim().toIntOrNull()?.takeIf { it in 0..365 }
+    // Solo cuenta si se ve: con otro «entonces», ese campo no está para corregirlo.
+    val nDue = if (due.isBlank() || t != RuleThen.TASK) 0 else due.trim().toIntOrNull()?.takeIf { it in 0..365 }
     val rule = r.copy(minCents = cents ?: 0, days = nDays ?: 0, dueDays = nDue ?: 0)
     val wrong = Rules.problem(rule) ?: if (cents == null || nDays == null || nDue == null) "Revisa los números marcados." else null
 
@@ -278,6 +290,19 @@ internal fun RuleEditScreen(id: String?, sample: String?, data: AppData, store: 
         }
     }
     if (asking) ConfirmDelete("¿Borrar esta regla? Lo que ya hizo se queda, y podrás deshacerlo desde el historial.", { asking = false; store.deleteRule(id!!); back() }, { asking = false })
+}
+
+/** En lugar de la regla mientras alguna sección que usa está cerrada. Un solo Face ID las abre todas, y el formulario sigue como estaba. */
+@Composable
+private fun ShutRule(shut: List<String>, back: () -> Unit) {
+    var failed by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().testTag("regla-cerrada")) {
+        ScreenTopBar("Regla", back, icon = AllThisIcons.Bolt)
+        EmptyState(AllThisIcons.Lock, if (shut.size == 1) "Sección cerrada" else "Secciones cerradas", uses(shut) + " Lo que estabas cambiando sigue aquí.")
+        PrimaryButton("Abrir con ${Biometrics.kind() ?: "el código"}", { Biometrics.authenticate("Abrir ${names(shut)}") { ok -> failed = !ok; if (ok) shut.forEach(NodeLock::unlock) } },
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("regla-desbloquear"), icon = AllThisIcons.LockOpen)
+        if (failed) Hint("No se ha podido comprobar. Inténtalo otra vez.", Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    }
 }
 
 /** Lo que haría la regla con los datos de ahora: el mismo cálculo que se hace después. */
