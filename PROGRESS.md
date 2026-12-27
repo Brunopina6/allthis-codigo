@@ -1,5 +1,20 @@
 # Progreso
 
+## 28-dic-2026 · Vista previa del vídeo: por qué fallaba siempre la primera escena
+
+- Ejecución 52183399716, commit `3376121`, iOS 26.5, en ROJO. La app ya se abre. **Las escenas 1, 2 y 3 (vertical a 90°, horizontal a 270° y vertical en espejo) pasan enteras:** sin color, con color, al quitarlo y al recuperarse de un fallo provocado.
+- Falla la 0 (horizontal, sin giro), las dos veces que se abrió: -19230 con el compositor de Apple, y repetir lo mismo tres veces no sirve. **No era cosa de la primera apertura**, como se dijo antes. Es la única que no hay que girar ni ajustar.
+- **Corrección:** se dijo que en 52154209507 esa escena salió «derecha con color y al quitarlo». Las dos fotos son el mismo archivo: al quitar el color se quedó el último fotograma. Sin color no se ha visto nunca en ese simulador; con nuestro compositor, sí.
+- Arreglo: si falla sin color con el compositor de Apple, la vez siguiente dibuja el nuestro, y al revés. Donde el de Apple funciona no cambia nada. La exportación no cambia. Kotlin para iPhone y simulador compila (EXIT 0).
+- PENDIENTE: demostrarlo en el simulador y ver un vídeo horizontal sin color en un iPhone. No se sabe si allí falla; Bruno vio vídeos sin color en la 0.18.0 (21).
+
+## 28-dic-2026 · Reglas: segunda revisión
+
+- 1 alto, 5 medios y 7 bajos confirmados; atendidos todos. `ReglasTest` 39 y `ReglasPantallaTest` 18, bien. Con el código anterior, 12 de las 13 pruebas nuevas o cambiadas fallan; la otra vigila que una regla vacía no se tape.
+- Alto: una regla a medio escribir seguía enseñando la categoría y el comercio después de cerrarse Finanzas. Ahora se tapa y al abrirla con Face ID sigue lo escrito.
+- Lo deshecho no se repite aunque la tarea llevara meses atrasada, pase por la papelera o vuelva con una copia. Una copia en pausa no para las reglas de aquí. La pausa dice qué cuenta y qué no.
+- 11 clases que usan esto (copias, bóveda, buzón, bloqueo, páginas), 144 pruebas, bien. La batería entera se pasa sobre el commit de la versión.
+
 ## 28-dic-2026 · Revisión independiente de las reglas y de la vista previa del vídeo
 
 - 0 críticos, 1 alto, 6 medios, 6 bajos y 2 sospechas; atendidos todos, con prueba donde el PC puede comprobarlo.

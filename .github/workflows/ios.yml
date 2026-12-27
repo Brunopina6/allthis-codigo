@@ -470,14 +470,16 @@ jobs:
         timeout-minutes: 25
         run: |
           cd iosApp
-          set -o pipefail
+          set -o pipefail; codigo=0
           xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build -resultBundlePath Pantalla.xcresult -only-testing:AllThisUITests/VideoColorTests/testEnPantallaNoSeGira \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-pantalla.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|TEST (EXECUTE )?(FAILED|SUCCEEDED)"
-          # Tiene que haberse ejecutado y pasado: una prueba omitida no vale como comprobada.
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-pantalla.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|TEST (EXECUTE )?(FAILED|SUCCEEDED)" || codigo=$?
+          # Los reintentos se dicen también si la prueba falla: es cuando más ayudan.
           grep -E "PRUEBA-VIDEO escena" xcodebuild-pantalla.log || true
-          grep -qE "PRUEBA-VIDEO escena.*: [1-9][0-9]* reintentos" xcodebuild-pantalla.log && echo "::warning::iOS ha fallado al dibujar y la vista previa se ha recuperado sola"
+          if grep -qE "PRUEBA-VIDEO escena.*: [1-9][0-9]* reintentos" xcodebuild-pantalla.log; then echo "::warning::iOS ha fallado al dibujar y la vista previa se ha recuperado sola"; fi
+          [ "$codigo" = 0 ] || exit "$codigo"
+          # Tiene que haberse ejecutado y pasado: una prueba omitida no vale como comprobada.
           grep -qE "testEnPantallaNoSeGira.* passed" xcodebuild-pantalla.log || { echo "::error::La prueba en pantalla no se ha ejecutado"; exit 1; }
       # También si la app se cierra al abrirla la primera vez y la prueba no llega a empezar.
       - name: Sacar las capturas y el registro

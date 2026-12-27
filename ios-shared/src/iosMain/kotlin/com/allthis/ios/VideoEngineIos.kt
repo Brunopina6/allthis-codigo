@@ -91,11 +91,11 @@ private fun upright(t: AVAssetTrack): Triple<CValue<CGAffineTransform>, Double, 
 private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val sound: AVMutableCompositionTrack?, private val heard: Set<Int>, private val added: List<AVMutableCompositionTrack>) {
     class Spot(val track: AVMutableCompositionTrack, val turn: CValue<CGAffineTransform>, val w: Double, val h: Double, val wide: Double, val tall: Double)
 
-    /** Cómo se ve [plan], que tiene los mismos trozos que esta composición. */
-    fun look(plan: VideoPlan): AVMutableVideoComposition = AVMutableVideoComposition.videoComposition().apply {
+    /** Cómo se ve [plan], que tiene los mismos trozos que esta composición. [own]: con el compositor propio aunque no lleve color. */
+    fun look(plan: VideoPlan, own: Boolean = false): AVMutableVideoComposition = AVMutableVideoComposition.videoComposition().apply {
         setRenderSize(CGSizeMake(plan.width.toDouble(), plan.height.toDouble())); setFrameDuration(time(plan.frame))
         // Con color, el compositor propio; sin él, el de Apple.
-        val painter = VideoPainterBridge.impl?.takeIf { plan.parts.any { p -> p.color != null } }
+        val painter = VideoPainterBridge.impl?.takeIf { own || plan.parts.any { p -> p.color != null } }
         if (painter != null) {
             setInstructions(plan.parts.mapIndexed { i, p -> val s = spots[i]; painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color, plan.parts.getOrNull(i + 1)?.color, passes)) }); painter.install(this)
         } else setInstructions(plan.parts.zip(spots) { p, s ->
@@ -339,6 +339,12 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     private var wanted: Long? = null; private var seeking = false
     /** A dónde va ahora mismo: hasta que llega, el reproductor puede decir todavía el sitio de antes. */
     private var goal: Long? = null
+    /**
+     * Sin color dibuja el compositor de Apple. Si falla, la vez siguiente se prueba con el propio, y al revés: repetir lo mismo no sirve. En el
+     * iPhone simulado de iOS 26.5, un vídeo que no hay que girar ni ajustar no se ha visto nunca con el de Apple (-19230 en 52172047365 y
+     * 52183399716) y sí con el propio.
+     */
+    private var own = false
     /** Cuántas veces ha hecho falta preparar la vista otra vez. */
     internal var redone = 0
         private set
@@ -352,7 +358,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
         if (gone || !playing) Unit
         // Una llamada u otra app lo han parado.
         else if (player.timeControlStatus == AVPlayerTimeControlStatusPaused) { playing = false; onEnd() }
-        else if (!seeking && known(t)) onTime(ticks(t))
+        else if (!seeking && known(t)) { goal = null; onTime(ticks(t)) }
     }
     private var ends = emptyList<Any>()
 
@@ -371,7 +377,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
 
     private fun show(b: Built, me: Int) {
         val plan = worn ?: return
-        val item = AVPlayerItem.playerItemWithAsset(b.movie).apply { setVideoComposition(b.look(plan)); b.mix(plan)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) }
+        val item = AVPlayerItem.playerItemWithAsset(b.movie).apply { setVideoComposition(b.look(plan, own)); b.mix(plan)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) }
         val c = NSNotificationCenter.defaultCenter; ends.forEach { c.removeObserver(it) }
         ends = listOf(
             c.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, `object` = item, queue = NSOperationQueue.mainQueue) { if (!gone && me == token) { playing = false; onEnd() } },
@@ -386,6 +392,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
         val b = built ?: return; val resume = playing || start; val at = wanted ?: goal ?: player.currentTime().takeIf { known(it) }?.let(::ticks) ?: 0
         // Lo pendiente del montaje anterior ya no cuenta.
         val me = ++token; redone++; pause(); seeking = false; goal = null; wanted = at; trouble = said(e) ?: "sin motivo"
+        if (worn?.parts?.none { it.color != null } == true) own = !own
         val wait = retry.next(); TechLog.event("video", if (wait == null) "vista-no-lista" else "vista-otra-vez", trouble.orEmpty())
         if (wait == null) { loading = false; return onError("No se puede ver el montaje ahora.") }
         loading = true; start = resume; later(wait, b, me)
@@ -421,7 +428,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     override fun look(plan: VideoPlan) {
         val b = built; val item = player.currentItem; if (b == null || item == null) { dress = plan; return }
         worn = plan; retry.reset()
-        item.setVideoComposition(b.look(plan)); item.setAudioMix(b.mix(plan))
+        item.setVideoComposition(b.look(plan, own)); item.setAudioMix(b.mix(plan))
     }
 
     override fun play() { start = loading; if (loading) return; AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null); playing = true; player.play() }
@@ -432,7 +439,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     private fun go() {
         val t = wanted ?: return; if (player.currentItem?.status != AVPlayerItemStatusReadyToPlay) return
         wanted = null; goal = t; seeking = true; val me = token
-        player.seekToTime(time(t), toleranceBefore = time(0), toleranceAfter = time(0)) { _ -> dispatch_async(dispatch_get_main_queue()) { if (!gone && me == token) { seeking = false; goal = null; go() } } }
+        player.seekToTime(time(t), toleranceBefore = time(0), toleranceAfter = time(0)) { done -> dispatch_async(dispatch_get_main_queue()) { if (!gone && me == token) { seeking = false; if (done) goal = null; go() } } }
     }
 
     override fun release() { gone = true; player.pause(); player.removeTimeObserver(watch); ends.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }; ends = emptyList(); player.replaceCurrentItemWithPlayerItem(null); built = null }

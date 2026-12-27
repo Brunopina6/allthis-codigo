@@ -62,13 +62,6 @@ final class VideoColorTests: XCTestCase {
             XCTAssertGreaterThan(colored.light, before.light + 4, "El color no se nota en la escena \(n)")
             XCTAssertLessThanOrEqual(abs(after.light - before.light), 4, "Al quitar el color no vuelve a como estaba en la escena \(n)")
             XCTAssertEqual(state.label, "LISTO", "Escena \(n) al final")
-            // Si iOS ha fallado por su cuenta y la vista se ha recuperado, la persona lo ve bien, pero que conste.
-            let redone = app.staticTexts["escena-reintentos"].label
-            print("PRUEBA-VIDEO escena \(n): \(redone) reintentos antes de provocar el fallo")
-            let note = XCTAttachment(string: "Escena \(n): \(redone) reintentos antes de provocar el fallo")
-            note.name = "escena-\(n)-reintentos"
-            note.lifetime = .keepAlways
-            add(note)
             // Con el color puesto, iOS avisa de que no ha podido dibujar: la vista vuelve sola, derecha y con su color.
             app.buttons["escena-color"].tap()
             _ = look(app, "escena-\(n)-4-con") { $0.light > before.light + 4 }
@@ -78,6 +71,15 @@ final class VideoColorTests: XCTestCase {
             let again = look(app, "escena-\(n)-5-recuperada") { $0.light > before.light + 4 }
             XCTAssertEqual(again.corners, "RGBY", "Escena \(n) recuperada")
             XCTAssertGreaterThan(again.light, before.light + 4, "Al recuperarse pierde el color en la escena \(n)")
+            XCTAssertEqual(state.label, "LISTO", "Escena \(n) recuperada, al final")
+            // Si iOS ha fallado por su cuenta y la vista se ha recuperado, la persona lo ve bien, pero que conste. Uno es el provocado.
+            sleep(1)
+            let redone = (Int(app.staticTexts["escena-reintentos"].label) ?? 0) - 1
+            print("PRUEBA-VIDEO escena \(n): \(redone) reintentos por fallos de iOS")
+            let note = XCTAttachment(string: "Escena \(n): \(redone) reintentos por fallos de iOS")
+            note.name = "escena-\(n)-reintentos"
+            note.lifetime = .keepAlways
+            add(note)
             app.terminate()
         }
     }

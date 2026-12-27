@@ -8,7 +8,7 @@
 
 ## Sin versión · Vista previa del vídeo más fiable · 27-dic-2026 · sin publicar
 
-- Si iOS falla al dibujar el vídeo en el editor, la vista se prepara otra vez sola en el mismo punto. Si no puede, lo dice en vez de quedarse en blanco.
+- Si iOS falla al dibujar el vídeo en el editor, la vista se prepara otra vez sola en el mismo punto, y de otra manera si la primera no funciona. Si no puede, lo dice en vez de quedarse en blanco.
 
 ## Sin versión · 22 plantillas nuevas en el estudio de diseño · 27-dic-2026 · sin publicar
 
