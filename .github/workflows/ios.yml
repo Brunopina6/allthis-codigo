@@ -231,7 +231,8 @@ jobs:
     # gratuita xcode-27 (arm64, 3 núcleos M1, 7 GB, como macos-26), con Xcode 27.1 estable fijado: no la RC ni el que traiga por
     # defecto. macos-15 no sirve: su Xcode no llega a las swift-tools que pide mlx-swift. La IPA sigue en macos-26-intel.
     runs-on: xcode-27
-    timeout-minutes: 90
+    # 27-dic: con las pruebas de vídeo y de hojas no cupo en 90, y al cancelarse se perdió hasta el registro (52103215967).
+    timeout-minutes: 150
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
@@ -306,11 +307,37 @@ jobs:
       # Arrancado y listo antes de las pruebas. Sin reintentos: si no arranca, el paso falla aquí y se ve.
       - name: Arrancar el iPhone simulado
         run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+      # Lo que se está comprobando va primero y se guarda en cuanto acaba: pase lo que pase después, queda la prueba.
+      - name: Probar el vídeo y las hojas
+        id: primero
+        timeout-minutes: 45
+        run: |
+          cd iosApp
+          set -o pipefail
+          xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build -resultBundlePath Primero.xcresult -only-testing:AllThisUITests/VideoColorTests -only-testing:AllThisUITests/SheetLockTests \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-primero.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|FALLO|TEST (EXECUTE )?(FAILED|SUCCEEDED)"
+      - name: Sacar las capturas del vídeo y las hojas
+        if: always() && steps.primero.outcome != 'skipped'
+        timeout-minutes: 10
+        continue-on-error: true
+        run: cd iosApp && mkdir -p primero && xcrun xcresulttool export attachments --path Primero.xcresult --output-path primero && ls -la primero
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.primero.outcome != 'skipped'
+        with:
+          name: AllThis-ios-video-y-hojas
+          path: |
+            iosApp/primero
+            iosApp/xcodebuild-primero.log
+          retention-days: 14
       - name: Probar en el iPhone simulado
+        if: ${{ !cancelled() && steps.primero.outcome != 'skipped' }}
+        timeout-minutes: 50
         run: |
           cd iosApp
           if ! xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-               -derivedDataPath build -resultBundlePath Resultados.xcresult \
+               -derivedDataPath build -resultBundlePath Resultados.xcresult -skip-testing:AllThisUITests/VideoColorTests -skip-testing:AllThisUITests/SheetLockTests \
                CODE_SIGNING_ALLOWED=NO >xcodebuild.log 2>&1; then
             grep -E "error|failed|No aparece|XCTAssert" xcodebuild.log | tail -40
             tail -60 xcodebuild.log
@@ -319,6 +346,8 @@ jobs:
           grep -E "Test Case|Executed" xcodebuild.log | tail -10
       - name: Sacar las capturas
         if: always()
+        timeout-minutes: 10
+        continue-on-error: true
         run: |
           cd iosApp
           mkdir -p capturas fallos

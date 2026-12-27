@@ -9,7 +9,7 @@ final class VideoColorTests: XCTestCase {
         app.launch()
         let result = app.staticTexts["video-resultado"]
         XCTAssertTrue(result.waitForExistence(timeout: 60), "No se abre la prueba de vídeo")
-        let end = Date().addingTimeInterval(1200)
+        let end = Date().addingTimeInterval(480)
         while !result.label.hasPrefix("FIN"), app.state == .runningForeground, Date() < end { sleep(3) }
         let lines = app.staticTexts["video-detalle"].label
         let text = XCTAttachment(string: lines)
