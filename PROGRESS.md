@@ -1,5 +1,13 @@
 # Progreso
 
+## 28-dic-2026 · Revisión independiente de las reglas y de la vista previa del vídeo
+
+- 0 críticos, 1 alto, 6 medios, 6 bajos y 2 sospechas; atendidos todos, con prueba donde el PC puede comprobarlo.
+- Alto: deshacer «pasar a hoy» se volvía a hacer solo si entretanto se había vuelto a la app. Ahora la regla recuerda un mes las fechas de cada tarea pendiente.
+- Reglas: las de una copia llegan apagadas a un iPhone con datos; con una sección cerrada no se ve ni lo que busca la regla; lo borrado definitivamente o pasado a la bóveda sale del historial, que se puede vaciar; deshacer no quita lo ya enlazado; los gastos del buzón cuentan en la misma vuelta.
+- LÍMITE: proteger una sección después no borra lo que una regla sacó antes de ella; Ajustes dice cuántas cosas siguen a la vista.
+- Vídeo: si iOS falla mientras la vista va a otro momento, vuelve a ese momento y no al de antes. La prueba en pantalla dice cuántas veces ha fallado iOS por su cuenta. PENDIENTE de ejecutar en el simulador con este commit.
+
 ## 28-dic-2026 · Reglas dentro de la app (punto 7 del plan del 22-dic)
 
 - El apartado previsto «Reglas CUANDO · SI · ENTONCES» pasa a funcionar en el iPhone: `data/Rules.kt` (motor puro) y `ui/RulesScreen.kt`. Android no cambia.

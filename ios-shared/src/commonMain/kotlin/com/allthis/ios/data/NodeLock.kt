@@ -82,5 +82,7 @@ object NodeLock {
 }
 
 fun Store.setNodeLocked(nodeId: String, on: Boolean) = update { d ->
-    d.copy(lockedNodes = if (on) (d.lockedNodes + nodeId).distinct() else d.lockedNodes - nodeId)
+    if (on) d.copy(lockedNodes = (d.lockedNodes + nodeId).distinct())
+    else if (nodeId !in d.lockedNodes) d
+    else Rules.opened(d.copy(lockedNodes = d.lockedNodes - nodeId), nodeId, Format.today(), Store.now())
 }

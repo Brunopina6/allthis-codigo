@@ -192,6 +192,10 @@ object DeletedItems {
     internal fun withPage(t: TrashedItem, change: (OwnPage) -> OwnPage): TrashedItem = if (t.kind != TrashKind.PAGE) t
         else runCatching { json.decodeFromString(OwnPage.serializer(), t.json) }.getOrNull()?.let { t.copy(json = enc(OwnPage.serializer(), change(it))) } ?: t
 
+    /** Identificador del dato que guarda [t]; vacío si no se puede leer. */
+    internal fun idOf(t: TrashedItem): String =
+        runCatching { ((json.parseToJsonElement(t.json) as kotlinx.serialization.json.JsonObject)["id"] as kotlinx.serialization.json.JsonPrimitive).content }.getOrDefault("")
+
     /** «hace 5 min», «hoy a las 10:30», «ayer», «el 3 dic 2026». */
     fun whenText(at: Long, now: Long): String {
         val mins = (now - at) / 60_000
@@ -368,7 +372,8 @@ internal fun Store.undoLast(locked: Set<String>): Boolean {
  */
 fun Store.purgeTrashed(trashId: String) {
     val t = data.value.trash.firstOrNull { it.id == trashId } ?: return
-    update { d -> d.copy(trash = d.trash.filterNot { it.id == trashId }) }
+    val inner = DeletedItems.idOf(t)
+    update { d -> Rules.forget(d.copy(trash = d.trash.filterNot { it.id == trashId }), inner) }
     UndoCenter.purged(trashId)
     dropStaleUndo()
     DeletedItems.photoOf(t)?.let { p ->

@@ -48,6 +48,7 @@ struct VideoSceneView: View {
     @State private var state = "ESPERA"
     @State private var colored = false
     @State private var recovered = false
+    @State private var redone = 0
     private let tick = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -56,6 +57,7 @@ struct VideoSceneView: View {
             Button(colored ? "Quitar color" : "Poner color") { colored.toggle(); scene?.color(on: colored) }.accessibilityIdentifier("escena-color")
             Button("Fallo de iOS") { recovered = false; scene?.fail() }.accessibilityIdentifier("escena-fallo")
             Text(recovered ? "recuperada" : "sin fallo").accessibilityIdentifier("escena-recuperada")
+            Text("\(redone)").accessibilityIdentifier("escena-reintentos")
             if let scene {
                 Holder(view: scene.view)
                     .frame(width: number % 2 == 0 ? 320 : 240, height: number % 2 == 0 ? 240 : 320)
@@ -63,7 +65,7 @@ struct VideoSceneView: View {
             }
         }
         .task { VideoCheck.shared.scene(n: Int32(number)) { made, why in scene = made; if made == nil { state = "ERROR \(why)" } } }
-        .onReceive(tick) { _ in if let scene { state = scene.state; recovered = scene.recovered } }
+        .onReceive(tick) { _ in if let scene { state = scene.state; recovered = scene.recovered; redone = Int(scene.redone) } }
     }
 
     private struct Holder: UIViewRepresentable {

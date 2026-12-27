@@ -29,7 +29,7 @@ avisos -> agenda, base, compras, copias, documentos, finanzas, garaje, herramien
 finanzas -> agenda, asistente, automatizaciones, avisos, base, documentos, garaje, herramientas, inicio, registros, trabajo
 trabajo -> asistente, base, documentos, finanzas, herramientas, registros
 ciclo -> agenda, avisos, base, documentos, finanzas, registros
-documentos -> agenda, asistente, avisos, base, copias, herramientas, inicio, registros, seguridad
+documentos -> agenda, asistente, automatizaciones, avisos, base, copias, herramientas, inicio, registros, seguridad
 registros -> agenda, asistente, avisos, base, ciclo, compras, documentos, finanzas, garaje, trabajo
 garaje -> asistente, avisos, base, documentos, finanzas, herramientas, inicio, movilidad, registros
 movilidad -> agenda, avisos, base, finanzas, herramientas, registros

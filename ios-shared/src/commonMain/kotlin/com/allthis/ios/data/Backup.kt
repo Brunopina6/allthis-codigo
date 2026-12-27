@@ -310,7 +310,9 @@ internal object BackupMerge {
             seenCapped.copy(captureLog = seenCapped.captureLog.sortedBy { it.at }.takeLast(ExpenseCapture.MAX_LOG)) else seenCapped
         // Historial del coche (10-dic, plan 3.5): como mucho los últimos [CarLog.MAX_LOG], por fecha.
         val carCapped = if (logCapped.carLog.size > CarLog.MAX_LOG) logCapped.copy(carLog = logCapped.carLog.sortedBy { it.at }.takeLast(CarLog.MAX_LOG)) else logCapped
-        return Result(carCapped, items, settings, trashed)
+        // Historial de las reglas (28-dic): igual, por fecha; si no, lo de la copia pasaría por lo último y echaría lo de aquí.
+        val rulesCapped = if (carCapped.ruleRuns == local.ruleRuns) carCapped else carCapped.copy(ruleRuns = carCapped.ruleRuns.sortedBy { it.at }.takeLast(Rules.MAX_RUNS))
+        return Result(rulesCapped, items, settings, trashed)
     }
 
     private fun key(e: JsonElement): String = ((e as? JsonObject)?.get("id") as? JsonPrimitive)?.content?.let { "id:$it" } ?: e.toString()

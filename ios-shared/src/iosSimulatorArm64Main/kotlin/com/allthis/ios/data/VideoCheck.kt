@@ -164,6 +164,8 @@ object VideoCheck {
         fun fail() { first = p.player.currentItem; NSNotificationCenter.defaultCenter.postNotificationName(AVPlayerItemFailedToPlayToEndTimeNotification, `object` = first) }
         private var first: AVPlayerItem? = null
         val recovered: Boolean get() = first != null && p.player.currentItem.let { it != null && it !== first } && state == "LISTO"
+        /** Veces que se ha preparado otra vez: con el fallo provocado sin pulsar, son fallos de iOS que el editor ha tapado. */
+        val redone: Int get() = p.redone
         fun color(on: Boolean) = p.look(if (on) plain.copy(parts = plain.parts.map { it.copy(color = tint) }) else plain)
         val state: String get() = when {
             problem != null -> "ERROR $problem ${p.fault().orEmpty()}"

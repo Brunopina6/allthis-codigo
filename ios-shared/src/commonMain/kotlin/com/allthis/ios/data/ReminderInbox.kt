@@ -525,7 +525,11 @@ object AppTriggers {
         if (trigger != AppTrigger.REMINDERS_CHANGED) TechLog.event("app", trigger.code, if (trigger == AppTrigger.FOREGROUND) hostDetail else "")
         // Con el iPhone ya desbloqueado: leer los datos que no se pudieron abrir y escribir lo que se quedó solo en memoria.
         runCatching { store.retryIfUnreadable(); store.flush() }
-        runCatching { Inboxes.sync(store, trigger, onInboxes) }.onFailure {
+        val done: (InboxStatus) -> Unit = { st ->
+            onInboxes?.invoke(st)
+            if ((trigger == AppTrigger.OPEN || trigger == AppTrigger.FOREGROUND) && st.skipped == null && st.lists.values.any { it.saved > 0 }) runCatching { afterInbox?.invoke(store) }
+        }
+        runCatching { Inboxes.sync(store, trigger, done) }.onFailure {
             TechLog.event("app", "fallo", "buzones")
             onInboxes?.let { cb -> runCatching { cb(Inboxes.status.value) } }
         }
@@ -550,5 +554,8 @@ object AppTriggers {
         return { stopFg(); stopChanged() }
     }
 
-    internal fun reset() { hooks.clear(); hostDetail = "" }
+    /** Al abrir o al volver, cuando los buzones han guardado algo: llega después que los demás oyentes. */
+    internal var afterInbox: ((Store) -> Unit)? = null
+
+    internal fun reset() { hooks.clear(); afterInbox = null; hostDetail = "" }
 }

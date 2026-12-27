@@ -62,6 +62,8 @@ data class OwnRule(
     val since: Long = 0,
     val createdAt: Long = 0,
     val done: List<String> = emptyList(),
+    /** Llegó con una copia y sigue apagada: la enciende la persona. */
+    val fromBackup: Boolean = false,
 )
 
 /** Un cambio hecho por una regla: [type], [RuleThen.code]. [before] vacío: lo creó la regla. */
@@ -200,7 +202,32 @@ internal object Rules {
     private fun amount(m: Movement) = Format.money(m.cents).let { if (m.currency.isBlank() || m.currency == "EUR") it else it.replace("€", m.currency) }
 
     private fun fill(what: String, h: Hit): String =
-        what.replace("{nombre}", h.name).replace("{importe}", h.amount).replace("{fecha}", h.date?.let(Format::date).orEmpty()).replace(Regex("\\s+"), " ").trim().take(200)
+        what.replace("{nombre}", h.name).replace("{importe}", h.amount).replace("{fecha}", h.date?.let(Format::date).orEmpty()).replace(spaces, " ").trim().take(200)
+    private val spaces = Regex("\\s+")
+
+    /** Lo que ya existe, mirado una vez por pasada: con cientos de gastos recién importados no se recorre todo por cada uno. */
+    private class Seen(d: AppData) {
+        val tasks = d.tasks.associateBy { it.id }
+        val notes = d.notes.associateBy { it.id }
+        val made = (d.tasks.map { it.id } + d.shopping.map { it.id } + d.trash.flatMap { t -> if (t.kind == TrashKind.TASK || t.kind == TrashKind.SHOP) own.findAll(t.json).map { it.groupValues[1] }.toList() else emptyList() })
+            .filterTo(HashSet()) { it.startsWith("regla-") }
+        val listed = d.shopping.filter { !it.done }.mapTo(HashSet()) { TextNorm.normalize(it.title) }
+        private companion object { val own = Regex("\"id\":\"(regla-[^\"]+)\"") }
+    }
+
+    /** Siempre el mismo identificador: aunque se pierda la memoria de la regla (una copia antigua), no se crea dos veces. */
+    private fun idOf(r: OwnRule, h: Hit) = "regla-${r.id}-${h.key}"
+
+    /** ¿Falta por hacer? No, si la tarea existe o se borró, el producto ya está apuntado, la nota ya tiene carpeta… */
+    private fun needed(s: Seen, r: OwnRule, then: RuleThen, h: Hit, what: String): Boolean = when (then) {
+        RuleThen.TASK -> what.isNotBlank() && idOf(r, h) !in s.made
+        RuleThen.SHOP -> idOf(r, h) !in s.made && TextNorm.normalize(what).let { it.isNotBlank() && it !in s.listed }
+        RuleThen.TODAY -> h.id in s.tasks
+        RuleThen.PRIORITY -> s.tasks[h.id]?.let { it.priority < raised(r) } == true
+        RuleThen.TAG -> s.notes[h.id]?.let { n -> tag(what).isNotBlank() && n.tags.none { TextNorm.normalize(it) == TextNorm.normalize(tag(what)) } } == true
+        // La que ya está en una carpeta se queda donde la puso la persona.
+        RuleThen.FOLDER -> s.notes[h.id]?.folder?.isBlank() == true && what.isNotBlank()
+    }
 
     /** Lo que [r] haría ahora con [d], sin tocar nada: la vista previa y lo que se hace son lo mismo. */
     fun plan(d: AppData, r: OwnRule, today: LocalDate, now: Long, since: Long = r.since): Plan {
@@ -210,60 +237,46 @@ internal object Rules {
         val limit = r.max.coerceIn(1, MAX_STEPS)
         val lines = mutableListOf<String>(); val steps = mutableListOf<RuleStep>(); val seen = r.done.toMutableSet()
         var data = d; var left = 0
+        val before = Seen(d)
         for (h in pending) {
-            val c = change(data, r, then!!, h, today, now)
-            if (c != null && steps.size >= limit) { left++; continue }
-            seen += h.key
-            if (c != null) { data = c.first; steps += c.second; lines += c.third }
+            val what = fill(r.what, h)
+            if (!needed(before, r, then!!, h, what)) { seen += h.key; continue }
+            if (then == RuleThen.SHOP) before.listed += TextNorm.normalize(what)
+            if (steps.size >= limit) { left++; continue }
+            val (next, step, line) = change(data, r, then, h, what, today, now)
+            data = next; steps += step; lines += line; seen += h.key
         }
-        // Solo se recuerda lo que todavía cumple la regla: la lista no crece sin fin.
+        // Solo se recuerda lo que todavía cumple la regla: la lista no crece sin fin. Una tarea pendiente se recuerda un mes: si la persona
+        // la devuelve a su fecha (o lo deshace), la regla no se la vuelve a llevar a hoy.
         val still = all.mapTo(HashSet()) { it.key }
-        return Plan(lines, steps, left, data, seen.filter { it in still })
+        val from = today.minus(WINDOW, DateTimeUnit.DAY).toString()
+        val late = r.whenCode == RuleWhen.LATE.code
+        fun kept(key: String) = key in still || late && key.substringAfterLast('_') >= from && before.tasks[key.substringBeforeLast('_')]?.done == false
+        return Plan(lines, steps, left, data, seen.filter(::kept))
     }
 
-    /** null: ya está hecho (la tarea existe, el producto ya está apuntado…). */
-    private fun change(d: AppData, r: OwnRule, then: RuleThen, h: Hit, today: LocalDate, now: Long): Triple<AppData, RuleStep, String>? {
-        // Siempre el mismo identificador: aunque se pierda la memoria de la regla (una copia antigua), no se crea dos veces.
-        val id = "regla-${r.id}-${h.key}"
-        val what = fill(r.what, h)
-        fun used(kind: String) = d.trash.any { it.kind == kind && "\"$id\"" in it.json }
-        fun <T> made(s: KSerializer<T>, before: T?, after: T) = RuleStep(then.code, h.id.takeIf { before != null } ?: id, before?.let { json.encodeToString(s, it) }.orEmpty(), json.encodeToString(s, after))
+    private fun change(d: AppData, r: OwnRule, then: RuleThen, h: Hit, what: String, today: LocalDate, now: Long): Triple<AppData, RuleStep, String> {
+        val id = idOf(r, h)
+        fun <T> step(s: KSerializer<T>, before: T?, after: T) = RuleStep(then.code, if (before != null) h.id else id, before?.let { json.encodeToString(s, it) }.orEmpty(), json.encodeToString(s, after))
+        fun task(change: (TaskItem) -> TaskItem, line: (TaskItem) -> String): Triple<AppData, RuleStep, String> {
+            val t = d.tasks.first { it.id == h.id }; val n = change(t)
+            return Triple(d.copy(tasks = d.tasks.map { if (it.id == t.id) n else it }), step(TaskItem.serializer(), t, n), line(n))
+        }
+        fun note(after: String, change: (Note) -> Note, line: String) = Triple(d.copy(notes = d.notes.map { if (it.id == h.id) change(it) else it }), RuleStep(then.code, h.id, after = after), line)
         return when (then) {
             RuleThen.TASK -> {
-                if (what.isBlank() || d.tasks.any { it.id == id } || used(TrashKind.TASK)) return null
                 // Nunca después de la caducidad de la que avisa.
                 val end = h.date?.takeIf { r.whenCode == RuleWhen.DOC.code || r.whenCode == RuleWhen.PANTRY_DATE.code }
                 val due = today.plus(r.dueDays.coerceIn(0, 365), DateTimeUnit.DAY).toString().let { if (end != null && end < it) end else it }
                 val t = TaskItem(id, what, due, createdAt = now, priority = r.priority.coerceIn(0, 2))
-                Triple(d.copy(tasks = d.tasks + t), made(TaskItem.serializer(), null, t), "Tarea «$what» para el ${Format.date(due)}")
+                Triple(d.copy(tasks = d.tasks + t), step(TaskItem.serializer(), null, t), "Tarea «$what» para el ${Format.date(due)}")
             }
-            RuleThen.SHOP -> {
-                val same = TextNorm.normalize(what)
-                if (same.isBlank() || used(TrashKind.SHOP) || d.shopping.any { it.id == id || !it.done && TextNorm.normalize(it.title) == same }) return null
-                val s = ShoppingItem(id, what)
-                Triple(d.copy(shopping = d.shopping + s), made(ShoppingItem.serializer(), null, s), "«$what» a la lista de la compra")
-            }
-            RuleThen.TODAY -> {
-                val t = d.tasks.firstOrNull { it.id == h.id } ?: return null
-                // Se conserva cuántas veces se ha pospuesto: si no, dejaría de salir en «Tareas atascadas».
-                val n = Tasks.moved(t, today.toString()).copy(snoozeCount = t.snoozeCount)
-                Triple(d.copy(tasks = d.tasks.map { if (it.id == t.id) n else it }), made(TaskItem.serializer(), t, n), "«${t.title}» pasa del ${Format.date(t.due!!)} a hoy")
-            }
-            RuleThen.PRIORITY -> {
-                val t = d.tasks.firstOrNull { it.id == h.id }?.takeIf { it.priority < raised(r) } ?: return null
-                val n = t.copy(priority = raised(r))
-                Triple(d.copy(tasks = d.tasks.map { if (it.id == t.id) n else it }), made(TaskItem.serializer(), t, n), "«${t.title}» pasa a ${priorityName(n.priority)}")
-            }
-            RuleThen.TAG -> {
-                val tag = tag(what)
-                val n = d.notes.firstOrNull { it.id == h.id }?.takeIf { x -> tag.isNotBlank() && x.tags.none { TextNorm.normalize(it) == TextNorm.normalize(tag) } } ?: return null
-                Triple(d.copy(notes = d.notes.map { if (it.id == n.id) it.copy(tags = it.tags + tag) else it }), RuleStep(then.code, n.id, after = tag), "Nota «${h.name}»: etiqueta #$tag")
-            }
-            RuleThen.FOLDER -> {
-                // La que ya está en una carpeta se queda donde la puso la persona.
-                val n = d.notes.firstOrNull { it.id == h.id }?.takeIf { it.folder.isBlank() && what.isNotBlank() } ?: return null
-                Triple(d.copy(notes = d.notes.map { if (it.id == n.id) it.copy(folder = what) else it }), RuleStep(then.code, n.id, after = what), "Nota «${h.name}» a la carpeta «$what»")
-            }
+            RuleThen.SHOP -> ShoppingItem(id, what).let { Triple(d.copy(shopping = d.shopping + it), step(ShoppingItem.serializer(), null, it), "«$what» a la lista de la compra") }
+            // Se conserva cuántas veces se ha pospuesto: si no, dejaría de salir en «Tareas atascadas».
+            RuleThen.TODAY -> task({ Tasks.moved(it, today.toString()).copy(snoozeCount = it.snoozeCount) }) { "«${it.title}» pasa del ${Format.date(h.date!!)} a hoy" }
+            RuleThen.PRIORITY -> task({ it.copy(priority = raised(r)) }) { "«${it.title}» pasa a ${priorityName(it.priority)}" }
+            RuleThen.TAG -> tag(what).let { t -> note(t, { it.copy(tags = it.tags + t) }, "Nota «${h.name}»: etiqueta #$t") }
+            RuleThen.FOLDER -> note(what, { it.copy(folder = what) }, "Nota «${h.name}» a la carpeta «$what»")
         }
     }
 
@@ -298,10 +311,48 @@ internal object Rules {
         return data
     }
 
+    /**
+     * Quita del historial lo que habla de [id] (un dato o lo que se creó a partir de él): al borrarlo definitivamente o guardarlo en la
+     * bóveda, su nombre no se queda aquí.
+     */
+    fun forget(d: AppData, id: String): AppData {
+        if (id.isBlank() || d.ruleRuns.isEmpty()) return d
+        fun about(s: RuleStep) = s.id == id || s.id.startsWith("regla-") && (s.id.endsWith("-$id") || "-${id}_" in s.id)
+        if (d.ruleRuns.none { r -> r.steps.any(::about) }) return d
+        return d.copy(ruleRuns = d.ruleRuns.mapNotNull { r ->
+            val keep = r.steps.indices.filterNot { about(r.steps[it]) }
+            if (keep.isEmpty()) null else r.copy(steps = keep.map { r.steps[it] }, lines = keep.mapNotNull { r.lines.getOrNull(it) }, undone = minOf(r.undone, keep.size))
+        })
+    }
+
+    /** Lo que crearon reglas con datos de las secciones protegidas y sigue a la vista en otra que no lo está. */
+    fun shownOutside(d: AppData): Int {
+        if (d.lockedNodes.isEmpty()) return 0
+        fun hidden(from: String?, to: String?) = from != null && to != null && from != to && from in d.lockedNodes && to !in d.lockedNodes
+        val rules = d.ownRules.filter { hidden(RuleWhen.of(it.whenCode)?.node, RuleThen.of(it.thenCode)?.node) }.map { "regla-${it.id}-" }
+        val runs = d.ruleRuns.filter { hidden(it.nodes.firstOrNull(), it.nodes.lastOrNull()) }.flatMapTo(HashSet()) { r -> r.steps.map { it.id } }
+        if (rules.isEmpty() && runs.isEmpty()) return 0
+        return (d.tasks.map { it.id } + d.shopping.map { it.id }).count { id -> id.startsWith("regla-") && (id in runs || rules.any { id.startsWith(it) }) }
+    }
+
+    /** Las reglas que trae una copia a un iPhone con datos llegan apagadas: nadie ha visto aquí lo que harían. */
+    fun arrived(before: AppData, now: AppData): AppData {
+        if (!BackupReminder.hasData(before) && before.ownRules.isEmpty()) return now
+        val mine = before.ownRules.mapTo(HashSet()) { it.id }
+        return now.copy(ownRules = now.ownRules.map { if (it.id in mine) it else it.copy(on = false, fromBackup = true) })
+    }
+
+    /** Al quitar la protección de [node]: lo que pasó mientras las reglas estaban paradas no cuenta. */
+    fun opened(d: AppData, node: String, today: LocalDate, now: Long): AppData =
+        if (d.ownRules.none { node in nodes(it) }) d else d.copy(ownRules = d.ownRules.map { if (node in nodes(it) && protected(d, it).isEmpty()) fromNow(d, it, today, now) else it })
+
     /** Deshace lo que siga como lo dejó la regla; lo que se haya cambiado después se queda. Devuelve cuántos cambios se han deshecho. */
     fun revert(d: AppData, run: RuleRun): Pair<AppData, Int> {
         var data = d; var n = 0
+        // Lo que la persona ya ha enlazado o puesto en una página es suyo: quitarlo dejaría enlaces a nada.
+        val used = (d.links.flatMap { listOf(it.a, it.b) } + d.pages.flatMap { p -> p.blocks.map { it.ref } }).mapTo(HashSet()) { it.substringAfter(':') }
         for (s in run.steps.asReversed()) {
+            if (s.before.isEmpty() && s.id.startsWith("regla-") && s.id in used) continue
             fun <T : Any> back(list: List<T>, ser: KSerializer<T>, id: (T) -> String): List<T>? {
                 val after = runCatching { json.decodeFromString(ser, s.after) }.getOrNull() ?: return null
                 if (list.none { id(it) == s.id && it == after }) return null
@@ -346,7 +397,7 @@ internal fun Store.saveRule(r: OwnRule, today: LocalDate = Format.today(), now: 
 
 /** Al encenderla otra vez, lo que pasó mientras estaba apagada no cuenta. */
 internal fun Store.setRuleOn(id: String, on: Boolean, today: LocalDate = Format.today(), now: Long = Store.now()) =
-    update { d -> d.copy(ownRules = d.ownRules.map { if (it.id != id || it.on == on) it else if (on) Rules.fromNow(d, it.copy(on = true), today, now) else it.copy(on = false) }) }
+    update { d -> d.copy(ownRules = d.ownRules.map { if (it.id != id || it.on == on) it else if (on) Rules.fromNow(d, it.copy(on = true, fromBackup = false), today, now) else it.copy(on = false) }) }
 
 /** Pausa de todas a la vez. Al quitarla, lo de mientras tanto tampoco cuenta. */
 internal fun Store.pauseRules(on: Boolean, today: LocalDate = Format.today(), now: Long = Store.now()) =
@@ -366,16 +417,23 @@ internal fun Store.undoRun(id: String, now: Long = Store.now()): Int? {
     return n
 }
 
+/** Vacía el historial. Lo que hicieron se queda; lo que se vacía ya no se puede deshacer. */
+internal fun Store.clearRuleRuns() = update { it.copy(ruleRuns = emptyList()) }
+
 /** Se engancha a [AppTriggers]: al abrir y al volver. El aviso solo dice cuántos cambios, sin nombres. */
 internal object RuleHooks {
-    fun install(): () -> Unit = AppTriggers.add("reglas") { s, t ->
-        if (t == AppTrigger.OPEN || t == AppTrigger.FOREGROUND) {
-            val n = s.runRules()
-            if (n > 0) {
-                TechLog.event("reglas", "hecho", "cambios=$n")
-                // Sin tapar un «Deshacer» de la persona.
-                if (UndoCenter.notice.value?.undo == null) UndoCenter.tell("Tus reglas han hecho ${TaskLots.n(n, "cambio", "cambios")}. Está en Automatizaciones › Reglas.")
-            }
-        }
+    fun install(): () -> Unit {
+        val stop = AppTriggers.add("reglas") { s, t -> if (t == AppTrigger.OPEN || t == AppTrigger.FOREGROUND) run(s) }
+        // El buzón de Recordatorios contesta después: los gastos que acaban de entrar también cuentan en esta vuelta.
+        AppTriggers.afterInbox = ::run
+        return { stop(); AppTriggers.afterInbox = null }
+    }
+
+    private fun run(s: Store) {
+        val n = s.runRules()
+        if (n == 0) return
+        TechLog.event("reglas", "hecho", "cambios=$n")
+        // Sin tapar un «Deshacer» de la persona.
+        if (UndoCenter.notice.value?.undo == null) UndoCenter.tell("Tus reglas han hecho ${TaskLots.n(n, "cambio", "cambios")}. Está en Automatizaciones › Reglas.")
     }
 }

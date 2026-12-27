@@ -39,6 +39,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.Screen
 import com.allthis.ios.data.AppData
+import com.allthis.ios.data.Categories
 import com.allthis.ios.data.DeletedItems
 import com.allthis.ios.data.Docs
 import com.allthis.ios.data.Format
@@ -50,6 +51,7 @@ import com.allthis.ios.data.RuleWhen
 import com.allthis.ios.data.Rules
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.TaskLots
+import com.allthis.ios.data.clearRuleRuns
 import com.allthis.ios.data.deleteRule
 import com.allthis.ios.data.expenseCategories
 import com.allthis.ios.data.pauseRules
@@ -72,6 +74,8 @@ private fun Head(text: String) = Text(text, style = MaterialTheme.typography.tit
 internal fun RulesScreen(data: AppData, store: Store, go: (Screen) -> Unit, back: () -> Unit) {
     val hidden = hiddenNow(data)
     var said by rememberField<Pair<String, String>?>(null)
+    var clearing by remember { mutableStateOf(false) }
+    if (clearing) ConfirmDelete("¿Vaciar el historial? Lo que hicieron las reglas se queda, pero ya no podrás deshacerlo desde aquí.", { clearing = false; store.clearRuleRuns() }, { clearing = false })
     val full = data.ownRules.size >= Rules.MAX_RULES
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Reglas", back, icon = AllThisIcons.Bolt) {
@@ -88,12 +92,15 @@ internal fun RulesScreen(data: AppData, store: Store, go: (Screen) -> Unit, back
                             subtitle = if (data.rulesPaused) "Ninguna regla hace nada. Lo que pase ahora no contará al quitar la pausa." else "Se miran al abrir AllThis y al volver a ella. Con la app cerrada no hacen nada.")
                     }
                 }
-                items(data.ownRules, key = { "r-" + it.id }) { r -> RuleCard(r, data, store) { go(Screen.RuleEdit(r.id)) } }
+                items(data.ownRules, key = { "r-" + it.id }) { r -> RuleCard(r, data, hidden, store) { go(Screen.RuleEdit(r.id)) } }
                 if (full) item { Hint("Has llegado a ${Rules.MAX_RULES} reglas. Borra alguna para crear otra.") }
             }
             item { Hint("Las reglas nunca borran, pagan, envían ni consultan nada por internet. Si una sección está protegida con Face ID, las reglas que la usan se paran.", Modifier.testTag("reglas-limites")) }
             if (data.ruleRuns.isNotEmpty()) {
-                item { Head("Lo que han hecho") }
+                item {
+                    Head("Lo que han hecho")
+                    SubtleButton("Vaciar historial", { clearing = true }, Modifier.testTag("reglas-vaciar"), icon = AllThisIcons.Delete)
+                }
                 items(data.ruleRuns.asReversed(), key = { "h-" + it.id }) { run ->
                     RunCard(run, run.nodes.filter { it in hidden }, said?.takeIf { it.first == run.id }?.second) {
                         val n = store.undoRun(run.id)
@@ -119,7 +126,13 @@ internal fun RulesScreen(data: AppData, store: Store, go: (Screen) -> Unit, back
 }
 
 @Composable
-private fun RuleCard(r: OwnRule, data: AppData, store: Store, open: () -> Unit) {
+private fun RuleCard(r: OwnRule, data: AppData, hidden: Set<String>, store: Store, open: () -> Unit) {
+    // Lo que busca una regla también cuenta cosas (un comercio, una categoría): con su sección cerrada, solo se dice cuál es.
+    val shut = Rules.nodes(r).filter { it in hidden }
+    if (shut.isNotEmpty()) return AllThisCard(Modifier.fillMaxWidth().testTag("regla-${r.id}")) {
+        Text("Regla parada", style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink)
+        Hint("Usa ${names(shut)}, protegida con Face ID. Abre esa sección para ver la regla.", Modifier.testTag("regla-parada-${r.id}"))
+    }
     val closed = Rules.protected(data, r)
     val problem = Rules.problem(r)
     AllThisCard(Modifier.fillMaxWidth().testTag("regla-${r.id}")) {
@@ -127,6 +140,7 @@ private fun RuleCard(r: OwnRule, data: AppData, store: Store, open: () -> Unit) 
             subtitle = if (r.name.isBlank()) null else Rules.sentence(r), enabled = problem == null)
         when {
             problem != null -> Hint(problem)
+            r.fromBackup && !r.on -> Hint("Llegó con una copia de seguridad y está apagada. Mírala antes de encenderla.", Modifier.testTag("regla-copia-${r.id}"))
             closed.isNotEmpty() -> Hint("Parada: ${names(closed)} ${if (closed.size == 1) "está protegida" else "están protegidas"} con Face ID.", Modifier.testTag("regla-parada-${r.id}"))
         }
         SubtleButton("Ver o cambiar", open, Modifier.testTag("regla-abrir-${r.id}"), icon = AllThisIcons.Edit)
@@ -150,7 +164,7 @@ private fun RunCard(run: RuleRun, closed: List<String>, said: String?, undo: () 
         }
         if (run.undoneAt > 0) {
             val kept = run.steps.size - run.undone
-            Hint("Deshecho" + if (kept > 0) ". ${TaskLots.n(kept, "cambio se queda porque lo tocaste después.", "cambios se quedan porque los tocaste después.")}" else ".", Modifier.padding(top = 6.dp).testTag("hecho-deshecho-${run.id}"))
+            Hint("Deshecho" + if (kept > 0) ". ${TaskLots.n(kept, "cambio se queda porque lo tocaste después.", "cambios se quedan porque los tocaste después.")}" else ".", Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("hecho-deshecho-${run.id}"))
         } else SubtleButton("Deshacer", undo, Modifier.testTag("hecho-deshacer-${run.id}"), icon = AllThisIcons.Undo)
         if (!said.isNullOrBlank()) Hint(said, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("hecho-dicho-${run.id}"))
     }
@@ -165,6 +179,12 @@ internal fun RuleEditScreen(id: String?, sample: String?, data: AppData, store: 
     }
     if (stored == null || id != null && data.ownRules.none { it.id == id }) {
         Column(Modifier.fillMaxSize()) { ScreenTopBar("Regla", back, icon = AllThisIcons.Bolt); EmptyState(AllThisIcons.Bolt, "Esta regla ya no existe", "Vuelve atrás para ver las que tienes.") }
+        return
+    }
+    val hidden = hiddenNow(data)
+    val shut = if (id == null) emptyList() else Rules.nodes(stored).filter { it in hidden }
+    if (shut.isNotEmpty()) {
+        Column(Modifier.fillMaxSize().testTag("regla-cerrada")) { ScreenTopBar("Regla", back, icon = AllThisIcons.Bolt); EmptyState(AllThisIcons.Lock, "Sección cerrada", "Esta regla usa ${names(shut)}, protegida con Face ID. Abre esa sección y vuelve.") }
         return
     }
     var r by rememberField(if (id == null) stored.copy(id = "") else stored)
@@ -211,7 +231,7 @@ internal fun RuleEditScreen(id: String?, sample: String?, data: AppData, store: 
                     AllThisTextField(r.text, { r = r.copy(text = it.take(60)) }, if (w == RuleWhen.EXPENSE) "El comercio o la nota contiene" else "El texto contiene", Modifier.fillMaxWidth().testTag("regla-texto"))
                     if (w == RuleWhen.EXPENSE) AllThisTextField(amount, { amount = it.take(12) }, "Importe mínimo (€)", Modifier.fillMaxWidth().testTag("regla-importe"), number = true,
                         isError = cents == null, supporting = if (cents == null) "Escribe un importe, por ejemplo 12,50." else null)
-                    val cats = when (w) { RuleWhen.EXPENSE -> data.expenseCategories(); RuleWhen.DOC -> Docs.categories; else -> emptyList() }
+                    val cats = when (w) { RuleWhen.EXPENSE -> if (w.node in hidden) Categories.expense else data.expenseCategories(); RuleWhen.DOC -> Docs.categories; else -> emptyList() }
                     // Son muchas: se ven al pedirlas.
                     if (cats.isNotEmpty()) {
                         if (choosing) ChoiceChips((listOf("") + cats + r.category).distinct(), r.category, { it.ifBlank { "Cualquier categoría" } }, { r = r.copy(category = it); choosing = false }, Modifier.testTag("regla-categoria"))
@@ -268,10 +288,14 @@ private fun Preview(rule: OwnRule, data: AppData) {
     val closed = Rules.protected(data, rule)
     val off = data.ownRules.any { it.id == rule.id && !it.on }
     val now = remember(rule, data) { Store.now() }
+    val ready = remember(rule, data, today) { Rules.prepared(data, rule, today, now) }
+    // Al cambiarle solo el nombre o el tope sigue contando desde cuando estaba: lo pendiente se hace al guardar.
+    val goesOn = data.ownRules.any { it.id == rule.id && it.since == ready.since }
+    val trying = fresh && !goesOn
     val trial = remember(rule, data, today) {
         // Lo «nuevo» todavía no ha pasado: se prueba con lo del último mes, y se dice.
-        if (fresh) Rules.plan(data, rule.copy(done = emptyList(), max = Rules.MAX_STEPS), today, now, since = now - Rules.WINDOW * 86_400_000L)
-        else Rules.plan(data, Rules.prepared(data, rule, today, now), today, now)
+        if (trying) Rules.plan(data, rule.copy(done = emptyList(), max = Rules.MAX_STEPS), today, now, since = now - Rules.WINDOW * 86_400_000L)
+        else Rules.plan(data, ready, today, now)
     }
     AllThisCard(Modifier.fillMaxWidth().testTag("regla-previa")) {
         Head("Vista previa")
@@ -283,8 +307,8 @@ private fun Preview(rule: OwnRule, data: AppData) {
         val head = when {
             data.rulesPaused -> "Las reglas están en pausa: no hará nada hasta que la quites."
             off -> "Está apagada: no hará nada hasta que la enciendas."
-            fresh && trial.lines.isEmpty() -> "Contará desde que la guardes. Con lo del último mes no habría hecho nada."
-            fresh -> "Contará desde que la guardes. Es solo un ejemplo: con lo del último mes habría hecho esto."
+            trying && trial.lines.isEmpty() -> "Contará desde que la guardes. Con lo del último mes no habría hecho nada."
+            trying -> "Contará desde que la guardes. Es solo un ejemplo: con lo del último mes habría hecho esto."
             trial.lines.isEmpty() -> "Ahora mismo no hay nada que cumpla la regla."
             else -> "Al guardarla hará esto:"
         }
@@ -293,7 +317,7 @@ private fun Preview(rule: OwnRule, data: AppData) {
             trial.lines.take(SHOWN).forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink) }
             val more = trial.lines.size - SHOWN
             if (more > 0) Hint("y ${TaskLots.n(more, "cambio más", "cambios más")}.")
-            if (trial.left > 0 && !fresh) Hint("Quedan ${trial.left} para las próximas veces, por el tope.", Modifier.testTag("regla-previa-resto"))
+            if (trial.left > 0 && !trying) Hint("Quedan ${trial.left} para las próximas veces, por el tope.", Modifier.testTag("regla-previa-resto"))
         }
     }
 }

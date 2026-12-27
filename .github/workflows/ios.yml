@@ -476,9 +476,12 @@ jobs:
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-pantalla.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|TEST (EXECUTE )?(FAILED|SUCCEEDED)"
           # Tiene que haberse ejecutado y pasado: una prueba omitida no vale como comprobada.
+          grep -E "PRUEBA-VIDEO escena" xcodebuild-pantalla.log || true
+          grep -qE "PRUEBA-VIDEO escena.*: [1-9][0-9]* reintentos" xcodebuild-pantalla.log && echo "::warning::iOS ha fallado al dibujar y la vista previa se ha recuperado sola"
           grep -qE "testEnPantallaNoSeGira.* passed" xcodebuild-pantalla.log || { echo "::error::La prueba en pantalla no se ha ejecutado"; exit 1; }
-      - name: Sacar las capturas
-        if: always() && steps.prueba.outcome != 'skipped'
+      # También si la app se cierra al abrirla la primera vez y la prueba no llega a empezar.
+      - name: Sacar las capturas y el registro
+        if: always() && steps.sim.outputs.udid != ''
         timeout-minutes: 10
         continue-on-error: true
         run: |

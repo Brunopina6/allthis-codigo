@@ -341,7 +341,7 @@ fun Store.deleteDoc(id: String): Boolean = removeDoc(id) { it } == DocRemoval.DO
 internal enum class DocRemoval { DONE, NOT_SAVED, FILE_LEFT }
 
 /** Quita el documento y aplica [also] en la misma escritura; después borra su archivo y lo comprueba. */
-internal fun Store.removeDoc(id: String, also: (AppData) -> AppData): DocRemoval = takeDoc(id, also).also { if (it == DocRemoval.DONE) dropStaleUndo() }
+internal fun Store.removeDoc(id: String, also: (AppData) -> AppData): DocRemoval = takeDoc(id) { also(Rules.forget(it, id)) }.also { if (it == DocRemoval.DONE) dropStaleUndo() }
 
 private fun Store.takeDoc(id: String, also: (AppData) -> AppData): DocRemoval {
     val index = data.value.docs.indexOfFirst { it.id == id }

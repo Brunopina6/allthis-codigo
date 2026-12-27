@@ -138,8 +138,41 @@ class ReglasPantallaTest {
         rule.onNodeWithTag("hecho-cerrado-${run.id}", useUnmergedTree = true).assertExists()
         assertTrue(rule.onAllNodesWithText("Informe privado", substring = true).fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("hecho-deshacer-${run.id}").assertDoesNotExist()
-        baja("regla-${store.data.value.ownRules.single().id}")
-        assertTrue("está protegida" in texto("regla-parada-${store.data.value.ownRules.single().id}"))
+        val id = store.data.value.ownRules.single().id
+        baja("regla-$id")
+        assertTrue("protegida con Face ID" in texto("regla-parada-$id"))
+        rule.onNodeWithTag("regla-abrir-$id").assertDoesNotExist()
+    }
+
+    @Test fun conFinanzasCerradaNoSeVenCategoriasPropiasNiLaRegla() {
+        store.update { it.copy(userCategories = listOf(UserCategory("Psicología ficticia"))) }
+        val id = store.saveRule(OwnRule("", whenCode = "gasto", category = "Psicología ficticia", thenCode = "tarea", what = "Mirar"))!!
+        store.setNodeLocked("finance.main", true)
+        val s = androidx.compose.runtime.mutableStateOf<Screen>(Screen.Rules)
+        rule.setContent { androidx.compose.runtime.key(s.value) { AllThisIosApp(store, s.value) } }; rule.waitForIdle()
+        fun nada() = assertTrue(rule.onAllNodesWithText("Psicología", substring = true).fetchSemanticsNodes().isEmpty())
+        baja("regla-$id"); nada()
+        rule.runOnIdle { s.value = Screen.RuleEdit(id) }; rule.waitForIdle(); rule.onNodeWithTag("regla-cerrada").assertExists(); nada()
+        rule.runOnIdle { s.value = Screen.RuleEdit(null, "gasto-grande") }; rule.waitForIdle(); toca("regla-elegir-categoria"); nada()
+        rule.onNodeWithText("Comida").assertExists()
+    }
+
+    @Test fun cambiarSoloElNombreAvisaDeLoQueHaraAlGuardar() {
+        val id = store.saveRule(Rules.samples.first { it.id == "gasto-grande" }.copy(id = ""), now = Store.now() - 60_000)!!
+        abre(Screen.RuleEdit(id))
+        rule.runOnIdle { store.addMovement(15_000, false, "Casa", "Muebles Ficticios", Format.today().toString()) }; rule.waitForIdle()
+        rule.onNodeWithTag("regla-nombre").performScrollTo().performTextInput("Grandes"); rule.waitForIdle()
+        assertEquals("Al guardarla hará esto:", texto("regla-previa-dice"))
+        rule.onNodeWithTag("regla-guardar").performClick(); rule.waitForIdle()
+        assertEquals(1, store.data.value.tasks.size)
+    }
+
+    @Test fun vaciarElHistorialPregunta() {
+        conDocs("DNI ficticio"); store.saveRule(Rules.samples.first { it.id == "renovar" }.copy(id = "")); store.runRules()
+        abre(Screen.Rules); baja("reglas-vaciar"); rule.onNodeWithTag("reglas-vaciar").performClick(); rule.waitForIdle()
+        assertEquals(1, store.data.value.ruleRuns.size)
+        rule.onNode(hasText("Borrar") and androidx.compose.ui.test.hasClickAction()).performClick(); rule.waitForIdle()
+        assertTrue(store.data.value.ruleRuns.isEmpty()); assertEquals(1, store.data.value.tasks.size)
     }
 
     @Test fun seEncuentraEnElBuscador() {

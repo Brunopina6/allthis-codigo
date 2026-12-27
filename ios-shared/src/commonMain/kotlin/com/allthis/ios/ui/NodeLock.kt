@@ -91,6 +91,10 @@ internal fun NodeLockSettings(data: AppData, store: Store) {
         )
         if (on.isNotEmpty()) Text("Protegidas: " + on.joinToString(", ") { nodeName(it) }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink,
             fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp).testTag("secciones-protegidas"))
+        // Lo que una regla sacó antes de proteger la sección está en Tareas o en la compra: AllThis no lo borra, pero lo dice.
+        val out = remember(data) { com.allthis.ios.data.Rules.shownOutside(data) }
+        if (out > 0) Text((if (out == 1) "1 tarea o producto que creó una regla con datos de una sección protegida sigue" else "$out tareas o productos que crearon tus reglas con datos de secciones protegidas siguen") +
+            " a la vista en Tareas o en la compra. Bórralos si no quieres que se vean.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.padding(top = 6.dp).testTag("reglas-a-la-vista"))
         SubtleButton(if (open) "Ocultar la lista" else "Elegir secciones ›", { open = !open }, Modifier.testTag("elegir-secciones"))
         if (open) NodeLock.protectable.forEach { id ->
             val checked = id in data.lockedNodes

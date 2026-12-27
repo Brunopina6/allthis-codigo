@@ -618,7 +618,9 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
         val added = mergeIn(filtered)
         val photos = fillPhotos(filtered)
         val rest = BackupMerge.fill(_data.value, filtered)
-        if (rest.data != _data.value) update { rest.data }
+        val settled = Rules.arrived(before, rest.data)
+        val sleeping = settled.ownRules.count { r -> r.fromBackup && before.ownRules.none { it.id == r.id } }
+        if (settled != _data.value) update { settled }
         val items = added + rest.items
         val undo = _data.value != before && runCatching { LocalFiles.write(undoFile, snapshot) }.isSuccess
         val trashed = rest.trashed
@@ -633,7 +635,8 @@ class Store(internal val fileName: String = FILE, private val appBuild: Int = ru
             else -> "Importado: $items elemento${if (items == 1) "" else "s"} nuevo${if (items == 1) "" else "s"}. No se ha borrado nada." +
                 if (rest.settings > 0) " También ${rest.settings} ajuste${if (rest.settings == 1) "" else "s"} que aquí seguía${if (rest.settings == 1) "" else "n"} como de fábrica." else ""
         }
-        return savedOr(head + (if (items == 0 && rest.settings == 0) "" else trashTail) + photosText(photos) + (if (lost > 0) " $lost archivo${if (lost == 1) "" else "s"} no se pudo guardar." else "") +
+        val rulesTail = if (sleeping == 0) "" else if (sleeping == 1) " 1 regla llega apagada: enciéndela en Automatizaciones › Reglas si la quieres." else " $sleeping reglas llegan apagadas: enciéndelas en Automatizaciones › Reglas si las quieres."
+        return savedOr(head + rulesTail + (if (items == 0 && rest.settings == 0) "" else trashTail) + photosText(photos) + (if (lost > 0) " $lost archivo${if (lost == 1) "" else "s"} no se pudo guardar." else "") +
             (if (_data.value != before && !undo) " (No se pudo guardar el estado anterior para deshacer.)" else ""), whole = lost == 0)
     }
 

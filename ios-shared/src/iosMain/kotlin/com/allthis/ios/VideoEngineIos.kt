@@ -337,6 +337,11 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     val player = AVPlayer()
     private var token = 0; private var playing = false; private var gone = false
     private var wanted: Long? = null; private var seeking = false
+    /** A dónde va ahora mismo: hasta que llega, el reproductor puede decir todavía el sitio de antes. */
+    private var goal: Long? = null
+    /** Cuántas veces ha hecho falta preparar la vista otra vez. */
+    internal var redone = 0
+        private set
     /** Preparando otro montaje: lo que se pida mientras tanto se hace al terminar. */
     private var loading = false; private var start = false
     /** Lo que se está viendo, para cambiarle el aspecto sin prepararlo otra vez, y el aspecto pedido mientras se preparaba. */
@@ -352,7 +357,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     private var ends = emptyList<Any>()
 
     override fun load(plan: VideoPlan, dir: String, at: Long) {
-        val me = ++token; pause(); loading = true; dress = null; built = null; seeking = false; wanted = at; retry.reset(); trouble = null
+        val me = ++token; pause(); loading = true; dress = null; built = null; seeking = false; goal = null; wanted = at; retry.reset(); trouble = null
         dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
             val b = Built.of(plan, dir)
             dispatch_async(dispatch_get_main_queue()) main@{
@@ -378,9 +383,9 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
 
     /** Prepara la vista otra vez donde estaba, o dice que no se puede. */
     private fun again(e: NSError?) {
-        val b = built ?: return; val resume = playing || start; val at = wanted ?: player.currentTime().takeIf { known(it) }?.let(::ticks) ?: 0
+        val b = built ?: return; val resume = playing || start; val at = wanted ?: goal ?: player.currentTime().takeIf { known(it) }?.let(::ticks) ?: 0
         // Lo pendiente del montaje anterior ya no cuenta.
-        val me = ++token; pause(); seeking = false; wanted = at; trouble = said(e) ?: "sin motivo"
+        val me = ++token; redone++; pause(); seeking = false; goal = null; wanted = at; trouble = said(e) ?: "sin motivo"
         val wait = retry.next(); TechLog.event("video", if (wait == null) "vista-no-lista" else "vista-otra-vez", trouble.orEmpty())
         if (wait == null) { loading = false; return onError("No se puede ver el montaje ahora.") }
         loading = true; start = resume; later(wait, b, me)
@@ -426,8 +431,8 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     override fun seek(t: Long) { wanted = t; if (!seeking && !loading) go() }
     private fun go() {
         val t = wanted ?: return; if (player.currentItem?.status != AVPlayerItemStatusReadyToPlay) return
-        wanted = null; seeking = true; val me = token
-        player.seekToTime(time(t), toleranceBefore = time(0), toleranceAfter = time(0)) { _ -> dispatch_async(dispatch_get_main_queue()) { if (!gone && me == token) { seeking = false; go() } } }
+        wanted = null; goal = t; seeking = true; val me = token
+        player.seekToTime(time(t), toleranceBefore = time(0), toleranceAfter = time(0)) { _ -> dispatch_async(dispatch_get_main_queue()) { if (!gone && me == token) { seeking = false; goal = null; go() } } }
     }
 
     override fun release() { gone = true; player.pause(); player.removeTimeObserver(watch); ends.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }; ends = emptyList(); player.replaceCurrentItemWithPlayerItem(null); built = null }
