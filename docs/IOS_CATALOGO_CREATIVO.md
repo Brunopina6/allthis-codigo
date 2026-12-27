@@ -5,7 +5,7 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 
 ## Inventario
 
-| | IPA 0.18.0 (21) | Entregas 1 a 4 (sin publicar) |
+| | IPA 0.18.0 (21) | Entregas 1 a 4 (0.19.0, sin publicar) |
 |---|---|---|
 | Formas (también marcos de foto) | 6 | 38 |
 | Pegatinas en color | 0 | 282 |

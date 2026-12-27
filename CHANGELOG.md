@@ -1,5 +1,13 @@
 # Changelog
 
+## iPhone 0.19.0 (22) · 27-dic-2026 · versión de prueba, sin publicar
+
+Reúne los apartados «Sin versión» de abajo, hasta la 0.18.0 (21). Sin probar en un iPhone:
+
+- El color ya no da la vuelta al vídeo.
+- Los documentos abiertos se cierran al bloquearse, y más protección en secciones, copias y archivos.
+- Catálogo del estudio de diseño y del editor de fotos: pegatinas, iconos, ilustraciones, formas, filtros, luces, marcos, fondos y textos con diseño.
+
 ## Sin versión · Archivos protegidos y textos de privacidad · 27-dic-2026 · sin publicar
 
 - Los escaneos, PDF, fotos y contactos que creas o eliges quedan ilegibles con el iPhone bloqueado.
