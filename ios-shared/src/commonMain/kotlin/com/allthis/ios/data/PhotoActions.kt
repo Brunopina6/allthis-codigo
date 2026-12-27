@@ -228,12 +228,26 @@ object PhotoActions {
      * detectando, para no duplicar). Los choques se miran en tareas y cuentas atrás: se ocultan si cualquiera está protegida.
      */
     fun redact(list: List<PhotoAction>, locked: Set<String>): List<PhotoAction> = list.map { a ->
-        val dupHidden = (if (a.jobId != null) "work.main" else nodeOf(a.kind)) in locked
-        val clashHidden = "agenda.reminders" in locked || "agenda.countdown" in locked
+        val family = "family.people" in locked // sus cumpleaños y acontecimientos también son cuentas atrás
+        val dupHidden = (if (a.jobId != null) "work.main" else nodeOf(a.kind)) in locked || (family && a.kind == PhotoActionKind.EVENT)
+        val clashHidden = "agenda.reminders" in locked || "agenda.countdown" in locked || family
         a.copy(
             duplicate = a.duplicate?.let { if (dupHidden) "Puede que ya esté apuntado (la sección está protegida)." else it },
             conflict = a.conflict?.let { if (clashHidden) "Puede coincidir con algo de tu agenda (está protegida)." else it },
         )
+    }
+
+    /** Lo marcado que se ha apuntado por otro lado desde que se leyó la foto ([d]: los datos de ahora) queda sin marcar y con su aviso. */
+    fun again(list: List<PhotoAction>, done: Set<String>, d: AppData): List<PhotoAction> = list.map { a ->
+        if (!a.checked || a.id in done || a.duplicate != null) a else check(a, d).takeIf { it.duplicate != null } ?: a
+    }
+
+    /** Sus textos nombran un empleo o un vehículo de una sección protegida. */
+    fun covers(a: PhotoAction, locked: Set<String>): Boolean = (a.jobId != null && "work.main" in locked) || (a.workshop && "garage.vehicles" in locked)
+
+    /** [a] para enseñarla cuando sus secciones se han vuelto a proteger: sin nombres, horas ni notas de ellas. Lo que se guarda es [a]. */
+    fun cover(a: PhotoAction, locked: Set<String>): PhotoAction = redact(listOf(a), locked).first().let {
+        if (!covers(a, locked)) it else if (a.jobId != null) it.copy(title = "Turno (Trabajo está protegido)", time = null, endTime = null, note = "") else it.copy(note = "")
     }
 
     /** Qué falta para guardar una acción (null = se puede). */
@@ -271,7 +285,7 @@ fun Store.applyPhotoActions(actions: List<PhotoAction>, already: Set<String> = e
             .onSuccess { (k, id) -> done += a.id; ids += a.id; snapshot(k, id)?.let { created += Triple(k, id, it) }; if (k == PhotoActionKind.EXPENSE && a.vehicleId != null) addCarCost(a)?.let { cars[id] = it } }
             .onFailure { failed[a.id] = it.message ?: "No se ha podido guardar." }
     }
-    return PhotoApply(done, failed, PhotoBatch(created, ids, cars), saved = done.isEmpty() || flush())
+    return PhotoApply(done, failed, PhotoBatch(created, ids, cars), saved = flush())
 }
 
 private fun Store.snapshot(k: PhotoActionKind, id: String): String? = data.value.let { d ->

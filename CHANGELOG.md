@@ -1,5 +1,15 @@
 # Changelog
 
+## Sin versión · CleanThis, Limpiar Fotos y Foto a realidad · 27-dic-2026 · sin publicar
+
+- Lo elegido, lo analizado y lo leído de una foto siguen ahí tras un bloqueo. El análisis termina con la pantalla tapada y no se repite al volver; al salir se corta.
+- Las confirmaciones de mover o borrar no esperan detrás del bloqueo: hay que volver a pedirlas.
+- CleanThis no tira las copias que quedan si la que se iba a conservar ya no está, y lo dice.
+- Foto a realidad: si el mismo gasto se ha apuntado por otro lado mientras tanto, se desmarca y se avisa en vez de repetirlo.
+- Foto a realidad: con Trabajo, Garaje o Familia otra vez protegidos no se ven empleos, horarios, vehículos ni nombres. Lo elegido se guarda igual.
+- Una foto con una clave dentro se olvida al dejar de verla.
+- «Volver a guardar» no dice que está guardado hasta que se ha escrito de verdad.
+
 ## Sin versión · A mi alrededor, Transporte, File Finder e IPTV · 27-dic-2026 · sin publicar
 
 - Lo escrito, lo elegido y lo encontrado siguen ahí tras un bloqueo. Lo que se estaba buscando termina; al salir de la pantalla se corta.

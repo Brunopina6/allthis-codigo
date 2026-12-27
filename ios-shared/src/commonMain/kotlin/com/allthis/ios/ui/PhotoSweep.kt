@@ -62,11 +62,11 @@ fun PhotoSweepScreen(onBack: () -> Unit) {
     val st by PhotoScan.state.collectAsState()
     var access by remember { mutableStateOf(runCatching { PhotoLibrary.status() }.getOrDefault(PhotoAccess.NOT_ASKED)) }
     val blocked = remember { runCatching { PhotoLibrary.blocked() }.getOrNull() }
-    var level by remember { mutableStateOf(PhotoSweep.Level.NORMAL) }
-    var category by remember { mutableStateOf<PhotoCategory?>(null) }
-    var selected by remember(st.result) { mutableStateOf(st.result?.let(PhotoSweep::defaultSelection) ?: emptySet()) }
+    var level by rememberField(PhotoSweep.Level.NORMAL)
+    var category by rememberField<PhotoCategory?>(null)
+    var selected by rememberField(remember(st.run) { st.result?.let(PhotoSweep::defaultSelection) ?: emptySet() }, false, st.run)
     var confirm by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf<List<String>?>(null) }
+    var failed by rememberField<List<String>?>(null)
     val byId = remember(st.items) { st.items.associateBy { it.id } }
     val result = st.result
     val toDelete = result?.let { PhotoSweep.safeToDelete(it, selected) }.orEmpty()

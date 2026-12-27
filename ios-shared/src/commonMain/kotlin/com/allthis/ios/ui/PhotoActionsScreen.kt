@@ -13,8 +13,8 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,28 +51,47 @@ import com.allthis.ios.data.undoPhotoBatch
  */
 @Composable
 fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = null) {
-    var text by remember { mutableStateOf<String?>(null) }
-    var reading by remember { mutableStateOf<PhotoReading?>(null) }
-    var actions by remember { mutableStateOf<List<PhotoAction>>(emptyList()) }
-    var done by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var failed by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    // Todo sigue tras un bloqueo o al abrir otra pantalla y volver; al salir se olvida.
+    var text by rememberField<String?>(null)
+    var reading by rememberField<PhotoReading?>(null)
+    var actions by rememberField<List<PhotoAction>>(emptyList())
+    var done by rememberField<Set<String>>(emptySet())
+    var failed by rememberField<Map<String, String>>(emptyMap())
     // Cada tanda con el número de lectura en que se guardó: las acciones de otra foto vuelven a llamarse a0, a1…, y deshacer una
     // tanda anterior no debe marcar como «sin guardar» las de la foto que se ve ahora.
-    var batches by remember { mutableStateOf<List<Pair<Int, PhotoBatch>>>(emptyList()) }
-    var readingNo by remember { mutableStateOf(0) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var result by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var batches by rememberField<List<Pair<Int, PhotoBatch>>>(emptyList())
+    var readingNo by rememberField(0)
+    var message by rememberField<String?>(null)
+    var result by rememberField<String?>(null)
+    var busy by rememberField(false)
     // Apuntado en la app pero no escrito en el iPhone (sin espacio…): se puede volver a guardar sin repetir nada.
-    var unsaved by remember { mutableStateOf(false) }
+    var unsaved by rememberField(false)
 
     // Fila del cuadrante y empleo elegidos, para poder cambiar uno sin perder el otro.
-    var chosenRow by remember { mutableStateOf<String?>(null) }
-    var jobId by remember { mutableStateOf<String?>(null) }
-    var cars by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var chosenRow by rememberField<String?>(null)
+    var jobId by rememberField<String?>(null)
+    var cars by rememberField<List<Pair<String, String>>>(emptyList())
 
     /** Las hojas que no se han leído: siguen dichas mientras se vea lo que se propone. */
-    var gap by remember { mutableStateOf<String?>(null) }
+    var gap by rememberField<String?>(null)
+
+    /** El importe tal como se escribe, por lectura y acción: la lista olvida lo de las tarjetas que no se ven. */
+    var amounts by rememberField<Map<String, String>>(emptyMap())
+    /** La foto compartida ya se ha pedido: al volver de un bloqueo no se lee otra vez (su copia ya no está). */
+    var asked by rememberField(false)
+
+    // Una foto con una clave dentro no se guarda mientras la pantalla no se ve; lo ya apuntado sí se puede seguir deshaciendo.
+    fun forget() {
+        text = null; reading = null; actions = emptyList(); done = emptySet(); failed = emptyMap(); amounts = emptyMap(); gap = null; result = null
+        message = "En la foto había una clave y no la guardo al dejar de verla. Vuelve a elegir la foto si te hace falta."
+    }
+    val seen by rememberField(remember { booleanArrayOf(true) })
+    androidx.compose.runtime.DisposableEffect(Unit) { seen[0] = true; onDispose { seen[0] = false; if (text?.let(::hasLogin) == true) forget() } }
+
+    // Un bloqueo vuelve a proteger las secciones: lo que salió de ellas (empleos, vehículos, avisos) deja de verse, sin perder lo elegido.
+    val unlocked by com.allthis.ios.data.NodeLock.unlocked.collectAsState()
+    val data by store.data.collectAsState()
+    val hidden = com.allthis.ios.data.NodeLock.locked(data, unlocked)
 
     fun propose(t: String, row: String? = null) {
         chosenRow = row
@@ -95,11 +114,12 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
             busy = false
             runCatching { if (shared) com.allthis.ios.data.SharedIntake.done(com.allthis.ios.data.ReceivedFile(path, "", 0)) else Device.delete(path) }
             if (t.isNullOrBlank()) { message = err ?: sentences(gap, "No se ha leído texto en la foto."); reading = null; actions = emptyList(); return@recognize }
+            if (!seen[0] && hasLogin(t)) { forget(); return@recognize }
             text = t; propose(t)
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(sharedPath) { if (sharedPath != null && text == null) readPhoto(sharedPath, shared = true) }
+    androidx.compose.runtime.LaunchedEffect(sharedPath) { if (sharedPath != null && !asked) { asked = true; readPhoto(sharedPath, shared = true) } }
 
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Foto a realidad", onBack, icon = AllThisIcons.Scan)
@@ -124,12 +144,14 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
             reading?.let { r ->
                 item(key = "parece") {
                     Text("Parece: ${r.looksLike}", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = AllThisColors.Ink, modifier = Modifier.testTag("foto-parece"))
-                    if (r.note.isNotBlank()) Text(r.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("foto-nota"))
+                    if (r.note.isNotBlank() && r.actions.none { PhotoActions.covers(it, hidden) }) Text(r.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("foto-nota"))
                 }
                 val into = r.actions.firstOrNull { it.jobId != null }?.jobId
-                val jobs = store.data.value.jobs.filter { it.active }
-                if (into != null && jobs.size > 1 && done.isEmpty()) item(key = "empleo") {
-                    ChoiceChips(jobs, jobs.first { it.id == into }, { it.name }, { j -> jobId = j.id; text?.let { propose(it, chosenRow) } }, Modifier.testTag("foto-empleo"))
+                val jobs = if ("work.main" in hidden) emptyList() else data.jobs.filter { it.active }
+                val job = jobs.firstOrNull { it.id == into }
+                if (into != null && jobs.isNotEmpty() && (jobs.size > 1 || job == null) && done.isEmpty()) item(key = "empleo") {
+                    if (job == null) Text("El empleo de estos turnos ya no está activo. Elige otro.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-empleo-falta"))
+                    ChoiceChips<com.allthis.ios.data.Job?>(jobs, job, { it?.name.orEmpty() }, { j -> jobId = j?.id; text?.let { propose(it, chosenRow) } }, Modifier.testTag("foto-empleo"))
                 }
                 // Pregunta: qué fila del cuadrante es la tuya.
                 if (r.rows.isNotEmpty() && r.actions.isEmpty()) items(r.rows, key = { "fila-$it" }) { row ->
@@ -141,7 +163,7 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
                 }
             }
             items(actions, key = { it.id }) { a ->
-                ActionCard(a, a.id in done, failed[a.id], cars, readingNo) { changed -> actions = actions.map { if (it.id == a.id) changed else it } }
+                ActionCard(a, PhotoActions.cover(a, hidden), PhotoActions.covers(a, hidden), a.id in done, failed[a.id], if ("garage.vehicles" in hidden) null else cars, amounts["$readingNo/${a.id}"], { amounts = amounts + ("$readingNo/${a.id}" to it) }) { changed -> actions = actions.map { if (it.id == a.id) changed else it } }
                 if (a.kind == PhotoActionKind.EXPENSE && a.lines.isNotEmpty() && actions.none { it.kind == PhotoActionKind.PANTRY }) SubtleButton("Elegir productos para la despensa", {
                     val locked = com.allthis.ios.data.NodeLock.locked(store.data.value, com.allthis.ios.data.NodeLock.unlocked.value)
                     actions = actions + PhotoActions.redact(PhotoMore.pantry(a, store.data.value), locked)
@@ -150,6 +172,9 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
             val pending = actions.filter { it.checked && it.id !in done }
             if (actions.isNotEmpty() || unsaved) item(key = "organizar") {
                 PrimaryButton(if (unsaved && pending.isEmpty()) "Volver a guardar" else if (failed.isNotEmpty()) "Reintentar (${pending.size})" else "Organizar todo (${pending.size})", {
+                    val before = pending.size
+                    actions = PhotoActions.again(actions, done, store.data.value)
+                    val twice = before - actions.count { it.checked && it.id !in done }
                     val r = store.applyPhotoActions(actions, done)
                     val wasUnsaved = unsaved
                     done = r.done; failed = r.failed; unsaved = !r.saved
@@ -157,9 +182,10 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
                     result = when {
                         !r.saved -> "Se ha apuntado, pero no se ha podido guardar en el iPhone. No cierres la app y pulsa «Volver a guardar»: no se repetirá nada."
                         wasUnsaved && r.batch.created.isEmpty() && r.failed.isEmpty() -> "Hecho: ya está guardado en el iPhone."
+                        twice > 0 && r.batch.created.isEmpty() && r.failed.isEmpty() -> "No he guardado nada."
                         r.failed.isEmpty() -> "Hecho: ${r.batch.created.size} guardado${if (r.batch.created.size == 1) "" else "s"}."
                         else -> "${r.batch.created.size} guardados; ${r.failed.size} sin guardar (míralo abajo y reintenta)."
-                    }
+                    } + if (twice > 0) " Sin marcar $twice: se ${if (twice == 1) "ha" else "han"} apuntado por otro lado desde que leíste la foto. Si aun así lo quieres, márcalo." else ""
                 }, Modifier.fillMaxWidth().testTag("foto-organizar"), enabled = pending.isNotEmpty() || unsaved, icon = AllThisIcons.Check)
             }
             result?.let { m -> item(key = "resultado") { Text(m, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-resultado")) } }
@@ -181,8 +207,9 @@ fun PhotoActionsScreen(store: Store, onBack: () -> Unit, sharedPath: String? = n
 
 private val undated = setOf(PhotoActionKind.SHOPPING, PhotoActionKind.PANTRY, PhotoActionKind.RECIPE)
 
+/** [show]: lo mismo que [a] sin lo de las secciones protegidas ([shut]: le falta algo por eso); se cambia [a]. [cars]: null si el garaje está protegido. [typed]: el importe como se ha escrito. */
 @Composable
-private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, cars: List<Pair<String, String>>, reading: Int, onChange: (PhotoAction) -> Unit) {
+private fun ActionCard(a: PhotoAction, show: PhotoAction, shut: Boolean, saved: Boolean, error: String?, cars: List<Pair<String, String>>?, typed: String?, onType: (String) -> Unit, onChange: (PhotoAction) -> Unit) {
     AllThisCard(Modifier.fillMaxWidth().testTag("foto-accion")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(a.checked, { onChange(a.copy(checked = it)) }, enabled = !saved, modifier = Modifier.testTag("foto-marcar-${a.id}"))
@@ -190,14 +217,14 @@ private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, cars: Lis
         }
         // Ya guardado: se enseña como texto. Cambiarlo aquí no cambiaría lo guardado, así que no parece editable.
         if (saved) {
-            Text(a.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-guardado-${a.id}"))
-            val line = listOfNotNull(a.date?.takeIf { a.kind != PhotoActionKind.SHOPPING }?.let { Format.date(it) }, a.time?.let { t -> a.endTime?.let { "$t–$it" } ?: t }, a.cents?.takeIf { a.kind == PhotoActionKind.EXPENSE }?.let { Format.money(it) })
+            Text(show.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-guardado-${a.id}"))
+            val line = listOfNotNull(a.date?.takeIf { a.kind != PhotoActionKind.SHOPPING }?.let { Format.date(it) }, show.time?.let { t -> show.endTime?.let { "$t–$it" } ?: t }, a.cents?.takeIf { a.kind == PhotoActionKind.EXPENSE }?.let { Format.money(it) })
             if (line.isNotEmpty()) Text(line.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
-            if (a.note.isNotBlank()) Text(a.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+            if (show.note.isNotBlank()) Text(show.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             return@AllThisCard
         }
         val inJob = a.jobId != null
-        if (inJob) Text(a.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-titulo-${a.id}"))
+        if (inJob) Text(show.title, style = MaterialTheme.typography.bodyLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("foto-titulo-${a.id}"))
         else AllThisTextField(a.title, { onChange(a.copy(title = it)) }, "Título", Modifier.fillMaxWidth().testTag("foto-titulo-${a.id}"))
         // Sin marcar solo se ve el nombre: un tique puede traer muchos productos.
         if (a.kind == PhotoActionKind.PANTRY && a.checked) {
@@ -212,16 +239,18 @@ private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, cars: Lis
             DateField("Fecha", a.date, { onChange(a.copy(date = it)) }, Modifier.weight(1f), allowClear = a.kind == PhotoActionKind.TASK)
             if (a.kind != PhotoActionKind.EXPENSE && !inJob) AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Hora (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
         }
-        if (inJob && a.dayKind == com.allthis.ios.data.WorkCalc.WORK) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        if (inJob && !shut && a.dayKind == com.allthis.ios.data.WorkCalc.WORK) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             AllThisTextField(a.time.orEmpty(), { onChange(a.copy(time = it.ifBlank { null })) }, "Entrada (HH:MM)", Modifier.weight(1f).testTag("foto-hora-${a.id}"))
             AllThisTextField(a.endTime.orEmpty(), { onChange(a.copy(endTime = it.ifBlank { null })) }, "Salida (HH:MM)", Modifier.weight(1f).testTag("foto-salida-${a.id}"))
         }
         if (a.kind == PhotoActionKind.EXPENSE) {
             // Se guarda lo que se escribe tal cual: darle formato a cada tecla borraba el importe al poner la coma.
-            var amount by remember(a.id, reading) { mutableStateOf(a.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty()) }
-            AllThisTextField(amount, { amount = it; onChange(a.copy(cents = Format.parseMoney(it))) }, "Importe (€)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-importe-${a.id}"),
+            val amount = typed ?: a.cents?.let { Format.money(it).removeSuffix(" €") }.orEmpty()
+            AllThisTextField(amount, { onType(it); onChange(a.copy(cents = Format.parseMoney(it))) }, "Importe (€)", Modifier.fillMaxWidth().padding(top = 6.dp).testTag("foto-importe-${a.id}"),
                 number = true, isError = amount.isNotBlank() && a.cents == null)
-            if (a.workshop && cars.isNotEmpty()) {
+            if (a.workshop && cars == null) {
+                if (a.vehicleId != null) Text("Se apuntará también en su vehículo. No digo cuál porque el garaje está protegido.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("foto-vehiculo-oculto-${a.id}"))
+            } else if (a.workshop && !cars.isNullOrEmpty()) {
                 Text("¿Apuntarlo también en un vehículo?", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.padding(top = 6.dp))
                 ChoiceChips(listOf<Pair<String, String>?>(null) + cars, cars.firstOrNull { it.first == a.vehicleId }, { it?.second ?: "No" }, { onChange(a.copy(vehicleId = it?.first)) }, Modifier.testTag("foto-vehiculo-${a.id}"))
             }
@@ -236,9 +265,9 @@ private fun ActionCard(a: PhotoAction, saved: Boolean, error: String?, cars: Lis
             val sum = a.lines.sumOf { it.totalCents - it.discountCents }
             if (sum != a.cents) Text("Los productos leídos suman ${Format.money(sum)} y no cuadran con el total: puede haber precios mal leídos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-no-cuadra"))
         }
-        if (a.note.isNotBlank() && a.kind != PhotoActionKind.RECIPE) Text(a.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-        a.duplicate?.let { Text(it + " No se marca para no repetirlo.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-repetido")) }
-        a.conflict?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-choque")) }
+        if (show.note.isNotBlank() && a.kind != PhotoActionKind.RECIPE) Text(show.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        show.duplicate?.let { Text(it + " No se marca para no repetirlo.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-repetido")) }
+        show.conflict?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-choque")) }
         (error ?: PhotoActions.problem(a)?.takeIf { a.checked })?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Danger, modifier = Modifier.testTag("foto-error")) }
     }
 }

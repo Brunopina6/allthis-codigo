@@ -21,7 +21,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +53,7 @@ import com.allthis.ios.data.Trash
 import com.allthis.ios.data.TrashEntry
 import com.allthis.ios.data.formatMillis
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -67,28 +67,32 @@ private val sizes = listOf(10L, 50L, 100L)
  */
 @Composable
 fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var tab by remember { mutableStateOf(CleanTab.SUMMARY) }
-    var space by remember { mutableStateOf<DiskSpace?>(null) }
-    var items by remember { mutableStateOf<List<CleanItem>?>(null) }
-    var scanning by remember { mutableStateOf(false) }
-    var dupes by remember { mutableStateOf<List<List<CleanItem>>?>(null) }
+    // Lo elegido, lo encontrado y lo que se está buscando siguen tras un bloqueo; las confirmaciones de mover y borrar, no. Al salir se corta.
+    val scope = rememberScreenWork()
+    var tab by rememberField(CleanTab.SUMMARY)
+    var space by rememberField<DiskSpace?>(null)
+    var items by rememberField<List<CleanItem>?>(null)
+    var scanning by rememberField(false)
+    var dupes by rememberField<List<List<CleanItem>>?>(null)
     // Duplicados como Android (9-dic): ≥ 64 KB, límites, ilegibles y cancelable. El trabajo publica en MutableStateFlow.
-    val dupeSearch = remember { com.allthis.ios.data.DupeSearch(scope) }
+    val dupeSearch by rememberField(remember { com.allthis.ios.data.DupeSearch(scope) })
+    /** El resultado que ya se ha pasado a la pantalla: al volver no se marca otra vez lo que se desmarcó. */
+    var taken by rememberField<com.allthis.ios.data.DupeScanResult?>(null)
+    AtScreenEnd { dupeSearch.cancel(); scope.cancel() }
     val hashing by dupeSearch.running.collectAsState()
     val dupeProgress by dupeSearch.progress.collectAsState()
     val dupeResult by dupeSearch.result.collectAsState()
-    var selected by remember { mutableStateOf(setOf<String>()) }
-    var minMb by remember { mutableStateOf(50L) }
+    var selected by rememberField(setOf<String>())
+    var minMb by rememberField(50L)
     var trash by remember { mutableStateOf(Trash.entries()) }
-    var trashSel by remember { mutableStateOf(setOf<String>()) }
+    var trashSel by rememberField(setOf<String>())
     var confirmMove by remember { mutableStateOf(false) }
     var confirmPurge by remember { mutableStateOf(false) }
     var confirmHistory by remember { mutableStateOf(false) }
-    var msg by remember { mutableStateOf<String?>(null) }
-    var keep by remember { mutableStateOf(CleanDupes.Keep.OLDEST) }
+    var msg by rememberField<String?>(null)
+    var keep by rememberField(CleanDupes.Keep.OLDEST)
     // Revisión de duplicados uno a uno (como `ReviewSwiper` de Android); null = no se está revisando.
-    var review by remember { mutableStateOf<DupeReview?>(null) }
+    var review by rememberField<DupeReview?>(null)
     val inUse = CleanThis.inUse(data)
 
     /** Apunta la limpieza en el historial con el espacio libre MEDIDO antes y después (sin rutas ni nombres). */
@@ -107,10 +111,15 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
             space = AppDisk.space(); trash = Trash.entries()
         }
     }
-    LaunchedEffect(Unit) { space = AppDisk.space(); scan() }
+    LaunchedEffect(Unit) {
+        space = AppDisk.space()
+        if (items == null) { if (!scanning) scan() } else trashSel = trashSel.filter { id -> trash.any { it.id == id } }.toSet()
+    }
     // El resultado llega por el StateFlow; aquí (hilo principal) se pasa a la pantalla.
     LaunchedEffect(dupeResult) {
         val r = dupeResult ?: return@LaunchedEffect
+        if (r === taken) return@LaunchedEffect
+        taken = r
         if (r.cancelled) { msg = "Búsqueda de duplicados cancelada."; return@LaunchedEffect }
         dupes = r.groups
         selected = selected + r.groups.flatMap { CleanDupes.propose(it, keep) }
@@ -127,7 +136,7 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val chosen = all.filter { it.selectable && it.path in selected }
 
     // Limpiar Fotos (plan 3.7, 10-dic): la fototeca sí se puede revisar con permiso (PhotoKit).
-    var photos by remember { mutableStateOf(false) }
+    var photos by rememberField(false)
     if (photos) { PhotoSweepScreen { photos = false }; return }
 
     Column(Modifier.fillMaxSize()) {
@@ -268,9 +277,11 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
         confirmMove = false
         val before = AppDisk.space()
         val bytesBefore = Trash.size()
-        val r = Trash.move(chosen.map { it.path }, inUse)
+        val alone = CleanDupes.orphans(dupes.orEmpty(), chosen.map { it.path }.toSet()) { AppDisk.size(it.path) == it.size }
+        val r = Trash.move(chosen.map { it.path } - alone, inUse)
         record(CleanRecord.TRASHED, r.moved, (Trash.size() - bytesBefore).coerceAtLeast(0), before)
-        msg = "Movidos a la papelera: ${r.moved}" + (if (r.refused > 0) " · protegidos (no se tocan): ${r.refused}" else "") + (if (r.failed > 0) " · no se pudieron mover: ${r.failed}" else "")
+        msg = "Movidos a la papelera: ${r.moved}" + (if (r.refused > 0) " · protegidos (no se tocan): ${r.refused}" else "") + (if (r.failed > 0) " · no se pudieron mover: ${r.failed}" else "") +
+            (if (alone.isNotEmpty()) " · sin mover: ${alone.size}, porque la copia que se iba a conservar ya no está. Vuelve a buscar duplicados" else "")
         selected = emptySet(); dupes = null; scan()
     }
     if (confirmHistory) ConfirmDialog(

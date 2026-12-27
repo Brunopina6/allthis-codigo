@@ -113,6 +113,10 @@ object CleanDupes {
         return group.filter { it !== kept && it.selectable }.map { it.path }.toSet()
     }
 
+    /** De [chosen], las copias de los grupos en los que la que se iba a conservar ya no está ([there]): moverlas dejaría a la persona sin ninguna. */
+    fun orphans(groups: List<List<CleanItem>>, chosen: Set<String>, there: (CleanItem) -> Boolean): Set<String> =
+        groups.filter { g -> g.filter { it.path !in chosen }.let { rest -> rest.isNotEmpty() && rest.none(there) } }.flatten().map { it.path }.toSet() intersect chosen
+
     /** Conserva justo [path] dentro de su grupo. */
     fun keepOnly(group: List<CleanItem>, path: String): Set<String> = group.filter { it.path != path && it.selectable }.map { it.path }.toSet()
 }

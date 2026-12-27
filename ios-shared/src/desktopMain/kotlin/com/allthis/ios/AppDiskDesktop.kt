@@ -13,7 +13,10 @@ actual object AppDisk {
     actual fun caches(): String = File(base.parentFile, base.name + "-Caches").apply { mkdirs() }.path.replace('\\', '/')
     actual fun temp(): String = File(base.parentFile, base.name + "-tmp").apply { mkdirs() }.path.replace('\\', '/')
 
+    /** Pruebas: retiene el listado de una carpeta (se llama en el hilo que lista). */
+    var beforeList: ((String) -> Unit)? = null
     actual fun list(dir: String): List<DiskEntry> {
+        beforeList?.invoke(dir)
         val d = File(dir)
         if (!d.isDirectory) return emptyList()
         return d.walkTopDown().filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) }

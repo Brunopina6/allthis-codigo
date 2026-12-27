@@ -1,5 +1,12 @@
 # Progreso
 
+## 27-dic-2026 · CleanThis, Limpiar Fotos y Foto a realidad conservan lo elegido (hecho en el PC)
+
+- Revisión independiente: 2 graves, 4 medianos y 3 leves. Corregidos 8. Los arreglos no han tenido otra lectura.
+- **Queda sin corregir (leve):** el análisis de Fotos sigue al salir de la pantalla. Si después borras en Fotos justo la foto que se iba a conservar, AllThis podría ofrecer borrar las copias que quedan. iOS pide confirmación y se pueden recuperar 30 días.
+- Pruebas: iPhone compila la parte Kotlin (EXIT 0), 108 de 108 clases y 1.773 pruebas en el PC. Después se añadieron 2 pruebas más a BloqueoLimpiezaTest (21, todas bien). Fallos provocados: 64; al principio 9 no se detectaban. En 4 no cambia nada visible; para los otros 5 se añadieron comprobaciones, que pasan, pero no se ha vuelto a provocar el fallo.
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** Fotos y su permiso, cámara, lectura de texto, Face ID y VoiceOver.
+
 ## 27-dic-2026 · A mi alrededor, Transporte, File Finder e IPTV conservan lo escrito (hecho en el PC)
 
 - Primero se probó el fallo: las 11 pruebas iniciales fallaban.

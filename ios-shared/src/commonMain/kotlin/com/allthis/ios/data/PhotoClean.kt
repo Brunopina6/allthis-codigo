@@ -213,7 +213,8 @@ object PhotoSweep {
     /** Nunca se borra la que se propone conservar de un grupo, aunque se haya marcado (lo comprueba también la pantalla). */
     fun safeToDelete(r: PhotoCleanResult, selected: Set<String>): List<String> {
         val keepers = r.groups.mapNotNull { it.keep }.toSet()
-        return selected.filter { it !in keepers }.sorted()
+        val there = r.groups.flatMap { it.ids }.toSet()
+        return selected.filter { it !in keepers && it in there }.sorted()
     }
 
     /** Quita del resultado lo que ya se borró (o se movió al álbum). */
@@ -273,6 +274,8 @@ data class PhotoScanState(
     val result: PhotoCleanResult? = null,
     val items: List<PhotoMeta> = emptyList(),
     val message: String? = null,
+    /** Qué análisis es: lo marcado vale para él, aunque luego se quiten las borradas. */
+    val run: Int = 0,
 )
 
 /** Análisis en segundo plano (Dispatchers.Default) que solo publica en un MutableStateFlow. */
@@ -286,7 +289,7 @@ object PhotoScan {
     fun start(level: PhotoSweep.Level, now: Long = Store.now()) {
         if (flow.value.running) return
         stop = false
-        flow.value = PhotoScanState(running = true, step = "Leyendo la fototeca")
+        flow.update { PhotoScanState(running = true, step = "Leyendo la fototeca", run = it.run) }
         job = work.launch {
             val r = runCatching {
                 val all = PhotoLibrary.assets(PhotoSweep.MAX_ASSETS)
@@ -298,8 +301,8 @@ object PhotoScan {
             }
             val (all, res) = r.getOrNull() ?: (emptyList<PhotoMeta>() to null)
             TechLog.event("fotos", if (res != null) "analisis" else "fallo", res?.let { "grupos=${it.groups.size}" } ?: "")
-            flow.value = PhotoScanState(running = false, result = res, items = all,
-                message = when { res == null -> "No se pudo leer la fototeca."; stop -> "Cancelado: se enseña lo encontrado hasta ahora."; else -> null })
+            val said = when { res == null -> "No se pudo leer la fototeca."; stop -> "Cancelado: se enseña lo encontrado hasta ahora."; else -> null }
+            flow.update { PhotoScanState(running = false, result = res, items = all, message = said, run = it.run + 1) }
         }
     }
 
