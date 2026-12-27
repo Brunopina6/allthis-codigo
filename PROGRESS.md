@@ -1,5 +1,15 @@
 # Progreso
 
+## 27-dic-2026 · Simulador en verde y vídeo en pantalla, a medias
+
+Ejecución 52154209507, commit `56bf353`. GitHub canceló varios intentos por falta de máquinas, sin empezar.
+
+- **`simulador` (iOS 27.0), en VERDE:** 6 pruebas pasan y 1 se omite. Pasan la orientación con el compositor real, las tres de hojas (también la que se quedó colgada), «Alrededor» con 49 lugares y el uso completo. Omitida: vídeo en pantalla, por el error -12784.
+- **`pantalla` (iOS 26.5), en ROJO, pero el vídeo se reproduce.** Vídeo horizontal: derecho con color y al quitarlo.
+- La foto «sin color» salió en blanco: se hizo antes de que apareciera el primer fotograma. Ahora «LISTO» espera a que esté puesto (`readyForDisplay`, iOS 4).
+- La app se cerró en la escena 1, mientras fabricaba el vídeo de prueba. Hipótesis, sin demostrar: la prueba añadía un fotograma con el grabador sin sitio. La exportación de la app sí lo comprueba. Ahora la prueba también, y se guarda el informe de cierre.
+- Las escenas 1 a 3 (vertical, girado y en espejo) siguen SIN COMPROBAR en pantalla. La marca nueva `[ios-pantalla] ` lanza solo ese trabajo.
+
 ## 27-dic-2026 · IPA 0.19.0 (22): compilada y comprobada, sin probar en un iPhone
 
 - Ejecución 52128297314, commit `1ae5f3e`: pruebas y IPA, bien; simulador, en ROJO por los tres casos anotados abajo. La orientación con el compositor real pasó.

@@ -40,8 +40,9 @@ final class VideoColorTests: XCTestCase {
             app.launch()
             let state = app.staticTexts["escena-estado"]
             XCTAssertTrue(state.waitForExistence(timeout: 60), "No se abre la escena \(n)")
-            let end = Date().addingTimeInterval(60)
-            while state.label == "ESPERA", Date() < end { usleep(300_000) }
+            let end = Date().addingTimeInterval(90)
+            while app.state == .runningForeground, state.label == "ESPERA", Date() < end { usleep(300_000) }
+            guard app.state == .runningForeground else { return XCTFail("La app se ha cerrado en la escena \(n)") }
             #if targetEnvironment(simulator)
             let system = ProcessInfo.processInfo.operatingSystemVersion
             if system.majorVersion == 27, system.minorVersion == 0, state.label.contains("NSOSStatusErrorDomain -12784") {
@@ -52,29 +53,35 @@ final class VideoColorTests: XCTestCase {
             sleep(2)
             let before = look(app, "escena-\(n)-1-sin")
             app.buttons["escena-color"].tap()
-            sleep(2)
-            let colored = look(app, "escena-\(n)-2-con")
+            let colored = look(app, "escena-\(n)-2-con") { $0.light > before.light + 4 }
             app.buttons["escena-color"].tap()
-            sleep(2)
-            let after = look(app, "escena-\(n)-3-quitado")
+            let after = look(app, "escena-\(n)-3-quitado") { abs($0.light - before.light) <= 4 }
             XCTAssertEqual(before.corners, "RGBY", "Escena \(n) sin color")
             XCTAssertEqual(colored.corners, "RGBY", "Escena \(n) con color")
             XCTAssertEqual(after.corners, "RGBY", "Escena \(n) al quitarlo")
             XCTAssertGreaterThan(colored.light, before.light + 4, "El color no se nota en la escena \(n)")
+            XCTAssertLessThanOrEqual(abs(after.light - before.light), 4, "Al quitar el color no vuelve a como estaba en la escena \(n)")
             XCTAssertEqual(state.label, "LISTO", "Escena \(n) al final")
             app.terminate()
         }
     }
 
-    /// Qué hay en las cuatro esquinas del vídeo y cuánta luz tienen.
-    private func look(_ app: XCUIApplication, _ name: String) -> (corners: String, light: Int) {
+    /// Lo que se ve. El cambio tarda en llegar a la pantalla: se mira hasta 15 s y se devuelve lo último, valga o no.
+    private func look(_ app: XCUIApplication, _ name: String, until ok: ((corners: String, light: Int)) -> Bool = { _ in true }) -> (corners: String, light: Int) {
         let video = app.descendants(matching: .any)["escena-video"].firstMatch
         XCTAssertTrue(video.waitForExistence(timeout: 10), "No está el vídeo")
-        let shot = video.screenshot()
+        let end = Date().addingTimeInterval(15)
+        var shot = video.screenshot()
+        while !ok(measure(shot)), Date() < end { usleep(500_000); shot = video.screenshot() }
         let a = XCTAttachment(screenshot: shot)
         a.name = name
         a.lifetime = .keepAlways
         add(a)
+        return measure(shot)
+    }
+
+    /// Qué hay en las cuatro esquinas del vídeo y cuánta luz tienen.
+    private func measure(_ shot: XCUIScreenshot) -> (corners: String, light: Int) {
         guard let image = shot.image.cgImage else { return ("sin imagen", 0) }
         let side = 20
         guard let c = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),

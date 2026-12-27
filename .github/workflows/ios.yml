@@ -10,6 +10,7 @@
 #     compila. GitHub compara sin distinguir mayúsculas. Cualquier otro push crea una ejecución con todo saltado, que no gasta.
 #     Con «[ios-simulador] » solo van las pruebas de Linux y el iPhone simulado: la IPA se salta. Tiene su propio grupo, así que no
 #     cancela una IPA en marcha (20-dic).
+#     Con «[ios-pantalla] » solo van las pruebas de Linux y el vídeo en pantalla en iOS 26.
 #     («Run workflow» exige el archivo en la rama predeterminada, main, y ahí no está: por eso la marca.)
 #     Ejemplo: git commit --allow-empty -m "[ios-ipa] Compilar iPhone"
 #   - Las pruebas de Kotlin van antes en Linux (0,006 $/min, 10 veces menos); si fallan, no se enciende ningún Mac.
@@ -31,13 +32,13 @@ on:
 # Una compilación nueva cancela la anterior de la misma rama; «[ios-simulador] » solo cancela a otra igual; un push sin marca va a
 # su propio grupo y no cancela nada.
 concurrency:
-  group: ios-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[ios-ipa] ') || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ')) && 'compila' || startsWith(github.event.head_commit.message, '[ios-simulador] ') && 'simulador' || github.run_id }}
+  group: ios-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[ios-ipa] ') || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ')) && 'compila' || startsWith(github.event.head_commit.message, '[ios-simulador] ') && 'simulador' || startsWith(github.event.head_commit.message, '[ios-pantalla] ') && 'pantalla' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   # Pruebas de Kotlin en Linux (mucho más barato que macOS). Si fallan, los trabajos de Mac no empiezan.
   pruebas:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[ios-ipa] ') || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[ios-ipa] ') || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') || startsWith(github.event.head_commit.message, '[ios-pantalla] ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -378,7 +379,7 @@ jobs:
   # Va aparte para que una falta de máquinas macos-26 no tumbe lo demás. Etiqueta estándar y gratuita en un repositorio público.
   pantalla:
     needs: pruebas
-    if: ${{ inputs.simulador || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') }}
+    if: ${{ inputs.simulador || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') || startsWith(github.event.head_commit.message, '[ios-pantalla] ') }}
     runs-on: macos-26
     timeout-minutes: 120
     env:
@@ -458,13 +459,20 @@ jobs:
         if: always() && steps.prueba.outcome != 'skipped'
         timeout-minutes: 10
         continue-on-error: true
-        run: cd iosApp && mkdir -p pantalla && xcrun xcresulttool export attachments --path Pantalla.xcresult --output-path pantalla && ls -la pantalla
+        run: |
+          cd iosApp && mkdir -p pantalla fallos
+          xcrun xcresulttool export attachments --path Pantalla.xcresult --output-path pantalla || true
+          # Si la app se cierra (52154209507, vuelta 2), que quede por qué.
+          cp ~/Library/Logs/DiagnosticReports/AllThis* fallos/ 2>/dev/null || true
+          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 15m --style compact --predicate 'process == "AllThis"' > fallos/registro.txt 2>&1 || true
+          ls -la pantalla fallos
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: AllThis-ios-pantalla
           path: |
             iosApp/pantalla
+            iosApp/fallos
             iosApp/xcodebuild-compilar.log
             iosApp/xcodebuild-pantalla.log
           retention-days: 14

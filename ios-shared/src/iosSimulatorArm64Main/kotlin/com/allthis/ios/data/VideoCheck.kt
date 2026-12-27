@@ -121,7 +121,10 @@ object VideoCheck {
         val into = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to sw, AVVideoHeightKey to sh)).apply { setTransform(turn); setExpectsMediaDataInRealTime(false) }
         val feed = AVAssetWriterInputPixelBufferAdaptor.assetWriterInputPixelBufferAdaptorWithAssetWriterInput(into, sourcePixelBufferAttributes = null)
         writer.addInput(into); check(writer.startWriting()) { "no se crea el vídeo: ${writer.error?.localizedDescription}" }; writer.startSessionAtSourceTime(CMTimeMake(0, 30))
-        for (i in 0 until FRAMES) { var n = 0; while (!into.readyForMoreMediaData && n++ < 2000) usleep(5_000u); check(feed.appendPixelBuffer(b, withPresentationTime = CMTimeMake(i.toLong(), 30))) { "no entra el fotograma $i: ${writer.error?.localizedDescription}" } }
+        // Añadir un fotograma con el grabador sin sitio cierra la app: se espera un minuto y, si no, se dice por qué.
+        for (i in 0 until FRAMES) { var n = 0; while (!into.readyForMoreMediaData && writer.status == AVAssetWriterStatusWriting && n++ < 12_000) usleep(5_000u)
+            check(into.readyForMoreMediaData && writer.status == AVAssetWriterStatusWriting) { "el grabador no admite el fotograma $i tras ${n * 5} ms: estado ${writer.status} ${writer.error?.let { "${it.domain} ${it.code}" }.orEmpty()}" }
+            check(feed.appendPixelBuffer(b, withPresentationTime = CMTimeMake(i.toLong(), 30))) { "no entra el fotograma $i: ${writer.error?.localizedDescription}" } }
         CVPixelBufferRelease(b); into.markAsFinished(); writer.endSessionAtSourceTime(CMTimeMake(FRAMES.toLong(), 30)); writer.finishWritingWithCompletionHandler { }
         var n = 0; while (writer.status == AVAssetWriterStatusWriting && n++ < 2000) usleep(5_000u); check(writer.status == AVAssetWriterStatusCompleted) { "el vídeo no se termina: ${writer.error?.localizedDescription}" }
     }
@@ -154,12 +157,14 @@ object VideoCheck {
     class VideoScene internal constructor(private val plain: VideoPlan, dir: String) {
         private var problem: String? = null
         private val p = VideoPlayerIos({}, {}, { problem = it })
-        val view: UIView = PlayerView(p.player)
+        private val surface = PlayerView(p.player)
+        val view: UIView get() = surface
         init { p.load(plain, dir, middle) }
         fun color(on: Boolean) = p.look(if (on) plain.copy(parts = plain.parts.map { it.copy(color = tint) }) else plain)
         val state: String get() = when {
             problem != null || p.player.currentItem?.status == AVPlayerItemStatusFailed -> "ERROR $problem ${p.fault().orEmpty()}"
-            p.player.currentItem?.status == AVPlayerItemStatusReadyToPlay -> "LISTO"
+            // Listo del todo: con el primer fotograma ya puesto en la pantalla, que llega después.
+            p.player.currentItem?.status == AVPlayerItemStatusReadyToPlay && surface.layer.sublayers.orEmpty().any { (it as? AVPlayerLayer)?.readyForDisplay == true } -> "LISTO"
             else -> "ESPERA"
         }
         fun close() = p.release()
