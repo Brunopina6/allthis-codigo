@@ -520,6 +520,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             gate.end(turn)
         }
     }
+    var returns by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.compose.runtime.DisposableEffect(Unit) {
         val stopBg = Biometrics.onBackground {
             // Lo primero: iOS hace la foto del selector de apps al terminar este aviso, y aún se sabe si la bóveda estaba abierta.
@@ -528,6 +529,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
             lockGate.background(store.data.value, store.readable, Store.now())
         }
         val stopFg = Biometrics.onForeground {
+            returns++
             Format.newDay()
             // Si iOS arrancó la app en segundo plano con el iPhone bloqueado, ahora se pueden leer los datos (10-dic).
             store.retryIfUnreadable()
@@ -620,7 +622,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     // (lo que se programó sin permiso, iOS lo rechazó).
     val notifyPermission by store.notifyPermission.collectAsState()
     LaunchedEffect(Unit) { store.retryIfUnreadable(); store.checkNotifyPermission() }
-    LaunchedEffect(Unit) { com.allthis.ios.data.BackupDisk.protectedDataAvailable(); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { com.allthis.ios.data.OldFiles.protect() } } }
+    LaunchedEffect(returns) { com.allthis.ios.data.OldFiles.keepTrying() }
     LaunchedEffect(notifyPermission) {
         val p = notifyPermission ?: return@LaunchedEffect
         if (reminderSync.permission(p.allowed)) runCatching { store.tickReminders(Format.nowLocal(), reminderSync, force = true) }

@@ -1,7 +1,9 @@
 package com.allthis.ios.data
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -291,6 +293,7 @@ object FileProtection {
         ".diaria" in name -> "copia-diaria"
         ".${DataRescue.unreadableTag}" in name || ".${DataRescue.newerTag}" in name -> "copia-aparte"
         name.startsWith(Store.FILE) -> "datos-extra"
+        name == OldFiles.NOTE -> "antiguos"
         else -> "otro"
     }
 
@@ -299,6 +302,7 @@ object FileProtection {
         "copia-diaria" -> "una copia diaria"
         "copia-aparte" -> "una copia apartada"
         "datos-extra" -> "un archivo de datos"
+        "antiguos" -> "algún documento o foto de antes"
         else -> "un archivo de ajustes"
     }
 
@@ -364,23 +368,40 @@ object PlainExport {
  */
 object OldFiles {
     private val apart = setOf("Descargas", "descargas", "finder", "ia", "ia-local", "Grabaciones", "video", "BuzonCoche", "BuzonGastos", "Copias")
-    private val kinds = setOf("pdf", "jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "tif", "tiff", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods")
+    internal const val NOTE = "documentos-antiguos"
+    private val kinds = setOf("pdf", "jpg", "jpeg", "png", "heic", "heif", "webp", "gif", "tif", "tiff", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods") + PhotoFormats.raws
+    /** Ya se han repasado todos en esta sesión: los nuevos nacen protegidos. */
+    private var done = false
+    private var busy = false
 
     /** [rel]: ruta desde Documentos de la app. */
     internal fun wanted(rel: String): Boolean {
         val first = rel.substringBefore('/', ""); if (first in apart) return false
-        return first == Vault.DIR || rel.substringAfterLast('/').substringAfterLast('.', "").lowercase() in kinds
+        // Al importar un documento se admite cualquier tipo de archivo.
+        return first == Vault.DIR || first == Docs.DIR || rel.substringAfterLast('/').substringAfterLast('.', "").lowercase() in kinds
     }
 
-    /** Cuántos se han quedado sin protección. Con el iPhone bloqueado no hace nada: lo intentará al abrir otra vez. */
-    fun protect(): Int {
+    /** Al abrir y cada vez que se vuelve a la app, hasta que se haya podido con todos. Se llama desde el hilo principal. */
+    suspend fun keepTrying() {
+        if (done || busy || !BackupDisk.protectedDataAvailable()) return
+        busy = true
+        // Se apunta dentro: si la pantalla se va a mitad, lo hecho cuenta igual.
+        try { withContext(Dispatchers.Default) { done = runCatching { protect() }.getOrNull() == 0 } } finally { busy = false }
+    }
+
+    internal fun reset() { done = false; busy = false }
+
+    /** Cuántos se han quedado sin protección; null si el iPhone se ha bloqueado y no se ha terminado. */
+    internal fun protect(): Int? {
         val base = AppDisk.documents().trimEnd('/') + "/"; var failed = 0
         for (f in AppDisk.list(base.trimEnd('/'))) {
             if (!wanted(f.path.removePrefix(base))) continue
-            if (!BackupDisk.protectedDataAvailable()) return failed
+            if (!BackupDisk.protectedDataAvailable()) return null
             if (!AppDisk.protect(f.path)) failed++
         }
         if (failed > 0) TechLog.event("datos", "proteccion-no-aplicada", "antiguos n=$failed")
+        // En Diagnóstico solo si algo ha ido mal (o ya se ha arreglado): lo demás habla del archivo de datos.
+        if (failed > 0 || NOTE in FileProtection.state.value) FileProtection.note(NOTE, failed == 0)
         return failed
     }
 }

@@ -36,10 +36,16 @@ class DisenoPlantillasArteTest {
 
     /** Sobre un motivo o un dibujo, un texto suelto podría no leerse: debajo tiene que haber una placa lisa que lo contenga. */
     @Test fun elTextoNoVaSueltoSobreUnMotivoNiUnDibujo() {
+        lateinit var m: TextMeasurer; rule.setContent { m = rememberTextMeasurer() }; rule.waitForIdle()
         val mal = mutableListOf<String>()
-        for (t in artTemplates) for (p in t.pages()) p.items.forEachIndexed { n, i -> if (i.kind == DesignKind.TEXT) {
+        for (t in artTemplates) for (p in t.pages().map { DesignDraw.fitted(it, m) }) p.items.forEachIndexed { n, i -> if (i.kind == DesignKind.TEXT) {
             val debajo = p.items.take(n).filter { it.kind != DesignKind.TEXT && it.hits(i.x, i.y) }.lastOrNull()
             if (debajo == null && p.back != null) mal += "${t.id}: «${i.text}» sobre el motivo"
+            // La caja del texto, entera: las cuatro esquinas dentro de su placa.
+            if (debajo != null && debajo.art == null && p.back != null) { val a = i.rotation * kotlin.math.PI / 180
+                val fuera = listOf(-1, 1).any { sx -> listOf(-1, 1).any { sy -> val dx = sx * i.w / 2; val dy = sy * i.h / 2
+                    !debajo.hits((i.x + dx * kotlin.math.cos(a) - dy * kotlin.math.sin(a)).toFloat(), (i.y + dx * kotlin.math.sin(a) + dy * kotlin.math.cos(a)).toFloat(), 1f) } }
+                if (fuera) mal += "${t.id}: «${i.text}» se sale de su placa" }
             if (debajo?.art != null) mal += "${t.id}: «${i.text}» sobre ${debajo.art}"
             p.items.drop(n + 1).firstOrNull { it.kind != DesignKind.TEXT && it.hits(i.x, i.y) }?.let { mal += "${t.id}: «${i.text}» tapado" }
         } }

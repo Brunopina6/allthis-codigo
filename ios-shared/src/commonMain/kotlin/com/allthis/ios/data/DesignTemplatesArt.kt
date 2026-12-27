@@ -20,7 +20,7 @@ internal val artTemplates: List<DesignTemplate> = listOf(
     DesignTemplate("taller", "Taller creativo", DesignCategory.POSTER, A4W, A4H, "pintura manualidades curso clase arte dibujo ceramica infantil", "Verano") {
         back(t.paper); motif(DesignMotif.CONFETTI, t.strong, 0.45f, 0.45f); shape(DesignShape.BLOB1, 90f, 110f, 820f, 700f, t.soft); art("p-artist-palette", 230f, 200f, 540f, 1500, 1393); fx(DesignLook.STICKER)
         shape(ROUND, 70f, 830f, 860f, 500f, t.ink); val on = t.on(t.ink)
-        text("Taller de pintura", 120f, 865f, 760f, 130f, 92f, on, MAR, bold = true); text("No hace falta saber. Trae ganas de mancharte.", 140f, 1010f, 720f, 110f, 42f, on, line = 1.2f); text("Día · Hora · Lugar", 140f, 1150f, 720f, 60f, 44f, on, bold = true); text("Apúntate en el 600 000 000", 140f, 1225f, 720f, 60f, 38f, on)
+        text("Taller de pintura", 120f, 865f, 760f, 130f, 92f, on, MAR, bold = true); text("No hace falta saber. Trae ganas de mancharte.", 140f, 1010f, 720f, 110f, 42f, on, line = 1.2f); text("Día · Hora · Lugar", 140f, 1150f, 720f, 60f, 44f, on, bold = true); text("Apúntate en el 000 000 000", 140f, 1225f, 720f, 60f, 38f, on)
     },
     DesignTemplate("carrera", "Carrera popular", DesignCategory.POSTER, A4W, A4H, "correr deporte maraton solidaria atletismo running dorsal", "Mar") {
         back(t.soft); motif(DesignMotif.RAYS, t.paper, 0.55f, 0.5f); art("d-running", 90f, 330f, 820f, 1500, 993, t.strong, t.ink)
@@ -41,7 +41,7 @@ internal val artTemplates: List<DesignTemplate> = listOf(
     DesignTemplate("fiesta-peques", "Fiesta de peques", DesignCategory.INVITATION, 1500, 2100, "cumpleanos infantil globos tarta confeti regalos ninos", "Fiesta") {
         back(t.soft); motif(DesignMotif.CONFETTI, t.ink, 0.5f, 0.5f)
         art("p-balloon", 60f, 60f, 230f, 1075, 1500, turn = -10f); fx(DesignLook.STICKER); art("p-birthday-cake", 320f, 110f, 360f, 1500, 1499); fx(DesignLook.STICKER); art("p-wrapped-gift", 720f, 100f, 230f, 1393, 1500, turn = 8f); fx(DesignLook.STICKER)
-        shape(ROUND, 80f, 520f, 840f, 780f, t.paper); fx(DesignLook.HARD); text("¡Nombre cumple", 130f, 565f, 740f, 100f, 74f, t.ink, MAR, bold = true); text("7", 330f, 670f, 340f, 270f, 250f, t.vivid(t.paper), MAR, bold = true); text("y quiere que vengas!", 130f, 950f, 740f, 80f, 58f, t.ink, MAR); text("Día · Hora · Dirección", 130f, 1070f, 740f, 60f, 44f, t.ink, bold = true); text("Avisa si vienes: 600 000 000", 130f, 1155f, 740f, 60f, 40f, t.ink)
+        shape(ROUND, 80f, 520f, 840f, 780f, t.paper); fx(DesignLook.HARD); text("¡Nombre cumple", 130f, 565f, 740f, 100f, 74f, t.ink, MAR, bold = true); text("7", 330f, 670f, 340f, 270f, 250f, t.vivid(t.paper), MAR, bold = true); text("y quiere que vengas!", 130f, 950f, 740f, 80f, 58f, t.ink, MAR); text("Día · Hora · Dirección", 130f, 1070f, 740f, 60f, 44f, t.ink, bold = true); text("Avisa si vienes: 000 000 000", 130f, 1155f, 740f, 60f, 40f, t.ink)
     },
     DesignTemplate("enlace-flores", "Boda con flores", DesignCategory.INVITATION, 1500, 2100, "matrimonio enlace casamos novios ramo romantica", "Dulce") {
         back(t.paper); motif(DesignMotif.PAPER, t.mid, 0.25f, 0.7f); shape(OVAL, 120f, 110f, 760f, 1000f, t.soft, alpha = 0.55f); shape(OVAL, 150f, 145f, 700f, 930f, 0xFFFFFFFF); fx(DesignLook.SOFT); val on = t.ink

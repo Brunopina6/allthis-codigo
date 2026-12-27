@@ -1,5 +1,15 @@
 # Progreso
 
+## 27-dic-2026 · Repaso antes de la siguiente IPA (hecho en el PC)
+
+Revisión independiente de los documentos antiguos, las plantillas y el flujo: 0 críticos, 0 altos, 3 medios, 6 bajos. Corregidos:
+
+- Ajustes prometía proteger todos los documentos, pero se quedaban fuera los antiguos de otros tipos (texto, zip, audio, sin extensión) y las fotos RAW. Ya entran.
+- Si iOS abría la app con el iPhone bloqueado, no se repetía hasta cerrarla del todo. Ahora se intenta cada vez que se vuelve, hasta acabar. Si algo falla, Diagnóstico lo dice.
+- El simulador avisa si el vídeo en pantalla queda sin comprobar, y publicar exige también el trabajo `pantalla`.
+- Pruebas más estrictas: la caja entera del texto cabe en su placa y la búsqueda de plantillas da la lista exacta. El teléfono de ejemplo es 000 000 000.
+- Cinco clases afectadas, 38 pruebas, bien. Kotlin para iPhone y simulador compila (EXIT 0). El Swift no se ha compilado. La protección real solo se ve en un iPhone.
+
 ## 27-dic-2026 · Resultado del simulador para la 0.19.0 (22)
 
 Ejecución 52128297314, commit `1ae5f3e`. El trabajo del simulador acabó en ROJO. Siete casos:
