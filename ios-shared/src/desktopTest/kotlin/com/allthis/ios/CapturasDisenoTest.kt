@@ -178,4 +178,20 @@ class CapturasDisenoTest {
             IosThemes.all.forEach { una("elementos_tema_${it.key}", it.key, 390, 844, 1f, ico) }
         } finally { com.allthis.core.designsystem.theme.ThemeState.current = antes }
     }
+
+    /** Entrega 2: todos los aspectos en una hoja y el panel de efectos. */
+    @Test fun efectos() {
+        val shelf = com.allthis.ios.data.ArtShelf; kotlinx.coroutines.runBlocking { assertTrue(shelf.load()) }; val looks = com.allthis.ios.data.DesignLook.entries
+        val foto = DesignProjects.addImage(id, FotoFicticia.archivo(800, 600)).getOrThrow(); val peg = shelf.search(com.allthis.ios.data.ArtKind.STICKER, "tarta").first()
+        val base = DesignProjects.load(id).project!!.page.copy(background = 0xFFE8EEF7, items = emptyList())
+        val hoja = looks.foldIndexed(base) { n, p, l -> val y = 90f + n * 165f
+            p.plus(l.on(DesignItem(0, DesignKind.TEXT, 230f, y, 380f, 90f, text = l.label.substringBefore(' '), fontSize = 66f, bold = true, color = 0xFF7A1FA2)))
+                .plus(l.on(DesignItem(0, DesignKind.SHAPE, 540f, y, 110f, 104f, shape = com.allthis.ios.data.DesignShape.HEART, color = 0xFFEE4266)))
+                .plus(l.on(Designs.art(p, peg)).let { val k = 115f / it.h; it.copy(x = 720f, y = y, w = it.w * k, h = it.h * k) }).plus(l.on(Designs.image(p, foto.file, 800, 600)).copy(x = 930f, y = y, w = 150f, h = 112f)) }
+        val p = DesignProjects.load(id).project!!; DesignProjects.save(p.copy(history = p.history.push(hoja))).getOrThrow()
+        captura("efectos_hoja", "sage", 844, 1300, 1f, Screen.Design(id), listOf(grupo(844, 1300, 4)))
+        listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 2f).forEach { l ->
+
+            captura("efectos_${w}_letra${(l * 100).toInt()}", "sage", w, h, l, Screen.Design(id), listOf(Offset(w / 2f, h * 0.27f))) } }
+    }
 }

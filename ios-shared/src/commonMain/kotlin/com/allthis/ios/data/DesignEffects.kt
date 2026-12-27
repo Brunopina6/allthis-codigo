@@ -1,0 +1,50 @@
+package com.allthis.ios.data
+
+import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Sombra o resplandor de un objeto. [blur] (difuminado) y [distance], en partes de la medida del objeto ([DesignItem.unit]): al ampliarlo crecen con él.
+ * [angle]: hacia dónde cae en el lienzo (0 = derecha, 90 = abajo), aunque el objeto esté girado.
+ */
+@Serializable
+data class DesignShadow(val color: Long = 0xFF000000, val alpha: Float = 0.35f, val blur: Float = 0.05f, val angle: Float = 60f, val distance: Float = 0.05f)
+
+/** Un aspecto ya preparado, para no empezar de cero. */
+enum class DesignLook(val label: String) {
+    NONE("Sin efecto"), SOFT("Sombra suave"), FLOAT("Flotando"), HARD("Sombra dura"), GLOW("Resplandor"), STICKER("Pegatina"), OUTLINE("Contorno"), BLUR("Desenfocado");
+
+    fun on(i: DesignItem): DesignItem {
+        val clean = i.copy(shadow = null, edge = 0f, edgeColor = 0xFFFFFFFF, soft = 0f)
+        // En un texto o un icono, el contorno blanco sobre papel blanco no se vería: se elige el que contrasta con su color.
+        val against = if (i.painted && !Designs.dark(i.color)) 0xFF1A1A1A else 0xFFFFFFFF
+        return when (this) {
+            NONE -> clean
+            SOFT -> clean.copy(shadow = DesignShadow())
+            FLOAT -> clean.copy(shadow = DesignShadow(alpha = 0.3f, blur = 0.12f, angle = 90f, distance = 0.16f))
+            HARD -> clean.copy(shadow = DesignShadow(alpha = 1f, blur = 0f, angle = 45f, distance = 0.07f, color = if (i.painted && Designs.dark(i.color)) 0xFFF4C430 else 0xFF1A1A1A))
+            GLOW -> clean.copy(shadow = DesignShadow(color = if (i.painted) i.color else 0xFFFFD23F, alpha = 0.9f, blur = 0.12f, distance = 0f))
+            STICKER -> clean.copy(edge = 0.05f, edgeColor = 0xFFFFFFFF, shadow = DesignShadow(alpha = 0.4f, blur = 0.04f, angle = 90f, distance = 0.03f))
+            OUTLINE -> clean.copy(edge = 0.03f, edgeColor = against)
+            BLUR -> clean.copy(soft = 0.04f)
+        }
+    }
+
+    companion object {
+        const val MAX_EDGE = 0.2f; const val MAX_SOFT = 0.2f; const val MAX_BLUR = 0.4f; const val MAX_FAR = 0.6f
+        /** El que lleva [i], o null si se ha retocado. */
+        fun of(i: DesignItem) = entries.firstOrNull { it.on(i) == i }
+    }
+}
+
+/** Con qué se miden los efectos: la letra de un texto; en lo demás, un lado intermedio (una línea fina también puede llevar sombra). */
+val DesignItem.unit get() = if (kind == DesignKind.TEXT) fontSize else sqrt(w * h)
+
+/** Hacia dónde cae la sombra, en los ejes del propio objeto (girado y quizá vuelto). */
+internal fun DesignItem.shadowOffset(s: DesignShadow): Pair<Float, Float> {
+    val a = (s.angle - rotation) * PI / 180; val d = s.distance * unit
+    return (cos(a) * d).toFloat() * (if (mirror) -1 else 1) to (sin(a) * d).toFloat()
+}

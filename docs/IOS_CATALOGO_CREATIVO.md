@@ -5,7 +5,7 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 
 ## Inventario
 
-| | IPA 0.18.0 (21) | Entrega 1 (sin publicar) |
+| | IPA 0.18.0 (21) | Entregas 1 y 2 (sin publicar) |
 |---|---|---|
 | Formas (también marcos de foto) | 6 | 38 |
 | Pegatinas en color | 0 | 282 |
@@ -14,7 +14,8 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 | Letras | 13 | 13 |
 | Colores con nombre / combinaciones | 20 / 8 | 20 / 8 |
 | Filtros de foto | 8 | 8 |
-| Sombras, brillos, bordes, texturas, superposiciones | 0 | 0 |
+| Efectos de los objetos del diseño | 0 | 3 ajustables (sombra o resplandor, contorno, desenfoque), con 7 aspectos hechos |
+| Texturas, superposiciones y marcos de foto decorados | 0 | 0 |
 
 ## Entrega 1: elementos
 
@@ -22,6 +23,10 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 - Todo es vectorial: no pierde nitidez al agrandar. Se mueve, gira, amplía, vuelve (espejo), agrupa, fija, ordena, duplica y cambia por otro conservando el sitio. Opacidad en todo; color o degradado en formas, iconos y detalles de las ilustraciones; color de las líneas en las ilustraciones. Las pegatinas conservan sus colores.
 - Se guarda en el diseño como un identificador. La pantalla y el archivo exportado usan el mismo código. Si el catálogo no se abre o falta un dibujo, se dice y no se exporta un hueco.
 - Límites: en el PDF va dentro de la imagen de la página, como el resto. Sin probar en un iPhone.
+
+## Entrega 2: efectos
+
+En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, sombra dura, resplandor, pegatina, contorno y desenfocado, con cada medida ajustable. Se guardan en los estilos. En una foto, el contorno sigue al marco, no a la silueta de lo que sale en ella.
 
 ## Procedencia y licencias
 
@@ -38,6 +43,5 @@ Archivos: `ios-shared/src/commonMain/composeResources/files/arte/*.txt`. Una lí
 
 ## Lo siguiente
 
-2. Sombra, brillo, borde y desenfoque en los objetos del diseño.
 3. Fotos: más efectos con intensidad y vista previa, superposiciones (grano, luces, polvo) y marcos.
 4. Fondos con textura, motivos y degradados, y composiciones de texto.

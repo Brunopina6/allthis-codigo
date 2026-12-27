@@ -8,9 +8,11 @@ import kotlinx.serialization.json.Json
 data class DesignStyle(
     val id: Int, val name: String, val kind: DesignKind, val color: Long, val color2: Long? = null, val gradient: Float = 0f, val opacity: Float = 1f,
     val font: DesignFont = DesignFont.SYSTEM, val bold: Boolean = false, val italic: Boolean = false, val align: DesignAlign = DesignAlign.CENTER, val spacing: Float = 0f, val line: Float = 0f, val own: DesignLetter? = null,
+    val shadow: DesignShadow? = null, val edge: Float = 0f, val edgeColor: Long = 0xFFFFFFFF, val soft: Float = 0f,
 ) {
     /** El texto, el tamaño y el sitio no cambian. */
-    fun on(i: DesignItem): DesignItem = when (i.kind) {
+    fun on(i: DesignItem): DesignItem = look(if (i.kind == DesignKind.IMAGE) i else i.copy(shadow = shadow, edge = edge, edgeColor = edgeColor, soft = soft))
+    private fun look(i: DesignItem): DesignItem = when (i.kind) {
         DesignKind.IMAGE -> i
         DesignKind.SHAPE -> if (i.painted) i.copy(color = color, color2 = color2, gradient = gradient, opacity = opacity) else i.copy(opacity = opacity)
         DesignKind.TEXT -> i.copy(color = color, color2 = color2, gradient = gradient, opacity = opacity).let { if (kind == DesignKind.TEXT) it.copy(font = font, own = own, bold = bold, italic = italic, align = align, spacing = spacing, line = line) else it }
@@ -40,7 +42,7 @@ object DesignStyles {
 
     fun add(name: String, i: DesignItem): Result<List<DesignStyle>> = change { l ->
         if (l.size >= MAX) Result.failure(IllegalStateException("Ya hay $MAX estilos. Quita alguno para guardar otro."))
-        else Result.success(l + DesignStyle((l.maxOfOrNull { it.id } ?: 0) + 1, Designs.cut(name.trim(), 40).ifBlank { "Estilo" }, i.kind, i.color, i.color2, i.gradient, i.opacity, i.font, i.bold, i.italic, i.align, i.spacing, i.line, i.own))
+        else Result.success(l + DesignStyle((l.maxOfOrNull { it.id } ?: 0) + 1, Designs.cut(name.trim(), 40).ifBlank { "Estilo" }, i.kind, i.color, i.color2, i.gradient, i.opacity, i.font, i.bold, i.italic, i.align, i.spacing, i.line, i.own, i.shadow, i.edge, i.edgeColor, i.soft))
     }
 
     fun remove(id: Int): Result<List<DesignStyle>> = load().getOrNull()?.firstOrNull { it.id == id }?.own.let { own -> change { l -> Result.success(l.filter { it.id != id }) }.also { if (it.isSuccess && own != null) DesignLetters.drop(own) } }

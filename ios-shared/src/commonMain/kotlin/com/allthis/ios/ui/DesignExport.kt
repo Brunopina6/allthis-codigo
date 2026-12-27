@@ -67,7 +67,7 @@ internal object DesignExport {
     /** Los textos ya medidos. En el hilo de la interfaz: las fuentes son las mismas que usa la pantalla y no admiten dos hilos a la vez. */
     fun texts(p: DesignPage, fonts: FontFamily.Resolver): Map<Int, TextLayoutResult> {
         val m = TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, cacheSize = 0)
-        return p.items.filter { it.kind == DesignKind.TEXT }.associate { it.id to DesignDraw.layout(it, m) }
+        return p.items.filter { it.kind == DesignKind.TEXT }.flatMap { if (it.edge > 0) listOf(it, DesignDraw.rim(it)) else listOf(it) }.associate { it.id to DesignDraw.layout(it, m) }
     }
 
     fun start(p: DesignProject, r: DesignExportRequest, fonts: FontFamily.Resolver, ui: CoroutineContext) {

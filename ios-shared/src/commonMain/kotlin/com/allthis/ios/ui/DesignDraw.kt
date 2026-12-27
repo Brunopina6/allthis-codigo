@@ -16,8 +16,11 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
@@ -51,6 +54,8 @@ import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
+import com.allthis.ios.data.shadowOffset
+import com.allthis.ios.data.unit
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.abs
@@ -64,15 +69,19 @@ import kotlin.math.sin
  * el mismo sitio a cualquier tamaño.
  */
 internal object DesignDraw {
-    private val unit = Density(1f, 1f)
+    private val plain = Density(1f, 1f)
+
+    /** El mismo texto, solo su contorno: se reconoce por el número en negativo. */
+    fun rim(i: DesignItem) = i.copy(id = -maxOf(1, i.id), color = i.edgeColor, color2 = null)
 
     fun layout(i: DesignItem, m: TextMeasurer): TextLayoutResult = m.measure(
         i.text.ifEmpty { " " },
         // La opacidad va ya en el color: cambiarla al dibujar obligaría a medir otra vez, y al exportar eso sería en otro hilo.
-        TextStyle(color = Color(i.color).let { it.copy(alpha = it.alpha * i.opacity) }, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = DesignFonts.family(i),
+        // Con contorno, la opacidad se pone al conjunto: si no, se vería el contorno a través de la letra.
+        TextStyle(color = Color(i.color).let { if (i.edge > 0) it else it.copy(alpha = it.alpha * i.opacity) }, drawStyle = if (i.id < 0) Stroke(2 * i.edge * i.fontSize, join = StrokeJoin.Round) else null, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = DesignFonts.family(i),
             letterSpacing = if (i.spacing == 0f) TextUnit.Unspecified else i.spacing.em, lineHeight = if (i.line == 0f) TextUnit.Unspecified else i.line.em,
             textAlign = when (i.align) { DesignAlign.LEFT -> TextAlign.Left; DesignAlign.CENTER -> TextAlign.Center; DesignAlign.RIGHT -> TextAlign.Right }),
-        constraints = Constraints.fixedWidth(i.w.roundToInt().coerceAtLeast(1)), layoutDirection = LayoutDirection.Ltr, density = unit,
+        constraints = Constraints.fixedWidth(i.w.roundToInt().coerceAtLeast(1)), layoutDirection = LayoutDirection.Ltr, density = plain,
     )
 
     /** El alto de un texto es el que ocupa: al cambiar la letra, el ancho o las palabras, la caja se ajusta. */
@@ -134,7 +143,36 @@ internal object DesignDraw {
         }
     }
 
+    private fun DrawScope.layer(area: Rect, paint: Paint, draw: DrawScope.() -> Unit) { drawIntoCanvas { it.saveLayer(area, paint) }; draw(); drawIntoCanvas { it.restore() } }
+
+    /** Un objeto con sus efectos: la sombra debajo, y encima el contorno y él. */
     private fun DrawScope.item(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) = place(i) {
+        // Las letras se salen un poco de su caja.
+        val out = i.edge * i.unit + if (i.kind == DesignKind.TEXT) i.fontSize else 1f; val area = Rect(-out, -out, i.w + out, i.h + out)
+        fun DrawScope.whole() {
+            if (i.edge <= 0) return core(i, images, texts, k, hole)
+            fun DrawScope.both(x: DesignItem) { rim(x, texts); core(x, images, texts, k, hole) }
+            if (i.opacity < 1) layer(area, Paint().apply { alpha = i.opacity }) { both(i.copy(opacity = 1f)) } else both(i)
+        }
+        fun DrawScope.soft() = if (i.soft > 0) layer(area, blurPaint(sigma(i.soft * i.unit))) { whole() } else whole()
+        i.shadow?.takeIf { it.alpha > 0 }?.let { s -> val (dx, dy) = i.shadowOffset(s); layer(area, shadowPaint(dx, dy, sigma(s.blur * i.unit), Color(s.color).copy(alpha = s.alpha))) { soft() } }
+        soft()
+    }
+
+    /** Skia no difumina más allá de 532 puntos: con este tope, al 200 % sale igual que en la pantalla. */
+    private fun sigma(v: Float) = v.coerceIn(0f, 250f)
+
+    /** El contorno, por fuera: una línea del doble de ancho que luego se tapa por dentro. */
+    private fun DrawScope.rim(i: DesignItem, texts: (DesignItem) -> TextLayoutResult) {
+        val c = Color(i.edgeColor); val wide = 2 * i.edge * i.unit; val a = i.art?.let(ArtShelf::find)
+        when {
+            i.kind == DesignKind.TEXT -> drawText(texts(rim(i)))
+            a != null -> { val kx = i.w / a.w; val ky = i.h / a.h; scale(kx, ky, Offset.Zero) { parts(a).forEach { drawPath(it.path, c, style = Stroke(wide * 2 / (kx + ky), join = StrokeJoin.Round, cap = StrokeCap.Round)) } } }
+            i.art == null -> drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT || i.shape == DesignShape.LINE) StrokeJoin.Miter else StrokeJoin.Round))
+        }
+    }
+
+    private fun DrawScope.core(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) {
         val box = Size(i.w, i.h); val color = brush(i.color, i.color2, i.gradient, box)
         when (i.kind) {
             DesignKind.TEXT -> if (i.color2 == null) drawText(texts(i)) else {
@@ -232,7 +270,7 @@ internal object DesignDraw {
     fun bitmap(p: DesignPage, w: Int, h: Int, opaque: Boolean, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult): ImageBitmap {
         val out = ImageBitmap(w, h); val canvas = Canvas(out); val size = Size(w.toFloat(), h.toFloat())
         if (opaque) canvas.drawRect(Rect(Offset.Zero, size), Paint().apply { color = Color.White })
-        CanvasDrawScope().draw(unit, LayoutDirection.Ltr, canvas, size) { page(p, images, null, false, texts) }
+        CanvasDrawScope().draw(plain, LayoutDirection.Ltr, canvas, size) { page(p, images, null, false, texts) }
         return out
     }
 }

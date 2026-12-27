@@ -1,5 +1,12 @@
 # Progreso
 
+## 27-dic-2026 · Catálogo creativo, entrega 2: efectos de los objetos (hecho en el PC)
+
+- Sombra, resplandor, contorno por fuera y desenfoque en textos, formas, dibujos y fotos del estudio de diseño (`data/DesignEffects.kt`, `ui/DesignEffectsPanel.kt`, `ui/EffectPaint.kt`). Las medidas van en proporción al objeto: al ampliarlo, crecen con él.
+- `DisenoEfectosTest`, 8 pruebas sobre los puntos pintados: dirección de la sombra con giro y espejo, bordes sin corte, contorno en las 38 formas y en los tres tipos de dibujo, texto a media opacidad, tamaño al 200 %, límites, estilos, exportar y panel con deshacer.
+- Kotlin para iPhone y simulador compila. El difuminado lo hace Skia, que en el iPhone usa la gráfica: aspecto y fluidez al arrastrar, sin probar allí.
+- Con varios objetos elegidos, los efectos solo se ponen a la vez desde un estilo guardado, y no en las fotos.
+
 ## 27-dic-2026 · Catálogo creativo, entrega 1: elementos (hecho en el PC)
 
 - Bruno reclama un catálogo como el de Canva. La IPA 0.18.0 solo tiene 6 formas y ningún dibujo. Inventario, procedencia y licencias: `docs/IOS_CATALOGO_CREATIVO.md`.

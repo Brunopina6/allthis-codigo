@@ -85,6 +85,8 @@ data class DesignItem(
     val art: String? = null, val ink: Long? = null,
     /** Vuelto de izquierda a derecha. */
     val mirror: Boolean = false,
+    /** Efectos. [edge]: grosor del contorno, por fuera; [soft]: desenfoque. Los dos, en partes de [unit]. */
+    val shadow: DesignShadow? = null, val edge: Float = 0f, val edgeColor: Long = 0xFFFFFFFF, val soft: Float = 0f,
 ) {
     /** Hueco de una plantilla que espera una foto. */
     val empty get() = kind == DesignKind.IMAGE && file == null
@@ -219,6 +221,8 @@ object Designs {
         rotation = angle(ok(i.rotation, 0f)), opacity = ok(i.opacity, 1f).coerceIn(0f, 1f), fontSize = ok(i.fontSize, 64f).coerceIn(6f, 2_000f), text = cut(i.text, MAX_TEXT),
         gradient = angle(ok(i.gradient, 0f)), spacing = ok(i.spacing, 0f).coerceIn(-0.1f, 1f), line = ok(i.line, 0f).let { if (it <= 0f) 0f else it.coerceIn(0.7f, 3f) }, group = maxOf(0, i.group),
         zoom = ok(i.zoom, 1f).coerceIn(1f, 5f), panX = ok(i.panX, 0f).coerceIn(-1f, 1f), panY = ok(i.panY, 0f).coerceIn(-1f, 1f), room = ok(i.room, 0f).coerceIn(0f, 20_000f), roomFont = ok(i.roomFont, 0f).coerceIn(0f, 2_000f),
+        edge = ok(i.edge, 0f).coerceIn(0f, DesignLook.MAX_EDGE), soft = ok(i.soft, 0f).coerceIn(0f, DesignLook.MAX_SOFT),
+        shadow = i.shadow?.let { s -> s.copy(alpha = ok(s.alpha, 0.35f).coerceIn(0f, 1f), blur = ok(s.blur, 0f).coerceIn(0f, DesignLook.MAX_BLUR), angle = angle(ok(s.angle, 0f)), distance = ok(s.distance, 0f).coerceIn(0f, DesignLook.MAX_FAR)) },
         art = i.art?.takeIf { i.kind == DesignKind.SHAPE && ArtShelf.valid(it) },
     )
 

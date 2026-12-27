@@ -116,7 +116,7 @@ internal fun StylePanel(i: DesignItem?, apply: (DesignStyle) -> Unit) {
     if (i != null) SubtleButton("Guardar este estilo", { naming = "" }, Modifier.padding(horizontal = 12.dp).testTag("diseno-estilo-guardar"), icon = AllThisIcons.Add)
     (problem ?: styles.exceptionOrNull()?.message)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-estilo-problema")) }
     val list = styles.getOrNull().orEmpty()
-    if (list.isEmpty() && styles.isSuccess) DesignHint(if (i != null) "Guarda el color, la letra y la opacidad de un objeto para usarlos en cualquier diseño. El texto y el tamaño no cambian." else "Aún no hay estilos guardados. Para guardar uno, elige un solo objeto y entra en Estilo.", Modifier.testTag("diseno-estilo-vacio"))
+    if (list.isEmpty() && styles.isSuccess) DesignHint(if (i != null) "Guarda el color, la letra, los efectos y la opacidad de un objeto para usarlos en cualquier diseño. El texto y el tamaño no cambian." else "Aún no hay estilos guardados. Para guardar uno, elige un solo objeto y entra en Estilo.", Modifier.testTag("diseno-estilo-vacio"))
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         list.forEach { s ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface), verticalAlignment = Alignment.CenterVertically) {

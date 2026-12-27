@@ -1,5 +1,11 @@
 # Changelog
 
+## Sin versión · Sombra, resplandor, contorno y desenfoque en los diseños · 27-dic-2026 · sin publicar
+
+- Al elegir un texto, una forma, un dibujo o una foto hay un apartado «Efectos» con siete aspectos hechos: sombra suave, flotando, sombra dura, resplandor, pegatina, contorno y desenfocado.
+- Cada medida se ajusta aparte: fuerza, difuminado, distancia, dirección, grosor y color.
+- Los estilos guardados también llevan los efectos.
+
 ## Sin versión · Pegatinas, iconos, ilustraciones y más formas · 27-dic-2026 · sin publicar
 
 - En el estudio de diseño, «Añadir» trae 282 pegatinas, 188 iconos y 32 ilustraciones, con buscador y grupos. Funcionan sin internet.

@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 
 // Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
 
-internal enum class ItemTool(val label: String) { CONTENT("Contenido"), FONT("Letra"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), OPACITY("Opacidad"), STYLE("Estilo") }
+internal enum class ItemTool(val label: String) { CONTENT("Contenido"), FONT("Letra"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), EFFECTS("Efectos"), OPACITY("Opacidad"), STYLE("Estilo") }
 
 @Composable
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
@@ -212,6 +212,7 @@ internal fun ItemPanel(
             EditorSlider("Izquierda o derecha", i.x, minOf(0f, saved.x)..maxOf(p.width.toFloat(), saved.x), "${i.x.roundToInt()} px", i.x, "diseno-x", { n -> change { it.copy(x = n) } }, commit, reset = null, step = 1f)
             EditorSlider("Arriba o abajo", i.y, minOf(0f, saved.y)..maxOf(p.height.toFloat(), saved.y), "${i.y.roundToInt()} px", i.y, "diseno-y", { n -> change { it.copy(y = n) } }, commit, reset = null, step = 1f)
         }
+        ItemTool.EFFECTS -> EffectsPanel(i, used, change, commit)
         ItemTool.OPACITY -> EditorSlider("Opacidad", i.opacity, 0f..1f, "${(i.opacity * 100).roundToInt()} %", 1f, "diseno-opacidad", { n -> change { it.copy(opacity = n) } }, commit, reset = "Al 100 %", resetLabel = "Opacidad al 100 %", step = 0.01f)
     }
 }
