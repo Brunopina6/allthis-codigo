@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin versión · El color ya no da la vuelta al vídeo · 27-dic-2026 · sin publicar
+
+- Al cambiar el color de un vídeo, la imagen salía del revés. Corregido al verlo y al exportarlo. Los vídeos originales no se tocan. Falta confirmarlo en un iPhone.
+
 ## Sin versión · Menús y recorridos · 27-dic-2026 · sin publicar
 
 - Con letra grande o en un iPhone estrecho, los botones pasan a la línea de abajo en vez de aplastarse, y las palabras no se parten por la mitad.

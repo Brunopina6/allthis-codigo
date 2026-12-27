@@ -25,9 +25,18 @@ struct AllThisApp: App {
         NotifierIosKt.installNotificationActions()
     }
 
+    /// La app. En el iPhone simulado, una prueba puede pedir en su lugar la comprobación del color de los vídeos.
+    @ViewBuilder private var content: some View {
+        #if targetEnvironment(simulator)
+        if VideoCheckView.wanted { VideoCheckView() } else { ComposeView().ignoresSafeArea(.all) }
+        #else
+        ComposeView().ignoresSafeArea(.all)
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
-            ComposeView().ignoresSafeArea(.all)
+            content
                 // Enlaces allthis://capturar?texto=…, allthis://gasto?importe=… y allthis://aparcar (Atajos de Apple, otras apps).
                 // Kotlin (IncomingLinks) los valida y la app enseña una vista previa: no se guarda nada sin confirmar,
                 // salvo allthis://aparcar, que guarda la ubicación si la hay y enseña siempre lo que ha hecho (con «Deshacer»).

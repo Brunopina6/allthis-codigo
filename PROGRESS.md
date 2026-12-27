@@ -1,5 +1,12 @@
 # Progreso
 
+## 27-dic-2026 · Vídeo del revés al cambiar el color (arreglo escrito; prueba en Mac pendiente)
+
+- Fallo visto por Bruno en la IPA 0.18.0 (21).
+- Causa probable: `VideoPaintIos.kt` pedía a Core Image `flipped = false`. Según la cabecera de Apple (`CIRenderDestination.h`), así la primera fila de memoria es la de abajo; en un fotograma es la de arriba. Sin color no pasa porque pinta el compositor de Apple. Ahora es `true`.
+- Prueba nueva con el compositor real (`VideoCheck.kt`, `VideoCheckView.swift`, `VideoColorTests.swift`), solo en la app del simulador; la IPA no la lleva. Vídeos con «ARRIBA» y cuatro esquinas distintas, en horizontal y vertical, giros de 0, 90, 180 y 270, espejo y un archivo sin desplazamiento. Compara sin color, con color y al quitarlo, en vista previa y exportado, y mide también el valor antiguo de `flipped` para demostrar la causa.
+- **Pendiente:** ejecutarla en el Mac de GitHub y probar un vídeo real en un iPhone.
+
 ## 27-dic-2026 · Menús y recorridos (hecho en el PC)
 
 - `MedidaMenusTest` abre 495 pantallas y mide títulos, papeles para VoiceOver, tamaño de lo que se toca y palabras partidas, a 430 y 320 puntos y con letra al 200 %. La medida de «antes» era algo menos exigente que la de «después».

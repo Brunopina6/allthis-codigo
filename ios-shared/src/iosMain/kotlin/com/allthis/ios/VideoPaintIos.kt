@@ -70,7 +70,9 @@ class VideoJob internal constructor(val track: Int, private val part: VideoPlan.
         // Sin fotograma, negro: lo mismo que hace el compositor de Apple.
         val img = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it), w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
         // CIRenderDestination (iOS 11) dice si ha podido dibujar; «render» a secas no, y se daría por bueno un fotograma estropeado.
-        val dest = CIRenderDestination(pixelBuffer = to).apply { setColorSpace(rec709); setFlipped(false) }
+        // «flipped»: la primera fila de la memoria es la de arriba, como en cualquier fotograma. Con false es la de abajo (CIRenderDestination.h) y
+        // el vídeo sale del revés: pasó en la 0.18.0 (21). VideoCheck.kt lo comprueba con vídeos de verdad en el iPhone simulado.
+        val dest = CIRenderDestination(pixelBuffer = to).apply { setColorSpace(rec709); setFlipped(true) }
         val drawn = context.startTaskToRender(img.imageByCroppingToRect(frame), toDestination = dest, error = null)?.waitUntilCompletedAndReturnError(null) != null
         if (drawn) r.finishWithComposedVideoFrame(to) else r.finishWithError(failed(3))
         CVPixelBufferRelease(to)
