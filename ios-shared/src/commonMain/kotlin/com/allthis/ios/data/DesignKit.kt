@@ -8,6 +8,9 @@ import kotlinx.serialization.json.Json
 
 // Estudio de diseño, entrega D5: «Mi estilo». Colores, letras y logos propios para usarlos en cualquier diseño.
 
+/** Contraste con el que un motivo ya se distingue de su fondo. */
+private const val SEEN = 1.15
+
 /** [title] y [body]: letra de los títulos y del resto; null = la que lleve cada diseño. */
 @Serializable
 data class DesignKitData(val colors: List<Long> = emptyList(), val title: DesignFont? = null, val body: DesignFont? = null, val logos: List<DesignImage> = emptyList(),
@@ -50,10 +53,15 @@ data class DesignKitData(val colors: List<Long> = emptyList(), val title: Design
             fun all(from: DesignPage) = from.items.indices.fold(from) { l, n -> if (l.items[n].kind == DesignKind.TEXT && !l.items[n].locked) readable(l, n, t, ::ok) else l }
             // Dos textos pueden compartir fondo: si el segundo lo ha cambiado, se vuelve a mirar el primero.
             var r = all(held); repeat(3) { r = all(r) }
-            lettered(r).let { q -> q.copy(back = p.back?.let { b -> b.copy(color = KitColors.calm(q.background, KitColors.match(listOf(b.color), tones(t)).getValue(b.color), p.background, b.color)) }) }
+            lettered(r).let { q -> q.copy(back = p.back?.let { b -> b.copy(color = KitColors.calm(q.background, motif(q.background, KitColors.match(listOf(b.color), tones(t)).getValue(b.color), t), p.background, b.color)) }) }
         }
     }
 
+    /** El color [c] para un motivo sobre [ground]; si se confunde con él, el tono propio más parecido al fondo que sí se vea. */
+    private fun motif(ground: Long?, c: Long, t: DesignTones): Long {
+        val g = ground ?: KitColors.WHITE; if (DesignTones.contrast(c, g) >= SEEN) return c
+        return tones(t).filter { DesignTones.contrast(it, g) >= SEEN }.minByOrNull { DesignTones.contrast(it, g) } ?: DesignBack.tint(g)
+    }
     private fun tones(t: DesignTones) = listOf(t.ink, t.strong, t.mid, t.soft, t.paper)
     private fun inks(p: DesignPage, n: Int) = p.items[n].let { listOfNotNull(it.color, it.color2) }
     private fun least(inks: List<Long>, on: List<Long>) = inks.minOf { c -> on.minOfOrNull { DesignTones.contrast(c, it) } ?: 21.0 }

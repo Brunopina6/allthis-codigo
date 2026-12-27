@@ -7,10 +7,10 @@ enum class TextGroup(val label: String) { TITLE("Titulares"), OFFER("Ofertas"), 
 
 /** Escrito en una hoja de 1000 × [height]. [draw] recibe los colores que se leen sobre el fondo del diseño. */
 class DesignText internal constructor(val id: String, val name: String, val group: TextGroup, val height: Float, private val draw: Sheet.(Ground) -> Unit) {
-    /** Una página lisa, del color de [p], con solo esta composición, para enseñarla. */
-    fun sample(p: DesignPage, t: DesignTones) = p.copy(width = 1000, height = height.toInt(), background2 = null, items = items(p, t))
+    /** El fondo de [p], con su degradado y su motivo, y solo esta composición, para enseñarla. */
+    fun sample(p: DesignPage, t: DesignTones) = p.copy(width = SHOW_W, height = SHOW_H, items = items(p, t).map { it.copy(x = it.x + (SHOW_W - 1000) / 2, y = it.y + (SHOW_H - height) / 2) })
 
-    private fun items(p: DesignPage, t: DesignTones) = Sheet(1000, height.toInt(), t).also { it.draw(Ground(t, listOfNotNull(p.background ?: KitColors.WHITE, p.background2))) }.page().items
+    private fun items(p: DesignPage, t: DesignTones) = Sheet(1000, height.toInt(), t).also { it.draw(Ground.of(p, t)) }.page().items
 
     /** Lista para poner en [p]: centrada, en proporción al lienzo y como un grupo. */
     fun on(p: DesignPage, t: DesignTones): List<DesignItem> {
@@ -19,18 +19,30 @@ class DesignText internal constructor(val id: String, val name: String, val grou
         return l.map { i -> i.copy(x = p.width / 2f + (i.x - 500) * k, y = p.height / 2f + (i.y - height / 2) * k, w = maxOf(i.w * k, Designs.MIN_ITEM), h = maxOf(i.h * k, Designs.MIN_ITEM),
             fontSize = i.fontSize * k, room = i.room * k, roomFont = i.roomFont * k, group = if (l.size > 1) 1 else 0) }
     }
+
+    companion object { const val SHOW_W = 1134; const val SHOW_H = 840 }
 }
 
 /** Los colores que se leen sobre los del fondo: [ink] para todo y [pop], más vivo, para lo grande. */
-internal class Ground(private val t: DesignTones, private val under: List<Long>) {
-    val ink = t.on(under.first(), under.last())
-    val pop = listOf(t.strong, t.mid, t.soft).firstOrNull { c -> under.all { DesignTones.contrast(c, it) >= 3.2 } } ?: ink
+internal class Ground(private val t: DesignTones, private val plain: List<Long>, private val marks: List<Long>) {
+    private fun least(c: Long, on: List<Long> = plain + marks) = on.minOfOrNull { DesignTones.contrast(c, it) } ?: 21.0
+    /** Primero, que se lea sobre el fondo; de los que valen, el que más se lea también sobre el dibujo. Si este es muy marcado, puede no haber ninguno perfecto. */
+    val ink = (listOf(t.paper, t.ink).filter { least(it, plain) >= 3 }.maxByOrNull { least(it) }?.takeIf { least(it) >= 3 }
+        ?: listOf(t.paper, t.ink, KitColors.WHITE, KitColors.BLACK).let { l -> l.filter { least(it, plain) >= 3 }.maxByOrNull { least(it) } ?: l.maxBy { least(it, plain) } })
+    val pop = listOf(t.strong, t.mid, t.soft).firstOrNull { least(it, plain) >= 3.2 && least(it, marks) >= 2 } ?: ink
 
     /** Color para una placa: [c] o, si se confunde con el fondo, otro de la combinación que destaque y en el que se pueda escribir. Nunca [not]. */
     fun plate(c: Long, not: Long? = null): Long {
-        fun shows(x: Long) = under.minOf { DesignTones.contrast(x, it) }
         val l = listOf(c, t.strong, t.mid, t.soft, t.paper, t.ink).filter { it != not && (it == c || DesignTones.contrast(t.on(it), it) >= 3) }
-        return l.firstOrNull { shows(it) >= 1.2 } ?: l.maxByOrNull(::shows) ?: c
+        return l.firstOrNull { least(it) >= 1.2 } ?: l.maxByOrNull { least(it) } ?: c
+    }
+
+    companion object {
+        /** Lo que puede haber debajo: los colores del fondo y, si lleva motivo, cómo quedan con él encima. */
+        fun of(p: DesignPage, t: DesignTones): Ground { val l = listOfNotNull(p.background ?: KitColors.WHITE, p.background2); val b = p.back?.sane()?.takeIf { it.amount > 0 }
+            // Los que llevan figuras de varios tonos: el entero, el medio y el flojo.
+            val tones = if (b != null && (b.motif.random || b.motif == DesignMotif.GINGHAM)) listOf(1.0, 0.62, 0.34) else listOf(1.0)
+            return Ground(t, l, if (b == null) emptyList() else l.flatMap { c -> tones.map { KitColors.mix(c, b.color, b.amount * it) } }) }
     }
 }
 

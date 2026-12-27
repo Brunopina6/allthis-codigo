@@ -38,6 +38,7 @@ import com.allthis.ios.OverrideBack
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignTemplates
+import com.allthis.ios.data.DesignText
 import com.allthis.ios.data.DesignTexts
 import com.allthis.ios.data.DesignTones
 import com.allthis.ios.data.Designs
@@ -59,13 +60,13 @@ internal fun DesignTextsScreen(page: DesignPage, used: List<Long>, onPick: (Stri
         ToolChips(sets.map { it.first }, set, { it }, { "textos-color-${DesignTemplates.plain(it).replace(' ', '-')}" }, { set = it }, Modifier.padding(top = 8.dp))
         LazyVerticalGrid(GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.4f) 1 else 2), Modifier.fillMaxSize().testTag("textos-lista"), remember(group) { LazyGridState() }, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(DesignTexts.all.filter { group == null || it.group == group }, key = { it.id }) { x ->
-                val bare = page.copy(background = page.background ?: 0xFFFFFFFF, back = null)
-                val p = remember(x, tones, bare.background, bare.background2, bare.gradient) { DesignDraw.fitted(x.sample(bare, tones), m) }
+                val bare = page.copy(background = page.background ?: 0xFFFFFFFF)
+                val p = remember(x, tones, bare.background, bare.background2, bare.gradient, bare.back) { DesignDraw.fitted(x.sample(bare, tones), m) }
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).border(1.dp, AllThisColors.Outline, RoundedCornerShape(Radii.md))
                         .pressable { onPick(x.name, x.on(page, tones)) }.semantics(mergeDescendants = true) { role = Role.Button }.testTag("texto-${x.id}").padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(Radii.sm)).background(androidx.compose.ui.graphics.Color(bare.background!!)).padding(8.dp)) { DesignPreview(p, { null }, Modifier.fillMaxSize()) }
+                    Box(Modifier.fillMaxWidth().aspectRatio(DesignText.SHOW_W / DesignText.SHOW_H.toFloat()).clip(RoundedCornerShape(Radii.sm))) { DesignPreview(p, { null }, Modifier.fillMaxSize()) }
                     Text(x.name, style = MaterialTheme.typography.labelLarge, color = AllThisColors.Ink)
                 }
             }

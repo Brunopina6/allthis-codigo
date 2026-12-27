@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,10 +73,10 @@ internal fun Fill(a: Long?, b: Long?, angle: Float, none: Boolean, used: List<Lo
     if (a != null && b != null) EditorSlider("Dirección", angle, -179f..180f, "${angle.roundToInt()}°".replace('-', '−'), angle, "$tag-direccion", onAngle, commit, reset = null, step = 1f)
 }
 
-/** Colores con nombre, combinaciones propias, los del diseño y uno escrito en hexadecimal. */
+/** Colores con nombre, combinaciones propias, los del diseño y uno escrito en hexadecimal. [of]: para qué son, si en la pantalla hay más colores. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: String, inDesign: Boolean = true, onPick: (Long?) -> Unit) {
+internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: String, inDesign: Boolean = true, of: String = "", onPick: (Long?) -> Unit) {
     var own by remember { mutableStateOf<String?>(null) }
     var set by remember { mutableStateOf(ALL) }
     val kit = rememberKit().getOrNull(); val mine = kit?.colors.orEmpty(); var kept by remember { mutableStateOf<String?>(null) }
@@ -85,7 +89,7 @@ internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: Stri
         list.forEach { (name, c) ->
             val sel = c == current
             Box(
-                Modifier.size(48.dp).clip(CircleShape).pressable { onPick(c) }.semantics { contentDescription = name; selected = sel; role = Role.Button }.testTag("$tag-${name.lowercase().replace(' ', '-')}").padding(4.dp)
+                Modifier.size(48.dp).clip(CircleShape).pressable { onPick(c) }.semantics { contentDescription = name + of; selected = sel; role = Role.Button }.testTag("$tag-${name.lowercase().replace(' ', '-')}").padding(4.dp)
                     .border(if (sel) 3.dp else 1.dp, if (sel) AllThisColors.SageDeep else AllThisColors.InkMuted, CircleShape).padding(if (sel) 5.dp else 1.dp).clip(CircleShape).background(c?.let { Color(it) } ?: Color.White),
                 contentAlignment = Alignment.Center,
             ) {
@@ -97,7 +101,7 @@ internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: Stri
     // Con letra grande, «Otro color» baja a otra línea en vez de partir el nombre.
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
         Text(if (current == null) "Transparente" else Designs.colorName(current), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 8.dp).testTag("$tag-nombre"))
-        SubtleButton("Otro color", { own = current?.let(Designs::hex) ?: "#" }, Modifier.heightIn(min = 48.dp).testTag("$tag-otro"))
+        SubtleButton("Otro color", { own = current?.let(Designs::hex) ?: "#" }, Modifier.heightIn(min = 48.dp).semantics { if (of.isNotEmpty()) contentDescription = "Otro color$of" }.testTag("$tag-otro"))
     }
     if (current != null && kit != null && current !in mine && mine.size < DesignKit.MAX_COLORS) SubtleButton("Guardar en Mi estilo", { kept = DesignKit.color(current) }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).semantics { contentDescription = "Guardar ${Designs.colorName(current)} en Mi estilo" }.testTag("$tag-guardar"), icon = AllThisIcons.Star)
     kept?.let { DesignHint(it) }
@@ -119,31 +123,33 @@ internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: Stri
     }
 }
 
+/** [saved]: la página sin lo que se está arrastrando; con ella se pintan las muestras, para no recalcularlas a cada paso. */
 @Composable
-internal fun BackgroundPanel(p: DesignPage, used: List<Long>, change: ((DesignPage) -> DesignPage) -> Unit, commit: () -> Unit) {
+internal fun BackgroundPanel(p: DesignPage, saved: DesignPage, used: List<Long>, change: ((DesignPage) -> DesignPage) -> Unit, commit: () -> Unit) {
     fun set(b: DesignBack?) { change { it.copy(back = b) }; commit() }
     BackStrip("Fondos hechos", ReadyBack.all, { it.name }, { "diseno-fondo-hecho-${it.id}" }, { it.on(p) == p }, { it.on(p) }) { r -> change { r.on(it) }; commit() }
     Fill(p.background, p.background2, p.gradient, true, used, "diseno-fondo", { f -> change { val (a, b) = f(it.background, it.background2); it.copy(background = a, background2 = b) }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
     if (p.background == null) DesignHint("Los cuadros grises no salen: solo indican lo transparente. Se conserva al exportar en PNG.")
     val back = p.back
-    BackStrip("Motivo o textura", listOf<DesignMotif?>(null) + DesignMotif.entries, { it?.label ?: "Ninguno" }, { "diseno-motivo-${it?.name?.lowercase() ?: "ninguno"}" }, { it == back?.motif }, { m -> p.copy(back = m?.let { b(back, it, p) }) }) { m -> set(m?.let { b(back, it, p) }) }
+    BackStrip("Motivo o textura", listOf<DesignMotif?>(null) + DesignMotif.entries, { it?.label ?: "Ninguno" }, { "diseno-motivo-${it?.name?.lowercase() ?: "ninguno"}" }, { it == back?.motif }, { m -> saved.copy(back = m?.let { b(saved.back, it, saved) }) }) { m -> set(m?.let { b(back, it, p) }) }
     if (back != null) {
-        Swatches(back.color, false, used, "diseno-motivo-color") { c -> if (c != null) set(back.copy(color = c)) }
+        Text("Color del motivo", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp))
+        Swatches(back.color, false, used, "diseno-motivo-color", of = " para el motivo") { c -> if (c != null) set(back.copy(color = c)) }
         EditorSlider("Intensidad", back.amount, 0f..1f, "${(back.amount * 100).roundToInt()} %", 1f, "diseno-motivo-intensidad", { v -> change { it.copy(back = it.back?.copy(amount = v)) } }, commit, reset = "Al 100 %", resetLabel = "Intensidad al 100 %")
         EditorSlider("Tamaño", back.size, 0f..1f, "${(back.size * 100).roundToInt()} %", 0.4f, "diseno-motivo-tamano", { v -> change { it.copy(back = it.back?.copy(size = v)) } }, commit, reset = "Al 40 %", resetLabel = "Tamaño al 40 %")
         if (back.motif.random) SubtleButton("Otra disposición", { set(back.copy(seed = back.seed + 1)) }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-motivo-otro"), icon = AllThisIcons.Refresh)
     }
 }
 
-/** El motivo [m] con lo que ya estaba elegido o, si es el primero, con un color suave. */
-private fun b(now: DesignBack?, m: DesignMotif, p: DesignPage) = now?.copy(motif = m) ?: DesignBack(m, DesignBack.tint(p.background))
+/** El motivo [m] con lo que ya estaba elegido (si no se veía nada, entero) o, si es el primero, con un color suave. */
+private fun b(now: DesignBack?, m: DesignMotif, p: DesignPage) = now?.copy(motif = m, amount = if (now.amount > 0) now.amount else 1f) ?: DesignBack(m, DesignBack.tint(p.background))
 
 /** Una tira de fondos dibujados de verdad, con su nombre. */
 @Composable
 private fun <T> BackStrip(title: String, all: List<T>, name: (T) -> String, tag: (T) -> String, on: (T) -> Boolean, look: (T) -> DesignPage, pick: (T) -> Unit) {
     Text(title, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp).testTag("diseno-tira-${title.substringBefore(' ').lowercase()}"))
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        all.forEach { x -> val sel = on(x); val p = look(x).copy(width = 400, height = 300, items = emptyList())
+    LazyRow(Modifier.fillMaxWidth().testTag("diseno-tira-${title.substringBefore(' ').lowercase()}-lista"), rememberLazyListState(maxOf(0, all.indexOfFirst(on) - 1)), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(all) { x -> val sel = on(x); val p = look(x).copy(width = 400, height = 300, items = emptyList())
             Column(Modifier.clip(RoundedCornerShape(Radii.md)).pressable { if (!sel) pick(x) }.semantics(mergeDescendants = true) { selected = sel; role = Role.Button }.testTag(tag(x)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 DesignPreview(p, { null }, Modifier.size(84.dp, 63.dp).clip(RoundedCornerShape(Radii.sm)).border(if (sel) 3.dp else 1.dp, if (sel) AllThisColors.SageDeep else AllThisColors.Outline, RoundedCornerShape(Radii.sm)))
                 Text(name(x), style = MaterialTheme.typography.labelMedium, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1)

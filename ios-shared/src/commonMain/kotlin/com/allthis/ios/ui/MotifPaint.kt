@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.FilterQuality
 import com.allthis.ios.data.DesignBack
 import com.allthis.ios.data.DesignMotif
 import com.allthis.ios.data.DesignShape
@@ -34,6 +37,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Los motivos y las texturas de un fondo. Las medidas salen del lado corto del lienzo: en otra medida del mismo diseño se ven igual de grandes. */
 internal object MotifPaint {
@@ -41,18 +45,19 @@ internal object MotifPaint {
     private data class Key(val motif: DesignMotif, val size: Float, val seed: Int, val w: Float, val h: Float)
     /** Los últimos ya calculados. Se cambia la tabla entera, nunca por dentro: se pinta en la pantalla y, a la vez, al exportar. */
     @Volatile private var ready = emptyMap<Key, List<Part>>()
-    @Volatile private var tiles = emptyMap<DesignMotif, ImageBitmap>()
+    @Volatile private var tiles = emptyMap<Pair<DesignMotif, Int>, ImageBitmap>()
 
     fun DrawScope.motif(back: DesignBack, w: Float, h: Float) {
         val b = back.sane(); if (b.amount <= 0) return
         val c = Color(b.color)
         if (b.motif in TEXTURES) {
-            val tile = tiles[b.motif] ?: texture(b.motif).also { tiles = tiles + (b.motif to it) }
-            val k = minOf(w, h) / 1100 * (0.7f + 2.3f * b.size)
+            // Ampliada, se pasa antes a su tamaño: repetida tal cual, cada punto sería un cuadrito.
+            val big = minOf(w, h) / 1100 * (0.7f + 2.3f * b.size); val n = ceil(big).toInt().coerceIn(1, 6); val k = big / n
+            val tile = tiles[b.motif to n] ?: larger(tiles[b.motif to 1] ?: texture(b.motif), n).also { tiles = tiles.filterKeys { (m, z) -> z == 1 || m != b.motif } + ((b.motif to n) to it) }
             return scale(k, k, Offset.Zero) { drawRect(ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated)), Offset.Zero, Size(w / k, h / k), alpha = b.amount, colorFilter = ColorFilter.tint(c)) }
         }
         val key = Key(b.motif, b.size, if (b.motif.random) b.seed else 0, w, h)
-        val parts = ready[key] ?: build(key).also { ready = (if (ready.size < 90) ready else emptyMap()) + (key to it) }
+        val parts = ready[key] ?: build(key).also { ready = (if (ready.size < 40) ready else emptyMap()) + (key to it) }
         parts.forEach { drawPath(it.path, c, alpha = it.alpha * b.amount, style = if (it.line > 0) Stroke(it.line, cap = StrokeCap.Butt, join = StrokeJoin.Miter) else Fill) }
     }
 
@@ -71,8 +76,11 @@ internal object MotifPaint {
         for (j in -ny..ny) for (i in -nx..nx) f(w / 2 + i * dx + if (odd && j % 2 != 0) dx / 2 else 0f, h / 2 + j * dy, i, j)
     }
 
+    /** Lo que mide el motivo. En un lienzo muy alargado, uno menudo pediría cientos de miles de figuras: el tope solo actúa ahí. */
+    internal fun step(w: Float, h: Float, size: Float) = maxOf(minOf(w, h) * (0.03f + 0.13f * size), sqrt(w * h / 9000))
+
     private fun build(k: Key): List<Part> {
-        val w = k.w; val h = k.h; val short = minOf(w, h); val s = short * (0.03f + 0.13f * k.size); val d = Dice(k.seed * 31 + k.motif.ordinal)
+        val w = k.w; val h = k.h; val short = minOf(w, h); val s = step(w, h, k.size); val d = Dice(k.seed * 31 + k.motif.ordinal)
         val one = Path(); val two = Path(); val three = Path(); val any = listOf(one, two, three)
         fun shades() = listOf(Part(one), Part(two, 0.62f), Part(three, 0.34f))
         return when (k.motif) {
@@ -109,6 +117,13 @@ internal object MotifPaint {
             DesignMotif.RINGS -> { var r = s / 2; while (r < hypot(w, h) / 2 + s) { one.dot(w / 2, h / 2, r); r += s }; listOf(Part(one, line = s * 0.35f)) }
             DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN -> error("es una textura")
         }
+    }
+
+    /** [t] a [n] veces su tamaño, suave y sin junta: se amplía con un margen de lo que sigue por cada lado. */
+    private fun larger(t: ImageBitmap, n: Int): ImageBitmap {
+        if (n == 1) return t
+        val m = 4; val wide = ImageBitmap(SIDE + 2 * m, SIDE + 2 * m); val a = Canvas(wide); for (y in -1..1) for (x in -1..1) a.drawImage(t, Offset(m + x * SIDE.toFloat(), m + y * SIDE.toFloat()), Paint())
+        return ImageBitmap(SIDE * n, SIDE * n).also { Canvas(it).drawImageRect(wide, dstOffset = IntOffset(-m * n, -m * n), dstSize = IntSize(wide.width * n, wide.height * n), paint = Paint().apply { filterQuality = FilterQuality.High }) }
     }
 
     private const val SIDE = 256

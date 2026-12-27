@@ -351,7 +351,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                     if (selected.isNotEmpty() && page.items.any { it.kind != DesignKind.SHAPE && !it.locked }) SubtleButton("Ver todos los textos y fotos", { selected = emptySet(); several = false }, Modifier.padding(horizontal = 12.dp).testTag("diseno-ver-lista"))
                     }
                     "capas" -> LayersPanel(page, selected, { pick(it, whole = false) }, { i, up -> now { it.order(i, up) } }) { i -> now { p -> p.edit(i) { it.copy(locked = !it.locked) } } }
-                    "fondo" -> { BackgroundPanel(page, used, { f -> live = f(live ?: base()) }) { commit() }
+                    "fondo" -> { BackgroundPanel(page, base(), used, { f -> live = f(live ?: base()) }) { commit() }
                         if (pages.size > 1) SubtleButton("Poner este fondo en todas las páginas", { turn(null) { it.push(it.pages.withBackground(base()), here()) } }, Modifier.padding(horizontal = 12.dp).testTag("diseno-fondo-todas"), enabled = pages.withBackground(page) != pages)
                     }
                     "paginas" -> PagesPanel(

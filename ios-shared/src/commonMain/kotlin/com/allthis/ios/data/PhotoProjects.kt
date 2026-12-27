@@ -3,6 +3,9 @@ package com.allthis.ios.data
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.intOrNull
 
 /** Motor de dibujo de cada plataforma: en el iPhone, Core Image; en el ordenador, Java2D (solo para pruebas y escritorio). */
 expect object PhotoEngine {
@@ -111,12 +114,16 @@ object PhotoProjects {
         else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
     }
 
+    private const val NEWER = "Se hizo con una versión más nueva de AllThis; no se ha tocado"
+    /** La versión, aunque lleve un efecto que aquí no existe y no se pueda leer lo demás. */
+    private fun versionOf(text: String): Int? = runCatching { json.parseToJsonElement(text).jsonObject["version"]?.jsonPrimitive?.intOrNull }.getOrNull()
+
     fun load(id: String): ProjectEntry {
         if (!safeId(id)) return ProjectEntry(id, null, "Nombre de proyecto no válido")
         val text = AppDisk.readText(dir(id) + "/" + FILE) ?: return ProjectEntry(id, null, "No se puede leer el proyecto ahora")
         val p = runCatching { json.decodeFromString(PhotoProject.serializer(), text) }.getOrNull()
-            ?: return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
-        if (p.version > VERSION) return ProjectEntry(id, null, "Se hizo con una versión más nueva de AllThis; no se ha tocado")
+            ?: return ProjectEntry(id, null, if ((versionOf(text) ?: 0) > VERSION) NEWER else "El archivo del proyecto está dañado; no se ha tocado")
+        if (p.version > VERSION) return ProjectEntry(id, null, NEWER)
         if (p.id != id) return ProjectEntry(id, null, "El proyecto no coincide con su carpeta")
         if (!safeFile(p.file) || p.history.states.any { e -> e.zones.any { it.photo?.safe == false } }) return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
         if (!AppDisk.exists(original(p))) return ProjectEntry(id, p.copy(history = p.history.sane()), "Falta la copia de la foto")

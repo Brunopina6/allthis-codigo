@@ -170,7 +170,7 @@ internal object DesignDraw {
             i.kind == DesignKind.TEXT -> drawText(texts(rim(i)))
             a != null -> { val kx = i.w / a.w; val ky = i.h / a.h; scale(kx, ky, Offset.Zero) { parts(a).forEach { drawPath(it.path, c, style = Stroke(wide * 2 / (kx + ky), join = StrokeJoin.Round, cap = StrokeCap.Round)) } } }
             // Una foto puede tener partes transparentes: la mitad de dentro de la línea se vería a través. Queda un píxel debajo para que no haya junta.
-            i.kind == DesignKind.IMAGE -> clipPath(Path().apply { addPath(outline(i.shape, Size(maxOf(1f, i.w - 2), maxOf(1f, i.h - 2))), Offset(1f, 1f)) }, ClipOp.Difference) { drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT) StrokeJoin.Miter else StrokeJoin.Round)) }
+            i.kind == DesignKind.IMAGE -> clipPath(Path().apply { val m = maxOf(1f, minOf(i.w, i.h) * 0.004f); addPath(outline(i.shape, Size(maxOf(1f, i.w - 2 * m), maxOf(1f, i.h - 2 * m))), Offset(m, m)) }, ClipOp.Difference) { drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT) StrokeJoin.Miter else StrokeJoin.Round)) }
             i.art == null -> drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT || i.shape == DesignShape.LINE) StrokeJoin.Miter else StrokeJoin.Round))
         }
     }

@@ -45,6 +45,7 @@ En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, so
 - Fondo: motivo o textura con color, intensidad y tamaño, encima de un color, un degradado o nada. Va con el diseño y «Mi estilo» le pone sus colores.
 - Textos con diseño: titulares, ofertas, citas, fechas, etiquetas, listas y datos, y celebraciones. Son textos y formas normales, agrupados. Los colores salen del diseño, de «Mi estilo» o de las combinaciones, y se eligen para que se lean sobre el fondo de la página.
 - Límites: si debajo hay una foto, la legibilidad no se calcula. Sin probar en un iPhone, donde las letras son las del sistema de Apple y no las del PC.
+- Con un motivo de mucho contraste, el texto se lee bien sobre el fondo liso, pero puede costar donde cruza el dibujo. Se arregla bajando la intensidad o con una composición con placa.
 
 ## Procedencia y licencias
 

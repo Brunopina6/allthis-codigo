@@ -13,7 +13,7 @@ data class DesignStyle(
     val effects: Boolean = false,
 ) {
     /** El texto, el tamaño y el sitio no cambian. */
-    fun on(i: DesignItem): DesignItem = look(if (i.kind == DesignKind.IMAGE || !effects) i else i.copy(shadow = shadow, edge = edge, edgeColor = edgeColor, soft = soft))
+    fun on(i: DesignItem): DesignItem = look(if (i.kind == DesignKind.IMAGE || !effects && shadow == null && edge <= 0f && soft <= 0f) i else i.copy(shadow = shadow, edge = edge, edgeColor = edgeColor, soft = soft))
     private fun look(i: DesignItem): DesignItem = when (i.kind) {
         DesignKind.IMAGE -> i
         DesignKind.SHAPE -> if (i.painted) i.copy(color = color, color2 = color2, gradient = gradient, opacity = opacity) else i.copy(opacity = opacity)

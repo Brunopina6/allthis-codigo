@@ -40,6 +40,7 @@ import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.DesignStyle
 import com.allthis.ios.data.DesignTexts
 import com.allthis.ios.data.DesignTones
+import com.allthis.ios.data.KitColors
 import com.allthis.ios.data.Designs
 import com.allthis.ios.data.ReadyBack
 import com.allthis.ios.data.Store
@@ -50,6 +51,7 @@ import com.allthis.ios.data.withBackground
 import com.allthis.ios.ui.DesignDraw
 import com.allthis.ios.ui.DesignExport
 import com.allthis.ios.ui.DesignExportRequest
+import com.allthis.ios.ui.MotifPaint
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -104,6 +106,9 @@ class DisenoFondosTest {
         // Con «Mi estilo», el motivo toma sus colores y no destaca más que antes: el texto se sigue leyendo.
         val kit = DesignKitData(colors = listOf(0xFF102040, 0xFFE0B040, 0xFFFFFFFF)); val texto = DesignItem(1, DesignKind.TEXT, 500f, 500f, 800f, 100f, text = "Hola", color = 0xFF1A1A1A)
         for (r in ReadyBack.all) { val antes = r.on(DesignPage(1000, 1000, items = listOf(texto))); val q = kit.on(listOf(antes)).single(); val c = antes.back ?: continue; assertTrue(DesignTones.contrast(q.back!!.color, q.background!!) <= maxOf(DesignTones.contrast(c.color, antes.background!!), 1.15) + 0.01, r.name) }
+        // Y se sigue viendo, también al repetirlo.
+        for (l in Designs.palettes.map { it.second } + listOf(kit.colors, listOf(0xFF3F6E46))) for (r in ReadyBack.all) { var q = r.on(DesignPage(1000, 1000, items = listOf(texto))); val c = q.back ?: continue; val era = DesignTones.contrast(c.color, q.background!!)
+            repeat(3) { n -> q = DesignKitData(colors = l).on(listOf(q)).single(); val k = DesignTones.contrast(q.back!!.color, q.background!!); assertTrue(k >= minOf(era, 1.1), "${r.name}, vez $n: $k (era $era)") } }
     }
 
     /** Cada composición, en cada combinación y sobre fondos claros, oscuros y degradados: dentro del lienzo, agrupada y legible. */
@@ -119,6 +124,24 @@ class DisenoFondosTest {
         assertTrue(mal.isEmpty(), "${mal.size}\n" + mal.distinctBy { it.substringBefore(' ') + it.substringAfter(':').take(12) }.take(40).joinToString("\n"))
     }
 
+    /** Sobre un motivo, las letras se leen siempre en los huecos y, encima del dibujo, tanto como permita el mejor color posible. */
+    @Test fun losTextosSeLeenSobreElMotivo() {
+        val mal = mutableListOf<String>()
+        val listos = ReadyBack.all.map { it.name to it.on(DesignPage(1000, 1000)) } + ("hojas negras" to DesignPage(1000, 1000, 0xFFFFFFFF, back = DesignBack(DesignMotif.LEAVES, 0xFF000000, 1f)))
+        for ((nombre, f) in listos) { val b = f.back ?: continue; val lisos = listOfNotNull(f.background, f.background2); val dibujo = lisos.flatMap { z -> (if (b.motif.random || b.motif == DesignMotif.GINGHAM) listOf(1.0, 0.62, 0.34) else listOf(1.0)).map { KitColors.mix(z, b.color, b.amount * it) } }; fun c(x: Long, on: List<Long>) = on.minOf { DesignTones.contrast(x, it) }
+            for ((n, c) in Designs.palettes) for (x in DesignTexts.all) { val l = x.on(f, DesignTones(c)); l.forEachIndexed { k, i -> if (i.kind == DesignKind.TEXT && l.take(k).none { it.kind == DesignKind.SHAPE && it.covers(i.x, i.y) }) { val v = c(i.color, lisos); val w = c(i.color, dibujo)
+                val tope = listOf(KitColors.WHITE, KitColors.BLACK).filter { c(it, lisos) >= 3 }.maxOf { c(it, dibujo) }; if (v < 3 || w < minOf(2.0, tope * 0.9)) mal += "$nombre ${x.id} $n: liso $v, dibujo $w, tope $tope" } } } }
+        assertTrue(mal.isEmpty(), "${mal.size}\n" + mal.distinctBy { it.substringBefore(' ') }.joinToString("\n"))
+    }
+
+    /** El lienzo más alargado que se admite, con el motivo más menudo, no pide un sinfín de figuras. */
+    @Test fun unLienzoMuyAlargadoNoSeAtasca() {
+        medidor(); for (x in DesignMotif.entries) { val t = System.nanoTime(); imagen(DesignPage(16000, 64, 0xFFFFFFFF, back = DesignBack(x, 0xFF000000, 1f, 0f)), 1000, 4); val ms = (System.nanoTime() - t) / 1_000_000; println("16000x64 $x: $ms ms") }
+        // Se cuentan los huecos, no los segundos: el tiempo depende del ordenador.
+        for ((w, h) in listOf(16000f to 64f, 64f to 16000f, 1080f to 1080f)) { val s = MotifPaint.step(w, h, 0f); assertTrue(w * h / (s * s) <= 9001, "$w x $h: ${w * h / (s * s)}") }
+        assertEquals(1080 * 0.03f, MotifPaint.step(1080f, 1080f, 0f), "en un lienzo normal no cambia nada")
+    }
+
     /** Una placa del mismo color que el fondo no se ve: se elige otro. */
     @Test fun lasPlacasSeDistinguenDelFondo() {
         val mal = mutableListOf<String>()
@@ -126,8 +149,8 @@ class DisenoFondosTest {
             for (x in DesignTexts.all) { if (x.id == "maquina") continue // Papel con su propio marco.
                 x.on(f, t).filter { it.kind == DesignKind.SHAPE && it.h > 60 }.firstOrNull()?.let { val k = DesignTones.contrast(it.color, b); if (k < 1.15) mal += "${x.id} $n ${b.toString(16)}: $k" } } } }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
-        // En las muestras, el degradado no se corta en un rectángulo.
-        assertNull(DesignTexts.all[0].sample(DesignPage(10, 10, 0xFF000000, background2 = 0xFFFFFFFF), DesignTones(Designs.palettes[0].second)).background2)
+        // La muestra enseña el fondo entero, con su degradado y su motivo, y la composición dentro.
+        val f = ReadyBack.all.first { it.id == "mantel" }.on(DesignPage(10, 10)); for (x in DesignTexts.all) { val q = x.sample(f, DesignTones(Designs.palettes[0].second)); assertEquals(f.back, q.back); val b = q.box(q.items.map { it.id }.toSet())!!; assertTrue(b.left >= 0 && b.top >= 0 && b.right <= q.width && b.bottom <= q.height, "${x.id}: $b") }
     }
 
     /** Un texto con su color sobre una forma no sobresale de ella: fuera, sobre otro fondo, podría no leerse. */
@@ -161,6 +184,8 @@ class DisenoFondosTest {
         // Un estilo de antes de los efectos no los quita.
         val viejo = DesignStyle(1, "Viejo", DesignKind.SHAPE, 0xFF00FF00); viejo.on(caja.copy(shadow = dura, edge = 0.1f)).let { assertEquals(dura, it.shadow); assertEquals(0.1f, it.edge); assertEquals(0xFF00FF00, it.color) }
         assertNull(viejo.copy(effects = true).on(caja.copy(shadow = dura)).shadow)
+        // Uno guardado con efectos antes de anotarlo los sigue poniendo.
+        assertEquals(0.2f, viejo.copy(edge = 0.2f).on(caja).edge)
     }
 
     private fun abre(p: DesignPage, w: Int = 390, h: Int = 740, letra: Float = 1f, paso: () -> Unit) {
@@ -173,12 +198,14 @@ class DisenoFondosTest {
     private fun toca(t: String) { rule.onNodeWithTag(t).performClick(); rule.waitForIdle() }
     private fun panel(t: String) { rule.onNodeWithTag(t).performScrollTo().performClick(); rule.waitForIdle() }
 
+    private fun tira(m: String) { rule.onNodeWithTag("diseno-motivo-color-nombre").performScrollTo(); rule.onNodeWithTag("diseno-tira-motivo-lista").performScrollTo().performScrollToNode(hasTestTag("diseno-motivo-$m")); toca("diseno-motivo-$m") }
+
     @Test fun elPanelDelFondo() = abre(DesignPage(1000, 1000)) {
-        toca("editor-grupo-fondo"); panel("diseno-fondo-hecho-noche"); assertEquals(ReadyBack.all.first { it.id == "noche" }.on(DesignPage(1000, 1000)).back, hoy().back)
+        toca("editor-grupo-fondo"); rule.onNodeWithTag("diseno-tira-fondos").performScrollTo(); rule.onNodeWithTag("diseno-tira-fondos-lista").performScrollToNode(hasTestTag("diseno-fondo-hecho-noche")); toca("diseno-fondo-hecho-noche"); assertEquals(ReadyBack.all.first { it.id == "noche" }.on(DesignPage(1000, 1000)).back, hoy().back)
         rule.onNodeWithTag("diseno-motivo-otro").performScrollTo(); panel("diseno-motivo-otro"); assertEquals(2, hoy().back!!.seed)
-        rule.onNodeWithTag("diseno-motivo-color-nombre").performScrollTo(); rule.onNodeWithTag("diseno-tira-motivo").performScrollTo(); panel("diseno-motivo-waves"); assertEquals(DesignMotif.WAVES, hoy().back!!.motif); assertTrue(rule.onAllNodesWithTag("diseno-motivo-otro").fetchSemanticsNodes().isEmpty())
+        tira("waves"); assertEquals(DesignMotif.WAVES, hoy().back!!.motif); assertTrue(rule.onAllNodesWithTag("diseno-motivo-otro").fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("diseno-motivo-intensidad").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(0.3f) }; rule.waitForIdle(); assertEquals(0.3f, hoy().back!!.amount, 0.011f)
-        toca("diseno-deshacer"); assertEquals(1f, hoy().back!!.amount); rule.onNodeWithTag("diseno-motivo-color-nombre").performScrollTo(); rule.onNodeWithTag("diseno-tira-motivo").performScrollTo(); panel("diseno-motivo-ninguno"); assertNull(hoy().back); assertEquals(0xFF12122B, hoy().background)
+        toca("diseno-deshacer"); assertEquals(1f, hoy().back!!.amount); tira("ninguno"); assertNull(hoy().back); assertEquals(0xFF12122B, hoy().background)
     }
 
     @Test fun ponerUnTextoConDiseno() = abre(DesignPage(1000, 1000, 0xFF12122B)) {
@@ -189,6 +216,7 @@ class DisenoFondosTest {
     @Test fun hojas() {
         if (System.getenv("SIN_CAPTURAS") != null) return
         medidor(); hoja("motivos", DesignMotif.entries.map { imagen(DesignPage(1080, 1080, 0xFFF7EFE5, back = DesignBack(it, 0xFF3A86B8)), 260) }, 7); hoja("fondos", ReadyBack.all.map { imagen(it.on(DesignPage(1080, 810)), 320) }, 6)
+        hoja("texturas_a4", listOf(DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN).flatMap { m -> listOf(0.4f, 1f).map { z -> val e = imagen(DesignPage(2480, 3508, 0xFFF8F2E6, back = DesignBack(m, 0xFF8A7550, 1f, z)), 2480); ImageBitmap(500, 500).also { Canvas(it).drawImage(e, androidx.compose.ui.geometry.Offset(-900f, -900f), Paint()) } } }, 3)
         for ((n, f) in listOf("claro" to DesignPage(1000, 1000, 0xFFFFFFFF), "oscuro" to DesignPage(1000, 1000, 0xFF12122B))) hoja("textos_$n", DesignTexts.all.mapIndexed { k, x -> val p = f.copy(items = x.on(f, DesignTones(Designs.palettes[k % 8].second)).mapIndexed { q, i -> DesignDraw.fitted(Designs.sane(i.copy(id = q + 1)), m) }); imagen(p, 300) }, 7)
     }
 }
