@@ -115,10 +115,12 @@ enum class CurveStart(val label: String, val points: List<CurvePoint>) {
  * Lo que se hace a cada color después de la matriz de [PhotoColor]: luces y sombras, curvas, colores por separado, tinte de sombras y
  * luces y, al final, el filtro. [table] lo deja en una tabla de [SIDE]³ que los motores leen con interpolación lineal en los tres ejes.
  */
-class ToneMap private constructor(private val t: PhotoTone, private val filter: FloatArray?) {
+class ToneMap private constructor(private val t: PhotoTone, private val filter: FloatArray?, look: PhotoFilter? = null, private val amount: Float = 1f) {
     private val light = lights(t)
     private val all = t.curve.takeIf { it.isNotEmpty() }?.let(::ToneCurve)
     private val each = listOf(t.red, t.green, t.blue).map { c -> c.takeIf { it.isNotEmpty() }?.let(::ToneCurve) }
+    /** Un filtro con curvas: se calcula entero y se mezcla con lo que había. */
+    private val inner = look?.let { ToneMap(it.tone, null) }; private val first = look?.matrix
     private val low = pure(t.inShadows); private val high = pure(t.inLights)
 
     private fun curve(v: Float, n: Int): Float { var c = light?.at(v) ?: v; c = all?.at(c) ?: c; return each[n]?.at(c) ?: c }
@@ -151,7 +153,10 @@ class ToneMap private constructor(private val t: PhotoTone, private val filter: 
             r += (low?.get(0) ?: 0f) * s + (high?.get(0) ?: 0f) * l; g += (low?.get(1) ?: 0f) * s + (high?.get(1) ?: 0f) * l; b += (low?.get(2) ?: 0f) * s + (high?.get(2) ?: 0f) * l
         }
         r = r.coerceIn(0f, 1f); g = g.coerceIn(0f, 1f); b = b.coerceIn(0f, 1f)
-        if (filter == null) { out[0] = r; out[1] = g; out[2] = b } else for (i in 0..2) out[i] = (filter[i * 5] * r + filter[i * 5 + 1] * g + filter[i * 5 + 2] * b + filter[i * 5 + 3] + filter[i * 5 + 4]).coerceIn(0f, 1f)
+        if (inner != null && first != null) {
+            fun row(i: Int) = (first[i * 5] * r + first[i * 5 + 1] * g + first[i * 5 + 2] * b + first[i * 5 + 4]).coerceIn(0f, 1f)
+            inner.apply(row(0), row(1), row(2), out); out[0] = r + (out[0] - r) * amount; out[1] = g + (out[1] - g) * amount; out[2] = b + (out[2] - b) * amount
+        } else if (filter == null) { out[0] = r; out[1] = g; out[2] = b } else for (i in 0..2) out[i] = (filter[i * 5] * r + filter[i * 5 + 1] * g + filter[i * 5 + 2] * b + filter[i * 5 + 3] + filter[i * 5 + 4]).coerceIn(0f, 1f)
     }
 
     /** RGBA de 0 a 1; el rojo es el que cambia más deprisa, luego el verde y luego el azul (el orden de CIColorCube). */
@@ -182,6 +187,9 @@ class ToneMap private constructor(private val t: PhotoTone, private val filter: 
          */
         fun of(e0: PhotoEdit): ToneMap? {
             val e = e0.clamped()
+            // Las curvas de un filtro no caben en la matriz.
+            val f = e.filter?.let(PhotoFilters::byId)?.takeIf { e.amount > 0f }
+            if (f != null && f.tone != PhotoTone()) return ToneMap(e.tone, null, f, e.amount)
             val over = e.filter != null && e.amount > 0f && !PhotoColor.matrix(e.copy(filter = null)).contentEquals(PhotoColor.identity)
             if (!over && e.tone.copy(tint = 0f) == PhotoTone()) return null
             return ToneMap(e.tone, e.filter?.let(PhotoFilters::byId)?.let { PhotoColor.mix(PhotoColor.identity, it.matrix, e.amount) })

@@ -1,5 +1,12 @@
 # Changelog
 
+## Sin versión · Más filtros, luces, texturas, grano y marcos para las fotos · 27-dic-2026 · sin publicar
+
+- El editor de fotos pasa de 8 a 27 filtros, ordenados por grupos y con intensidad. Los filtros también valen para los vídeos.
+- «Luces y texturas»: 17 efectos, como luz cálida, destellos, niebla, nieve, lluvia, confeti, papel, lienzo o televisor. Con intensidad y, en los que tienen elementos sueltos, «Otra disposición».
+- Grano con fuerza y tamaño, y 10 marcos con grosor y color.
+- Cada muestra se ve sobre la propia foto. El original no se toca.
+
 ## Sin versión · Sombra, resplandor, contorno y desenfoque en los diseños · 27-dic-2026 · sin publicar
 
 - Al elegir un texto, una forma, un dibujo o una foto hay un apartado «Efectos» con siete aspectos hechos: sombra suave, flotando, sombra dura, resplandor, pegatina, contorno y desenfocado.

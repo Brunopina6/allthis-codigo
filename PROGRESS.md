@@ -1,5 +1,12 @@
 # Progreso
 
+## 27-dic-2026 · Catálogo creativo, entrega 3: efectos y marcos de foto (hecho en el PC)
+
+- 27 filtros (antes 8), 17 luces y texturas, grano y 10 marcos (`data/PhotoFx.kt`, `ui/PhotoFxPanel.kt`). Se dibujan con cálculo propio: sin imágenes de terceros y con el mismo código en la vista previa, la exportación, el PC y el iPhone.
+- `EditorEfectosTest` (9 pruebas) y `EditorEfectosPantallaTest` (4): vista previa igual que el archivo, un paso por cambio y deshacer, grupos, y todo a la vista a 320 y 430 con letra al 100, 150 y 200 %. Repetidas las clases del editor de fotos y del color del vídeo, sin fallos. Kotlin para iPhone y simulador compila.
+- Cálculo de efecto, grano y marco en una foto de 12 megapíxeles, en este PC: entre 0,7 y 1,1 s. En un iPhone, sin medir.
+- Límites: el marco tapa el borde de la foto; en un vídeo solo se aplican los filtros, no las luces, el grano ni los marcos; si la foto tiene el fondo quitado, el efecto y el marco también se recortan. Sin probar en un iPhone.
+
 ## 27-dic-2026 · Catálogo creativo, entrega 2: efectos de los objetos (hecho en el PC)
 
 - Sombra, resplandor, contorno por fuera y desenfoque en textos, formas, dibujos y fotos del estudio de diseño (`data/DesignEffects.kt`, `ui/DesignEffectsPanel.kt`, `ui/EffectPaint.kt`). Las medidas van en proporción al objeto: al ampliarlo, crecen con él.

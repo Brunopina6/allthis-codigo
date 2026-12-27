@@ -81,6 +81,7 @@ import com.allthis.ios.data.PhotoEdit
 import com.allthis.ios.data.PhotoExport
 import com.allthis.ios.data.PhotoExportRecord
 import com.allthis.ios.data.PhotoExporter
+import com.allthis.ios.data.FilterGroup
 import com.allthis.ios.data.PhotoFilter
 import com.allthis.ios.data.PhotoFilters
 import com.allthis.ios.data.PhotoFormats
@@ -307,6 +308,8 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                         EffectSections(edit, effect) { effect = it }
                         when (effect) {
                             EffectSection.FILTERS -> EffectsPanel(loaded, edit, retry, ::change, ::commit)
+                            EffectSection.OVERLAY -> OverlayPanel(loaded, edit, retry, ::change, ::commit)
+                            EffectSection.FRAME -> FramePanel(loaded, edit, retry, ::change, ::commit)
                             EffectSection.DETAIL -> DetailPanel(edit, close, { close = it }, ::change, ::commit)
                             EffectSection.VIGNETTE -> VignettePanel(edit, ::change, ::commit)
                             EffectSection.LOOKS -> LooksPanel(loaded, edit, retry, looksUi, ::change, ::commit)
@@ -389,22 +392,14 @@ private fun EffectsPanel(p: PhotoProject, e: PhotoEdit, retry: Int, change: (Pho
 /** Los filtros, con sus muestras, y la intensidad. También para los vídeos. */
 @Composable
 internal fun FilterChoices(samples: Map<String, ImageBitmap>, e: PhotoEdit, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        (listOf<PhotoFilter?>(null) + PhotoFilters.all).forEach { f ->
-            val sel = e.filter == f?.id
-            Column(
-                Modifier.clip(RoundedCornerShape(Radii.md)).pressable { if (!sel) { change(e.copy(filter = f?.id, amount = 1f)); commit() } }
-                    .semantics(mergeDescendants = true) { selected = sel; role = Role.Button }.padding(4.dp).testTag("editor-filtro-${f?.id ?: "ninguno"}"),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Box(Modifier.size(64.dp).clip(RoundedCornerShape(Radii.sm)).background(AllThisColors.SurfaceSubtle)
-                    .border(if (sel) 3.dp else 1.dp, if (sel) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.sm))) {
-                    samples[f?.id ?: ""]?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                }
-                Text(f?.name ?: "Sin filtro", style = MaterialTheme.typography.labelMedium, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1)
-            }
+    var group by remember { mutableStateOf<FilterGroup?>(null) }
+    Row(Modifier.fillMaxWidth().horizontalScroll(key(group) { rememberScrollState() }).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        (listOf<PhotoFilter?>(null) + PhotoFilters.all.filter { group == null || it.group == group }).forEach { f ->
+            SampleTile(samples[f?.id ?: ""], f?.name ?: "Sin filtro", e.filter == f?.id, "editor-filtro-${f?.id ?: "ninguno"}") { change(e.copy(filter = f?.id, amount = 1f)); commit() }
         }
     }
+    // Debajo de las muestras: en una pantalla baja, lo primero que se ve son los filtros.
+    ToolChips(listOf<FilterGroup?>(null) + FilterGroup.entries, group, { it?.label ?: "Todos" }, { "editor-filtros-${it?.name?.lowercase() ?: "todos"}" }, { group = it })
     // Siempre ocupa su sitio: elegir un filtro no mueve la vista previa.
     EditorSlider("Intensidad", if (e.filter == null) 0f else e.amount, 0f..1f, if (e.filter == null) "Elige un filtro" else "${(e.amount * 100).roundToInt()} %",
         if (e.filter == null) 0f else 1f, "editor-intensidad", { if (e.filter != null) change(e.copy(amount = it)) }, commit, reset = "Al 100 %", resetLabel = "Intensidad al 100 %")

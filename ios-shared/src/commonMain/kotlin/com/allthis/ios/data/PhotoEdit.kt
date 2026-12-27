@@ -48,6 +48,8 @@ data class PhotoEdit(
     val corners: List<Float> = emptyList(),
     /** El revelado, si la foto es RAW ([PhotoRaw]). Es de esta foto: no se lleva a otra. */
     val raw: RawLook = RawLook(),
+    /** Grano, luces, texturas y marco. */
+    val fx: PhotoFx = PhotoFx(),
 ) {
     /** Recorta los valores a sus límites (un proyecto dañado o antiguo no puede pedir algo imposible). */
     fun clamped() = copy(
@@ -55,7 +57,7 @@ data class PhotoEdit(
         zoom = ok(zoom, 1f).coerceIn(1f, 5f), cx = ok(cx, 0.5f).coerceIn(0f, 1f), cy = ok(cy, 0.5f).coerceIn(0f, 1f),
         exposure = ok(exposure).coerceIn(-2f, 2f), contrast = ok(contrast).coerceIn(-1f, 1f), saturation = ok(saturation).coerceIn(-1f, 1f),
         warmth = ok(warmth).coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = ok(amount, 1f).coerceIn(0f, 1f), tone = tone.clamped(), detail = detail.clamped(),
-        zones = zones.take(PhotoZone.LIMIT).map { it.clamped() }, tiltV = tilt(tiltV), tiltH = tilt(tiltH), corners = PhotoSheet.clean(corners), raw = raw.clamped(),
+        zones = zones.take(PhotoZone.LIMIT).map { it.clamped() }, tiltV = tilt(tiltV), tiltH = tilt(tiltH), corners = PhotoSheet.clean(corners), raw = raw.clamped(), fx = fx.clamped(),
     )
 
     /** NaN no se deja recortar: vale lo de siempre. */
@@ -77,11 +79,11 @@ data class PhotoEdit(
 
     /** Lo mismo sin color, y al revés: para empezar de cero solo una parte. */
     fun withoutColor() = copy(exposure = 0f, contrast = 0f, saturation = 0f, warmth = 0f, tone = PhotoTone(), raw = RawLook())
-    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone, detail = detail, zones = zones, raw = raw)
+    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone, detail = detail, zones = zones, raw = raw, fx = fx)
     /** Lo que se puede llevar a otra foto: el color, el filtro y los efectos, sin el recorte ni las zonas. */
     fun look() = withoutShape().copy(zones = emptyList(), raw = RawLook())
     /** Lo que se puede poner a un vídeo: solo el color y el filtro. Null si no cambia nada. */
-    fun paint(): PhotoEdit? = look().copy(detail = PhotoDetail(), amount = if (filter == null) 1f else amount).clamped().takeIf { it != PhotoEdit() }
+    fun paint(): PhotoEdit? = look().copy(detail = PhotoDetail(), fx = PhotoFx(), amount = if (filter == null) 1f else amount).clamped().takeIf { it != PhotoEdit() }
     /** Esta misma foto, con su recorte y sus zonas, y el color, el filtro y los efectos de [l]. */
     fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones, tiltV = tiltV, tiltH = tiltH, corners = corners, raw = raw)
     /** Tiene partes transparentes: se enseña sobre cuadros y se exporta en PNG. */
@@ -98,13 +100,13 @@ data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Dou
  * matriz de color 4×5 por filas (R, G, B, A; cuatro factores y el desplazamiento, valores de 0 a 1). [tone]: lo que se hace después de
  * la matriz, con sus colores ya recortados entre 0 y 1. [zones] y [detail]: lo último, en este orden, sobre los píxeles del
  * resultado. [photos]: las fotos de las zonas que llevan una, en su orden. [p] y [q], con perspectiva: lo que da la matriz se divide por
- * [r] + p·x + q·y, que en el centro del resultado vale 1. [raw]: cómo se revela, si el archivo que se dibuja es RAW.
+ * [r] + p·x + q·y, que en el centro del resultado vale 1. [fx]: grano, luces, texturas y marco, encima de todo. [raw]: cómo se revela, si el archivo que se dibuja es RAW.
  */
-data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0, val r: Double = 1.0, val raw: RawLook = RawLook()) {
+data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0, val r: Double = 1.0, val raw: RawLook = RawLook(), val fx: FxMap? = null) {
     /** Lo que se hace píxel a píxel con el dibujo ya hecho. */
-    val passes: List<PixelPass> get() = listOfNotNull(zones, detail)
+    val passes: List<PixelPass> get() = listOfNotNull(zones, detail, fx)
     /** Lo mismo, con las fotos de [photos] ya dibujadas, y al final lo transparente para el archivo [out]: solo un PNG lo guarda. */
-    fun passes(out: String, multiplied: Boolean, pics: List<PixelRows>): List<PixelPass> { val z = zones?.with(pics); return listOfNotNull(z, detail, z?.cut(png(out), multiplied)) }
+    fun passes(out: String, multiplied: Boolean, pics: List<PixelRows>): List<PixelPass> { val z = zones?.with(pics); return listOfNotNull(z, detail, fx, z?.cut(png(out), multiplied)) }
 
     companion object {
         fun png(out: String) = out.endsWith(".png")
@@ -112,7 +114,7 @@ data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double
     }
 
     /** Solo la ventana de [w] × [h] que empieza en [x], [y], sin reducir. */
-    fun window(x: Int, y: Int, w: Int, h: Int) = copy(a = a - x * p, b = b - y * p, c = c - x * q, d = d - y * q, tx = tx - x * r, ty = ty - y * r, width = w, height = h, detail = detail?.window(x, y), zones = zones?.window(x, y), photos = photos.map { it.window(x, y, w, h) })
+    fun window(x: Int, y: Int, w: Int, h: Int) = copy(a = a - x * p, b = b - y * p, c = c - x * q, d = d - y * q, tx = tx - x * r, ty = ty - y * r, width = w, height = h, detail = detail?.window(x, y), zones = zones?.window(x, y), fx = fx?.window(x, y), photos = photos.map { it.window(x, y, w, h) })
 
     /** x' = a·x + c·y + tx; y' = b·x + d·y + ty (el mismo orden que CGAffineTransform y AffineTransform de Java). */
     fun map(x: Double, y: Double) = depth(x, y).let { Pair((a * x + c * y + tx) / it, (b * x + d * y + ty) / it) }
@@ -199,7 +201,7 @@ object PhotoGeometry {
             // El centro de lo que se ve queda siempre delante de la cámara; una esquina de la foto, no.
             val one = l.inverse().map(outW / 2.0, outH / 2.0).let { (x, y) -> l.w(x, y) }; val m = DoubleArray(9) { l.m[it] / one }; val n = Lens(m)
             val size = n.inverse().map(outW / 2.0, outH / 2.0).let { (x, y) -> n.grows(x, y).first }
-            return RenderPlan(m[0], m[3], m[1], m[4], m[2], m[5], outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, size * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, m[0], m[3], m[1], m[4], m[2], m[5], m[6], m[7], m[8], size), under(e, outW, outH), m[6], m[7], m[8], e.raw)
+            return RenderPlan(m[0], m[3], m[1], m[4], m[2], m[5], outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, size * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, m[0], m[3], m[1], m[4], m[2], m[5], m[6], m[7], m[8], size), under(e, outW, outH), m[6], m[7], m[8], e.raw, FxMap.of(e, outW, outH))
         }
         val s = cover(fw, fh, e.straighten.toDouble())
         val th = (e.turns * 90.0 + e.straighten) * PI / 180
@@ -215,7 +217,7 @@ object PhotoGeometry {
         val ty = k * (si * s * fx * px + co * s * py + fh / 2 - top)
         // Que las cuentas no dejen −0.0 ni restos ínfimos que cambien un píxel.
         fun z(v: Double) = if (abs(v) < 1e-9) 0.0 else v
-        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, k * s * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, a, b, c, d, tx, ty), under(e, outW, outH), raw = e.raw)
+        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, k * s * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, a, b, c, d, tx, ty), under(e, outW, outH), raw = e.raw, fx = FxMap.of(e, outW, outH))
     }
     private fun under(e: PhotoEdit, w: Int, h: Int) = e.zones.filter { it.acts }.mapNotNull { z -> z.photo?.let { PhotoUnder(it, w, h, 0, 0, w, h) } }
 }
@@ -274,20 +276,41 @@ object PhotoColor {
     }
 }
 
-/** Filtro propio: una matriz de color con nombre. Sin LUT ni preajustes de terceros. */
-data class PhotoFilter(val id: String, val name: String, val matrix: FloatArray)
+enum class FilterGroup(val label: String) { NATURAL("Naturales"), CINE("Cine"), RETRO("Retro"), MONO("Blanco y negro"), DUO("Dos colores") }
+
+/** Filtro propio: una matriz de color con nombre y, si hace falta, curvas y tintes ([tone]), que van después. Sin LUT ni preajustes de terceros. */
+data class PhotoFilter(val id: String, val name: String, val matrix: FloatArray, val group: FilterGroup = FilterGroup.NATURAL, val tone: PhotoTone = PhotoTone())
 
 object PhotoFilters {
     private fun m(vararg v: Float) = floatArrayOf(*v)
+    /** Lo oscuro pasa a [dark] y lo claro a [light], con los intermedios mezclados. */
+    private fun duo(dark: Long, light: Long) = FloatArray(20).also { o -> for (i in 0..2) { val a = ((dark shr (16 - 8 * i)) and 255) / 255f; val b = ((light shr (16 - 8 * i)) and 255) / 255f; o[i * 5] = 0.2126f * (b - a); o[i * 5 + 1] = 0.7152f * (b - a); o[i * 5 + 2] = 0.0722f * (b - a); o[i * 5 + 4] = a }; o[18] = 1f }
     val all: List<PhotoFilter> = listOf(
         PhotoFilter("calido", "Cálido", m(1.08f, 0.02f, 0f, 0f, 0.02f, 0f, 1.02f, 0f, 0f, 0.01f, 0f, 0f, 0.88f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)),
         PhotoFilter("frio", "Frío", m(0.9f, 0f, 0f, 0f, 0f, 0f, 1.0f, 0.03f, 0f, 0.01f, 0f, 0.02f, 1.1f, 0f, 0.02f, 0f, 0f, 0f, 1f, 0f)),
         PhotoFilter("vivo", "Vivo", PhotoColor.then(PhotoColor.saturation(1.35f), m(1.06f, 0f, 0f, 0f, -0.03f, 0f, 1.06f, 0f, 0f, -0.03f, 0f, 0f, 1.06f, 0f, -0.03f, 0f, 0f, 0f, 1f, 0f))),
         PhotoFilter("suave", "Suave", PhotoColor.then(PhotoColor.saturation(0.85f), m(0.86f, 0f, 0f, 0f, 0.08f, 0f, 0.86f, 0f, 0f, 0.08f, 0f, 0f, 0.86f, 0f, 0.09f, 0f, 0f, 0f, 1f, 0f))),
-        PhotoFilter("byn", "Blanco y negro", PhotoColor.saturation(0f)),
-        PhotoFilter("byn-contraste", "B/N con contraste", PhotoColor.then(PhotoColor.saturation(0f), m(1.3f, 0f, 0f, 0f, -0.15f, 0f, 1.3f, 0f, 0f, -0.15f, 0f, 0f, 1.3f, 0f, -0.15f, 0f, 0f, 0f, 1f, 0f))),
-        PhotoFilter("sepia", "Sepia", m(0.393f, 0.769f, 0.189f, 0f, 0f, 0.349f, 0.686f, 0.168f, 0f, 0f, 0.272f, 0.534f, 0.131f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)),
-        PhotoFilter("mate", "Mate", m(0.82f, 0.04f, 0.02f, 0f, 0.1f, 0.03f, 0.82f, 0.03f, 0f, 0.1f, 0.02f, 0.04f, 0.8f, 0f, 0.12f, 0f, 0f, 0f, 1f, 0f)),
+        PhotoFilter("byn", "Blanco y negro", PhotoColor.saturation(0f), FilterGroup.MONO),
+        PhotoFilter("byn-contraste", "B/N con contraste", PhotoColor.then(PhotoColor.saturation(0f), m(1.3f, 0f, 0f, 0f, -0.15f, 0f, 1.3f, 0f, 0f, -0.15f, 0f, 0f, 1.3f, 0f, -0.15f, 0f, 0f, 0f, 1f, 0f)), FilterGroup.MONO),
+        PhotoFilter("sepia", "Sepia", m(0.393f, 0.769f, 0.189f, 0f, 0f, 0.349f, 0.686f, 0.168f, 0f, 0f, 0.272f, 0.534f, 0.131f, 0f, 0f, 0f, 0f, 0f, 1f, 0f), FilterGroup.RETRO),
+        PhotoFilter("mate", "Mate", m(0.82f, 0.04f, 0.02f, 0f, 0.1f, 0.03f, 0.82f, 0.03f, 0f, 0.1f, 0.02f, 0.04f, 0.8f, 0f, 0.12f, 0f, 0f, 0f, 1f, 0f), FilterGroup.RETRO),
+        // Con curvas y tintes (27-dic).
+        PhotoFilter("retrato", "Retrato", m(1.03f, 0.01f, 0f, 0f, 0.015f, 0f, 1.01f, 0f, 0f, 0.01f, 0f, 0f, 0.98f, 0f, 0.01f, 0f, 0f, 0f, 1f, 0f), tone = PhotoTone(shadows = 0.35f, highlights = -0.25f, bands = mapOf(HueBand.RED to BandShift(0.1f, -0.12f, 0.1f), HueBand.ORANGE to BandShift(0f, -0.08f, 0.18f)))),
+        PhotoFilter("comida", "Comida", PhotoColor.then(PhotoColor.saturation(1.12f), m(1.06f, 0f, 0f, 0f, 0.01f, 0f, 1.03f, 0f, 0f, 0.01f, 0f, 0f, 0.95f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)), tone = PhotoTone(vibrance = 0.4f, curve = CurveStart.SOFT.points, bands = mapOf(HueBand.GREEN to BandShift(-0.15f, 0.2f, 0f), HueBand.RED to BandShift(0f, 0.15f, 0f)))),
+        PhotoFilter("bosque", "Bosque", PhotoColor.saturation(0.9f), tone = PhotoTone(curve = CurveStart.SOFT.points, bands = mapOf(HueBand.YELLOW to BandShift(0.5f, -0.15f, -0.1f), HueBand.GREEN to BandShift(0.25f, -0.2f, -0.3f)), inShadows = ToneTint(165f, 0.35f))),
+        PhotoFilter("playa", "Playa", PhotoColor.saturation(1.08f), tone = PhotoTone(whites = 0.3f, shadows = 0.4f, vibrance = 0.35f, bands = mapOf(HueBand.BLUE to BandShift(-0.45f, 0.15f, 0.2f), HueBand.AQUA to BandShift(-0.1f, 0.3f, 0.2f)), inLights = ToneTint(45f, 0.2f))),
+        PhotoFilter("atardecer", "Atardecer", m(1.1f, 0.03f, 0f, 0f, 0.02f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 0.86f, 0f, 0.02f, 0f, 0f, 0f, 1f, 0f), tone = PhotoTone(vibrance = 0.3f, inShadows = ToneTint(285f, 0.45f), inLights = ToneTint(32f, 0.55f))),
+        PhotoFilter("cine", "Cine", PhotoColor.saturation(0.95f), FilterGroup.CINE, PhotoTone(curve = CurveStart.SOFT.points, inShadows = ToneTint(190f, 0.55f), inLights = ToneTint(32f, 0.4f))),
+        PhotoFilter("cine-noche", "Noche azul", PhotoColor.then(PhotoColor.saturation(0.75f), m(0.86f, 0f, 0f, 0f, 0f, 0f, 0.95f, 0f, 0f, 0f, 0f, 0f, 1.08f, 0f, 0.015f, 0f, 0f, 0f, 1f, 0f)), FilterGroup.CINE, PhotoTone(highlights = -0.4f, curve = CurveStart.SOFT.points, inShadows = ToneTint(222f, 0.6f))),
+        PhotoFilter("neon", "Neón", PhotoColor.saturation(1.25f), FilterGroup.CINE, PhotoTone(curve = CurveStart.STRONG.points, bands = mapOf(HueBand.RED to BandShift(-0.6f, 0.2f, 0f), HueBand.BLUE to BandShift(-0.2f, 0.4f, 0.1f)), inShadows = ToneTint(265f, 0.8f), inLights = ToneTint(185f, 0.4f))),
+        PhotoFilter("desierto", "Desierto", PhotoColor.then(PhotoColor.saturation(0.7f), m(1.08f, 0.03f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 0.82f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)), FilterGroup.CINE, PhotoTone(curve = CurveStart.STRONG.points, inLights = ToneTint(42f, 0.35f))),
+        PhotoFilter("pelicula", "Película", PhotoColor.saturation(0.92f), FilterGroup.RETRO, PhotoTone(curve = CurveStart.FADED.points, inShadows = ToneTint(150f, 0.3f), inLights = ToneTint(40f, 0.3f))),
+        PhotoFilter("setenta", "Años 70", PhotoColor.then(PhotoColor.saturation(0.85f), m(1.06f, 0.05f, 0f, 0f, 0.03f, 0.02f, 0.97f, 0f, 0f, 0.02f, 0f, 0.05f, 0.7f, 0f, 0.05f, 0f, 0f, 0f, 1f, 0f)), FilterGroup.RETRO, PhotoTone(curve = CurveStart.FADED.points, inShadows = ToneTint(15f, 0.35f))),
+        PhotoFilter("ochenta", "Años 80", PhotoColor.saturation(1.1f), FilterGroup.RETRO, PhotoTone(curve = CurveStart.FADED.points, inShadows = ToneTint(275f, 0.6f), inLights = ToneTint(335f, 0.35f))),
+        PhotoFilter("pastel", "Pastel", PhotoColor.then(PhotoColor.saturation(0.8f), m(0.78f, 0f, 0f, 0f, 0.2f, 0f, 0.78f, 0f, 0f, 0.19f, 0f, 0f, 0.78f, 0f, 0.21f, 0f, 0f, 0f, 1f, 0f)), FilterGroup.RETRO, PhotoTone(vibrance = 0.4f, inLights = ToneTint(330f, 0.2f))),
+        PhotoFilter("noir", "Cine negro", PhotoColor.then(floatArrayOf(0.45f, 0.45f, 0.1f, 0f, 0f, 0.45f, 0.45f, 0.1f, 0f, 0f, 0.45f, 0.45f, 0.1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f), PhotoColor.identity), FilterGroup.MONO, PhotoTone(blacks = -0.6f, curve = CurveStart.STRONG.points)),
+        PhotoFilter("plata", "Plata", PhotoColor.saturation(0f), FilterGroup.MONO, PhotoTone(curve = CurveStart.FADED.points, inShadows = ToneTint(215f, 0.25f), inLights = ToneTint(45f, 0.12f))),
+        PhotoFilter("cianotipo", "Cianotipo", duo(0xFF0A2A55, 0xFFF2F6F2), FilterGroup.DUO), PhotoFilter("fuego", "Fuego", duo(0xFF3B0A45, 0xFFFFC24A), FilterGroup.DUO), PhotoFilter("menta", "Menta", duo(0xFF14403C, 0xFFD9FBE4), FilterGroup.DUO), PhotoFilter("uva", "Uva", duo(0xFF2B1370, 0xFFFFB3D1), FilterGroup.DUO),
     )
 
     fun byId(id: String) = all.firstOrNull { it.id == id }

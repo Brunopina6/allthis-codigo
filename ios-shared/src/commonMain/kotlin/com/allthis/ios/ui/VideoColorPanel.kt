@@ -13,6 +13,7 @@ import com.allthis.ios.data.AppDisk
 import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.ios.data.PhotoDetail
+import com.allthis.ios.data.PhotoFx
 import com.allthis.ios.data.PhotoEdit
 import com.allthis.ios.data.PhotoGeometry
 import com.allthis.ios.data.VideoEngine
@@ -33,7 +34,7 @@ internal fun VideoColorPanel(desk: VideoDesk, part: VideoColorPart, onPart: (Vid
         VideoColorPart.COLOR -> ColorPanel(e, view, onView, room, change, desk::settle)
         VideoColorPart.LOOKS -> {
             LookChoices(looks, e, { it.paint() ?: PhotoEdit() }, videoLooks, { videoSamples(desk, it) }) { change(it); desk.settle() }
-            if (looks.looks.getOrNull().orEmpty().any { it.edit.detail != PhotoDetail() }) Aside("De tus ajustes se ponen el color y el filtro. La nitidez, el ruido y la viñeta solo están en las fotos.", "video-color-aparte")
+            if (looks.looks.getOrNull().orEmpty().any { it.edit.detail != PhotoDetail() || it.edit.fx != PhotoFx() }) Aside("De tus ajustes se ponen el color y el filtro. La nitidez, el ruido, la viñeta, las luces, las texturas y los marcos solo están en las fotos.", "video-color-aparte")
         }
     }
     Whom(desk, "video-color", desk.edit.colorAll(desk.current) == desk.edit, { all, i -> all.colorAll(i) })

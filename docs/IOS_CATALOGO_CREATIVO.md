@@ -5,7 +5,7 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 
 ## Inventario
 
-| | IPA 0.18.0 (21) | Entregas 1 y 2 (sin publicar) |
+| | IPA 0.18.0 (21) | Entregas 1 a 3 (sin publicar) |
 |---|---|---|
 | Formas (también marcos de foto) | 6 | 38 |
 | Pegatinas en color | 0 | 282 |
@@ -13,9 +13,11 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 | Ilustraciones | 0 | 32 |
 | Letras | 13 | 13 |
 | Colores con nombre / combinaciones | 20 / 8 | 20 / 8 |
-| Filtros de foto | 8 | 8 |
+| Filtros de foto, con intensidad | 8 | 27 |
 | Efectos de los objetos del diseño | 0 | 3 ajustables (sombra o resplandor, contorno, desenfoque), con 7 aspectos hechos |
-| Texturas, superposiciones y marcos de foto decorados | 0 | 0 |
+| Luces, ambiente, texturas y pantallas sobre la foto | 0 | 17 |
+| Grano de foto | no | sí, con tamaño |
+| Marcos en el editor de fotos | 0 | 10 |
 
 ## Entrega 1: elementos
 
@@ -28,6 +30,13 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 
 En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, sombra dura, resplandor, pegatina, contorno y desenfocado, con cada medida ajustable. Se guardan en los estilos. En una foto, el contorno sigue al marco, no a la silueta de lo que sale en ella.
 
+## Entrega 3: fotos
+
+- Filtros por grupos. Los que llevan curva de tono cambian luces y sombras, no solo el color.
+- Luces y texturas: luz cálida, luz rosada, sol, prisma, luces desenfocadas, destellos, niebla, nieve, lluvia, confeti, corazones, polvo y rayas, papel, lienzo, televisor, señal rota y cómic.
+- Marcos: con grosor y color. Tapan el borde de la foto; no cambian su tamaño.
+- Límites: se aplica un efecto de luz y un marco a la vez. En los vídeos solo hay filtros. Con el fondo de la foto quitado, el efecto y el marco también se recortan.
+
 ## Procedencia y licencias
 
 | Colección | Origen | Licencia | Qué se ha cambiado |
@@ -35,7 +44,7 @@ En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, so
 | Pegatinas | [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), estilo plano, versión `1ffb34c752ecf5d402f04cfb4b392c77f57c54bc` | MIT, Copyright (c) Microsoft Corporation. | Selección; trazos pasados a números enteros; nombres en español |
 | Iconos | [Phosphor](https://github.com/phosphor-icons/core), estilo relleno, versión `2b75f3ad12b420c9504ef05df8d2564a28f8500e` | MIT, Copyright (c) 2023 Phosphor Icons | Igual |
 | Ilustraciones | [Open Doodles](https://www.opendoodles.com), de Pablo Stanley | CC0 1.0 | Igual; el color de los detalles se puede elegir |
-| Formas | Propias | — | — |
+| Formas, filtros, luces, texturas, grano y marcos | Propios, dibujados por cálculo | — | — |
 
 Las tres figuran en la app, en Licencias. Descartado: unDraw, porque su licencia no permite repartir sus dibujos como colección dentro de otra app.
 
@@ -43,5 +52,4 @@ Archivos: `ios-shared/src/commonMain/composeResources/files/arte/*.txt`. Una lí
 
 ## Lo siguiente
 
-3. Fotos: más efectos con intensidad y vista previa, superposiciones (grano, luces, polvo) y marcos.
 4. Fondos con textura, motivos y degradados, y composiciones de texto.
