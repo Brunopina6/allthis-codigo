@@ -121,7 +121,7 @@ internal fun CycleSettingsScreen(data: AppData, store: Store, go: (Screen) -> Un
                     // Quitar la protección pide Face ID: que nadie con el iPhone desbloqueado la quite sin ti.
                     else Biometrics.authenticate("Quitar la protección del ciclo") { ok -> if (ok) store.setNodeLocked(cycleNode, false) }
                 }, "ciclo-privacidad")
-                Hint("Todo se guarda solo en este iPhone y en tus copias cifradas: no sale en el buscador, el Asistente, el Inicio ni los resúmenes. AllThis no se conecta a ningún servidor para esto.")
+                Hint("Todo se guarda en este iPhone, en tus copias cifradas y, si la tienes activada, en la copia de seguridad del iPhone en iCloud. No sale en el buscador, el Asistente, el Inicio ni los resúmenes. AllThis no se conecta a ningún servidor para esto.")
             }
             FormSection("Modo embarazo") {
                 val on = data.cyclePregnancyLmp.isNotBlank()

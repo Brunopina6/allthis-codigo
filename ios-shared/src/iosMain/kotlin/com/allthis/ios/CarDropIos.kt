@@ -64,6 +64,8 @@ actual object CarDrop {
         // Vaciar antes de renombrar: la ubicación no se queda en el disco.
         val emptied = !scrub || write(from, SCRUBBED)
         if (!fm.moveItemAtPath(from, toPath = to, error = null)) return "No se pudo marcar el archivo."
+        // Lo que no se pudo leer se guarda tal cual y puede llevar una ubicación: solo se abre con el iPhone desbloqueado.
+        if (!ok) lockAway(to)
         return if (emptied) null else "No se pudo vaciar el archivo."
     }
 

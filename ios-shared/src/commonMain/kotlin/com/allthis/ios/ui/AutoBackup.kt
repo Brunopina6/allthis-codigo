@@ -150,7 +150,7 @@ fun AutoBackupScreen(data: AppData, store: Store, onBack: () -> Unit, drive: Dri
             item {
                 AllThisCard(Modifier.fillMaxWidth().testTag("auto-carpeta")) {
                     Text("Carpeta de las copias", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
-                    Text(if (folder != null) "Carpeta: «$folder»." else "Sin carpeta: la copia se queda solo en este iPhone (Documents/Copias). Elige una carpeta para tenerla fuera de AllThis.",
+                    Text(if (folder != null) "Carpeta: «$folder»." else "Sin carpeta: la copia se queda dentro del iPhone (Documents/Copias). Elige una carpeta para tenerla fuera de AllThis.",
                         color = AllThisColors.Ink, modifier = Modifier.testTag("auto-carpeta-nombre"))
                     if (host?.mode == InstallMode.LIVECONTAINER) Text("En LiveContainer: deja apagado «(Legacy) Fix File Picker» en los ajustes de AllThis; con él encendido el selector da una copia temporal y no la carpeta.",
                         style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("auto-carpeta-lc"))

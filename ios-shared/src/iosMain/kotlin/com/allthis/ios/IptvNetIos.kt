@@ -47,7 +47,7 @@ actual object IptvNet {
 }
 
 /** No sigue ninguna redirección: la entrega como respuesta para validarla antes. */
-private class NoRedirects : NSObject(), NSURLSessionTaskDelegateProtocol {
+internal class NoRedirects : NSObject(), NSURLSessionTaskDelegateProtocol {
     override fun URLSession(
         session: NSURLSession, task: NSURLSessionTask, willPerformHTTPRedirection: NSHTTPURLResponse, newRequest: NSURLRequest,
         completionHandler: (NSURLRequest?) -> Unit,

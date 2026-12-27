@@ -275,6 +275,9 @@ actual object Http {
         val r = { val (c, b) = handler?.invoke(method, url, headers, body) ?: (0 to null); onResult(c, b) }
         slow?.invoke(r) ?: r()
     }
+    /** En las pruebas: lo enviado sin seguir redirecciones. */
+    val direct = mutableListOf<String>()
+    actual fun postOnly(url: String, headers: Map<String, String>, body: ByteArray, onResult: (Int, ByteArray?) -> Unit) { direct += url; request("POST", url, headers, body, onResult) }
     /** En las pruebas: respuesta completa (con cabeceras). Sin él, se usa [handler] sin cabeceras. */
     var fullHandler: ((String, String, Map<String, String>, ByteArray?) -> HttpReply)? = null
     /** Pruebas: la respuesta de [fullHandler] llega cuando la prueba lo dice. */

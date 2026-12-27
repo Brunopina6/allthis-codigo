@@ -91,7 +91,7 @@ actual object SecurityProbe {
         val img = UIImage.imageWithContentsOfFile(abs(path)) ?: return null
         val jpg = UIImageJPEGRepresentation(img, 0.92) ?: return null
         val rel = freePath(path, "jpg")
-        return if (jpg.writeToFile(abs(rel), atomically = true)) rel else null
+        return if (jpg.writeToFile(abs(rel), atomically = true)) rel.also { lockAway(abs(it)) } else null
     }
 
     /**
@@ -116,7 +116,7 @@ actual object SecurityProbe {
                     try {
                         CFDictionaryAddValue(opts, kCGImageMetadataShouldExcludeGPS, kCFBooleanTrue)
                         val ok = CGImageDestinationCopyImageSource(dst, src, opts, null)
-                        if (ok && NSFileManager.defaultManager.fileExistsAtPath(abs(rel))) return rel
+                        if (ok && NSFileManager.defaultManager.fileExistsAtPath(abs(rel))) { lockAway(abs(rel)); return rel }
                         NSFileManager.defaultManager.removeItemAtPath(abs(rel), null)
                         return null
                     } finally {

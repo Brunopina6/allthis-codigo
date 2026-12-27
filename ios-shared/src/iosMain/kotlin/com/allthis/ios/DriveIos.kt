@@ -12,6 +12,7 @@ import platform.Foundation.NSMutableURLRequest
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLResponse
 import platform.Foundation.NSURLSession
+import platform.Foundation.NSURLSessionConfiguration
 import platform.Foundation.dataTaskWithRequest
 import platform.Foundation.setValue
 import platform.UIKit.UIApplication
@@ -33,6 +34,21 @@ actual object Http {
             val bytes = data?.toByteArray()
             dispatch_async(dispatch_get_main_queue()) { onResult(code, bytes) }
         }.resume()
+    }
+
+    actual fun postOnly(url: String, headers: Map<String, String>, body: ByteArray, onResult: (Int, ByteArray?) -> Unit) {
+        val u = NSURL.URLWithString(url) ?: return onResult(0, null)
+        val req = NSMutableURLRequest(uRL = u)
+        req.HTTPMethod = "POST"; req.setTimeoutInterval(60.0); req.HTTPBody = body.toNSData()
+        headers.forEach { (k, v) -> req.setValue(v, forHTTPHeaderField = k) }
+        val session = NSURLSession.sessionWithConfiguration(NSURLSessionConfiguration.ephemeralSessionConfiguration, delegate = NoRedirects(), delegateQueue = null)
+        session.dataTaskWithRequest(req) { data: platform.Foundation.NSData?, response: NSURLResponse?, error: NSError? ->
+            val code = if (error != null) 0 else ((response as? NSHTTPURLResponse)?.statusCode ?: 0L).toInt()
+            val bytes = data?.toByteArray()
+            dispatch_async(dispatch_get_main_queue()) { onResult(code, bytes) }
+        }.resume()
+        // La sesión guarda al delegado hasta que se invalida: en cuanto termina esta petición.
+        session.finishTasksAndInvalidate()
     }
 
     /** Igual, con las cabeceras de la respuesta (nombres en minúsculas). Una respuesta 308 de Drive sin `Location` no se redirige. */

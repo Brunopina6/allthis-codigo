@@ -147,6 +147,7 @@ actual object PhotoEngine {
         if (!ok) { fm.removeItemAtPath(tmp, error = null); return@autoreleasepool "No se pudo escribir la imagen (¿falta espacio?)." }
         fm.removeItemAtPath(out, error = null)
         if (!fm.moveItemAtPath(tmp, toPath = out, error = null)) { fm.removeItemAtPath(tmp, error = null); return@autoreleasepool "No se pudo guardar la imagen." }
+        lockAwayUnlessOpen(out)
         null
     }
 }

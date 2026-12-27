@@ -115,6 +115,7 @@ actual object QrDevice {
         val data = UIImagePNGRepresentation(image) ?: return
         val url = NSURL.fileURLWithPath(NSTemporaryDirectory() + ShareNames.safe(fileName)) // 9-dic: una «/» en el nombre impedía escribirlo
         if (!data.writeToURL(url, atomically = true)) return
+        url.path?.let(::lockAwayUnlessOpen)
         SystemSheets.share(listOf(url))
     }
 

@@ -60,7 +60,7 @@ internal actual object PhotoPicker {
             when {
                 from == null -> onResult(null, null)
                 ext == null -> { fm.removeItemAtPath(from, error = null); onResult(null, NOT_A_PHOTO) }
-                else -> { val to = newFolder() + "/foto.$ext"; if (AppDisk.move(from, to)) onResult(to, null) else { fm.removeItemAtPath(from, error = null); onResult(null, "No se ha podido copiar la foto (¿falta espacio?).") } }
+                else -> { val to = newFolder() + "/foto.$ext"; if (AppDisk.move(from, to)) { lockAway(to); onResult(to, null) } else { fm.removeItemAtPath(from, error = null); onResult(null, "No se ha podido copiar la foto (¿falta espacio?).") } }
             }
         }
         fileDelegate = d; p.delegate = d
@@ -98,6 +98,7 @@ internal actual object PhotoPicker {
                 val ok = url != null && fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null) &&
                     fm.copyItemAtURL(url, toURL = NSURL.fileURLWithPath(path), error = null)
                 // Aquí, fuera del hilo de la interfaz, se mira si vale. Quedarse sin sitio no se arregla con la otra versión.
+                if (ok) lockAway(path)
                 val taken = if (ok) a.take(path) else url != null || a.take(null)
                 if (!ok || !taken) fm.removeItemAtPath(dir, error = null)
                 dispatch_async(dispatch_get_main_queue()) {

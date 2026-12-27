@@ -208,7 +208,7 @@ actual object Device {
                 val img = scan.imageOfPageAtIndex(i.toULong())
                 PDFPage(image = img)?.let { doc.insertPage(it, atIndex = doc.pageCount) }
             }
-            val ok = doc.pageCount > 0uL && doc.writeToURL(url(path))
+            val ok = doc.pageCount > 0uL && doc.writeToURL(url(path)); if (ok) lockAway(abs(path))
             onResult(if (ok) doc.pageCount.toInt() else null, if (ok) null else "No se pudo guardar el PDF.")
         }
         scanDelegate = d
@@ -248,14 +248,14 @@ actual object Device {
             val d = PDFDocument(uRL = NSURL.fileURLWithPath(p)) ?: return null
             for (i in 0 until d.pageCount.toInt()) d.pageAtIndex(i.toULong())?.let { out.insertPage(it, atIndex = out.pageCount) }
         }
-        return if (out.pageCount > 0uL && out.writeToURL(url(outPath))) out.pageCount.toInt() else null
+        return if (out.pageCount > 0uL && out.writeToURL(url(outPath))) out.pageCount.toInt().also { lockAway(abs(outPath)) } else null
     }
 
     actual fun extractPages(absPath: String, pages: List<Int>, outPath: String): Int? {
         val d = PDFDocument(uRL = NSURL.fileURLWithPath(absPath)) ?: return null
         val out = PDFDocument()
         for (p in pages) d.pageAtIndex((p - 1).toULong())?.let { out.insertPage(it, atIndex = out.pageCount) }
-        return if (out.pageCount > 0uL && out.writeToURL(url(outPath))) out.pageCount.toInt() else null
+        return if (out.pageCount > 0uL && out.writeToURL(url(outPath))) out.pageCount.toInt().also { lockAway(abs(outPath)) } else null
     }
 
     actual fun signPdf(absPath: String, pageIndex: Int, strokes: List<Stroke>, strokeWidth: Double, spot: SignSpot, size: SignSize, text: String?, outPath: String): String? {
@@ -313,7 +313,8 @@ actual object Device {
         val signedPage = PDFDocument(data = data)?.pageAtIndex(0uL) ?: return "No se pudo preparar la página."
         d.removePageAtIndex(pageIndex.toULong())
         d.insertPage(signedPage, atIndex = pageIndex.toULong())
-        return if (d.writeToURL(url(outPath))) null else "No se pudo guardar el PDF firmado."
+        if (!d.writeToURL(url(outPath))) return "No se pudo guardar el PDF firmado."
+        lockAway(abs(outPath)); return null
     }
 
     actual fun compressPdf(absPath: String, outPath: String, quality: PdfQuality): Long? {
@@ -339,6 +340,7 @@ actual object Device {
             PDFPage(image = small)?.let { out.insertPage(it, atIndex = out.pageCount) }
         }
         if (out.pageCount == 0uL || !out.writeToURL(url(outPath))) return null
+        lockAway(abs(outPath))
         return fileSize(outPath)
     }
 
@@ -365,7 +367,7 @@ actual object Device {
                 val jpg = img?.let { UIImageJPEGRepresentation(it, 0.92) }
                 // Cada foto en su carpeta: con dos a la vez, borrar la copia de una no toca la otra.
                 val path = tempFolder() + "/foto-sin-ubicacion.jpg"
-                val ok = jpg?.writeToURL(NSURL.fileURLWithPath(path), atomically = true) == true
+                val ok = jpg?.writeToURL(NSURL.fileURLWithPath(path), atomically = true) == true; if (ok) lockAway(path)
                 dispatch_async(dispatch_get_main_queue()) { done(if (ok) path else null, if (ok) null else "No se pudo preparar la foto.") }
             }
         }
@@ -407,7 +409,7 @@ actual object Device {
                     val img = data?.let { UIImage(data = it) }
                     val jpg = img?.let { UIImageJPEGRepresentation(it, 0.92) }
                     val path = "$folder/captura-$i.jpg"
-                    val ok = jpg?.writeToURL(NSURL.fileURLWithPath(path), atomically = true) == true
+                    val ok = jpg?.writeToURL(NSURL.fileURLWithPath(path), atomically = true) == true; if (ok) lockAway(path)
                     // El recuento se lleva solo en el hilo principal.
                     dispatch_async(dispatch_get_main_queue()) {
                         if (ok) paths[i] = path

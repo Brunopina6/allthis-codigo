@@ -12,6 +12,8 @@ import kotlinx.serialization.json.longOrNull
 /** Petición HTTPS. [onResult] recibe (código HTTP, cuerpo) en el hilo principal; código 0 = sin conexión. */
 expect object Http {
     fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray?, onResult: (Int, ByteArray?) -> Unit)
+    /** Un POST que solo llega a [url]: si el servidor lo manda a otra dirección, no se sigue y se devuelve su código (3xx). */
+    fun postOnly(url: String, headers: Map<String, String>, body: ByteArray, onResult: (Int, ByteArray?) -> Unit)
     /**
      * Como [request], pero devuelve también las cabeceras de la respuesta (10-dic: la subida reanudable de Drive necesita
      * `Location` y `Range`). Los nombres de las cabeceras llegan en minúsculas. En el hilo principal.

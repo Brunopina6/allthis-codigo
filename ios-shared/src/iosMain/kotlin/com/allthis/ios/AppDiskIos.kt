@@ -12,6 +12,7 @@ import platform.Foundation.NSFileHandle
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
 import platform.Foundation.NSFileProtectionComplete
+import platform.Foundation.NSFileProtectionCompleteUnlessOpen
 import platform.Foundation.NSFileProtectionKey
 import platform.Foundation.NSFileSize
 import platform.Foundation.NSFileSystemFreeSize
@@ -37,6 +38,22 @@ import platform.Foundation.writeToFile
 import platform.posix.fclose
 import platform.posix.fopen
 import platform.posix.fwrite
+
+/**
+ * Con el iPhone bloqueado, [path] no se puede leer. Para lo que crea o elige la persona y solo se usa con la app abierta; las
+ * descargas, las notas de voz y los vídeos no la llevan, porque siguen con la pantalla bloqueada.
+ */
+internal fun lockAway(path: String) = guard(path, NSFileProtectionComplete)
+
+/** Como [lockAway], para lo que se comparte nada más hacerlo: si otra app ya lo estaba leyendo al bloquear, puede terminar. */
+internal fun lockAwayUnlessOpen(path: String) = guard(path, NSFileProtectionCompleteUnlessOpen)
+
+@OptIn(ExperimentalForeignApi::class)
+private fun guard(path: String, how: String?) {
+    val ok = NSFileManager.defaultManager.setAttributes(mapOf(NSFileProtectionKey to how), ofItemAtPath = path, error = null)
+    // Sin la ruta: puede llevar el nombre de un documento.
+    if (!ok) TechLog.event("datos", "proteccion-no-aplicada", "archivo")
+}
 
 @OptIn(ExperimentalForeignApi::class)
 actual object AppDisk {
@@ -90,7 +107,7 @@ actual object AppDisk {
         if (!fm.fileExistsAtPath(from) || fm.fileExistsAtPath(to)) return false
         fm.createDirectoryAtPath(to.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null)
         val ok = fm.copyItemAtPath(from, toPath = to, error = null)
-        if (ok) fm.setAttributes(mapOf(NSFileProtectionKey to NSFileProtectionComplete), ofItemAtPath = to, error = null) else fm.removeItemAtPath(to, error = null)
+        if (ok) lockAway(to) else fm.removeItemAtPath(to, error = null)
         return ok
     }
 
@@ -102,14 +119,14 @@ actual object AppDisk {
         fm.createDirectoryAtPath(path.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null)
         @Suppress("CAST_NEVER_SUCCEEDS")
         val ok = (text as NSString).writeToFile(path, atomically = true, encoding = NSUTF8StringEncoding, error = null)
-        if (ok) fm.setAttributes(mapOf(NSFileProtectionKey to NSFileProtectionComplete), ofItemAtPath = path, error = null)
+        if (ok) lockAway(path)
         return ok
     }
 
     actual fun writeBytes(path: String, bytes: ByteArray): Boolean {
         fm.createDirectoryAtPath(path.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null)
         val ok = bytes.toNSData().writeToFile(path, atomically = true)
-        if (ok) fm.setAttributes(mapOf(NSFileProtectionKey to NSFileProtectionComplete), ofItemAtPath = path, error = null)
+        if (ok) lockAway(path)
         return ok
     }
 

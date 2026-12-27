@@ -342,7 +342,9 @@ object Zip {
 
 /** Descompresor deflate (RFC 1951), siguiendo la estructura de `puff.c` de zlib. */
 internal class Inflate(private val src: ByteArray, private var pos: Int, private val end: Int, size: Int) {
-    private val out = ByteArray(size)
+    // Deflate no pasa de 1032 bytes por cada uno: un tamaño mayor es de un archivo dañado o preparado, y reservarlo cerraría la app.
+    // Tampoco se abre en memoria nada de más de 512 MB: los archivos grandes de una copia van por BackupStream, a trozos.
+    private val out = ByteArray(if (size in 0..minOf((end - pos + 1) * 1032L, 512L shl 20).toInt()) size else throw AndroidImportException("Una entrada del ZIP no tiene el tamaño esperado."))
     private var n = 0
     private var bitBuf = 0
     private var bitCnt = 0

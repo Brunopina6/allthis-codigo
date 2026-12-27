@@ -69,7 +69,7 @@ actual object ContactPicker {
         val thumb = if (c.isKeyAvailable(CNContactThumbnailImageDataKey)) c.thumbnailImageData else null
         val photo = thumb?.let { UIImage(data = it) }?.let { UIImageJPEGRepresentation(it, 0.9) }?.let { jpg ->
             val path = NSTemporaryDirectory() + "contacto-foto.jpg"
-            if (jpg.writeToURL(NSURL.fileURLWithPath(path), atomically = true)) path else null
+            if (jpg.writeToURL(NSURL.fileURLWithPath(path), atomically = true)) path.also(::lockAway) else null
         }
         return PickedContact(name, if (day != null) month else null, if (month != null) day else null, if (month != null && day != null) year else null, phone, photo)
     }

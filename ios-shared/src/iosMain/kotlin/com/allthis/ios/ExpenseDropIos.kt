@@ -74,6 +74,8 @@ actual object ExpenseDrop {
         // Vaciar antes de renombrar: el texto del aviso (importe, comercio o un código) no se queda en el disco.
         val emptied = !scrub || write(from, SCRUBBED)
         if (!fm.moveItemAtPath(from, toPath = to, error = null)) return "No se pudo marcar el archivo."
+        // Lo que no se pudo leer se guarda tal cual, por si trae un pago, pero ya solo se puede abrir con el iPhone desbloqueado.
+        if (!ok) lockAway(to)
         return if (emptied) null else "No se pudo vaciar el archivo."
     }
 

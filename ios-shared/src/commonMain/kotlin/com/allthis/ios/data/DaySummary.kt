@@ -120,9 +120,10 @@ object LocalAi {
     fun send(server: AiServer, body: String, onResult: (String?, String?) -> Unit) {
         val (url, err) = endpoint(server.url)
         if (url == null) return onResult(null, err)
-        Http.request("POST", url, mapOf("Content-Type" to "application/json"), body.encodeToByteArray()) { code, bytes ->
+        Http.postOnly(url, mapOf("Content-Type" to "application/json"), body.encodeToByteArray()) { code, bytes ->
             when {
                 code == 0 -> onResult(null, "No se pudo conectar con el servidor. ¿Está encendido y en la misma red?")
+                code in 300..399 -> onResult(null, "El servidor quiere pasar la pregunta a otra dirección. No se ha seguido, para que tus datos no salgan de la que pusiste.")
                 code !in 200..299 -> onResult(null, "El servidor respondió con el código $code.")
                 else -> answer(bytes?.decodeToString().orEmpty())?.let { onResult(it, null) } ?: onResult(null, "La respuesta no tiene el formato esperado.")
             }

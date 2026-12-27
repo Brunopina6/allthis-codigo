@@ -48,7 +48,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CADisableMinimumFrameDurationOnPhone: true
         ITSAppUsesNonExemptEncryption: false
-        NSLocationWhenInUseUsageDescription: "AllThis usa tu ubicación solo cuando pulsas «Cerca de mí», para ordenar gasolineras y puntos de recarga por distancia o guardar dónde aparcas (también con el atajo «al desconectar el coche»)."
+        NSLocationWhenInUseUsageDescription: "AllThis usa tu ubicación cuando la pides: para ver gasolineras, puntos de recarga, transporte y sitios cercanos, guardar un lugar o recordar dónde aparcas (también con el atajo «al desconectar el coche»). Al buscar cerca, ese punto puede enviarse al servicio que da los resultados. Si activas un aviso al llegar o salir de un sitio, iOS lo comprueba por su cuenta."
         NSPhotoLibraryAddUsageDescription: "AllThis guarda en Fotos la imagen que tú eliges (por ejemplo, un código QR o una tarjeta) solo cuando pulsas «Guardar imagen»."
         NSCameraUsageDescription: "AllThis usa la cámara para leer códigos QR y escanear documentos cuando tú lo pides."
         NSMicrophoneUsageDescription: "AllThis usa el micrófono solo mientras grabas una nota de voz o mientras dictas una búsqueda con el micrófono del buscador."
