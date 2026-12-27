@@ -1,5 +1,6 @@
 package com.allthis.ios.data
 
+import com.allthis.ios.ui.PlayerView
 import kotlinx.cinterop.*
 import platform.AVFoundation.*
 import platform.CoreFoundation.*
@@ -12,6 +13,8 @@ import platform.CoreMedia.CMTimeMake
 import platform.CoreVideo.*
 import platform.Foundation.*
 import platform.UIKit.*
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_global_queue
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_sync
 import platform.posix.usleep
@@ -125,29 +128,55 @@ object VideoCheck {
 
     private fun onMain(what: () -> Unit) = dispatch_sync(dispatch_get_main_queue()) { what() }
 
-    /** La vista previa de verdad: el mismo reproductor que usa el editor, y lo que entrega para enseñar en pantalla. */
+    /**
+     * La vista previa: el mismo reproductor que usa el editor. El fotograma se saca del montaje y del compositor que lleva puestos ese reproductor,
+     * con AVAssetImageGenerator. Pedírselo al propio reproductor (AVPlayerItemVideoOutput) falla en el iPhone simulado con el error -12784,
+     * también sin color; lo que se ve en la pantalla lo mira aparte [VideoScene].
+     */
     private class Screen(private val plan: VideoPlan, dir: String) {
-        private var problem: String? = null; private lateinit var p: VideoPlayerIos; private lateinit var out: AVPlayerItemVideoOutput; private var on: AVPlayerItem? = null
-        init { onMain { p = VideoPlayerIos({}, {}, { problem = it }); out = AVPlayerItemVideoOutput(pixelBufferAttributes = mapOf<Any?, Any?>(CFBridgingRelease(CFRetain(kCVPixelBufferPixelFormatTypeKey)) to kCVPixelFormatType_32BGRA.toInt())); p.load(plan, dir, middle) } }
+        private var problem: String? = null; private lateinit var p: VideoPlayerIos
+        init { onMain { p = VideoPlayerIos({}, {}, { problem = it }); p.load(plan, dir, middle) } }
         fun look(q: VideoPlan) = onMain { p.look(q) }
-        /** El primer fotograma que cumple [good]; si no llega, el último que haya salido. */
-        fun shot(good: (Shot) -> Boolean): Shot? {
-            var last: Shot? = null
-            for (n in 0 until 120) {
-                autoreleasepool { onMain {
-                    val i = p.player.currentItem
-                    if (i != null && i.status == AVPlayerItemStatusReadyToPlay) {
-                        if (on !== i) { i.addOutput(out); on = i }
-                        // Parado, no siempre vuelve a pintar solo: se le pide el mismo sitio de vez en cuando.
-                        if (n % 20 == 10) p.seek(middle)
-                        out.copyPixelBufferForItemTime(i.currentTime(), itemTimeForDisplay = null)?.let { last = shot(it); CVPixelBufferRelease(it) }
-                    }
-                } }
-                last?.takeIf(good)?.let { return it }; if (problem != null) return null; usleep(50_000u)
+        fun shot(say: (String) -> Unit): Shot? {
+            var item: AVPlayerItem? = null; var n = 0
+            while (item == null && problem == null && n++ < 200) { onMain { item = p.player.currentItem?.takeIf { it.status == AVPlayerItemStatusReadyToPlay } }; if (item == null) usleep(50_000u) }
+            val i = item ?: run { say("DATO el reproductor no está listo: ${problem ?: "sin respuesta"}"); return null }
+            val g = AVAssetImageGenerator.assetImageGeneratorWithAsset(i.asset).apply { setVideoComposition(i.videoComposition); setRequestedTimeToleranceBefore(CMTimeMake(0, 1)); setRequestedTimeToleranceAfter(CMTimeMake(0, 1)) }
+            return memScoped {
+                val e = alloc<ObjCObjectVar<NSError?>>(); val c = g.copyCGImageAtTime(CMTimeMake(middle, VideoTime.SECOND.toInt()), actualTime = null, error = e.ptr)
+                if (c == null) { say("DATO sin fotograma del montaje: ${e.value?.localizedDescription}"); null } else shot(c).also { CGImageRelease(c) }
             }
-            return last
         }
         fun close() = onMain { p.release() }
+    }
+
+    /** Lo que se ve en la pantalla: la vista y el reproductor del editor, para que la prueba les haga una foto. */
+    class VideoScene internal constructor(private val plain: VideoPlan, dir: String) {
+        private var problem: String? = null
+        private val p = VideoPlayerIos({}, {}, { problem = it })
+        val view: UIView = PlayerView(p.player)
+        init { p.load(plain, dir, middle) }
+        fun color(on: Boolean) = p.look(if (on) plain.copy(parts = plain.parts.map { it.copy(color = tint) }) else plain)
+        val state: String get() = when {
+            problem != null -> "ERROR $problem"
+            p.player.currentItem?.status == AVPlayerItemStatusFailed -> "ERROR ${p.player.currentItem?.error?.localizedDescription}"
+            p.player.currentItem?.status == AVPlayerItemStatusReadyToPlay -> "LISTO"
+            else -> "ESPERA"
+        }
+        fun close() = p.release()
+    }
+
+    /** Prepara el vídeo [n] fuera del hilo principal y entrega su escena en el principal; null y el motivo si no se puede. */
+    fun scene(n: Int, done: (VideoScene?, String) -> Unit) {
+        val (w, h, t) = listOf(Triple(LONG, SHORT, 0), Triple(SHORT, LONG, 1), Triple(LONG, SHORT, 3), Triple(SHORT, LONG, 4))[n]
+        dispatch_async(dispatch_get_global_queue(0, 0u)) {
+            var plan: VideoPlan? = null; var why = ""; val dir = NSTemporaryDirectory().trimEnd('/') + "/prueba-escena"
+            try {
+                NSFileManager.defaultManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null); film("$dir/escena-$n.mov", w, h, turns[t])
+                val (src, no) = VideoEngine.info("$dir/escena-$n.mov"); if (src == null) why = no.orEmpty() else plan = VideoPlan.of(VideoEdit(listOf(VideoClip(1, "escena-$n.mov", 0, src.duration))), listOf(src))
+            } catch (e: Throwable) { why = "${e::class.simpleName} ${e.message}" }
+            dispatch_async(dispatch_get_main_queue()) { done(plan?.let { VideoScene(it, dir) }, why) }
+        }
     }
 
     private fun still(path: String): Shot? {
@@ -200,8 +229,8 @@ object VideoCheck {
                         }
                         // Como en el editor: se ve sin color, se pone y se quita.
                         val screen = Screen(plain, dir)
-                        val before = screen.shot { true }; screen.look(color); val on = screen.shot { before != null && it.light > before.light + 4 }; screen.look(plain); val off = screen.shot { before != null && abs(it.light - before.light) < 2 }; screen.close()
-                        same("vista previa", before, on); tell(before != null && off != null && before.apart(off) <= 0.02, "$at, vista previa: al quitar el color vuelve a como estaba")
+                        val before = screen.shot(say); screen.look(color); val on = screen.shot(say); screen.look(plain); val off = screen.shot(say); screen.close()
+                        same("vista previa", before, on); tell(before != null && off != null && before.apart(off) <= 0.02 && abs(before.light - off.light) < 2, "$at, vista previa: al quitar el color vuelve a como estaba")
                         val outs = listOf(plain to "sin", color to "con").map { (p, k) -> val o = "$dir/sale-$k.mp4"; val e = VideoEngine.export(p, dir, o, 2_000_000, { true }, {}); if (e != null) say("DATO $at, exportar $k color: $e"); if (e == null) still(o) else null }
                         same("exportado", outs[0], outs[1])
                     }

@@ -17,7 +17,7 @@ import platform.QuartzCore.CATransaction
 import platform.UIKit.UIView
 
 @OptIn(ExperimentalForeignApi::class)
-private class PlayerView(player: AVPlayer) : UIView(CGRectMake(0.0, 0.0, 0.0, 0.0)) {
+internal class PlayerView(player: AVPlayer) : UIView(CGRectMake(0.0, 0.0, 0.0, 0.0)) {
     private val video = AVPlayerLayer.playerLayerWithPlayer(player).apply { setVideoGravity(AVLayerVideoGravityResizeAspect) }
     init { layer.addSublayer(video); userInteractionEnabled = false }
     override fun layoutSubviews() { super.layoutSubviews(); CATransaction.begin(); CATransaction.setDisableActions(true); video.frame = bounds; CATransaction.commit() }

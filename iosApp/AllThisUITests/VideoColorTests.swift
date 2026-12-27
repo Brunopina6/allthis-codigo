@@ -27,4 +27,61 @@ final class VideoColorTests: XCTestCase {
         XCTAssertEqual(result.label, "FIN 0 fallos", wrong)
         XCTAssertTrue(lines.contains("vista previa") && lines.contains("exportado"), "No se ha probado todo: \(lines)")
     }
+
+    /// La vista previa del editor tal como sale en la pantalla: rojo, verde, azul y amarillo en su esquina, con y sin color.
+    func testEnPantallaNoSeGira() {
+        for n in 0..<4 {
+            let app = XCUIApplication()
+            app.launchEnvironment["ALLTHIS_PRUEBA_ESCENA"] = "\(n)"
+            app.launch()
+            let state = app.staticTexts["escena-estado"]
+            XCTAssertTrue(state.waitForExistence(timeout: 60), "No se abre la escena \(n)")
+            let end = Date().addingTimeInterval(60)
+            while state.label == "ESPERA", Date() < end { usleep(300_000) }
+            XCTAssertEqual(state.label, "LISTO", "Escena \(n)")
+            sleep(2)
+            let before = look(app, "escena-\(n)-1-sin")
+            app.buttons["escena-color"].tap()
+            sleep(2)
+            let colored = look(app, "escena-\(n)-2-con")
+            app.buttons["escena-color"].tap()
+            sleep(2)
+            let after = look(app, "escena-\(n)-3-quitado")
+            XCTAssertEqual(before.corners, "RGBY", "Escena \(n) sin color")
+            XCTAssertEqual(colored.corners, "RGBY", "Escena \(n) con color")
+            XCTAssertEqual(after.corners, "RGBY", "Escena \(n) al quitarlo")
+            XCTAssertGreaterThan(colored.light, before.light + 4, "El color no se nota en la escena \(n)")
+            XCTAssertEqual(state.label, "LISTO", "Escena \(n) al final")
+            app.terminate()
+        }
+    }
+
+    /// Qué hay en las cuatro esquinas del vídeo y cuánta luz tienen.
+    private func look(_ app: XCUIApplication, _ name: String) -> (corners: String, light: Int) {
+        let video = app.descendants(matching: .any)["escena-video"].firstMatch
+        XCTAssertTrue(video.waitForExistence(timeout: 10), "No está el vídeo")
+        let shot = video.screenshot()
+        let a = XCTAttachment(screenshot: shot)
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+        guard let image = shot.image.cgImage else { return ("sin imagen", 0) }
+        let side = 20
+        guard let c = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return ("sin imagen", 0) }
+        c.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        guard let px = c.data?.assumingMemoryBound(to: UInt8.self) else { return ("sin imagen", 0) }
+        var light = 0
+        let names = [(2, 2), (17, 2), (2, 17), (17, 17)].map { x, y -> String in
+            let i = (y * side + x) * 4
+            let r = Int(px[i]), g = Int(px[i + 1]), b = Int(px[i + 2])
+            light += (r + g + b) / 12
+            if r > g + 40 && r > b + 40 { return "R" }
+            if g > r + 40 && g > b + 40 { return "G" }
+            if b > r + 40 && b > g + 40 { return "B" }
+            if r > b + 40 && g > b + 40 { return "Y" }
+            return "?"
+        }
+        return (names.joined(), light)
+    }
 }

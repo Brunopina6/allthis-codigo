@@ -1,4 +1,5 @@
 #if targetEnvironment(simulator)
+import Combine
 import SwiftUI
 import AllThisShared
 
@@ -6,6 +7,7 @@ import AllThisShared
 /// Comprueba con vídeos de verdad que poner color no gira la imagen (ver VideoCheck.kt) y enseña los fotogramas.
 struct VideoCheckView: View {
     static var wanted: Bool { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_VIDEO"] == "1" }
+    static var scene: Int? { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_ESCENA"].flatMap(Int.init) }
 
     private struct Frame: Identifiable { let id: Int; let name: String; let image: UIImage }
     @State private var frames: [Frame] = []
@@ -36,6 +38,35 @@ struct VideoCheckView: View {
                 DispatchQueue.main.async { result = "FIN \(bad) fallos" }
             }
         }
+    }
+}
+
+/// La vista previa del editor en pantalla, con un vídeo ficticio y un botón para poner y quitar el color.
+struct VideoSceneView: View {
+    let number: Int
+    @State private var scene: VideoCheck.VideoScene?
+    @State private var state = "ESPERA"
+    @State private var colored = false
+    private let tick = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Text(state).accessibilityIdentifier("escena-estado")
+            Button(colored ? "Quitar color" : "Poner color") { colored.toggle(); scene?.color(on: colored) }.accessibilityIdentifier("escena-color")
+            if let scene {
+                Holder(view: scene.view)
+                    .frame(width: number % 2 == 0 ? 320 : 240, height: number % 2 == 0 ? 240 : 320)
+                    .accessibilityElement().accessibilityIdentifier("escena-video")
+            }
+        }
+        .task { VideoCheck.shared.scene(n: Int32(number)) { made, why in scene = made; if made == nil { state = "ERROR \(why)" } } }
+        .onReceive(tick) { _ in if let scene { state = scene.state } }
+    }
+
+    private struct Holder: UIViewRepresentable {
+        let view: UIView
+        func makeUIView(context: Context) -> UIView { view }
+        func updateUIView(_ uiView: UIView, context: Context) {}
     }
 }
 #endif
