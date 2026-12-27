@@ -1,5 +1,20 @@
 # Progreso
 
+## 27-dic-2026 · Versión de prueba 0.18.0 (21)
+
+- Reúne lo acumulado desde la 0.17.1 (20). Bruno autorizó subirla para compilar la IPA y probar en el iPhone simulado. No es una publicación.
+- Es la primera vez que se compilan en un Mac `VideoPainter.swift` y el exportador de vídeo. El resultado se apunta aquí cuando termine.
+
+## 27-dic-2026 · Taller de red (CyberLab) conserva lo escrito (hecho en el PC)
+
+- Primero se probó el fallo: las 13 pruebas iniciales fallaban.
+- Las consultas sueltas terminan aunque la app se bloquee. Los análisis de la red (ping, ruta, puertos, latencia, Bonjour e inventario) se paran y lo dicen, porque iOS corta la red con la app en pausa.
+- Revisión en dos vueltas: 4 graves, 6 medianos y 3 leves. Corregidos. Los últimos arreglos no han tenido otra lectura.
+- Pruebas: iPhone compila la parte Kotlin (EXIT 0), 106 de 106 clases y 1.727 pruebas en el PC. En la batería falló una prueba de la Agenda porque era domingo y el día siguiente caía bajo la ventana de prueba; la app estaba bien. Corregida la prueba y repetida su clase. Fallos provocados: van 101 de 151; 79 detectados a la primera, 15 tras reforzar las pruebas y 7 pendientes de reforzar.
+- La prueba de la huella de un archivo falló una vez en las primeras 8 pasadas de la clase y ninguna en 240 sola. Causa sin conocer; si se repite, el fallo dirá qué se veía.
+- **Límites:** solo en memoria; se pierde si iOS cierra la app. **Sin probar en un iPhone:** red local real, Face ID, lector de códigos, selector de archivos y VoiceOver.
+- Sigue: terminar la fase roja; A mi alrededor, Transporte, File Finder e IPTV; después, la tabla de solo lectura.
+
 ## 26-dic-2026 · Gasolineras, recarga y comparador conservan lo elegido (hecho en el PC)
 
 - Primero se probó el fallo: 7 de las 8 pruebas iniciales fallaban.

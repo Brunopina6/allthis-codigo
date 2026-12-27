@@ -1,5 +1,25 @@
 # Changelog
 
+## iPhone 0.18.0 (21) · 27-dic-2026 · versión de prueba, sin publicar
+
+Reúne lo hecho desde la 0.17.1 (20). Sin probar en un iPhone. Incluye todos los apartados «Sin versión» de más abajo, hasta la 0.17.1:
+
+- Editor de fotos, estudio de diseño y editor de vídeo.
+- Comparar documentos, elegir varios (tareas, compra, documentos, enlaces y notas) y actuar desde el buscador.
+- Tablero de gestiones y pedidos, «Relacionado» en notas y tareas, y Mis páginas.
+- Transporte y relaciones entre datos.
+- Los formularios conservan lo escrito tras un bloqueo, solo en memoria.
+
+## Sin versión · Taller de red (CyberLab) · 27-dic-2026 · sin publicar
+
+- Lo escrito, las opciones y los resultados siguen ahí tras un bloqueo o al cambiar de pestaña.
+- Una dirección con usuario, clave o token dentro no se recuerda. Tampoco la contraseña generada ni lo que pegas para descifrar.
+- Un análisis de red que se corta al bloquearse la app lo dice. Un repaso de puertos a medias ya no se puede guardar como si estuviera entero.
+- Cada resultado dice de qué dirección es, aunque ya estés escribiendo otra.
+- Al salir de CyberLab se deja de preguntar. Salir a media búsqueda de vulnerabilidades ya no gasta el límite de consultas.
+- Cambiar entre TCP y HTTP a media medición ya no mezcla las dos.
+- La copia temporal del archivo que eliges se borra al terminar.
+
 ## Sin versión · Gasolineras, recarga y comparador de precios · 26-dic-2026 · sin publicar
 
 - Los filtros, la búsqueda, el sitio elegido y los resultados siguen ahí tras un bloqueo.
