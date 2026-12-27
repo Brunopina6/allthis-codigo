@@ -308,6 +308,9 @@ jobs:
             exit 1
           fi
       # Arrancado y listo antes de las pruebas. Sin reintentos: si no arranca, el paso falla aquí y se ve.
+      # Gradle se queda abierto tras compilar y puede retener hasta 6 GB de los 7 de la máquina.
+      - name: Cerrar Gradle
+        run: ./gradlew --stop; vm_stat | head -5; sysctl vm.swapusage
       - name: Arrancar el iPhone simulado
         run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
       # Lo que se está comprobando va primero y se guarda en cuanto acaba: pase lo que pase después, queda la prueba.
@@ -441,8 +444,27 @@ jobs:
             tail -60 xcodebuild-compilar.log
             exit 1
           fi
+      # Gradle se queda abierto tras compilar y puede retener hasta 6 GB de los 7 de la máquina.
+      - name: Cerrar Gradle
+        run: ./gradlew --stop; vm_stat | head -5; sysctl vm.swapusage
       - name: Arrancar el iPhone simulado
         run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+      # Recién arrancado, iOS sigue preparando cosas y la app no se abrió en un minuto (52178035992). Se espera a que baje la carga, 6 minutos como
+      # mucho, y se abre una vez para que Xcode no pague la primera apertura. La prueba después no se repite ni se suaviza.
+      - name: Esperar a que el iPhone simulado se calme y abrir la app una vez
+        timeout-minutes: 12
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          for i in $(seq 1 36); do
+            L=$(sysctl -n vm.loadavg | awk '{print $2}'); echo "$(date -u +%H:%M:%S) carga $L"
+            awk -v l="$L" 'BEGIN { exit !(l < 4) }' && break
+            sleep 10
+          done
+          xcrun simctl install "$UDID" iosApp/build/Build/Products/Debug-iphonesimulator/AllThis.app
+          time SIMCTL_CHILD_ALLTHIS_PRUEBA_ESCENA=0 xcrun simctl launch "$UDID" com.allthis.ios
+          sleep 15
+          xcrun simctl terminate "$UDID" com.allthis.ios
+          vm_stat | head -5; sysctl vm.swapusage
       - name: Probar el vídeo en pantalla
         id: prueba
         timeout-minutes: 25

@@ -1,5 +1,10 @@
 # Progreso
 
+## 27-dic-2026 · Vídeo en pantalla: la app no llegó a abrirse
+
+- Ejecución 52178035992, commit `e4e0655`, en ROJO: Xcode agotó su minuto para abrir la app y no hay ni una línea suya en el registro. No dice nada del arreglo de la vista previa, que sigue PENDIENTE de probar con el reproductor real.
+- Causa probable, sin demostrar: máquina ahogada. Ahora se cierra Gradle tras compilar, se espera a que baje la carga y se abre la app una vez antes de la prueba. La prueba no cambia. A cambio, ya no se mide la primera apertura tras arrancar, que fue donde iOS falló al dibujar; ese aviso se provoca a propósito.
+
 ## 27-dic-2026 · La vista previa del vídeo podía quedarse en blanco sin decir nada
 
 - Ejecución 52172047365, commit `a2480e9`, iOS 26.5, en ROJO. **En pantalla salen derechos, sin color, con color y al quitarlo:** vertical a 90°, horizontal a 270° y vertical en espejo. El horizontal normal salió derecho con color en 52154209507.
