@@ -7,6 +7,8 @@
   - Simulador (iPhone 18 Pro Max, Xcode 27.1): compila sin errores y pasan sus 2 pruebas completas. Que el exportador compile no dice que exporte bien: falta probarlo con vídeos reales en un iPhone.
   - IPA: falló. «The hosted runner lost communication with the server», tras 91 minutos enlazando Kotlin. Lo más probable es falta de memoria, sin demostrar: el registro se perdió. En las cuatro IPA anteriores que se han mirado ese paso tardó entre 54 y 99 minutos.
   - Segundo intento: optimiza por tamaño (`smallBinary`, experimental), devuelve memoria sin usar, apunta la memoria cada 2 minutos y limita el paso a 115 minutos. La app puede ir algo más lenta: hay que mirarlo en el iPhone.
+  - Resultado del segundo intento (commit 3bb66c0, ejecución 52045489449): falló. «The action 'Enlazar el framework de Kotlin antes de Xcode' has timed out after 115 minutes». La memoria aguantó (Java entre 6 y 8 GB, hasta 3 GB de intercambio) y el enlace seguía trabajando. No se llegó a compilar Swift ni a crear la IPA.
+  - Tercer intento: hasta 240 minutos para ese paso y 330 para el trabajo (gratis en un repositorio público), y el registro dice cuánto tarda cada fase del compilador.
 
 ## 27-dic-2026 · Taller de red (CyberLab) conserva lo escrito (hecho en el PC)
 

@@ -57,8 +57,9 @@ jobs:
     # Ya no espera al simulador: son máquinas distintas y no se quitan sitio. Publicar exige que pasen los dos trabajos.
     # macOS 26 (Xcode 26): mlx-swift-lm 3.x necesita Swift 6.2 (swift-tools-version 6.2).
     runs-on: macos-26-intel
-    # 17-dic: sin el doble enlace debería tardar ~1 h 50 min (sin medir). Mejor parar que gastar el doble si algo se repite.
-    timeout-minutes: 150
+    # 27-dic: el enlace ha crecido con la app (53, 77 y 98 min las últimas veces buenas) y ya no cupo en 115. Repositorio público:
+    # estos minutos no se cobran. GitHub admite hasta 360.
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@v4
       - name: Memoria para Kotlin/Native según la de esta máquina
@@ -77,6 +78,11 @@ jobs:
           # trabajo de LLVM a cambio de posible lentitud en la app, que hay que mirar en el iPhone. G1PeriodicGC devuelve memoria sin usar.
           printf '\nkotlin.native.binary.smallBinary=true\n' >> gradle.properties
           grep -E '^org.gradle.jvmargs|smallBinary' gradle.properties
+          # Tiempo de cada fase del compilador, solo en esta máquina: para saber en qué se va el enlace.
+          cat >> ios-shared/build.gradle.kts <<'FIN'
+
+          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink>().configureEach { toolOptions { freeCompilerArgs.add("-Xprofile-phases") } }
+          FIN
       # 16-dic: la IA local (mlx-swift) compila Metal, y esta imagen llegó sin ese componente de Xcode: falló después de 82 min de enlace.
       # Se comprueba aquí, al principio, compilando un archivo de verdad para iPhone.
       - name: Componente Metal de Xcode
@@ -120,14 +126,17 @@ jobs:
       # proceso de Gradle (sin un segundo demonio que reserve otros 2 GB); luego el paso de Xcode lo encuentra hecho.
       - name: Enlazar el framework de Kotlin antes de Xcode
         # Con límite propio: si se atasca, el paso acaba y queda el registro, con la memoria cada 2 minutos.
-        timeout-minutes: 115
+        # 27-dic (52045489449): 115 min no bastaron; la memoria aguantó (Java 6-8 GB, hasta 3 GB de intercambio).
+        timeout-minutes: 240
         run: |
+          set -o pipefail
           ( while sleep 120; do
               echo "[memoria] $(date -u +%H:%M) java $(ps -Ao rss,comm | awk '/java/ {s+=$1} END {print int(s/1024)}') MB · $(sysctl -n vm.swapusage) · $(memory_pressure -Q 2>/dev/null | tail -1)"
             done ) &
           VIGIA=$!
           trap 'kill $VIGIA 2>/dev/null || true' EXIT
-          ./gradlew --no-daemon -Pallthis.iosOnly=true -Pkotlin.compiler.execution.strategy=in-process --max-workers=1 :ios-shared:linkReleaseFrameworkIosArm64
+          ./gradlew --no-daemon -Pallthis.iosOnly=true -Pkotlin.compiler.execution.strategy=in-process --max-workers=1 :ios-shared:linkReleaseFrameworkIosArm64 \
+            | awk '!/: [0-9]+ msec$/ || $(NF-1) >= 5000 { print; fflush() }'
       - name: Guardar el enlace de Kotlin
         if: steps.enlace.outputs.cache-hit != 'true'
         continue-on-error: true
