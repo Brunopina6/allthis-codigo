@@ -27,7 +27,9 @@ import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSError
 import platform.Foundation.NSPOSIXErrorDomain
 import platform.Foundation.NSUnderlyingErrorKey
+import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationState
 import platform.posix.ENOSPC
 import kotlin.concurrent.Volatile
 import kotlinx.cinterop.CValue
@@ -339,6 +341,8 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     private var loading = false; private var start = false
     /** Lo que se está viendo, para cambiarle el aspecto sin prepararlo otra vez, y el aspecto pedido mientras se preparaba. */
     private var built: Built? = null; private var dress: VideoPlan? = null
+    /** El aspecto puesto, por si hay que preparar la vista otra vez, y el último fallo. */
+    private var worn: VideoPlan? = null; private val retry = VideoRetry(); private var trouble: String? = null
     private val watch = player.addPeriodicTimeObserverForInterval(time(VideoTime.SECOND / 30), queue = dispatch_get_main_queue()) { t ->
         if (gone || !playing) Unit
         // Una llamada u otra app lo han parado.
@@ -348,18 +352,46 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     private var ends = emptyList<Any>()
 
     override fun load(plan: VideoPlan, dir: String, at: Long) {
-        val me = ++token; pause(); loading = true; dress = null; built = null; seeking = false; wanted = at
+        val me = ++token; pause(); loading = true; dress = null; built = null; seeking = false; wanted = at; retry.reset(); trouble = null
         dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
             val b = Built.of(plan, dir)
             dispatch_async(dispatch_get_main_queue()) main@{
                 if (gone || me != token) return@main
                 if (b == null) { loading = false; return@main onError("No se puede leer uno de los vídeos o la música.") }
                 val shown = dress ?: plan; dress = null; built = b
-                val item = AVPlayerItem.playerItemWithAsset(b.movie).apply { setVideoComposition(b.look(shown)); b.mix(shown)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) }
-                val c = NSNotificationCenter.defaultCenter; ends.forEach { c.removeObserver(it) }
-                ends = listOf(AVPlayerItemDidPlayToEndTimeNotification, AVPlayerItemFailedToPlayToEndTimeNotification).map { n -> c.addObserverForName(n, `object` = item, queue = NSOperationQueue.mainQueue) { if (!gone && me == token) { playing = false; onEnd() } } }
-                player.replaceCurrentItemWithPlayerItem(item); check(item, me, 0)
+                worn = shown; show(b, me)
             }
+        }
+    }
+
+    private fun show(b: Built, me: Int) {
+        val plan = worn ?: return
+        val item = AVPlayerItem.playerItemWithAsset(b.movie).apply { setVideoComposition(b.look(plan)); b.mix(plan)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) }
+        val c = NSNotificationCenter.defaultCenter; ends.forEach { c.removeObserver(it) }
+        ends = listOf(
+            c.addObserverForName(AVPlayerItemDidPlayToEndTimeNotification, `object` = item, queue = NSOperationQueue.mainQueue) { if (!gone && me == token) { playing = false; onEnd() } },
+            // No es el final: iOS no ha podido dibujar y la vista se quedaría en blanco. El reproductor sigue diciendo que está listo.
+            c.addObserverForName(AVPlayerItemFailedToPlayToEndTimeNotification, `object` = item, queue = NSOperationQueue.mainQueue) { n -> if (!gone && me == token) again(n?.userInfo?.get(AVPlayerItemFailedToPlayToEndTimeErrorKey) as? NSError ?: item.error) },
+        )
+        player.replaceCurrentItemWithPlayerItem(item); check(item, me, 0)
+    }
+
+    /** Prepara la vista otra vez donde estaba, o dice que no se puede. */
+    private fun again(e: NSError?) {
+        val b = built ?: return; val resume = playing || start; val at = wanted ?: player.currentTime().takeIf { known(it) }?.let(::ticks) ?: 0
+        // Lo pendiente del montaje anterior ya no cuenta.
+        val me = ++token; pause(); seeking = false; wanted = at; trouble = said(e) ?: "sin motivo"
+        val wait = retry.next(); TechLog.event("video", if (wait == null) "vista-no-lista" else "vista-otra-vez", trouble.orEmpty())
+        if (wait == null) { loading = false; return onError("No se puede ver el montaje ahora.") }
+        loading = true; start = resume; later(wait, b, me)
+    }
+
+    /** En segundo plano iOS no deja dibujar: se espera a volver, sin gastar intentos. */
+    private fun later(ms: Long, b: Built, me: Int) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ms * NSEC_PER_MSEC.toLong()), dispatch_get_main_queue()) {
+            if (gone || me != token) Unit
+            else if (UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground) later(1000, b, me)
+            else show(b, me)
         }
     }
 
@@ -367,7 +399,8 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     private fun check(item: AVPlayerItem, me: Int, n: Int) {
         if (gone || me != token) return
         if (item.status == AVPlayerItemStatusReadyToPlay) { loading = false; go(); if (start) play(); return }
-        if (item.status == AVPlayerItemStatusFailed || n > 375) {
+        if (item.status == AVPlayerItemStatusFailed) return again(item.error)
+        if (n > 375) {
             loading = false; TechLog.event("video", "vista-no-lista", fault() ?: "sin respuesta")
             return onError("No se puede ver el montaje ahora.")
         }
@@ -375,12 +408,14 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
     }
 
     /** Por qué no se puede ver, para el registro técnico: solo dominios y números, sin nombres de archivo. */
-    internal fun fault(): String? = player.currentItem?.error?.let { e ->
+    internal fun fault(): String? = said(player.currentItem?.error) ?: trouble
+    private fun said(error: NSError?): String? = error?.let { e ->
         val under = e.userInfo[NSUnderlyingErrorKey] as? NSError; "${e.domain} ${e.code}" + (under?.let { " / ${it.domain} ${it.code}" }.orEmpty())
     }
 
     override fun look(plan: VideoPlan) {
         val b = built; val item = player.currentItem; if (b == null || item == null) { dress = plan; return }
+        worn = plan; retry.reset()
         item.setVideoComposition(b.look(plan)); item.setAudioMix(b.mix(plan))
     }
 

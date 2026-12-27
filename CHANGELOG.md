@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin versión · Vista previa del vídeo más fiable · 27-dic-2026 · sin publicar
+
+- Si iOS falla al dibujar el vídeo en el editor, la vista se prepara otra vez sola en el mismo punto. Si no puede, lo dice en vez de quedarse en blanco.
+
 ## Sin versión · 22 plantillas nuevas en el estudio de diseño · 27-dic-2026 · sin publicar
 
 - De 32 a 54 plantillas. Las nuevas llevan fondos, dibujos, formas y efectos: noche de verano, taller, carrera, mercado, bebé, fiesta infantil, boda con flores, vale regalo, menú del día, mascota, diario de viaje, diploma, planificador semanal y más.

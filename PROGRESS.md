@@ -1,5 +1,13 @@
 # Progreso
 
+## 27-dic-2026 · La vista previa del vídeo podía quedarse en blanco sin decir nada
+
+- Ejecución 52172047365, commit `a2480e9`, iOS 26.5, en ROJO. **En pantalla salen derechos, sin color, con color y al quitarlo:** vertical a 90°, horizontal a 270° y vertical en espejo. El horizontal normal salió derecho con color en 52154209507.
+- La primera escena se quedó en blanco. El registro dice por qué: iOS no pudo dibujar (-19230, sin color, con el compositor de Apple) y avisó, pero la app lo trataba como «ha terminado». No se sabe por qué falla iOS; solo pasó en la primera apertura tras arrancar el simulador.
+- **Es una debilidad de la app, también en la 0.19.0 (22).** Ahora prepara la vista otra vez en el mismo punto, hasta 3 veces, conservando el color; en segundo plano espera a volver. Si no puede, lo dice. No se ha visto en un iPhone.
+- Pruebas: `VideoReintentoTest` (2) y 5 clases más, 66 en total, bien. Kotlin para iPhone y simulador compila (EXIT 0). La prueba en pantalla provoca ahora el aviso de iOS: PENDIENTE de ejecutar.
+- El cierre de la app en la vuelta anterior no se ha repetido; su causa sigue sin demostrar.
+
 ## 27-dic-2026 · Simulador en verde y vídeo en pantalla, a medias
 
 Ejecución 52154209507, commit `56bf353`. GitHub canceló varios intentos por falta de máquinas, sin empezar.

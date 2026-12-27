@@ -160,9 +160,13 @@ object VideoCheck {
         private val surface = PlayerView(p.player)
         val view: UIView get() = surface
         init { p.load(plain, dir, middle) }
+        /** Como si iOS no hubiera podido dibujar: el mismo aviso que da el sistema. El editor tiene que preparar la vista otra vez. */
+        fun fail() { first = p.player.currentItem; NSNotificationCenter.defaultCenter.postNotificationName(AVPlayerItemFailedToPlayToEndTimeNotification, `object` = first) }
+        private var first: AVPlayerItem? = null
+        val recovered: Boolean get() = first != null && p.player.currentItem.let { it != null && it !== first } && state == "LISTO"
         fun color(on: Boolean) = p.look(if (on) plain.copy(parts = plain.parts.map { it.copy(color = tint) }) else plain)
         val state: String get() = when {
-            problem != null || p.player.currentItem?.status == AVPlayerItemStatusFailed -> "ERROR $problem ${p.fault().orEmpty()}"
+            problem != null -> "ERROR $problem ${p.fault().orEmpty()}"
             // Listo del todo: con el primer fotograma ya puesto en la pantalla, que llega después.
             p.player.currentItem?.status == AVPlayerItemStatusReadyToPlay && surface.layer.sublayers.orEmpty().any { (it as? AVPlayerLayer)?.readyForDisplay == true } -> "LISTO"
             else -> "ESPERA"

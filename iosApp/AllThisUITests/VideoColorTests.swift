@@ -62,6 +62,15 @@ final class VideoColorTests: XCTestCase {
             XCTAssertGreaterThan(colored.light, before.light + 4, "El color no se nota en la escena \(n)")
             XCTAssertLessThanOrEqual(abs(after.light - before.light), 4, "Al quitar el color no vuelve a como estaba en la escena \(n)")
             XCTAssertEqual(state.label, "LISTO", "Escena \(n) al final")
+            // Con el color puesto, iOS avisa de que no ha podido dibujar: la vista vuelve sola, derecha y con su color.
+            app.buttons["escena-color"].tap()
+            _ = look(app, "escena-\(n)-4-con") { $0.light > before.light + 4 }
+            app.buttons["escena-fallo"].tap()
+            expectation(for: NSPredicate(format: "label == %@", "recuperada"), evaluatedWith: app.staticTexts["escena-recuperada"])
+            waitForExpectations(timeout: 30)
+            let again = look(app, "escena-\(n)-5-recuperada") { $0.light > before.light + 4 }
+            XCTAssertEqual(again.corners, "RGBY", "Escena \(n) recuperada")
+            XCTAssertGreaterThan(again.light, before.light + 4, "Al recuperarse pierde el color en la escena \(n)")
             app.terminate()
         }
     }

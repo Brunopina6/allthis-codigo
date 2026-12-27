@@ -106,5 +106,19 @@ internal interface VideoPlayer {
     fun release()
 }
 
+/**
+ * Qué hacer cuando iOS falla al dibujar la vista previa (avisa y se queda en blanco): volver a prepararla, cada vez con más espera, y a la
+ * cuarta decirlo. Pasó en el iPhone simulado con iOS 26.5, sin color (52172047365, error -19230).
+ */
+internal class VideoRetry(private val now: () -> Long = { Store.now() }) {
+    private var used = 0; private var last = 0L
+    /** Cuánto esperar antes de probar otra vez, en milisegundos; null si ya no se prueba más. */
+    fun next(): Long? { val t = now(); if (t - last > CALM) used = 0; last = t; return WAITS.getOrNull(used++) }
+    fun reset() { used = 0; last = 0 }
+    private companion object { val WAITS = listOf(200L, 600L, 1500L)
+        /** Tanto tiempo sin fallar es empezar de nuevo. */
+        const val CALM = 15_000L }
+}
+
 /** [onTime]: por dónde va mientras se reproduce. [onEnd]: ha llegado al final, o iOS lo ha parado. [onError]: no se puede ver. */
 internal expect fun videoPlayer(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit): VideoPlayer
