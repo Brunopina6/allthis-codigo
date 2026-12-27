@@ -152,10 +152,21 @@ jobs:
             ios-shared/build
           key: ${{ steps.enlace.outputs.cache-primary-key }}
       - name: Compilar (sin firmar)
+        # 27-dic (52061429291): tras enlazar bien en 2 h 3 min, GitHub perdió la máquina a los 57 min de este paso (lo normal son 16-18) y
+        # no quedó registro. Lo probable es la memoria, sin demostrar: aquí Gradle solo copia el framework ya enlazado (no necesita los
+        # 10 GB de antes) y Xcode compila de dos en dos. Con límite propio, si se atasca queda el registro con la memoria cada minuto.
+        timeout-minutes: 75
         run: |
           set -o pipefail
+          sed -i '' 's/-Xmx[0-9]*g/-Xmx5g/' gradle.properties
+          grep '^org.gradle.jvmargs' gradle.properties
+          ( while sleep 60; do
+              echo "[memoria] $(date -u +%H:%M) $(sysctl -n vm.swapusage) · $(memory_pressure -Q 2>/dev/null | tail -1) · $(ps -Ao rss,comm | sort -rn | head -4 | awk '{n=split($2,a,"/"); printf "%s %d MB; ", a[n], $1/1024}')"
+            done ) &
+          VIGIA=$!
+          trap 'kill $VIGIA 2>/dev/null || true' EXIT
           cd iosApp
-          xcodebuild -project AllThis.xcodeproj -scheme AllThis -configuration Release \
+          xcodebuild -jobs 2 -project AllThis.xcodeproj -scheme AllThis -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             -skipMacroValidation -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ALLTHIS_KOTLIN_PRELINKED=1 build | tee xcodebuild-ipa.log
