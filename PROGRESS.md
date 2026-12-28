@@ -13,7 +13,9 @@
 - 1 alto, 5 medios y 7 bajos confirmados; atendidos todos. `ReglasTest` 39 y `ReglasPantallaTest` 18, bien. Con el código anterior, 12 de las 13 pruebas nuevas o cambiadas fallan; la otra vigila que una regla vacía no se tape.
 - Alto: una regla a medio escribir seguía enseñando la categoría y el comercio después de cerrarse Finanzas. Ahora se tapa y al abrirla con Face ID sigue lo escrito.
 - Lo deshecho no se repite aunque la tarea llevara meses atrasada, pase por la papelera o vuelva con una copia. Una copia en pausa no para las reglas de aquí. La pausa dice qué cuenta y qué no.
-- 11 clases que usan esto (copias, bóveda, buzón, bloqueo, páginas), 144 pruebas, bien. La batería entera se pasa sobre el commit de la versión.
+- 11 clases que usan esto (copias, bóveda, buzón, bloqueo, páginas), 144 pruebas, bien.
+- Tercera revisión, sobre `f3d86ae`: vídeo sin hallazgos; en reglas, 1 medio y 2 bajos, arreglados con 3 pruebas que fallan con el código anterior. El medio lo metió la segunda ronda: con un buzón preparado, las reglas se miraban dos veces por visita y se superaba el tope. `ReglasTest`, 41 bien; Kotlin de iPhone compila (EXIT 0).
+- Batería entera sobre `ba16f80`: 240 clases, 3.362 pruebas, 3.358 bien, 3 omitidas y 1 mal, `RegistrosTerceraTest.diaDelCalendarioSinTocarNoSeGuarda`: el 28 cae en la quinta semana, fuera de la ventana de prueba. Se corrige la prueba (`f3d86ae`); la app no cambia. Se repite entera sobre el commit final antes de la IPA.
 
 ## 28-dic-2026 · Revisión independiente de las reglas y de la vista previa del vídeo
 

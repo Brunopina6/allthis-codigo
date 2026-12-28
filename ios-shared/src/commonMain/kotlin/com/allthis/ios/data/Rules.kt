@@ -253,9 +253,9 @@ internal object Rules {
             val (next, step, line) = change(data, r, then, h, what, today, now)
             data = next; steps += step; lines += line; seen += h.key
         }
-        // Solo se recuerda lo que todavía cumple la regla: la lista no crece sin fin. De una tarea se recuerda el último mes, y de una pendiente
-        // también la última fecha atendida, por vieja que sea: si la persona la devuelve a su fecha (o lo deshace), la regla no se la vuelve a
-        // llevar a hoy. Lo que está en la papelera puede volver: tampoco se olvida.
+        // Solo se recuerda lo que todavía cumple la regla: la lista no crece sin fin. De una tarea se recuerda el último mes y la última
+        // fecha atendida, por vieja que sea y aunque esté hecha: si la persona la devuelve a su fecha (o lo deshace), la regla no se la vuelve
+        // a llevar a hoy. Lo que está en la papelera puede volver: tampoco se olvida.
         val still = all.mapTo(HashSet()) { it.key }
         val from = today.minus(WINDOW, DateTimeUnit.DAY).toString()
         val late = r.whenCode == RuleWhen.LATE.code
@@ -263,8 +263,7 @@ internal object Rules {
         val last = if (late) seen.groupBy { it.substringBeforeLast('_') }.values.mapTo(HashSet()) { it.max() } else emptySet()
         fun kept(key: String): Boolean {
             if (key in still) return true
-            val t = if (late) before.tasks[key.substringBeforeLast('_')] else null
-            if (t != null) return key.substringAfterLast('_') >= from || !t.done && key in last
+            if (late && key.substringBeforeLast('_') in before.tasks) return key.substringAfterLast('_') >= from || key in last
             return (key in binned || key.substringBeforeLast('_') in binned) && (!late || key in last)
         }
         return Plan(lines, steps, left, data, seen.filter(::kept))
@@ -297,10 +296,10 @@ internal object Rules {
 
     /**
      * [r] empieza a contar ahora: lo que ya había pasado no es nuevo. Los productos acabados solo llevan el día, así que los de hoy se
-     * apuntan como atendidos.
+     * apuntan como atendidos, sin olvidar los que ya lo estaban (uno puede estar en la papelera y volver).
      */
     fun fromNow(d: AppData, r: OwnRule, today: LocalDate, now: Long): OwnRule = when {
-        r.whenCode == RuleWhen.PANTRY_DONE.code -> r.copy(since = now, done = hits(d, r, today, now).map { it.key })
+        r.whenCode == RuleWhen.PANTRY_DONE.code -> r.copy(since = now, done = (r.done + hits(d, r, today, now).map { it.key }).distinct())
         else -> r.copy(since = now)
     }
 
@@ -312,13 +311,15 @@ internal object Rules {
         return if (same) clean.copy(since = old!!.since, done = old.done) else fromNow(d, clean.copy(done = emptyList()), today, now)
     }
 
-    /** Una pasada por todas las reglas encendidas ([only]: solo esa). */
-    fun run(d: AppData, today: LocalDate, now: Long, only: String? = null): AppData {
+    /** Una pasada por todas las reglas encendidas ([only]: solo esa). [used]: cuántos cambios ha hecho ya cada una en esta visita; cuentan para su tope. */
+    fun run(d: AppData, today: LocalDate, now: Long, only: String? = null, used: Map<String, Int> = emptyMap()): AppData {
         if (d.rulesPaused) return d
         var data = d
         for (r in d.ownRules) {
             if (!r.on || only != null && r.id != only || protected(data, r).isNotEmpty()) continue
-            val p = plan(data, r, today, now)
+            val room = r.max.coerceIn(1, MAX_STEPS) - (used[r.id] ?: 0)
+            if (room <= 0) continue
+            val p = plan(data, r.copy(max = room), today, now)
             if (p.steps.isEmpty() && p.done == r.done) continue
             data = p.data.copy(ownRules = p.data.ownRules.map { if (it.id == r.id) it.copy(done = p.done) else it })
             if (p.steps.isNotEmpty()) data = data.copy(ruleRuns = (data.ruleRuns + RuleRun(newKey(), now, r.id, title(r), nodes(r), p.lines, p.steps)).takeLast(MAX_RUNS))
@@ -396,10 +397,10 @@ internal object Rules {
 // ── Operaciones del Store ──
 
 /** Lo que se hace al abrir AllThis y al volver a ella. Una sola escritura: o queda guardado todo o no cambia nada. */
-internal fun Store.runRules(today: LocalDate = Format.today(), now: Long = Store.now(), only: String? = null): Int {
+internal fun Store.runRules(today: LocalDate = Format.today(), now: Long = Store.now(), only: String? = null, used: Map<String, Int> = emptyMap()): Int {
     val d = data.value
     if (!readable || !canSave || d.ownRules.isEmpty()) return 0
-    val next = Rules.run(d, today, now, only)
+    val next = Rules.run(d, today, now, only, used)
     if (next === d || !commit { next }) return 0
     val known = d.ruleRuns.mapTo(HashSet()) { it.id }
     return next.ruleRuns.filter { it.id !in known }.sumOf { it.steps.size }
@@ -441,6 +442,9 @@ internal fun Store.clearRuleRuns() = update { it.copy(ruleRuns = emptyList()) }
 
 /** Se engancha a [AppTriggers]: al abrir y al volver. El aviso solo dice cuántos cambios, sin nombres. */
 internal object RuleHooks {
+    /** Lo que ha hecho cada regla en la visita [visit]: se miran al llegar y otra vez al acabar el buzón, con un solo tope y un solo aviso. */
+    private var visit = -1; private val used = mutableMapOf<String, Int>()
+
     fun install(): () -> Unit {
         val stop = AppTriggers.add("reglas") { s, t -> if (t == AppTrigger.OPEN || t == AppTrigger.FOREGROUND) run(s) }
         // El buzón de Recordatorios contesta después: los gastos que acaban de entrar también cuentan en esta vuelta.
@@ -449,9 +453,13 @@ internal object RuleHooks {
     }
 
     private fun run(s: Store) {
-        val n = s.runRules()
-        if (n == 0) return
-        TechLog.event("reglas", "hecho", "cambios=$n")
+        if (visit != AppTriggers.visits) { visit = AppTriggers.visits; used.clear() }
+        val known = s.data.value.ruleRuns.mapTo(HashSet()) { it.id }
+        val now = s.runRules(used = used)
+        if (now == 0) return
+        s.data.value.ruleRuns.forEach { r -> if (r.id !in known) used[r.ruleId] = (used[r.ruleId] ?: 0) + r.steps.size }
+        val n = used.values.sum()
+        TechLog.event("reglas", "hecho", "cambios=$now")
         // Sin tapar un «Deshacer» de la persona.
         if (UndoCenter.notice.value?.undo == null) UndoCenter.tell("Tus reglas han hecho ${TaskLots.n(n, "cambio", "cambios")}. Está en Automatizaciones › Reglas.")
     }

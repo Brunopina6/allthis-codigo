@@ -221,8 +221,10 @@ class ReglasTest {
         assertEquals(1, s.runRules(hoy, ahora)); assertEquals(0, s.runRules(hoy, ahora + 1))
         assertEquals(1, s.undoRun(s.data.value.ruleRuns.single().id))
         assertEquals(0, s.runRules(hoy, ahora + 2)); assertEquals(0, s.runRules(hoy, ahora + 3)); assertEquals("2026-11-10", s.data.value.tasks.single().due)
-        // Hecha y con fecha vieja, ya no hace falta recordarla.
-        s.pon { d -> d.copy(tasks = d.tasks.map { it.copy(done = true) }) }; s.runRules(hoy, ahora + 4); assertTrue(s.data.value.ownRules.single().done.isEmpty())
+        // Tampoco si se marca hecha por error y se desmarca después.
+        fun hecha(v: Boolean) = s.pon { d -> d.copy(tasks = d.tasks.map { it.copy(done = v) }) }
+        hecha(true); s.runRules(hoy, ahora + 4); hecha(false); assertEquals(0, s.runRules(hoy, ahora + 5))
+        s.deleteTask("t"); s.purgeTrashed(s.data.value.trash.single().id); s.runRules(hoy, ahora + 6); assertTrue(s.data.value.ownRules.single().done.isEmpty())
     }
 
     @Test fun pasarPorLaPapeleraNoHaceRepetirLoDeshecho() {
@@ -235,6 +237,30 @@ class ReglasTest {
         assertEquals(0, s.runRules(hoy, ahora + 2)); assertEquals("", s.data.value.notes.single().folder); assertEquals(0, s.data.value.tasks.single().priority)
         // Borrado del todo, se olvida.
         s.deleteNote("n"); s.purgeTrashed(s.data.value.trash.single().id); s.runRules(hoy, ahora + 3); assertTrue(s.data.value.ownRules.first().done.isEmpty())
+    }
+
+    @Test fun laPausaNoOlvidaLoQueEstaEnLaPapelera() {
+        val s = Store(); val id = s.saveRec(Rec("", "pantry", "Leche"))
+        s.pon { it.copy(ownRules = listOf(regla(RuleWhen.PANTRY_DONE, RuleThen.SHOP) { copy(since = ahora - 1) })) }
+        s.pon { d -> d.copy(records = d.records.map { it.copy(done = true, doneAt = Format.dayOf(ahora)) }) }
+        assertEquals(1, s.runRules(hoy, ahora)); assertEquals(1, s.undoRun(s.data.value.ruleRuns.single().id))
+        s.deleteRec(id); assertTrue(s.data.value.records.isEmpty())
+        s.pauseRules(true, hoy, ahora + 1); s.pauseRules(false, hoy, ahora + 2)
+        assertTrue(s.restoreTrashed(s.data.value.trash.single().id)); assertEquals(0, s.runRules(hoy, ahora + 3)); assertTrue(s.data.value.shopping.isEmpty())
+    }
+
+    @Test fun conUnBuzonPreparadoElTopeEsUnoPorVisita() {
+        val s = Store(); val antes = AppleReminders.access; val quitar = RuleHooks.install()
+        try {
+            AppleReminders.access = CalAccess.GRANTED
+            s.pon { it.copy(reminderListIds = mapOf(Inboxes.bandeja.key to "l1"), tasks = (1..5).map { n -> tarea("t$n", "Tarea $n", "2026-12-01") }, ownRules = listOf(regla(RuleWhen.LATE, RuleThen.TODAY) { copy(max = 1) })) }
+            fun hechos() = s.data.value.ruleRuns.sumOf { it.steps.size }
+            AppTriggers.fire(s, AppTrigger.OPEN); AppTriggers.afterInbox!!(s); assertEquals(1, hechos())
+            AppTriggers.fire(s, AppTrigger.FOREGROUND); assertEquals(2, hechos())
+            // Con sitio de sobra, la segunda pasada sigue y el aviso dice el total.
+            s.pon { d -> d.copy(ownRules = d.ownRules.map { it.copy(max = 5) }) }; AppTriggers.afterInbox!!(s); assertEquals(5, hechos())
+            assertTrue("4 cambios" in UndoCenter.notice.value!!.text, UndoCenter.notice.value!!.text)
+        } finally { AppleReminders.access = antes; quitar() }
     }
 
     @Test fun deshacerNoQuitaLoEnlazadoNiLoPuestoEnUnaPagina() {

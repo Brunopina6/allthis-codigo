@@ -522,6 +522,7 @@ object AppTriggers {
      * segundo plano para recalcular los avisos y el widget con lo que haya entrado (revisión del 10-dic).
      */
     fun fire(store: Store, trigger: AppTrigger, onInboxes: ((InboxStatus) -> Unit)? = null) {
+        if (trigger == AppTrigger.OPEN || trigger == AppTrigger.FOREGROUND) visits++
         if (trigger != AppTrigger.REMINDERS_CHANGED) TechLog.event("app", trigger.code, if (trigger == AppTrigger.FOREGROUND) hostDetail else "")
         // Con el iPhone ya desbloqueado: leer los datos que no se pudieron abrir y escribir lo que se quedó solo en memoria.
         runCatching { store.retryIfUnreadable(); store.flush() }
@@ -559,6 +560,9 @@ object AppTriggers {
      * guardarlo la de justo antes, que empezó porque cambió Recordatorios.
      */
     internal var afterInbox: ((Store) -> Unit)? = null
+    /** Cuántas veces se ha abierto o se ha vuelto: lo que llega después sabe si sigue en la misma visita. */
+    internal var visits = 0
+        private set
 
     internal fun reset() { hooks.clear(); afterInbox = null; hostDetail = "" }
 }
