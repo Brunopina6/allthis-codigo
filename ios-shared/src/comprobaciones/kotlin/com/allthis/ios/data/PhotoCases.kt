@@ -30,9 +30,9 @@ interface CaseLab {
     val turns: Boolean
     /**
      * Un JPEG que, derecho, mide [w] × [h]: fondo gris y las esquinas (el 30 %) roja, verde, azul y amarilla. [turned]: guardado tumbado, con su
-     * giro apuntado, como lo escribe una cámara.
+     * giro apuntado, como lo escribe una cámara. [other]: otra distinta, de fondo casi negro y con las esquinas amarilla, azul, verde y roja.
      */
-    fun photo(w: Int, h: Int, turned: Boolean = false): String
+    fun photo(w: Int, h: Int, turned: Boolean = false, other: Boolean = false): String
     /** Un PNG de [w] × [h] con la mitad izquierda transparente y la derecha naranja (240, 130, 20). */
     fun half(w: Int, h: Int): String
     fun read(path: String, side: Int): CasePic?
@@ -44,7 +44,7 @@ interface CaseLab {
  * Una foto con cosas encima, con las piezas DE VERDAD de cada sistema. Lo ejecutan el PC, como prueba, y el iPhone simulado, donde el dibujo es de
  * Core Image: con los mismos casos se sabe si los dos hacen lo mismo. No va en la IPA.
  */
-class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, private val show: (String, CasePic) -> Unit) {
+class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, private val show: (String, CasePic) -> Unit, private val watch: suspend (String, suspend () -> Unit) -> Unit = { _, f -> f() }) {
     private var bad = 0; private val made = mutableListOf<String>(); private val fonts = createFontFamilyResolver(); private var clock = 1_000L
     private fun tell(ok: Boolean, what: String) { if (!ok) bad++; say((if (ok) "OK " else "FALLO ") + what) }
     private val gray = listOf(255, 110, 110, 110)
@@ -56,7 +56,9 @@ class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, pr
     private fun PhotoProject.edited(e: PhotoEdit) = copy(history = history.push(e), updatedAt = clock++)
     private suspend fun export(p: PhotoProject, size: ExportSize = ExportSize.FULL) = withContext(lab.ui) { PhotoExport.render(p, size, ExportQuality.HIGH, now = clock++, ink = LayerInk(fonts)) }
     private suspend fun picture(name: String, p: PhotoProject, size: ExportSize = ExportSize.FULL, side: Int = 900): CasePic? {
-        val r = export(p, size); val c = r.path?.let { lab.read(it, side) }
+        // Solo exportar: ni fabricar la foto de prueba ni volver a leerla cuentan.
+        val start = TimeSource.Monotonic.markNow(); var done: ExportResult? = null; watch(name) { done = export(p, size) }; val r = done!!; say("DATO $name: exportar, ${start.elapsedNow().inWholeMilliseconds} ms")
+        val c = r.path?.let { lab.read(it, side) }
         if (c == null) tell(false, "$name: no sale (${r.error ?: "no se puede leer lo exportado"})") else { show(name, c); tell(c.fullW == r.width && c.fullH == r.height, "$name: mide ${c.fullW} × ${c.fullH}") }
         r.path?.let(PhotoExport::discard); return c
     }
@@ -104,11 +106,12 @@ class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, pr
         c.at(0.45, 0.5).let { tell(near(it, listOf(255, 200, 32, 200)), "sobre lo transparente: entera: $it") }; c.at(0.55, 0.5).let { tell(near(it, listOf(128, 200, 32, 200)), "sobre lo transparente: a medias: $it") }
     }
 
-    /** Otra foto en el fondo de una zona: va a tiras, así que un fallo de arriba abajo se vería. */
+    /** Otra foto en el fondo de una zona. Va a tiras de 4 millones de píxeles: con 2400 × 1800 son dos, y un fallo de arriba abajo se vería. */
     private suspend fun behind() {
-        val p = project(lab.photo(1200, 900)); val f = PhotoProjects.bringBack(p.id, lab.photo(2400, 1800)).getOrThrow()
+        val p = project(lab.photo(2400, 1800)); val f = PhotoProjects.bringBack(p.id, lab.photo(3000, 2250, other = true)).getOrThrow()
         val c = picture("otra foto detrás", p.edited(PhotoEdit(zones = listOf(PhotoZone(ZoneKind.OVAL, soft = 0f, invert = true, photo = f)), exposure = 0f))) ?: return
-        corners("otra foto detrás", c, "RGBY")
+        corners("otra foto detrás", c, "YBGR"); c.at(0.5, 0.02).let { tell(near(it, listOf(255, 40, 40, 40)), "otra foto detrás: fuera de la zona, su fondo: $it") }
+        c.at(0.5, 0.5).let { tell(near(it, gray), "otra foto detrás: en el centro, la de delante: $it") }
     }
 
     private suspend fun letter() {
@@ -143,14 +146,14 @@ class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, pr
 
     /** Solo dice cuánto tarda y cuánta memoria pide; que quepa en un iPhone hay que verlo en uno. */
     private suspend fun big(w: Int, h: Int) {
-        val name = "${(w.toLong() * h + 500_000) / 1_000_000} MP"; val p = project(lab.photo(w, h)); val base = PhotoLayers.of(PhotoEdit(), w, h); val start = TimeSource.Monotonic.markNow()
-        val c = picture(name, p.edited(PhotoEdit(layers = base.box(0.5, 0.5, 0xFFC820C8).words("GRANDE", 0.15)))); val took = start.elapsedNow().inWholeMilliseconds
-        if (c != null) { corners(name, c, "RGBY"); c.at(0.5, 0.5).let { tell(near(it, listOf(255, 200, 32, 200)), "$name: la forma, en su sitio: $it") }; tell(c.fullW == w && c.fullH == h, "$name: no se reduce"); say("DATO $name: exportar con capas y leerlo, $took ms") }
+        val name = "${(w.toLong() * h + 500_000) / 1_000_000} MP"; val p = project(lab.photo(w, h)); val base = PhotoLayers.of(PhotoEdit(), w, h)
+        val c = picture(name, p.edited(PhotoEdit(layers = base.box(0.5, 0.5, 0xFFC820C8).words("GRANDE", 0.15))))
+        if (c != null) { corners(name, c, "RGBY"); c.at(0.5, 0.5).let { tell(near(it, listOf(255, 200, 32, 200)), "$name: la forma, en su sitio: $it") }; tell(c.fullW == w && c.fullH == h, "$name: no se reduce"); c.white(0.08, 0.22).let { tell(it > 300, "$name: el texto se lee ($it puntos blancos)") } }
     }
 
     /** Devuelve cuántos fallos hay. [sizes]: las fotos grandes que se prueban. */
-    suspend fun run(sizes: List<Pair<Int, Int>>, watch: suspend (String, suspend () -> Unit) -> Unit = { _, f -> f() }): Int {
-        suspend fun step(name: String, f: suspend () -> Unit) = try { watch(name, f) } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }
+    suspend fun run(sizes: List<Pair<Int, Int>>): Int {
+        suspend fun step(name: String, f: suspend () -> Unit) = try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }
         try {
             step("capas") { layered("capas", lab.photo(1200, 900), PhotoEdit(), "RGBY") }
             if (lab.turns) step("foto tumbada") { layered("foto tumbada", lab.photo(900, 1200, turned = true), PhotoEdit(), "RGBY") }

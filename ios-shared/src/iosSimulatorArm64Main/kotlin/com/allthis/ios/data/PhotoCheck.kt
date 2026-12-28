@@ -38,12 +38,14 @@ object PhotoCheck {
         override val turns = true
         private fun file(ext: String) = AppDisk.temp() + "/caso-${n++}.$ext"
 
-        override fun photo(w: Int, h: Int, turned: Boolean): String = autoreleasepool {
+        override fun photo(w: Int, h: Int, turned: Boolean, other: Boolean): String = autoreleasepool {
             val u = canvas(if (turned) h else w, if (turned) w else h, true) {
                 // Guardada un cuarto a la izquierda, con «girar a la derecha para verla» apuntado (EXIF 6), como el iPhone en vertical.
                 if (turned) CGContextConcatCTM(UIGraphicsGetCurrentContext(), CGAffineTransformMake(0.0, -1.0, 1.0, 0.0, 0.0, w.toDouble()))
                 val a = w * 0.3; val b = h * 0.3
-                box(0.0, 0.0, w.toDouble(), h.toDouble(), 110, 110, 110); box(0.0, 0.0, a, b, 200, 40, 40); box(w - a, 0.0, a, b, 40, 160, 40); box(0.0, h - b, a, b, 40, 40, 200); box(w - a, h - b, a, b, 200, 200, 40)
+                val back = if (other) 40 else 110; box(0.0, 0.0, w.toDouble(), h.toDouble(), back, back, back)
+                val four = listOf(Triple(200, 40, 40), Triple(40, 160, 40), Triple(40, 40, 200), Triple(200, 200, 40)).let { if (other) it.reversed() else it }
+                four.forEachIndexed { k, (r, g, z) -> box(if (k % 2 == 0) 0.0 else w - a, if (k < 2) 0.0 else h - b, a, b, r, g, z) }
             }
             val out = if (turned) UIImage.imageWithCGImage(u.CGImage, 1.0, UIImageOrientation.UIImageOrientationRight) else u
             val path = file("jpg"); check(UIImageJPEGRepresentation(out, 0.95)?.writeToFile(path, atomically = true) == true) { "no se puede escribir la foto de prueba" }; path
@@ -81,11 +83,11 @@ object PhotoCheck {
 
     /** Fuera del hilo principal. Devuelve cuántos fallos hay. La memoria es la del simulador: orienta, no dice si cabe en un iPhone. */
     fun run(say: (String) -> Unit, show: (String, UIImage) -> Unit): Int = runBlocking {
-        PhotoCases(Phone, say) { name, c -> c.picture()?.let { show(name, it) } }.run(listOf(4032 to 3024, 8064 to 6048)) { name, step ->
+        PhotoCases(Phone, say, { name, c -> c.picture()?.let { show(name, it) } }) { name, step ->
             val from = Phone.memory(); peak = from; watching = true; val ended = dispatch_semaphore_create(0)
             dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED.convert(), 0u)) { while (watching) { peak = maxOf(peak, Phone.memory()); usleep(5_000u) }; dispatch_semaphore_signal(ended) }
             try { step() } finally { watching = false; dispatch_semaphore_wait(ended, DISPATCH_TIME_FOREVER) }
-            say("DATO $name: memoria, de ${from / 1_000_000} a ${peak / 1_000_000} MB como mucho")
-        }
+            say("DATO $name: memoria al exportar, de ${from / 1_000_000} a ${peak / 1_000_000} MB como mucho")
+        }.run(listOf(4032 to 3024, 8064 to 6048))
     }
 }

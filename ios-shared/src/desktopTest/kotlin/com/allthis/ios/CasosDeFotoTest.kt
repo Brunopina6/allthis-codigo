@@ -25,10 +25,11 @@ class CasosDeFotoTest {
     private class Pc(override val ui: kotlin.coroutines.CoroutineContext) : CaseLab {
         private var n = 0; override val turns = false
         private fun file(ext: String) = File(AppDisk.temp(), "caso-${n++}.$ext").apply { parentFile.mkdirs() }
-        override fun photo(w: Int, h: Int, turned: Boolean): String {
+        override fun photo(w: Int, h: Int, turned: Boolean, other: Boolean): String {
             val i = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); val g = i.createGraphics()
             fun box(x: Double, y: Double, s: Double, c: Color) { g.color = c; g.fillRect((x * w).roundToInt(), (y * h).roundToInt(), (s * w).roundToInt(), (s * h).roundToInt()) }
-            box(0.0, 0.0, 1.0, Color(110, 110, 110)); box(0.0, 0.0, 0.3, Color(200, 40, 40)); box(0.7, 0.0, 0.3, Color(40, 160, 40)); box(0.0, 0.7, 0.3, Color(40, 40, 200)); box(0.7, 0.7, 0.3, Color(200, 200, 40)); g.dispose()
+            val four = listOf(Color(200, 40, 40), Color(40, 160, 40), Color(40, 40, 200), Color(200, 200, 40)).let { if (other) it.reversed() else it }
+            box(0.0, 0.0, 1.0, if (other) Color(40, 40, 40) else Color(110, 110, 110)); four.forEachIndexed { k, c -> box(k % 2 * 0.7, k / 2 * 0.7, 0.3, c) }; g.dispose()
             // Girada un cuarto a la izquierda, con «girar a la derecha para verla» apuntado (EXIF 6).
             val s = if (!turned) i else BufferedImage(h, w, BufferedImage.TYPE_INT_RGB).also { r -> for (y in 0 until h) for (x in 0 until w) r.setRGB(y, w - 1 - x, i.getRGB(x, y)) }
             val f = file("jpg"); ImageIO.write(s, "jpg", f); if (turned) f.writeBytes(f.readBytes().let { b -> b.copyOf(2) + EXIF6 + b.copyOfRange(2, b.size) }); return f.path.replace('\\', '/')
@@ -47,7 +48,7 @@ class CasosDeFotoTest {
         val hilo = Executors.newSingleThreadExecutor(); val dicho = mutableListOf<String>(); var fotos = 0
         try {
             val out = System.getenv("ALLTHIS_CAPTURAS_ALLEDIT")?.let { File(it, "casos").apply { mkdirs() } }
-            val mal = runBlocking { PhotoCases(Pc(hilo.asCoroutineDispatcher()), { println(it); dicho += it }) { n, c -> fotos++; if (out != null) ImageIO.write(BufferedImage(c.w, c.h, BufferedImage.TYPE_INT_ARGB).apply { setRGB(0, 0, c.w, c.h, c.px, 0, c.w) }, "png", File(out, "${n.replace(' ', '-')}.png")) }.run(listOf(4032 to 3024)) }
+            val mal = runBlocking { PhotoCases(Pc(hilo.asCoroutineDispatcher()), { println(it); dicho += it }, { n, c -> fotos++; if (out != null) ImageIO.write(BufferedImage(c.w, c.h, BufferedImage.TYPE_INT_ARGB).apply { setRGB(0, 0, c.w, c.h, c.px, 0, c.w) }, "png", File(out, "${n.replace(' ', '-')}.png")) }).run(listOf(4032 to 3024)) }
             assertEquals(0, mal, dicho.filter { it.startsWith("FALLO") }.joinToString("\n")); assertTrue(fotos >= 11, "$fotos"); assertTrue(PhotoProjects.list().isEmpty() && DesignProjects.list().isEmpty(), "sin restos")
         } finally { hilo.shutdown() }
     }

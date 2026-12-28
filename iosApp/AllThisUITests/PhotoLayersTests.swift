@@ -10,13 +10,20 @@ final class PhotoLayersTests: XCTestCase {
         let result = app.staticTexts["foto-resultado"]
         XCTAssertTrue(result.waitForExistence(timeout: 60), "No se abre la prueba de foto")
         let end = Date().addingTimeInterval(480)
-        while !result.label.hasPrefix("FIN"), app.state == .runningForeground, Date() < end { sleep(3) }
-        guard app.state == .runningForeground else { return XCTFail("La app se ha cerrado durante la prueba de foto") }
-        let lines = app.staticTexts["foto-detalle"].label
+        // Lo dicho se guarda sobre la marcha: si la app se cierra, se sabe hasta dónde llegó.
+        var lines = ""
+        while !result.label.hasPrefix("FIN"), app.state == .runningForeground, Date() < end {
+            sleep(3)
+            let detail = app.staticTexts["foto-detalle"]
+            if app.state == .runningForeground, detail.exists { lines = detail.label }
+        }
+        let alive = app.state == .runningForeground
+        if alive { lines = app.staticTexts["foto-detalle"].label }
         let text = XCTAttachment(string: lines)
         text.name = "foto-capas"
         text.lifetime = .keepAlways
         add(text)
+        guard alive else { return XCTFail("La app se ha cerrado durante la prueba de foto. Lo último: \(lines.split(separator: "\n").last ?? "nada")") }
         for n in 0..<4 {
             let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             a.name = "foto-capas-\(n)"

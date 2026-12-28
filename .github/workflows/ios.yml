@@ -520,7 +520,7 @@ jobs:
           xcrun xcresulttool export attachments --path Pantalla.xcresult --output-path pantalla || true
           # Si la app se cierra (52154209507, vuelta 2), que quede por qué.
           cp ~/Library/Logs/DiagnosticReports/AllThis* fallos/ 2>/dev/null || true
-          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 15m --style compact --predicate 'process == "AllThis"' > fallos/registro.txt 2>&1 || true
+          xcrun simctl spawn "${{ steps.sim.outputs.udid }}" log show --last 60m --style compact --predicate 'process == "AllThis"' > fallos/registro.txt 2>&1 || true
           ls -la pantalla fallos
       - uses: actions/upload-artifact@v4
         if: always()
