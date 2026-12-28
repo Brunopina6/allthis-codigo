@@ -82,7 +82,7 @@ object RecordSpecs {
         "lasttime", "Última vez", "Añadir actividad",
         listOf(t("Actividad"), f(Field.DATE, "Última vez"), f(Field.EVERY_DAYS, "Repetir cada (número, opcional)"),
             ex(LastTimeEvery.UNIT, "En", ExtraType.CHOICE, LastTimeEvery.units, hint = "Por ejemplo, 3 y «Meses» es cada 3 meses."),
-            ex(Turns.KEY, "Turnos entre (opcional)", hint = "Nombres separados por comas, en orden. Cada vez que se marca hecha, le toca a la siguiente persona."), f(Field.NOTE, "Nota", multiline = true)),
+            ex(Turns.KEY, "Turnos entre", hint = "Opcional. Nombres separados por comas, en orden. Cada vez que se marca hecha, le toca a la siguiente persona."), f(Field.NOTE, "Nota", multiline = true)),
         action = "Hecho hoy",
         badge = { r, today -> LastTimes.badge(r, today) },
         subtitle = { r ->

@@ -4,6 +4,7 @@
 - En «¿Cuándo fue la última vez?», una actividad admite «Turnos entre» con varios nombres. Al marcarla hecha le toca a la siguiente persona; deshacer lo devuelve, y hay «Pasar el turno». Se dice a quién le toca en la lista, en el aviso y en el resumen.
 - El turno sale del historial. Cambiar la lista de nombres no se salta a nadie.
 - `TurnosTareasTest` 4 de 4 (320 y 430, letra al 200 %). Repetidas 9 clases de agenda, registros, avisos, importación y arquitectura, bien.
+- Todas las pruebas del PC sobre `282f770`: 248 clases, 3.404 pruebas, 3.401 bien, 2 omitidas (las de siempre) y **1 mal**, `TablaTest.horasNumerosEIconos`: el nombre del campo llevaba «(opcional)» y salía en el título de la columna. Corregido el nombre. La batería entera no se ha repetido después; toca antes de la próxima IPA.
 - Límites: solo en este iPhone, no avisa a las demás personas. Dos veces el mismo día cuentan como una. Sin probar en un iPhone. No va en la IPA 0.21.0 (24).
 - De la lista del 22-dic ya existían el mantenimiento de la casa (Inventario), los trámites (Gestiones) y el ánimo (Diario). Siguen sin hacer: peso, entrenamientos, botiquín (revisar qué cubre Medicación), informe de síntomas en PDF, libros, tarjetas de estudio, patrimonio, ayuda para el IRPF y kit de 72 h.
 
