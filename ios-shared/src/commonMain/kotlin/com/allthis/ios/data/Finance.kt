@@ -71,8 +71,12 @@ object FinStats {
     fun percent(part: Long, whole: Long): Int = if (whole <= 0) 0 else ((part * 100 + whole / 2) / whole).toInt()
 }
 
-data class BudgetState(val category: String, val limitCents: Long, val spentCents: Long, val thresholds: List<Int> = Budgets.levels) {
-    val percent: Int get() = FinStats.percent(spentCents, limitCents)
+/** [limitCents]: lo que hay para el mes. [carryCents]: la parte que viene de meses anteriores (negativa si se gastó de más); null si no acumula. */
+data class BudgetState(val category: String, val limitCents: Long, val spentCents: Long, val thresholds: List<Int> = Budgets.levels, val carryCents: Long? = null) {
+    /** Sin nada que gastar (los meses anteriores se lo llevaron), está al 100 %. */
+    val percent: Int get() = if (limitCents <= 0) 100 else FinStats.percent(spentCents, limitCents)
+    /** Para la barra; más de 1 = pasado. */
+    val fraction: Float get() = if (limitCents <= 0) 2f else spentCents.toFloat() / limitCents
     /** Mayor umbral alcanzado (50, 80 y 100, o los que ponga la persona), o 0. */
     val level: Int get() = thresholds.filter { percent >= it }.maxOrNull() ?: 0
     val leftCents: Long get() = limitCents - spentCents
@@ -94,8 +98,30 @@ object Budgets {
             return (mine.filter { !it.income }.sumOf { it.cents } - mine.filter { it.income && it.kind == MoveKind.REFUND }.sumOf { it.cents }).coerceAtLeast(0)
         }
         return records.filter { it.kind == "budget" && (it.amountCents ?: 0) > 0 }
-            .map { BudgetState(it.title, it.amountCents!!, spent(it.title), BudgetThresholds.of(it)) }
+            .map { val c = carry(it, ms, year, month); BudgetState(it.title, it.amountCents!! + (c ?: 0), spent(it.title), BudgetThresholds.of(it), c) }
             .sortedByDescending { it.percent }
+    }
+
+    /** Fecha desde cuyo mes un presupuesto funciona como un sobre: lo que sobra o falta pasa al mes siguiente. Vacía: cada mes, de cero. */
+    const val SINCE = "carryFrom"
+
+    /**
+     * Lo que llega de los meses anteriores a [month], desde el de [SINCE]; null si no acumula o aún no ha empezado. Usa el límite de ahora para
+     * todos los meses: AllThis no guarda los límites que hubo antes.
+     */
+    fun carry(r: Rec, ms: List<Movement>, year: Int, month: Int): Long? {
+        val limit = r.amountCents ?: return null
+        val since = Days.parse(r.extra[SINCE] ?: return null) ?: return null
+        val first = since.year * 12 + since.month.ordinal; val now = year * 12 + month - 1
+        if (now < first) return null
+        val net = LongArray(now - first)
+        for (m in ms) {
+            if (!MoveKind.counts(m) || r.title != ALL && m.category != r.title) continue
+            val i = (m.date.take(4).toIntOrNull() ?: continue) * 12 + (m.date.drop(5).take(2).toIntOrNull() ?: continue) - 1 - first
+            if (i !in net.indices) continue
+            if (!m.income) net[i] += m.cents else if (m.kind == MoveKind.REFUND) net[i] -= m.cents
+        }
+        return net.sumOf { limit - it.coerceAtLeast(0) }
     }
 
     private fun name(c: String) = if (c == ALL) "todo el gasto" else c
@@ -106,7 +132,8 @@ object Budgets {
         val given = d.budgetAlerts.map { it.key }.toSet()
         return states(d.records, d.movements, year, month).mapNotNull { s ->
             val lvl = s.level
-            if (lvl == 0) return@mapNotNull null
+            // Un sobre que empieza el mes en negativo no avisa hasta que se gasta algo.
+            if (lvl == 0 || s.spentCents == 0L) return@mapNotNull null
             val key = "${s.category}|$ym|$lvl"
             // Si ya se avisó de un nivel mayor este mes, no se avisa del menor.
             if (key in given || s.thresholds.filter { it > lvl }.any { "${s.category}|$ym|$it" in given }) null

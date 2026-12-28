@@ -223,8 +223,10 @@ object RecordSpecs {
     val budgets = KindSpec(
         "budget", "Presupuestos", "Añadir presupuesto",
         listOf(FieldSpec(Field.TITLE, "Categoría", listOf(Budgets.ALL) + Categories.expense, required = true), f(Field.AMOUNT, "Límite al mes (€)"),
-            ex(BudgetThresholds.KEY, "Avisar al (%)", hint = "Porcentajes separados por comas; vacío = 50, 80 y 100.")),
-        subtitle = { r -> "Límite ${money(r.amountCents)} al mes · aviso al ${BudgetThresholds.of(r).joinToString(", ")} %" },
+            ex(BudgetThresholds.KEY, "Avisar al (%)", hint = "Porcentajes separados por comas; vacío = 50, 80 y 100."),
+            ex(Budgets.SINCE, "Acumular desde", ExtraType.DATE, hint = "Como un sobre: lo que sobre o falte pasa al mes siguiente, desde el mes de esta fecha y con el límite de ahora. Vacío = cada mes empieza de cero.")),
+        subtitle = { r -> "Límite ${money(r.amountCents)} al mes · aviso al ${BudgetThresholds.of(r).joinToString(", ")} %" +
+            (Days.parse(r.extra[Budgets.SINCE].orEmpty())?.let { " · acumula desde ${Format.month(it.year, it.month.ordinal + 1).lowercase()}" } ?: "") },
     )
     val loans = KindSpec(
         "loan", "Préstamos e hipotecas", "Añadir préstamo o hipoteca",

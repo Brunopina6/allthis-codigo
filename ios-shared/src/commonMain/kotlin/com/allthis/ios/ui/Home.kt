@@ -683,7 +683,7 @@ private fun FinanceGlanceCard(g: HomeLogic.FinanceGlance, onOpen: () -> Unit) {
         g.budget?.let { b ->
             Text("Presupuesto · ${g.budgetName} · ${b.percent} %", style = MaterialTheme.typography.labelLarge, color = AllThisColors.InkMuted, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             // Verde hasta el 75 %, amarillo hasta el 100 % y melocotón al pasarse (pasteles, como Android).
-            val f = b.spentCents.toFloat() / b.limitCents
+            val f = b.fraction
             HorizontalCapsule(f.coerceAtMost(1f), when { f < 0.75f -> EventPalettes.Sage; f <= 1f -> EventPalettes.Yellow; else -> EventPalettes.Peach }, Modifier.fillMaxWidth().height(22.dp))
         }
     }

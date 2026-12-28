@@ -128,12 +128,15 @@ fun BudgetCards(data: AppData, year: Int, month: Int, onManage: () -> Unit) {
         }
         if (states.isEmpty()) Text("Pon un límite al mes por categoría y AllThis te avisa al 50, 80 y 100 %.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         states.forEach { s ->
-            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.category, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
-                Text("${Format.money(s.spentCents)} de ${Format.money(s.limitCents)}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+            Spacer(Modifier.height(8.dp))
+            BesideOrBelow({ m -> WordText(s.category, m, MaterialTheme.typography.bodyMedium, AllThisColors.Ink) }) {
+                Text("${Format.money(s.spentCents)} de ${Format.money(s.limitCents.coerceAtLeast(0))}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             }
-            Capsule(s.spentCents.toFloat() / s.limitCents, budgetColor(s), Modifier.padding(top = 4.dp), "${s.category}: ${s.percent} %")
-            Text(if (s.leftCents >= 0) "${s.percent} % · quedan ${Format.money(s.leftCents)}" else "${s.percent} % · te has pasado ${Format.money(-s.leftCents)}",
+            Capsule(s.fraction, budgetColor(s), Modifier.padding(top = 4.dp), "${s.category}: ${s.percent} %")
+            s.carryCents?.takeIf { it != 0L }?.let { c ->
+                Text(if (c > 0) "Incluye ${Format.money(c)} que sobraron antes" else "Con ${Format.money(-c)} menos: se gastaron de más antes", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 4.dp).testTag("sobre-${s.category}"))
+            }
+            Text(if (s.limitCents <= 0) "El sobre está vacío: faltan ${Format.money(-s.leftCents)}" else if (s.leftCents >= 0) "${s.percent} % · quedan ${Format.money(s.leftCents)}" else "${s.percent} % · te has pasado ${Format.money(-s.leftCents)}",
                 style = MaterialTheme.typography.bodySmall, color = if (s.leftCents < 0) AllThisColors.Danger else AllThisColors.InkSoft)
         }
     }

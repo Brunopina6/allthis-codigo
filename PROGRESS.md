@@ -1,5 +1,11 @@
 # Progreso
 
+## Presupuestos como sobres (28-dic-2026, hecho en el PC)
+- Cada presupuesto tiene «Acumular desde». Con una fecha, lo que sobra o falta pasa al mes siguiente desde ese mes, y Finanzas dice cuánto viene de antes. Vacío, todo sigue como estaba.
+- El Inicio y los avisos usan la misma cuenta. Un sobre que empieza el mes vacío no avisa hasta que se gasta algo.
+- `SobresTest` 5 de 5 (320 y 430, letra al 200 %). Repetidas las clases de finanzas, plan de gastos, inicio y arquitectura, bien. De paso, la categoría ya no se parte en trozos con letra grande.
+- Límites: usa el límite de ahora para los meses pasados, porque AllThis no guarda los anteriores (la ficha lo dice). No reparte los ingresos entre sobres ni mueve dinero de uno a otro. Sin probar en un iPhone. No va en la IPA 0.21.0 (24).
+
 ## Tu consumo de la luz con el PVPC (28-dic-2026, hecho en el PC)
 - En «Precio de la luz» se abre el CSV de consumo por horas y se ve cuánto habría costado esa energía con el PVPC de cada hora, el reparto en punta, llano y valle, y la diferencia con el precio propio (uno o tres).
 - No se guarda el archivo, ni el CUPS, ni los precios escritos. A REE solo se le piden fechas, en tramos de 30 días (no admite más de 744 horas) y dos años como mucho.
