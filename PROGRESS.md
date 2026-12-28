@@ -1,5 +1,14 @@
 # Progreso
 
+## 29-dic-2026 · AllEdit E9, primera parte: prueba de vídeo con varios trozos, sonido y música (sin ejecutar en iOS)
+- `VideoCases.kt`: orden y recortes, trozos mudos, volumen por trozo, velocidad, sonidos de distinto formato, subidas y bajadas (también dividiendo dentro), música y color
+  solo en el trozo del medio. Cada fotograma ficticio lleva su número y cada vídeo su tono, así que se mide qué se ve y qué se oye en cada momento, en el montaje de la
+  vista previa y en el archivo exportado.
+- En PC, EXIT 0 contra un motor ideal: sin fallos si hace lo que dice el plan, y nueve defectos puestos a propósito se notan. Eso prueba las cuentas, no AVFoundation.
+- `VideoCutsCheck.kt` y `VideoCutsTests.swift` van solo en la app del simulador; Kotlin compila (EXIT 0) y Swift no se ha compilado. No añade funciones a AllEdit.
+- Fuera de esta parte: giros y tamaños distintos en un mismo montaje, el recorrido completo de un proyecto y reproducir cruzando un corte. Que se oiga por el altavoz y un
+  vídeo real siguen necesitando un iPhone.
+
 ## 29-dic-2026 · Batería entera antes de probar la foto con capas en el iPhone simulado
 - Sobre el commit `d9d1e46`: 256 clases y 3.510 pruebas descubiertas; 3.505 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`,
   que necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas). El commit que se sube solo añade documentos.

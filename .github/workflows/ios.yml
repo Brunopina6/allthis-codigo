@@ -336,7 +336,7 @@ jobs:
           cd iosApp
           set -o pipefail
           xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build -resultBundlePath Primero.xcresult -only-testing:AllThisUITests/VideoColorTests -only-testing:AllThisUITests/PhotoLayersTests -only-testing:AllThisUITests/SheetLockTests \
+            -derivedDataPath build -resultBundlePath Primero.xcresult -only-testing:AllThisUITests/VideoColorTests -only-testing:AllThisUITests/PhotoLayersTests -only-testing:AllThisUITests/VideoCutsTests -only-testing:AllThisUITests/SheetLockTests \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-primero.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|FALLO|TEST (EXECUTE )?(FAILED|SUCCEEDED)"
           if grep -qE "testEnPantallaNoSeGira.* skipped" xcodebuild-primero.log; then echo "::warning::SIN COMPROBAR aquí el vídeo en pantalla: vale lo que diga el trabajo «pantalla»"; fi
@@ -359,7 +359,7 @@ jobs:
         run: |
           cd iosApp
           if ! xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-               -derivedDataPath build -resultBundlePath Resultados.xcresult -skip-testing:AllThisUITests/VideoColorTests -skip-testing:AllThisUITests/PhotoLayersTests -skip-testing:AllThisUITests/SheetLockTests \
+               -derivedDataPath build -resultBundlePath Resultados.xcresult -skip-testing:AllThisUITests/VideoColorTests -skip-testing:AllThisUITests/PhotoLayersTests -skip-testing:AllThisUITests/VideoCutsTests -skip-testing:AllThisUITests/SheetLockTests \
                CODE_SIGNING_ALLOWED=NO >xcodebuild.log 2>&1; then
             grep -E "error|failed|No aparece|XCTAssert" xcodebuild.log | tail -40
             tail -60 xcodebuild.log
@@ -504,7 +504,7 @@ jobs:
           cd iosApp
           set -o pipefail; codigo=0
           xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build -resultBundlePath Tono.xcresult -only-testing:AllThisUITests/VideoColorTests/testElColorNoGiraElVideo -only-testing:AllThisUITests/PhotoLayersTests -only-testing:AllThisUITests/SheetLockTests \
+            -derivedDataPath build -resultBundlePath Tono.xcresult -only-testing:AllThisUITests/VideoColorTests/testElColorNoGiraElVideo -only-testing:AllThisUITests/PhotoLayersTests -only-testing:AllThisUITests/VideoCutsTests -only-testing:AllThisUITests/SheetLockTests \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-tono.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|FALLO|TEST (EXECUTE )?(FAILED|SUCCEEDED)" || codigo=$?
           mkdir -p tono && xcrun xcresulttool export attachments --path Tono.xcresult --output-path tono >/dev/null || true

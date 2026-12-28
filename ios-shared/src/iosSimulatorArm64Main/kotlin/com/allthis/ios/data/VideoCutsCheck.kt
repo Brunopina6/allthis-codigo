@@ -1,0 +1,143 @@
+package com.allthis.ios.data
+
+import kotlinx.cinterop.*
+import kotlinx.cinterop.ByteVar
+import platform.AVFAudio.*
+import platform.AVFoundation.*
+import platform.CoreAudioTypes.kAudioFormatLinearPCM
+import platform.CoreFoundation.*
+import platform.CoreMedia.*
+import platform.CoreVideo.*
+import platform.Foundation.*
+import platform.darwin.*
+import platform.posix.usleep
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Los casos de VideoCases.kt con AVFoundation: vídeos de varios trozos con sonido y música, en el montaje que lleva puesto el reproductor del editor y en el
+ * archivo exportado. Solo entra en la app del iPhone simulado: la IPA no lo lleva. La llama VideoCheckView.swift y la mira VideoCutsTests.swift.
+ */
+@OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+object VideoCutsCheck {
+    private const val SCALE = VideoTime.SECOND.toInt()
+    private val dir by lazy { NSTemporaryDirectory().trimEnd('/') + "/prueba-trozos" }
+    private fun time(t: Long) = CMTimeMake(t, SCALE)
+    private fun ticks(t: CValue<CMTime>): Long = CMTimeConvertScale(t, SCALE, kCMTimeRoundingMethod_RoundHalfAwayFromZero).useContents { value }
+    private fun known(t: CValue<CMTime>) = t.useContents { flags and 1u != 0u && flags and 28u == 0u }
+    private fun asset(file: String) = AVURLAsset.URLAssetWithURL(NSURL.fileURLWithPath("$dir/$file"), options = mapOf<Any?, Any?>(AVURLAssetPreferPreciseDurationAndTimingKey to true))
+    private fun AVAsset.track(type: String?) = tracksWithMediaType(type).firstOrNull() as? AVAssetTrack
+    private fun onMain(what: () -> Unit) = dispatch_sync(dispatch_get_main_queue()) { what() }
+    private fun said(e: NSError?) = e?.let { "${it.domain} ${it.code}" } ?: "sin motivo"
+
+    private fun pcm(rate: Int, ch: Int): Map<Any?, Any?> = mapOf(AVFormatIDKey to kAudioFormatLinearPCM.toInt(), AVSampleRateKey to rate, AVNumberOfChannelsKey to ch, AVLinearPCMBitDepthKey to 16, AVLinearPCMIsFloatKey to false, AVLinearPCMIsBigEndianKey to false, AVLinearPCMIsNonInterleaved to false)
+    private fun bgra(): Map<Any?, Any?> = mapOf(CFBridgingRelease(CFRetain(kCVPixelBufferPixelFormatTypeKey)) to kCVPixelFormatType_32BGRA.toInt())
+
+    /** Un WAV de 16 bits con un tono. */
+    private fun tone(file: String, hz: Int, seconds: Int, rate: Int, ch: Int, left: Boolean = false) {
+        val n = seconds * rate; val size = n * ch * 2; val out = ByteArray(44 + size); var at = 0
+        fun text(s: String) = s.forEach { out[at++] = it.code.toByte() }
+        fun num(v: Int, bytes: Int) = repeat(bytes) { out[at++] = (v shr (8 * it)).toByte() }
+        text("RIFF"); num(36 + size, 4); text("WAVEfmt "); num(16, 4); num(1, 2); num(ch, 2); num(rate, 4); num(rate * ch * 2, 4); num(ch * 2, 2); num(16, 2); text("data"); num(size, 4)
+        for (i in 0 until n) { val v = (CaseSound.LOUD * sin(2 * PI * hz * i / rate)).roundToInt(); for (k in 0 until ch) num(if (left && k > 0) 0 else v, 2) }
+        check(AppDisk.writeBytes("$dir/$file", out)) { "no se puede escribir $file" }
+    }
+
+    private fun buffer(px: ByteArray): CVPixelBufferRef = memScoped {
+        val out = alloc<CVPixelBufferRefVar>(); val how = CFBridgingRetain(mapOf<Any?, Any?>(CFBridgingRelease(CFRetain(kCVPixelBufferIOSurfacePropertiesKey)) to emptyMap<Any?, Any?>()))
+        val e = CVPixelBufferCreate(null, CaseFrame.W.convert(), CaseFrame.H.convert(), kCVPixelFormatType_32BGRA, how?.reinterpret(), out.ptr); CFRelease(how); check(e == 0) { "CVPixelBufferCreate $e" }
+        val b = out.value!!; CVPixelBufferLockBaseAddress(b, 0u); val to = CVPixelBufferGetBaseAddress(b)!!.reinterpret<ByteVar>(); val line = CVPixelBufferGetBytesPerRow(b).toInt()
+        px.usePinned { p -> for (y in 0 until CaseFrame.H) platform.posix.memcpy(to + y.toLong() * line, p.addressOf(y * CaseFrame.W * 4), (CaseFrame.W * 4).convert()) }
+        CVPixelBufferUnlockBaseAddress(b, 0u); b
+    }
+
+    private class Phone(val say: (String) -> Unit) : VideoLab {
+        private var n = 0
+
+        override fun wav(file: String, hz: Int, seconds: Int): VideoAudio { tone(file, hz, seconds, 48_000, 2); val (long, no) = VideoEngine.sound("$dir/$file"); return VideoAudio(file, long ?: error("$file: $no")) }
+
+        /** Imagen en H.264 y, si suena, el tono sin comprimir: así el archivo de prueba no añade retrasos suyos. */
+        override fun film(f: CaseFilm): VideoSource = autoreleasepool {
+            val path = "$dir/${f.file}"; NSFileManager.defaultManager.removeItemAtPath(path, error = null)
+            val writer = AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(path), fileType = AVFileTypeQuickTimeMovie, error = null)!!
+            val video = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to CaseFrame.W, AVVideoHeightKey to CaseFrame.H)).apply { setExpectsMediaDataInRealTime(false) }
+            val feed = AVAssetWriterInputPixelBufferAdaptor.assetWriterInputPixelBufferAdaptorWithAssetWriterInput(video, sourcePixelBufferAttributes = null); writer.addInput(video)
+            var reader: AVAssetReader? = null; var from: AVAssetReaderTrackOutput? = null; var sound: AVAssetWriterInput? = null
+            if (f.hz != null) {
+                val wav = f.file.substringBefore('.') + "-tono.wav"; tone(wav, f.hz, f.seconds, f.rate, f.ch, f.left); val a = asset(wav); val t = a.track(AVMediaTypeAudio) ?: error("$wav no se lee")
+                from = AVAssetReaderTrackOutput.assetReaderTrackOutputWithTrack(t, outputSettings = pcm(f.rate, f.ch)); reader = AVAssetReader.assetReaderWithAsset(a, error = null)!!; reader.addOutput(from)
+                val b = (f.from * VideoTime.SECOND).toLong(); reader.setTimeRange(CMTimeRangeMake(time(b), time((f.to * VideoTime.SECOND).toLong() - b)))
+                sound = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeAudio, outputSettings = pcm(f.rate, f.ch)).apply { setExpectsMediaDataInRealTime(false) }; check(writer.canAddInput(sound)) { "el grabador no admite el tono" }; writer.addInput(sound)
+                check(reader.startReading()) { "$wav: ${said(reader.error)}" }
+            }
+            check(writer.startWriting()) { "no se crea ${f.file}: ${said(writer.error)}" }; writer.startSessionAtSourceTime(time(0)); val all = f.seconds * 30; var i = 0; var idle = 0; var open = sound != null
+            // Añadir algo sin sitio cierra la app: cada pista avanza solo cuando puede.
+            while (i < all || open) {
+                check(writer.status == AVAssetWriterStatusWriting) { "${f.file}: ${said(writer.error)}" }; var moved = false
+                if (i < all && video.readyForMoreMediaData) { val b = buffer(CaseFrame.paint(f.corners, i)); val ok = feed.appendPixelBuffer(b, withPresentationTime = CMTimeMake(i.toLong(), 30)); CVPixelBufferRelease(b); check(ok) { "${f.file}, fotograma $i: ${said(writer.error)}" }; if (++i == all) video.markAsFinished(); moved = true }
+                if (open && sound!!.readyForMoreMediaData) { val s = from!!.copyNextSampleBuffer(); if (s == null) { check(reader!!.status == AVAssetReaderStatusCompleted) { "tono: ${said(reader.error)}" }; sound.markAsFinished(); open = false } else { val ok = sound.appendSampleBuffer(s); CFRelease(s); check(ok) { "${f.file}, tono: ${said(writer.error)}" } }; moved = true }
+                if (moved) idle = 0 else { check(++idle < 12_000) { "el grabador se ha parado" }; usleep(5_000u) }
+            }
+            writer.endSessionAtSourceTime(CMTimeMake(all.toLong(), 30)); writer.finishWritingWithCompletionHandler { }
+            var w = 0; while (writer.status == AVAssetWriterStatusWriting && w++ < 4000) usleep(5_000u); check(writer.status == AVAssetWriterStatusCompleted) { "${f.file} no se termina: ${said(writer.error)}" }
+            asset(f.file).track(AVMediaTypeAudio)?.let { t -> if (f.from > 0) t.timeRange.useContents { say("DATO ${f.file}: iOS dice que su sonido empieza en ${start.value.toDouble() / start.timescale} s y dura ${duration.value.toDouble() / duration.timescale} s") } }
+            val (src, no) = VideoEngine.info(path); src ?: error("${f.file}: $no")
+        }
+
+        override fun source(f: CaseFilm) = read(asset(f.file), null, null, null)
+
+        override fun export(plan: VideoPlan): CaseTake { val file = "salida-${n++}.mp4"; VideoEngine.export(plan, dir, "$dir/$file", 2_000_000, { true }) { }?.let { error("no se exporta: $it") }; return read(asset(file), null, null, null).also { AppDisk.delete("$dir/$file") } }
+
+        /** El montaje, la mezcla y el compositor que lleva puestos el reproductor del editor, leídos enteros. */
+        override fun preview(plans: List<VideoPlan>): List<CaseTake> {
+            var problem: String? = null; var p: VideoPlayerIos? = null; onMain { p = VideoPlayerIos({}, {}, { problem = it }).also { it.load(plans[0], dir, 0) } }; val player = p!!
+            try {
+                var first: AVPlayerItem? = null
+                return plans.mapIndexed { i, plan ->
+                    if (i > 0) onMain { player.look(plan) }
+                    var item: AVPlayerItem? = null; var w = 0; while (item == null && problem == null && w++ < 400) { onMain { item = player.player.currentItem?.takeIf { it.status == AVPlayerItemStatusReadyToPlay } }; if (item == null) usleep(50_000u) }
+                    val ready = item ?: error("la vista previa no está lista: ${problem ?: "sin respuesta"}"); if (i == 0) first = ready else check(ready === first) { "la vista previa se ha preparado otra vez" }
+                    var mix: AVAudioMix? = null; var look: AVVideoComposition? = null; onMain { mix = ready.audioMix; look = ready.videoComposition }
+                    read(ready.asset, look, mix, ready.audioTimePitchAlgorithm)
+                }.also { if (player.redone > 0) say("DATO la vista previa se ha recuperado ${player.redone} veces de un fallo de iOS") }
+            } finally { onMain { player.release() } }
+        }
+
+        /** Todos los fotogramas y todo el sonido. Con [look], compuesto como en la vista previa. */
+        private fun read(a: AVAsset, look: AVVideoComposition?, mix: AVAudioMix?, pitch: String?): CaseTake = autoreleasepool {
+            val long = ticks(a.duration); val frames = mutableListOf<CaseFrame>(); val v = a.tracksWithMediaType(AVMediaTypeVideo); val s = a.tracksWithMediaType(AVMediaTypeAudio)
+            val seen: AVAssetReaderOutput = if (look != null) AVAssetReaderVideoCompositionOutput.assetReaderVideoCompositionOutputWithVideoTracks(v, videoSettings = bgra()).apply { setVideoComposition(look) } else AVAssetReaderTrackOutput.assetReaderTrackOutputWithTrack(v.first() as AVAssetTrack, outputSettings = bgra())
+            drain(a, seen) { b, at -> val i = CMSampleBufferGetImageBuffer(b) ?: return@drain; frames += frame(i, at) }
+            if (s.isEmpty()) return@autoreleasepool CaseTake(long, frames, null)
+            val rate = 48_000; val px = ShortArray((long.toDouble() / VideoTime.SECOND * rate).roundToInt() * 2)
+            val heard: AVAssetReaderOutput = if (look != null) AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(s, audioSettings = pcm(rate, 2)).apply { setAudioMix(mix); setAudioTimePitchAlgorithm(pitch) } else AVAssetReaderTrackOutput.assetReaderTrackOutputWithTrack(s.first() as AVAssetTrack, outputSettings = pcm(rate, 2))
+            drain(a, heard) { b, at ->
+                val data = CMSampleBufferGetDataBuffer(b) ?: return@drain; val size = CMBlockBufferGetDataLength(data).toInt(); if (size == 0) return@drain; val raw = ByteArray(size); raw.usePinned { p -> check(CMBlockBufferCopyDataBytes(data, 0u, size.convert(), p.addressOf(0)) == 0) { "no se copia el sonido" } }
+                // Cada muestra, a su hora: no se supone que empiece en 0 ni que no haya huecos.
+                val from = (at.toDouble() / VideoTime.SECOND * rate).roundToInt() * 2; for (k in 0 until size / 2) { val i = from + k; if (i in px.indices) px[i] = ((raw[k * 2].toInt() and 255) or (raw[k * 2 + 1].toInt() shl 8)).toShort() }
+            }
+            CaseTake(long, frames, CaseSound(rate, 2, px))
+        }
+
+        private fun drain(a: AVAsset, from: AVAssetReaderOutput, each: (CMSampleBufferRef, Long) -> Unit) {
+            val r = AVAssetReader.assetReaderWithAsset(a, error = null) ?: error("no hay lector"); check(r.canAddOutput(from)) { "el lector no admite esa salida" }; r.addOutput(from); check(r.startReading()) { "no se lee: ${said(r.error)}" }
+            while (true) { val more = autoreleasepool { val s = from.copyNextSampleBuffer() ?: return@autoreleasepool false; try { val t = CMSampleBufferGetPresentationTimeStamp(s); if (known(t) && CMSampleBufferGetNumSamples(s) > 0) each(s, ticks(t)) } finally { CFRelease(s) }; true }; if (!more) break }
+            check(r.status == AVAssetReaderStatusCompleted) { "se corta al leer: ${said(r.error)}" }
+        }
+
+        private fun frame(b: CVImageBufferRef, at: Long): CaseFrame {
+            CVPixelBufferLockBaseAddress(b, kCVPixelBufferLock_ReadOnly)
+            try {
+                val w = CVPixelBufferGetWidth(b).toInt(); val h = CVPixelBufferGetHeight(b).toInt(); val line = CVPixelBufferGetBytesPerRow(b).toLong(); val p = CVPixelBufferGetBaseAddress(b)!!.reinterpret<ByteVar>()
+                return CaseFrame.of(at) { x, y -> val i = (y * h).toLong() * line + (x * w).toLong() * 4; listOf(2, 1, 0).map { p[i + it].toInt() and 255 } }
+            } finally { CVPixelBufferUnlockBaseAddress(b, kCVPixelBufferLock_ReadOnly) }
+        }
+    }
+
+    /** Fuera del hilo principal. Devuelve cuántos fallos hay. */
+    fun run(say: (String) -> Unit): Int {
+        val fm = NSFileManager.defaultManager; fm.removeItemAtPath(dir, error = null); fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+        return try { VideoCases(Phone(say), say).run() } finally { fm.removeItemAtPath(dir, error = null) }
+    }
+}

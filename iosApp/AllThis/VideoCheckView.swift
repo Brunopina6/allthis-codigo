@@ -6,7 +6,9 @@ import AllThisShared
 /// Solo en el iPhone simulado, y solo si la prueba lo pide al abrir la app: en la IPA este archivo queda vacío.
 /// Comprueba con vídeos de verdad que poner color no gira la imagen (ver VideoCheck.kt) y enseña los fotogramas.
 struct VideoCheckView: View {
-    static var wanted: Bool { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_VIDEO"] == "1" }
+    static var wanted: Bool { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_VIDEO"] == "1" || cuts }
+    /// Varios trozos con sonido (ver VideoCutsCheck.kt), en vez del color.
+    static var cuts: Bool { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_TROZOS"] == "1" }
     static var scene: Int? { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_ESCENA"].flatMap(Int.init) }
 
     private struct Frame: Identifiable { let id: Int; let name: String; let image: UIImage }
@@ -30,9 +32,11 @@ struct VideoCheckView: View {
         }
         .padding(.top, 50)
         .task {
+            let cuts = Self.cuts
             DispatchQueue.global(qos: .userInitiated).async {
-                let bad = VideoCheck.shared.run(
-                    say: { line in NSLog("PRUEBA-VIDEO %@", line); DispatchQueue.main.async { lines.append(line) } },
+                let say: (String) -> Void = { line in NSLog("PRUEBA-VIDEO %@", line); DispatchQueue.main.async { lines.append(line) } }
+                let bad = cuts ? VideoCutsCheck.shared.run(say: say) : VideoCheck.shared.run(
+                    say: say,
                     show: { name, image in DispatchQueue.main.async { frames.append(Frame(id: frames.count, name: name, image: image)) } }
                 )
                 DispatchQueue.main.async { result = "FIN \(bad) fallos" }
