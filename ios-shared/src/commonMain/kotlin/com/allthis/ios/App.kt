@@ -417,6 +417,9 @@ internal fun screenNode(s: Screen): String? = when (s) {
     Screen.CarAuto -> "garage.parking"
     Screen.FinanceStats, Screen.CsvImport, Screen.Split, Screen.Receipt, Screen.Forecast, Screen.FinanceReport, Screen.BankCapture, Screen.SpendCuts, Screen.SinkingFunds, Screen.SharedSpend -> "finance.main"
     Screen.Payslip, Screen.Cert10T -> "work.main"
+    // AllEdit (28-dic): los tres editores, cada proyecto abierto, las plantillas y «Mi estilo» son una sola sección al protegerla.
+    Screen.PhotoEditor, is Screen.PhotoProject, Screen.VideoEditor, is Screen.VideoProject,
+    Screen.Designs, is Screen.Design, Screen.DesignTemplates, Screen.DesignKit -> com.allthis.ios.data.OwnNodes.ALLEDIT
     // allthis://fichar cambia los fichajes y enseña las horas: con Fichaje protegido, pide Face ID antes (nada se ficha hasta entonces).
     is Screen.Incoming -> when (s.item) {
         is com.allthis.ios.data.Incoming.Clock -> "work.clock"

@@ -23,6 +23,9 @@ object OwnNodes {
     /** Editor de vídeo (24-dic). Solo se anuncia lo que ya hace. */
     internal const val VIDEO = "tools.video"
 
+    /** AllEdit (28-dic): fotos, vídeos y diseños juntos. Es también la sección que se protege con Face ID para los tres editores. */
+    internal const val ALLEDIT = "tools.alledit"
+
     /** Mis páginas (25-dic): tareas, notas y documentos de un mismo asunto, juntos y sin copiarlos. */
     internal const val PAGES = "mind.pages"
 

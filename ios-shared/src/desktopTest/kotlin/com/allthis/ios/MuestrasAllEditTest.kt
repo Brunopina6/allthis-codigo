@@ -22,12 +22,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -188,23 +190,39 @@ class MuestrasAllEditTest {
 
     // ---- Foto ----
 
-    @Composable private fun Arriba(antes: Boolean) = Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        EditorAction(AllThisIcons.Back, "Volver", {}); Box(Modifier.weight(1f))
-        EditorAction(AllThisIcons.Undo, "Deshacer", {}); EditorAction(AllThisIcons.Undo, "Rehacer", {}, enabled = false, mirrored = true)
-        if (antes) EditorAction(AllThisIcons.Compare, "Antes", {})
-        EditorAction(AllThisIcons.Export, "Exportar", {}, on = true)
+    /** Los nombres se ven siempre: con letra grande crecen hasta donde caben todos, en vez de desaparecer. */
+    @Composable private fun Arriba(antes: Boolean) = BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        val acciones = listOfNotNull(Triple("Volver", AllThisIcons.Back, 0), Triple("Deshacer", AllThisIcons.Undo, 0), Triple("Rehacer", AllThisIcons.Undo, 1), if (antes) Triple("Antes", AllThisIcons.Compare, 0) else null, Triple("Exportar", AllThisIcons.Export, 2))
+        val d = LocalDensity.current; val m = rememberTextMeasurer(); val estilo = MaterialTheme.typography.labelSmall
+        fun ancho(escala: Float) = with(d) { acciones.sumOf { (t, _, _) -> maxOf(48.dp.toPx(), m.measure(t, estilo, density = Density(d.density, escala)).size.width + 8.dp.toPx()).toDouble() } }
+        val escala = generateSequence(d.fontScale) { it - 0.05f }.first { it <= 1f || ancho(it) <= with(d) { maxWidth.toPx() } }
+        Row(verticalAlignment = Alignment.CenterVertically) { acciones.forEachIndexed { n, (t, icono, como) ->
+            Column(Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(Radii.md)).background(if (como == 2) AllThisColors.SageContainer else Color.Transparent).pressable {}.padding(horizontal = 4.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val tinta = if (como == 1) AllThisColors.InkMuted else if (como == 2) AllThisColors.SageDeep else AllThisColors.Ink
+                Icon(icono, null, tint = tinta, modifier = Modifier.size(22.dp).then(if (como == 1) Modifier.scale(-1f, 1f) else Modifier))
+                CompositionLocalProvider(LocalDensity provides Density(d.density, escala)) { Text(t, style = estilo, color = tinta, maxLines = 1, softWrap = false) }
+            }
+            if (n == 0) Box(Modifier.weight(1f))
+        } }
     }
 
-    @Composable private fun Foto(id: String, p: DesignPage, elegido: Int?) {
+    @Composable private fun Foto(id: String, p: DesignPage, elegido: Int?, capas: Boolean = false) {
         val pics = rememberDesignPictures(id, p, 1080); val m = rememberTextMeasurer(); rememberDesignArts(p)
         Column(Modifier.fillMaxSize()) {
             Arriba(true)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { val alto = maxOf(236.dp, maxHeight * 0.36f).coerceAtMost(maxHeight * 0.46f)
                 Column(Modifier.fillMaxSize()) {
                     DesignCanvas(p, setOfNotNull(elegido), null to null, pics.bitmaps::get, m, 16.dp, {}, { _, _, _ -> }, {}, Modifier.weight(1f).fillMaxWidth())
-                    Column(Modifier.fillMaxWidth().height(alto).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Fijo, fuera de lo que se desplaza: las capas y lo elegido están siempre a un toque.
+                    val partes = listOfNotNull("Añadir", "Capas (${p.items.size})", if (elegido != null) "Elegido" else null)
+                    val puesta = if (capas) partes[1] else if (elegido != null) partes[2] else partes[0]
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp).clip(RoundedCornerShape(Radii.pill)).background(AllThisColors.SurfaceSubtle)) { partes.forEach { t ->
+                        Box(Modifier.weight(if (t == partes[1]) 1.3f else 1f).height(44.dp).clip(RoundedCornerShape(Radii.pill)).background(if (t == puesta) AllThisColors.SageContainer else Color.Transparent).pressable {}.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                            com.allthis.core.designsystem.component.FitText(t, MaterialTheme.typography.labelLarge, if (t == puesta) AllThisColors.SageDeep else AllThisColors.InkSoft, oneLine = true) } } }
+                    Column(Modifier.fillMaxWidth().height(alto - 50.dp).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val i = elegido?.let(p::item)
-                        if (i == null) AddPanel(false, false, {}, {}, {}, {}, {}, {})
+                        if (capas) LayersPanel(p, setOfNotNull(elegido), {}, { _, _ -> }, {})
+                        else if (i == null) AddPanel(false, false, {}, {}, {}, {}, {}, {})
                         else ItemPanel(p, i, i, emptyList(), ItemTool.CONTENT, {}, {}, {}, {}, {}, {}, {}, false, {}, {})
                     }
                     EditorTabs(listOf(EditorTab("anadir", "Añadir", AllThisIcons.Add), EditorTab("editar", "Editar", AllThisIcons.Edit), EditorTab("color", "Color", AllThisIcons.Tune), EditorTab("zonas", "Zonas", AllThisIcons.MyLocation), EditorTab("efectos", "Efectos", AllThisIcons.Photo)), "anadir", {})
@@ -224,6 +242,7 @@ class MuestrasAllEditTest {
         assertTrue(p.items.size == 4)
         todas("foto_texto") { Foto(d.id, p, p.items.last().id) }
         for ((w, h) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) saca("foto_anadir_${w}_letra${(l * 100).toInt()}", "sage", w, h, l) { Foto(d.id, p, null) }
+        for ((w, h) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) saca("foto_capas_${w}_letra${(l * 100).toInt()}", "sage", w, h, l) { Foto(d.id, p, p.items.last().id, true) }
     }
 
     // ---- Vídeo ----
@@ -242,14 +261,30 @@ class MuestrasAllEditTest {
     }
     private fun androidx.compose.ui.graphics.drawscope.DrawScope.translateIcon(x: Float, y: Float, f: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit) { drawContext.transform.translate(x, y); f(); drawContext.transform.translate(-x, -y) }
 
-    @Composable private fun Video(desk: VideoDesk) { val vista = remember { TimelineView() }; val img = remember { paisaje(1280, 720, 0).toComposeImageBitmap() }
+    @Composable private fun Herramienta(icono: ImageVector, nombre: String, m: Modifier, puesta: Boolean = false) { val d = LocalDensity.current
+        Column(m.heightIn(min = 56.dp).clip(RoundedCornerShape(Radii.md)).background(if (puesta) AllThisColors.SageContainer else Color.Transparent).pressable {}.padding(horizontal = 1.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val tinta = if (puesta) AllThisColors.SageDeep else AllThisColors.Ink; Icon(icono, null, tint = tinta, modifier = Modifier.size(22.dp))
+            CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.25f))) { Text(nombre, style = MaterialTheme.typography.labelSmall, color = tinta, textAlign = TextAlign.Center, maxLines = 1) }
+        }
+    }
+
+    /**
+     * La imagen ocupa lo que pide su forma, sin aire alrededor. Lo que sobra es para la línea de tiempo y el panel de la herramienta elegida; si no
+     * sobra, solo queda la fila de herramientas. [abierto]: con «Recortar» puesto.
+     */
+    @Composable private fun Video(desk: VideoDesk, forma: Float, abierto: Boolean) { val vista = remember { TimelineView() }; val img = remember(forma) { paisaje(if (forma > 1) 1280 else 720, if (forma > 1) 720 else 1280, 0).toComposeImageBitmap() }
         Column(Modifier.fillMaxSize()) {
             Arriba(false)
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { val alto = maxOf(132.dp, maxHeight * 0.26f)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val bajo = maxHeight < 560.dp; val fila = if (bajo) 40.dp else 72.dp; val panel = if (!abierto) 0.dp else if (bajo) 118.dp else 214.dp
                 Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Radii.lg)).background(AllThisColors.SurfaceSubtle), contentAlignment = Alignment.Center) { Image(img, null, Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit) }
-                    Transport(desk); VideoTimeline(desk, vista, tall = if (this@BoxWithConstraints.maxHeight < 560.dp) 40.dp else VIDEO_ROW); Musica(desk, vista)
-                    Column(Modifier.fillMaxWidth().height(alto).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { CutPanel(desk, true, {}, {}) }
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Image(img, "Vista previa del vídeo", Modifier.padding(horizontal = if (forma > 1) 0.dp else 16.dp, vertical = 4.dp).aspectRatio(forma, matchHeightConstraintsFirst = forma < 1).clip(RoundedCornerShape(if (forma > 1) 0.dp else Radii.md)), contentScale = ContentScale.Fit) }
+                    Transport(desk); VideoTimeline(desk, vista, tall = fila); Musica(desk, vista)
+                    Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp)) { val m = Modifier.weight(1f)
+                        Herramienta(Icons.Outlined.ContentCut, "Dividir", m); Herramienta(AllThisIcons.Tune, "Recortar", m, abierto); Herramienta(AllThisIcons.Add, "Añadir", m); Herramienta(AllThisIcons.Delete, "Quitar", m); Herramienta(AllThisIcons.MoreHoriz, "Más", m) }
+                    if (abierto) Column(Modifier.fillMaxWidth().height(panel).verticalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { val c = desk.clip!!; val s = desk.source(c)!!
+                        EditorSlider("Principio", c.from.toFloat(), 0f..s.duration.toFloat(), VideoTime.text(c.from), 0f, "m-principio", {}, {}, reset = "Todo", step = s.frame.toFloat())
+                        EditorSlider("Final", c.to.toFloat(), 0f..s.duration.toFloat(), VideoTime.text(c.to), s.duration.toFloat(), "m-final", {}, {}, reset = "Todo", step = s.frame.toFloat()) }
                     EditorTabs(listOf(EditorTab("montaje", "Editar", Icons.Outlined.ContentCut), EditorTab("velocidad", "Velocidad", Icons.Outlined.Speed), EditorTab("sonido", "Audio", Icons.AutoMirrored.Outlined.VolumeUp), EditorTab("encuadre", "Formato", Icons.Outlined.Crop), EditorTab("color", "Color", AllThisIcons.Tune)), "montaje", {})
                 }
             }
@@ -260,6 +295,7 @@ class MuestrasAllEditTest {
         val p = VideoProjects.create(listOf(VideoFicticio.archivo(4.0), VideoFicticio.archivo(3.0, 1080, 1920), VideoFicticio.archivo(9.0)), "Muestra", 1000).first.getOrThrow()
         val pista = "audio-1.mp3"; File(VideoProjects.dir(p.id), pista).writeText("audio;${60 * VideoTime.SECOND}")
         val desk = VideoDesk(p, null); assertTrue(desk.bringMusic(VideoAudio(pista, 60 * VideoTime.SECOND, "Canción de ejemplo"))); desk.seek(2 * VideoTime.SECOND)
-        try { todas("video") { Video(desk) } } finally { desk.release() }
+        try { todas("video") { Video(desk, 16 / 9f, LocalDensity.current.fontScale < 1.4f && androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height > 1400) }
+            for ((w, h) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) { saca("video_vertical_${w}_letra${(l * 100).toInt()}", "sage", w, h, l) { Video(desk, 9 / 16f, false) }; saca("video_recortar_${w}_letra${(l * 100).toInt()}", "sage", w, h, l) { Video(desk, 16 / 9f, true) } } } finally { desk.release() }
     }
 }

@@ -93,11 +93,18 @@ Nada de esto usará nube, cuentas ni pagos, ni mandará fotos fuera del iPhone.
 Cada proyecto lleva miniatura, tipo escrito, nombre y fecha. Un solo botón de opciones por tarjeta. Los lotes, el espacio y «Mi estilo»
 siguen en «Más opciones» hasta que estén dentro.
 
-**Vídeo.** Arriba: Volver, Deshacer, Rehacer y Exportar. Vista previa grande, reproducción, línea de tiempo con filas Vídeo y Música, y
-al pie los grupos con nombre. Las filas y grupos nuevos aparecen cuando su función existe.
+**Vídeo.** Arriba: Volver, Deshacer, Rehacer y Exportar. La vista previa ocupa lo que pide la forma del vídeo, de borde a borde si es
+horizontal; lo que sobra es para la línea de tiempo (filas Vídeo y Música) y el panel de la herramienta elegida. «Editar» tiene una sola
+fila: Dividir, Recortar, Añadir, Quitar y Más. Recortar abre Principio y Final; Más, el resto. Las filas y grupos nuevos aparecen cuando
+su función existe.
 
-**Foto.** Arriba lo mismo, más Antes. La foto en el centro. Al pie: Añadir, Editar, Color, Zonas y Efectos. «Añadir» abre texto,
-textos con diseño, elementos y formas; al tocar una capa, salen sus herramientas.
+**Foto.** Arriba lo mismo, más Antes. La foto en el centro. Al pie: Añadir, Editar, Color, Zonas y Efectos. En «Añadir» hay tres partes
+fijas, fuera de lo que se desplaza: Añadir, Capas y Elegido. Así las capas y los ajustes de lo elegido quedan siempre a un toque.
+
+**Letra grande.** Los nombres no desaparecen: crecen hasta donde caben todos. En la app, `EditorAction` todavía los quita desde el 140 %
+(también Duplicar, Fijar y Quitar en las capas); se corrige en E3 y E5, con prueba a 320 y 200 %.
+
+Son propuestas pendientes de la valoración de Bruno (revisión de Codex del 28-dic ya aplicada a las muestras).
 
 Temas existentes, sin uno oscuro nuevo. Letra al 200 %, VoiceOver, notch y teclado.
 
@@ -108,7 +115,7 @@ Temas existentes, sin uno oscuro nuevo. Letra al 200 %, VoiceOver, notch y tecla
 | E0 | Esta matriz y muestras de las tres pantallas | Visto bueno de Bruno antes de extender |
 | E1 | Inicio de AllEdit funcionando, con bloqueo por Face ID | E0 |
 | E2 | Nombre y duplicar en foto y vídeo, miniatura de vídeo guardada, tira de plantillas, ficha en Inicio | E1 |
-| E3 | Exportar arriba en foto y vídeo, fila de música, vista previa mayor | E0 |
+| E3 | Exportar arriba en foto y vídeo, fila de música, vista previa según la forma del vídeo, panel de recorte aparte, nombres visibles al 200 % | E0 |
 | E4–E5 | Capas en foto (guardado y exportación) y pestaña «Añadir» | E0 |
 | E6 | Foto con capas en simulador y iPhone, 12 y 48 MP | E5 |
 | E7–E8 | Fotos sueltas, logos y letras propias; «Fondo» visible; foto en plantilla; recibir una imagen de otra app | E5 |

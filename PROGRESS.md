@@ -7,7 +7,13 @@
   no está todavía en la app**. Usan las piezas reales (lienzo, línea de tiempo, paneles y temas) a 320 y 430, al 100 y 200 %, y en todos los
   temas. Las imágenes quedan fuera del repositorio.
 - En la app solo cambia la visibilidad interna de `Transport` y `CutPanel` en `ui/VideoEditor.kt`; no cambia nada de lo que se ve.
-- Al 200 % los botones de arriba, también Exportar, enseñan solo el icono; VoiceOver dice el nombre.
+- Tras la revisión de Codex, las muestras cambian: la vista previa sigue la forma del vídeo, el recorte va en un panel aparte, las capas y lo
+  elegido están siempre a un toque en foto, y los nombres de arriba se ven también al 200 %. En la app, `EditorAction` aún los quita.
+- E1, parte sin pantalla: `data/Studio.kt` junta fotos, vídeos y diseños por fecha sin escribir nada (un proyecto dañado sale por la fecha de
+  su identificador). `tools.alledit` es la sección de los tres editores, sus proyectos, plantillas y «Mi estilo»: protegida, ninguna entrada
+  enseña nada sin Face ID. **Aún no se puede activar desde Ajustes**: el nodo se añade con la pantalla de inicio.
+  `AllEditListaTest` (5, EXIT 0): orden, SHA-256 y fechas de archivo iguales, ocho entradas con y sin bloqueo. 150 proyectos en unos 160 ms
+  en este PC; en un iPhone, sin medir.
 - Pendiente: visto bueno de Bruno a las muestras y su prueba de un vídeo real. La batería completa hay que repetirla sobre el commit final
   antes de la próxima IPA.
 
