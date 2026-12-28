@@ -1,5 +1,7 @@
 package com.allthis.ios.data
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.abs
@@ -14,6 +16,7 @@ import kotlin.math.sin
  * Aquí está el modelo (qué se ha cambiado) y las cuentas que lo convierten en un plan de dibujo ([RenderPlan]) que siguen igual el
  * motor del iPhone (Core Image) y el del ordenador. Todas las cuentas están en Kotlin común para poder probarlas.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class PhotoEdit(
     /** Giros de 90° en el sentido de las agujas del reloj (0–3). */
@@ -50,6 +53,8 @@ data class PhotoEdit(
     val raw: RawLook = RawLook(),
     /** Grano, luces, texturas y marco. */
     val fx: PhotoFx = PhotoFx(),
+    /** Textos, dibujos y formas encima de la foto ya recortada ([PhotoLayers]). Null si no hay. Es de esta foto: no se lleva a otra. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @Serializable(with = PhotoLayers::class) val layers: DesignPage? = null,
 ) {
     /** Recorta los valores a sus límites (un proyecto dañado o antiguo no puede pedir algo imposible). */
     fun clamped() = copy(
@@ -57,7 +62,7 @@ data class PhotoEdit(
         zoom = ok(zoom, 1f).coerceIn(1f, 5f), cx = ok(cx, 0.5f).coerceIn(0f, 1f), cy = ok(cy, 0.5f).coerceIn(0f, 1f),
         exposure = ok(exposure).coerceIn(-2f, 2f), contrast = ok(contrast).coerceIn(-1f, 1f), saturation = ok(saturation).coerceIn(-1f, 1f),
         warmth = ok(warmth).coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = ok(amount, 1f).coerceIn(0f, 1f), tone = tone.clamped(), detail = detail.clamped(),
-        zones = zones.take(PhotoZone.LIMIT).map { it.clamped() }, tiltV = tilt(tiltV), tiltH = tilt(tiltH), corners = PhotoSheet.clean(corners), raw = raw.clamped(), fx = fx.clamped(),
+        zones = zones.take(PhotoZone.LIMIT).map { it.clamped() }, tiltV = tilt(tiltV), tiltH = tilt(tiltH), corners = PhotoSheet.clean(corners), raw = raw.clamped(), fx = fx.clamped(), layers = PhotoLayers.clean(layers),
     )
 
     /** NaN no se deja recortar: vale lo de siempre. */
@@ -79,13 +84,13 @@ data class PhotoEdit(
 
     /** Lo mismo sin color, y al revés: para empezar de cero solo una parte. */
     fun withoutColor() = copy(exposure = 0f, contrast = 0f, saturation = 0f, warmth = 0f, tone = PhotoTone(), raw = RawLook())
-    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone, detail = detail, zones = zones, raw = raw, fx = fx)
-    /** Lo que se puede llevar a otra foto: el color, el filtro y los efectos, sin el recorte ni las zonas. */
-    fun look() = withoutShape().copy(zones = emptyList(), raw = RawLook())
+    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone, detail = detail, zones = zones, raw = raw, fx = fx, layers = layers)
+    /** Lo que se puede llevar a otra foto: el color, el filtro y los efectos, sin el recorte, las zonas ni las capas. */
+    fun look() = withoutShape().copy(zones = emptyList(), raw = RawLook(), layers = null)
     /** Lo que se puede poner a un vídeo: solo el color y el filtro. Null si no cambia nada. */
     fun paint(): PhotoEdit? = look().copy(detail = PhotoDetail(), fx = PhotoFx(), amount = if (filter == null) 1f else amount).clamped().takeIf { it != PhotoEdit() }
-    /** Esta misma foto, con su recorte y sus zonas, y el color, el filtro y los efectos de [l]. */
-    fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones, tiltV = tiltV, tiltH = tiltH, corners = corners, raw = raw)
+    /** Esta misma foto, con su recorte, sus zonas y sus capas, y el color, el filtro y los efectos de [l]. */
+    fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones, tiltV = tiltV, tiltH = tiltH, corners = corners, raw = raw, layers = layers)
     /** Tiene partes transparentes: se enseña sobre cuadros y se exporta en PNG. */
     val clears: Boolean get() = zones.any { it.clears && it.acts }
     /** Solo el recorte y los giros: el «antes» de una vista ampliada enseña el mismo trozo. */

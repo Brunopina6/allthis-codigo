@@ -65,8 +65,8 @@ internal class CornersUi {
 /** Sobre lo que se marca: la foto entera, con sus giros de cuarto y su color. */
 internal fun PhotoEdit.unshaped() = copy(corners = emptyList(), tiltV = 0f, tiltH = 0f, straighten = 0f, aspect = null, zoom = 1f, cx = 0.5f, cy = 0.5f)
 
-/** Lo que se enseña al marcar: sin marco ni texturas, que taparían las esquinas. */
-internal fun PhotoEdit.marking() = unshaped().copy(fx = PhotoFx())
+/** Lo que se enseña al marcar: sin marco, texturas ni capas, que taparían las esquinas. */
+internal fun PhotoEdit.marking() = unshaped().copy(fx = PhotoFx(), layers = null)
 
 private val NAMES = listOf("Arriba a la izquierda", "Arriba a la derecha", "Abajo a la derecha", "Abajo a la izquierda")
 

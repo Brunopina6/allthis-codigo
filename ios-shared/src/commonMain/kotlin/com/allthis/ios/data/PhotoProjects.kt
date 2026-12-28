@@ -34,7 +34,7 @@ data class PhotoProject(
     val file: String = PhotoProjects.ORIGINAL,
 ) {
     /** La versión más antigua que entiende todo lo que lleva. */
-    val needs get() = if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
+    val needs get() = if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
     fun exported(r: PhotoExportRecord) = copy(exports = (exports + r).takeLast(20))
 }
 
@@ -54,8 +54,8 @@ object PhotoProjects {
     const val ORIGINAL = "original.jpg"
     const val FILE = "proyecto.json"
     const val THUMB = "vista-"
-    /** 2: luces, texturas, grano, marcos y los filtros de la segunda tanda. Solo se escribe si la foto lo usa. */
-    const val VERSION = 2
+    /** 2: luces, texturas, grano, marcos y los filtros de la segunda tanda. 3: textos, dibujos y formas encima. Solo se escribe la que la foto necesita. */
+    const val VERSION = 3
     /** Lado mayor de la vista previa y de la miniatura. */
     const val PREVIEW_SIDE = 1600
     const val THUMB_SIDE = 480
@@ -125,7 +125,7 @@ object PhotoProjects {
             ?: return ProjectEntry(id, null, if ((versionOf(text) ?: 0) > VERSION) NEWER else "El archivo del proyecto está dañado; no se ha tocado")
         if (p.version > VERSION) return ProjectEntry(id, null, NEWER)
         if (p.id != id) return ProjectEntry(id, null, "El proyecto no coincide con su carpeta")
-        if (!safeFile(p.file) || p.history.states.any { e -> e.zones.any { it.photo?.safe == false } }) return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
+        if (!safeFile(p.file) || p.history.states.any { e -> e.zones.any { it.photo?.safe == false } || e.layers?.let(PhotoLayers::safe) == false }) return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
         if (!AppDisk.exists(original(p))) return ProjectEntry(id, p.copy(history = p.history.sane()), "Falta la copia de la foto")
         return ProjectEntry(id, p.copy(history = p.history.sane()), null)
     }
@@ -296,6 +296,8 @@ object PhotoExport {
             val plan = PhotoProjects.sourced(p, PhotoGeometry.plan(p.width, p.height, p.history.current, size.side))
             val free = AppDisk.space()?.free
             if (free != null && free < neededBytes(plan.width, plan.height)) return@one ExportResult(null, plan.width, plan.height, 0, "No hay espacio libre suficiente. El proyecto no ha cambiado: libera espacio y vuelve a intentarlo.")
+            // Nunca un archivo sin el texto o los dibujos que lleva la foto.
+            if (p.history.current.layers != null) return@one ExportResult(null, plan.width, plan.height, 0, PhotoLayers.NOT_YET)
             val stop = { cancelled() || !isActive }
             if (stop()) return@one ExportResult(null, plan.width, plan.height, 0, CANCELLED)
             // La copia de trabajo tiene que ser la que se importó: con otra, el recorte y el giro saldrían mal sin avisar.

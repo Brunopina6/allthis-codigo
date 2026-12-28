@@ -1,5 +1,14 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit, E4 (primera parte): la foto guarda sus capas
+- Un proyecto de foto ya puede guardar textos, pegatinas y formas encima (`PhotoLayers`, hasta 100). **Todavía no se añaden desde la pantalla ni
+  se dibujan al exportar**: mientras falte, exportar una foto con capas da un error claro en vez de una foto sin ellas.
+- Los proyectos sin capas se escriben igual que antes; los que las tienen piden la versión 3. Un archivo dañado o de una versión más nueva se
+  avisa y no se toca. Al cambiar la forma de la foto, las capas siguen en su sitio; al copiar el aspecto a otra foto, no se copian.
+- Pruebas en PC: `FotoCapasTest` 6 (el tamaño de letra solo se compara en los textos: en una pegatina no se usa), `EditorFotoTest` 31, `EditorFotoPantallaTest` 20,
+  `EditorPerspectivaTest` 14, `EditorEsquinasTest` 15, `EditorPincelTest` 20, `EditorZonasTest` 9, `VideoColorTest` 13, `EditorEfectosTest` 12, `EditorLotesTest` 25 y
+  `ArquitecturaTest` 3, todas EXIT 0. El Kotlin de iOS compila. Sin probar en iPhone. Falta E4, segunda parte: dibujarlas y exportarlas.
+
 ## 28-dic-2026 · AllEdit, entrega E0: matriz y muestras
 
 - `docs/ALLEDIT_PLAN.md`: cada función de las capturas con su estado real, su criterio de aceptación y el orden E0–E11.
