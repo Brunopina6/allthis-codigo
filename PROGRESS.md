@@ -1,5 +1,13 @@
 # Progreso
 
+## Tu consumo de la luz con el PVPC (28-dic-2026, hecho en el PC)
+- En «Precio de la luz» se abre el CSV de consumo por horas y se ve cuánto habría costado esa energía con el PVPC de cada hora, el reparto en punta, llano y valle, y la diferencia con el precio propio (uno o tres).
+- No se guarda el archivo, ni el CUPS, ni los precios escritos. A REE solo se le piden fechas, en tramos de 30 días (no admite más de 744 horas) y dos años como mucho.
+- Periodos según la tabla del artículo 7.3 de la Circular 3/2020 (BOE-A-2020-1066). Lleva los días de 23 y 25 horas.
+- `ConsumoLuzTest` 8 de 8 y `ConsumoLuzPantallaTest` 4 de 4 (320 y 430, letra al 200 %), con datos inventados. Repetidas `FuncionesInicioTest` y `ArquitecturaTest`, bien.
+- **Sin confirmar:** los nombres exactos de las columnas de cada distribuidora; no se ha encontrado un archivo de muestra público. Se reconocen por el nombre y, si algo es dudoso (hora, varios suministros, cuartos de hora), se dice y no se calcula. **Falta probarlo con un archivo real y en un iPhone.** No va en la IPA 0.21.0 (24).
+- Límites: solo la energía, sin potencia, impuestos ni bono social. Precios de la península.
+
 ## Pagar antes varios préstamos (28-dic-2026, hecho en el PC)
 - Con dos préstamos o más, en «Préstamos e hipotecas» sale una tarjeta: se escribe un extra al mes y dice cuánto se ahorra y cuándo se termina, empezando por el más pequeño o por el de más interés. No guarda ni paga nada, y avisa de que no lleva las comisiones del banco.
 - `data/PayoffPlan.kt` usa el interés mensual del cuadro de siempre. `PlanDeudasTest` 6 de 6: sin extra da los mismos meses e intereses que el cuadro, y un caso hecho a mano. `PlanDeudasPantallaTest` 4 de 4, a 320 y 430 y con letra al 200 %.

@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,6 +116,8 @@ fun ElectricityScreen(data: AppData, store: Store, onBack: () -> Unit) {
     val nowMs = com.allthis.ios.data.Time.millis(now)
     var which by remember { mutableStateOf("Hoy") }
     var permissionMsg by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val use = remember { LightUseState(scope) }
     LaunchedEffect(Unit) { Electricity.refresh(now) }
     val date = if (which == "Hoy") now.date else now.date.plus(1, DateTimeUnit.DAY)
     val day = days.firstOrNull { it.date == date.toString() }
@@ -147,6 +150,7 @@ fun ElectricityScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         Modifier.testTag("luz-actualizar"), icon = AllThisIcons.Refresh)
                 }
             }
+            item { LightUseCard(use) }
             if (day != null) {
                 val cheap = Electricity.cheapest(day.hours).toSet()
                 items(day.hours, key = { it.startMs }) { h ->

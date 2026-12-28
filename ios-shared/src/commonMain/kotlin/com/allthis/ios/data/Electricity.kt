@@ -46,14 +46,17 @@ object Electricity {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun url(date: LocalDate): String =
-        "https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real?start_date=${date}T00:00&end_date=${date}T23:59&time_trunc=hour"
+    fun url(date: LocalDate, to: LocalDate = date): String =
+        "https://apidatos.ree.es/es/datos/mercados/precios-mercados-tiempo-real?start_date=${date}T00:00&end_date=${to}T23:59&time_trunc=hour"
 
     /**
      * Precios de [date] de la respuesta de REE (la serie «PVPC», id 1001; €/MWh → €/kWh). null si no hay PVPC de ese día (aún sin
      * publicar, error o respuesta de otra cosa). Si una hora llegase partida (cuartos de hora), se hace la media.
      */
-    fun parse(text: String, date: String): List<Hour>? {
+    fun parse(text: String, date: String): List<Hour>? = parseDays(text)?.get(date)
+
+    /** Como [parse], con todos los días que traiga la respuesta. */
+    fun parseDays(text: String): Map<String, List<Hour>>? {
         val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         val included = (root["included"] as? JsonArray) ?: return null
         val pvpc = included.mapNotNull { it as? JsonObject }.firstOrNull { o ->
@@ -65,15 +68,15 @@ object Electricity {
             val o = e as? JsonObject ?: return@mapNotNull null
             val v = (o["value"] as? JsonPrimitive)?.doubleOrNull ?: return@mapNotNull null
             val dt = (o["datetime"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-            if (!dt.startsWith(date)) null else Raw(dt, v)
+            if (dt.length < 19) null else Raw(dt, v)
         }
         if (raw.isEmpty()) return null
         // Se agrupa por inicio de la hora con su desfase («…T02:00:00.000+02:00» y «…+01:00» son dos horas distintas el día del cambio).
         return raw.groupBy { it.dt.substring(0, 13) + it.dt.takeLast(6) }.mapNotNull { (_, list) ->
             val first = list.first().dt
             val ms = startMs(first) ?: return@mapNotNull null
-            Hour(first.substring(11, 13).toInt(), ms, list.sumOf { it.v } / list.size / 1000.0)
-        }.sortedBy { it.startMs }
+            first.substring(0, 10) to Hour(first.substring(11, 13).toInt(), ms, list.sumOf { it.v } / list.size / 1000.0)
+        }.groupBy({ it.first }, { it.second }).mapValues { (_, h) -> h.sortedBy { it.startMs } }
     }
 
     /** «2026-12-08T03:00:00.000+01:00» → milisegundos. */

@@ -28,7 +28,7 @@ object GoTo {
         Dest("pantalla:diagnostico", "Diagnóstico", "Ajustes · avisos programados y estado", listOf("diagnostico", "reprogramar", "avisos programados", "estado")),
         Dest("pantalla:papelera", "Eliminados recientemente", "Ajustes · recuperar lo borrado", listOf("papelera", "eliminados", "borrados", "recuperar", "deshacer", "borrado")),
         Dest("pantalla:chequeo", "Chequeo de seguridad", "Ajustes · repasa si todo está a salvo", listOf("chequeo", "revision de seguridad", "seguridad", "a salvo", "contrasena", "proteccion")),
-        Dest("pantalla:luz", "Precio de la luz", "PVPC de hoy y de mañana con las horas más baratas", listOf("luz", "precio de la luz", "pvpc", "electricidad", "tarifa", "hora barata", "lavadora", "kwh")),
+        Dest("pantalla:luz", "Precio de la luz", "PVPC de hoy y de mañana con las horas más baratas", listOf("luz", "precio de la luz", "pvpc", "electricidad", "tarifa", "hora barata", "lavadora", "kwh", "consumo de luz", "datadis", "distribuidora", "comparar tarifa")),
         Dest("pantalla:boveda", "Bóveda", "Documentos y notas cifrados", listOf("boveda", "cifrado", "secreto", "privado")),
         Dest("pantalla:nomina", "Leer una nómina", "Foto o PDF de la nómina a Trabajo", listOf("nomina", "nominas", "leer nomina", "salario", "sueldo")),
         Dest("pantalla:10t", "Certificado 10-T", "Retenciones del año y cuadre con las nóminas", listOf("10-t", "10t", "certificado de retenciones", "retenciones", "renta", "ingresos a cuenta", "cuadre")),

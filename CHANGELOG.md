@@ -3,6 +3,7 @@
 ## Sin publicar
 - Calendario: los documentos salen el día que caducan.
 - Préstamos: cuánto ahorras y cuándo terminas pagando un extra al mes, en dos órdenes distintos.
+- Precio de la luz: abre el CSV de tu consumo por horas y compáralo con el PVPC y con tu tarifa.
 
 ## iPhone 0.21.0 (24) · 28-dic-2026 · versión de prueba, sin publicar
 - CleanThis ya no deja tirar documentos ni fotos que AllThis está usando, y no enseña sus nombres con la sección cerrada.
