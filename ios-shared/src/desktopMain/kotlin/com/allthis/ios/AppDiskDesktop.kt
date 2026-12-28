@@ -83,5 +83,7 @@ actual object AppDisk {
     actual fun leftOut(path: String): Boolean? = if (File(path).exists()) path in out else null
     actual fun leaveOut(path: String, out: Boolean): Boolean { if (!leaves || !File(path).exists()) return false; if (out) this.out += path else this.out -= path; return true }
 
+    actual fun composed(name: String): String = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFC)
+
     actual fun space(): DiskSpace? = fakeSpace ?: base.apply { mkdirs() }.let { DiskSpace(it.totalSpace, it.usableSpace, null) }
 }

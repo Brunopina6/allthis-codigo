@@ -56,6 +56,25 @@ class LimpiezaEnUsoTest {
         assertEquals(1, r.moved); usados.forEach { assertTrue(File(AppDisk.documents(), it).exists(), it) }
     }
 
+    /** iOS puede devolver las tildes separadas de su letra: sigue siendo el mismo archivo. */
+    @Test fun lasTildesNoLoDejanSuelto() {
+        val junto = "Documentos/dddddddddddd-Nómina y contraseña.pdf"; val aparte = java.text.Normalizer.normalize(junto, java.text.Normalizer.Form.NFD); assertTrue(junto != aparte)
+        for ((guardado, disco) in listOf(junto to aparte, aparte to junto)) {
+            val f = pon(disco); val usa = CleanThis.inUse(AppData(docs = listOf(DocItem("n", "Nómina", "x.pdf", guardado))))
+            assertEquals(false, CleanThis.scan(usa, emptySet()).single { it.path.endsWith(".pdf") }.selectable); assertEquals(1, Trash.move(listOf(f.path), usa).refused); f.delete()
+        }
+    }
+
+    /** Todavía no está en los datos, pero alguien lo está usando. */
+    @Test fun loRecienCreadoYLoQueSeComparteNoSePuedeElegir() {
+        val ahora = 1_800_000_000_000; val rato = ahora - 600_000; val viejo = ahora - 3 * 86_400_000L
+        listOf("photos/event-1.jpg", "Grabaciones/importada-1.m4a").forEach { pon(it, rato) }; listOf("photos/event-0.jpg").forEach { pon(it, viejo) }; pon("registro-tecnico.txt", viejo)
+        fun tmp(rel: String, t: Long) = File(AppDisk.temp(), rel).apply { parentFile.mkdirs(); writeBytes(ByteArray(9)); setLastModified(t) }
+        val comparte = tmp("compartir-video-1/a.mp4", viejo); tmp("boveda-1/b.pdf", viejo); tmp("drive-1.allthis", rato); tmp("com.app-Inbox/c.pdf", rato); tmp("com.app-Inbox/d.pdf", viejo); tmp("suelto.bin", rato)
+        assertEquals(setOf("photos/event-0.jpg", "com.app-Inbox/d.pdf", "suelto.bin"), CleanThis.scan(emptySet(), emptySet(), ahora).filter { it.selectable }.map { it.rel }.toSet())
+        assertEquals(1, Trash.move(listOf(comparte.path)).refused)
+    }
+
     /** Un documento y su copia más antigua en Descargas: se propone tirar la copia, nunca el documento. */
     @Test fun deDosIgualesSeQuedaElDocumento() {
         pon("Descargas/viejo.pdf", 1_600_000_000_000); pon(contrato)
@@ -93,7 +112,8 @@ class LimpiezaEnUsoTest {
     @Test fun loCompartidoTampocoEnsenaElNombre() {
         File(AppDisk.temp(), "compartir-1/Informe secreto.pdf").apply { parentFile.mkdirs(); writeBytes(ByteArray(9)) }
         File(AppDisk.temp(), "boveda-1/Clave secreta.txt").apply { parentFile.mkdirs(); writeBytes(ByteArray(9)) }
-        pantalla(cerrada = true) { hasta("grupo"); chip("Temporales"); assertEquals(0, dice("secret")); assertEquals(2, dice("Archivo de una sección protegida")) }
+        File(AppDisk.temp(), "com.app-Inbox/Contrato secreto.pdf").apply { parentFile.mkdirs(); writeBytes(ByteArray(9)) }
+        pantalla(cerrada = true) { hasta("grupo"); chip("Temporales"); assertEquals(0, dice("secret")); assertEquals(3, dice("Archivo de una sección protegida")) }
         // Lo de la bóveda no se enseña nunca aquí.
         pantalla(cerrada = false) { hasta("grupo"); chip("Temporales"); assertEquals(1, dice("Informe secreto")); assertEquals(0, dice("Clave secreta")) }
     }

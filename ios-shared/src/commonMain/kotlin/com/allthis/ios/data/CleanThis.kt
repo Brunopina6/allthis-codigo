@@ -48,9 +48,12 @@ object CleanThis {
         val name = lower.substringAfterLast('/')
         // El modelo de IA local se borra desde el Asistente (así se libera antes de la memoria).
         if (area == DiskArea.CACHES && first == LocalAiModel.FOLDER) return "Modelo de IA: bórralo desde el Asistente"
+        // Lo que se está compartiendo, exportando o descifrando: puede estar en uso, y si queda algo se quita solo al abrir la app.
+        if (area == DiskArea.TMP && (first.startsWith(SharedTemp.folderPrefix) || first.startsWith(SharedTemp.vaultPrefix))) return "Se está compartiendo: se quita solo al volver a abrir AllThis"
         if (area != DiskArea.DOCS) return null
         return when {
             name == Store.FILE || name.startsWith(Store.FILE + ".") -> "Datos de AllThis"
+            lower == "registro-tecnico.txt" || lower == "ultimo-cierre.txt" -> "Registro técnico de AllThis"
             name == DriveSync.FILE -> "Conexión con Google Drive"
             first in setOf("boveda", "bóveda", "vault") -> "Bóveda"
             first in setOf("copias", "backups", "copia") || name.endsWith(".allthis") -> "Copia de seguridad"
@@ -60,6 +63,17 @@ object CleanThis {
             first == VideoProjects.DIR -> "Proyecto del editor de vídeo: bórralo desde el editor"
             name.endsWith(".json") && '/' !in r -> "Datos de AllThis"
             else -> null
+        }
+    }
+
+    private val drafts = setOf("photos", "grabaciones", "escaneos", "pdf")
+    /** Recién hecho y sin apuntar todavía en los datos: una foto de un formulario sin guardar, un audio que se está importando, un archivo recién elegido. */
+    internal fun fresh(area: DiskArea, rel: String, modified: Long, now: Long): Boolean {
+        val first = rel.replace('\\', '/').trimStart('/').substringBefore('/').lowercase(); val age = now - modified
+        return when (area) {
+            DiskArea.DOCS -> first in drafts && age < 24 * 3_600_000L
+            DiskArea.TMP -> (first.startsWith("drive-") || first.startsWith("carpeta-") || first.endsWith("-inbox")) && age < 3_600_000L
+            DiskArea.CACHES -> false
         }
     }
 
@@ -82,29 +96,29 @@ object CleanThis {
      * Todos los archivos de AllThis (sin la papelera ni las descargas en curso). [inUse]: rutas relativas a Documentos que
      * usa alguna sección (notas de voz, escaneos, PDF…): se muestran pero se borran desde su sección.
      */
-    fun scan(inUse: Set<String> = emptySet(), skip: Set<String> = DownloadQueue.activePaths() + LocalAiModel.activePaths()): List<CleanItem> = DiskArea.entries.flatMap { area ->
+    fun scan(inUse: Set<String> = emptySet(), skip: Set<String> = DownloadQueue.activePaths() + LocalAiModel.activePaths() + SharedIntake.working.value, now: Long = Store.now()): List<CleanItem> = DiskArea.entries.flatMap { area ->
         val root = area.root().trimEnd('/')
         AppDisk.list(root).mapNotNull { e ->
             if (e.path in skip) return@mapNotNull null
             val rel = e.path.removePrefix(root).trimStart('/')
             if (area == DiskArea.DOCS && rel.substringBefore('/') == TRASH) return@mapNotNull null
-            val reason = protectedReason(area, rel) ?: if (area == DiskArea.DOCS && rel in inUse) "En uso en AllThis: bórralo desde su sección" else null
+            val reason = protectedReason(area, rel) ?: if (area == DiskArea.DOCS && AppDisk.composed(rel) in inUse) "En uso en AllThis: bórralo desde su sección" else if (fresh(area, rel, e.modified, now)) "Recién creado: puede estar en uso" else null
             CleanItem(e.path, area, rel, e.size, e.modified, group(rel), reason)
         }
     }
 
     /** Archivos que usan las secciones de AllThis (rutas relativas a Documentos): los mismos que lleva la copia de seguridad. */
-    fun inUse(d: AppData): Set<String> = IPhoneBackup.filePaths(d).map { it.trimStart('/') }.toSet()
+    fun inUse(d: AppData): Set<String> = IPhoneBackup.filePaths(d).map { AppDisk.composed(it.trimStart('/')) }.toSet()
 
     internal const val COVERED = "Archivo de una sección protegida"
     /**
-     * Cómo se enseña un archivo. Los de Documentos llevan su nombre de verdad, y los que se están compartiendo pueden llevar el de cualquier sección:
+     * Cómo se enseña un archivo. Los de Documentos llevan su nombre de verdad, y los temporales (elegidos o compartidos) pueden llevar el de cualquier sección:
      * con ella cerrada ([locked]) no se dice. Los de la bóveda, nunca.
      */
     fun shownName(area: String, rel: String, locked: Set<String>): String {
         val r = rel.replace('\\', '/').trimStart('/'); val first = r.substringBefore('/')
         val covered = if (area == DiskArea.DOCS.key) first == Docs.DIR && "files.documents" in locked
-            else first.startsWith(SharedTemp.vaultPrefix) || first.startsWith(SharedTemp.folderPrefix) && locked.isNotEmpty()
+            else area == DiskArea.TMP.key && (first.startsWith(SharedTemp.vaultPrefix) || locked.isNotEmpty())
         return if (covered) COVERED else r.substringAfterLast('/')
     }
 
@@ -178,7 +192,7 @@ object Trash {
             val loc = locate(p)
             if (loc == null) { refused++; continue }
             val (area, rel) = loc
-            if (rel.isEmpty() || rel.split('/').any { it == ".." } || CleanThis.protectedReason(area, rel) != null || (area == DiskArea.DOCS && rel in inUse) ||
+            if (rel.isEmpty() || rel.split('/').any { it == ".." } || CleanThis.protectedReason(area, rel) != null || (area == DiskArea.DOCS && AppDisk.composed(rel) in inUse) ||
                 (area == DiskArea.DOCS && rel.substringBefore('/') == CleanThis.TRASH)) { refused++; continue }
             val size = AppDisk.size(p)
             if (size == null) { failed++; continue }

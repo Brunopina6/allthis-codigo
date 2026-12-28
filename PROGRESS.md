@@ -4,13 +4,16 @@
 - **Fallo real, reproducido:** CleanThis solo protegía notas de voz, escaneos y PDF propios. Los archivos de Documentos, las fotos de cuentas atrás y aparcamientos y la foto de perfil se podían elegir, y «Buscar duplicados» marcaba el documento guardado si había una copia más antigua. Iban a la papelera de AllThis, de donde se pueden restaurar a su sitio.
 - Arreglo: `CleanThis.inUse` usa la misma lista que la copia de seguridad (`IPhoneBackup.filePaths`).
 - Sospecha S5, reproducida y corregida: con Documentos cerrada, CleanThis enseñaba los nombres de sus archivos, también en la papelera y en los temporales de compartir. Los de la bóveda no se enseñan nunca ahí.
-- `LimpiezaEnUsoTest`: 4 de 4 fallaban antes; ahora 4 de 4.
+- `LimpiezaEnUsoTest`: 4 de 4 fallaban antes; ahora 6 de 6. Las dos últimas (tildes y archivos recién creados) se escribieron con el arreglo ya hecho: no se ha visto su fallo.
+- Revisión independiente: 1 alta sin confirmar y 3 medias. Corregidas: las tildes se comparan igual aunque iOS las devuelva separadas, no se puede elegir lo recién creado ni lo que se está compartiendo, y con alguna sección cerrada no se enseña ningún nombre de los temporales.
+- Quedan así a propósito: las descargas de File Finder y lo de «Recibido» se pueden elegir y restaurar. La copia de un archivo elegido hace más de una hora también.
 - S4 (algo recibido con la app bloqueada se copia a «Recibido»): mirado en el código, es a propósito y no enseña nada. S6 (certificado del televisor, como hace adb): leído, sin comprobar.
 
 ## Vídeo: poner color lo aclaraba (28-dic-2026)
 - **Fallo real, confirmado en 52231590266** (iOS 26.5 simulado, `79904fb`): con el compositor propio y todos los mandos a cero, el brillo guardado en el archivo pasaba de 109 a 124, y lo mismo en la vista previa. Está en las IPA 0.18.0, 0.19.0 y 0.20.0. En esa ejecución las comprobaciones de orientación y las tres pruebas de hojas pasaron; solo falló el tono.
 - Arreglo: el compositor trabaja sin gestión de color de Core Image (`NSNull` en el fotograma y en el contexto, destino sin espacio de color). Los ajustes actúan sobre los valores Rec. 709 que entrega AVFoundation.
 - La prueba compara ahora también rojo, verde y azul en cinco sitios, y añade un vídeo etiquetado como Rec. 709.
+- Tras la revisión, la prueba añade un vídeo con matriz 601 y compara los ajustes de verdad (con y sin tabla de color) con la cuenta común.
 - Compila para iOS en Windows. **Pendiente:** que la prueba pase en el simulador, y un vídeo real (también HDR) en un iPhone.
 - iOS 27.0 en GitHub se atascó dos veces sin ejecutar ninguna prueba (52199583273 y 52219325367): la 0.20.0 no está comprobada ahí.
 

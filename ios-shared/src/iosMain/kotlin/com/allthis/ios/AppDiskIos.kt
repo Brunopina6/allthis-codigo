@@ -30,6 +30,7 @@ import platform.Foundation.NSUserDomainMask
 import platform.Foundation.closeFile
 import platform.Foundation.create
 import platform.Foundation.fileHandleForReadingAtPath
+import platform.Foundation.precomposedStringWithCanonicalMapping
 import platform.Foundation.readDataOfLength
 import platform.Foundation.seekToFileOffset
 import platform.Foundation.stringWithContentsOfFile
@@ -148,6 +149,9 @@ actual object AppDisk {
     // Una NSURL recuerda lo que ya ha leído: cada vez, una nueva. Leída y sin la marca, va en la copia.
     actual fun leftOut(path: String): Boolean? = if (!fm.fileExistsAtPath(path)) null else NSURL.fileURLWithPath(path).resourceValuesForKeys(listOf(NSURLIsExcludedFromBackupKey), error = null)?.let { (it[NSURLIsExcludedFromBackupKey] as? NSNumber)?.boolValue ?: false }
     actual fun leaveOut(path: String, out: Boolean): Boolean = fm.fileExistsAtPath(path) && NSURL.fileURLWithPath(path).setResourceValue(NSNumber(bool = out), forKey = NSURLIsExcludedFromBackupKey, error = null) && leftOut(path) == out
+
+    @Suppress("CAST_NEVER_SUCCEEDS")
+    actual fun composed(name: String): String = (name as NSString).precomposedStringWithCanonicalMapping
 
     actual fun space(): DiskSpace? {
         val docs = documents()
