@@ -1,5 +1,11 @@
 # Progreso
 
+## 28-dic-2026 · IPA 0.20.0 (23) hecha; el simulador de iOS 27.0, sin comprobar
+
+- **IPA de la ejecución 52199583273, commit `f074769`:** 43.808.166 bytes, SHA-256 `17f57f50428e62880f49eb3f50ba683315006ed6db6548f217b3e53da8a290f6`. Versión, identificador, arm64 e iOS 17 como mínimo, bien; sin claves ni código de prueba dentro; sin firmar, como siempre. No publicada y **sin probar en un iPhone**.
+- **`simulador` NO vale como comprobado:** agotó las 2 h 30 min. Xcode se quedó parado antes de la primera prueba y la máquina tardó 17 minutos en subir 521 bytes. No se ejecutó ni una prueba y no dice nada de la app. La causa no está demostrada; ese trabajo no esperaba a que bajara la carga y `pantalla` sí. Ahora espera igual. Las pruebas no cambian.
+- Hojas, bloqueo y recorrido completo pasaron en ese simulador por última vez con la 0.19.0 (22) (52154209507).
+
 ## 28-dic-2026 · Vídeo en pantalla en VERDE, y una sospecha nueva: el tono
 
 - **Ejecución 52199583273, commit `f074769`, trabajo `pantalla` (iOS 26.5): PASA.** Las cuatro escenas salen derechas sin color, con color, al quitarlo, al ponerlo otra vez y al recuperarse. Miradas a ojo las 20 fotos: al quitar el color vuelve exactamente la primera.
