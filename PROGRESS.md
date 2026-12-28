@@ -1,5 +1,11 @@
 # Progreso
 
+## 28-dic-2026 · El simulador de iOS 27.0 se atasca; el tono se mide en iOS 26.5
+
+- Ejecución 52219325367, commit `04a0965`. `pantalla` (iOS 26.5): PASA por segunda vez, con el mismo resultado.
+- `simulador` (iOS 27.0): se atascó otra vez al abrir la app, antes de cualquier prueba, y tardó 18 minutos en subir 100 KB. **No se ha comprobado nada en iOS 27.0 con la 0.20.0 (23).** Todo apunta a la máquina, sin demostrar; no se relanza igual.
+- La medición del tono y las tres pruebas de hojas y bloqueo pasan a hacerse también en `pantalla`. Queda fuera el recorrido completo de la app.
+
 ## 28-dic-2026 · IPA 0.20.0 (23) hecha; el simulador de iOS 27.0, sin comprobar
 
 - **IPA de la ejecución 52199583273, commit `f074769`:** 43.808.166 bytes, SHA-256 `17f57f50428e62880f49eb3f50ba683315006ed6db6548f217b3e53da8a290f6`. Versión, identificador, arm64 e iOS 17 como mínimo, bien; sin claves ni código de prueba dentro; sin firmar, como siempre. No publicada y **sin probar en un iPhone**.

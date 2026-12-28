@@ -496,6 +496,20 @@ jobs:
           [ "$codigo" = 0 ] || exit "$codigo"
           # Tiene que haberse ejecutado y pasado: una prueba omitida no vale como comprobada.
           grep -qE "testEnPantallaNoSeGira.* passed" xcodebuild-pantalla.log || { echo "::error::La prueba en pantalla no se ha ejecutado"; exit 1; }
+      # En iOS 26 porque la máquina de iOS 27.0 se atascó dos veces sin llegar a probar nada (52199583273 y 52219325367). Aunque falle lo anterior.
+      - name: Medir la orientación y el tono, y probar las hojas
+        if: ${{ !cancelled() && steps.prueba.outcome != 'skipped' }}
+        timeout-minutes: 40
+        run: |
+          cd iosApp
+          set -o pipefail; codigo=0
+          xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build -resultBundlePath Tono.xcresult -only-testing:AllThisUITests/VideoColorTests/testElColorNoGiraElVideo -only-testing:AllThisUITests/SheetLockTests \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-tono.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|FALLO|TEST (EXECUTE )?(FAILED|SUCCEEDED)" || codigo=$?
+          mkdir -p tono && xcrun xcresulttool export attachments --path Tono.xcresult --output-path tono >/dev/null || true
+          grep -rhE "mismo tono|^DATO|^FALLO" tono --include=*.txt || true
+          exit "$codigo"
       # También si la app se cierra al abrirla la primera vez y la prueba no llega a empezar.
       - name: Sacar las capturas y el registro
         if: always() && steps.sim.outputs.udid != ''
@@ -514,7 +528,9 @@ jobs:
           name: AllThis-ios-pantalla
           path: |
             iosApp/pantalla
+            iosApp/tono
             iosApp/fallos
             iosApp/xcodebuild-compilar.log
             iosApp/xcodebuild-pantalla.log
+            iosApp/xcodebuild-tono.log
           retention-days: 14
