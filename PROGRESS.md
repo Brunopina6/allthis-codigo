@@ -1,5 +1,14 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit, E1: el inicio ya está en la app
+- Herramientas enseña una sola entrada, **AllEdit**: nuevo vídeo, editar foto, nuevo diseño, plantillas, herramientas que abren el editor ya en su sitio
+  y todos los proyectos juntos (filtrar, buscar, nombre, duplicar, otro tamaño, borrar). Los tres editores siguen en el buscador y en los enlaces de antes.
+- Aspecto aprobado por Bruno con una imagen: `ui/AllEditLook.kt`, solo para AllEdit; los colores salen de cada tema y la letra de los dos accesos
+  principales mantiene 4,5 a 1. Se puede proteger entero con Face ID. La limpieza no enseña nombres de proyectos (los archivos se llaman igual en todos).
+- Visto en capturas a 320 y 430, letra 100, 150 y 200 % y 15 temas; corregidos una raya al acabar la luz y «Proyectos» partido a 320.
+- En PC, EXIT 0: `AllEditPantallaTest` 11, `ArquitecturaTest` 3, `MisEspaciosTest` 10 y 16 clases consumidoras (342 pruebas). El Kotlin de iOS compila. **Sin probar en
+  simulador ni iPhone**; falta la batería completa sobre el commit final. La primera imagen de un vídeo se saca cada vez: pendiente guardarla.
+
 ## 28-dic-2026 · AllEdit, E2 (parte sin pantalla): nombre y duplicar en foto y vídeo
 - `PhotoProjects` y `VideoProjects` ya saben cambiar el nombre y duplicar (`ProjectCopy`). La copia lleva el estado de ahora, sin los pasos anteriores, y solo los
   archivos que usa. Antes mira el espacio; si falta sitio o un archivo, lo dice, no deja nada a medias y el original no cambia. **Aún no hay botón.**

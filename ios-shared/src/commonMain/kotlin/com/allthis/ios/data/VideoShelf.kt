@@ -19,7 +19,7 @@ internal object VideoShelf {
     /** [receiving]: cuántos está entregando Fotos. [saving]: ya han llegado y se están mirando y guardando. [id]: el proyecto al que van, o null si es uno nuevo. [note]: algo que decir en el proyecto de esa clave. */
     data class State(
         val receiving: Int = 0, val saving: Boolean = false, val id: String? = null, val deleting: Set<String> = emptySet(), val created: String? = null,
-        val message: String? = null, val note: Pair<String, String>? = null, val changes: Int = 0,
+        val message: String? = null, val note: Pair<String, String>? = null, val changes: Int = 0, val copying: Set<String> = emptySet(),
     ) { val busy: Boolean get() = receiving > 0 || saving }
 
     /** De una vez: más tardan demasiado y no se ven venir. */
@@ -110,6 +110,19 @@ internal object VideoShelf {
         editors[id]?.let { return it(fresh) }
         val e = VideoProjects.open(id).first; val p = e.project ?: return -1; val l = VideoProjects.fit(p, fresh)
         return if (l.isEmpty()) 0 else if (VideoProjects.save(VideoProjects.place(p, l, p.edit.clips.lastIndex)).isSuccess) l.size else -1
+    }
+
+    /** Con lo que quedara sin guardar. De uno en uno: son archivos grandes. */
+    fun duplicate(id: String, ui: CoroutineContext) {
+        if (_state.value.copying.isNotEmpty()) { if (id !in _state.value.copying) say("Ya se está duplicando otro vídeo. Espera a que termine."); return }
+        if (id in _state.value.deleting) return
+        val (e, unsaved) = VideoProjects.open(id); val p = e.project?.takeIf { e.problem == null } ?: return say(e.problem)
+        if (unsaved != null) return say("Tiene cambios sin guardar, así que no se ha duplicado. $unsaved")
+        _state.update { it.copy(copying = it.copying + id, message = null) }
+        work.launch(ui) {
+            val r = try { withContext(Dispatchers.Default) { VideoProjects.duplicate(p) } } catch (_: Exception) { Result.failure(IllegalStateException("No se ha podido duplicar. El original no ha cambiado.")) }
+            _state.update { it.copy(copying = it.copying - id, message = r.fold({ c -> "Copia creada: ${c.name}." }, { x -> x.message }), changes = it.changes + 1) }
+        }
     }
 
     /** Desde aquí el proyecto deja de salir en la lista. */

@@ -63,6 +63,7 @@ object GoTo {
         "agenda.daily" to listOf("resumen", "resumen diario", "mi dia"),
         "auto.places" to listOf("lugares", "casa", "domicilio", "ubicacion"),
         "tools.cleandroid" to listOf("limpiar", "limpieza", "espacio", "duplicados"),
+        OwnNodes.ALLEDIT to listOf("alledit", "all edit", "crear", "estudio", "mis proyectos", "editar"),
         OwnNodes.EDITOR to listOf("editar foto", "editor", "recortar", "enderezar", "girar foto", "filtros", "retocar", "fotos"),
         OwnNodes.DESIGN to listOf("diseno", "disenar", "cartel", "invitacion", "poster", "crear tarjeta", "publicacion", "historia", "felicitacion", "plantilla", "plantillas", "collage", "tarjeta de visita"),
         OwnNodes.VIDEO to listOf("editar video", "video", "videos", "cortar video", "recortar video", "unir videos", "montaje", "montar video", "dividir video"),

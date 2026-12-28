@@ -149,9 +149,11 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     var saveError by remember(id) { mutableStateOf(stillUnsaved) }
     var request by rememberField(ExportRequest(), false, id)
     var askLeave by remember(id) { mutableStateOf(false) }
-    var tab by rememberField("editar", false, id)
+    /** Con qué herramienta se ha entrado desde el inicio de AllEdit. */
+    val start = remember(id) { StudioStart.take(id) }
+    var tab by rememberField(start?.tab ?: "editar", false, id)
     var color by rememberField(ColorView(), false, id)
-    var effect by rememberField(EffectSection.FILTERS, false, id)
+    var effect by rememberField(when (start) { StudioTool.EFFECTS -> EffectSection.OVERLAY; StudioTool.FRAMES -> EffectSection.FRAME; StudioTool.DETAIL -> EffectSection.DETAIL; else -> EffectSection.FILTERS }, false, id)
     /** Vista al 100 % y el punto que se mira. */
     var close by remember(id) { mutableStateOf(false) }
     val looksUi = remember(id) { LooksUi() }
@@ -159,10 +161,10 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     /** Las zonas que había al taparse la pantalla: si mientras tanto se quitó o llegó otra, el número ya no dice cuál era. */
     var zonesLeft by rememberField<List<PhotoZone>?>(null, false, id)
     var brush by rememberField(BrushView(), false, id)
-    val find = remember(id) { FindUi() }
+    val find = remember(id) { FindUi().also { if (start == StudioTool.CUTOUT) it.start(ZoneKind.SUBJECT) } }
     val spot = remember(id) { mutableStateOf(Offset(0.5f, 0.5f)) }
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
-    var shape by rememberField(ShapeTool.CROP, false, id)
+    var shape by rememberField(if (start == StudioTool.TILT) ShapeTool.TILT else ShapeTool.CROP, false, id)
     val corners = remember(id) { CornersUi() }
     /** Null, aún no se sabe; dentro, null si no se puede revelar. */
     var raw by remember(id) { mutableStateOf<Result<RawInfo?>?>(null) }

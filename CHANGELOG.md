@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- **AllEdit**: vídeo, foto y diseño en un mismo sitio, con herramientas directas y todos tus proyectos juntos. Ya se puede cambiar el nombre y duplicar también en foto y vídeo.
 - Calendario: los documentos salen el día que caducan.
 - Préstamos: cuánto ahorras y cuándo terminas pagando un extra al mes, en dos órdenes distintos.
 - Precio de la luz: abre el CSV de tu consumo por horas y compáralo con el PVPC y con tu tarifa.

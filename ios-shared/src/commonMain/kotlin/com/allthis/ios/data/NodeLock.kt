@@ -33,6 +33,8 @@ object NodeLock {
         OwnNodes.PAGES,
         // Reglas (27-dic): lo que buscan y su historial.
         Rules.NODE,
+        // AllEdit (28-dic): los tres editores, sus proyectos, las plantillas y «Mi estilo».
+        OwnNodes.ALLEDIT,
     )
     val protectable: List<String> get() = (own + RecordSpecs.nodes.map { it.nodeId }).distinct()
 

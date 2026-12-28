@@ -16,7 +16,7 @@ import kotlin.coroutines.CoroutineContext
  */
 internal object PhotoShelf {
     /** [receiving]: hay foto elegida y se está trayendo. [created]: recién creado, para abrirlo si la lista sigue a la vista. [changes] sube cada vez que hay que volver a leer la lista. */
-    data class State(val receiving: Boolean = false, val creating: Boolean = false, val deleting: Set<String> = emptySet(), val created: String? = null, val message: String? = null, val changes: Int = 0)
+    data class State(val receiving: Boolean = false, val creating: Boolean = false, val deleting: Set<String> = emptySet(), val created: String? = null, val message: String? = null, val changes: Int = 0, val copying: Set<String> = emptySet())
 
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
@@ -54,6 +54,18 @@ internal object PhotoShelf {
             val r = try { PhotoRenders.one { PhotoProjects.create(path, name) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
             PhotoExport.discard(path)
             _state.update { it.copy(creating = false, created = r.getOrNull()?.id.takeIf { note == null }, message = r.exceptionOrNull()?.let { e -> e.message ?: "No se ha podido abrir esa foto." } ?: note, changes = it.changes + 1) }
+        }
+    }
+
+    /** Con lo que quedara sin guardar. Va en la cola de los dibujos, como las demás copias. */
+    fun duplicate(id: String, ui: CoroutineContext) {
+        if (id in _state.value.copying || id in _state.value.deleting) return
+        val (e, unsaved) = PhotoProjects.open(id); val p = e.project?.takeIf { e.problem == null } ?: return say(e.problem)
+        if (unsaved != null) return say("Tiene cambios sin guardar, así que no se ha duplicado. $unsaved")
+        _state.update { it.copy(copying = it.copying + id, message = null) }
+        work.launch(ui) {
+            val r = try { PhotoRenders.one { PhotoProjects.duplicate(p) } } catch (_: Exception) { Result.failure(IllegalStateException("No se ha podido duplicar. El original no ha cambiado.")) }
+            _state.update { it.copy(copying = it.copying - id, message = r.fold({ c -> "Copia creada: ${c.name}." }, { x -> x.message }), changes = it.changes + 1) }
         }
     }
 

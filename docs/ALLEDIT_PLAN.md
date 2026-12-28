@@ -21,10 +21,10 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 
 | Captura | Función | Estado | Criterio de aceptación |
 |---|---|---|---|
-| 2 | Una sola entrada con Nuevo vídeo, Editar foto y Nuevo diseño | Pendiente (hoy son tres secciones) | Desde AllEdit se llega a los tres en un toque; los enlaces y recientes antiguos siguen abriendo lo mismo |
-| 2 | Proyectos recientes juntos, con miniatura, tipo y fecha | Pendiente (hay tres listas, sin tipo ni fecha) | Fotos, vídeos y diseños ordenados por fecha; listar no cambia ningún archivo (SHA-256 igual) |
+| 2 | Una sola entrada con Nuevo vídeo, Editar foto y Nuevo diseño | Local (E1), sin IPA | Desde AllEdit se llega a los tres en un toque; los enlaces y recientes antiguos siguen abriendo lo mismo |
+| 2 | Proyectos recientes juntos, con miniatura, tipo y fecha | Local (E1), sin IPA | Fotos, vídeos y diseños ordenados por fecha; listar no cambia ningún archivo (SHA-256 igual) |
 | 2 | Recuperar proyectos | A medias: guardado automático; uno dañado se enseña y no se pisa | El dañado sale con su fecha y su motivo. Papelera propia: entrega E11 |
-| 2 | Nombre y duplicar | A medias: solo diseños | También en foto y vídeo; antes de copiar un vídeo se comprueba el espacio |
+| 2 | Nombre y duplicar | Local (E1 y E2), sin IPA | También en foto y vídeo; antes de copiar un vídeo se comprueba el espacio |
 | 1 | Catálogo visual con búsqueda, categorías y favoritas | IPA para diseño (54 plantillas, 8 categorías) | Se abre desde AllEdit y se ve a dos columnas |
 | 1 | Plantillas de foto | Pendiente (E8) | Una foto editada entra en el hueco de una plantilla sin exportar e importar |
 | 1 | Plantillas de vídeo o animadas | Depende de capas, texto y transiciones de vídeo | Plantilla propia con huecos, editable y exportada igual que se ve |
@@ -89,8 +89,9 @@ Nada de esto usará nube, cuentas ni pagos, ni mandará fotos fuera del iPhone.
 
 ## 2. Pantallas y menús
 
-La **distribución** está fijada por Bruno (28-dic, capturas 2, 5, 6 y 7), con los colores del tema de AllThis. El **aspecto** sigue parado
-hasta que vea la tercera propuesta (`MuestrasAllEdit3Test`). Las dos anteriores y los cinco materiales están rechazados.
+La **distribución** está fijada por Bruno (28-dic, capturas 2, 5, 6 y 7), con los colores del tema de AllThis. El **aspecto** está aprobado, con
+dos imágenes suyas (privadas, fuera del repositorio), para el **inicio** (luz suave del tema, dos accesos con degradado, tarjetas claras) y
+para el **editor de vídeo** (fondo carbón neutro, solo ahí). El del **editor de foto** no está aprobado todavía.
 
 **De dónde sale cada cosa.** Lo que hay en AllThis se ha leído en el código. De CapCut solo se sabe lo que enseñan las siete capturas y
 tres artículos suyos (leídos el 28-dic): no se ha recorrido su app. Esos artículos nombran pocos menús del móvil, y lo que cuentan de
@@ -105,7 +106,7 @@ Lo que sigue es, por tanto, un diseño propio, no una copia de sus submenús.
 
 ### 2.1 Árbol de navegación
 
-**Hoy** hay tres secciones separadas (foto, vídeo, diseño), cada una con su lista. Esto es el **objetivo**; las marcas dicen qué falta:
+El inicio ya está en la app (E1). En los editores, esto es el **objetivo**; las marcas dicen qué falta:
 ✔ la función existe, ◐ existe en Diseño y se puede reutilizar, ○ no existe.
 
 ```
@@ -113,9 +114,9 @@ AllEdit
 ├─ Nuevo vídeo ✔ → selector de Apple (solo vídeos) → editor
 ├─ Editar foto ✔ → selector de Apple (una) → editor
 ├─ Nuevo diseño ✔ → medida → editor · Plantillas ✔
-├─ Herramientas: abren el selector y después el editor en esa herramienta ○ (la herramienta ✔, el atajo ○)
-│    Recortar · Filtros · Efectos · Quitar fondo · Unir vídeos · Velocidad · Marcos · Varias fotos
-└─ Proyectos: juntos ○ (hoy, tres listas ✔) → abrir ✔ · borrar con confirmación ✔ · nombre y duplicar (diseño ✔, foto y vídeo ○)
+├─ Herramientas: abren el selector y después el editor en esa herramienta ✔
+│    Recortar · Filtros · Efectos · Quitar fondo (o Zonas, si no hay Vision) · Velocidad · Marcos · Varias fotos · Más
+└─ Proyectos: juntos, con filtro y búsqueda ✔ → abrir · nombre · duplicar · borrar con confirmación ✔
 
 Editor de vídeo
 ├─ Arriba: Cerrar ✔ · medida (Original, 720p, 1080p, 1440p, 4K) y calidad (Alta, Normal, Ligera) ✔ · Exportar ✔ (hoy es una pestaña)

@@ -26,6 +26,9 @@ object OwnNodes {
     /** AllEdit (28-dic): fotos, vídeos y diseños juntos. Es también la sección que se protege con Face ID para los tres editores. */
     internal const val ALLEDIT = "tools.alledit"
 
+    /** Lo que se hace desde AllEdit y no necesita otra entrada en Herramientas. */
+    internal val inAllEdit = setOf(EDITOR, DESIGN, VIDEO)
+
     /** Mis páginas (25-dic): tareas, notas y documentos de un mismo asunto, juntos y sin copiarlos. */
     internal const val PAGES = "mind.pages"
 
@@ -44,6 +47,11 @@ object OwnNodes {
             COMPARE, "NODE-CMP", "Comparar precios", NodeKind.SUBNODE, NodeIds.AREA_SHOPPING, ModuleStatus.IMPLEMENTED,
             functions = listOf("Escanear código o foto", "Buscar por nombre", "Mínimo, media y máximo con su tienda"),
             target = NodeTarget("shopping"), version = "iPhone 0.15",
+        ),
+        NodeEntry(
+            ALLEDIT, "NODE-AED", "AllEdit", NodeKind.SUBNODE, NodeIds.AREA_TOOLS, ModuleStatus.IMPLEMENTED,
+            functions = listOf("Vídeo, foto y diseño en un mismo sitio", "Herramientas y plantillas a un toque", "Todos tus proyectos juntos: abrir, nombrar, duplicar y borrar"),
+            target = NodeTarget("editor"), version = "iPhone 0.22",
         ),
         NodeEntry(
             EDITOR, "NODE-FOT", "Editor de fotos", NodeKind.SUBNODE, NodeIds.AREA_TOOLS, ModuleStatus.IMPLEMENTED,

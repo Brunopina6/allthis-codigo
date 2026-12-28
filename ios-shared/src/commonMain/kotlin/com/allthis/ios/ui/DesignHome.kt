@@ -150,7 +150,7 @@ fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> U
 
 /** [create] devuelve el motivo si no se ha podido crear. */
 @Composable
-private fun NewDesignDialog(close: () -> Unit, create: (String, Int, Int) -> String?) {
+internal fun NewDesignDialog(close: () -> Unit, create: (String, Int, Int) -> String?) {
     var size by rememberField<DesignSize?>(Designs.sizes.first())
     var w by rememberField("")
     var h by rememberField("")

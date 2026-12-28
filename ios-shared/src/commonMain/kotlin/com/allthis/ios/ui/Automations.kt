@@ -56,6 +56,7 @@ import com.allthis.core.designsystem.component.ScreenTopBar
 import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.core.designsystem.component.SwitchRow
 import com.allthis.core.designsystem.icon.AllThisIcons
+import androidx.compose.material.icons.outlined.ContentCut
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.feature.dashboard.TileStyle
 import com.allthis.feature.dashboard.nodeStyle
@@ -105,7 +106,7 @@ import kotlinx.coroutines.launch
 
 /** Estilo de los nodos en las pantallas de área: los del árbol de Android y los que solo existen en el iPhone ([OwnNodes]). */
 internal fun iosNodeStyle(id: String): TileStyle =
-    if (id == OwnNodes.SHORTCUTS) TileStyle(AllThisIcons.Bolt, AllThisColors.YellowContainer, AllThisColors.Yellow) else if (id == OwnNodes.PAGES) TileStyle(AllThisIcons.Text, AllThisColors.SageContainer, AllThisColors.Sage) else if (id == OwnNodes.COMPARE) nodeStyle("shopping.prices") else if (id == OwnNodes.EDITOR) TileStyle(AllThisIcons.Photo, AllThisColors.LavenderContainer, AllThisColors.Lavender) else if (id == OwnNodes.VIDEO) TileStyle(AllThisIcons.Video, AllThisColors.SageContainer, AllThisColors.Sage) else if (id == OwnNodes.DESIGN) TileStyle(AllThisIcons.Image, AllThisColors.YellowContainer, AllThisColors.Yellow) else nodeStyle(id)
+    if (id == OwnNodes.SHORTCUTS) TileStyle(AllThisIcons.Bolt, AllThisColors.YellowContainer, AllThisColors.Yellow) else if (id == OwnNodes.PAGES) TileStyle(AllThisIcons.Text, AllThisColors.SageContainer, AllThisColors.Sage) else if (id == OwnNodes.COMPARE) nodeStyle("shopping.prices") else if (id == OwnNodes.ALLEDIT) TileStyle(androidx.compose.material.icons.Icons.Outlined.ContentCut, AllThisColors.SageContainer, AllThisColors.SageDark) else if (id == OwnNodes.EDITOR) TileStyle(AllThisIcons.Photo, AllThisColors.LavenderContainer, AllThisColors.Lavender) else if (id == OwnNodes.VIDEO) TileStyle(AllThisIcons.Video, AllThisColors.SageContainer, AllThisColors.Sage) else if (id == OwnNodes.DESIGN) TileStyle(AllThisIcons.Image, AllThisColors.YellowContainer, AllThisColors.Yellow) else nodeStyle(id)
 
 private data class Glyph(val icon: ImageVector, val container: Color, val tint: Color)
 

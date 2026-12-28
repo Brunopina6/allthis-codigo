@@ -211,6 +211,8 @@ sealed interface Screen {
     /** Garaje › «Aparcar y trayectos automáticos» con Atajos (10-dic, plan 3.5). */
     data object CarAuto : Screen
     data object CleanThis : Screen
+    /** AllEdit (28-dic): crear, herramientas y todos los proyectos de foto, vídeo y diseño. */
+    data object AllEdit : Screen
     /** Editor de fotos (22-dic): elegir foto y proyectos; [PhotoProject] abre uno. */
     data object PhotoEditor : Screen
     /** Estudio de diseño (23-dic): lista y tamaños; [Design] abre uno. */
@@ -349,6 +351,7 @@ object IosAvailability {
             com.allthis.ios.data.OwnNodes.COMPARE to Screen.PriceCompare,
             com.allthis.ios.data.OwnNodes.PAGES to Screen.Pages,
             // Editor de fotos (22-dic): nodo solo del iPhone en Herramientas.
+            com.allthis.ios.data.OwnNodes.ALLEDIT to Screen.AllEdit,
             com.allthis.ios.data.OwnNodes.EDITOR to Screen.PhotoEditor,
             com.allthis.ios.data.OwnNodes.DESIGN to Screen.Designs,
             com.allthis.ios.data.OwnNodes.VIDEO to Screen.VideoEditor,
@@ -418,7 +421,7 @@ internal fun screenNode(s: Screen): String? = when (s) {
     Screen.FinanceStats, Screen.CsvImport, Screen.Split, Screen.Receipt, Screen.Forecast, Screen.FinanceReport, Screen.BankCapture, Screen.SpendCuts, Screen.SinkingFunds, Screen.SharedSpend -> "finance.main"
     Screen.Payslip, Screen.Cert10T -> "work.main"
     // AllEdit (28-dic): los tres editores, cada proyecto abierto, las plantillas y «Mi estilo» son una sola sección al protegerla.
-    Screen.PhotoEditor, is Screen.PhotoProject, Screen.VideoEditor, is Screen.VideoProject,
+    Screen.AllEdit, Screen.PhotoEditor, is Screen.PhotoProject, Screen.VideoEditor, is Screen.VideoProject,
     Screen.Designs, is Screen.Design, Screen.DesignTemplates, Screen.DesignKit -> com.allthis.ios.data.OwnNodes.ALLEDIT
     // allthis://fichar cambia los fichajes y enseña las horas: con Fichaje protegido, pide Face ID antes (nada se ficha hasta entonces).
     is Screen.Incoming -> when (s.item) {
@@ -956,6 +959,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.BatPrototype -> com.allthis.ios.ui.BatPrototypeScreen(back)
                         is Screen.PhotoActions -> com.allthis.ios.ui.PhotoActionsScreen(store, back, s.sharedPath)
                         Screen.PriceCompare -> com.allthis.ios.ui.PriceCompareScreen(store, go, back)
+                        Screen.AllEdit -> com.allthis.ios.ui.AllEditScreen(go, back)
                         Screen.PhotoEditor -> com.allthis.ios.ui.PhotoEditorHomeScreen({ go(Screen.PhotoProject(it)) }, back)
                         is Screen.PhotoProject -> com.allthis.ios.ui.PhotoEditorScreen(s.id, back)
                         Screen.VideoEditor -> com.allthis.ios.ui.VideoEditorHomeScreen({ go(Screen.VideoProject(it)) }, back)
@@ -1027,7 +1031,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
 private fun AreaScreen(areaId: String, data: com.allthis.ios.data.AppData, store: Store, go: (Screen) -> Unit, back: () -> Unit) {
     val area = NodeTree.byId(areaId)
     // Los apartados de módulos apagados en Ajustes › Módulos no se ven (sus datos siguen ahí). Con los nodos solo del iPhone (10-dic).
-    val all = com.allthis.ios.data.OwnNodes.children(areaId)
+    // Los tres editores están dentro de AllEdit: aquí sale una sola entrada. Siguen en el buscador y en los enlaces de siempre.
+    val all = com.allthis.ios.data.OwnNodes.children(areaId).filter { it.id !in com.allthis.ios.data.OwnNodes.inAllEdit }
     val children = all.filter { it.moduleId == null || it.moduleId !in data.disabledModules }
     // Rediseño (orden 6): las áreas largas (Herramientas) se buscan por nombre o por lo que hacen.
     var query by androidx.compose.runtime.saveable.rememberSaveable(areaId) { androidx.compose.runtime.mutableStateOf("") }

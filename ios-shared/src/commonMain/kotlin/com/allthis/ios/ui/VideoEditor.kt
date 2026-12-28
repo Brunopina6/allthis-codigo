@@ -98,7 +98,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     }
     // Lo que ya no usa ningún paso se quita al abrir, cuando no hay nada a medias.
     val desk = remember(id) { VideoDesk(if (stillUnsaved == null && !PhotoExporter.busy && VideoShelf.state.value.let { !it.busy || it.id != id }) VideoProjects.tidy(loaded) else loaded, stillUnsaved) }
-    var tab by rememberField("montaje", false, id); val band = remember(id) { TimelineView() }
+    val start = remember(id) { StudioStart.take(id) }; var tab by rememberField(start?.tab ?: "montaje", false, id); val band = remember(id) { TimelineView() }
     var ask by rememberField(VideoRequest(), false, id)
     var askLeave by remember(id) { mutableStateOf(false) }
     var color by rememberField(ColorView(), false, id); var part by rememberField(VideoColorPart.FILTERS, false, id); val looks = remember(id) { LooksUi() }
