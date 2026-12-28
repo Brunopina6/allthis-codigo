@@ -329,14 +329,14 @@ jobs:
           xcrun simctl terminate "$UDID" com.allthis.ios
           vm_stat | head -5; sysctl vm.swapusage
       # Lo que se está comprobando va primero y se guarda en cuanto acaba: pase lo que pase después, queda la prueba.
-      - name: Probar el vídeo y las hojas
+      - name: Probar el vídeo, las fotos con capas y las hojas
         id: primero
         timeout-minutes: 45
         run: |
           cd iosApp
           set -o pipefail
           xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build -resultBundlePath Primero.xcresult -only-testing:AllThisUITests/VideoColorTests -only-testing:AllThisUITests/SheetLockTests \
+            -derivedDataPath build -resultBundlePath Primero.xcresult -only-testing:AllThisUITests/VideoColorTests -only-testing:AllThisUITests/PhotoLayersTests -only-testing:AllThisUITests/SheetLockTests \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-primero.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|FALLO|TEST (EXECUTE )?(FAILED|SUCCEEDED)"
           if grep -qE "testEnPantallaNoSeGira.* skipped" xcodebuild-primero.log; then echo "::warning::SIN COMPROBAR aquí el vídeo en pantalla: vale lo que diga el trabajo «pantalla»"; fi
@@ -359,7 +359,7 @@ jobs:
         run: |
           cd iosApp
           if ! xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-               -derivedDataPath build -resultBundlePath Resultados.xcresult -skip-testing:AllThisUITests/VideoColorTests -skip-testing:AllThisUITests/SheetLockTests \
+               -derivedDataPath build -resultBundlePath Resultados.xcresult -skip-testing:AllThisUITests/VideoColorTests -skip-testing:AllThisUITests/PhotoLayersTests -skip-testing:AllThisUITests/SheetLockTests \
                CODE_SIGNING_ALLOWED=NO >xcodebuild.log 2>&1; then
             grep -E "error|failed|No aparece|XCTAssert" xcodebuild.log | tail -40
             tail -60 xcodebuild.log
@@ -497,14 +497,14 @@ jobs:
           # Tiene que haberse ejecutado y pasado: una prueba omitida no vale como comprobada.
           grep -qE "testEnPantallaNoSeGira.* passed" xcodebuild-pantalla.log || { echo "::error::La prueba en pantalla no se ha ejecutado"; exit 1; }
       # En iOS 26 porque la máquina de iOS 27.0 se atascó dos veces sin llegar a probar nada (52199583273 y 52219325367). Aunque falle lo anterior.
-      - name: Medir la orientación y el tono, y probar las hojas
+      - name: Medir la orientación y el tono, y probar las fotos con capas y las hojas
         if: ${{ !cancelled() && steps.prueba.outcome != 'skipped' }}
         timeout-minutes: 40
         run: |
           cd iosApp
           set -o pipefail; codigo=0
           xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build -resultBundlePath Tono.xcresult -only-testing:AllThisUITests/VideoColorTests/testElColorNoGiraElVideo -only-testing:AllThisUITests/SheetLockTests \
+            -derivedDataPath build -resultBundlePath Tono.xcresult -only-testing:AllThisUITests/VideoColorTests/testElColorNoGiraElVideo -only-testing:AllThisUITests/PhotoLayersTests -only-testing:AllThisUITests/SheetLockTests \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-tono.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|FALLO|TEST (EXECUTE )?(FAILED|SUCCEEDED)" || codigo=$?
           mkdir -p tono && xcrun xcresulttool export attachments --path Tono.xcresult --output-path tono >/dev/null || true

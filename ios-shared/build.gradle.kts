@@ -55,7 +55,10 @@ kotlin {
                 implementation(compose.desktop.currentOs)
             }
         }
+        // Los mismos casos con una foto, en el PC y en el iPhone simulado. No entran en la app de un iPhone de verdad (iosArm64).
+        val iosSimulatorArm64Main by getting { kotlin.srcDir("src/comprobaciones/kotlin") }
         val desktopTest by getting {
+            kotlin.srcDir("src/comprobaciones/kotlin")
             dependencies {
                 implementation(kotlin("test"))
                 implementation(compose.desktop.uiTestJUnit4)

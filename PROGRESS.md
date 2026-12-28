@@ -1,5 +1,12 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit E6: prueba común de la foto con capas (falta ejecutarla en el iPhone simulado)
+- `PhotoCases.kt` lleva los mismos casos al PC y al iPhone simulado, con fotos ficticias: capas (texto, formas, dibujo y otra foto), guardada tumbada, girada, en espejo y
+  recortada, con partes transparentes, otra foto detrás, letra propia, plantilla y fotos grandes. Mira colores y sitios, y compara lo que se ve con el archivo.
+- En PC, EXIT 0 con 12 MP. Allí la foto tumbada no se prueba, porque ese motor no lee el giro apuntado; en el iPhone simulado sí, y además 49 MP con tiempo y memoria.
+- `PhotoCheck.kt`, `PhotoCheckView.swift` y `PhotoLayersTests.swift` solo van en la app del simulador. Kotlin de iOS compila (EXIT 0); lo de Swift y la prueba, sin ejecutar
+  hasta la próxima subida a GitHub. La memoria del simulador orienta, pero no dice si 49 MP caben en un iPhone.
+
 ## 28-dic-2026 · AllEdit: batería entera y diez fallos de la revisión
 - Sobre el commit `a12a04a`: 255 clases y 3.503 pruebas descubiertas; 3.498 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`, que
   necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas cuando se piden).

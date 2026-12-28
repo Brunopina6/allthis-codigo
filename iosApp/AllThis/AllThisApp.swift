@@ -28,7 +28,7 @@ struct AllThisApp: App {
     /// La app. En el iPhone simulado, una prueba puede pedir en su lugar una comprobación con piezas reales de iOS.
     @ViewBuilder private var content: some View {
         #if targetEnvironment(simulator)
-        if VideoCheckView.wanted { VideoCheckView() } else if let n = VideoCheckView.scene { VideoSceneView(number: n) } else if SheetCheckView.wanted != nil { SheetCheckView() } else { ComposeView().ignoresSafeArea(.all) }
+        if VideoCheckView.wanted { VideoCheckView() } else if let n = VideoCheckView.scene { VideoSceneView(number: n) } else if PhotoCheckView.wanted { PhotoCheckView() } else if SheetCheckView.wanted != nil { SheetCheckView() } else { ComposeView().ignoresSafeArea(.all) }
         #else
         ComposeView().ignoresSafeArea(.all)
         #endif

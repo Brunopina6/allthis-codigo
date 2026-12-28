@@ -209,7 +209,7 @@ desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es a
 | E2 | Nombre y duplicar en foto y vídeo, miniatura de vídeo guardada, tira de plantillas, ficha en Inicio | E1 |
 | E3 | Exportar arriba en foto y vídeo, fila de música, vista previa según la forma del vídeo, panel de recorte aparte, nombres visibles al 200 % | E0 |
 | E4–E5 | Capas en foto (guardado y exportación) y pestaña «Añadir» | E0 |
-| E6 | Foto con capas en simulador y iPhone, 12 y 48 MP | E5 |
+| E6 | Foto con capas en simulador y iPhone, 12 y 48 MP. Prueba escrita y pasada en PC; falta ejecutarla en el simulador y verla en un iPhone | E5 |
 | E7–E8 | Fotos sueltas, logos y letras propias; foto en plantilla; recibir una imagen de otra app (hecho en PC) | E5 |
 | E9 | Prueba de vídeo con varios trozos, sonido y música; después 4c, 4d y 4e | Vídeo real de Bruno para darlo por bueno |
 | E10 | Fotos como trozo, fondo, capas con texto y pegatinas (4f, 4g), transiciones (4h) | E9 |
