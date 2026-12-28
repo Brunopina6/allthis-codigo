@@ -37,17 +37,18 @@ object LoanInput {
     }
 
     /**
-     * Capital pendiente hoy: el del cuadro tras la última cuota vencida o, si después de esa cuota el banco ha comunicado otro
-     * («Capital del banco», hasta hoy incluido), el del banco. Antes, con «0 €» del banco se seguía enseñando el pendiente de la
-     * última cuota del cuadro.
+     * Capital pendiente hoy: el del cuadro tras la última cuota vencida, con lo apuntado desde entonces hasta hoy por orden: el
+     * «Capital del banco» lo sustituye y una amortización anticipada lo baja (28-dic: antes no bajaba hasta la cuota siguiente).
      */
     fun pending(r: Rec, table: LoanTable, today: kotlinx.datetime.LocalDate): Long {
         val lastRow = table.rows.lastOrNull { it.date <= today }?.date
-        val check = r.entries.filter { it.note == LoanEvents.CHECK && it.cents != null }
-            .mapNotNull { e -> Days.parse(e.date)?.let { it to e.cents!! } }
-            .filter { (d, _) -> d <= today && (lastRow == null || d > lastRow) }
-            .maxByOrNull { it.first }
-        return check?.second ?: table.pending(today, r.amountCents ?: 0)
+        return LoanEvents.of(r).filter { it.date <= today && (lastRow == null || it.date > lastRow) }.sortedBy { it.date }.fold(table.pending(today, r.amountCents ?: 0)) { owed, e ->
+            when (e.kind) {
+                LoanMath.Kind.CHECK -> if (e.cents >= 0) e.cents else owed
+                LoanMath.Kind.EXTRA -> owed - e.cents.coerceIn(0, owed)
+                else -> owed
+            }
+        }
     }
 }
 

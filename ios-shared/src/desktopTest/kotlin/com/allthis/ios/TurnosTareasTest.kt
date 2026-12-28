@@ -54,6 +54,15 @@ class TurnosTareasTest {
         val r = s.ver(id); s.saveRec(r.copy(title = "Fregar los platos")); assertTrue(Turns.SKIP !in s.ver(id).extra)
     }
 
+    /** Si se va quien tenía el turno, sigue quien iba detrás; no repite quien acaba de hacerla. */
+    @Test fun siSeVaUnaPersonaSigueLaDeDetras() {
+        for ((nueva, toca) in listOf("Ana, Marta" to "Marta", "Marta, Ana, Iker" to "Marta", "Iker, Ana" to "Ana", "Iker, Pau" to "Iker")) {
+            val s = Store(); val id = s.saveRec(tarea("Ana, Luis, Marta")); s.recAction(id); val r = s.ver(id); assertEquals("Luis", Turns.next(r))
+            s.saveRec(r.copy(extra = r.extra + (Turns.KEY to nueva))); assertEquals(toca, Turns.next(s.ver(id)), nueva)
+        }
+        val muchos = (1..15).map { "Persona $it" }; assertEquals(muchos, Turns.people(tarea(muchos.joinToString())), "Nadie se queda fuera sin decirlo")
+    }
+
     @Test fun pasarTurnoYDondeSeDice() {
         val s = Store(); val id = s.saveRec(tarea(" Ana ,, ana; Luis", listOf("2026-01-01"))); assertEquals(listOf("Ana", "Luis"), Turns.people(s.ver(id)))
         s.passTurn(id); assertEquals("Luis", Turns.next(s.ver(id)))

@@ -66,7 +66,7 @@ class ConsumoLuzTest {
         val largo = mapOf("2026-10-25" to precios(listOf(0, 1, 2) + (2..23)))
         val seguido = LightUse.cost(LightUse.parse(cab + dia("2026/10/25", 1..25)), largo)
         val filas = dia("2026/10/25").lines(); val repetido = LightUse.cost(LightUse.parse(cab + (filas.take(3) + filas[2] + filas.drop(3)).joinToString("\n")), largo)
-        for (c in listOf(seguido, repetido)) { assertEquals(25, c.hours); assertEquals(0, c.unpriced + c.repeated); casi(0.1 * 3.25, c.pvpc) }
+        for (c in listOf(seguido, repetido)) { assertEquals(25, c.hours); assertEquals(0, c.unpriced); casi(0.1 * 3.25, c.pvpc) }
         val corto = mapOf("2026-03-29" to precios(listOf(0, 1) + (3..23))); val otro = "\n" + dia("2026/03/30")
         val a = LightUse.cost(LightUse.parse(cab + dia("2026/03/29", 1..23) + otro), corto)
         val b = LightUse.cost(LightUse.parse(cab + (dia("2026/03/29").lines() - dia("2026/03/29").lines()[2]).joinToString("\n") + otro), corto)
@@ -74,8 +74,23 @@ class ConsumoLuzTest {
     }
 
     @Test fun loRepetidoNoSeCobraDosVeces() {
-        val c = LightUse.cost(LightUse.parse(cab + dia("2026/12/16") + "\n" + dia("2026/12/16")), mapOf("2026-12-16" to precios()))
-        assertEquals(24, c.hours); assertEquals(24, c.repeated); casi(0.3, c.pvpc)
+        val r = LightUse.parse(cab + dia("2026/12/16") + "\n" + dia("2026/12/16")); val c = LightUse.cost(r, mapOf("2026-12-16" to precios()))
+        assertEquals(24, c.hours); assertEquals(24, r.repeated); casi(0.3, c.pvpc)
+    }
+
+    @Test fun loRepetidoTampocoSumaEnElTotal() {
+        val r = LightUse.parse(cab + dia("2026/12/16") + "\n" + dia("2026/12/16")); assertEquals(24, r.slots.size); casi(2.4, r.kwh)
+        val largo = LightUse.parse(cab + dia("2026/10/25", 1..25) + "\n" + dia("2026/10/25", 1..25)); assertEquals(25, largo.slots.size)
+    }
+
+    @Test fun enWhElPuntoPuedeSerDeMiles() {
+        fun wh(vararg v: String) = LightUse.parse("Fecha;Hora;Consumo (Wh)\n" + v.withIndex().joinToString("\n") { (i, x) -> "16/12/2026;${24 - i};$x" }).kwh
+        casi(1.484, wh("250", "1.234")); casi(1.484, wh("250", "1,234")); casi(0.2505, wh("250,5")); casi(0.25, wh("250,000")); casi(0.000123, wh("0,123"))
+    }
+
+    /** Desde 0, el día de 25 horas llega hasta la 24. */
+    @Test fun contadoDesdeCeroConElCambioDeHora() {
+        val r = LightUse.parse(cab + dia("2026/10/24", 0..23) + "\n" + dia("2026/10/25", 0..24)); assertNull(r.error); assertEquals(49, r.slots.size); assertEquals(24, r.slots.last().start)
     }
 
     @Test fun periodosDelBoe() {

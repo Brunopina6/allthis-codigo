@@ -9,9 +9,8 @@ object Turns {
     const val KEY = "turns"
     /** Cuántas veces del historial van antes del primer turno (puede ser negativo al pasar turno). */
     const val SKIP = "turnsSkip"
-    private const val MAX = 12
 
-    fun parse(s: String?): List<String> = s.orEmpty().split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }.take(MAX)
+    fun parse(s: String?): List<String> = s.orEmpty().split(',', ';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
     /** Con una sola persona no hay turnos. */
     fun people(r: Rec): List<String> = if (r.kind != "lasttime") emptyList() else parse(r.extra[KEY]).takeIf { it.size > 1 }.orEmpty()
 
@@ -24,13 +23,14 @@ object Turns {
     fun pass(r: Rec): Rec = if (people(r).isEmpty()) r else at(r, skip(r) - 1)
     private fun at(r: Rec, skip: Int) = r.copy(extra = r.extra + (SKIP to skip.toString()))
 
-    /** Al guardar la ficha: si cambia la lista, sigue tocándole a la misma persona (o a quien ocupa su sitio, si solo cambia el nombre); si no, empieza la primera. */
+    /** Al guardar la ficha: si cambia la lista, sigue tocándole a la misma persona o, si solo cambia su nombre, a quien ocupa su sitio. Si ya no está, a la que iba detrás. */
     fun saved(prev: Rec?, r: Rec): Rec {
         val p = people(r)
         if (p.isEmpty()) return if (SKIP in r.extra) r.copy(extra = r.extra - SKIP) else r
         if (prev != null && people(prev) == p) return r
         val old = prev?.let(::people).orEmpty(); val n = prev?.let(::next)
-        val i = p.indexOfFirst { it.equals(n, ignoreCase = true) }.takeIf { it >= 0 } ?: if (old.size == p.size) old.indexOf(n) else 0
+        val renamed = old.size == p.size && old.indices.all { old[it].equals(p[it], ignoreCase = true) != (old[it] == n) }
+        val i = if (renamed) old.indexOf(n) else prev?.let(::order).orEmpty().firstNotNullOfOrNull { o -> p.indexOfFirst { it.equals(o, ignoreCase = true) }.takeIf { it >= 0 } } ?: 0
         return at(r, r.history.size - i)
     }
 }

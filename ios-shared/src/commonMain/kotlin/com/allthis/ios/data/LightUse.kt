@@ -14,8 +14,8 @@ object LightUse {
     /** [start]: hora en que empieza (0–24; en el día de 25 horas puede contar hasta 24). [turn]: 1 si esa hora ya había salido ese día. */
     data class Slot(val date: String, val start: Int, val kwh: Double, val turn: Int = 0)
 
-    /** [skipped]: filas que no se entienden. [estimated]: horas que la distribuidora estimó. [unitGuessed]: el archivo no dice la unidad. */
-    data class Read(val slots: List<Slot> = emptyList(), val skipped: Int = 0, val estimated: Int = 0, val unitGuessed: Boolean = false, val error: String? = null) {
+    /** [skipped]: filas que no se entienden. [repeated]: horas que salían otra vez y no se cuentan. [estimated]: horas que la distribuidora estimó. [unitGuessed]: el archivo no dice la unidad. */
+    data class Read(val slots: List<Slot> = emptyList(), val skipped: Int = 0, val estimated: Int = 0, val unitGuessed: Boolean = false, val repeated: Int = 0, val error: String? = null) {
         val from: String? get() = slots.minOfOrNull { it.date }
         val to: String? get() = slots.maxOfOrNull { it.date }
         val kwh: Double get() = slots.sumOf { it.kwh }
@@ -72,9 +72,13 @@ object LightUse {
         val how = head.indexOfFirst { "obtencion" in it || "obtain" in it || it == "real estimado" }
         val wh = "wh" in head[use]; val kilo = "kwh" in head[use]
         class Raw(val date: String, val hour: Int, val kwh: Double, val guess: Boolean)
+        // En Wh los miles son normales: «1.234» junto a «250» son mil doscientos treinta y cuatro. Si todos llevan tres cifras detrás, son decimales.
+        val cells = if (wh && !kilo) rows.mapNotNull { it.getOrNull(use)?.trim()?.takeIf { v -> v.isNotEmpty() } } else emptyList()
+        val thousands = cells.any(thousand::matches) && cells.any { it != "0" && it.all(Char::isDigit) } && cells.none { decimal.matches(it) }
+        fun amount(s: String) = number(if (thousands && thousand.matches(s.trim())) s.filter(Char::isDigit) else s)
         var skipped = 0
         val raw = rows.mapNotNull { r ->
-            val d = r.getOrNull(date)?.let(BankCsv::date); val h = r.getOrNull(hour)?.trim().orEmpty(); val v = number(r.getOrNull(use).orEmpty())
+            val d = r.getOrNull(date)?.let(BankCsv::date); val h = r.getOrNull(hour)?.trim().orEmpty(); val v = amount(r.getOrNull(use).orEmpty())
             val parts = h.split(':')
             if (parts.size > 1 && parts.drop(1).any { (it.toIntOrNull() ?: 0) != 0 }) return Read(error = "El archivo viene por cuartos de hora o por minutos. Descarga el consumo por horas.")
             val n = parts[0].toIntOrNull()
@@ -83,16 +87,24 @@ object LightUse {
         }
         if (raw.isEmpty()) return Read(skipped = skipped, error = "No se ha podido leer ninguna hora del archivo.")
         // Lo normal es numerar por el final (de 1 a 24); otros, por el principio (de 0 a 23). Sin un 0 ni un 24 no se puede saber.
-        val zero = raw.any { it.hour == 0 }; val last = raw.any { it.hour >= 24 }
+        // Desde 0, el día de 25 horas llega a la 24.
+        val zero = raw.any { it.hour == 0 }; val last = raw.any { it.hour >= 24 && !(zero && it.hour == 24 && longDay(it.date)) }
         if (zero == last) return Read(skipped = skipped, error = "No se sabe si las horas del archivo empiezan en 0 o en 1. Descarga al menos un día completo.")
-        val seen = HashMap<Pair<String, Int>, Int>()
-        val slots = raw.map { r ->
+        // Una hora solo sale dos veces el día de 25 horas, si se escribe la del reloj (de 2 a 3) y no se cuenta seguido hasta 25.
+        val running = raw.filter { (if (zero) it.hour else it.hour - 1) == 24 }.map { it.date }.toSet()
+        val seen = HashMap<Pair<String, Int>, Int>(); var repeated = 0; var guessed = 0
+        val slots = raw.mapNotNull { r ->
             val s = if (zero) r.hour else r.hour - 1
             val t = seen[r.date to s] ?: 0; seen[r.date to s] = t + 1
-            Slot(r.date, s, r.kwh, t)
+            if (t > 0 && !(t == 1 && s == 2 && longDay(r.date) && r.date !in running)) { repeated++; null }
+            else { if (r.guess) guessed++; Slot(r.date, s, r.kwh, t) }
         }
-        return Read(slots, skipped, raw.count { it.guess }, !wh)
+        return Read(slots, skipped, guessed, !wh, repeated)
     }
+    private val thousand = Regex("[1-9]\\d{0,2}[.,]\\d{3}")
+    private val decimal = Regex("0[.,]\\d+|\\d+[.,](\\d{1,2}|\\d{4,})")
+    /** El último domingo de octubre tiene 25 horas. */
+    private fun longDay(date: String): Boolean = Days.parse(date)?.let { it.month.ordinal == 9 && it.day >= 25 && it.dayOfWeek == DayOfWeek.SUNDAY } == true
 
     /** «0,123», «0.123», «1.234,5». Con un solo signo es el decimal: en una hora no se gastan miles de kWh. Negativos, no. */
     fun number(s: String): Double? {
@@ -135,8 +147,8 @@ object LightUse {
 
     fun url(b: Pair<LocalDate, LocalDate>): String = Electricity.url(b.first, b.second)
 
-    /** [hours]: horas comparadas. [unpriced]: horas sin precio. [repeated]: horas que salían dos veces (vale la primera). */
-    data class Cost(val kwh: Map<Period, Double>, val pvpc: Double, val hours: Int, val unpriced: Int, val repeated: Int) {
+    /** [hours]: horas comparadas. [unpriced]: horas sin precio. */
+    data class Cost(val kwh: Map<Period, Double>, val pvpc: Double, val hours: Int, val unpriced: Int) {
         val total: Double get() = kwh.values.sum()
         /** Lo que habría costado la misma energía con otros precios (€/kWh). */
         fun at(price: Map<Period, Double>): Double = kwh.entries.sumOf { (p, k) -> k * (price[p] ?: 0.0) }
@@ -144,22 +156,20 @@ object LightUse {
 
     fun cost(r: Read, prices: Map<String, List<Electricity.Hour>>): Cost {
         val kwh = Period.entries.associateWith { 0.0 }.toMutableMap()
-        var eur = 0.0; var hours = 0; var unpriced = 0; var repeated = 0
+        var eur = 0.0; var hours = 0; var unpriced = 0
         for ((date, slots) in r.slots.groupBy { it.date }) {
             val day = Days.parse(date); val ree = prices[date].orEmpty()
             if (day == null || ree.isEmpty()) { unpriced += slots.size; continue }
             // En los días de 23 y 25 horas hay quien cuenta seguido (1–25) y quien repite o se salta la hora del reloj.
             val counted = ree.size == 24 || slots.maxOf { it.start } + 1 == ree.size
             for (s in slots) {
-                val twice = ree.count { it.hour == s.start } > 1
-                if (s.turn > 0 && (counted || !twice)) { repeated++; continue }
                 val h = if (counted) ree.getOrNull(s.start) else ree.filter { it.hour == s.start }.getOrNull(s.turn)
                 if (h == null) { unpriced++; continue }
                 eur += s.kwh * h.eurKwh; hours++
                 val p = period(day, h.hour); kwh[p] = kwh.getValue(p) + s.kwh
             }
         }
-        return Cost(kwh, eur, hours, unpriced, repeated)
+        return Cost(kwh, eur, hours, unpriced)
     }
 
     /** «1.234,5 kWh». */

@@ -121,7 +121,7 @@ private fun budgetColor(s: BudgetState): Color = when {
 /** Presupuestos del mes en Finanzas, con su cápsula. */
 @Composable
 fun BudgetCards(data: AppData, year: Int, month: Int, onManage: () -> Unit) {
-    val states = Budgets.states(data.records, data.movements, year, month)
+    val states = Budgets.states(data.records, data.movements, year, month, Format.today())
     AllThisCard(Modifier.fillMaxWidth().testTag("presupuestos")) {
         BesideOrBelow({ m -> WordText("Presupuestos", m, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), AllThisColors.Ink) }) {
             SubtleButton(if (states.isEmpty()) "Poner límites ›" else "Cambiar ›", onManage)

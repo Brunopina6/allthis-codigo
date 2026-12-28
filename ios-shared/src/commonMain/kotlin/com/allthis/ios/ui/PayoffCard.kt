@@ -41,7 +41,7 @@ internal fun PayoffCard(data: AppData) {
         plans.take(if (same) 1 else 2).forEach { (o, r) ->
             Column(Modifier.fillMaxWidth().padding(top = 8.dp).testTag("plan-${o.name}")) {
                 Text(if (same) "Las dos formas de ordenarlos coinciden" else o.label, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold)
-                val sooner = base.months - r.months; val end = PayoffPlan.endOf(loans, r)?.let { Format.month(it.year, it.month.ordinal + 1).lowercase() }
+                val sooner = base.months - r.months; val end = r.end?.let { Format.month(it.year, it.month.ordinal + 1).lowercase() }
                 Text("Ahorras ${Format.money(base.interest - r.interest)} de intereses" + (if (sooner > 0) " y terminas ${months(sooner)} antes" else "") + (end?.let { ", en $it." } ?: "."), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink)
                 Text("Orden: " + r.ends.joinToString(" → ") { (t, m) -> "$t (${months(m)})" }, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             }

@@ -2,7 +2,6 @@ package com.allthis.ios.data
 
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.monthsUntil
 import kotlinx.datetime.plus
 
 /**
@@ -12,19 +11,29 @@ import kotlinx.datetime.plus
 object PayoffPlan {
     enum class Order(val label: String) { SMALL("Primero el más pequeño"), RATE("Primero el de más interés") }
 
-    /** [wait]: meses que faltan para su primera cuota. */
+    /** [left]: cuotas que quedan después de hoy. [wait]: meses naturales entre la primera cuota de todas y la suya. [next]: su próxima cuota. */
     data class Loan(val id: String, val title: String, val balance: Long, val ratePpm: Long, val payment: Long, val left: Int, val wait: Int = 0, val next: LocalDate? = null)
 
-    /** [ends]: título y en qué mes termina cada uno, por orden. */
-    data class Result(val months: Int, val interest: Long, val ends: List<Pair<String, Int>>)
+    /** [ends]: título y en qué mes termina cada uno, por orden. [end]: el día de la última cuota de todas; null si no se sabe. */
+    data class Result(val months: Int, val interest: Long, val ends: List<Pair<String, Int>>, val end: LocalDate? = null)
 
     /** Los que aún se pagan, como están hoy. Sin datos para el cuadro no se inventan. */
-    fun loans(records: List<Rec>, today: LocalDate): List<Loan> = records.filter { it.kind == "loan" && !it.done }.mapNotNull { r ->
-        val t = LoanCalc.of(r) ?: return@mapNotNull null
-        val next = t.next(today) ?: return@mapNotNull null
-        val balance = LoanInput.pending(r, t, today); if (balance <= 0) return@mapNotNull null
+    fun loans(records: List<Rec>, today: LocalDate): List<Loan> {
+        val l = records.filter { it.kind == "loan" && !it.done }.mapNotNull { loan(it, today) }
+        // Los meses se cuentan por el calendario: el de la primera cuota que venga o, si aún falta más, desde el mes que viene.
+        val first = minOf(l.minOfOrNull { month(it.next!!) } ?: return l, month(today) + 1)
+        return l.map { it.copy(wait = month(it.next!!) - first) }
+    }
+    private fun month(d: LocalDate) = d.year * 12 + d.month.ordinal
+
+    /** La cuota de hoy ya cuenta como pagada, igual que en el pendiente. Lo apuntado para más adelante no entra ([later]). */
+    private fun loan(rec: Rec, today: LocalDate): Loan? {
+        val r = rec.copy(entries = rec.entries.filter { e -> Days.parse(e.date)?.let { it <= today } != false })
+        val t = LoanCalc.of(r) ?: return null
+        val rows = t.rows.filter { it.date > today }; val next = rows.firstOrNull() ?: return null
+        val balance = LoanInput.pending(r, t, today); if (balance <= 0) return null
         val rate = LoanEvents.of(r).filter { it.kind == LoanMath.Kind.RATE && it.date <= today && it.ratePpm != null }.maxByOrNull { it.date }?.ratePpm ?: LoanCalc.ppm(r.number ?: 0.0)
-        Loan(r.id, r.title, balance, rate, next.payment, t.rows.count { it.date >= today }, today.monthsUntil(next.date), next.date)
+        return Loan(r.id, r.title, balance, rate, next.payment, rows.size, next = next.date)
     }
 
     /** Tiene cambios apuntados para más adelante: la cuenta no los lleva. */
@@ -51,9 +60,7 @@ object PayoffPlan {
             month++
             on.filter { l -> left[l.id] == 0L && ends.none { it.first == l.id } }.forEach { ends += it.id to month }
         }
-        return Result(month, interest, ends.map { (id, m) -> loans.first { it.id == id }.title to m })
+        val last = ends.mapNotNull { (id, m) -> loans.first { it.id == id }.let { l -> l.next?.plus(m - 1 - l.wait, DateTimeUnit.MONTH) } }.maxOrNull()
+        return Result(month, interest, ends.map { (id, m) -> loans.first { it.id == id }.title to m }, last)
     }
-
-    /** El día de la última cuota, o null si no se sabe cuándo es la primera. */
-    fun endOf(loans: List<Loan>, r: Result): LocalDate? = loans.mapNotNull { l -> l.next?.plus(-l.wait, DateTimeUnit.MONTH) }.minOrNull()?.plus(r.months - 1, DateTimeUnit.MONTH)
 }

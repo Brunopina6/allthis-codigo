@@ -148,7 +148,7 @@ private fun Result(s: LightUseState, r: LightUse.Read, c: LightUse.Cost) {
     val notes = buildList {
         if (c.unpriced > 0) add("Sin precio y fuera de la cuenta: ${count(c.unpriced)}." + if (!s.failed) " Se miran como mucho los últimos dos años." else "")
         if (r.skipped > 0) add("Filas que no se entienden y no cuentan: ${r.skipped}.")
-        if (c.repeated > 0) add("Repetidas en el archivo, contadas una vez: ${count(c.repeated)}.")
+        if (r.repeated > 0) add("Repetidas en el archivo, contadas una vez: ${count(r.repeated)}.")
         if (r.estimated > 0) add("Estimadas por la distribuidora, no medidas: ${count(r.estimated)}.")
         if (r.unitGuessed) add("El archivo no dice la unidad: se ha leído como kWh. Comprueba el total con tu factura.")
     }

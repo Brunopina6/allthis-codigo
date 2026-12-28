@@ -52,7 +52,7 @@ class PlanDeudasPantallaTest {
 
     /** El grande es el caro: cada orden empieza por uno y se enseñan los dos. */
     @Test fun siSonDistintasSeVenLasDos() = pantalla(2, 320f, 1f, 30.0) {
-        onNodeWithTag("plan-extra").performTextReplacement("150"); waitForIdle()
+        onNodeWithTag("plan-extra").performTextReplacement("600"); waitForIdle()
         assertEquals(1, hay("plan-SMALL")); assertEquals(1, hay("plan-RATE")); assertEquals(0, dice("coinciden")); assertEquals(1, dice("Orden: Tarjeta inventada")); assertEquals(1, dice("Primero el de más interés")); foto("dos")
     }
     private fun SkikoComposeUiTest.foto(n: String) { System.getenv("ALLTHIS_CAPTURAS_DEUDAS")?.let { d -> File(d).mkdirs(); javax.imageio.ImageIO.write(onNodeWithTag("plan-deudas").captureToImage().toAwtImage(), "png", File(d, "deudas-$n.png")) } }

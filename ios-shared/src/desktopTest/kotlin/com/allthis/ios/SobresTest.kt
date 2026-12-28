@@ -58,6 +58,12 @@ class SobresTest {
         assertNull(estado(r, ms, 2026, 9).carryCents, "Antes de empezar, como siempre")
     }
 
+    @Test fun enUnMesQueNoHaLlegadoNoSobraNada() {
+        val r = listOf(sobre("2026-12-01")); val hoy = kotlinx.datetime.LocalDate(2026, 12, 5)
+        assertNull(Budgets.states(r, emptyList(), 2027, 3, hoy).single().carryCents); assertNull(Budgets.states(r, emptyList(), 2027, 1, hoy).single().carryCents)
+        assertEquals(0, Budgets.states(r, emptyList(), 2026, 12, hoy).single().carryCents); assertEquals(10_000, Budgets.states(r, emptyList(), 2027, 1, hoy.plus(1, DateTimeUnit.MONTH)).single().carryCents)
+    }
+
     @Test fun devolucionesYLoQueNoCuenta() {
         val ms = listOf(gasto("2026-11-02", 6_000), gasto("2026-11-03", 1_000, kind = MoveKind.REFUND), gasto("2026-11-04", 9_000, kind = MoveKind.TRANSFER), gasto("2026-11-05", 9_000, status = MoveKind.DUPLICATE), gasto("2026-11-06", 2_000, "Ocio"))
         assertEquals(5_000, estado(sobre("2026-11-01"), ms, 2026, 12).carryCents); assertEquals(3_000, estado(sobre("2026-11-01", cat = Budgets.ALL), ms, 2026, 12).carryCents)
@@ -66,9 +72,16 @@ class SobresTest {
 
     @Test fun unSobreVacioNoDiceQueSobraNiAvisaSinGastar() {
         val ms = listOf(gasto("2026-11-02", 25_000)); val r = sobre("2026-11-01"); val s = estado(r, ms, 2026, 12)
-        assertEquals(-5_000, s.limitCents); assertEquals(100, s.percent); assertEquals(-5_000, s.leftCents); assertTrue(s.fraction > 1f)
+        assertEquals(-5_000, s.limitCents); assertEquals(150, s.percent); assertEquals(-5_000, s.leftCents); assertTrue(s.fraction > 1f)
         val d = Store().data.value.copy(records = listOf(r), movements = ms)
         assertTrue(Budgets.newAlerts(d, 2026, 12, 0).isEmpty()); assertEquals(listOf(100), Budgets.newAlerts(d.copy(movements = ms + gasto("2026-12-01", 100)), 2026, 12, 0).map { it.level })
+    }
+
+    /** Con el sobre vacío, lo gastado sigue contando: avisos por encima del 100 % y cuál va peor. */
+    @Test fun unSobreVacioSigueContandoLoGastado() {
+        val r = sobre("2026-11-01").let { it.copy(extra = it.extra + (com.allthis.ios.data.BudgetThresholds.KEY to "120")) }; val ms = listOf(gasto("2026-11-02", 25_000), gasto("2026-12-02", 30_000), gasto("2026-12-02", 10_100, "Ocio"))
+        val d = Store().data.value.copy(records = listOf(sobre(null, cat = "Ocio").copy(id = "o"), r), movements = ms)
+        assertEquals(listOf("Comida", "Ocio"), Budgets.states(d.records, ms, 2026, 12).map { it.category }); assertTrue("Comida" to 120 in Budgets.newAlerts(d, 2026, 12, 0).map { it.category to it.level })
     }
 
     @Test fun seVeEnFinanzasYEnLaFicha() {

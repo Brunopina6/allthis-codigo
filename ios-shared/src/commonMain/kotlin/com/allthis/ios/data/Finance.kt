@@ -73,8 +73,8 @@ object FinStats {
 
 /** [limitCents]: lo que hay para el mes. [carryCents]: la parte que viene de meses anteriores (negativa si se gastó de más); null si no acumula. */
 data class BudgetState(val category: String, val limitCents: Long, val spentCents: Long, val thresholds: List<Int> = Budgets.levels, val carryCents: Long? = null) {
-    /** Sin nada que gastar (los meses anteriores se lo llevaron), está al 100 %. */
-    val percent: Int get() = if (limitCents <= 0) 100 else FinStats.percent(spentCents, limitCents)
+    /** Sin nada que gastar (los meses anteriores se lo llevaron), 100 % y lo que falta, medido con el límite de un mes. */
+    val percent: Int get() = if (limitCents <= 0) 100 + FinStats.percent(spentCents - limitCents, limitCents - (carryCents ?: 0)) else FinStats.percent(spentCents, limitCents)
     /** Para la barra; más de 1 = pasado. */
     val fraction: Float get() = if (limitCents <= 0) 2f else spentCents.toFloat() / limitCents
     /** Mayor umbral alcanzado (50, 80 y 100, o los que ponga la persona), o 0. */
@@ -89,16 +89,17 @@ object Budgets {
 
     /**
      * Presupuestos (registros «budget») frente a lo gastado en el mes: gastos de la categoría menos sus devoluciones (nunca
-     * negativo), sin transferencias, anulados ni duplicados, como `Budgets.status` de Android.
+     * negativo), sin transferencias, anulados ni duplicados, como `Budgets.status` de Android. Con [today], en los meses que aún no
+     * han llegado no se acumula nada: todavía no ha sobrado.
      */
-    fun states(records: List<Rec>, ms: List<Movement>, year: Int, month: Int): List<BudgetState> {
+    fun states(records: List<Rec>, ms: List<Movement>, year: Int, month: Int, today: LocalDate? = null): List<BudgetState> {
         val l = FinStats.inPeriod(ms, year, month).filter { MoveKind.counts(it) }
         fun spent(cat: String): Long {
             val mine = if (cat == ALL) l else l.filter { it.category == cat }
             return (mine.filter { !it.income }.sumOf { it.cents } - mine.filter { it.income && it.kind == MoveKind.REFUND }.sumOf { it.cents }).coerceAtLeast(0)
         }
         return records.filter { it.kind == "budget" && (it.amountCents ?: 0) > 0 }
-            .map { val c = carry(it, ms, year, month); BudgetState(it.title, it.amountCents!! + (c ?: 0), spent(it.title), BudgetThresholds.of(it), c) }
+            .map { val c = if (today != null && year * 12 + month > today.year * 12 + today.month.ordinal + 1) null else carry(it, ms, year, month); BudgetState(it.title, it.amountCents!! + (c ?: 0), spent(it.title), BudgetThresholds.of(it), c) }
             .sortedByDescending { it.percent }
     }
 

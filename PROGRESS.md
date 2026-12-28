@@ -1,5 +1,12 @@
 # Progreso
 
+## Revisión independiente de los cinco bloques del 28-dic (hecho en el PC)
+- 11 hallazgos, todos confirmados al releer el código. Ocho se reprodujeron con pruebas en rojo antes de arreglarlos.
+- **Préstamos:** la fecha de fin podía salir un mes antes (días de cuota distintos, o mirarlo el mismo día de la cuota). Una amortización recién apuntada no bajaba el pendiente hasta la cuota siguiente, **tampoco en la ficha del préstamo, donde ya pasaba antes**. Corregido.
+- **Luz:** un archivo con días repetidos sumaba dos veces en el total de arriba (el coste estaba bien); «1.234» en Wh se leía como 1,234; se rechazaba un archivo contado desde 0 con el día de 25 horas. Corregido.
+- **Sobres:** en meses futuros decía que había sobrado dinero, y con el sobre vacío no saltaban los avisos por encima del 100 %. Corregido.
+- **Turnos:** al quitar a quien tenía el turno, volvía a la primera persona; y la número 13 se quedaba fuera sin decirlo. Corregido. **Queda un límite:** si se marca hecha, se cambia la lista ese mismo día y luego se deshace, el turno puede quedar en otra persona; se corrige con «Pasar el turno».
+
 ## Tareas de casa por turnos (28-dic-2026, hecho en el PC)
 - En «¿Cuándo fue la última vez?», una actividad admite «Turnos entre» con varios nombres. Al marcarla hecha le toca a la siguiente persona; deshacer lo devuelve, y hay «Pasar el turno». Se dice a quién le toca en la lista, en el aviso y en el resumen.
 - El turno sale del historial. Cambiar la lista de nombres no se salta a nadie.
