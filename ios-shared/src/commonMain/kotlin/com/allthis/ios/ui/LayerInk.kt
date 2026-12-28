@@ -41,9 +41,11 @@ internal class LayerInk(private val fonts: FontFamily.Resolver, private val budg
     companion object { const val IMAGE_BUDGET = 16_000_000L }
 }
 
-/** La miniatura de una foto con sus capas encima. El archivo guardado lleva solo la foto; un dibujo o una foto que aquí no estén se dejan fuera de la miniatura. */
-internal suspend fun photoThumb(p: PhotoProject, fonts: FontFamily.Resolver): ImageBitmap? {
-    val bare = PhotoRenders.one { PhotoProjects.thumbBytes(p)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } } ?: return null
+/** La miniatura de una foto con sus capas encima. El archivo guardado lleva solo la foto; un dibujo o una foto que aquí no estén se dejan fuera de la miniatura. [clear]: con sus partes transparentes, que la miniatura guardada lleva en blanco. */
+internal suspend fun photoThumb(p: PhotoProject, fonts: FontFamily.Resolver, clear: Boolean = false): ImageBitmap? {
+    val e = p.history.current
+    val bare = if (clear && e.clears) shown("miniatura-${p.id}", true) { PhotoProjects.renderSmall(p, e, PhotoProjects.THUMB_SIDE, 0.9f, it) }.first ?: return null
+        else PhotoRenders.one { PhotoProjects.thumbBytes(p)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } } ?: return null
     val l = p.history.current.layers ?: return bare
     if (l.items.any { it.art != null }) ArtShelf.load()
     val seen = l.copy(items = l.items.filter { i -> i.art == null || ArtShelf.find(i.art) != null }); val texts = DesignExport.texts(seen, fonts); val f = PhotoLayers.place(seen, bare.width, bare.height)

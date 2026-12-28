@@ -1,5 +1,17 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit: batería entera y diez fallos de la revisión
+- Sobre el commit `a12a04a`: 255 clases y 3.503 pruebas descubiertas; 3.498 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`, que
+  necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas cuando se piden).
+- Una revisión del código encontró diez fallos que las pruebas no veían. Corregidos:
+  - Foto en una plantilla: el diseño se guardaba antes de tener la foto y se podía abrir a medias; ahora se escribe una vez, con ella. El fallo se dice en la lista de
+    plantillas, no en otra plantilla ni en el estudio. Si se sale antes de acabar, ya no se abre solo: se dice en la lista. La vista previa respeta lo transparente.
+  - Un estilo guardado con una letra propia se queda con su copia: borrar el diseño o la foto de donde salió ya no lo deja sin ella.
+  - Eligiendo varias capas: «Elegir las N» completa el grupo en vez de quitarlo, mover otra capa no suelta las elegidas, al quitar la última se cierra su panel y el aviso
+    no se queda puesto en Exportar.
+- En PC, EXIT 0: 20 clases afectadas y Kotlin de iOS para iPhone y simulador. Quitando los arreglos de la letra, lo transparente, el grupo, el aviso y el arrastre, sus
+  pruebas fallan. La batería entera se repetirá sobre el commit final. Sin ver en un iPhone.
+
 ## 28-dic-2026 · AllEdit E8, segunda parte: una foto en una plantilla
 - Foto › Exportar › «Usar en una plantilla»: salen solo las plantillas con sitio para una foto, ya con ella puesta. Al elegir una se crea un diseño con una copia de lo
   que se ve (capas y ajustes incluidos), de hasta 2048 píxeles de lado. Cambiar después la foto no cambia el diseño.

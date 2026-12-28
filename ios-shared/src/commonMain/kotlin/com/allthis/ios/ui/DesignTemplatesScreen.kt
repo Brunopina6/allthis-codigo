@@ -99,14 +99,19 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: Str
     fun star(t: DesignTemplate) { val r = DesignFavourites.toggle(t.id); problem = r.exceptionOrNull()?.message; if (r.isSuccess) favs = r }
 
     val shelf by DesignShelf.state.collectOnUi(); val main = mainContext(); val fonts = LocalFontFamilyResolver.current; val ui = LocalUiContext.current
-    val picture by produceState<ImageBitmap?>(null, photo) { withContext(ui) { value = photo?.let { com.allthis.ios.data.PhotoProjects.open(it).first.project }?.let { photoThumb(it, fonts) } } }
+    val picture by produceState<ImageBitmap?>(null, photo) { withContext(ui) { value = photo?.let { com.allthis.ios.data.PhotoProjects.open(it).first.project }?.let { photoThumb(it, fonts, clear = true) } } }
     val lent = picture?.let { DesignImage(LENT, it.width, it.height) }; val images = { f: String -> if (f == LENT) picture else null }
     fun shown(l: List<DesignPage>) = lent?.let { img -> l.hole()?.let { (n, i) -> l.mapIndexed { m, p -> if (m == n) p.edit(i.id) { it.with(img) } else p } } } ?: l
     if (photo != null) LaunchedEffect(shelf.made) { withContext(ui) { shelf.made?.takeIf { it.first == photo }?.let { DesignShelf.seenMade(); open(it.second) } } }
 
+    /** Al salir a propósito ya no se espera el diseño que se esté haciendo: se dirá en la lista cuando esté. */
+    fun leave() { if (photo != null) DesignShelf.restart(); onBack() }
+    val news = shelf.photoNews?.takeIf { it.first == photo }?.second
+
     chosen?.let { t ->
         OverrideBack { chosen = null }
-        return TemplatePreview(t, kit, t.id in marked, measurer, problem ?: photo?.let { shelf.messages[it] }, ::shown, images, shelf.making != null, { star(t) }, { chosen = null; problem = null }) { palette ->
+        return TemplatePreview(t, kit, t.id in marked, measurer, problem ?: news, ::shown, images, shelf.making != null, { star(t) }, { chosen = null; problem = null }) { palette ->
+            problem = null
             if (photo != null) return@TemplatePreview DesignShelf.withPhoto(photo, t.name, t.dressed(palette, kit).map { DesignDraw.fitted(it, measurer) }, main, LayerInk(fonts))
             val r = DesignProjects.create(t.name, t.dressed(palette, kit).map { DesignDraw.fitted(it, measurer) })
             problem = r.exceptionOrNull()?.message
@@ -114,9 +119,10 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: Str
         }
     }
 
+    if (photo != null) OverrideBack { leave() }
     val list = DesignTemplates.find(query, DesignCategory.entries.firstOrNull { it.label == filter }).filter { (filter != FAVS || it.id in marked) && (photo == null || it.photos > 0) }
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar(if (photo == null) "Plantillas" else "Con tu foto", onBack, icon = AllThisIcons.Image)
+        ScreenTopBar(if (photo == null) "Plantillas" else "Con tu foto", ::leave, icon = AllThisIcons.Image)
         LazyVerticalGrid(GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.4f) 1 else 2), Modifier.fillMaxSize().testTag("plantillas-lista"), grid, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "buscar", span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -124,7 +130,7 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: Str
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf(ALL, FAVS) + DesignCategory.entries.filter { c -> photo == null || DesignTemplates.find("", c).any { it.photos > 0 } }.map { it.label }).forEach { f -> Toggle(f, f == filter, "plantillas-${DesignTemplates.plain(f)}") { filter = f } }
                     }
-                    (problem ?: favs.exceptionOrNull()?.message)?.let { Problem(it) }
+                    (problem ?: news ?: favs.exceptionOrNull()?.message)?.let { Problem(it) }
                 }
             }
             if (list.isEmpty()) item(key = "nada", span = { GridItemSpan(maxLineSpan) }) {
@@ -133,7 +139,7 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: Str
                 else EmptyState(AllThisIcons.Search, "Ninguna coincide", "Prueba con otra palabra o elige «Todas».", Modifier.fillMaxWidth().testTag("plantillas-vacio"))
             }
             items(list, key = { it.id }) { t ->
-                AllThisCard(Modifier.fillMaxWidth().testTag("plantilla-${t.id}"), contentPadding = PaddingValues(10.dp), onClick = { chosen = t; problem = null }) {
+                AllThisCard(Modifier.fillMaxWidth().testTag("plantilla-${t.id}"), contentPadding = PaddingValues(10.dp), onClick = { chosen = t; problem = null; DesignShelf.forgetPhotoNews() }) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.SurfaceSubtle).padding(8.dp)) {
                         DesignPreview(remember(t, lent) { DesignDraw.fitted(shown(listOf(t.page())).single(), measurer) }, images, Modifier.fillMaxSize())
                     }

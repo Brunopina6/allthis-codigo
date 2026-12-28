@@ -42,10 +42,12 @@ object DesignStyles {
         return if (AppDisk.writeText(path(), json.encodeToString(next))) Result.success(next) else Result.failure(IllegalStateException("No se han podido guardar los estilos (¿falta espacio?)."))
     }
 
+    /** Con la letra propia de [i], si la lleva: sin su copia, el estilo la perdería al borrar el diseño o la foto de donde sale. */
     fun add(name: String, i: DesignItem): Result<List<DesignStyle>> = change { l ->
         if (l.size >= MAX) Result.failure(IllegalStateException("Ya hay $MAX estilos. Quita alguno para guardar otro."))
+        else if (i.own != null && !DesignLetters.keep(i.own)) Result.failure(IllegalStateException("No se ha podido guardar la letra «${i.own.name}» con el estilo (¿falta espacio?)."))
         else Result.success(l + DesignStyle((l.maxOfOrNull { it.id } ?: 0) + 1, Designs.cut(name.trim(), 40).ifBlank { "Estilo" }, i.kind, i.color, i.color2, i.gradient, i.opacity, i.font, i.bold, i.italic, i.align, i.spacing, i.line, i.own, i.shadow, i.edge, i.edgeColor, i.soft, effects = true))
-    }
+    }.also { if (it.isFailure) i.own?.let(DesignLetters::drop) }
 
     fun remove(id: Int): Result<List<DesignStyle>> = load().getOrNull()?.firstOrNull { it.id == id }?.own.let { own -> change { l -> Result.success(l.filter { it.id != id }) }.also { if (it.isSuccess && own != null) DesignLetters.drop(own) } }
 }

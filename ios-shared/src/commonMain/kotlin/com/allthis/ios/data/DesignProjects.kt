@@ -57,6 +57,26 @@ object DesignProjects {
         return write(p).map { p }.onFailure { delete(p.id) }
     }
 
+    /**
+     * Empieza con [pages] y con la foto [tempPath] ya en su hueco. La foto va primero a una carpeta que la lista no mira y el proyecto se escribe
+     * una sola vez, al final: nadie puede abrirlo ni cambiarlo a medio hacer. Fuera del hilo principal.
+     */
+    fun createWith(name: String, pages: List<DesignPage>, tempPath: String, now: Long = Store.now()): Result<DesignProject> {
+        fun no(t: String) = Result.failure<DesignProject>(IllegalStateException(t))
+        pages.firstNotNullOfOrNull { Designs.sizeProblem(it.width, it.height) }?.let { return no(it) }
+        val (n, spot) = pages.hole() ?: return no("Esa plantilla no tiene sitio para una foto.")
+        cleanHalf()
+        val img = bring(HALF, tempPath).getOrElse { return Result.failure(it) }
+        val p = fresh(name, pages.mapIndexed { m, q -> if (m == n) q.edit(spot.id) { it.with(img) } else q }, now)
+        if (AppDisk.move(path(HALF, img.file), path(p.id, img.file)) && write(p).isSuccess) return Result.success(p)
+        cleanHalf(); delete(p.id)
+        return no("No se ha podido guardar el diseño (¿falta espacio?). La foto no ha cambiado.")
+    }
+
+    /** Donde se junta lo que hace falta antes de escribir un diseño. */
+    private const val HALF = "copia-a-medias"
+    private fun cleanHalf() = AppDisk.list(dir(HALF)).forEach { AppDisk.delete(it.path) }
+
     private fun fresh(name: String, pages: List<DesignPage>, now: Long) = DesignProject("d$now-" + (1000..9999).random(), cleanName(name), now, now, DesignHistory(pages, steps = if (pages.size == 1) emptyList() else listOf(DesignStep(pages.indices.toList()))), VERSION)
 
     fun cleanName(name: String) = Designs.cut(name.trim(), 60).ifBlank { "Diseño" }
@@ -159,14 +179,13 @@ object DesignProjects {
     fun duplicate(p: DesignProject, now: Long = Store.now(), pages: List<DesignPage> = p.pages, what: String = "copia"): Result<DesignProject> {
         // Primero las fotos, en una carpeta que la lista no mira; el proyecto se escribe al final. Si la app se cierra a mitad, no queda
         // un diseño al que le faltan fotos.
-        val half = root() + "/copia-a-medias"
-        fun clean() = AppDisk.list(half).forEach { AppDisk.delete(it.path) }
-        clean()
+        val half = dir(HALF)
+        cleanHalf()
         val copy = fresh(Designs.cut(p.name, 57 - what.length) + " ($what)", pages, now)
         val files = pages.flatMap { it.items }.mapNotNull { it.file }.distinct()
         val ok = files.all { AppDisk.copy(path(p.id, it), "$half/$it") } && files.all { AppDisk.move("$half/$it", path(copy.id, it)) } && write(copy).isSuccess
         if (ok) return Result.success(copy)
-        clean(); delete(copy.id)
+        cleanHalf(); delete(copy.id)
         return Result.failure(IllegalStateException("No se ha podido copiar el diseño: falta espacio o una de sus fotos no se puede leer. El original no ha cambiado."))
     }
 

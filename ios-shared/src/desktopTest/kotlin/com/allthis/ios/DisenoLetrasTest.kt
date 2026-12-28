@@ -121,6 +121,16 @@ class DisenoLetrasTest {
         assertTrue(DesignProjects.save(q).isSuccess); assertEquals(1, enDisco(p.id).size)
     }
 
+    /** Un estilo sacado de un diseño que trae su propia letra la conserva aunque se borre ese diseño; si no se puede copiar, no se guarda. */
+    @Test fun unEstiloConservaLaLetraDeUnDisenoBorrado() {
+        val l = LetraFicticia.enMiEstilo(); val f = l.faces[0].file; val i = DesignItem(1, DesignKind.TEXT, 50f, 50f, 90f, 20f, text = "Hola", own = l); val d = DesignProjects.create("X", DesignPage(300, 300, items = listOf(i))).getOrThrow()
+        assertNull(DesignKit.removeLetter(l)); assertTrue(enDisco(DesignKit.ID).isEmpty()); val s = DesignStyles.add("Mío", i).getOrThrow().single(); assertEquals(listOf(f), enDisco(DesignKit.ID))
+        DesignProjects.delete(d.id); assertNotNull(DesignLetters.path(f), "la guarda el estilo"); DesignStyles.remove(s.id).getOrThrow(); assertNull(DesignLetters.path(f))
+        // Si el estilo no se llega a escribir, su letra no se queda suelta.
+        val m = LetraFicticia.enMiEstilo("Dos"); DesignProjects.create("Y", DesignPage(300, 300, items = listOf(i.copy(own = m)))).getOrThrow(); DesignKit.removeLetter(m); val lista = File(DesignProjects.root(), "estilos.json"); lista.delete(); File(lista, "x").mkdirs()
+        assertTrue(DesignStyles.add("No", i.copy(own = m)).isFailure); lista.deleteRecursively(); DesignLetters.drop(m); assertTrue(enDisco(DesignKit.ID).isEmpty())
+    }
+
     @Test fun unEstiloGuardadoLlevaLaLetra() {
         val l = LetraFicticia.enMiEstilo(); val i = DesignItem(1, DesignKind.TEXT, 50f, 50f, 90f, 20f, text = "Hola", own = l); val s = DesignStyles.add("Mío", i).getOrThrow().single(); assertEquals(s, DesignStyles.load().getOrThrow().single()); assertEquals(l, s.on(i.copy(own = null)).own); assertNull(s.copy(own = null).on(i).own, "un estilo con letra del sistema quita la propia")
     }

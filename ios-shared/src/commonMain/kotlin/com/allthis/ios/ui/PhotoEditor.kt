@@ -204,7 +204,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     }
     val layers = remember(id, measurer, layerView) { LayerDesk(layerView, measurer, loaded, { project.history.current }, { live }, ::change, { commit() }) }
     /** A otro sitio del editor: lo que estaba a medias se guarda. */
-    fun go(to: String) { commit(); find.stop(); corners.stop(); before = false; layerView.guides = null to null; tall = false; if (to !in LAYER_TABS) layerView.several = false; tab = to }
+    fun go(to: String) { commit(); find.stop(); corners.stop(); before = false; layerView.guides = null to null; tall = false; if (to !in LAYER_TABS) { layerView.several = false; layerView.note = null }; tab = to }
     /** Al fondo directamente: el de lo ya encontrado o, si aún no se ha buscado, a encontrar el sujeto. */
     fun background() {
         go("zonas"); val l = project.history.current.zones; fun mine(z: PhotoZone) = z.kind == ZoneKind.SUBJECT && z.area?.readable == true
@@ -341,7 +341,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                             val again = hit != null && hit.id in layerView.selected
                             when {
                                 // Eligiendo varias, tocar fuera no las suelta.
-                                layerView.several -> if (hit != null) layers.pick(hit.id, whole = true)
+                                layerView.several -> if (hit != null) { layers.pick(hit.id, whole = true); if (layerView.selected.isEmpty() && (tab == "capa" || tab == "varios")) tab = "" }
                                 hit == null -> { layers.drop(); if (tab == "capa" || tab == "varios") tab = "" }
                                 // Tocar otra vez un conjunto elige solo esa parte; otra vez un texto, lo abre para escribir.
                                 again && layerView.selected.size > 1 -> layers.pick(hit.id, whole = false)
@@ -349,7 +349,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                                 else -> layers.pick(hit.id, whole = true)
                             }
                         },
-                        onLive = { p, ids, g -> layerView.selected = ids; layers.put(p, ids); layerView.guides = g }, onDone = layers::done,
+                        onLive = { p, ids, g -> layerView.selected = if (layerView.several) layerView.selected + ids else ids; layers.put(p, ids); layerView.guides = g }, onDone = layers::done,
                         Modifier.matchParentSize().semantics { contentDescription = "Capas sobre la foto: ${sheet.items.size}. " + (sheet.titles()[item?.id]?.let { "Elegida: $it. " } ?: "") + "Debajo se elige cada una." }.testTag("editor-capas-lienzo"),
                         slots = false, over = true,
                     ) else DesignOver(sheet, seen, 8.dp, measurer, Modifier.matchParentSize().testTag("editor-capas-dibujo"))
@@ -389,7 +389,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                 }
                 if (where == "exportar") {
                     // Va con lo guardado: si no se ha podido guardar, ya se está diciendo arriba.
-                    SubtleButton("Usar en una plantilla", { commit(); if (saveError != null) store(project); if (saveError == null) { com.allthis.ios.data.DesignShelf.restart(id); onTemplates() } }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("editor-plantilla"), icon = AllThisIcons.Star)
+                    SubtleButton("Usar en una plantilla", { commit(); if (saveError != null) store(project); if (saveError == null) { com.allthis.ios.data.DesignShelf.restart(); onTemplates() } }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("editor-plantilla"), icon = AllThisIcons.Star)
                 }
             }
         }

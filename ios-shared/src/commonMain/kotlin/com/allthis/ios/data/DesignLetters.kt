@@ -81,6 +81,9 @@ object DesignLetters {
         val ok = bring(now); bring(rest); saw(dir, now + rest); return ok
     }
 
+    /** Se guarda también en «Mi estilo», aunque venga solo de un diseño o de una foto. Falso si no se ha podido copiar. */
+    internal fun keep(l: DesignLetter) = settle(DesignProjects.dir(DesignKit.ID), listOf(DesignPage(1, 1, items = listOf(DesignItem(1, DesignKind.TEXT, 0f, 0f, 1f, 1f, own = l)))), emptyList())
+
     private val _erased = MutableStateFlow(0)
     /** Sube cuando se borra algún archivo: lo que se tuviera en memoria puede no estar ya en el disco. */
     internal val erased: Int get() = _erased.value

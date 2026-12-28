@@ -226,6 +226,58 @@ class FotoCapasPantallaTest {
         assertEquals(0, File(AppDisk.temp()).listFiles().orEmpty().count { it.name.startsWith("compartir-foto") }, "sin restos"); assertEquals(null, com.allthis.ios.data.DesignShelf.state.value.made)
     }
 
+    private val estante get() = DesignShelf.state.value
+    private fun SkikoComposeUiTest.plantilla(q: String = "mascota", t: String = "plantilla-se-busca") { onNodeWithTag("plantillas-buscar").performTextReplacement(q); waitForIdle(); toca(t); espera("plantilla-vista") }
+
+    /** El diseño aparece de una vez, ya con la foto: ni un momento sin ella. */
+    @Test fun elDisenoNaceConLaFoto() {
+        val t = com.allthis.ios.data.DesignTemplates.all.first { it.photos > 0 }; val f = File(AppDisk.temp(), "una.png"); ImageIO.write(BufferedImage(60, 40, BufferedImage.TYPE_INT_RGB), "png", f)
+        val d = com.allthis.ios.data.DesignProjects.createWith("Uno", t.pages(), f.path.replace('\\', '/')).getOrThrow(); assertEquals(1, d.history.size, "la foto no es un paso aparte"); val i = d.pages.flatMap { it.items }.single { it.file != null }
+        assertTrue(File(com.allthis.ios.data.DesignProjects.path(d.id, i.file!!)).exists()); assertEquals(d.pages, disenos().single().project!!.pages)
+        File(AppDisk.temp(), "mala.png").writeText("no es una foto"); assertTrue(com.allthis.ios.data.DesignProjects.createWith("Dos", t.pages(), AppDisk.temp() + "/mala.png").isFailure); assertEquals(1, disenos().size)
+        val medias = File(com.allthis.ios.data.DesignProjects.root(), "copia-a-medias"); assertTrue(medias.listFiles().orEmpty().isEmpty())
+    }
+
+    /** Volver a la lista mientras se prepara: el fallo se dice allí, y no en otra plantilla ni en el estudio. */
+    @Test fun elFalloSeDiceEnLaLista() = en {
+        aPlantillas(); val s = DesignShelf; val hojas = com.allthis.ios.data.DesignTemplates.all.first { it.photos > 0 }.pages(); val tinta = object : com.allthis.ios.data.PhotoInk { override suspend fun ready(id: String, p: DesignPage) = null to null }
+        PhotoEngine.failWith = "Fallo de prueba."; runOnUiThread { s.withPhoto(p.id, "Primera", hojas, kotlinx.coroutines.Dispatchers.Unconfined, tinta) }; waitUntil(timeoutMillis = 15_000) { estante.making == null }; PhotoEngine.failWith = null
+        assertTrue(p.id !in estante.messages, "no sale en el estudio de diseño"); espera("plantillas-problema"); onNodeWithTag("plantillas-problema").assertTextContains("Fallo de prueba", substring = true); assertTrue(disenos().isEmpty())
+        plantilla(); waitUntil(timeoutMillis = 15_000) { waitForIdle(); !hay("plantillas-problema") }; assertNull(estante.photoNews)
+    }
+
+    /** Lo que se estaba haciendo al salir no se abre solo después: queda en la lista y se dice. */
+    @Test fun loAbandonadoNoSeAbreSolo() = en {
+        val tinta = object : com.allthis.ios.data.PhotoInk { override suspend fun ready(id: String, p: DesignPage) = null to null }
+        val hojas = com.allthis.ios.data.DesignTemplates.all.first { it.photos > 0 }.pages(); val s = com.allthis.ios.data.DesignShelf
+        runOnUiThread { s.restart(); s.withPhoto(p.id, "Primera", hojas, kotlinx.coroutines.Dispatchers.Unconfined, tinta); s.restart() }
+        waitUntil(timeoutMillis = 15_000) { estante.making == null }; assertNull(estante.made); assertEquals(1, disenos().size); assertTrue("Primera" in estante.listMessage.orEmpty()); runOnUiThread { s.sayList(null) }
+    }
+
+    /** Con partes transparentes, la vista previa deja ver el fondo de la plantilla, como el diseño que se crea. */
+    @Test fun laVistaPreviaEsTransparente() = en {
+        val a = ZoneArea.of(800, 600) { x, y -> if (kotlin.math.hypot(x - 400f, y - 300f) < 200) 1f else 0f }!!
+        val q = p.copy(history = p.history.push(PhotoEdit(zones = listOf(com.allthis.ios.data.PhotoZone(ZoneKind.SUBJECT, area = a, invert = true, fill = com.allthis.ios.data.PhotoZone.CLEAR)))), updatedAt = 2000); assertTrue(q.history.current.clears)
+        val r = androidx.compose.ui.text.font.createFontFamilyResolver(); val claro = kotlinx.coroutines.runBlocking { photoThumb(q, r, clear = true) }!!.toPixelMap(); assertEquals(0f, claro[3, 3].alpha); assertEquals(1f, claro[claro.width / 2, claro.height / 2].alpha)
+        assertEquals(1f, kotlinx.coroutines.runBlocking { photoThumb(q, r) }!!.toPixelMap()[3, 3].alpha, "la de las listas sigue sin huecos")
+    }
+
+    /** Eligiendo varias: un grupo a medias se completa, mover otra la suma, y quitar la última cierra su panel. */
+    @Test fun variasConGruposYArrastre() {
+        var l = PhotoLayers.page(800, 600); fun en(x: Float, y: Float) { l = l.plus(Designs.shape(l, DesignShape.RECT).copy(x = l.width * x, y = l.height * y, w = 300f, h = 300f)) }
+        en(0.2f, 0.25f); en(0.8f, 0.25f); en(0.5f, 0.75f); val (a, b, c) = l.items; l = l.grouped(setOf(a.id, b.id)); PhotoProjects.save(p.copy(history = p.history.push(PhotoEdit(layers = l)))).getOrThrow()
+        en {
+            fun elegidas() = capas.map { it.id }.filter { onNodeWithTag("editor-capa-$it").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true }.toSet()
+            fun quieta() { waitForIdle(); Thread.sleep(400); waitForIdle() }
+            irACapas(); toca("editor-elegir-varias"); assertTrue(hay("editor-capas-aviso")); irAFoto("exportar"); assertTrue(!hay("editor-capas-aviso"), "el aviso no va a exportar"); irACapas()
+            toca("editor-capa-${a.id}"); assertEquals(setOf(a.id, b.id), elegidas()); toca("editor-capa-${a.id}"); assertEquals(setOf(a.id), elegidas())
+            toca("editor-elegir-varias"); toca("diseno-grupo-entero"); assertEquals(setOf(a.id, b.id), elegidas(), "completa el grupo"); toca("editor-capa-${a.id}"); assertEquals(emptySet(), elegidas())
+            toca("editor-capa-${c.id}"); toca("diseno-h-size"); assertTrue(hay("editor-listo")); val q = punto(c.x, c.y); onRoot().performTouchInput { down(q); up() }; quieta(); assertEquals(emptySet(), elegidas())
+            toca("editor-capa-${c.id}"); assertTrue(!hay("editor-listo"), "el panel no se abre solo")
+            val d = punto(a.x, a.y); onRoot().performTouchInput { down(d); repeat(8) { moveBy(Offset(0f, 6f)) }; up() }; quieta(); assertEquals(setOf(a.id, b.id, c.id), elegidas(), "mover otra no suelta la que había"); assertTrue(capas.first { it.id == a.id }.y > a.y); assertEquals(c.y, capas.first { it.id == c.id }.y)
+        }
+    }
+
     /** Todas las que se ofrecen tienen hueco, y las demás no salen. */
     @Test fun soloPlantillasConSitio() { val (con, sin) = com.allthis.ios.data.DesignTemplates.all.partition { it.photos > 0 }; assertTrue(con.isNotEmpty() && sin.isNotEmpty()); con.forEach { t -> val (n, i) = t.pages().hole()!!; assertTrue(t.pages()[n].items.any { it.id == i.id && it.empty }) }
         en { aPlantillas(); onNodeWithTag("plantillas-buscar").performTextInput(sin.first().name); waitForIdle(); assertTrue(!hay("plantilla-${sin.first().id}")) } }

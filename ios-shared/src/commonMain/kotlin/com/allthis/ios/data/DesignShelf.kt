@@ -16,7 +16,9 @@ internal object DesignShelf {
     /** [adding]: diseño que espera una foto; [receiving]: ya está elegida y se está trayendo. [messages]: lo que hay que decir en cada diseño. */
     data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val copying: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val lettering: Boolean = false, val letterNews: String? = null, val listMessage: String? = null, val adapted: Pair<String, DesignProject>? = null, val changes: Int = 0,
         /** Foto con la que se está haciendo un diseño, y la foto y el diseño ya hecho, para abrirlo si su pantalla sigue ahí. */
-        val making: String? = null, val made: Pair<String, String>? = null)
+        val making: String? = null, val made: Pair<String, String>? = null,
+        /** La foto y por qué no se ha podido hacer un diseño con ella: se dice donde se eligen las plantillas. */
+        val photoNews: Pair<String, String>? = null)
 
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
@@ -150,8 +152,11 @@ internal object DesignShelf {
     }
     fun opened() = _state.update { it.copy(adapted = null) }
 
-    /** Se vuelve a elegir plantilla para [photo]: lo que se hiciera antes ya no toca abrirlo. */
-    fun restart(photo: String) { say(photo, null); seenMade() }
+    /** El diseño que se está esperando en la pantalla de plantillas. Solo en el hilo de la interfaz. */
+    private var awaited = 0
+    /** Se entra o se sale de elegir plantilla para una foto: lo que aún se esté haciendo ya no se abre solo; al acabar se dice en la lista. */
+    fun restart() { awaited++; _state.update { it.copy(made = null, photoNews = null) } }
+    fun forgetPhotoNews() = _state.update { it.copy(photoNews = null) }
     fun seenMade() = _state.update { it.copy(made = null) }
 
     /**
@@ -160,25 +165,24 @@ internal object DesignShelf {
      */
     fun withPhoto(photo: String, name: String, pages: List<DesignPage>, ui: CoroutineContext, ink: PhotoInk) {
         if (_state.value.making != null) return
-        say(photo, null); _state.update { it.copy(making = photo, made = null) }
+        val turn = ++awaited; _state.update { it.copy(making = photo, made = null, photoNews = null) }
         work.launch(ui) {
-            var temp: String? = null; var id: String? = null; var why: String? = null; var good = false
+            var temp: String? = null; var done: DesignProject? = null; var why: String? = null
             try {
-                val (e, unsaved) = PhotoProjects.open(photo); val p = e.project?.takeIf { e.problem == null }; val spot = pages.hole()
-                if (p == null) why = e.problem else if (unsaved != null) why = "La foto tiene cambios sin guardar. $unsaved" else if (spot == null) why = "Esa plantilla no tiene sitio para una foto."
+                val (e, unsaved) = PhotoProjects.open(photo); val p = e.project?.takeIf { e.problem == null }
+                if (p == null) why = e.problem else if (unsaved != null) why = "La foto tiene cambios sin guardar. $unsaved" else if (pages.hole() == null) why = "Esa plantilla no tiene sitio para una foto."
                 else {
                     val r = PhotoExport.render(p, ExportSize.LARGE, ExportQuality.HIGH, ink = ink); temp = r.path; why = r.error
                     if (r.path != null) {
-                        val d = DesignProjects.create(name, pages).getOrThrow(); id = d.id; val pid = d.pages[spot.first].pid
-                        val img = PhotoRenders.one { DesignProjects.bring(d.id, r.path) }.getOrThrow()
-                        why = DesignProjects.placeImage(d.id, img, DesignSpot(spot.second.id, null, pid)); good = why == null
-                        if (good) { see(d.id, pid); r.note?.let { say(d.id, it) } }
+                        val d = PhotoRenders.one { DesignProjects.createWith(name, pages, r.path) }.getOrThrow(); done = d
+                        d.pages.indexOfFirst { q -> q.items.any { it.file != null } }.takeIf { it >= 0 }?.let { see(d.id, d.pages[it].pid) }; r.note?.let { say(d.id, it) }
                     }
                 }
-            } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { why = x.message ?: "No se ha podido hacer el diseño." }
+            } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { why = x.message }
             temp?.let(PhotoExport::discard)
-            if (!good) { id?.let { DesignProjects.dropUnsaved(it); PhotoRenders.one { DesignProjects.delete(it) } }; say(photo, why ?: "No se ha podido hacer el diseño. La foto no ha cambiado.") }
-            _state.update { it.copy(making = null, made = if (good) photo to id!! else null, changes = it.changes + 1) }
+            val d = done; val here = turn == awaited; val no = why ?: "No se ha podido hacer el diseño. La foto no ha cambiado."
+            _state.update { s -> s.copy(making = null, made = if (here && d != null) photo to d.id else s.made, photoNews = if (here && d == null) photo to no else s.photoNews,
+                listMessage = if (here) s.listMessage else if (d != null) "Diseño creado con tu foto: ${d.name}." else "No se ha podido hacer el diseño con tu foto. $no", changes = s.changes + 1) }
         }
     }
 

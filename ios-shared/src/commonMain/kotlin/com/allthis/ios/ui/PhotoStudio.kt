@@ -158,7 +158,7 @@ internal class LayerDesk(
     fun several() { view.several = !view.several; view.note = if (view.several && view.selected.isEmpty()) "Toca las capas que quieras, en la foto o en la fila." else null }
     /** Tras deshacer puede que lo elegido ya no exista. */
     fun tidy() { val p = base(); view.selected = view.selected.filter { p.item(it) != null }.toSet() }
-    fun pick(id: Int, whole: Boolean) { view.note = null; val g = if (whole || view.several) base().withGroup(id) else setOf(id); view.selected = if (!view.several) g else if (id in view.selected) view.selected - g else view.selected + g }
+    fun pick(id: Int, whole: Boolean) { view.note = null; val g = if (whole || view.several) base().withGroup(id) else setOf(id); view.selected = if (!view.several) g else if (view.selected.containsAll(g)) view.selected - g else view.selected + g }
     private fun room(n: Int): Boolean { val ok = base().items.size + n <= PhotoLayers.LIMIT; view.note = if (ok) null else "Caben hasta ${PhotoLayers.LIMIT} capas en una foto. Quita alguna para añadir más."; return ok }
     val full: Boolean get() = page().items.size >= PhotoLayers.LIMIT
 
