@@ -1,5 +1,11 @@
 # Progreso
 
+## 28-dic-2026 · Batería entera antes de la IPA 0.20.0 (23)
+
+- **Commit `6ba8821`: 240 clases descubiertas y ejecutadas, 3.364 pruebas, 3.362 bien, 0 mal, 2 omitidas.** Incluye las de desbloqueo y privacidad. La lista sale de las clases compiladas, no de un archivo escrito a mano. Alcance: `desktopTest` de `ios-shared`, en el PC.
+- Omitidas: `BuscadorArchivosTest.redReal` (necesita internet) y `RecorridosTest.archivosReales` (necesita archivos reales que no se guardan aquí).
+- Este commit solo añade esta nota. PENDIENTE: simulador, vídeo en pantalla e IPA en GitHub, y todo en un iPhone.
+
 ## 28-dic-2026 · Vista previa del vídeo: por qué fallaba siempre la primera escena
 
 - Ejecución 52183399716, commit `3376121`, iOS 26.5, en ROJO. La app ya se abre. **Las escenas 1, 2 y 3 (vertical a 90°, horizontal a 270° y vertical en espejo) pasan enteras:** sin color, con color, al quitarlo y al recuperarse de un fallo provocado.
