@@ -79,7 +79,7 @@ actual object PhotoEngine {
         val line = w * 4L; val data = NSMutableData.dataWithLength((line * h).convert()) ?: return null
         val px = data.mutableBytes?.reinterpret<UByteVar>() ?: return null
         context.render(img, toBitmap = px, rowBytes = line.convert(), bounds = CGRectMake(0.0, 0.0, w.toDouble(), h.toDouble()), format = kCIFormatRGBA8, colorSpace = cs)
-        passes.forEach { d -> d.run(w, h, { y, row -> var i = y * line; for (x in 0 until w) { row[x] = (px[i].toInt() shl 16) or (px[i + 1].toInt() shl 8) or px[i + 2].toInt(); i += 4 } }) { y, row ->
+        passes.forEach { d -> d.run(w, h, { y, row -> var i = y * line; for (x in 0 until w) { row[x] = (px[i + 3].toInt() shl 24) or (px[i].toInt() shl 16) or (px[i + 1].toInt() shl 8) or px[i + 2].toInt(); i += 4 } }) { y, row ->
             var i = y * line; for (x in 0 until w) { val c = row[x]; px[i] = (c shr 16).toUByte(); px[i + 1] = (c shr 8).toUByte(); px[i + 2] = c.toUByte(); px[i + 3] = (c ushr 24).toUByte(); i += 4 }
         } }
         return CIImage.imageWithBitmapData(data, bytesPerRow = line.convert(), size = CGSizeMake(w.toDouble(), h.toDouble()), format = kCIFormatRGBA8, colorSpace = cs)
@@ -131,8 +131,8 @@ actual object PhotoEngine {
         val cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) ?: return@autoreleasepool "Sin espacio de color sRGB."
         val pics = under.map { Strips(it, plan.width, plan.height, cs) }
         if (pics.any { !it.ready }) { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para poner la otra foto a este tamaño." }
-        val img = plan.passes(out, multiplied = true, pics).takeIf { it.isNotEmpty() }?.let { l ->
-            detailed(flat, l, plan.width, plan.height, cs) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para aplicar los efectos (zonas, detalle, viñeta, luces, grano o marco) a este tamaño." }
+        val img = (plan.passes(out, multiplied = true, pics) + listOfNotNull(plan.inked(multiplied = true))).takeIf { it.isNotEmpty() }?.let { l ->
+            detailed(flat, l, plan.width, plan.height, cs) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para aplicar los efectos (zonas, detalle, viñeta, luces, grano, marco, textos o dibujos) a este tamaño." }
         } ?: flat
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
         val fm = NSFileManager.defaultManager

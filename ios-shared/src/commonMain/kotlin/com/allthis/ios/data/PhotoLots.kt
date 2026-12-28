@@ -78,7 +78,7 @@ internal object PhotoLots {
     private val words = ExportWords("Preparando las fotos…", { "Listas para compartir: $it." }, { "Guardadas en Fotos como fotos nuevas: $it. Las originales no han cambiado." })
 
     /** Exporta cada foto con lo que lleve puesto al empezar. Si una falla, las demás siguen y se dice cuál. */
-    fun export(r: BatchRequest, ui: CoroutineContext) {
+    fun export(r: BatchRequest, ui: CoroutineContext, ink: PhotoInk? = null) {
         val made = mutableMapOf<String, Pair<String, ExportResult>>()
         PhotoExporter.start(EXPORT, r, ui, words, { _, kept -> kept.forEach { f -> made[f]?.let { (id, x) -> PhotoExporter.record(id, x) } } }, { f -> made[f]?.first in gone }) { cancelled, say ->
             val bad = mutableListOf<String>(); val at = Store.now()
@@ -90,7 +90,7 @@ internal object PhotoLots {
                 say("Preparando la foto ${n + 1} de ${chosen.size}…")
                 val p = e.project
                 if (p == null || e.problem != null) { bad += "${p?.name ?: "Una foto"}: ${e.problem}"; continue }
-                val x = try { PhotoExport.render(p, r.size, r.quality, cancelled, at + n) } catch (t: Exception) { ExportResult(null, 0, 0, 0, "No se ha podido exportar.") }
+                val x = try { PhotoExport.render(p, r.size, r.quality, cancelled, at + n, ink) } catch (t: Exception) { ExportResult(null, 0, 0, 0, "No se ha podido exportar.") }
                 val f = x.path
                 if (f != null) made[f] = e.id to x else if (e.id !in gone) bad += "${p.name}: ${x.error}"
             }

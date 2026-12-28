@@ -1,6 +1,10 @@
 package com.allthis.ios
 
 import com.allthis.ios.data.*
+import androidx.compose.ui.text.font.createFontFamilyResolver
+import com.allthis.ios.ui.InkRows
+import com.allthis.ios.ui.DesignExport
+import com.allthis.ios.ui.LayerInk
 import com.allthis.ios.ui.marking
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
@@ -13,7 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** AllEdit, E4 (primera parte): textos, dibujos y formas dentro del proyecto de una foto. Aún no se dibujan ni se añaden desde la pantalla. */
+/** AllEdit, E4: textos, dibujos y formas dentro del proyecto de una foto, y en el archivo exportado. Aún no se añaden desde la pantalla. */
 class FotoCapasTest {
     @Before fun antes() { System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-capas").toFile().path) }
 
@@ -64,9 +68,67 @@ class FotoCapasTest {
                 assertTrue(abs(a.left + i.x * a.k - b.left - j.x * b.k) < cerca && abs(a.top + i.y * a.k - b.top - j.y * b.k) < cerca, "$w×$h"); assertTrue(abs(i.w * a.k - j.w * b.k) < cerca); if (i.kind == DesignKind.TEXT) assertTrue(abs(i.fontSize * a.k - j.fontSize * b.k) < cerca); assertEquals(i.rotation, j.rotation) } }
     }
 
-    /** Mientras no se dibujen, exportar lo dice en vez de dar una foto sin el texto. */
+    /** Sin quien las dibuje, exportar lo dice en vez de dar una foto sin el texto. */
     @Test fun noSeExportaSinEllas() = runBlocking {
-        val p = proyecto().con(PhotoEdit(layers = capas)); val r = PhotoExport.render(p, ExportSize.entries.first(), ExportQuality.entries.first()); assertNull(r.path); assertEquals(PhotoLayers.NOT_YET, r.error)
+        val p = proyecto().con(PhotoEdit(layers = capas)); val r = PhotoExport.render(p, ExportSize.entries.first(), ExportQuality.entries.first()); assertNull(r.path); assertEquals(PhotoLayers.NO_INK, r.error)
         assertTrue(File(AppDisk.temp()).walk().none { it.name.startsWith("AllThis-Ficticia") })
+    }
+
+    private val letras = createFontFamilyResolver()
+    private val estrella = base.plus(Designs.shape(base, DesignShape.RECT).copy(x = 1024f, y = 768f, w = 600f, h = 400f, color = 0xFFF4C430))
+    private fun exporta(p: PhotoProject, size: ExportSize = ExportSize.entries.first(), now: Long = 5) = runBlocking { PhotoExport.render(p, size, ExportQuality.HIGH, now = now, ink = LayerInk(letras)) }.also { assertNull(it.error) }.path!!.let { javax.imageio.ImageIO.read(File(it)) }
+    private fun cerca(a: Int, b: Int, tope: Int = 12) = listOf(0, 8, 16).all { abs(((a shr it) and 255) - ((b shr it) and 255)) <= tope }
+
+    /** El objeto, en su sitio y con su color; el resto de la foto, como sin capas. En todas las medidas. */
+    @Test fun elArchivoLasLleva() {
+        for (s in ExportSize.entries) { val con = exporta(proyecto().con(PhotoEdit(layers = estrella)), s, 5); val sin = exporta(proyecto(), s, 6); assertEquals(sin.width to sin.height, con.width to con.height); val k = con.width / 2048f
+            for ((x, y) in listOf(1024 to 768, 740 to 580, 1310 to 955)) assertTrue(cerca(con.getRGB((x * k).toInt(), (y * k).toInt()), 0xF4C430), "$s $x,$y ${Integer.toHexString(con.getRGB((x * k).toInt(), (y * k).toInt()))}")
+            for ((x, y) in listOf(100 to 100, 1900 to 1400, 1024 to 480, 680 to 768)) assertTrue(cerca(con.getRGB((x * k).toInt(), (y * k).toInt()), sin.getRGB((x * k).toInt(), (y * k).toInt())), "$s $x,$y") }
+    }
+
+    /** En un PNG con el fondo quitado se ven también sobre lo transparente, y a medias siguen siendo a medias. */
+    @Test fun sobreLoTransparente() {
+        val nada = PhotoZone(ZoneKind.OVAL, fill = PhotoZone.CLEAR); val media = estrella.copy(items = estrella.items.map { it.copy(opacity = 0.5f) })
+        val sin = exporta(proyecto().con(PhotoEdit(zones = listOf(nada))), now = 7); val hueco = (0 until sin.height step 20).flatMap { y -> (0 until sin.width step 20).map { x -> x to y } }.first { (x, y) -> sin.getRGB(x, y) ushr 24 == 0 }
+        val aqui = { d: DesignPage -> d.copy(items = d.items.map { it.copy(x = hueco.first * 2048f / sin.width, y = hueco.second * 2048f / sin.width) }) }
+        val lleno = exporta(proyecto().con(PhotoEdit(zones = listOf(nada), layers = aqui(estrella))), now = 8).getRGB(hueco.first, hueco.second); assertEquals(0xFFF4C430.toInt(), lleno)
+        val medio = exporta(proyecto().con(PhotoEdit(zones = listOf(nada), layers = aqui(media))), now = 9).getRGB(hueco.first, hueco.second); assertTrue(abs((medio ushr 24) - 128) <= 1 && cerca(medio, 0xF4C430, 2), Integer.toHexString(medio))
+    }
+
+    private fun filas(r: PixelRows, w: Int, h: Int) = IntArray(w * h).also { l -> val f = IntArray(w); for (y in 0 until h) { r.row(y, f); f.copyInto(l, y * w) } }
+
+    /** A tiras, entero o solo una ventana: los mismos píxeles, también con sombra, borde suave, contorno y giro. */
+    @Test fun aTirasSaleIgual() {
+        assertTrue(runBlocking { ArtShelf.load() }); val t = Designs.text(base, "Verano 🌞").copy(x = 900f, y = 700f, rotation = 25f, edge = 0.05f, shadow = DesignShadow())
+        val p = base.plus(t).plus(Designs.shape(base, DesignShape.STAR).copy(x = 1500f, y = 900f, soft = 0.1f, rotation = 12f)).plus(Designs.art(base, ArtShelf.find("p-red-heart")!!).copy(x = 400f, y = 400f)); val m = DesignExport.texts(p, letras)
+        val todo = filas(InkRows(p, InkArea(1000, 750), m), 1000, 750); assertTrue(todo.count { it ushr 24 > 0 } > 20_000)
+        // Skia suaviza el canto de un dibujo de otra manera si la tira lo corta: ahí se admite un pelo. Lo de dentro, igual; y nada que se junte en los cortes.
+        fun igual(a: IntArray, b: IntArray, w: Int, que: String, corte: Int = 0) {
+            fun lejos(i: Int): Int { val x = a[i]; val y = b[i]; val ax = x ushr 24; val ay = y ushr 24; return maxOf(abs(ax - ay), listOf(0, 8, 16).maxOf { abs(((x shr it) and 255) * ax - ((y shr it) and 255) * ay) / 255 }) }
+            val malos = a.indices.filter { lejos(it) > 6 }; assertTrue(malos.size < a.size / 1000, "$que: ${malos.size}")
+            fun por(c: Int, s: Int) = if (s == 24) c ushr 24 else ((c shr s) and 255) * (c ushr 24) / 255
+            // Un canto: el color nuevo está entre los de alrededor.
+            fun canto(i: Int) = listOf(0, 8, 16, 24).all { s -> val l = listOf(0, -1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1).mapNotNull { d -> a.getOrNull(i + d)?.let { por(it, s) } }; por(b[i], s) in l.min() - 6..l.max() + 6 }
+            malos.firstOrNull { !canto(it) }?.let { throw AssertionError("$que: ${it % w},${it / w} no es un canto: ${Integer.toHexString(a[it])} y ${Integer.toHexString(b[it])}") }
+            if (corte > 0 && malos.isNotEmpty()) { val junto = malos.count { (it / w) % corte in listOf(0, corte - 1) }; assertTrue(junto <= malos.size * 6 / corte + 6, "$que: $junto de ${malos.size} en los cortes") }
+        }
+        igual(todo, filas(InkRows(p, InkArea(1000, 750), m, most = 64_000), 1000, 750), 1000, "tiras", 64); igual(todo, filas(InkRows(p, InkArea(1000, 750), m, most = 1), 1000, 750), 1000, "una fila")
+        val v = filas(InkRows(p, InkArea(1000, 750, 300, 200, 400, 300), m), 400, 300); igual(IntArray(400 * 300) { todo[(it / 400 + 200) * 1000 + it % 400 + 300] }, v, 400, "ventana")
+    }
+
+    /** Las dos formas de guardar la transparencia, la del iPhone y la del ordenador, dan lo mismo. */
+    @Test fun lasDosCuentasCoinciden() {
+        val n = 40; val azar = kotlin.random.Random(3); val capa = IntArray(n * n) { azar.nextInt() }; val foto = IntArray(n * n) { azar.nextInt() }
+        fun por(c: Int): Int { val a = c ushr 24
+            fun k(s: Int) = (((c shr s) and 255) * a + 127) / 255 shl s
+            return (a shl 24) or k(16) or k(8) or k(0) }
+        fun sale(de: IntArray, multiplied: Boolean) = de.copyOf().also { d -> InkPass(object : PixelRows { override fun row(y: Int, out: IntArray) { capa.copyInto(out, 0, y * n, y * n + n) } }, multiplied).run(n, n, { y, r -> d.copyInto(r, 0, y * n, y * n + n) }) { y, r -> r.copyInto(d, y * n) } }
+        val pc = sale(foto, false); val iphone = sale(IntArray(foto.size) { por(foto[it]) }, true)
+        for (i in pc.indices) { assertEquals(pc[i] ushr 24, iphone[i] ushr 24); assertTrue(cerca(por(pc[i]), iphone[i], 2), "$i"); assertTrue(listOf(0, 8, 16).all { ((iphone[i] shr it) and 255) <= (iphone[i] ushr 24) + 1 }) }
+    }
+
+    /** Un dibujo que esta versión no tiene: se dice y no se exporta. */
+    @Test fun conUnDibujoDesconocidoNoSeExporta() = runBlocking {
+        val p = proyecto().con(PhotoEdit(layers = estrella.copy(items = estrella.items.map { it.copy(art = "p-no-existe") }))); val r = PhotoExport.render(p, ExportSize.entries.first(), ExportQuality.HIGH, ink = LayerInk(letras)); assertNull(r.path); assertTrue("no está en esta versión" in r.error!!, r.error)
     }
 }

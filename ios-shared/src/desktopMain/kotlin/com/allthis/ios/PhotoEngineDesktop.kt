@@ -29,10 +29,11 @@ actual object PhotoEngine {
         val pics = plan.photos.map { u -> val im = picture(u.path, u.plan(plan)) ?: return RenderPlan.NO_PHOTO; object : PixelRows { override fun row(y: Int, out: IntArray) { im.getRGB(0, y, im.width, 1, out, 0, im.width) } } }
         val png = RenderPlan.png(out); val done = if (png) BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_ARGB) else dst
         val passes = plan.passes(out, multiplied = false, pics); val cut = plan.zones?.cut(png, multiplied = false) != null
-        fun pass(p: PixelPass, to: BufferedImage) = p.run(plan.width, plan.height, { y, row -> dst.getRGB(0, y, plan.width, 1, row, 0, plan.width) }) { y, row -> to.setRGB(0, y, plan.width, 1, row, 0, plan.width) }
+        fun pass(p: PixelPass, to: BufferedImage, of: BufferedImage = dst) = p.run(plan.width, plan.height, { y, row -> of.getRGB(0, y, plan.width, 1, row, 0, plan.width) }) { y, row -> to.setRGB(0, y, plan.width, 1, row, 0, plan.width) }
         (if (cut) passes.dropLast(1) else passes).forEach { pass(it, dst) }
         if (png) done.createGraphics().apply { drawImage(dst, 0, 0, null); dispose() }
         if (cut) pass(passes.last(), done)
+        plan.inked(multiplied = false)?.let { pass(it, done, done) }
         return write(done, png, quality, out)
     }
 

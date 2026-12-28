@@ -92,7 +92,7 @@ internal object PhotoExporter {
 
     private val photoWords = ExportWords("Preparando la foto…", { "Foto preparada para compartir ($it)." }, { "Guardada en Fotos como una foto nueva ($it). La original no ha cambiado." })
 
-    fun start(p: PhotoProject, r: ExportRequest, ui: CoroutineContext) = start(p.id, r, ui, photoWords, { made, _ -> record(p.id, made) }) { cancelled, _ -> PhotoExport.render(p, r.size, r.quality, cancelled) }
+    fun start(p: PhotoProject, r: ExportRequest, ui: CoroutineContext, ink: PhotoInk? = null) = start(p.id, r, ui, photoWords, { made, _ -> record(p.id, made) }) { cancelled, _ -> PhotoExport.render(p, r.size, r.quality, cancelled, ink = ink) }
 
     /** Exporta lo que haga [make] (que deja los archivos temporales en una carpeta propia y puede ir diciendo cómo va). [saved] recibe los archivos que han llegado a Fotos, aunque no sean todos; [skip] dice cuáles ya no hay que guardar. */
     fun start(id: String, r: ExportAsk, ui: CoroutineContext, words: ExportWords, saved: (ExportResult, List<String>) -> Unit = { _, _ -> }, skip: (String) -> Boolean = { false }, make: suspend (cancelled: () -> Boolean, say: (String) -> Unit) -> ExportResult) {

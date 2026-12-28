@@ -289,22 +289,25 @@ object PhotoExport {
     /**
      * Dibuja el resultado a un archivo nuevo en la carpeta temporal (el original y el proyecto no se tocan). Fuera del hilo principal.
      * [cancelled] se mira antes y después de dibujar: si se cancela, el archivo se borra y no se entrega. Va en una carpeta propia de
-     * las que [SharedTemp] quita al abrir la app: iOS no avisa de cuándo ha terminado de usarla quien la recibe.
+     * las que [SharedTemp] quita al abrir la app: iOS no avisa de cuándo ha terminado de usarla quien la recibe. [ink]: quien dibuja las
+     * capas; hay que llamar desde el hilo de la interfaz. Sin él, una foto con capas no se exporta.
      */
-    suspend fun render(p: PhotoProject, size: ExportSize, quality: ExportQuality, cancelled: () -> Boolean = { false }, now: Long = Store.now()): ExportResult =
-        PhotoRenders.one {
+    suspend fun render(p: PhotoProject, size: ExportSize, quality: ExportQuality, cancelled: () -> Boolean = { false }, now: Long = Store.now(), ink: PhotoInk? = null): ExportResult {
+        // Antes de cambiar de hilo: las letras se miden en el de la interfaz.
+        val (layers, why) = p.history.current.layers?.let { l -> ink?.ready(l) ?: (null to PhotoLayers.NO_INK) } ?: (null to null)
+        return PhotoRenders.one {
             val plan = PhotoProjects.sourced(p, PhotoGeometry.plan(p.width, p.height, p.history.current, size.side))
             val free = AppDisk.space()?.free
             if (free != null && free < neededBytes(plan.width, plan.height)) return@one ExportResult(null, plan.width, plan.height, 0, "No hay espacio libre suficiente. El proyecto no ha cambiado: libera espacio y vuelve a intentarlo.")
             // Nunca un archivo sin el texto o los dibujos que lleva la foto.
-            if (p.history.current.layers != null) return@one ExportResult(null, plan.width, plan.height, 0, PhotoLayers.NOT_YET)
+            if (p.history.current.layers != null && layers == null) return@one ExportResult(null, plan.width, plan.height, 0, why ?: PhotoLayers.NO_INK)
             val stop = { cancelled() || !isActive }
             if (stop()) return@one ExportResult(null, plan.width, plan.height, 0, CANCELLED)
             // La copia de trabajo tiene que ser la que se importó: con otra, el recorte y el giro saldrían mal sin avisar.
             val hash = PhotoProjects.hashOf(PhotoProjects.original(p))
             if (hash != p.hash) return@one ExportResult(null, plan.width, plan.height, 0, if (hash == null) "No se puede leer la copia de la foto ahora. Vuelve a intentarlo." else "La copia de la foto ha cambiado desde que se importó y no se exporta. Tus ajustes siguen guardados.")
             val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "foto-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "foto" }}-$now.${if (p.history.current.clears) "png" else "jpg"}"
-            val err = PhotoEngine.render(PhotoProjects.original(p), plan, quality.q, out)
+            val err = PhotoEngine.render(PhotoProjects.original(p), if (layers == null) plan else plan.copy(ink = layers(InkArea(plan.width, plan.height))), quality.q, out)
             if (stop()) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, CANCELLED) }
             if (err != null) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, "$err El proyecto no ha cambiado; puedes reintentarlo.") }
             // Comprobar el resultado: existe, no está vacío y tiene el tamaño pedido.
@@ -316,4 +319,5 @@ object PhotoExport {
             }
             ExportResult(out, plan.width, plan.height, bytes, null)
         }
+    }
 }

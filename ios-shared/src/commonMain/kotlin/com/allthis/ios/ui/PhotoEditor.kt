@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -198,7 +199,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     OverrideBack { leave() }
 
     // Siempre se dibuja lo último: mientras se dibuja una, las intermedias se saltan.
-    val ui = LocalUiContext.current
+    val ui = LocalUiContext.current; val fonts = LocalFontFamilyResolver.current
     LaunchedEffect(id, retry) { withContext(ui) {
         // Con la vista al 100 % puesta, esta no se ve: dibujarla solo haría esperar a la otra.
         snapshotFlow { if (closer()) null else if (before) PhotoEdit() else if (corners.marks != null) project.history.current.marking() else live ?: project.history.current }.conflate().collect { e ->
@@ -315,7 +316,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                             EffectSection.LOOKS -> LooksPanel(loaded, edit, retry, looksUi, ::change, ::commit)
                         }
                     }
-                    else -> ExportPanel(project, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { PhotoExporter.start(project, it, main) }
+                    else -> ExportPanel(project, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { PhotoExporter.start(project, it, main, LayerInk(fonts)) }
                 }
             }
         }

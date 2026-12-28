@@ -1,5 +1,13 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit, E4 (segunda parte): las capas salen en el archivo exportado
+- Exportar una foto con capas ya las dibuja, con el mismo código que Diseño, en todas las medidas, en JPEG y en PNG con el fondo quitado. También al
+  exportar varias. Van encima de todo (efectos y marco incluidos) y por tiras de 4 MP, para no doblar la memoria. Si falta un dibujo, avisa y no exporta.
+- **Todavía no hay botón para añadirlas a una foto, ni se ven en la vista previa ni en la miniatura**: es E5 y espera a que Bruno elija el aspecto.
+- Pruebas en PC, EXIT 0: `FotoCapasTest` 11 (sitio y color en cada medida, transparencia, tiras y ventana iguales salvo el suavizado del canto, sin costuras,
+  mismas cuentas para iPhone y PC), `EditorLotesTest` 26, `EditorFotoPantallaTest` 21 y los consumidores del motor (Editor, Diseño y Vídeo). El Kotlin de iOS compila.
+  Sin probar: Core Image con capas en simulador o iPhone, y la memoria a 48 MP. No he repetido la batería completa.
+
 ## 28-dic-2026 · AllEdit: segunda propuesta y cinco materiales, a la espera de Bruno
 - `MuestrasAllEdit2Test` (5 pruebas, EXIT 0) dibuja la segunda propuesta (inicio, foto con objeto elegido, añadir, capas, efectos, vídeo horizontal y
   vertical; 320 y 430, letra 100/150/200 % y otros cinco temas) y cinco acabados sobre la misma pantalla. **Solo son imágenes: la app no ha cambiado.**

@@ -132,6 +132,9 @@ internal object DesignDraw {
         }
     }
 
+    /** Solo los objetos, en la medida de la página y sin cortarlos en su borde: sobre una foto con otra forma pueden asomar. [k]: a cuánto se va a ver. */
+    fun DrawScope.loose(p: DesignPage, k: Float, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult) = p.items.forEach { if (!it.empty) item(it, images, texts, k, null) }
+
     private fun DrawScope.place(i: DesignItem, draw: DrawScope.() -> Unit) = withTransform({ translate(i.x, i.y); rotate(i.rotation, Offset.Zero); if (i.mirror) scale(-1f, 1f, Offset.Zero); translate(-i.w / 2, -i.h / 2) }, draw)
 
     /** El hueco de una foto: gris, con un paisaje dibujado. */

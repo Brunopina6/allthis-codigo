@@ -20,7 +20,7 @@ object PhotoLayers : KSerializer<DesignPage> {
     /** Lado mayor de la página. */
     const val SIDE = 2048
     const val LIMIT = 100
-    internal const val NOT_YET = "Esta foto lleva textos o dibujos y esta versión todavía no los puede exportar. El proyecto no ha cambiado."
+    internal const val NO_INK = "Esta foto lleva textos o dibujos y no se han podido preparar. El proyecto no ha cambiado; puedes reintentarlo."
 
     private val json = Json { ignoreUnknownKeys = true }
     override val descriptor = PrimitiveSerialDescriptor("PhotoLayers", PrimitiveKind.STRING)
@@ -52,5 +52,37 @@ object PhotoLayers : KSerializer<DesignPage> {
         val n = page(w, h); if (abs(n.width - p.width) <= 1 && abs(n.height - p.height) <= 1) return p
         val at = place(p, n.width, n.height)
         return p.copy(width = n.width, height = n.height, items = p.items.map { i -> Designs.scaled(i, at.k).copy(x = at.left + i.x * at.k, y = at.top + i.y * at.k) })
+    }
+}
+
+/** Trozo de [w] × [h] desde ([x], [y]) de un resultado de [fullW] × [fullH]. */
+data class InkArea(val fullW: Int, val fullH: Int, val x: Int = 0, val y: Int = 0, val w: Int = fullW, val h: Int = fullH)
+
+/**
+ * Quien dibuja las capas: la pantalla, con el mismo código con el que se ven. [ready] se llama en el hilo de la interfaz, donde se miden las
+ * letras; lo que devuelve da, ya en otro hilo, las filas (0xAARRGGBB, sin multiplicar por la opacidad). Si no puede, dice por qué.
+ */
+interface PhotoInk { suspend fun ready(p: DesignPage): Pair<((InkArea) -> PixelRows)?, String?> }
+
+/** Las capas encima de lo ya dibujado, lo último de todo. Donde la foto es transparente siguen viéndose. [multiplied]: lo que se lee y se escribe lleva el color multiplicado por la opacidad. */
+class InkPass(private val ink: PixelRows, private val multiplied: Boolean) : PixelPass {
+    override fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) {
+        val row = IntArray(w); val top = IntArray(w)
+        for (y in 0 until h) {
+            ink.row(y, top); if (top.all { it ushr 24 == 0 }) continue
+            read(y, row)
+            for (x in 0 until w) { val t = top[x]; val a = t ushr 24; if (a != 0) row[x] = if (a == 255) t else over(t, a, row[x]) }
+            write(y, row)
+        }
+    }
+
+    private fun over(t: Int, a: Int, b: Int): Int {
+        val ba = b ushr 24; val rest = (ba * (255 - a) + 127) / 255; val all = a + rest
+        fun mix(s: Int): Int {
+            val tc = (t shr s) and 255; val bc = (b shr s) and 255
+            val v = if (multiplied) (tc * a + bc * (255 - a) + 127) / 255 else (tc * a + bc * rest + all / 2) / all
+            return minOf(v, 255) shl s
+        }
+        return (all shl 24) or mix(16) or mix(8) or mix(0)
     }
 }

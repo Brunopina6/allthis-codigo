@@ -106,8 +106,9 @@ data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Dou
  * la matriz, con sus colores ya recortados entre 0 y 1. [zones] y [detail]: lo último, en este orden, sobre los píxeles del
  * resultado. [photos]: las fotos de las zonas que llevan una, en su orden. [p] y [q], con perspectiva: lo que da la matriz se divide por
  * [r] + p·x + q·y, que en el centro del resultado vale 1. [fx]: grano, luces, texturas y marco, encima de todo. [raw]: cómo se revela, si el archivo que se dibuja es RAW.
+ * [ink]: las capas, ya a la medida de este dibujo; van después de todo, también de lo transparente.
  */
-data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0, val r: Double = 1.0, val raw: RawLook = RawLook(), val fx: FxMap? = null) {
+data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0, val r: Double = 1.0, val raw: RawLook = RawLook(), val fx: FxMap? = null, val ink: PixelRows? = null) {
     /** Lo que se hace píxel a píxel con el dibujo ya hecho. */
     val passes: List<PixelPass> get() = listOfNotNull(zones, detail, fx)
     /** Lo mismo, con las fotos de [photos] ya dibujadas, y al final lo transparente para el archivo [out]: solo un PNG lo guarda. */
@@ -118,8 +119,11 @@ data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double
         const val NO_PHOTO = "No se puede leer la foto puesta en una zona. Quítala o elige otra."
     }
 
-    /** Solo la ventana de [w] × [h] que empieza en [x], [y], sin reducir. */
-    fun window(x: Int, y: Int, w: Int, h: Int) = copy(a = a - x * p, b = b - y * p, c = c - x * q, d = d - y * q, tx = tx - x * r, ty = ty - y * r, width = w, height = h, detail = detail?.window(x, y), zones = zones?.window(x, y), fx = fx?.window(x, y), photos = photos.map { it.window(x, y, w, h) })
+    /** Lo último: las capas. Aparte de [passes] porque necesita leer lo transparente. */
+    fun inked(multiplied: Boolean): PixelPass? = ink?.let { InkPass(it, multiplied) }
+
+    /** Solo la ventana de [w] × [h] que empieza en [x], [y], sin reducir. Las capas ([ink]) se piden aparte para esa ventana. */
+    fun window(x: Int, y: Int, w: Int, h: Int) = copy(a = a - x * p, b = b - y * p, c = c - x * q, d = d - y * q, tx = tx - x * r, ty = ty - y * r, width = w, height = h, detail = detail?.window(x, y), zones = zones?.window(x, y), fx = fx?.window(x, y), photos = photos.map { it.window(x, y, w, h) }, ink = null)
 
     /** x' = a·x + c·y + tx; y' = b·x + d·y + ty (el mismo orden que CGAffineTransform y AffineTransform de Java). */
     fun map(x: Double, y: Double) = depth(x, y).let { Pair((a * x + c * y + tx) / it, (b * x + d * y + ty) / it) }

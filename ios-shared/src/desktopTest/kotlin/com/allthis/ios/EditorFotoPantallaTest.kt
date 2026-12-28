@@ -165,6 +165,15 @@ class EditorFotoPantallaTest {
         assertTrue(File(Device.shared!!).length() > 0)
     }
 
+    /** Con capas (AllEdit), el archivo que llega a Fotos las lleva. */
+    @Test fun exportarLlevaLasCapas() {
+        val verde = com.allthis.ios.data.PhotoLayers.page(4, 3).let { b -> b.plus(com.allthis.ios.data.Designs.shape(b, com.allthis.ios.data.DesignShape.RECT).copy(x = 1024f, y = 768f, w = 900f, h = 700f, color = 0xFF00FF00)) }
+        val p = nuevo().let { q -> q.copy(history = q.history.push(com.allthis.ios.data.PhotoEdit(layers = verde))) }.also { PhotoProjects.save(it).getOrThrow() }
+        abre(Screen.PhotoProject(p.id)); espera("editor-vista"); toca("editor-grupo-exportar"); tocaPanel("editor-a-fotos"); espera("editor-exportada")
+        val c = ImageIO.read(MediaSave.saved.single().first.inputStream()).let { it.getRGB(it.width / 2, it.height / 2) }
+        assertTrue(((c shr 8) and 255) > 240 && ((c shr 16) and 255) < 25 && (c and 255) < 25, Integer.toHexString(c))
+    }
+
     @Test fun siFallaSeDiceYReintentarTermina() {
         val p = nuevo()
         abre(Screen.PhotoProject(p.id)); espera("editor-vista")

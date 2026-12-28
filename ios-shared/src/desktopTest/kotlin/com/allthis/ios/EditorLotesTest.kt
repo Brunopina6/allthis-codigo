@@ -143,6 +143,15 @@ class EditorLotesTest {
             assertEquals("{roto", File(PhotoProjects.dir(b.id), PhotoProjects.FILE).readText()) }
     }
 
+    /** Las capas de cada una (AllEdit) también salen al exportar varias. */
+    @Test fun exportarVariasConCapas() {
+        val verde = com.allthis.ios.data.PhotoLayers.page(4, 3).let { b -> b.plus(com.allthis.ios.data.Designs.shape(b, com.allthis.ios.data.DesignShape.RECT).copy(x = 1024f, y = 768f, w = 900f, h = 700f, color = 0xFF00FF00)) }
+        val a = nueva(1, PhotoEdit(layers = verde)); val b = nueva(2)
+        en(Screen.PhotoEditor) { espera("editor-proyecto-${a.id}"); elige(a, b); toca("lote-exportar"); toca("lote-a-fotos"); espera("editor-exportada") }
+        val verdes = MediaSave.saved.map { (f, _) -> ImageIO.read(ByteArrayInputStream(f)).let { it.getRGB(it.width / 2, it.height / 2) } }.count { ((it shr 8) and 255) > 240 && ((it shr 16) and 255) < 25 && (it and 255) < 25 }
+        assertEquals(2, MediaSave.saved.size); assertEquals(1, verdes)
+    }
+
     @Test fun exportarVarias() {
         val a = nueva(1, look); val b = nueva(2, PhotoEdit(turns = 1)); val c = nueva(3)
         en(Screen.PhotoEditor) {

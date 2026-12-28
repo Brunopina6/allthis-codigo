@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -84,7 +85,7 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 /** Entrada del editor: elegir una foto (el selector del iPhone, sin pedir permiso de Fotos) y seguir con lo que quedó a medias. */
 @Composable
 fun PhotoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
-    val ui = LocalUiContext.current
+    val ui = LocalUiContext.current; val fonts = LocalFontFamilyResolver.current
     val main = mainContext()
     var list by remember { mutableStateOf<List<ProjectEntry>?>(null) }
     var toDelete by remember { mutableStateOf<ProjectEntry?>(null) }
@@ -158,7 +159,7 @@ fun PhotoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
             val good = list.orEmpty().filter { it.project != null && it.problem == null && it.id !in shelf.deleting }.map { it.id }; val now = good.filter { it in on }
             BatchBar(now.size, good.size, batch.working, exports.values.any { it is ExportState.Working }, { picked = if (now.size == good.size) emptySet() else good.toSet() }, { dressing = true }) { sending = true }
             if (dressing) BatchLooksDialog(now.size, { dressing = false; picked = null; PhotoLots.dress(now, it, main) }) { dressing = false }
-            if (sending) BatchExportDialog(now.size, { size, quality, toPhotos -> sending = false; picked = null; PhotoLots.export(BatchRequest(now, toPhotos, size, quality), main) }) { sending = false }
+            if (sending) BatchExportDialog(now.size, { size, quality, toPhotos -> sending = false; picked = null; PhotoLots.export(BatchRequest(now, toPhotos, size, quality), main, LayerInk(fonts)) }) { sending = false }
         }
     }
 
@@ -182,7 +183,8 @@ fun PhotoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BatchNews(lot: ExportState?, batch: PhotoLots.State, other: Boolean, main: CoroutineContext) = Column(Modifier.fillMaxWidth().background(AllThisColors.Surface).heightIn(max = 200.dp).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp).testTag("lote-aviso"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    ExportStatus(lot, other) { (it as? BatchRequest)?.let { r -> PhotoLots.export(r, main) } }
+    val fonts = LocalFontFamilyResolver.current
+    ExportStatus(lot, other) { (it as? BatchRequest)?.let { r -> PhotoLots.export(r, main, LayerInk(fonts)) } }
     (if (batch.working) "Cambiando las fotos…" else batch.message)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("lote-mensaje")) }
     val ended = lot is ExportState.Done || lot is ExportState.Failed
     if (batch.undo.isNotEmpty() || (!batch.working && (batch.message != null || ended))) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
