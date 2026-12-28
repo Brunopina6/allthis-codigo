@@ -294,7 +294,7 @@ class RegistrosTerceraTest {
         rule.onNodeWithTag("ciclo-mes").assertExists()
         // La lista queda detrás de «Ver la lista» (no hay días anotados todavía).
         rule.onNodeWithTag("ver-lista").assertDoesNotExist()
-        rule.onNodeWithTag("ciclo-dia-$today").performClick()
+        rule.onNodeWithTag("ciclo-dia-$today").performScrollTo().assertIsDisplayed().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Sí").performScrollTo().performClick()
         rule.onNodeWithText("Con protección").performScrollTo().performClick()
@@ -314,14 +314,14 @@ class RegistrosTerceraTest {
         store.saveRec(Rec("", "cycleday", "", date = today.toString(), status = "Ligero"))
         rule.setContent { AllThisIosApp(store, Screen.Records("health.cycle", 1)) }
         // Un día que ya tiene anotación se abre para editarla.
-        rule.onNodeWithTag("ciclo-dia-$today").performClick()
+        rule.onNodeWithTag("ciclo-dia-$today").performScrollTo().assertIsDisplayed().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Editar").assertExists()
         rule.onNodeWithContentDescription("Volver").performClick()
         rule.waitForIdle()
         // Otro día del mes sin nada: se abre uno nuevo con ese día y, al salir sin tocar nada, no se guarda.
         val other = LocalDate(today.year, today.month, if (today.day == 1) 2 else 1)
-        rule.onNodeWithTag("ciclo-dia-$other").performClick()
+        rule.onNodeWithTag("ciclo-dia-$other").performScrollTo().assertIsDisplayed().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Anotar un día").assertExists()
         rule.onNodeWithText(Format.date(other.toString()), substring = true).assertExists()
