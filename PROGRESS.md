@@ -1,5 +1,11 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit, E2 (parte sin pantalla): nombre y duplicar en foto y vídeo
+- `PhotoProjects` y `VideoProjects` ya saben cambiar el nombre y duplicar (`ProjectCopy`). La copia lleva el estado de ahora, sin los pasos anteriores, y solo los
+  archivos que usa. Antes mira el espacio; si falta sitio o un archivo, lo dice, no deja nada a medias y el original no cambia. **Aún no hay botón.**
+- Una copia de vídeo queda sin la protección de pantalla bloqueada, como el original: así puede exportarse con el iPhone bloqueado (sin probar en iPhone).
+- `AllEditCopiarTest` 6, `AllEditListaTest` 5, `ArquitecturaTest` 3 y los consumidores (Editor, Diseño y Vídeo, 139 pruebas), EXIT 0. El Kotlin de iOS compila.
+
 ## 28-dic-2026 · AllEdit: tercera propuesta y qué hay dentro de cada menú
 - Bruno rechaza las dos propuestas anteriores y los cinco materiales, y **fija la distribución**: inicio con dos accesos grandes, herramientas en rejilla y
   proyectos debajo; editor con la imagen arriba, pistas o capas, y una fila de herramientas. El aspecto sigue parado hasta que vea las muestras.

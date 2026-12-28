@@ -151,6 +151,20 @@ object PhotoProjects {
         if (e.problem == null) e.project?.let { save(it.exported(r)) }
     }
 
+    /** Cambia el nombre, con lo que quedara sin guardar; sigue en su sitio de la lista. Null si ha ido bien, o el motivo. En el hilo de la interfaz. */
+    fun rename(id: String, name: String): String? {
+        val (e, err) = open(id); (err ?: e.problem)?.let { return it }
+        return save((e.project ?: return "No se puede leer el proyecto ahora").copy(name = Designs.cut(name.trim(), 60).ifBlank { "Foto" })).exceptionOrNull()?.message
+    }
+
+    /** Otro proyecto como está [p] ahora, sin los pasos anteriores ni sus exportaciones. */
+    fun duplicate(p: PhotoProject, now: Long = Store.now(), space: DiskSpace? = AppDisk.space()): Result<PhotoProject> {
+        if (!safeId(p.id)) return Result.failure(IllegalArgumentException("Proyecto no válido"))
+        val e = p.history.current; val c = p.copy(id = "p$now-" + (1000..9999).random(), name = ProjectCopy.name(p.name), createdAt = now, updatedAt = now, history = EditHistory(listOf(e)), exports = emptyList())
+        ProjectCopy.make(dir(p.id), dir(c.id), listOf(p.file) + c.history.photos, true, space) { save(c).isSuccess }?.let { return Result.failure(IllegalStateException(it)) }
+        renderThumb(c); return Result.success(c)
+    }
+
     /** Proyectos, los últimos tocados primero. */
     fun list(): List<ProjectEntry> = AppDisk.list(root()).map { it.path.removePrefix(root() + "/").substringBefore('/') }.distinct().filter(::safeId).map { load(it) }
         .sortedByDescending { it.project?.updatedAt ?: 0L }

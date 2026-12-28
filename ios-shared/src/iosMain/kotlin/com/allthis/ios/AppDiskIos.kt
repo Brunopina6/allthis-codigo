@@ -110,11 +110,11 @@ actual object AppDisk {
         return fm.moveItemAtPath(from, toPath = to, error = null)
     }
 
-    actual fun copy(from: String, to: String): Boolean {
+    actual fun copy(from: String, to: String, locked: Boolean): Boolean {
         if (!fm.fileExistsAtPath(from) || fm.fileExistsAtPath(to)) return false
         fm.createDirectoryAtPath(to.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null)
         val ok = fm.copyItemAtPath(from, toPath = to, error = null)
-        if (ok) lockAway(to) else fm.removeItemAtPath(to, error = null)
+        if (!ok) fm.removeItemAtPath(to, error = null) else if (locked) lockAway(to)
         return ok
     }
 

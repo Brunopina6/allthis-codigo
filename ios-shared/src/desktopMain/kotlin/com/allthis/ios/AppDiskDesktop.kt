@@ -51,7 +51,7 @@ actual object AppDisk {
         return src.renameTo(dst)
     }
 
-    actual fun copy(from: String, to: String): Boolean = runCatching {
+    actual fun copy(from: String, to: String, locked: Boolean): Boolean = runCatching {
         val src = File(from); val dst = File(to)
         if (!src.isFile || dst.exists()) false else { dst.parentFile?.mkdirs(); src.copyTo(dst); true }
     }.getOrDefault(false)

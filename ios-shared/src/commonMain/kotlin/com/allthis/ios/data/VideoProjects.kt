@@ -164,6 +164,21 @@ object VideoProjects {
         return VideoEntry(id, p, null) to err
     }
 
+    /** Cambia el nombre, con lo que quedara sin guardar; sigue en su sitio de la lista. Null si ha ido bien, o el motivo. En el hilo de la interfaz. */
+    fun rename(id: String, name: String): String? {
+        val (e, err) = open(id); (err ?: e.problem)?.let { return it }
+        return save((e.project ?: return "No se puede leer el proyecto ahora").copy(name = Designs.cut(name.trim(), 60).ifBlank { "Vídeo" })).exceptionOrNull()?.message
+    }
+
+    /** Otro proyecto como está [p] ahora: sin los pasos anteriores y solo con los vídeos y el audio que usa. Fuera del hilo de la interfaz. */
+    fun duplicate(p: VideoProject, now: Long = Store.now(), space: DiskSpace? = AppDisk.space()): Result<VideoProject> {
+        if (!safeId(p.id)) return no("Proyecto no válido")
+        val h = VideoHistory(listOf(p.edit)); val used = h.files; if (p.edit.clips.isEmpty()) return no("No tiene ningún vídeo que copiar.")
+        val c = p.copy(id = "v$now-" + (1000..9999).random(), name = ProjectCopy.name(p.name), createdAt = now, updatedAt = now, history = h, sources = p.sources.filter { it.file in used }, audios = p.audios.filter { it.file in used })
+        // Sin la protección de las fotos, como los originales: exportar sigue con el iPhone bloqueado.
+        return ProjectCopy.make(dir(p.id), dir(c.id), used, false, space) { write(c).isSuccess }?.let { no(it) } ?: Result.success(c)
+    }
+
     fun list(): List<VideoEntry> = AppDisk.list(root()).map { it.path.replace('\\', '/').removePrefix(root().replace('\\', '/') + "/").substringBefore('/') }.distinct().filter(::safeId).map { load(it) }.sortedByDescending { it.project?.updatedAt ?: 0L }
     /** Lo que ocupa en el iPhone. */
     fun bytes(id: String): Long = if (safeId(id)) AppDisk.list(dir(id)).sumOf { AppDisk.size(it.path) ?: 0 } else 0
