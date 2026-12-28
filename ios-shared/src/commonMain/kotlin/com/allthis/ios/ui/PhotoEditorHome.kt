@@ -210,8 +210,9 @@ private fun BatchBar(n: Int, all: Int, working: Boolean, exporting: Boolean, onA
 private fun ProjectCard(e: ProjectEntry, picked: Boolean?, onOpen: (() -> Unit)?, onDelete: () -> Unit) {
     val p = e.project?.takeIf { e.problem == null }
     val ui = LocalUiContext.current
+    val fonts = androidx.compose.ui.platform.LocalFontFamilyResolver.current
     val thumb by produceState<ImageBitmap?>(null, e.id, p?.updatedAt) {
-        withContext(ui) { value = if (p == null) null else PhotoRenders.one { PhotoProjects.thumbBytes(p)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } } }
+        withContext(ui) { value = if (p == null) null else photoThumb(p, fonts) }
     }
     AllThisCard(Modifier.fillMaxWidth().then(if (picked == true) Modifier.border(3.dp, AllThisColors.Sage, RoundedCornerShape(Radii.lg)) else Modifier).semantics { if (onOpen == null) disabled() else if (picked != null) selected = picked }.testTag("editor-proyecto-${e.id}"), contentPadding = PaddingValues(10.dp), onClick = onOpen) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.SurfaceSubtle), contentAlignment = Alignment.Center) {

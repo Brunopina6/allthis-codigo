@@ -161,7 +161,7 @@ class EditorPincelTest {
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.PhotoProject(p.id)) } }
-        espera("editor-vista"); onNodeWithTag("editor-grupo-zonas").performClick(); waitForIdle(); block()
+        espera("editor-vista"); irAFoto("zonas"); waitForIdle(); block()
     }
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -169,7 +169,7 @@ class EditorPincelTest {
         val by = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (by != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.pon(tag: String, v: Float) { lleva(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; waitForIdle() }
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     /** Arrastra desde un punto de la foto (en partes) lo que se diga (en partes). */
@@ -218,7 +218,7 @@ class EditorPincelTest {
         raya(); assertTrue(hay("editor-vista")); assertEquals(1, zonas[0].strokes.size); toca("editor-zona-quitar"); toca("editor-zona-nueva-fade"); val y = zonas[0]; raya(); assertTrue(hay("editor-vista")); assertTrue(zonas[0] != y)
         // Tampoco si otro dedo corta el trazo a la mitad.
         toca("editor-zona-nueva-brush"); onRoot().performTouchInput { down(Offset(28f, caja.center.y)); moveBy(Offset(30f, 0f)) }; waitForIdle(); pulsa("editor-deshacer"); onRoot().performTouchInput { repeat(9) { moveBy(Offset(20f, 0f)) }; up() }; waitForIdle(); assertTrue(hay("editor-vista"))
-        onRoot().performTouchInput { down(Offset(5f, caja.center.y)); repeat(10) { moveBy(Offset(20f, 0f)) }; up() }; waitForIdle(); assertTrue(!hay("editor-vista"), "el gesto de volver sigue yendo")
+        onRoot().performTouchInput { down(Offset(5f, caja.center.y)); repeat(10) { moveBy(Offset(20f, 0f)) }; up() }; waitForIdle(); Thread.sleep(450); waitForIdle(); assertTrue(!hay("editor-listo") && hay("editor-vista"), "primero cierra el panel"); onRoot().performTouchInput { down(Offset(5f, caja.center.y)); repeat(10) { moveBy(Offset(20f, 0f)) }; up() }; waitForIdle(); assertTrue(!hay("editor-vista"), "el gesto de volver sigue yendo")
     }
 
     /** Fuera del editor no queda guardada ninguna máscara, tampoco tras dibujar la miniatura. */

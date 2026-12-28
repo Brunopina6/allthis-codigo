@@ -129,7 +129,7 @@ class EditorObjetoTest {
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.PhotoProject(p.id)) } }
-        espera("editor-vista"); onNodeWithTag("editor-grupo-zonas").performClick(); waitForIdle(); block()
+        espera("editor-vista"); irAFoto("zonas"); waitForIdle(); block()
     }
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { hay(tag) }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -137,7 +137,7 @@ class EditorObjetoTest {
         val by = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (by != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.texto(tag: String) = lleva(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
     private fun SkikoComposeUiTest.toque(x: Float, y: Float) { onNodeWithTag("editor-objetos-dibujo").performTouchInput { click(Offset(x * width, y * height)) }; waitForIdle() }
@@ -179,11 +179,11 @@ class EditorObjetoTest {
     /** Cancelar o irse a otro grupo: la búsqueda se entera, y lo que llega tarde no aparece. */
     @Test fun cancelarParaLaBusqueda() {
         for (sale in listOf(false, true)) { val paso = CountDownLatch(1); var sigue: Boolean? = null; PhotoFinder.objects = { _, go -> assertTrue(go()); paso.await(); sigue = go(); cuatro to null }
-            en { val antes = h; toca("editor-zona-nueva-object"); espera("editor-zona-buscando"); assertTrue("objetos" in texto("editor-zona-buscando")); if (sale) onNodeWithTag("editor-grupo-color").performClick() else toca("editor-zona-buscar-cancelar"); waitForIdle(); paso.countDown(); waitUntil(timeoutMillis = 15_000) { sigue != null }; assertEquals(false, sigue); Thread.sleep(200); waitForIdle(); if (sale) { onNodeWithTag("editor-grupo-zonas").performClick(); waitForIdle() }; assertTrue(!hay("editor-objetos-nota") && hay("editor-zona-nueva-object")); assertEquals(antes, h) } }
+            en { val antes = h; toca("editor-zona-nueva-object"); espera("editor-zona-buscando"); assertTrue("objetos" in texto("editor-zona-buscando")); if (sale) irAFoto("color") else toca("editor-zona-buscar-cancelar"); waitForIdle(); paso.countDown(); waitUntil(timeoutMillis = 15_000) { sigue != null }; assertEquals(false, sigue); Thread.sleep(200); waitForIdle(); if (sale) { irAFoto("zonas"); waitForIdle() }; assertTrue(!hay("editor-objetos-nota") && hay("editor-zona-nueva-object")); assertEquals(antes, h) } }
     }
 
     /** Eligiendo, irse a otro grupo es cancelar; «Antes» solo tapa. */
-    @Test fun irseEsCancelar() = en { val antes = h; busca(); toque(0.2f, 0.5f); onNodeWithTag("editor-grupo-color").performClick(); waitForIdle(); onNodeWithTag("editor-grupo-zonas").performClick(); waitForIdle(); assertTrue(!hay("editor-objetos-nota") && !hay("editor-objetos-dibujo") && hay("editor-zona-nueva-object")); assertEquals(antes, h) }
+    @Test fun irseEsCancelar() = en { val antes = h; busca(); toque(0.2f, 0.5f); irAFoto("color"); waitForIdle(); irAFoto("zonas"); waitForIdle(); assertTrue(!hay("editor-objetos-nota") && !hay("editor-objetos-dibujo") && hay("editor-zona-nueva-object")); assertEquals(antes, h) }
 
     /** Deshacer mientras se elige cambia lo que se ve: los objetos lo siguen, y uno que ya no se ve no queda elegido. */
     @Test fun deshacerMientrasSeElige() {

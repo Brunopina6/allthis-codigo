@@ -57,7 +57,7 @@ class EditorZonasPantallaTest {
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.PhotoProject(p.id)) } }
-        espera("editor-vista"); onNodeWithTag("editor-grupo-zonas").performClick(); waitForIdle(); block()
+        espera("editor-vista"); irAFoto("zonas"); waitForIdle(); block()
     }
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -65,7 +65,7 @@ class EditorZonasPantallaTest {
         val by = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (by != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.pon(tag: String, v: Float) { lleva(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; waitForIdle() }
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     /** Arrastra desde un punto de la foto (en partes) lo que se diga (en partes). */
@@ -92,7 +92,7 @@ class EditorZonasPantallaTest {
 
     @Test fun enLaFotoGiradaElDedoMandaYAntesLasEsconde() { guarda(PhotoEdit(turns = 1, flip = true, aspect = "1:1", zoom = 1.5f))
         en { toca("editor-zona-nueva-oval"); arrastra(0.5f, 0.5f, 0.2f, -0.1f); val (x, y) = ZoneView(800, 600, h.current).toView(zonas[0].x, zonas[0].y); cerca(x, 0.7f, 0.05f); cerca(y, 0.4f, 0.05f)
-            onNodeWithTag("editor-antes").performClick(); waitForIdle(); assertTrue(!hay("editor-zonas-dibujo")); onNodeWithTag("editor-antes").performClick(); waitForIdle(); assertTrue(hay("editor-zonas-dibujo")); onNodeWithTag("editor-grupo-color").performClick(); waitForIdle(); assertTrue(!hay("editor-zonas-dibujo")) }
+            onNodeWithTag("editor-antes").performClick(); waitForIdle(); assertTrue(!hay("editor-zonas-dibujo")); onNodeWithTag("editor-antes").performClick(); waitForIdle(); assertTrue(hay("editor-zonas-dibujo")); irAFoto("color"); waitForIdle(); assertTrue(!hay("editor-zonas-dibujo")) }
     }
 
     @Test fun losMandosConLaFotoGirada() { guarda(PhotoEdit(turns = 1))

@@ -15,6 +15,10 @@ import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.InkArea
 import com.allthis.ios.data.PhotoInk
 import com.allthis.ios.data.PhotoLayers
+import com.allthis.ios.data.PhotoProject
+import com.allthis.ios.data.PhotoProjects
+import com.allthis.ios.data.PhotoRenders
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import com.allthis.ios.data.PixelRows
 
 /** Las capas de una foto para exportarla, con el mismo dibujo que el estudio de diseño. Sin uno de sus dibujos no se exporta. */
@@ -26,6 +30,19 @@ internal class LayerInk(private val fonts: FontFamily.Resolver) : PhotoInk {
         val texts = DesignExport.texts(p, fonts)
         return { a: InkArea -> InkRows(p, a, texts) } to null
     }
+}
+
+/** La miniatura de una foto con sus capas encima. El archivo guardado lleva solo la foto; un dibujo que aquí no exista se deja fuera de la miniatura. */
+internal suspend fun photoThumb(p: PhotoProject, fonts: FontFamily.Resolver): ImageBitmap? {
+    val bare = PhotoRenders.one { PhotoProjects.thumbBytes(p)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } } ?: return null
+    val l = p.history.current.layers ?: return bare
+    if (l.items.any { it.art != null }) ArtShelf.load()
+    val seen = l.copy(items = l.items.filter { i -> i.art == null || ArtShelf.find(i.art) != null }); val texts = DesignExport.texts(seen, fonts); val f = PhotoLayers.place(seen, bare.width, bare.height)
+    val out = ImageBitmap(bare.width, bare.height)
+    CanvasDrawScope().draw(Density(1f, 1f), LayoutDirection.Ltr, Canvas(out), Size(bare.width.toFloat(), bare.height.toFloat())) {
+        drawImage(bare); withTransform({ translate(f.left, f.top); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(seen, f.k, { null }) { texts.getValue(it.id) } } }
+    }
+    return out
 }
 
 /** Fila a fila, dibujando tiras de hasta [most] píxeles: la capa entera ocuparía tanta memoria como la foto. */

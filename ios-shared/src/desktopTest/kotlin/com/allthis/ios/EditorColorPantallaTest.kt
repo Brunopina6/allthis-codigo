@@ -66,7 +66,7 @@ class EditorColorPantallaTest {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.PhotoProject(p.id)) } }
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("editor-vista").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("editor-grupo-color").performClick(); waitForIdle(); block()
+        irAFoto("color"); waitForIdle(); block()
     }
     /** `performScrollTo` solo mueve la fila de fichas: después hay que mover el panel, como hace el dedo. */
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -75,7 +75,7 @@ class EditorColorPantallaTest {
         val d = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (d != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, d) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.pon(tag: String, v: Float) { lleva(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; waitForIdle() }
     private fun SkikoComposeUiTest.foto(nombre: String) { waitForIdle(); File(out, "$nombre.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
 

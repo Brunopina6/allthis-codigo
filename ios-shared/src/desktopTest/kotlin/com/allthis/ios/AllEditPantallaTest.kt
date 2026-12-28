@@ -67,25 +67,25 @@ class AllEditPantallaTest {
 
     /** Cada herramienta abre el selector y, al llegar la foto o el vídeo, el editor ya en su grupo. */
     @Test fun lasHerramientasAbrenElEditorEnSuSitio() {
-        val casos = listOf("crop" to "editar", "filters" to "efectos", "effects" to "efectos", "frames" to "efectos", "color" to "color", "tilt" to "editar", "detail" to "efectos", "zones" to "zonas", "speed" to "velocidad", "music" to "sonido", "join" to "montaje", "shape" to "formato", "grade" to "color")
+        val casos = listOf("crop" to "editar", "filters" to "efectos", "effects" to "efectos", "frames" to "efectos", "color" to "color", "tilt" to "editar", "detail" to "efectos", "zones" to "zonas", "speed" to "velocidad", "music" to "sonido", "join" to "montaje", "shape" to "formato", "grade" to "color", "text" to "texto", "stickers" to "pegatinas")
         for ((t, grupo) in casos) { Device.photo = FotoFicticia.archivo(); VideoPicker.choice = listOf(VideoFicticio.archivo(3.0))
-            en { if (t !in listOf("crop", "filters", "effects", "frames", "speed") && !hay("alledit-$t")) toca("alledit-mas"); toca("alledit-$t"); if (t in listOf("speed", "shape", "grade")) espera("editor-abierto-$grupo") else if (t == "join") espera("video-dividir") else if (t == "music") espera("video-anadir-musica") else { espera("editor-grupo-$grupo"); assertTrue(puesta("editor-grupo-$grupo"), t) }
-                val dentro = mapOf("effects" to "Luces y texturas", "frames" to "Marcos", "detail" to "Detalle", "filters" to "Filtros", "tilt" to "Perspectiva", "crop" to "Recortar")[t]; if (dentro != null) assertTrue(onAllNodes(hasText(dentro, substring = true) and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty(), t) } }
+            en { if (t !in listOf("crop", "filters", "effects", "frames", "speed") && !hay("alledit-$t")) toca("alledit-mas"); toca("alledit-$t"); if (t == "text") { espera("diseno-escribir"); assertTrue(hay("editor-capas-fila")) } else if (t == "stickers") espera("elementos-buscar") else if (t in listOf("speed", "shape", "grade")) espera("editor-abierto-$grupo") else if (t == "join") espera("video-dividir") else if (t == "music") espera("video-anadir-musica") else espera("editor-abierto-$grupo")
+                val dentro = mapOf("effects" to "Luces y texturas", "filters" to "Filtros", "tilt" to "Perspectiva", "crop" to "Recortar")[t]; mapOf("frames" to "Marcos", "detail" to "Detalle")[t]?.let { onNodeWithTag("editor-abierto-efectos").assertTextEquals(it) }; if (dentro != null) assertTrue(onAllNodes(hasText(dentro, substring = true) and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty(), t) } }
         // Sin elegir herramienta se entra por donde siempre.
-        Device.photo = FotoFicticia.archivo(); en { toca("alledit-foto"); espera("editor-grupo-editar"); assertTrue(puesta("editor-grupo-editar")) }
+        Device.photo = FotoFicticia.archivo(); en { toca("alledit-foto"); espera("editor-grupo-editar"); assertTrue(!hay("editor-listo"), "sin elegir nada no se abre ningún panel") }
     }
 
     /** Solo donde el sistema sabe encontrar el sujeto; y entonces lo busca solo. */
     @Test fun quitarFondoSoloSiSePuede() {
         en { ve("alledit-zones"); assertTrue(!hay("alledit-cutout")) }
         var veces = 0; PhotoFinder.answer = { _, _ -> veces++; null to "No se ha encontrado nada." }; Device.photo = FotoFicticia.archivo()
-        en { toca("alledit-cutout"); espera("editor-zona-buscar-error"); assertTrue(puesta("editor-grupo-zonas")); assertEquals(1, veces) }
+        en { toca("alledit-cutout"); espera("editor-zona-buscar-error"); assertTrue(hay("editor-abierto-zonas")); assertEquals(1, veces) }
     }
 
     @Test fun mientrasLlegaNoSePideOtroYSePuedeCancelar() { Device.photo = FotoFicticia.archivo(); PhotoPicker.hold = true
         en { toca("alledit-filters"); espera("alledit-trayendo"); onNodeWithTag("alledit-video").assertIsNotEnabled(); onNodeWithTag("alledit-crop").assertIsNotEnabled(); onNodeWithTag("alledit-plantillas").assertIsEnabled(); toca("alledit-cancelar"); waitUntil { !hay("alledit-trayendo") }; onNodeWithTag("alledit-video").assertIsEnabled(); assertTrue(PhotoProjects.list().isEmpty())
             // La herramienta cancelada no vale para la siguiente.
-            PhotoPicker.hold = false; toca("alledit-foto"); espera("editor-grupo-editar"); assertTrue(puesta("editor-grupo-editar")) } }
+            PhotoPicker.hold = false; toca("alledit-foto"); espera("editor-grupo-editar"); assertTrue(!hay("editor-listo"), "sin elegir nada no se abre ningún panel") } }
 
     @Test fun losTresJuntosConNombreDuplicarYBorrar() { val a = unaFoto("Lago", 1_000); val b = unVideo("Viaje", 2_000); val c = unDiseno("Cartel", 3_000)
         en { waitUntil(timeoutMillis = 15_000) { runCatching { ve("alledit-proyecto-$a") }.isSuccess }

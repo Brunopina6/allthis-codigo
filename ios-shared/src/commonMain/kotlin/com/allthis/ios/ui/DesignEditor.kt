@@ -83,10 +83,10 @@ private val designTabs = listOf(
 private val canvasMargin = 14.dp
 
 /** Texto que se está escribiendo: de un objeto que ya existe ([id]) o de uno nuevo. [before]: lo que decía al abrirlo. */
-private data class Writing(val id: Int?, val before: String, val text: String = before)
+internal data class Writing(val id: Int?, val before: String, val text: String = before)
 
 /** Qué se elige en «Elementos»: algo nuevo o lo que sustituye al objeto [id]. */
-private data class Choosing(val id: Int?, val kind: ArtKind?)
+internal data class Choosing(val id: Int?, val kind: ArtKind?)
 
 /**
  * Editor de un diseño. El lienzo manda: se toca, se arrastra y se amplía directamente; abajo, lo mismo con controles exactos (también
@@ -274,15 +274,15 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     val pictures = rememberDesignPictures(id, page, width)
 
     Column(Modifier.fillMaxSize()) {
-        // Si los cinco nombres no caben enteros, se quedan los iconos.
-        BoxWithConstraints { val named = maxWidth / LocalDensity.current.fontScale >= 296.dp
+        // Los cinco nombres caben siempre: con letra grande crecen hasta donde hay sitio.
+        BoxWithConstraints { val most = (maxWidth / 296.dp).coerceIn(1f, 1.4f)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            EditorAction(AllThisIcons.Back, "Volver", ::leave, Modifier.testTag("diseno-volver"), named = named)
+            EditorAction(AllThisIcons.Back, "Volver", ::leave, Modifier.testTag("diseno-volver"), most = most)
             Box(Modifier.weight(1f))
-            EditorAction(AllThisIcons.Files, if (pages.size == 1) "Páginas" else "${at + 1}/${pages.size}", { tab = "paginas" }, Modifier.testTag("diseno-paginas"), on = tab == "paginas", says = "Páginas: ${at + 1} de ${pages.size}", named = named)
-            EditorAction(AllThisIcons.Tasks, "Varios", { several = !several }, Modifier.testTag("diseno-varios"), enabled = several || page.items.size > 1, on = several, named = named)
-            EditorAction(AllThisIcons.Undo, "Deshacer", { step(project.history.undo()) }, Modifier.testTag("diseno-deshacer"), enabled = project.history.canUndo, named = named)
-            EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("diseno-rehacer"), enabled = project.history.canRedo, mirrored = true, named = named)
+            EditorAction(AllThisIcons.Files, if (pages.size == 1) "Páginas" else "${at + 1}/${pages.size}", { tab = "paginas" }, Modifier.testTag("diseno-paginas"), on = tab == "paginas", says = "Páginas: ${at + 1} de ${pages.size}", most = most)
+            EditorAction(AllThisIcons.Tasks, "Varios", { several = !several }, Modifier.testTag("diseno-varios"), enabled = several || page.items.size > 1, on = several, most = most)
+            EditorAction(AllThisIcons.Undo, "Deshacer", { step(project.history.undo()) }, Modifier.testTag("diseno-deshacer"), enabled = project.history.canUndo, most = most)
+            EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("diseno-rehacer"), enabled = project.history.canRedo, mirrored = true, most = most)
         }
         }
         SaveErrorRow(saveError) { store(project) }
@@ -388,20 +388,18 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     }
 
     writing?.let { w ->
-        AlertDialog(
-            // Tocar fuera sin querer no tira lo escrito.
-            onDismissRequest = { if (w.text == w.before) writing = null },
-            title = { Text(if (w.id == null) "Texto nuevo" else "Cambiar el texto") },
-            text = { AllThisTextField(w.text, { writing = w.copy(text = Designs.cut(it, Designs.MAX_TEXT)) }, "Texto", Modifier.testTag("diseno-escribir"), singleLine = false, minLines = 3) },
-            confirmButton = {
-                TextButton({
-                    writing = null
-                    if (w.id == null) add(Designs.text(base(), w.text)) else { change(setOf(w.id)) { it.copy(text = w.text) }; commit() }
-                }, Modifier.testTag("diseno-escribir-ok"), enabled = w.text.isNotBlank()) { Text("Listo") }
-            },
-            dismissButton = { TextButton({ writing = null }) { Text("Cancelar") } },
-        )
+        WritingDialog(w, { writing = it }) { if (w.id == null) add(Designs.text(base(), w.text)) else { change(setOf(w.id)) { it.copy(text = w.text) }; commit() } }
     }
 
     askToLeave()
 }
+
+@Composable
+internal fun WritingDialog(w: Writing, onChange: (Writing?) -> Unit, onDone: () -> Unit) = AlertDialog(
+    // Tocar fuera sin querer no tira lo escrito.
+    onDismissRequest = { if (w.text == w.before) onChange(null) },
+    title = { Text(if (w.id == null) "Texto nuevo" else "Cambiar el texto") },
+    text = { AllThisTextField(w.text, { onChange(w.copy(text = Designs.cut(it, Designs.MAX_TEXT))) }, "Texto", Modifier.testTag("diseno-escribir"), singleLine = false, minLines = 3) },
+    confirmButton = { TextButton({ onChange(null); onDone() }, Modifier.testTag("diseno-escribir-ok"), enabled = w.text.isNotBlank()) { Text("Listo") } },
+    dismissButton = { TextButton({ onChange(null) }) { Text("Cancelar") } },
+)

@@ -101,7 +101,7 @@ class EditorEsquinasTest {
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, grupo: String = "editar", block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.PhotoProject(p.id)) } }
-        espera("editor-vista"); onNodeWithTag("editor-grupo-$grupo").performClick(); waitForIdle(); block()
+        espera("editor-vista"); irAFoto(grupo); waitForIdle(); block()
     }
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -109,7 +109,7 @@ class EditorEsquinasTest {
         val by = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (by != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun olvida() = PhotoExporter.states.value.keys.forEach(PhotoExporter::forget)
     @Before fun antes() { System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-esquinas").toFile().path); PhotoEngine.failWith = null; PhotoFinder.corners = null; PhotoFinder.answer = null; olvida(); MediaSave.saved.clear(); MediaSave.refuse = null; p = foto(800, 600) { x, y -> lisa(x, y, 800, 600) } }
@@ -214,7 +214,7 @@ class EditorEsquinasTest {
     @Test fun sinAplicarNoCambiaNada() { guarda(PhotoEdit(tiltV = 5f)); en { toca("editor-tilt")
         fun marca() { toca("editor-esquinas"); espera("editor-esquinas-dibujo"); toca("editor-esquina-x-mas") }
         marca(); toca("editor-esquinas-cancelar"); assertTrue(!hay("editor-esquinas-dibujo")); assertEquals(PhotoEdit(tiltV = 5f), h.current)
-        marca(); onNodeWithTag("editor-grupo-color").performClick(); waitForIdle(); onNodeWithTag("editor-grupo-editar").performClick(); waitForIdle(); assertTrue(!hay("editor-esquinas-dibujo") && hay("editor-esquinas")); assertEquals(PhotoEdit(tiltV = 5f), h.current)
+        marca(); irAFoto("color"); waitForIdle(); irAFoto("editar"); waitForIdle(); assertTrue(!hay("editor-esquinas-dibujo") && hay("editor-esquinas")); assertEquals(PhotoEdit(tiltV = 5f), h.current)
         marca(); toca("editor-crop"); assertTrue(!hay("editor-esquinas-dibujo")); toca("editor-tilt"); marca(); onNodeWithTag("editor-antes").performClick(); waitForIdle(); assertTrue(!hay("editor-esquinas-dibujo")); onNodeWithTag("editor-antes").performClick(); waitForIdle()
         marca(); onNodeWithTag("editor-deshacer").performClick(); waitForIdle(); assertTrue(!hay("editor-esquinas-aplicar") && hay("editor-esquinas")); assertEquals(PhotoEdit(), h.current) } }
 
@@ -230,7 +230,7 @@ class EditorEsquinasTest {
         en { toca("editor-tilt"); assertTrue(!hay("editor-esquinas-quitar")); toca("editor-esquinas"); espera("editor-esquinas-dibujo"); toca("editor-esquina-x-mas"); toca("editor-esquinas-aplicar"); assertEquals(PhotoSheet.start.drop(1), h.current.corners.drop(1)); assertEquals(0.125f, h.current.corners[0], 1e-4f) } } }
 
     /** Una foto pedida para una zona, que llega con el dedo en un punto, espera a que se suelte. */
-    @Test fun elArrastreNoSeCorta() { guarda(PhotoEdit(zones = listOf(PhotoZone(warmth = 0.4f)))); com.allthis.ios.data.PhotoPicker.hold = true; com.allthis.ios.data.Device.photo = PhotoProjects.original(foto(80, 60) { _, _ -> 0x0000FF }); try { en(grupo = "zonas") { toca("editor-zona-foto"); espera("editor-fondo-llegando"); onNodeWithTag("editor-grupo-editar").performClick(); waitForIdle(); toca("editor-tilt"); toca("editor-esquinas"); espera("editor-esquinas-dibujo")
+    @Test fun elArrastreNoSeCorta() { guarda(PhotoEdit(zones = listOf(PhotoZone(warmth = 0.4f)))); com.allthis.ios.data.PhotoPicker.hold = true; com.allthis.ios.data.Device.photo = PhotoProjects.original(foto(80, 60) { _, _ -> 0x0000FF }); try { en(grupo = "zonas") { toca("editor-zona-foto"); espera("editor-fondo-llegando"); irAFoto("editar"); waitForIdle(); toca("editor-tilt"); toca("editor-esquinas"); espera("editor-esquinas-dibujo")
         val d = onNodeWithTag("editor-esquinas-dibujo"); val s = d.fetchSemanticsNode().size; d.performTouchInput { down(Offset(0.12f * s.width, 0.12f * s.height)); moveBy(Offset(0.05f * s.width, 0f)) }; runOnIdle { com.allthis.ios.data.PhotoPicker.deliver() }; Thread.sleep(500); waitForIdle(); assertNull(zonas.single().photo); d.performTouchInput { moveBy(Offset(0.05f * s.width, 0f)); up() }
         waitUntil(timeoutMillis = 15_000) { zonas.single().photo != null }; espera("editor-esquinas-dibujo"); toca("editor-esquinas-aplicar"); assertEquals(0.22f, h.current.corners[0], 0.005f); assertTrue(zonas.single().photo != null) } } finally { com.allthis.ios.data.PhotoPicker.cancel(); com.allthis.ios.data.PhotoPicker.hold = false; com.allthis.ios.data.Device.photo = null } }
 

@@ -60,7 +60,7 @@ class EditorDetallePantallaTest {
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.PhotoProject(p.id)) } }
-        espera("editor-vista"); onNodeWithTag("editor-grupo-efectos").performClick(); waitForIdle(); block()
+        espera("editor-vista"); irAFoto("efectos"); waitForIdle(); block()
     }
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -68,7 +68,7 @@ class EditorDetallePantallaTest {
         val by = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (by != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.pon(tag: String, v: Float) { lleva(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; waitForIdle() }
     /** Qué punto de la foto (0–255 a lo ancho y a lo alto) se ve en el centro: la media de dos cuadros por dos, porque el JPEG tiñe los píxeles junto a un canto. */
     private fun SkikoComposeUiTest.centro(): Pair<Int, Int> { val m = onNodeWithTag("editor-vista-lupa").captureToImage().toPixelMap(); val x = m.width / 2 - 40; val y = m.height / 2 - 40; val c = (0 until 6400).map { m[x + it % 80, y + it / 80] }; return (c.map { it.red }.average() * 255 + 0.5).toInt() to (c.map { it.green }.average() * 255 + 0.5).toInt() }

@@ -107,7 +107,7 @@ class EditorRawTest {
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, pantalla: Screen = Screen.PhotoProject(p.id), block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, pantalla) } }
-        if (pantalla is Screen.PhotoProject) { espera("editor-vista"); onNodeWithTag("editor-grupo-color").performClick(); waitForIdle() }; block()
+        if (pantalla is Screen.PhotoProject) { espera("editor-vista"); irAFoto("color"); waitForIdle() }; block()
     }
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -115,7 +115,7 @@ class EditorRawTest {
         val by = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (by != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.pon(tag: String, v: Float) { lleva(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; waitForIdle() }
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.texto(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
@@ -196,8 +196,8 @@ class EditorRawTest {
     }
 
     /** Las muestras de los filtros llevan el revelado puesto. */
-    @Test fun lasMuestrasLlevanElRevelado() { val visto = mutableListOf<Double>(); fun mira() { PhotoEngine.wait = { }; en { onNodeWithTag("editor-grupo-efectos").performClick(); waitForIdle(); val bases = java.util.Collections.synchronizedList(mutableListOf<Double>()); PhotoEngine.wait = { o -> if ("editor-muestra-" in o) File(AppDisk.caches()).listFiles()!!.filter { "editor-base-${p.id}" in it.name && it.name.endsWith(".jpg") }.forEach { f -> runCatching { ImageIO.read(f).media()[1] }.getOrNull()?.let(bases::add) } }
-            onNodeWithTag("editor-grupo-color").performClick(); waitForIdle(); onNodeWithTag("editor-grupo-efectos").performClick(); waitUntil(timeoutMillis = 15_000) { bases.isNotEmpty() }; visto += bases.first(); PhotoEngine.wait = {} } }
+    @Test fun lasMuestrasLlevanElRevelado() { val visto = mutableListOf<Double>(); fun mira() { PhotoEngine.wait = { }; en { irAFoto("efectos"); waitForIdle(); val bases = java.util.Collections.synchronizedList(mutableListOf<Double>()); PhotoEngine.wait = { o -> if ("editor-muestra-" in o) File(AppDisk.caches()).listFiles()!!.filter { "editor-base-${p.id}" in it.name && it.name.endsWith(".jpg") }.forEach { f -> runCatching { ImageIO.read(f).media()[1] }.getOrNull()?.let(bases::add) } }
+            irAFoto("color"); waitForIdle(); irAFoto("efectos"); waitUntil(timeoutMillis = 15_000) { bases.isNotEmpty() }; visto += bases.first(); PhotoEngine.wait = {} } }
         try { mira(); guarda(PhotoEdit(raw = RawLook(exposure = 1f))); mira(); println("RAW muestras $visto"); assertTrue(visto[1] > visto[0] * 1.5) } finally { PhotoEngine.wait = {} } }
 
     /** Elegir: se pide el RAW; si Fotos da la versión normal, se dice y no se abre sola. Desde Archivos también. */
@@ -207,7 +207,7 @@ class EditorRawTest {
         Device.photo = archivo(300, 200, "gif"); de = ids(); en(pantalla = Screen.PhotoEditor) { espera("editor-archivos"); onNodeWithTag("editor-archivos").performClick(); espera("editor-mensaje"); assertTrue("no admite ese formato" in texto("editor-mensaje")); assertEquals(de, ids()) }
         Device.photo = null; en(pantalla = Screen.PhotoEditor) { espera("editor-archivos"); onNodeWithTag("editor-archivos").performClick(); waitForIdle(); assertTrue(!hay("editor-mensaje")) }
         // Para una zona no se pide RAW.
-        p = crea(300, 200); guarda(PhotoEdit(zones = listOf(PhotoZone(warmth = 0.4f)))); Device.photo = archivo(80, 60, "png"); en { onNodeWithTag("editor-grupo-zonas").performClick(); waitForIdle(); toca("editor-zona-foto"); waitUntil(timeoutMillis = 15_000) { h.current.zones.single().photo != null }; assertTrue(!PhotoPicker.raw) } }
+        p = crea(300, 200); guarda(PhotoEdit(zones = listOf(PhotoZone(warmth = 0.4f)))); Device.photo = archivo(80, 60, "png"); en { irAFoto("zonas"); waitForIdle(); toca("editor-zona-foto"); waitUntil(timeoutMillis = 15_000) { h.current.zones.single().photo != null }; assertTrue(!PhotoPicker.raw) } }
 
     /** Una foto con RAW y versión normal se abre siempre que una de las dos valga, y se cuenta la verdad de lo que ha pasado. */
     @Test fun loQueLlegaDeFotos() {

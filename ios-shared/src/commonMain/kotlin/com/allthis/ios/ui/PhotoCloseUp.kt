@@ -38,13 +38,18 @@ import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoWindow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.PhotoLayers
 
 /**
  * Un trozo del resultado a tamaño real: un píxel de la foto, uno de la pantalla. [spot] es el punto que se mira (partes del ancho y del
  * alto) y es lo único que mueve el dedo: la imagen que haya se coloca según ese punto, llegue cuando llegue la siguiente.
  */
 @Composable
-internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spot: MutableState<Offset>, modifier: Modifier = Modifier) {
+internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spot: MutableState<Offset>, modifier: Modifier = Modifier, layers: DesignPage? = null) {
+    val m = rememberTextMeasurer()
     val e = if (before) edit.onlyShape() else edit
     val now by rememberUpdatedState(e)
     var room by remember { mutableStateOf(IntSize.Zero) }
@@ -76,7 +81,9 @@ internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spo
                 // Lo mismo que el dedo, con VoiceOver: media pantalla cada vez.
                 customActions = listOf(Triple("Ver más a la izquierda", -0.5f, 0f), Triple("Ver más a la derecha", 0.5f, 0f), Triple("Ver más arriba", 0f, -0.5f), Triple("Ver más abajo", 0f, 0.5f))
                     .map { (l, x, y) -> CustomAccessibilityAction(l) { move(x * room.width, y * room.height); true } }
-            }.testTag("editor-vista-lupa")) { val a = all(); val (x, y) = corner(a); if (e.clears) clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { checks() }; drawImage(img, topLeft = Offset((w.x - x).toFloat(), (w.y - y).toFloat())) }
+            }.testTag("editor-vista-lupa")) { val a = all(); val (x, y) = corner(a); if (e.clears) clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { checks() }; drawImage(img, topLeft = Offset((w.x - x).toFloat(), (w.y - y).toFloat()))
+                if (layers != null && !before) { val f = PhotoLayers.place(layers, a.width, a.height)
+                    clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { withTransform({ translate(f.left - x, f.top - y); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(layers, f.k, { null }) { layout(it, m) } } } } } }
         } else if (error == null) CircularProgressIndicator(Modifier.size(36.dp), color = AllThisColors.Sage)
         error?.let { ViewError(it, Modifier.align(Alignment.BottomCenter)) { error = null; retry++ } }
     }

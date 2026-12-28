@@ -44,7 +44,7 @@ import com.allthis.ios.data.DesignTones
 import com.allthis.ios.data.Designs
 import com.allthis.ios.data.TextGroup
 
-private const val THESE = "De este diseño"
+private const val THESE = "Usados aquí"
 
 /** «Textos con diseño»: composiciones hechas, enseñadas sobre el fondo de [page] y con los colores que se elijan. */
 @Composable

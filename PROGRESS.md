@@ -1,5 +1,14 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit, E5: textos, pegatinas y formas sobre la foto
+- La foto ya admite texto, textos con diseño, pegatinas, iconos, ilustraciones y formas **desde su editor**, con las mismas piezas que Diseño: mover, ampliar y girar con
+  los dedos (con guías), letra, color, tamaño, posición, efectos, opacidad, estilo, orden, fijar, duplicar y quitar. Se ven en la vista previa, al 100 % y en la miniatura.
+- Pantalla (`ui/PhotoStudio.kt`): arriba cerrar, medida real y Exportar; bajo la imagen, Antes, Deshacer y Rehacer; las capas en su fila con «Añadir» siempre a la vista; abajo,
+  herramientas con nombre o las de la capa elegida. Conserva los temas claros. Con letra grande los nombres ya no desaparecen, tampoco en Diseño.
+- Volver va paso a paso: cierra el panel, suelta la capa y sale. Las letras propias y las fotos sueltas aún no van en una foto: no se ofrecen ni se guardan (E7). Tope: 100 capas.
+- En PC, EXIT 0: `FotoCapasPantallaTest` 16 (nueva; lo exportado coincide con lo que se ve, 320/430/tumbado, letra 100/150/200 %) y 38 clases más de foto, diseño, vídeo y
+  bloqueos. El Kotlin de iOS compila. **Sin probar en simulador ni iPhone. El aspecto espera el visto bueno de Bruno.** Batería completa, pendiente.
+
 ## 28-dic-2026 · AllEdit, E3 en vídeo: el editor con el aspecto aprobado
 - Fondo carbón neutro **solo en el editor de vídeo** (`VideoStudioTheme`), con el acento de cada tema aclarado lo justo para leerse (4,5 a 1, comprobado en todos).
   Al salir, o con la sección cerrada, vuelve el tema elegido.

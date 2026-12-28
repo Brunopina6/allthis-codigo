@@ -107,7 +107,7 @@ class EditorLotesTest {
     private fun SkikoComposeUiTest.espera(tag: String) = try { waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() } } catch (e: Throwable) { throw AssertionError("No aparece $tag", e) }
     /** La lista solo tiene lo que se ve: hay que bajar hasta la foto. */
     private fun SkikoComposeUiTest.busca(tag: String) { waitUntil(timeoutMillis = 15_000) { runCatching { onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag(tag)) }.isSuccess }; waitForIdle() }
-    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-proyecto") || tag == "lote-elegir") busca(tag); espera(tag); val n = onNodeWithTag(tag); runCatching { n.performScrollTo() }; n.performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); if (tag.startsWith("editor-proyecto") || tag == "lote-elegir") busca(tag); espera(tag); val n = onNodeWithTag(tag); runCatching { n.performScrollTo() }; n.performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.texto(tag: String): String { espera(tag); return onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)!!.joinToString() }
     private fun SkikoComposeUiTest.mensaje(): String { waitUntil(timeoutMillis = 15_000) { "Cambiando" !in texto("lote-mensaje") }; return texto("lote-mensaje") }
     private fun SkikoComposeUiTest.elige(vararg p: PhotoProject) { toca("lote-elegir"); p.forEach { toca("editor-proyecto-${it.id}") } }
@@ -285,7 +285,7 @@ class EditorLotesTest {
         fun pasa(d: DetailMap) = px.copyOf().also { o -> d.run(160, 160, { y, l -> o.copyInto(l, 0, y * 160, y * 160 + 160) }, { y, l -> l.copyInto(o, y * 160, 0, 160) }) }
         val bien = pasa(PhotoGeometry.plan(4000, 3000, e.copy(aspect = "1:1"), 160).detail!!); assertTrue(bien.contentEquals(pasa(samplePlan(160 to 160, p, e).detail!!))); assertTrue(!bien.contentEquals(pasa(PhotoGeometry.plan(160, 160, e).detail!!)))
         val a = nueva(1, look); PhotoLooks.add("Playa", look).getOrThrow()
-        en(Screen.PhotoProject(a.id)) { espera("editor-vista"); toca("editor-grupo-efectos"); toca("editor-efecto-vignette"); PhotoEngine.wait = { if ("editor-base" in it) Thread.sleep(700) }; onNodeWithTag("editor-efecto-looks").performClick(); waitForIdle(); Thread.sleep(200); onNodeWithTag("editor-efecto-vignette").performClick(); waitForIdle(); Thread.sleep(1500); waitForIdle(); assertTrue(AppDisk.list(AppDisk.caches()).none { "editor-base" in it.path }, "queda la base") }
+        en(Screen.PhotoProject(a.id)) { espera("editor-vista"); PhotoEngine.wait = { if ("editor-base" in it) Thread.sleep(700) }; toca("editor-efecto-looks"); Thread.sleep(200); onNodeWithTag("editor-listo").performClick(); waitForIdle(); Thread.sleep(2500); waitForIdle(); assertTrue(AppDisk.list(AppDisk.caches()).none { "editor-base" in it.path }, "queda la base") }
     }
 
     @Test fun eligiendoNoSeAbreNiSeBorra() { val a = nueva(1)

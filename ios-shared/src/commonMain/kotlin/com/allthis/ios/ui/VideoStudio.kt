@@ -141,26 +141,30 @@ internal fun VideoTopBar(desk: VideoDesk, ask: VideoRequest, onAsk: (VideoReques
         EditorAction(AllThisIcons.Close, "Cerrar", close, Modifier.testTag("editor-volver"), says = "Cerrar el editor", named = false)
         Box(Modifier.weight(1f))
         Quality(desk, ask, onAsk)
+        ExportButton(exporting, export)
+    }
+}
+
+/** Exportar, siempre a la vista arriba a la derecha. */
+@Composable
+internal fun ExportButton(on: Boolean, export: () -> Unit) {
         val a = AllThisColors.Sage; val low = VideoStudioTheme.button(a); val shape = RoundedCornerShape(12.dp)
         Box(
             Modifier.heightIn(min = 44.dp).shadow(8.dp, shape, ambientColor = low, spotColor = low).clip(shape).background(Brush.verticalGradient(listOf(low, AllEditLook.mix(low, Color.Black, 0.14f))))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), shape).pressable(onClick = export).semantics { role = Role.Button; selected = exporting }.padding(horizontal = 16.dp).testTag("editor-grupo-exportar"),
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), shape).pressable(onClick = export).semantics { role = Role.Button; selected = on }.padding(horizontal = 16.dp).testTag("editor-grupo-exportar"),
             contentAlignment = Alignment.Center,
         ) { Text("Exportar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1) }
-    }
 }
 
 /** La medida y la calidad con las que saldrá el archivo, de verdad. */
 @Composable
 private fun Quality(desk: VideoDesk, ask: VideoRequest, onAsk: (VideoRequest) -> Unit) {
     val p = desk.project; val fit = remember(p.history) { if (p.edit.clips.isEmpty()) emptyList() else VideoSizes.fitting(p.edit, p.sources) }; if (fit.isEmpty()) return
-    val r = if (ask.size in fit) ask else ask.copy(size = fit.last()); var open by remember { mutableStateOf(false) }; val shape = RoundedCornerShape(12.dp)
+    val r = if (ask.size in fit) ask else ask.copy(size = fit.last()); var open by remember { mutableStateOf(false) }
     // La medida de verdad, también con «Original».
     val short = remember(p.history, r.size) { VideoPlan.of(p.edit, p.sources, exact = r.size.short)?.let { minOf(it.width, it.height) }?.let { if (it >= 2160) "4K" else "${it}p" } ?: r.size.label }
     Box {
-        Row(Modifier.heightIn(min = 44.dp).clip(shape).background(Brush.verticalGradient(listOf(AllEditLook.mix(AllThisColors.Surface, Color.White, 0.07f), AllThisColors.Surface))).border(1.dp, AllThisColors.Outline, shape).pressable { open = true }
-            .semantics(mergeDescendants = true) { contentDescription = "Tamaño $short, calidad ${r.weight.label}. Cambiar"; role = Role.Button }.padding(start = 14.dp, end = 8.dp).testTag("video-medida"), verticalAlignment = Alignment.CenterVertically) {
-            Text(short, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1); Icon(Icons.Outlined.KeyboardArrowDown, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp)) }
+        SizeButton(short, "Tamaño $short, calidad ${r.weight.label}. Cambiar", "video-medida") { open = true }
         DropdownMenu(open, { open = false }) {
             @Composable fun head(t: String) = Text(t, style = MaterialTheme.typography.labelMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).semantics { heading() })
             @Composable fun choice(label: String, on: Boolean, tag: String, to: VideoRequest) = DropdownMenuItem({ Text(label) }, { open = false; onAsk(to) }, Modifier.semantics { selected = on }.testTag(tag), trailingIcon = if (on) ({ Icon(AllThisIcons.Check, null, tint = AllThisColors.Sage) }) else null)
@@ -170,9 +174,27 @@ private fun Quality(desk: VideoDesk, ask: VideoRequest, onAsk: (VideoRequest) ->
     }
 }
 
+/** La medida real del archivo que saldrá; al tocarla se cambia. */
+@Composable
+internal fun SizeButton(text: String, says: String, tag: String, onClick: () -> Unit) { val shape = RoundedCornerShape(12.dp)
+    Row(Modifier.heightIn(min = 44.dp).clip(shape).background(Brush.verticalGradient(listOf(AllEditLook.mix(AllThisColors.Surface, Color.White, 0.07f), AllThisColors.Surface))).border(1.dp, AllThisColors.Outline, shape).pressable(onClick = onClick)
+        .semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button }.padding(start = 14.dp, end = 8.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1); Icon(Icons.Outlined.KeyboardArrowDown, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp)) }
+}
+
+/** La fila de abajo. Con [back], el botón para volver a todas, siempre en el mismo sitio aunque la fila se deslice. */
+@Composable
+internal fun ToolRow(at: Any, back: (() -> Unit)?, tools: @Composable () -> Unit) {
+    val line = AllThisColors.Outline
+    Row(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (back != null) Box(Modifier.padding(start = 6.dp).size(44.dp, 52.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).pressable(onClick = back).semantics { contentDescription = "Volver a todas las herramientas"; role = Role.Button }.testTag("editor-atras"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.ChevronLeft, null, tint = AllThisColors.Ink) }
+        key(at) { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp).testTag("editor-herramientas")) { tools() } }
+    }
+}
+
 /** Herramienta de la fila de abajo, con su nombre siempre a la vista. */
 @Composable
-private fun RowTool(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, says: String = label, onClick: () -> Unit) {
+internal fun RowTool(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, says: String = label, onClick: () -> Unit) {
     val tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.6f)
     Column(
         Modifier.widthIn(min = 68.dp, max = 116.dp).heightIn(min = 58.dp).clip(RoundedCornerShape(Radii.md)).pressable(enabled, onClick = onClick)
@@ -190,10 +212,8 @@ internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoC
 @Composable
 internal fun VideoTools(desk: VideoDesk, row: VideoRow, canAdd: Boolean, act: VideoToolActions) {
     val c = desk.clip; val n = desk.edit.clips.size; val i = desk.current; val has = c != null; val m = desk.edit.music
-    Row(Modifier.fillMaxWidth().drawBehind { drawLine(LINE, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Para volver, siempre en el mismo sitio aunque la fila se deslice.
-        if (row != VideoRow.ALL) Box(Modifier.padding(start = 6.dp).size(44.dp, 52.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).pressable { act.go(VideoPlace()) }.semantics { contentDescription = "Volver a todas las herramientas"; role = Role.Button }.testTag("editor-atras"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.ChevronLeft, null, tint = AllThisColors.Ink) }
-        key(row) { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp).testTag("editor-herramientas")) { when (row) {
+    ToolRow(row, if (row == VideoRow.ALL) null else ({ act.go(VideoPlace()) })) {
+        when (row) {
             VideoRow.ALL -> {
                 RowTool(Icons.Outlined.ContentCut, "Editar", "editor-grupo-montaje", has, "Editar el trozo") { act.go(VideoPlace(VideoRow.CLIP)) }
                 RowTool(Icons.Outlined.MusicNote, "Audio", "editor-grupo-audio", has) { act.go(VideoPlace(VideoRow.AUDIO)) }
@@ -229,17 +249,16 @@ internal fun VideoTools(desk: VideoDesk, row: VideoRow, canAdd: Boolean, act: Vi
                 }
                 RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Sonido del trozo", "editor-grupo-sonido", has) { act.sound(false) }
             }
-        } } }
+        }
     }
 }
-private val LINE = Color(0xFF333333)
 
 /** Encima del panel abierto: qué es y cómo se cierra. Lo hecho ya está guardado. */
 @Composable
-internal fun VideoPanelHead(title: String, tab: String, close: () -> Unit) = Row(Modifier.fillMaxWidth().drawBehind { drawLine(LINE, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun VideoPanelHead(title: String, tab: String, close: () -> Unit) { val line = AllThisColors.Outline; Row(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     UpTo(1.5f) { Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.testTag("editor-abierto-$tab")) }
     Box(Modifier.size(48.dp, 44.dp).clip(RoundedCornerShape(Radii.md)).pressable(onClick = close).semantics { contentDescription = if (tab == "exportar") "Cerrar $title" else "Listo. Cerrar $title"; role = Role.Button }.testTag("editor-listo"), contentAlignment = Alignment.Center) { if (tab == "exportar") Icon(AllThisIcons.Close, null, tint = AllThisColors.Ink, modifier = Modifier.size(24.dp)) else Icon(AllThisIcons.Check, null, tint = AllThisColors.Sage, modifier = Modifier.size(26.dp)) }
-}
+} }
 
 /** La música, en su sitio bajo los trozos: empieza con el vídeo y se corta con él. Tocarla abre sus opciones; arrastrar mueve el vídeo. */
 @Composable

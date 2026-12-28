@@ -69,10 +69,9 @@ import com.allthis.ios.data.PhotoExporter
 
 // Piezas del editor de fotos (y, más adelante, del de vídeo): todas toman los colores del tema y miden al menos 44 pt al tacto.
 
-/** Botón de la barra de arriba: icono con su nombre debajo ([says]: el que se lee en voz alta, si ha de decir más). Con letra muy grande solo cabe el icono; el nombre lo sigue diciendo VoiceOver. */
+/** Botón de la barra de arriba: icono con su nombre debajo ([says]: el que se lee en voz alta, si ha de decir más). Con letra grande el nombre crece hasta [most] y no se quita nunca. */
 @Composable
-internal fun EditorAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, on: Boolean = false, mirrored: Boolean = false, says: String = label, named: Boolean = true) {
-    val showLabel = named && LocalDensity.current.fontScale < 1.4f
+internal fun EditorAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, on: Boolean = false, mirrored: Boolean = false, says: String = label, named: Boolean = true, most: Float = 1.3f) {
     val tint = when { !enabled -> AllThisColors.InkMuted.copy(alpha = 0.55f); on -> AllThisColors.SageDeep; else -> AllThisColors.Ink }
     Column(
         modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(Radii.md))
@@ -83,7 +82,7 @@ internal fun EditorAction(icon: ImageVector, label: String, onClick: () -> Unit,
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp).then(if (mirrored) Modifier.scale(-1f, 1f) else Modifier))
-        if (showLabel) Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+        if (named) UpTo(most) { Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics {}) }
     }
 }
 

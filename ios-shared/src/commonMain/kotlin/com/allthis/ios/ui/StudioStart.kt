@@ -5,6 +5,7 @@ internal enum class StudioTool(val label: String, val video: Boolean, val tab: S
     CROP("Recortar", false, "editar"), FILTERS("Filtros", false, "efectos"), EFFECTS("Efectos", false, "efectos"), CUTOUT("Quitar fondo", false, "zonas"),
     FRAMES("Marcos", false, "efectos"), SPEED("Velocidad", true, "velocidad"),
     COLOR("Color", false, "color"), TILT("Perspectiva", false, "editar"), DETAIL("Nitidez", false, "efectos"), ZONES("Zonas", false, "zonas"),
+    TEXT("Texto en foto", false, ""), STICKERS("Pegatinas", false, ""),
     JOIN("Unir vídeos", true, "montaje"), MUSIC("Música", true, "sonido"), GRADE("Color de vídeo", true, "color"), SHAPE("Formato", true, "formato"),
 }
 

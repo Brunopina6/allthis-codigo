@@ -64,13 +64,17 @@ internal fun DesignPreview(p: DesignPage, images: (String) -> ImageBitmap?, modi
     Canvas(modifier) { paper(p, DesignFrame(p, size, 0f), images, m, hole) }
 }
 
-private fun DrawScope.paper(p: DesignPage, f: DesignFrame, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color, slots: Boolean = true) {
+private fun DrawScope.paper(p: DesignPage, f: DesignFrame, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color, slots: Boolean = true, over: Boolean = false) {
     val w = p.width * f.k; val h = p.height * f.k
     inset(f.left, f.top, size.width - f.left - w, size.height - f.top - h) {
-        if (p.background == null) checks()
+        if (p.background == null && !over) checks()
         page(p, images, m, hole, slots)
     }
 }
+
+/** Las capas de una foto encima de ella, sin poder tocarlas. */
+@Composable
+internal fun DesignOver(p: DesignPage, margin: Dp, m: TextMeasurer, modifier: Modifier = Modifier) { val hole = AllThisColors.Outline; Canvas(modifier) { paper(p, DesignFrame(p, size, margin.toPx()), { null }, m, hole, over = true) } }
 
 /** Cuadros grises: así se ve qué parte es transparente. */
 internal fun DrawScope.checks() = clipRect {
@@ -91,6 +95,8 @@ private enum class Grip { MOVE, SIZE, TURN }
 internal fun DesignCanvas(
     p: DesignPage, selected: Set<Int>, guides: Pair<Float?, Float?>, images: (String) -> ImageBitmap?, measurer: TextMeasurer, margin: Dp,
     onTap: (DesignItem?) -> Unit, onLive: (DesignPage, Set<Int>, Pair<Float?, Float?>) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, slots: Boolean = true, onTouch: (Boolean) -> Unit = {},
+    /** Va encima de una foto: sin cuadros ni borde propios. */
+    over: Boolean = false,
 ) {
     val page by rememberUpdatedState(p); val now by rememberUpdatedState(selected)
     val tap by rememberUpdatedState(onTap); val live by rememberUpdatedState(onLive); val done by rememberUpdatedState(onDone); val touch by rememberUpdatedState(onTouch)
@@ -162,8 +168,8 @@ internal fun DesignCanvas(
         } finally { touch(false) } }
     }) {
         val f = DesignFrame(p, size, margin.toPx())
-        paper(p, f, images, measurer, hole, slots)
-        drawRect(edge, Offset(f.left, f.top), Size(p.width * f.k, p.height * f.k), style = Stroke(1.dp.toPx()))
+        paper(p, f, images, measurer, hole, slots, over)
+        if (!over) drawRect(edge, Offset(f.left, f.top), Size(p.width * f.k, p.height * f.k), style = Stroke(1.dp.toPx()))
         guides.first?.let { val x = f.toScreen(it, 0f).x; line(Offset(x, 0f), Offset(x, size.height), accent) }
         guides.second?.let { val y = f.toScreen(0f, it).y; line(Offset(0f, y), Offset(size.width, y), accent) }
         // Con varios elegidos, cada uno lleva un borde fino y el conjunto, el marco con los tiradores.

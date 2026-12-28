@@ -87,7 +87,7 @@ class EditorRecorteTest {
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.PhotoProject(p.id)) } }
-        espera("editor-vista"); onNodeWithTag("editor-grupo-zonas").performClick(); waitForIdle(); block()
+        espera("editor-vista"); irAFoto("zonas"); waitForIdle(); block()
     }
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -95,7 +95,7 @@ class EditorRecorteTest {
         val by = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (by != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.texto() = lleva("editor-zona-elegida").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
 
@@ -155,7 +155,7 @@ class EditorRecorteTest {
         toca("editor-pincel-borrar"); assertTrue("Elige Pintar" in texto()) } }
 
     /** Un PNG enorme llega a Fotos como archivo; las demás fotos del lote no se enteran. */
-    @Test fun losMuyGrandesVanComoArchivo() { guarda(PhotoEdit(zones = listOf(nada))); PhotoExporter.whole = 100; en { onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); toca("editor-a-fotos"); espera("editor-exportada"); assertTrue(MediaSave.files.single().endsWith(".png")); assertEquals(0, ImageIO.read(MediaSave.saved.single().first.inputStream()).a(5, 5)); assertTrue(!File(MediaSave.files.single()).exists()) } }
+    @Test fun losMuyGrandesVanComoArchivo() { guarda(PhotoEdit(zones = listOf(nada))); PhotoExporter.whole = 100; en { irAFoto("exportar"); waitForIdle(); toca("editor-a-fotos"); espera("editor-exportada"); assertTrue(MediaSave.files.single().endsWith(".png")); assertEquals(0, ImageIO.read(MediaSave.saved.single().first.inputStream()).a(5, 5)); assertTrue(!File(MediaSave.files.single()).exists()) } }
 
     /** Donde el archivo no lo admite (la miniatura), blanco y sin restos del fondo. */
     @Test fun enJpegSaleBlanco() { val r = dibuja(PhotoEdit(zones = listOf(nada)), "jpg"); assertTrue(r.rgb(5, 5).all { it >= 253 }); r.rgb(400, 300).zip(listOf(255, 0, 0)).forEach { (a, b) -> assertTrue(abs(a - b) <= 3) }
@@ -209,12 +209,12 @@ class EditorRecorteTest {
     @Test fun seExportaEnPng() = en {
         toca("editor-zona-nueva-subject"); espera("editor-zona-elegida"); toca("editor-zona-fondo-quitar"); assertEquals(listOf(nada), zonas); assertTrue("se quita el fondo" in texto()); assertTrue(hay("editor-cuadros") && !hay("editor-zona-blur"))
         onNodeWithTag("editor-antes").performClick(); waitForIdle(); assertTrue(!hay("editor-cuadros"), "en «Antes» no hay cuadros"); onNodeWithTag("editor-antes").performClick(); waitForIdle()
-        onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); lleva("editor-aviso-png"); toca("editor-a-fotos"); espera("editor-exportada")
+        irAFoto("exportar"); waitForIdle(); lleva("editor-aviso-png"); toca("editor-a-fotos"); espera("editor-exportada")
         val b = MediaSave.saved.single().first; assertEquals(listOf(0x89, 0x50, 0x4E, 0x47), b.take(4).map { it.toInt() and 255 }); val im = ImageIO.read(b.inputStream()); assertEquals(800 to 600, im.width to im.height); assertEquals(0, im.a(5, 5)); assertEquals(255, im.a(400, 300))
         toca("editor-compartir"); espero { waitForIdle(); Device.shared != null }; assertTrue(Device.shared!!.endsWith(".png")); assertEquals(0, ImageIO.read(File(Device.shared!!)).a(5, 5))
         // Con un color vuelve el JPEG.
-        onNodeWithTag("editor-grupo-zonas").performClick(); waitForIdle(); toca("editor-zona-relleno-blanco"); assertEquals(0xFFFFFFFF, zonas[0].fill); assertTrue(!hay("editor-cuadros")); toca("editor-zona-relleno-transparente"); assertEquals(PhotoZone.CLEAR, zonas[0].fill)
-        toca("editor-zona-rellenar"); assertNull(zonas[0].fill); assertTrue(!hay("editor-cuadros")); onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); assertTrue(!hay("editor-aviso-png"))
+        irAFoto("zonas"); waitForIdle(); toca("editor-zona-relleno-blanco"); assertEquals(0xFFFFFFFF, zonas[0].fill); assertTrue(!hay("editor-cuadros")); toca("editor-zona-relleno-transparente"); assertEquals(PhotoZone.CLEAR, zonas[0].fill)
+        toca("editor-zona-rellenar"); assertNull(zonas[0].fill); assertTrue(!hay("editor-cuadros")); irAFoto("exportar"); waitForIdle(); assertTrue(!hay("editor-aviso-png"))
     }
 
     /** Los tres atajos cambian el mismo fondo. */
@@ -224,13 +224,13 @@ class EditorRecorteTest {
     /** La vista enseña los cuadros donde no hay nada, también al 100 %. */
     @Test fun seVenLosCuadros() { guarda(PhotoEdit(zones = listOf(nada))); en(px = 2f) {
         fun mira(tag: String) { espero { waitForIdle(); val b = onNodeWithTag(tag).captureToImage().asSkiaBitmap(); val l = (4 until 60 step 4).map { b.getColor(it, 6) and 0xFFFFFF }.toSet(); l == setOf(0xFFFFFF, 0xDADADA) } }
-        mira("editor-vista"); onNodeWithTag("editor-grupo-efectos").performClick(); waitForIdle(); toca("editor-efecto-detail"); toca("editor-lupa"); espera("editor-vista-lupa"); val b = onNodeWithTag("editor-vista-lupa").captureToImage().asSkiaBitmap(); val l = (0 until b.width step 3).map { b.getColor(it, b.height / 2) and 0xFFFFFF }; assertTrue(0xFF0000 in l && 0xDADADA in l) } }
+        mira("editor-vista"); irAFoto("efectos"); waitForIdle(); toca("editor-efecto-detail"); toca("editor-lupa"); espera("editor-vista-lupa"); val b = onNodeWithTag("editor-vista-lupa").captureToImage().asSkiaBitmap(); val l = (0 until b.width step 3).map { b.getColor(it, b.height / 2) and 0xFFFFFF }; assertTrue(0xFF0000 in l && 0xDADADA in l) } }
 
     @Test fun cabeYSeCaptura() {
         p = foto(1200, 900) { x, y -> if (area.at(x / 1200.0, y / 900.0) > 0.5f) 0xC06040 else sucio(x, y) }; val mal = mutableListOf<String>()
         fun SkikoComposeUiTest.saca(n: String) { waitForIdle(); Thread.sleep(600); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         for ((w, a) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) { guarda(PhotoEdit(zones = listOf(PhotoZone(ZoneKind.SUBJECT, exposure = 0.5f, area = area)))); en(w, a, l, px = 2f) { val n = "${w}_letra${(l * 100).toInt()}"; fun mira(t: String) { val b = lleva(t).fetchSemanticsNode(); if (b.boundsInRoot.height < 88 || b.boundsInRoot.width < b.size.width - 1) mal += "$n $t: ${b.boundsInRoot} de ${b.size}" }
-            mira("editor-zona-fondo-quitar"); saca("recorte_atajos_$n"); toca("editor-zona-fondo-quitar"); mira("editor-zona-relleno-transparente"); saca("recorte_quitado_$n"); mira("editor-zona-relleno-otro"); saca("recorte_nombre_$n"); mira("editor-zona-rellenar"); onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); lleva("editor-aviso-png"); saca("recorte_exportar_$n") } }
+            mira("editor-zona-fondo-quitar"); saca("recorte_atajos_$n"); toca("editor-zona-fondo-quitar"); mira("editor-zona-relleno-transparente"); saca("recorte_quitado_$n"); mira("editor-zona-relleno-otro"); saca("recorte_nombre_$n"); mira("editor-zona-rellenar"); irAFoto("exportar"); waitForIdle(); lleva("editor-aviso-png"); saca("recorte_exportar_$n") } }
         guarda(PhotoEdit(zones = listOf(nada))); for (t in IosThemes.all) en(tema = t.key, px = 2f) { lleva("editor-zona-relleno-transparente"); saca("recorte_tema_${t.key}") }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
     }

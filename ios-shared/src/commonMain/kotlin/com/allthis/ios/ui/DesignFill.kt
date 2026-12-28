@@ -56,7 +56,7 @@ import com.allthis.ios.data.Designs
 import kotlin.math.roundToInt
 
 private const val ALL = "Todos"
-private const val USED = "De este diseño"
+private const val USED = "Usados aquí"
 internal const val MINE = "Mi estilo"
 
 /** Relleno: un color o un degradado de dos. [none]: se puede dejar transparente. [onAngle] cambia en vivo y [commit] lo apunta.

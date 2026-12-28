@@ -114,6 +114,7 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 private fun toolIcon(t: StudioTool): ImageVector = when (t) {
     StudioTool.CROP -> Icons.Outlined.Crop; StudioTool.FILTERS -> Icons.Outlined.FilterVintage; StudioTool.EFFECTS -> Icons.Outlined.AutoAwesome; StudioTool.CUTOUT -> Icons.Outlined.PersonOutline
     StudioTool.FRAMES -> Icons.Outlined.FilterFrames; StudioTool.SPEED -> Icons.Outlined.Speed; StudioTool.COLOR -> AllThisIcons.Tune; StudioTool.TILT -> Icons.Outlined.Transform; StudioTool.DETAIL -> Icons.Outlined.Details
+    StudioTool.TEXT -> LayerAdd.TEXT.icon; StudioTool.STICKERS -> LayerAdd.STICKERS.icon
     StudioTool.ZONES -> AllThisIcons.MyLocation; StudioTool.JOIN -> Icons.Outlined.VideoLibrary; StudioTool.MUSIC -> Icons.Outlined.MusicNote; StudioTool.GRADE -> Icons.Outlined.VideoSettings; StudioTool.SHAPE -> Icons.Outlined.AspectRatio
 }
 
@@ -151,7 +152,7 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     fun tool(t: StudioTool) = Shortcut(t.label, toolIcon(t), "alledit-${t.name.lowercase()}", true) { if (t.video) video(t) else photo(t) }
     val fourth = if (PhotoFinder.available) StudioTool.CUTOUT else StudioTool.ZONES
     val first = listOf(StudioTool.CROP, StudioTool.FILTERS, StudioTool.EFFECTS, fourth, StudioTool.SPEED, StudioTool.FRAMES).map(::tool) + Shortcut("Varias fotos", Icons.Outlined.Collections, "alledit-varias") { go(Screen.PhotoEditor) }
-    val rest = (listOf(StudioTool.COLOR, StudioTool.TILT, StudioTool.DETAIL, StudioTool.ZONES).filter { it != fourth } + listOf(StudioTool.JOIN, StudioTool.MUSIC, StudioTool.SHAPE) + listOfNotNull(StudioTool.GRADE.takeIf { VideoEngine.paints })).map(::tool) +
+    val rest = (listOf(StudioTool.TEXT, StudioTool.STICKERS, StudioTool.COLOR, StudioTool.TILT, StudioTool.DETAIL, StudioTool.ZONES).filter { it != fourth } + listOf(StudioTool.JOIN, StudioTool.MUSIC, StudioTool.SHAPE) + listOfNotNull(StudioTool.GRADE.takeIf { VideoEngine.paints })).map(::tool) +
         Shortcut("Mi estilo", Icons.Outlined.Palette, "alledit-estilo") { go(Screen.DesignKit) } + Shortcut("Espacio de vídeos", Icons.Outlined.Storage, "alledit-espacio") { go(Screen.VideoEditor) }
     val all = Shortcut(if (more) "Menos" else "Más", if (more) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.GridView, "alledit-mas") { more = !more }
     val tools = if (more) first + rest + all else first + all
@@ -302,7 +303,8 @@ private fun Thumb(i: StudioItem, good: Boolean) {
         e?.project?.let { p -> val pics = rememberDesignPictures(i.id, p.page, 320); DesignPreview(p.page, pics.bitmaps::get, Modifier.fillMaxSize().padding(5.dp)) }
         return
     }
-    val img by produceState<ImageBitmap?>(null, i.id, i.changed, good) { withContext(ui) { value = if (!good) null else if (i.kind == StudioKind.PHOTO) PhotoRenders.one { PhotoProjects.load(i.id).project?.let(PhotoProjects::thumbBytes)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } } else withContext(Dispatchers.Default) { firstFrame(i.id) } } }
+    val fonts = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+    val img by produceState<ImageBitmap?>(null, i.id, i.changed, good) { withContext(ui) { value = if (!good) null else if (i.kind == StudioKind.PHOTO) PhotoProjects.load(i.id).project?.let { photoThumb(it, fonts) } else withContext(Dispatchers.Default) { firstFrame(i.id) } } }
     img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: Icon(if (!good) AllThisIcons.Warning else if (i.kind == StudioKind.PHOTO) AllThisIcons.Photo else AllThisIcons.Video, null, tint = AllThisColors.InkMuted, modifier = Modifier.size(26.dp))
 }
 

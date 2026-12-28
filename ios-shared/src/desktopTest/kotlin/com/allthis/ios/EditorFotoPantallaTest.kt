@@ -87,9 +87,9 @@ class EditorFotoPantallaTest {
         val p = PhotoProjects.list().single().project!!
         rule.onNodeWithTag("editor-deshacer").assertIsNotEnabled()
         rule.onNodeWithTag("editor-antes").assertIsNotEnabled()
-        toca("editor-grupo-color"); pon("editor-color", 1f)
+        rule.irAFoto("color"); pon("editor-color", 1f)
         assertEquals(1f, disco(p).history.current.exposure)
-        toca("editor-grupo-editar"); tocaPanel("editor-turn"); tocaPanel("editor-girar-derecha")
+        rule.irAFoto("editar"); tocaPanel("editor-turn"); tocaPanel("editor-girar-derecha")
         assertEquals(1, disco(p).history.current.turns)
         toca("editor-deshacer")
         assertEquals(0, disco(p).history.current.turns); assertEquals(1f, disco(p).history.current.exposure)
@@ -107,7 +107,7 @@ class EditorFotoPantallaTest {
         val p = nuevo()
         abre(Screen.PhotoProject(p.id)); espera("editor-vista")
         fun apaisada() = rule.onNodeWithTag("editor-vista").fetchSemanticsNode().size.let { it.width > it.height }
-        assertTrue(apaisada())
+        assertTrue(apaisada()); rule.irAFoto("editar")
         tocaPanel("editor-turn"); tocaPanel("editor-girar-derecha")
         rule.waitUntil(15_000) { !apaisada() }
         toca("editor-antes"); rule.waitUntil(15_000) { apaisada() }
@@ -119,7 +119,7 @@ class EditorFotoPantallaTest {
     @Test fun arrastrarLaFotoMueveElRecorteYEsUnSoloPaso() {
         val p = nuevo()
         abre(Screen.PhotoProject(p.id)); espera("editor-vista")
-        pon("editor-zoom", 2f)
+        rule.irAFoto("editar"); pon("editor-zoom", 2f)
         val pasos = disco(p).history.states.size
         rule.onNodeWithTag("editor-vista").performTouchInput { swipe(center, center + Offset(width * 0.2f, 0f), 200) }
         rule.waitForIdle()
@@ -128,7 +128,7 @@ class EditorFotoPantallaTest {
         assertTrue(h.current.cx < 0.45f, "la foto sigue al dedo: ${h.current.cx}")
         assertEquals(0.5f, h.current.cy, 0.02f)
         // Fuera de «Recortar» no se mueve nada.
-        toca("editor-grupo-color")
+        rule.irAFoto("color")
         rule.onNodeWithTag("editor-vista").performTouchInput { swipe(center, center + Offset(width * 0.2f, 0f), 200) }
         rule.waitForIdle(); assertEquals(h, disco(p).history)
     }
@@ -136,23 +136,23 @@ class EditorFotoPantallaTest {
     @Test fun filtroConIntensidadYRestablecer() {
         val p = nuevo()
         abre(Screen.PhotoProject(p.id)); espera("editor-vista")
-        toca("editor-grupo-efectos")
+        rule.irAFoto("efectos")
         rule.onNodeWithTag("editor-intensidad-valor").assertTextContains("Elige un filtro")
         tocaPanel("editor-filtro-byn"); pon("editor-intensidad", 0.4f)
         assertEquals("byn" to 0.4f, disco(p).history.current.let { it.filter to it.amount })
-        toca("editor-grupo-color"); tocaPanel("editor-contrast"); pon("editor-color", -0.5f)
+        rule.irAFoto("color"); tocaPanel("editor-contrast"); pon("editor-color", -0.5f)
         rule.onNodeWithText("Contraste −50").assertExists()
         tocaPanel("editor-restablecer-color")
         assertEquals("byn" to 0f, disco(p).history.current.let { it.filter to it.contrast })
-        toca("editor-grupo-efectos"); tocaPanel("editor-filtro-ninguno")
+        rule.irAFoto("efectos"); tocaPanel("editor-filtro-ninguno")
         assertTrue(disco(p).history.current.isOriginal)
     }
 
     @Test fun exportarAFotosDaElResultadoYApuntaLaExportacion() {
         val p = nuevo()
         abre(Screen.PhotoProject(p.id)); espera("editor-vista")
-        tocaPanel("editor-proporcion-1:1")
-        toca("editor-grupo-exportar")
+        rule.irAFoto("editar"); tocaPanel("editor-proporcion-1:1")
+        rule.irAFoto("exportar")
         rule.onNodeWithTag("editor-medidas").performScrollTo().assertTextContains("300 × 300", substring = true)
         tocaPanel("editor-a-fotos"); espera("editor-exportada")
         val (bytes, video) = MediaSave.saved.single()
@@ -169,7 +169,7 @@ class EditorFotoPantallaTest {
     @Test fun exportarLlevaLasCapas() {
         val verde = com.allthis.ios.data.PhotoLayers.page(4, 3).let { b -> b.plus(com.allthis.ios.data.Designs.shape(b, com.allthis.ios.data.DesignShape.RECT).copy(x = 1024f, y = 768f, w = 900f, h = 700f, color = 0xFF00FF00)) }
         val p = nuevo().let { q -> q.copy(history = q.history.push(com.allthis.ios.data.PhotoEdit(layers = verde))) }.also { PhotoProjects.save(it).getOrThrow() }
-        abre(Screen.PhotoProject(p.id)); espera("editor-vista"); toca("editor-grupo-exportar"); tocaPanel("editor-a-fotos"); espera("editor-exportada")
+        abre(Screen.PhotoProject(p.id)); espera("editor-vista"); rule.irAFoto("exportar"); tocaPanel("editor-a-fotos"); espera("editor-exportada")
         val c = ImageIO.read(MediaSave.saved.single().first.inputStream()).let { it.getRGB(it.width / 2, it.height / 2) }
         assertTrue(((c shr 8) and 255) > 240 && ((c shr 16) and 255) < 25 && (c and 255) < 25, Integer.toHexString(c))
     }
@@ -177,7 +177,7 @@ class EditorFotoPantallaTest {
     @Test fun siFallaSeDiceYReintentarTermina() {
         val p = nuevo()
         abre(Screen.PhotoProject(p.id)); espera("editor-vista")
-        toca("editor-grupo-exportar")
+        rule.irAFoto("exportar")
         MediaSave.refuse = "Sin permiso para guardar en Fotos."
         tocaPanel("editor-a-fotos"); espera("editor-exportar-fallo")
         rule.onNodeWithTag("editor-exportar-fallo").assertTextContains("Sin permiso", substring = true)
@@ -190,7 +190,7 @@ class EditorFotoPantallaTest {
     @Test fun cancelarMientrasPreparaNoGuardaNada() {
         val p = nuevo()
         val puerta = java.util.concurrent.CountDownLatch(1)
-        abre(Screen.PhotoProject(p.id)); espera("editor-vista"); toca("editor-grupo-exportar")
+        abre(Screen.PhotoProject(p.id)); espera("editor-vista"); rule.irAFoto("exportar")
         PhotoEngine.wait = { out -> if ("AllThis-" in out) puerta.await(10, java.util.concurrent.TimeUnit.SECONDS) }
         try {
             tocaPanel("editor-a-fotos"); espera("editor-cancelar")
@@ -206,12 +206,12 @@ class EditorFotoPantallaTest {
     @Test fun reintentarTrasCancelarEsperaYRepiteLoPedido() {
         val p = PhotoProjects.create(FotoFicticia.archivo(1600, 1200), "Grande ficticia", 1000).getOrThrow()
         val puerta = java.util.concurrent.CountDownLatch(1); val salidas = java.util.Collections.synchronizedList(mutableListOf<String>())
-        abre(Screen.PhotoProject(p.id)); espera("editor-vista"); toca("editor-grupo-exportar")
+        abre(Screen.PhotoProject(p.id)); espera("editor-vista"); rule.irAFoto("exportar")
         rule.onNodeWithText("Para enviar · 1080").performScrollTo().performClick(); rule.waitForIdle()
         PhotoEngine.wait = { out -> salidas += out; if ("AllThis-" in out) puerta.await(10, java.util.concurrent.TimeUnit.SECONDS) }
         tocaPanel("editor-compartir"); espera("editor-cancelar"); rule.waitUntil(15_000) { salidas.size == 1 }
         tocaPanel("editor-cancelar"); espera("editor-exportar-reintentar")
-        toca("editor-grupo-color"); toca("editor-grupo-exportar")
+        rule.irAFoto("color"); rule.irAFoto("exportar")
         tocaPanel("editor-exportar-reintentar"); espera("editor-cancelar")
         Thread.sleep(400); assertEquals(1, salidas.size, "el segundo espera a que acabe el primero")
         puerta.countDown()
@@ -223,7 +223,7 @@ class EditorFotoPantallaTest {
     /** Salir mientras prepara no la corta: termina, se apunta y se dice en la lista. */
     @Test fun salirDuranteLaExportacionNoLaPierde() {
         val p = nuevo(); val puerta = java.util.concurrent.CountDownLatch(1)
-        abre(Screen.PhotoEditor); espera("editor-proyecto-${p.id}"); toca("editor-proyecto-${p.id}"); espera("editor-vista"); toca("editor-grupo-exportar")
+        abre(Screen.PhotoEditor); espera("editor-proyecto-${p.id}"); toca("editor-proyecto-${p.id}"); espera("editor-vista"); rule.irAFoto("exportar")
         PhotoEngine.wait = { out -> if ("AllThis-" in out) puerta.await(10, java.util.concurrent.TimeUnit.SECONDS) }
         tocaPanel("editor-a-fotos"); espera("editor-cancelar")
         toca("editor-volver"); espera("editor-exportacion")
@@ -240,14 +240,14 @@ class EditorFotoPantallaTest {
         espera("editor-vista")
         val f = File(PhotoProjects.dir(p.id), PhotoProjects.FILE); val texto = f.readText()
         f.delete(); File(f, "x").apply { parentFile.mkdirs(); writeText("x") }
-        tocaPanel("editor-turn"); tocaPanel("editor-espejo"); espera("editor-sin-guardar")
+        rule.irAFoto("editar"); tocaPanel("editor-turn"); tocaPanel("editor-espejo"); espera("editor-sin-guardar")
         rule.runOnIdle { visible = false }; rule.waitForIdle()
         rule.runOnIdle { visible = true }; espera("editor-sin-guardar")
         f.deleteRecursively(); f.writeText(texto)
         toca("editor-guardar-otra-vez"); assertTrue(disco(p).history.current.flip)
         // Compartir: si al terminar no se ve el editor, espera a que vuelva.
         val puerta = java.util.concurrent.CountDownLatch(1); PhotoEngine.wait = { out -> if ("AllThis-" in out) puerta.await(10, java.util.concurrent.TimeUnit.SECONDS) }
-        toca("editor-grupo-exportar"); tocaPanel("editor-compartir"); espera("editor-cancelar")
+        rule.irAFoto("exportar"); tocaPanel("editor-compartir"); espera("editor-cancelar")
         rule.runOnIdle { visible = false }; puerta.countDown()
         rule.waitUntil(15_000) { PhotoExporter.states.value[p.id] is com.allthis.ios.data.ExportState.Ready }
         rule.waitForIdle(); assertEquals(null, Device.shared)
@@ -256,7 +256,7 @@ class EditorFotoPantallaTest {
 
     /** Con el recorte a tamaño completo no hay nada que mover: el control lo dice y no apunta pasos vacíos. */
     @Test fun moverElRecorteSoloCuandoHayMargen() {
-        val p = nuevo(); abre(Screen.PhotoProject(p.id)); espera("editor-vista")
+        val p = nuevo(); abre(Screen.PhotoProject(p.id)); espera("editor-vista"); rule.irAFoto("editar")
         rule.onNodeWithTag("editor-cx-valor").performScrollTo().assertTextContains("Sin margen")
         rule.onNodeWithTag("editor-cx").assertIsNotEnabled()
         tocaPanel("editor-proporcion-1:1")
@@ -288,17 +288,17 @@ class EditorFotoPantallaTest {
     /** El resultado se ve con otro grupo abierto, deja de decirse al seguir editando, y «Al 100 %» no engaña. */
     @Test fun elResultadoSeVeEnOtroGrupoYSeQuitaAlEditar() {
         val p = nuevo(); val puerta = java.util.concurrent.CountDownLatch(1)
-        abre(Screen.PhotoProject(p.id)); espera("editor-vista"); toca("editor-grupo-exportar")
+        abre(Screen.PhotoProject(p.id)); espera("editor-vista"); rule.irAFoto("exportar")
         PhotoEngine.wait = { out -> if ("AllThis-" in out) puerta.await(10, java.util.concurrent.TimeUnit.SECONDS) }
         MediaSave.refuse = "Sin permiso para guardar en Fotos."
-        tocaPanel("editor-a-fotos"); espera("editor-cancelar"); toca("editor-grupo-color"); tocaPanel("editor-contrast"); puerta.countDown()
+        tocaPanel("editor-a-fotos"); espera("editor-cancelar"); rule.irAFoto("color"); tocaPanel("editor-contrast"); puerta.countDown()
         espera("editor-resultado"); rule.onNodeWithTag("editor-resultado").assertTextContains("Sin permiso", substring = true)
         MediaSave.refuse = null; toca("editor-resultado-ver"); tocaPanel("editor-exportar-reintentar"); espera("editor-exportada")
-        toca("editor-grupo-color"); rule.onNodeWithTag("editor-resultado").assertExists()
+        rule.irAFoto("color"); rule.onNodeWithTag("editor-resultado").assertExists()
         pon("editor-color", 0.5f)
         assertEquals(0.5f, disco(p).history.current.contrast, "sigue en Contraste al volver")
         assertTrue(rule.onAllNodesWithTag("editor-resultado").fetchSemanticsNodes().isEmpty(), "«guardada» no puede referirse a lo nuevo")
-        toca("editor-grupo-efectos"); tocaPanel("editor-filtro-byn"); pon("editor-intensidad", 0.3f)
+        rule.irAFoto("efectos"); tocaPanel("editor-filtro-byn"); pon("editor-intensidad", 0.3f)
         rule.onNodeWithTag("editor-intensidad-quitar").assertTextContains("Al 100 %"); toca("editor-intensidad-quitar")
         assertEquals("byn" to 1f, disco(p).history.current.let { it.filter to it.amount })
     }
@@ -336,7 +336,7 @@ class EditorFotoPantallaTest {
         // Una carpeta en el sitio del archivo: ninguna escritura puede cambiarla.
         val f = File(PhotoProjects.dir(p.id), PhotoProjects.FILE); val texto = f.readText()
         f.delete(); File(f, "x").apply { parentFile.mkdirs(); writeText("x") }
-        tocaPanel("editor-turn"); tocaPanel("editor-espejo")
+        rule.irAFoto("editar"); tocaPanel("editor-turn"); tocaPanel("editor-espejo")
         espera("editor-sin-guardar")
         toca("editor-volver"); espera("editor-salir-sin-guardar")
         f.deleteRecursively(); f.writeText(texto)
@@ -344,7 +344,7 @@ class EditorFotoPantallaTest {
         toca("editor-salir-sin-guardar"); espera("editor-proyecto-${p.id}"); toca("editor-proyecto-${p.id}"); espera("editor-vista")
         assertFalse(disco(p).history.current.flip); rule.onNodeWithTag("editor-deshacer").assertIsNotEnabled()
         f.delete(); File(f, "x").apply { parentFile.mkdirs(); writeText("x") }
-        tocaPanel("editor-turn"); tocaPanel("editor-espejo"); espera("editor-sin-guardar"); toca("editor-volver"); espera("editor-salir-reintentar")
+        rule.irAFoto("editar"); tocaPanel("editor-turn"); tocaPanel("editor-espejo"); espera("editor-sin-guardar"); toca("editor-volver"); espera("editor-salir-reintentar")
         f.deleteRecursively(); f.writeText(texto)
         toca("editor-salir-reintentar"); espera("editor-proyecto-${p.id}")
         assertTrue(disco(p).history.current.flip, "al arreglarse el disco se guarda lo que había")
@@ -382,7 +382,7 @@ class EditorFotoPantallaTest {
                 rule.runOnIdle { size = s; font = f }; rule.waitForIdle()
                 val here = "${s.width}×${s.height} letra $f"
                 listOf("editar", "color", "efectos", "exportar").forEach { g ->
-                    toca("editor-grupo-$g")
+                    rule.irAFoto(g)
                     val v = with(rule.density) { rule.onNodeWithTag("editor-vista").fetchSemanticsNode().boundsInRoot.let { it.width.toDp() to it.height.toDp() } }
                     if (v.first < 120.dp || v.second < 90.dp) bad += "$here/$g: la vista previa mide $v"
                     listOf("editor-volver", "editor-deshacer", "editor-antes", "editor-grupo-exportar").forEach { t -> runCatching { rule.onNodeWithTag(t).assertIsDisplayed() }.onFailure { bad += "$here/$g: $t no se ve" } }

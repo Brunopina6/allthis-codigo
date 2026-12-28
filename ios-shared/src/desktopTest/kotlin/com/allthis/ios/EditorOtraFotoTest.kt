@@ -94,7 +94,7 @@ class EditorOtraFotoTest {
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.PhotoProject(p.id)) } }
-        espera("editor-vista"); onNodeWithTag("editor-grupo-zonas").performClick(); waitForIdle(); block()
+        espera("editor-vista"); irAFoto("zonas"); waitForIdle(); block()
     }
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -102,7 +102,7 @@ class EditorOtraFotoTest {
         val by = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (by != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.texto() = lleva("editor-zona-elegida").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
 
@@ -282,7 +282,7 @@ class EditorOtraFotoTest {
         onNodeWithTag("editor-deshacer").performClick(); waitForIdle(); toca("editor-zona-rellenar"); assertNull(zonas[0].photo); assertEquals(0xFFFFFFFF, zonas[0].fill)
     } }
 
-    @Test fun seExportaConElla() { val f = trae(mapa(800, 600)); guarda(PhotoEdit(zones = listOf(de(f)))); en { onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); assertTrue(!hay("editor-aviso-png")); toca("editor-a-fotos"); espera("editor-exportada"); val im = ImageIO.read(MediaSave.saved.single().first.inputStream()); assertTrue(cerca(im.rgb(5, 595), listOf(2, 0, 253), 6), "${im.rgb(5, 595)}"); assertTrue(cerca(im.rgb(400, 300), listOf(254, 0, 0), 4)) } }
+    @Test fun seExportaConElla() { val f = trae(mapa(800, 600)); guarda(PhotoEdit(zones = listOf(de(f)))); en { irAFoto("exportar"); waitForIdle(); assertTrue(!hay("editor-aviso-png")); toca("editor-a-fotos"); espera("editor-exportada"); val im = ImageIO.read(MediaSave.saved.single().first.inputStream()); assertTrue(cerca(im.rgb(5, 595), listOf(2, 0, 253), 6), "${im.rgb(5, 595)}"); assertTrue(cerca(im.rgb(400, 300), listOf(254, 0, 0), 4)) } }
 
     /** Mientras llega se puede cancelar; el error se dice y se cierra; y con la pantalla cerrada la foto se pone igual. */
     @Test fun mientrasLlega() { val s = PhotoZone(ZoneKind.SUBJECT, exposure = 0.5f, area = area); guarda(PhotoEdit(zones = listOf(s))); PhotoPicker.hold = true; Device.photo = mapa(80, 60)

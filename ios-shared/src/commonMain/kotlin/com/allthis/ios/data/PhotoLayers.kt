@@ -33,8 +33,8 @@ object PhotoLayers : KSerializer<DesignPage> {
         return DesignPage((w * k).roundToInt().coerceIn(Designs.MIN_SIDE, SIDE), (h * k).roundToInt().coerceIn(Designs.MIN_SIDE, SIDE), background = null)
     }
 
-    /** Sin objetos no hay capas; con ellos, cada uno dentro de sus límites y la página siempre transparente. */
-    fun clean(p: DesignPage?): DesignPage? = p?.takeIf { it.items.isNotEmpty() }?.copy(background = null, background2 = null, back = null, items = p.items.take(LIMIT).map(Designs::sane))
+    /** Sin objetos no hay capas; con ellos, cada uno dentro de sus límites, sin nada que esté fuera del proyecto (no se abriría: [safe]) y la página siempre transparente. */
+    fun clean(p: DesignPage?): DesignPage? = p?.takeIf { it.items.any { i -> i.kind != DesignKind.IMAGE } }?.copy(background = null, background2 = null, back = null, items = p.items.filter { it.kind != DesignKind.IMAGE }.take(LIMIT).map { Designs.sane(it).copy(own = null, file = null) })
 
     /** Se puede dibujar tal cual: medidas posibles, cada objeto con su número y nada que esté fuera del proyecto. */
     fun safe(p: DesignPage): Boolean = Designs.sizeProblem(p.width, p.height) == null && p.items.size <= LIMIT && p.items.map { it.id }.let { it.toSet().size == it.size } &&

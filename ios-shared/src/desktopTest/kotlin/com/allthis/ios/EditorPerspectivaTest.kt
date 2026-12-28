@@ -97,7 +97,7 @@ class EditorPerspectivaTest {
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, grupo: String = "editar", block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
         setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.PhotoProject(p.id)) } }
-        espera("editor-vista"); onNodeWithTag("editor-grupo-$grupo").performClick(); waitForIdle(); block()
+        espera("editor-vista"); irAFoto(grupo); waitForIdle(); block()
     }
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
@@ -105,7 +105,7 @@ class EditorPerspectivaTest {
         val by = if (y < caja.top) y - caja.top else maxOf(0f, minOf(y + s.size.height - caja.bottom, y - caja.top)); if (by != 0f) { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }; waitForIdle() }
         return n
     }
-    private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(tag: String) { if (tag.startsWith("editor-efecto-")) return irASeccion(tag); if (tag.startsWith("editor-grupo-")) return irAFoto(tag.removePrefix("editor-grupo-")); lleva(tag).performClick(); waitForIdle() }
     private fun olvida() = PhotoExporter.states.value.keys.forEach(PhotoExporter::forget)
     @Before fun antes() { System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-persp").toFile().path); PhotoEngine.failWith = null; olvida(); MediaSave.saved.clear(); MediaSave.refuse = null; p = foto(800, 600) { x, y -> lisa(x, y, 800, 600) } }
     @After fun luego() { olvida(); MediaSave.saved.clear() }
@@ -230,7 +230,7 @@ class EditorPerspectivaTest {
     @Test fun losMandos() { en {
         toca("editor-tilt"); lleva("editor-perspectiva-v").performSemanticsAction(SemanticsActions.SetProgress) { it(12f) }; waitForIdle(); assertEquals(12f, h.current.tiltV); toca("editor-perspectiva-v-mas"); assertEquals(13f, h.current.tiltV); toca("editor-perspectiva-h-menos"); assertEquals(-1f, h.current.tiltH)
         onNodeWithTag("editor-deshacer").performClick(); waitForIdle(); assertEquals(0f, h.current.tiltH); toca("editor-restablecer-forma"); assertEquals(PhotoEdit(), h.current); onNodeWithTag("editor-deshacer").performClick(); waitForIdle(); assertEquals(13f, h.current.tiltV)
-        onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); toca("editor-a-fotos"); espera("editor-exportada"); val im = ImageIO.read(MediaSave.saved.single().first.inputStream()); assertTrue(media(im, dibuja(PhotoEdit(tiltV = 13f))) < 1.5) } }
+        irAFoto("exportar"); waitForIdle(); toca("editor-a-fotos"); espera("editor-exportada"); val im = ImageIO.read(MediaSave.saved.single().first.inputStream()); assertTrue(media(im, dibuja(PhotoEdit(tiltV = 13f))) < 1.5) } }
 
     /** Pintar con perspectiva deja la pintura bajo el dedo. */
     @Test fun pintaBajoElDedo() { guarda(PhotoEdit(tiltV = 22f, tiltH = -10f)); en(grupo = "zonas") { toca("editor-zona-nueva-brush"); val n = onNodeWithTag("editor-zonas-dibujo"); val s = n.fetchSemanticsNode().size; n.performTouchInput { down(Offset(s.width * 0.3f, s.height * 0.25f)); moveBy(Offset(1f, 0f)); up() }; waitForIdle()

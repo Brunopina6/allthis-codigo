@@ -60,12 +60,12 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | Referencia | Función | Estado | Criterio de aceptación |
 |---|---|---|---|
 | 2 | Recortar, girar, perspectiva, color, 27 filtros, 17 luces y texturas, 10 marcos | IPA | — |
-| 2 | Texto, textos con diseño, pegatinas, iconos, ilustraciones y formas sobre la foto | Pendiente: existen en diseño, no en foto | Se añaden, editan, guardan y exportan sin salir del editor (E4, E5) |
-| Canva | Capas, alinear, guías, grupos | Pendiente en foto; IPA en diseño | Las mismas herramientas en los dos sitios |
+| 2 | Texto, textos con diseño, pegatinas, iconos, ilustraciones y formas sobre la foto | Local (E5), sin IPA | Se añaden, editan, guardan y exportan sin salir del editor (E4, E5) |
+| Canva | Capas, alinear, guías, grupos | Local (E5) en foto: orden, guías, posición y conjuntos ya hechos; falta elegir varias a mano. IPA en diseño | Las mismas herramientas en los dos sitios |
 | Canva | Fondo: quitar, color, desenfocar, otra foto | IPA, poco visible y sin ver con Vision en iPhone | Acceso con el nombre «Fondo» (E8) |
 | Canva | Estilos reutilizables | A medias: ajustes de color y «Mi estilo» en colores | También letras, logos y estilos de objeto (E7) |
 | 2 | Retoque | Investigar | No se ofrece hasta medir el resultado |
-| — | Exportar siempre accesible | A medias: es una pestaña | Arriba, a un toque (E3) |
+| — | Exportar siempre accesible | Local (E5), sin IPA | Arriba, a un toque |
 
 ### Editor de diseño
 
@@ -128,11 +128,11 @@ Editor de vídeo
 └─ Texto o capa elegidos ○: ‹ · Contenido · Letra · Color · Tamaño y giro · Posición · Efectos · Opacidad · Duplicar · Quitar
 
 Editor de foto
-├─ Arriba: Cerrar · medida (Original, 2048, 1080) · Exportar ✔ (hoy es una pestaña)
+├─ Arriba: Cerrar · medida (Original, 2048, 1080) · Exportar ✔
 ├─ Bajo la imagen: Antes · Deshacer · Rehacer ✔
-├─ Capas, en el sitio de las pistas: se guardan y se exportan ✔; añadirlas, verlas y moverlas ○ (E5, reutiliza Diseño)
-├─ Nada elegido: Recortar ✔ · Texto ◐ · Pegatinas ◐ · Filtros ✔ · Ajustar ✔ · Efectos ✔ · Marcos ✔ · Fondo ✔ (hoy dentro de Zonas) · Zonas ✔ · Detalle ✔
-└─ Capa elegida ◐: las mismas opciones que un objeto de Diseño
+├─ Capas, en el sitio de las pistas: Foto · cada capa · Añadir (siempre a la vista) ✔
+├─ Nada elegido: Recortar ✔ · Texto · Pegatinas · Formas · Filtros · Ajustar · Efectos · Marcos · Zonas y fondo · Detalle · Capas ✔
+└─ Capa elegida: ‹ · Texto o dibujo · Letra · Color · Tamaño y giro · Posición · Efectos · Opacidad · Estilo · Duplicar · Orden · Fijar · Quitar ✔
 ```
 
 En la app no saldrá ningún botón marcado con ○ hasta que su función guarde, deshaga y exporte.
@@ -163,7 +163,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Ajustar | Lo mismo que en vídeo, y revelado si es RAW | — |
 | Filtros, Efectos, Marcos, Detalle | 27 filtros, 17 luces y texturas, grano, viñeta, 10 marcos con grosor y color, nitidez y ruido con vista al 100 % | Buscador dentro del catálogo |
 | Zonas y Fondo | Sujeto, persona, objeto, óvalo, degradado y pincel, hasta 8; quitar, desenfocar, color u otra foto de fondo | «Fondo» con su propio nombre (E8); sin ver en un iPhone |
-| Texto, Pegatinas, Formas | Guardar y exportar las capas | Ponerlas y moverlas desde la foto (E5) |
+| Texto, Pegatinas, Formas | Todo lo de Diseño sobre la foto, con capas; hasta 100 | Letras propias, logos y fotos sueltas (E7); elegir varias a mano |
 | Retoque | Nada | Investigar; sin botón |
 | Varias fotos | Poner y quitar ajustes a varias, con deshacer; exportarlas juntas | — |
 
@@ -193,8 +193,7 @@ volver regresa a todas las herramientas. Sin elegirlo, sus bordes no recortan.
 ### 2.5 Letra grande y accesibilidad
 
 Los nombres no desaparecen: las filas se deslizan y la opción elegida se coloca sola a la vista. «Añadir», en las capas, queda fuera de lo que se
-desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. En vídeo ya es así. En foto y diseño, `EditorAction` todavía quita los nombres desde el
-140 %: se corrige en E5. El fondo carbón es solo del editor de vídeo; en lo demás, los temas de siempre; VoiceOver, notch y teclado.
+desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es así en vídeo, foto y diseño. El fondo carbón es solo del editor de vídeo; en lo demás, los temas de siempre; VoiceOver, notch y teclado.
 
 ## 3. Orden
 

@@ -11,11 +11,15 @@ import com.allthis.ios.data.PhotoDetail
 import com.allthis.ios.data.PhotoEdit
 import kotlin.math.roundToInt
 
-internal enum class EffectSection(val label: String) { FILTERS("Filtros"), OVERLAY("Luces y texturas"), FRAME("Marcos"), DETAIL("Detalle"), VIGNETTE("Viñeta"), LOOKS("Mis ajustes") }
+internal enum class EffectSection(val label: String) { FILTERS("Filtros"), OVERLAY("Luces y texturas"), FRAME("Marcos"), DETAIL("Detalle"), VIGNETTE("Viñeta"), LOOKS("Mis ajustes");
+    /** Las que se abren con la misma herramienta de la fila de abajo. */
+    val together: List<EffectSection> get() = when (this) { FILTERS, LOOKS -> listOf(FILTERS, LOOKS); OVERLAY, VIGNETTE -> listOf(OVERLAY, VIGNETTE); else -> listOf(this) }
+    val tool: String get() = when (this) { FILTERS, LOOKS -> "Filtros"; OVERLAY, VIGNETTE -> "Efectos"; else -> label }
+}
 
 /** Las fichas de Efectos; un punto en el nombre dice dónde hay algo cambiado. */
 @Composable
-internal fun EffectSections(e: PhotoEdit, section: EffectSection, onSection: (EffectSection) -> Unit) = ToolChips(EffectSection.entries, section, { s ->
+internal fun EffectSections(e: PhotoEdit, section: EffectSection, onSection: (EffectSection) -> Unit) = if (section.together.size < 2) Unit else ToolChips(section.together, section, { s ->
     val on = when (s) { EffectSection.FILTERS -> e.filter != null; EffectSection.OVERLAY -> e.fx.overlay != null || e.fx.grain > 0; EffectSection.FRAME -> e.fx.frame != null; EffectSection.DETAIL -> e.detail.sharpen + e.detail.noise > 0; EffectSection.VIGNETTE -> e.detail.vignette != 0f; EffectSection.LOOKS -> false }
     if (on) "${s.label} •" else s.label
 }, { "editor-efecto-${it.name.lowercase()}" }, onSection)
