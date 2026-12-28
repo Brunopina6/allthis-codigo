@@ -1,5 +1,12 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit: tercera propuesta y qué hay dentro de cada menú
+- Bruno rechaza las dos propuestas anteriores y los cinco materiales, y **fija la distribución**: inicio con dos accesos grandes, herramientas en rejilla y
+  proyectos debajo; editor con la imagen arriba, pistas o capas, y una fila de herramientas. El aspecto sigue parado hasta que vea las muestras.
+- `MuestrasAllEdit3Test` (3 pruebas, EXIT 0) la dibuja a 320 y 430, letra 100 y 200 %, y otros cuatro temas. **Solo son imágenes: la app no ha cambiado.** Las dos
+  que enseñan algo que no existe (vídeo con todas las herramientas, foto con capas) lo dicen dentro de la imagen. Se retiran las pruebas de las propuestas rechazadas.
+- `docs/ALLEDIT_PLAN.md`, apartado 2: árbol de navegación, controles de cada menú, sobre qué actúan, recorrido y qué falta, leído del código.
+
 ## 28-dic-2026 · AllEdit, E4 (segunda parte): las capas salen en el archivo exportado
 - Exportar una foto con capas ya las dibuja, con el mismo código que Diseño, en todas las medidas, en JPEG y en PNG con el fondo quitado. También al
   exportar varias. Van encima de todo (efectos y marco incluidos) y por tiras de 4 MP, para no doblar la memoria. Si falta un dibujo, avisa y no exporta.

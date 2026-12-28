@@ -87,26 +87,113 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 
 Nada de esto usará nube, cuentas ni pagos, ni mandará fotos fuera del iPhone.
 
-## 2. Pantallas
+## 2. Pantallas y menús
 
-**Inicio.** Tres accesos grandes (Nuevo vídeo, Editar foto, Nuevo diseño), Plantillas y Recientes con Todo, Vídeos, Fotos y Diseños.
-Cada proyecto lleva miniatura, tipo escrito, nombre y fecha. Un solo botón de opciones por tarjeta. Los lotes, el espacio y «Mi estilo»
-siguen en «Más opciones» hasta que estén dentro.
+La **distribución** está fijada por Bruno (28-dic, capturas 2, 5, 6 y 7), con los colores del tema de AllThis. El **aspecto** sigue parado
+hasta que vea la tercera propuesta (`MuestrasAllEdit3Test`). Las dos anteriores y los cinco materiales están rechazados.
 
-**Vídeo.** Arriba: Volver, Deshacer, Rehacer y Exportar. La vista previa ocupa lo que pide la forma del vídeo, de borde a borde si es
-horizontal; lo que sobra es para la línea de tiempo (filas Vídeo y Música) y el panel de la herramienta elegida. «Editar» tiene una sola
-fila: Dividir, Recortar, Añadir, Quitar y Más. Recortar abre Principio y Final; Más, el resto. Las filas y grupos nuevos aparecen cuando
-su función existe.
+**De dónde sale cada cosa.** Lo que hay en AllThis se ha leído en el código. De CapCut solo se sabe lo que enseñan las siete capturas y
+tres artículos suyos (leídos el 28-dic): no se ha recorrido su app. Esos artículos nombran pocos menús del móvil, y lo que cuentan de
+PC y web no se usa aquí:
+- [Edición de vídeo](https://www.capcut.com/resource/free-video-edit): «New video», elegir clips, tocar uno para recortarlo por los bordes, «Split»,
+  «Text» → «Auto captions», «Audio» (música o voz grabada) y exportar arriba. No detalla Efectos, Filtros, Ajustar, Pegatinas, Formato ni Fondo.
+- [AutoCut](https://www.capcut.com/resource/capcut-autocut): elegir fotos o vídeos → montaje con plantilla → cambiar música, plantilla, cortes u orden → «Export».
+- [Retoque de foto en iPhone](https://www.capcut.com/resource/how-to-retouch-a-photo-for-free): «Retouch», o «All tools» si no está a la vista → elegir retrato → «Adjust»,
+  «Face» (suavizado de 0 a 100), «Filters» → visto → «Export».
 
-**Foto.** Arriba lo mismo, más Antes. La foto en el centro. Al pie: Añadir, Editar, Color, Zonas y Efectos. En «Añadir» hay tres partes
-fijas, fuera de lo que se desplaza: Añadir, Capas y Elegido. Así las capas y los ajustes de lo elegido quedan siempre a un toque.
+Lo que sigue es, por tanto, un diseño propio, no una copia de sus submenús.
 
-**Letra grande.** Los nombres no desaparecen: crecen hasta donde caben todos. En la app, `EditorAction` todavía los quita desde el 140 %
-(también Duplicar, Fijar y Quitar en las capas); se corrige en E3 y E5, con prueba a 320 y 200 %.
+### 2.1 Árbol de navegación
 
-Son propuestas pendientes de la valoración de Bruno (revisión de Codex del 28-dic ya aplicada a las muestras).
+**Hoy** hay tres secciones separadas (foto, vídeo, diseño), cada una con su lista. Esto es el **objetivo**; las marcas dicen qué falta:
+✔ la función existe, ◐ existe en Diseño y se puede reutilizar, ○ no existe.
 
-Temas existentes, sin uno oscuro nuevo. Letra al 200 %, VoiceOver, notch y teclado.
+```
+AllEdit
+├─ Nuevo vídeo ✔ → selector de Apple (solo vídeos) → editor
+├─ Editar foto ✔ → selector de Apple (una) → editor
+├─ Nuevo diseño ✔ → medida → editor · Plantillas ✔
+├─ Herramientas: abren el selector y después el editor en esa herramienta ○ (la herramienta ✔, el atajo ○)
+│    Recortar · Filtros · Efectos · Quitar fondo · Unir vídeos · Velocidad · Marcos · Varias fotos
+└─ Proyectos: juntos ○ (hoy, tres listas ✔) → abrir ✔ · borrar con confirmación ✔ · nombre y duplicar (diseño ✔, foto y vídeo ○)
+
+Editor de vídeo
+├─ Arriba: Cerrar ✔ · medida (Original, 720p, 1080p, 1440p, 4K) y calidad (Alta, Normal, Ligera) ✔ · Exportar ✔ (hoy es una pestaña)
+├─ Bajo la imagen: Pantalla completa ○ · Antes ✔ (solo quita el color) · fotograma atrás / reproducir / adelante ✔ · Deshacer · Rehacer ✔
+├─ Pistas: Vídeo ✔ · Audio (suena ✔, su fila ○) · Texto ○ · Superposición ○ · + al final ✔ (hoy añade detrás del trozo actual)
+├─ Nada elegido: Editar · Audio · Texto ○ · Efectos ○ · Superposición ○ · Subtítulos ○ · Filtros · Ajustar · Pegatinas ○ · Formato · Fondo ○
+├─ Trozo elegido: ‹ · Dividir · Empezar aquí · Acabar aquí · Velocidad · Volumen · Encuadre · Duplicar · Quitar · Mover antes · Mover después ✔
+├─ Audio elegido: ‹ · Volumen · Subir al empezar · Bajar al acabar · Cambiar · Quitar ✔ · Mover · Recortar ○
+└─ Texto o capa elegidos ○: ‹ · Contenido · Letra · Color · Tamaño y giro · Posición · Efectos · Opacidad · Duplicar · Quitar
+
+Editor de foto
+├─ Arriba: Cerrar · medida (Original, 2048, 1080) · Exportar ✔ (hoy es una pestaña)
+├─ Bajo la imagen: Antes · Deshacer · Rehacer ✔
+├─ Capas, en el sitio de las pistas: se guardan y se exportan ✔; añadirlas, verlas y moverlas ○ (E5, reutiliza Diseño)
+├─ Nada elegido: Recortar ✔ · Texto ◐ · Pegatinas ◐ · Filtros ✔ · Ajustar ✔ · Efectos ✔ · Marcos ✔ · Fondo ✔ (hoy dentro de Zonas) · Zonas ✔ · Detalle ✔
+└─ Capa elegida ◐: las mismas opciones que un objeto de Diseño
+```
+
+En la app no saldrá ningún botón marcado con ○ hasta que su función guarde, deshaga y exporte.
+
+### 2.2 Qué hay dentro de cada menú
+
+**Vídeo.** El historial de cada editor guarda 100 pasos; un deslizador cuenta como un paso al soltarlo.
+
+| Menú | Se abre en | Disponible hoy | Reutilizable de Diseño | Pendiente o condicionado | Deshacer | Cómo se comprueba |
+|---|---|---|---|---|---|---|
+| Editar | Fila de abajo, o tocando un trozo | Dividir, empezar y acabar aquí, principio y final por fotogramas, mover, duplicar, quitar; velocidad ×0,25–×4; volumen; encuadre (entero o llenar, ampliar 100–400 %, posición, girar, espejo) | — | Curvas de velocidad, marcha atrás, congelar, recorte libre | Sí | Duración y orden de lo exportado, con varios trozos y sonido |
+| Audio | Fila de abajo, o su pista | Una música desde Archivos: volumen, subida y bajada (0–5 s), cambiar, quitar. Sonido de cada trozo | — | Moverla, recortarla, repetirla, varias (4c, 4d); voz grabada (4c). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
+| Texto | Fila de abajo, o su pista | Nada | Letra, tamaño, color, contorno, sombra, alineación, textos con diseño | Capas de vídeo con tiempo propio (4f); animaciones después | Sí, al hacerlo | El fotograma exportado coincide con la vista previa |
+| Efectos | Fila de abajo | Nada en vídeo (en foto, 17 luces y texturas, 10 marcos, grano, viñeta) | — | Necesita 4f y medir velocidad en iPhone | Sí, al hacerlo | Lo mismo, y tiempo de exportación |
+| Superposición | Fila de abajo | Nada | Tamaño, giro, posición, opacidad | Segunda pista de vídeo o foto (4f, 4g) | Sí, al hacerlo | Máximo de capas medido en iPhone |
+| Subtítulos | Fila de abajo | Nada | Estilos de texto | A mano, tras Texto. Automáticos: investigar Speech en el iPhone | Sí, al hacerlo | Errores y tiempos medidos en español, sin red |
+| Filtros | Fila de abajo | 27 filtros por grupos con intensidad, por trozo o igual en todos | — | — | Sí | Color de lo exportado; falta vídeo real en iPhone |
+| Ajustar | Fila de abajo | Luz, contraste, altas luces, sombras, blancos, negros, saturación, viveza, temperatura, tinte; curvas; por color; sombras y luces; mis ajustes | — | Nitidez, ruido y viñeta en vídeo | Sí | Lo mismo |
+| Pegatinas | Fila de abajo | Nada | 282 pegatinas, 188 iconos, 32 ilustraciones, 38 formas | Capas de vídeo (4f) | Sí, al hacerlo | Como Texto |
+| Formato | Fila de abajo | Como el primero, 9:16, 4:5, 1:1, 16:9, 3:4, 2:3; para todo el vídeo | — | — | Sí | Medida del archivo |
+| Fondo | Fila de abajo | Nada: las bandas de «Entero» no se pueden cambiar | Colores y degradados | Color y desenfoque (E10) | Sí, al hacerlo | El archivo coincide con la vista previa |
+
+**Foto.**
+
+| Menú | Disponible hoy | Pendiente o condicionado |
+|---|---|---|
+| Recortar | 7 formas, ampliar 100–500 %, posición, girar, espejo, enderezar ±45°, perspectiva y cuatro esquinas (Enderezar o Cancelar) | Proporción libre |
+| Ajustar | Lo mismo que en vídeo, y revelado si es RAW | — |
+| Filtros, Efectos, Marcos, Detalle | 27 filtros, 17 luces y texturas, grano, viñeta, 10 marcos con grosor y color, nitidez y ruido con vista al 100 % | Buscador dentro del catálogo |
+| Zonas y Fondo | Sujeto, persona, objeto, óvalo, degradado y pincel, hasta 8; quitar, desenfocar, color u otra foto de fondo | «Fondo» con su propio nombre (E8); sin ver en un iPhone |
+| Texto, Pegatinas, Formas | Guardar y exportar las capas | Ponerlas y moverlas desde la foto (E5) |
+| Retoque | Nada | Investigar; sin botón |
+| Varias fotos | Poner y quitar ajustes a varias, con deshacer; exportarlas juntas | — |
+
+### 2.3 Sobre qué actúa cada herramienta
+
+| Elegido | Actúa sobre | Ejemplos |
+|---|---|---|
+| Nada, en vídeo | Todo el vídeo | Formato, música, exportar |
+| Un trozo | Ese trozo («Igual en todos» lo extiende) | Velocidad, volumen, encuadre, filtro, ajustes |
+| Nada, en foto | La foto entera | Recortar, ajustar, filtro, efectos, marco |
+| Una zona | Lo de dentro o lo de fuera | Luz, desenfoque, quitar el fondo |
+| Una capa | Solo ese objeto; la foto no cambia | Letra, color, tamaño, giro, opacidad, orden, fijar |
+
+Hoy el trozo elegido es siempre el que está bajo la marca del centro. En el objetivo, tocarlo lo elige y cambia la fila de abajo; «‹» o tocar
+fuera vuelve a las herramientas.
+
+### 2.4 Recorrido completo
+
+1. **Importar.** El selector de Apple entrega solo lo elegido. El original no se toca: se trabaja con una copia. Se puede cancelar mientras llega.
+2. **Elegir** un trozo, el audio, una zona o una capa. Sin elegir nada, se actúa sobre todo.
+3. **Editar.** Se ve al momento. El panel se abre bajo la imagen, que se hace más pequeña pero no se tapa.
+4. **Confirmar o cancelar.** ✓ cierra el panel; el cambio ya está guardado y Deshacer lo quita. Las cuatro esquinas y «elegir objeto» tienen su
+   propio Cancelar, que no cambia nada. **Pendiente:** un cancelar general que devuelva el panel a como estaba al abrirlo.
+5. **Exportar.** Medida y calidad arriba. Se crea un archivo nuevo en Fotos o donde se elija al compartir; sigue aunque se salga de la pantalla, y se puede
+   cancelar o reintentar. Vídeo en MP4 (HEVC, sin HDR); foto en JPEG, o PNG si se quitó el fondo.
+
+### 2.5 Letra grande y accesibilidad
+
+Los nombres no desaparecen: las filas se deslizan y la opción elegida se coloca sola a la vista. «Añadir», en las capas, queda fuera de lo que se
+desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. En la app, `EditorAction` todavía quita los nombres desde el 140 %: se corrige en
+E3 y E5, con prueba a 320 y 200 %. Temas existentes, sin uno oscuro nuevo; VoiceOver, notch y teclado.
 
 ## 3. Orden
 
