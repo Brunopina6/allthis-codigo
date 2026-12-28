@@ -134,7 +134,7 @@ internal fun ViewError(why: String, modifier: Modifier, onRetry: () -> Unit) = C
  * cambio se guarda solo al soltar, con su historial: se puede salir y seguir otro día. La foto de Fotos no se toca nunca.
  */
 @Composable
-fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
+fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Unit) {
     val (entry, stillUnsaved) = remember(id) { PhotoProjects.open(id) }
     val loaded = entry.project
     if (loaded == null || entry.problem != null) {
@@ -386,6 +386,10 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                     "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false) }, { i, up -> layers.now { it.order(i, up) } }) { i -> layers.lock(setOf(i)) }
                     "logos" -> LogosPanel(!bringing && !layers.full) { l -> go(""); com.allthis.ios.data.PhotoBacks.logo(id, l, main) }
                     else -> ExportPanel(project, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { PhotoExporter.start(project, it, main, LayerInk(fonts)) }
+                }
+                if (where == "exportar") {
+                    // Va con lo guardado: si no se ha podido guardar, ya se está diciendo arriba.
+                    SubtleButton("Usar en una plantilla", { commit(); if (saveError != null) store(project); if (saveError == null) { com.allthis.ios.data.DesignShelf.restart(id); onTemplates() } }, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("editor-plantilla"), icon = AllThisIcons.Star)
                 }
             }
         }

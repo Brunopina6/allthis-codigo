@@ -14,7 +14,9 @@ import kotlin.coroutines.CoroutineContext
 /** Añadir fotos a un diseño y borrar diseños. Como [PhotoShelf], vive fuera de la pantalla: el bloqueo de la app no pierde la foto elegida. */
 internal object DesignShelf {
     /** [adding]: diseño que espera una foto; [receiving]: ya está elegida y se está trayendo. [messages]: lo que hay que decir en cada diseño. */
-    data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val copying: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val lettering: Boolean = false, val letterNews: String? = null, val listMessage: String? = null, val adapted: Pair<String, DesignProject>? = null, val changes: Int = 0)
+    data class State(val adding: String? = null, val receiving: Boolean = false, val deleting: Set<String> = emptySet(), val copying: Set<String> = emptySet(), val messages: Map<String, String> = emptyMap(), val lettering: Boolean = false, val letterNews: String? = null, val listMessage: String? = null, val adapted: Pair<String, DesignProject>? = null, val changes: Int = 0,
+        /** Foto con la que se está haciendo un diseño, y la foto y el diseño ya hecho, para abrirlo si su pantalla sigue ahí. */
+        val making: String? = null, val made: Pair<String, String>? = null)
 
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
@@ -147,6 +149,38 @@ internal object DesignShelf {
         }
     }
     fun opened() = _state.update { it.copy(adapted = null) }
+
+    /** Se vuelve a elegir plantilla para [photo]: lo que se hiciera antes ya no toca abrirlo. */
+    fun restart(photo: String) { say(photo, null); seenMade() }
+    fun seenMade() = _state.update { it.copy(made = null) }
+
+    /**
+     * Un diseño nuevo con [pages] y la foto del proyecto [photo], tal como está ahora con todo lo que lleva encima, en su hueco ([hole]). Es una copia: cambiar
+     * después la foto no cambia el diseño. Si algo falla no queda un diseño a medias.
+     */
+    fun withPhoto(photo: String, name: String, pages: List<DesignPage>, ui: CoroutineContext, ink: PhotoInk) {
+        if (_state.value.making != null) return
+        say(photo, null); _state.update { it.copy(making = photo, made = null) }
+        work.launch(ui) {
+            var temp: String? = null; var id: String? = null; var why: String? = null; var good = false
+            try {
+                val (e, unsaved) = PhotoProjects.open(photo); val p = e.project?.takeIf { e.problem == null }; val spot = pages.hole()
+                if (p == null) why = e.problem else if (unsaved != null) why = "La foto tiene cambios sin guardar. $unsaved" else if (spot == null) why = "Esa plantilla no tiene sitio para una foto."
+                else {
+                    val r = PhotoExport.render(p, ExportSize.LARGE, ExportQuality.HIGH, ink = ink); temp = r.path; why = r.error
+                    if (r.path != null) {
+                        val d = DesignProjects.create(name, pages).getOrThrow(); id = d.id; val pid = d.pages[spot.first].pid
+                        val img = PhotoRenders.one { DesignProjects.bring(d.id, r.path) }.getOrThrow()
+                        why = DesignProjects.placeImage(d.id, img, DesignSpot(spot.second.id, null, pid)); good = why == null
+                        if (good) { see(d.id, pid); r.note?.let { say(d.id, it) } }
+                    }
+                }
+            } catch (x: kotlinx.coroutines.CancellationException) { throw x } catch (x: Exception) { why = x.message ?: "No se ha podido hacer el diseño." }
+            temp?.let(PhotoExport::discard)
+            if (!good) { id?.let { DesignProjects.dropUnsaved(it); PhotoRenders.one { DesignProjects.delete(it) } }; say(photo, why ?: "No se ha podido hacer el diseño. La foto no ha cambiado.") }
+            _state.update { it.copy(making = null, made = if (good) photo to id!! else null, changes = it.changes + 1) }
+        }
+    }
 
     fun delete(id: String, ui: CoroutineContext) {
         if (id in _state.value.deleting) return

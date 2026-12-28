@@ -138,6 +138,9 @@ data class DesignItem(
 /** Dónde va una foto que se ha pedido: el marco [id] de la página [page]; con [id] null, un objeto nuevo. [file]: la que tiene el marco al pedirla; los números se reutilizan, y así no se confunde con otro. */
 data class DesignSpot(val id: Int?, val file: String?, val page: Int = 0, /** Un logo: entra pequeño y en una esquina. */ val logo: Boolean = false)
 
+/** El hueco vacío más grande de la primera página que tenga alguno: qué página es y qué objeto. */
+internal fun List<DesignPage>.hole(): Pair<Int, DesignItem>? = withIndex().firstNotNullOfOrNull { (n, p) -> p.items.filter { it.empty }.maxByOrNull { it.w * it.h }?.let { n to it } }
+
 /** El lienzo. [background] null = transparente. La lista va de atrás hacia delante. */
 @Serializable
 data class DesignPage(val width: Int, val height: Int, val background: Long? = 0xFFFFFFFF, val items: List<DesignItem> = emptyList(),

@@ -219,6 +219,8 @@ sealed interface Screen {
     data object Designs : Screen
     data class Design(val id: String) : Screen
     data object DesignTemplates : Screen
+    /** Las plantillas con sitio para una foto, para la del proyecto [photo]. */
+    data class PhotoTemplates(val photo: String) : Screen
     data object DesignKit : Screen
     data class PhotoProject(val id: String) : Screen
     /** Editor de vídeo (24-dic): elegir vídeos y proyectos; [VideoProject] abre uno. */
@@ -422,7 +424,7 @@ internal fun screenNode(s: Screen): String? = when (s) {
     Screen.Payslip, Screen.Cert10T -> "work.main"
     // AllEdit (28-dic): los tres editores, cada proyecto abierto, las plantillas y «Mi estilo» son una sola sección al protegerla.
     Screen.AllEdit, Screen.PhotoEditor, is Screen.PhotoProject, Screen.VideoEditor, is Screen.VideoProject,
-    Screen.Designs, is Screen.Design, Screen.DesignTemplates, Screen.DesignKit -> com.allthis.ios.data.OwnNodes.ALLEDIT
+    Screen.Designs, is Screen.Design, Screen.DesignTemplates, is Screen.PhotoTemplates, Screen.DesignKit -> com.allthis.ios.data.OwnNodes.ALLEDIT
     // allthis://fichar cambia los fichajes y enseña las horas: con Fichaje protegido, pide Face ID antes (nada se ficha hasta entonces).
     is Screen.Incoming -> when (s.item) {
         is com.allthis.ios.data.Incoming.Clock -> "work.clock"
@@ -964,12 +966,13 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                         Screen.PriceCompare -> com.allthis.ios.ui.PriceCompareScreen(store, go, back)
                         Screen.AllEdit -> com.allthis.ios.ui.AllEditScreen(go, back)
                         Screen.PhotoEditor -> com.allthis.ios.ui.PhotoEditorHomeScreen({ go(Screen.PhotoProject(it)) }, back)
-                        is Screen.PhotoProject -> com.allthis.ios.ui.PhotoEditorScreen(s.id, back)
+                        is Screen.PhotoProject -> com.allthis.ios.ui.PhotoEditorScreen(s.id, { go(Screen.PhotoTemplates(s.id)) }, back)
                         Screen.VideoEditor -> com.allthis.ios.ui.VideoEditorHomeScreen({ go(Screen.VideoProject(it)) }, back)
                         is Screen.VideoProject -> com.allthis.ios.ui.VideoEditorScreen(s.id, back)
                         Screen.Designs -> com.allthis.ios.ui.DesignHomeScreen({ go(Screen.Design(it)) }, { go(Screen.DesignTemplates) }, { go(Screen.DesignKit) }, back)
                         Screen.DesignKit -> com.allthis.ios.ui.DesignKitScreen(back)
                         Screen.DesignTemplates -> com.allthis.ios.ui.DesignTemplatesScreen({ go(Screen.Design(it)) }, back)
+                        is Screen.PhotoTemplates -> com.allthis.ios.ui.DesignTemplatesScreen({ go(Screen.Design(it)) }, back, s.photo)
                         is Screen.Design -> com.allthis.ios.ui.DesignEditorScreen(s.id, { go(Screen.Design(it)) }, { if (stack.lastOrNull() == s) { focus.clearFocus(); stack[stack.lastIndex] = Screen.Design(it) } }, back)
                         Screen.AutoBackup -> com.allthis.ios.ui.AutoBackupScreen(data, store, back)
                         Screen.Received -> com.allthis.ios.ui.ReceivedListScreen(data, store, go, back)

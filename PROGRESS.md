@@ -1,5 +1,12 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit E8, segunda parte: una foto en una plantilla
+- Foto › Exportar › «Usar en una plantilla»: salen solo las plantillas con sitio para una foto, ya con ella puesta. Al elegir una se crea un diseño con una copia de lo
+  que se ve (capas y ajustes incluidos), de hasta 2048 píxeles de lado. Cambiar después la foto no cambia el diseño.
+- La foto va en el hueco más grande de la primera página que tenga alguno; los demás se quedan vacíos. Si algo falla, se dice y no queda un diseño a medias.
+- Pantalla nueva `PhotoTemplates`, protegida con la sección de AllEdit. La batería de menús avisó de que faltaba en su lista; añadida.
+- En PC, EXIT 0: 13 clases y Kotlin de iOS para iPhone y simulador. Capturas a 320 (letra al 200 %) y 430. Sin ver en un iPhone.
+
 ## 28-dic-2026 · AllEdit E8, primera parte: elegir varias capas y editar lo recibido
 - Foto: «Varias» permite elegir capas a mano, en la foto o en la fila, y cambiarlas, duplicarlas, fijarlas o quitarlas juntas; un grupo entra y sale entero.
 - Recibido: «Editar en AllEdit» crea un proyecto con una copia igual de la imagen. Si no se puede leer, se dice y sigue en Recibido.

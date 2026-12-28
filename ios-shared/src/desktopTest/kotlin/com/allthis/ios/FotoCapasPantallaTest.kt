@@ -1,5 +1,6 @@
 package com.allthis.ios
 
+import com.allthis.ios.data.hole
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -213,6 +214,32 @@ class FotoCapasPantallaTest {
     private fun SkikoComposeUiTest.pegatina(q: String) { toca("editor-anadir"); onNodeWithTag("editor-anadir-stickers").performClick(); espera("elementos-buscar"); onNodeWithTag("elementos-buscar").performTextInput(q); val m = SemanticsMatcher("dibujo") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("elemento-p") == true }; waitUntil(timeoutMillis = 15_000) { onAllNodes(m).fetchSemanticsNodes().isNotEmpty() }; onAllNodes(m)[0].performClick(); espera("editor-vista"); waitForIdle() }
 
     /** Capturas de verdad con un paisaje calculado; solo si se piden. */
+    private fun SkikoComposeUiTest.aPlantillas() { irAFoto("exportar"); onNodeWithTag("editor-plantilla").performScrollTo().performClick(); espera("plantillas-lista"); waitForIdle() }
+    private fun disenos() = com.allthis.ios.data.DesignProjects.list()
+
+    /** De la foto a una plantilla: solo las que tienen sitio, se ve con ella puesta y el diseño lleva una copia de lo que se ve, con sus capas. */
+    @Test fun unaFotoEnUnaPlantilla() = en {
+        escribe("Hola"); val antes = h; aPlantillas()
+        onNodeWithTag("plantillas-buscar").performTextInput("mascota"); waitForIdle(); toca("plantilla-se-busca"); assertTrue(hay("plantilla-vista") && disenos().isEmpty(), "mirar no crea nada"); toca("plantilla-usar"); espera("diseno-lienzo")
+        val d = disenos().single().project!!; val i = d.pages.flatMap { it.items }.single { it.file != null }; assertEquals(800 to 600, i.fileW to i.fileH); assertEquals(antes, h, "la foto no cambia")
+        val im = ImageIO.read(File(com.allthis.ios.data.DesignProjects.path(d.id, i.file!!))); assertTrue((0 until 800 step 2).any { x -> (200 until 400 step 2).any { y -> im.getRGB(x, y) and 255 > 240 } }, "lleva el texto")
+        assertEquals(0, File(AppDisk.temp()).listFiles().orEmpty().count { it.name.startsWith("compartir-foto") }, "sin restos"); assertEquals(null, com.allthis.ios.data.DesignShelf.state.value.made)
+    }
+
+    /** Todas las que se ofrecen tienen hueco, y las demás no salen. */
+    @Test fun soloPlantillasConSitio() { val (con, sin) = com.allthis.ios.data.DesignTemplates.all.partition { it.photos > 0 }; assertTrue(con.isNotEmpty() && sin.isNotEmpty()); con.forEach { t -> val (n, i) = t.pages().hole()!!; assertTrue(t.pages()[n].items.any { it.id == i.id && it.empty }) }
+        en { aPlantillas(); onNodeWithTag("plantillas-buscar").performTextInput(sin.first().name); waitForIdle(); assertTrue(!hay("plantilla-${sin.first().id}")) } }
+
+    /** Si la foto no se puede preparar, se dice y no queda un diseño a medias; después se puede repetir. */
+    @Test fun siFallaNoQuedaUnDisenoAMedias() = en {
+        aPlantillas(); onNodeWithTag("plantillas-buscar").performTextInput("mascota"); waitForIdle(); toca("plantilla-se-busca"); PhotoEngine.failWith = "Fallo de prueba."; toca("plantilla-usar"); espera("plantillas-problema"); assertTrue(disenos().isEmpty())
+        PhotoEngine.failWith = null; toca("plantilla-usar"); espera("diseno-lienzo"); assertEquals(1, disenos().size)
+    }
+
+    @Test fun capturasDePlantilla() { org.junit.Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null && System.getenv("ALLTHIS_FOTOS_MUESTRA") != null); nueva(pinta = paisaje("lago"))
+        for ((w, alto, l) in listOf(Triple(430, 932, 1f), Triple(320, 568, 2f))) en(w, alto, l, px = 2f) { irAFoto("exportar"); onNodeWithTag("editor-plantilla").performScrollTo(); foto("exportar_plantilla_$w"); onNodeWithTag("editor-plantilla").performClick(); espera("plantillas-lista"); Thread.sleep(800); waitForIdle(); foto("plantillas_$w")
+            onNodeWithTag("plantillas-buscar").performTextInput("mascota"); waitForIdle(); onNodeWithTag("plantillas-lista").performScrollToNode(hasTestTag("plantilla-se-busca")); toca("plantilla-se-busca"); foto("plantilla_vista_$w"); toca("plantilla-usar"); espera("diseno-lienzo"); Thread.sleep(800); waitForIdle(); foto("plantilla_diseno_$w") } }
+
     @Test fun capturasDeLetraYVarias() { org.junit.Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null && System.getenv("ALLTHIS_FOTOS_MUESTRA") != null)
         nueva(pinta = paisaje("lago")); LetraFicticia.enMiEstilo("Manuscrita")
         en(430, 932, px = 2f) { escribe("Verano en el lago"); toca("diseno-h-font"); toca("diseno-letra-propia-0"); foto("letra_propia_430"); toca("editor-listo"); toca("diseno-h-place"); toca("diseno-pegar-3"); toca("editor-listo"); pegatina("sol"); toca("diseno-h-place"); toca("diseno-pegar-2"); toca("diseno-pegar-5"); toca("editor-listo") }

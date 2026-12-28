@@ -1,5 +1,13 @@
 package com.allthis.ios.ui
 
+import kotlinx.coroutines.withContext
+import com.allthis.ios.data.hole
+import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.DesignImage
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -73,9 +81,12 @@ import com.allthis.ios.data.Designs
 private const val ALL = "Todas"
 private const val FAVS = "Favoritas"
 
-/** Plantillas propias del estudio: buscar, marcar, probar colores y empezar un diseño con una. */
+/** La foto prestada a las vistas previas; no es un archivo. */
+private const val LENT = "foto"
+
+/** Plantillas propias del estudio: buscar, marcar, probar colores y empezar un diseño con una. Con [photo], un proyecto de foto, solo las que tienen sitio para ella, y se ven con ella puesta. */
 @Composable
-fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
+fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: String? = null) {
     var query by rememberField("")
     var filter by rememberField(ALL)
     var favs by remember { mutableStateOf(DesignFavourites.load()) }
@@ -87,24 +98,31 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
     val kit = rememberKit().getOrNull()?.takeIf { it.dresses }
     fun star(t: DesignTemplate) { val r = DesignFavourites.toggle(t.id); problem = r.exceptionOrNull()?.message; if (r.isSuccess) favs = r }
 
+    val shelf by DesignShelf.state.collectOnUi(); val main = mainContext(); val fonts = LocalFontFamilyResolver.current; val ui = LocalUiContext.current
+    val picture by produceState<ImageBitmap?>(null, photo) { withContext(ui) { value = photo?.let { com.allthis.ios.data.PhotoProjects.open(it).first.project }?.let { photoThumb(it, fonts) } } }
+    val lent = picture?.let { DesignImage(LENT, it.width, it.height) }; val images = { f: String -> if (f == LENT) picture else null }
+    fun shown(l: List<DesignPage>) = lent?.let { img -> l.hole()?.let { (n, i) -> l.mapIndexed { m, p -> if (m == n) p.edit(i.id) { it.with(img) } else p } } } ?: l
+    if (photo != null) LaunchedEffect(shelf.made) { withContext(ui) { shelf.made?.takeIf { it.first == photo }?.let { DesignShelf.seenMade(); open(it.second) } } }
+
     chosen?.let { t ->
         OverrideBack { chosen = null }
-        return TemplatePreview(t, kit, t.id in marked, measurer, problem, { star(t) }, { chosen = null; problem = null }) { palette ->
+        return TemplatePreview(t, kit, t.id in marked, measurer, problem ?: photo?.let { shelf.messages[it] }, ::shown, images, shelf.making != null, { star(t) }, { chosen = null; problem = null }) { palette ->
+            if (photo != null) return@TemplatePreview DesignShelf.withPhoto(photo, t.name, t.dressed(palette, kit).map { DesignDraw.fitted(it, measurer) }, main, LayerInk(fonts))
             val r = DesignProjects.create(t.name, t.dressed(palette, kit).map { DesignDraw.fitted(it, measurer) })
             problem = r.exceptionOrNull()?.message
             r.getOrNull()?.let { DesignShelf.changed(); open(it.id) }
         }
     }
 
-    val list = DesignTemplates.find(query, DesignCategory.entries.firstOrNull { it.label == filter }).filter { filter != FAVS || it.id in marked }
+    val list = DesignTemplates.find(query, DesignCategory.entries.firstOrNull { it.label == filter }).filter { (filter != FAVS || it.id in marked) && (photo == null || it.photos > 0) }
     Column(Modifier.fillMaxSize()) {
-        ScreenTopBar("Plantillas", onBack, icon = AllThisIcons.Image)
+        ScreenTopBar(if (photo == null) "Plantillas" else "Con tu foto", onBack, icon = AllThisIcons.Image)
         LazyVerticalGrid(GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.4f) 1 else 2), Modifier.fillMaxSize().testTag("plantillas-lista"), grid, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "buscar", span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     AllThisTextField(query, { query = it.take(60) }, "Buscar", Modifier.fillMaxWidth().testTag("plantillas-buscar"), placeholder = "boda, se vende, receta…", leading = AllThisIcons.Search)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        (listOf(ALL, FAVS) + DesignCategory.entries.map { it.label }).forEach { f -> Toggle(f, f == filter, "plantillas-${DesignTemplates.plain(f)}") { filter = f } }
+                        (listOf(ALL, FAVS) + DesignCategory.entries.filter { c -> photo == null || DesignTemplates.find("", c).any { it.photos > 0 } }.map { it.label }).forEach { f -> Toggle(f, f == filter, "plantillas-${DesignTemplates.plain(f)}") { filter = f } }
                     }
                     (problem ?: favs.exceptionOrNull()?.message)?.let { Problem(it) }
                 }
@@ -117,7 +135,7 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit) {
             items(list, key = { it.id }) { t ->
                 AllThisCard(Modifier.fillMaxWidth().testTag("plantilla-${t.id}"), contentPadding = PaddingValues(10.dp), onClick = { chosen = t; problem = null }) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.SurfaceSubtle).padding(8.dp)) {
-                        DesignPreview(remember(t) { DesignDraw.fitted(t.page(), measurer) }, { null }, Modifier.fillMaxSize())
+                        DesignPreview(remember(t, lent) { DesignDraw.fitted(shown(listOf(t.page())).single(), measurer) }, images, Modifier.fillMaxSize())
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -151,13 +169,13 @@ internal fun Turn(icon: ImageVector, says: String, on: Boolean, tag: String, go:
 
 /** La plantilla en grande, con las combinaciones de color. Hasta pulsar «Usar» no se crea nada. */
 @Composable
-private fun TemplatePreview(t: DesignTemplate, kit: DesignKitData?, fav: Boolean, measurer: TextMeasurer, problem: String?, star: () -> Unit, close: () -> Unit, use: (String) -> Unit) {
+private fun TemplatePreview(t: DesignTemplate, kit: DesignKitData?, fav: Boolean, measurer: TextMeasurer, problem: String?, shown: (List<DesignPage>) -> List<DesignPage>, images: (String) -> ImageBitmap?, busy: Boolean, star: () -> Unit, close: () -> Unit, use: (String) -> Unit) {
     var palette by rememberField(t.palette, false, t.id)
     var n by rememberField(0, false, t.id)
-    val page = remember(palette, n, kit) { DesignDraw.fitted(t.dressed(palette, kit)[n], measurer) }
+    val page = remember(palette, n, kit, images(LENT)) { DesignDraw.fitted(shown(t.dressed(palette, kit))[n], measurer) }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(t.name, close)
-        DesignPreview(page, { null }, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = "Vista previa de ${t.name}" + (if (t.count > 1) ", página ${n + 1} de ${t.count}," else "") + " con los colores $palette" }.testTag("plantilla-vista"))
+        DesignPreview(page, images, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { contentDescription = "Vista previa de ${t.name}" + (if (t.count > 1) ", página ${n + 1} de ${t.count}," else "") + " con los colores $palette" }.testTag("plantilla-vista"))
         if (t.count > 1) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Turn(AllThisIcons.ChevronLeft, "Página anterior", n > 0, "plantilla-pagina-anterior") { n-- }
             Text("${n + 1} de ${t.count}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 12.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = "Página ${n + 1} de ${t.count}" }.testTag("plantilla-pagina"))
@@ -184,6 +202,6 @@ private fun TemplatePreview(t: DesignTemplate, kit: DesignKitData?, fav: Boolean
             }
         }
         problem?.let { Box(Modifier.padding(horizontal = 16.dp)) { Problem(it) } }
-        PrimaryButton("Usar esta plantilla", { use(palette) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("plantilla-usar"), icon = AllThisIcons.Edit)
+        PrimaryButton(if (busy) "Preparando la foto…" else "Usar esta plantilla", { use(palette) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("plantilla-usar"), enabled = !busy, icon = AllThisIcons.Edit)
     }
 }

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- De foto a diseño: «Usar en una plantilla» enseña las plantillas con tu foto ya puesta y crea el diseño.
 - Editor de foto: elegir varias capas a mano y cambiarlas juntas.
 - Recibido: una imagen de otra app se puede abrir directamente en AllEdit.
 - Editor de foto: los textos pueden llevar tus propias letras (.ttf y .otf), las mismas de «Mi estilo».

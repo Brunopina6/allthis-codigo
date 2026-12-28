@@ -59,7 +59,7 @@ class AllEditListaTest {
     @Test fun protegidaPideFaceIdEnTodasLasEntradas() {
         val f = foto("Privada", 1_000); val v = video("Privado", 2_000); val d = diseno("Secreto", 3_000)
         val casos = listOf(Screen.PhotoEditor to "editor-proyecto-$f", Screen.PhotoProject(f) to "editor-volver", Screen.VideoEditor to "video-proyecto-$v", Screen.VideoProject(v) to "editor-volver",
-            Screen.Designs to "diseno-proyecto-$d", Screen.Design(d) to "diseno-volver", Screen.DesignTemplates to null, Screen.DesignKit to null)
+            Screen.Designs to "diseno-proyecto-$d", Screen.Design(d) to "diseno-volver", Screen.DesignTemplates to null, Screen.PhotoTemplates(f) to null, Screen.DesignKit to null)
         Biometrics.succeed = false
         for ((s, tag) in casos) { assertEquals(listOf(OwnNodes.ALLEDIT), screenNodes(s))
             for (cerrada in listOf(true, false)) enUnHilo { runSkikoComposeUiTest(Size(390f, 844f)) {
