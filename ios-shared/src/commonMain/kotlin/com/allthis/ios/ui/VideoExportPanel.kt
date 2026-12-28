@@ -53,7 +53,7 @@ internal fun VideoExportPanel(desk: VideoDesk, state: ExportState?, busy: Boolea
         if (plan != null) {
             Pick("Tamaño", fit, r.size, { it.label }, { "video-tamano-${it.key}" }) { onAsk(r.copy(size = it)) }
             val out = VideoSize.entries - fit.toSet()
-            if (out.isNotEmpty()) Text("Con esta forma no cabe en ${out.joinToString(" ni en ") { it.label }}: el lado largo pasaría de ${VideoPlan.SIDE} píxeles. Puedes cambiar la forma en Encuadre.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("video-tamano-falta"))
+            if (out.isNotEmpty()) Text("Con esta forma no cabe en ${out.joinToString(" ni en ") { it.label }}: el lado largo pasaría de ${VideoPlan.SIDE} píxeles. Puedes cambiar la forma en Formato.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("video-tamano-falta"))
             Pick("Calidad y peso", VideoWeight.entries, r.weight, { it.label }, { "video-calidad-${it.key}" }) { onAsk(r.copy(weight = it)) }
             Text(r.weight.note, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("video-calidad-nota"))
         }

@@ -138,11 +138,11 @@ class VideoPesoTest {
     }
 
     private fun en(p: VideoProject, w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "sage", px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
-        val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }; setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle(); onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); block()
+        val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }; setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle(); irAlGrupo("exportar"); waitForIdle(); block()
     }
     private fun SkikoComposeUiTest.hay(t: String) = onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.toca(t: String) { onNodeWithTag(t).performScrollTo().performClick(); waitForIdle() }
-    private fun SkikoComposeUiTest.texto(t: String) = onNodeWithTag(t).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+    private fun SkikoComposeUiTest.texto(t: String) = onNodeWithTag(t.also { acercaA(it) }).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
     private fun SkikoComposeUiTest.puesto(t: String) = onNodeWithTag(t).fetchSemanticsNode().config[SemanticsProperties.Selected]
 
     @Test fun seEligeEnLaPantalla() { val p = crea(archivo(10.0)); en(p) {
@@ -159,7 +159,7 @@ class VideoPesoTest {
 
     @Test fun siCambiaLaFormaSeRecolocaYSeDice() { val p = crea(archivo(10.0, 2520, 1080)); en(p) {
         assertTrue(!hay("video-tamano-2160") && hay("video-tamano-1440")); assertTrue("no cabe en 4K (2160p)" in texto("video-tamano-falta"), texto("video-tamano-falta"))
-        onNodeWithTag("editor-grupo-encuadre").performClick(); waitForIdle(); toca("video-forma-4:5"); onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); assertTrue(!hay("video-tamano-falta")); toca("video-tamano-2160"); assertTrue(texto("editor-medidas").startsWith("2160 × 2700"))
+        irAlGrupo("formato"); waitForIdle(); toca("video-forma-4:5"); irAlGrupo("exportar"); waitForIdle(); assertTrue(!hay("video-tamano-falta")); toca("video-tamano-2160"); assertTrue(texto("editor-medidas").startsWith("2160 × 2700"))
         onNodeWithTag("editor-deshacer").performClick(); waitForIdle(); assertTrue(puesto("video-tamano-1440") && texto("editor-medidas").startsWith("3360 × 1440"), texto("editor-medidas")); toca("editor-a-fotos"); waitUntil(timeoutMillis = 15_000) { hay("editor-exportada") }; assertEquals(3360 to 1440, f.exportados.last().let { it.width to it.height })
     } }
 

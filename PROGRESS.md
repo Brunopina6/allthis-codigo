@@ -1,5 +1,15 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit, E3 en vídeo: el editor con el aspecto aprobado
+- Fondo carbón neutro **solo en el editor de vídeo** (`VideoStudioTheme`), con el acento de cada tema aclarado lo justo para leerse (4,5 a 1, comprobado en todos).
+  Al salir, o con la sección cerrada, vuelve el tema elegido.
+- Arriba: cerrar, medida real con su calidad, y Exportar. Bajo la imagen: pantalla completa, fotograma, reproducir, deshacer y rehacer. La música tiene su fila.
+  «+» añade al final; «Añadir detrás» sigue estando en Editar. Abajo, herramientas con nombre: todas, las del trozo o las del audio; un panel abierto ocupa su sitio.
+- La forma del vídeo pasa de Encuadre a **Formato**; principio y final por fotogramas, a **Recortar**. No se quita ninguna función ni cambia el archivo del proyecto.
+- No se enseñan texto, efectos, superposición, subtítulos, pegatinas, fondo ni portada: no existen todavía.
+- En PC, EXIT 0: seis clases de vídeo (105 pruebas, 6 nuevas, a 320 y 430 con letra 100/150/200 %) y siete consumidoras. En las capturas, la imagen del vídeo es un
+  paisaje puesto encima: el PC no reproduce vídeo. **Sin probar en simulador ni iPhone**, en especial pantalla completa y girar. Batería completa, pendiente.
+
 ## 28-dic-2026 · AllEdit, E1: el inicio ya está en la app
 - Herramientas enseña una sola entrada, **AllEdit**: nuevo vídeo, editar foto, nuevo diseño, plantillas, herramientas que abren el editor ya en su sitio
   y todos los proyectos juntos (filtrar, buscar, nombre, duplicar, otro tamaño, borrar). Los tres editores siguen en el buscador y en los enlaces de antes.

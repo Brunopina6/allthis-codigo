@@ -35,13 +35,13 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 
 | Captura | Función | Estado | Criterio de aceptación |
 |---|---|---|---|
-| 5–7 | Vista previa arriba, línea de tiempo debajo, herramientas con nombre | IPA | La vista previa ocupa más que hoy a 320 y 430 |
+| 5–7 | Vista previa arriba, línea de tiempo debajo, herramientas con nombre | Local (E3), sin IPA | La vista previa ocupa más que antes a 320 y 430 |
 | 5–7 | Reproducir, deshacer, rehacer | IPA | Siempre a la vista con letra grande |
-| 5–7 | Exportar siempre accesible | A medias: es un grupo más de abajo | Arriba, a un toque desde cualquier herramienta |
-| 5–7 | Pantalla completa | Pendiente | Entrar y salir sin perder el punto de reproducción |
+| 5–7 | Exportar siempre accesible | Local (E3), sin IPA | Arriba, a un toque desde cualquier herramienta |
+| 5–7 | Pantalla completa | Local (E3), sin IPA | Entrar y salir sin perder el punto de reproducción |
 | 5 | Editar: dividir, recortar, ordenar, duplicar, velocidad | IPA, sin ejecutar con varios trozos en iOS | Prueba en simulador con varios trozos y sonido, y vídeo real en iPhone |
 | 5 | Silenciar trozo, volumen, fundidos | IPA, sin oír en iOS | Lo mismo |
-| 5 | Audio: música | A medias: una, desde 0, y no se ve en la línea de tiempo | Fila propia (E3); mover, recortar y repetir (4c, 4d) |
+| 5 | Audio: música | A medias: una, desde 0; ya tiene su fila (E3) | Fila propia (E3); mover, recortar y repetir (4c, 4d) |
 | 5 | Audio: grabar voz | Depende de 4c | Voz en su sitio, con el retardo medido en iPhone |
 | 5 | Texto y títulos animados | Depende de las capas de vídeo (4f) | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Pendiente (4f, 4g) | Mover, escalar y tiempo propio; máximo de capas medido |
@@ -119,9 +119,9 @@ AllEdit
 └─ Proyectos: juntos, con filtro y búsqueda ✔ → abrir · nombre · duplicar · borrar con confirmación ✔
 
 Editor de vídeo
-├─ Arriba: Cerrar ✔ · medida (Original, 720p, 1080p, 1440p, 4K) y calidad (Alta, Normal, Ligera) ✔ · Exportar ✔ (hoy es una pestaña)
-├─ Bajo la imagen: Pantalla completa ○ · Antes ✔ (solo quita el color) · fotograma atrás / reproducir / adelante ✔ · Deshacer · Rehacer ✔
-├─ Pistas: Vídeo ✔ · Audio (suena ✔, su fila ○) · Texto ○ · Superposición ○ · + al final ✔ (hoy añade detrás del trozo actual)
+├─ Arriba: Cerrar ✔ · medida (Original, 720p, 1080p, 1440p, 4K) y calidad (Alta, Normal, Ligera) ✔ · Exportar ✔
+├─ Bajo la imagen: Pantalla completa ✔ · Antes ✔ (solo quita el color) · fotograma atrás / reproducir / adelante ✔ · Deshacer · Rehacer ✔
+├─ Pistas: Vídeo ✔ · Audio ✔ · Texto ○ · Superposición ○ · + al final ✔
 ├─ Nada elegido: Editar · Audio · Texto ○ · Efectos ○ · Superposición ○ · Subtítulos ○ · Filtros · Ajustar · Pegatinas ○ · Formato · Fondo ○
 ├─ Trozo elegido: ‹ · Dividir · Empezar aquí · Acabar aquí · Velocidad · Volumen · Encuadre · Duplicar · Quitar · Mover antes · Mover después ✔
 ├─ Audio elegido: ‹ · Volumen · Subir al empezar · Bajar al acabar · Cambiar · Quitar ✔ · Mover · Recortar ○
@@ -177,8 +177,8 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Una zona | Lo de dentro o lo de fuera | Luz, desenfoque, quitar el fondo |
 | Una capa | Solo ese objeto; la foto no cambia | Letra, color, tamaño, giro, opacidad, orden, fijar |
 
-Hoy el trozo elegido es siempre el que está bajo la marca del centro. En el objetivo, tocarlo lo elige y cambia la fila de abajo; «‹» o tocar
-fuera vuelve a las herramientas.
+Se trabaja con el trozo que está bajo la marca del centro. En vídeo, tocarlo (o «Editar») lo marca y cambia la fila de abajo; «‹» o el gesto de
+volver regresa a todas las herramientas. Sin elegirlo, sus bordes no recortan.
 
 ### 2.4 Recorrido completo
 
@@ -193,8 +193,8 @@ fuera vuelve a las herramientas.
 ### 2.5 Letra grande y accesibilidad
 
 Los nombres no desaparecen: las filas se deslizan y la opción elegida se coloca sola a la vista. «Añadir», en las capas, queda fuera de lo que se
-desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. En la app, `EditorAction` todavía quita los nombres desde el 140 %: se corrige en
-E3 y E5, con prueba a 320 y 200 %. Temas existentes, sin uno oscuro nuevo; VoiceOver, notch y teclado.
+desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. En vídeo ya es así. En foto y diseño, `EditorAction` todavía quita los nombres desde el
+140 %: se corrige en E5. El fondo carbón es solo del editor de vídeo; en lo demás, los temas de siempre; VoiceOver, notch y teclado.
 
 ## 3. Orden
 

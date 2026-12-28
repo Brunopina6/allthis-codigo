@@ -1,0 +1,295 @@
+package com.allthis.ios.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.FilterVintage
+import androidx.compose.material.icons.outlined.FirstPage
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.LastPage
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.allthis.core.designsystem.component.pressable
+import com.allthis.core.designsystem.icon.AllThisIcons
+import com.allthis.core.designsystem.theme.AllThisColors
+import com.allthis.core.designsystem.theme.AppTheme
+import com.allthis.core.designsystem.theme.AppThemes
+import com.allthis.core.designsystem.theme.Radii
+import com.allthis.ios.data.VideoEdit
+import com.allthis.ios.data.VideoEngine
+import com.allthis.ios.data.VideoPlan
+import com.allthis.ios.data.VideoRequest
+import com.allthis.ios.data.VideoSizes
+import com.allthis.ios.data.VideoStrip
+import com.allthis.ios.data.VideoTime
+import com.allthis.ios.data.VideoWeight
+
+/** El fondo carbón del editor de vídeo (28-dic, aprobado por Bruno solo para él): neutro, para no engañar con los colores del vídeo. El acento sale del tema elegido. */
+internal object VideoStudioTheme {
+    private val surface = Color(0xFF242424)
+    fun of(t: AppTheme): AppTheme {
+        val a = bright(t.accent); fun over(f: Float) = AllEditLook.mix(Color(0xFF161616), a, f)
+        return t.copy(
+            isDark = true, background = Color(0xFF161616), backgroundAlt = Color(0xFF161616), surface = surface, surfaceSubtle = Color(0xFF1D1D1D),
+            outline = Color(0xFF383838), outlineStrong = Color(0xFF555555), accent = a, accentDark = AllEditLook.mix(a, Color.White, 0.2f), accentDeep = AllEditLook.mix(a, Color.White, 0.55f),
+            accentLight = over(0.34f), accentContainer = over(0.24f), accentTop = AllEditLook.mix(a, Color.White, 0.2f), onAccent = Color(0xFF101010),
+            ink = Color(0xFFF3F3F3), inkSoft = Color(0xFFC6C6C6), inkMuted = Color(0xFF9C9C9C), heading = Color(0xFFF3F3F3), pastels = AppThemes.Amethyst.pastels, danger = Color(0xFFF28B8B),
+            highlight = a, shadow = Color.Black, liquidGlow = a,
+        )
+    }
+    /** El mismo tono, con la luz justa para leerse sobre el carbón: primero más vivo, y solo si no basta, más blanco. */
+    fun bright(c: Color): Color {
+        val top = maxOf(c.red, c.green, c.blue).coerceAtLeast(0.01f); val most = maxOf(1f, 1f / top)
+        for (i in 0..20) { val k = 1 + (most - 1) * i / 20f; val x = Color((c.red * k).coerceAtMost(1f), (c.green * k).coerceAtMost(1f), (c.blue * k).coerceAtMost(1f)); if (AllEditLook.contrast(x, surface) >= 5.5) return x }
+        val full = Color((c.red * most).coerceAtMost(1f), (c.green * most).coerceAtMost(1f), (c.blue * most).coerceAtMost(1f))
+        return (1..20).map { AllEditLook.mix(full, Color.White, it / 20f) }.first { AllEditLook.contrast(it, surface) >= 5.5 }
+    }
+    /** El botón de Exportar: el acento, oscurecido hasta que la letra blanca se lea. */
+    fun button(a: Color): Color = (0..20).map { AllEditLook.mix(a, Color.Black, it / 20f) }.first { AllEditLook.contrast(it, Color.White) >= AllEditLook.LEAST }
+}
+
+/** Qué fila de herramientas hay abajo: las de todo el vídeo, las del trozo o las del audio. */
+internal enum class VideoRow { ALL, CLIP, AUDIO }
+/** Dónde se está en el editor. [tab]: el panel abierto, o vacío. */
+internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String = "") {
+    /** Lo que se toca es el trozo que se ve: se marca y se recorta por los bordes. */
+    val clip: Boolean get() = row == VideoRow.CLIP || tab == "color"
+    companion object {
+        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido" -> VideoPlace(VideoRow.AUDIO); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Música" else "Volumen"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "color" -> part.label; else -> "Exportar" }
+    }
+}
+
+/** Con letra grande crece hasta donde cabe; el nombre no se quita nunca. */
+@Composable
+internal fun UpTo(most: Float, content: @Composable () -> Unit) { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(most)), content = content) }
+
+@Composable
+internal fun VideoTopBar(desk: VideoDesk, ask: VideoRequest, onAsk: (VideoRequest) -> Unit, exporting: Boolean, close: () -> Unit, export: () -> Unit) = UpTo(1.35f) {
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 2.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        EditorAction(AllThisIcons.Close, "Cerrar", close, Modifier.testTag("editor-volver"), says = "Cerrar el editor", named = false)
+        Box(Modifier.weight(1f))
+        Quality(desk, ask, onAsk)
+        val a = AllThisColors.Sage; val low = VideoStudioTheme.button(a); val shape = RoundedCornerShape(12.dp)
+        Box(
+            Modifier.heightIn(min = 44.dp).shadow(8.dp, shape, ambientColor = low, spotColor = low).clip(shape).background(Brush.verticalGradient(listOf(low, AllEditLook.mix(low, Color.Black, 0.14f))))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), shape).pressable(onClick = export).semantics { role = Role.Button; selected = exporting }.padding(horizontal = 16.dp).testTag("editor-grupo-exportar"),
+            contentAlignment = Alignment.Center,
+        ) { Text("Exportar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1) }
+    }
+}
+
+/** La medida y la calidad con las que saldrá el archivo, de verdad. */
+@Composable
+private fun Quality(desk: VideoDesk, ask: VideoRequest, onAsk: (VideoRequest) -> Unit) {
+    val p = desk.project; val fit = remember(p.history) { if (p.edit.clips.isEmpty()) emptyList() else VideoSizes.fitting(p.edit, p.sources) }; if (fit.isEmpty()) return
+    val r = if (ask.size in fit) ask else ask.copy(size = fit.last()); var open by remember { mutableStateOf(false) }; val shape = RoundedCornerShape(12.dp)
+    // La medida de verdad, también con «Original».
+    val short = remember(p.history, r.size) { VideoPlan.of(p.edit, p.sources, exact = r.size.short)?.let { minOf(it.width, it.height) }?.let { if (it >= 2160) "4K" else "${it}p" } ?: r.size.label }
+    Box {
+        Row(Modifier.heightIn(min = 44.dp).clip(shape).background(Brush.verticalGradient(listOf(AllEditLook.mix(AllThisColors.Surface, Color.White, 0.07f), AllThisColors.Surface))).border(1.dp, AllThisColors.Outline, shape).pressable { open = true }
+            .semantics(mergeDescendants = true) { contentDescription = "Tamaño $short, calidad ${r.weight.label}. Cambiar"; role = Role.Button }.padding(start = 14.dp, end = 8.dp).testTag("video-medida"), verticalAlignment = Alignment.CenterVertically) {
+            Text(short, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1); Icon(Icons.Outlined.KeyboardArrowDown, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp)) }
+        DropdownMenu(open, { open = false }) {
+            @Composable fun head(t: String) = Text(t, style = MaterialTheme.typography.labelMedium, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).semantics { heading() })
+            @Composable fun choice(label: String, on: Boolean, tag: String, to: VideoRequest) = DropdownMenuItem({ Text(label) }, { open = false; onAsk(to) }, Modifier.semantics { selected = on }.testTag(tag), trailingIcon = if (on) ({ Icon(AllThisIcons.Check, null, tint = AllThisColors.Sage) }) else null)
+            head("Tamaño"); fit.forEach { choice(it.label, it == r.size, "video-medida-${it.key}", r.copy(size = it)) }
+            HorizontalDivider(color = AllThisColors.Outline); head("Calidad y peso"); VideoWeight.entries.forEach { choice(it.label, it == r.weight, "video-medida-${it.key}", r.copy(weight = it)) }
+        }
+    }
+}
+
+/** Herramienta de la fila de abajo, con su nombre siempre a la vista. */
+@Composable
+private fun RowTool(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, says: String = label, onClick: () -> Unit) {
+    val tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.6f)
+    Column(
+        Modifier.widthIn(min = 68.dp, max = 116.dp).heightIn(min = 58.dp).clip(RoundedCornerShape(Radii.md)).pressable(enabled, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.padding(horizontal = 5.dp, vertical = 6.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(23.dp))
+        UpTo(1.5f) { Text(label, style = MaterialTheme.typography.labelSmall, color = tint, textAlign = TextAlign.Center, maxLines = 2) }
+    }
+}
+
+internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: () -> Unit)
+
+/** La fila de herramientas. [canAdd]: no se está trayendo nada. Solo sale lo que ya funciona. */
+@Composable
+internal fun VideoTools(desk: VideoDesk, row: VideoRow, canAdd: Boolean, act: VideoToolActions) {
+    val c = desk.clip; val n = desk.edit.clips.size; val i = desk.current; val has = c != null; val m = desk.edit.music
+    Row(Modifier.fillMaxWidth().drawBehind { drawLine(LINE, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Para volver, siempre en el mismo sitio aunque la fila se deslice.
+        if (row != VideoRow.ALL) Box(Modifier.padding(start = 6.dp).size(44.dp, 52.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).pressable { act.go(VideoPlace()) }.semantics { contentDescription = "Volver a todas las herramientas"; role = Role.Button }.testTag("editor-atras"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.ChevronLeft, null, tint = AllThisColors.Ink) }
+        key(row) { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp).testTag("editor-herramientas")) { when (row) {
+            VideoRow.ALL -> {
+                RowTool(Icons.Outlined.ContentCut, "Editar", "editor-grupo-montaje", has, "Editar el trozo") { act.go(VideoPlace(VideoRow.CLIP)) }
+                RowTool(Icons.Outlined.MusicNote, "Audio", "editor-grupo-audio", has) { act.go(VideoPlace(VideoRow.AUDIO)) }
+                if (VideoEngine.paints) {
+                    RowTool(Icons.Outlined.FilterVintage, "Filtros", "editor-grupo-color", has) { act.color(VideoColorPart.FILTERS) }
+                    RowTool(AllThisIcons.Tune, "Ajustar", "editor-grupo-ajustar", has) { act.color(VideoColorPart.COLOR) }
+                }
+                RowTool(Icons.Outlined.AspectRatio, "Formato", "editor-grupo-formato", has) { act.go(VideoPlace(VideoRow.ALL, "formato")) }
+            }
+            VideoRow.CLIP -> {
+                RowTool(Icons.Outlined.ContentCut, "Dividir", "video-dividir", desk.canSplit, "Dividir aquí") { desk.split() }
+                RowTool(Icons.Outlined.FirstPage, "Empezar aquí", "video-empezar", desk.canSplit, "Quitar del trozo lo de antes") { desk.cutAway(true) }
+                RowTool(Icons.Outlined.LastPage, "Acabar aquí", "video-acabar", desk.canSplit, "Quitar del trozo lo de después") { desk.cutAway(false) }
+                RowTool(Icons.Outlined.Straighten, "Recortar", "editor-grupo-recortar", has, "Recortar por fotogramas") { act.go(VideoPlace(row, "recortar")) }
+                RowTool(Icons.Outlined.Speed, "Velocidad", "editor-grupo-velocidad", has) { act.go(VideoPlace(row, "velocidad")) }
+                RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Volumen", "editor-grupo-sonido", has) { act.sound(false) }
+                RowTool(Icons.Outlined.Crop, "Encuadre", "editor-grupo-encuadre", has) { act.go(VideoPlace(row, "encuadre")) }
+                RowTool(AllThisIcons.Duplicate, "Duplicar", "video-duplicar", has && n < VideoEdit.LIMIT, "Duplicar el trozo") { desk.duplicate() }
+                RowTool(AllThisIcons.Delete, "Quitar", "video-quitar", has, "Quitar el trozo") { desk.remove() }
+                RowTool(AllThisIcons.Add, "Añadir detrás", "video-anadir", canAdd, "Añadir vídeos detrás de este trozo") { act.add(false) }
+                RowTool(AllThisIcons.Files, "Desde Archivos", "video-anadir-archivos", canAdd, "Añadir desde Archivos, detrás de este trozo") { act.add(true) }
+                RowTool(AllThisIcons.Back, "Mover antes", "video-mover-antes", has && i > 0, "Mover el trozo antes del anterior") { desk.move(-1) }
+                RowTool(AllThisIcons.Arrow, "Mover después", "video-mover-despues", has && i < n - 1, "Mover el trozo después del siguiente") { desk.move(1) }
+                RowTool(Icons.Outlined.SkipPrevious, "Corte anterior", "video-corte-antes", has && desk.at > 0) { desk.jump(false) }
+                RowTool(Icons.Outlined.SkipNext, "Corte siguiente", "video-corte-despues", has && desk.at < desk.end) { desk.jump(true) }
+            }
+            VideoRow.AUDIO -> {
+                if (m == null) RowTool(Icons.Outlined.MusicNote, "Añadir música", "video-anadir-musica", has && canAdd) { act.music() }
+                else {
+                    RowTool(AllThisIcons.Tune, "Volumen y fundidos", "editor-grupo-musica", true, "Volumen y fundidos de la música") { act.sound(true) }
+                    RowTool(Icons.Outlined.MusicNote, "Cambiar", "musica-cambiar", canAdd, "Cambiar la música") { act.music() }
+                    RowTool(AllThisIcons.Delete, "Quitar", "musica-quitar", true, "Quitar la música") { desk.removeMusic() }
+                }
+                RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Sonido del trozo", "editor-grupo-sonido", has) { act.sound(false) }
+            }
+        } } }
+    }
+}
+private val LINE = Color(0xFF333333)
+
+/** Encima del panel abierto: qué es y cómo se cierra. Lo hecho ya está guardado. */
+@Composable
+internal fun VideoPanelHead(title: String, tab: String, close: () -> Unit) = Row(Modifier.fillMaxWidth().drawBehind { drawLine(LINE, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    UpTo(1.5f) { Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.testTag("editor-abierto-$tab")) }
+    Box(Modifier.size(48.dp, 44.dp).clip(RoundedCornerShape(Radii.md)).pressable(onClick = close).semantics { contentDescription = if (tab == "exportar") "Cerrar $title" else "Listo. Cerrar $title"; role = Role.Button }.testTag("editor-listo"), contentAlignment = Alignment.Center) { if (tab == "exportar") Icon(AllThisIcons.Close, null, tint = AllThisColors.Ink, modifier = Modifier.size(24.dp)) else Icon(AllThisIcons.Check, null, tint = AllThisColors.Sage, modifier = Modifier.size(26.dp)) }
+}
+
+/** La música, en su sitio bajo los trozos: empieza con el vídeo y se corta con él. Tocarla abre sus opciones; arrastrar mueve el vídeo. */
+@Composable
+internal fun VideoMusicTrack(desk: VideoDesk, view: TimelineView, chosen: Boolean, canAdd: Boolean, onMusic: () -> Unit, add: () -> Unit) {
+    val d = LocalDensity.current; var width by remember { mutableStateOf(0) }; val left = remember { floatArrayOf(0f) }; val m = desk.edit.music; val c = AllThisColors; val name = m?.let { desk.project.audio(it.file)?.name }.orEmpty().ifEmpty { "Música" }
+    val measure = rememberTextMeasurer(); val on = desk.edit.clips.isNotEmpty() && (m != null || canAdd); val fixed = Density(d.density, d.fontScale.coerceAtMost(1.4f)); val note = 48.dp
+    fun k() = view.zoom * d.density / VideoTime.SECOND
+    val text = MaterialTheme.typography.labelMedium.copy(color = if (m != null) c.Ink else c.InkSoft); val tone = AllEditLook.mix(c.SurfaceSubtle, c.Sage, if (chosen) 0.5f else 0.34f)
+    Box(
+        Modifier.fillMaxWidth().padding(top = 2.dp).height(44.dp).onGloballyPositioned { left[0] = it.positionInRoot().x }.onSizeChanged { width = it.width }.pressable(on, onClick = if (m == null) add else onMusic)
+            // Desde el borde de la pantalla es el gesto de volver: no mueve el vídeo.
+            .pointerInput(desk) { awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false); if (left[0] + down.position.x < 30.dp.toPx()) return@awaitEachGesture
+                var at = desk.at.toDouble(); fun move(dx: Float) { at = (at - dx / k().toDouble()).coerceIn(0.0, desk.edit.duration.toDouble()); desk.seek(at.toLong()) }
+                val first = awaitHorizontalTouchSlopOrCancellation(down.id) { ch, over -> ch.consume(); at = desk.at.toDouble(); move(over) } ?: return@awaitEachGesture
+                horizontalDrag(first.id) { ch -> val dx = ch.positionChange().x; ch.consume(); move(dx) }; desk.rest()
+            } }
+            .semantics { contentDescription = if (m == null) "Añadir música" else "Música: $name. Ver sus opciones"; role = Role.Button; if (!on) stateDescription = "No disponible" }.testTag("video-pista-audio")
+            .drawBehind {
+                val s = VideoStrip(desk.edit, desk.seen, width.toFloat(), k()); val y = 4.dp.toPx(); val h = size.height - 2 * y; val r = CornerRadius(6.dp.toPx()); val a = s.x(0L); val b = s.x(if (m == null) desk.edit.duration else m.length(desk.edit.duration))
+                if (b > a) {
+                    if (m == null) drawRoundRect(c.Surface, Offset(a, y), Size(b - a, h), r) else drawRoundRect(tone, Offset(a, y), Size(b - a, h), r)
+                    if (chosen && m != null) drawRoundRect(c.Sage, Offset(a, y), Size(b - a, h), r, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                    // El nombre, detrás de la marca si cabe: que no lo parta.
+                    val right = minOf(b, size.width); val from = maxOf(a, size.width / 2).takeIf { right - it > 90.dp.toPx() }?.plus(8.dp.toPx()) ?: (maxOf(a, note.toPx()) + 8.dp.toPx()); val room = (right - from).toInt()
+                    if (room > 24.dp.toPx()) { val t = measure.measure(if (m == null) "+ Añadir música" else name, text, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = room), density = fixed); clipRect(from, 0f, from + room, size.height) { drawText(t, topLeft = Offset(from, (size.height - t.size.height) / 2)) } }
+                }
+                // La misma marca que arriba, sin cortarse.
+                if (desk.trim == null) playhead(c.Sage, size.width / 2, 0f, size.height)
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) { Box(Modifier.padding(start = 10.dp).size(36.dp).clip(RoundedCornerShape(8.dp)).background(c.Surface), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.MusicNote, null, tint = if (on) c.Ink else c.InkMuted, modifier = Modifier.size(20.dp)) } }
+}
+
+/** La marca del centro, con un borde oscuro: se ve sobre cualquier imagen. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.playhead(c: Color, x: Float, top: Float, bottom: Float) {
+    drawLine(Color.Black.copy(alpha = 0.6f), Offset(x, top), Offset(x, bottom), 5.dp.toPx()); drawLine(c, Offset(x, top), Offset(x, bottom), 2.5.dp.toPx())
+}
+
+/** Añadir al final, siempre a la vista al lado de los trozos. */
+@Composable
+internal fun VideoAddLast(enabled: Boolean, modifier: Modifier, add: (files: Boolean) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Box(Modifier.size(48.dp).pressable(enabled) { open = true }.semantics { contentDescription = "Añadir vídeos al final"; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.testTag("video-anadir-final"), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(40.dp).shadow(6.dp, RoundedCornerShape(9.dp)).background(if (enabled) Color.White else Color(0xFF8A8A8A)), contentAlignment = Alignment.Center) { Icon(AllThisIcons.Add, null, tint = Color(0xFF161616), modifier = Modifier.size(26.dp)) }
+        }
+        DropdownMenu(open, { open = false }) {
+            DropdownMenuItem({ Text("Vídeos de Fotos") }, { open = false; add(false) }, Modifier.testTag("video-final-fotos"), leadingIcon = { Icon(AllThisIcons.Video, null) })
+            DropdownMenuItem({ Text("Vídeos de Archivos") }, { open = false; add(true) }, Modifier.testTag("video-final-archivos"), leadingIcon = { Icon(AllThisIcons.Files, null) })
+        }
+    }
+}

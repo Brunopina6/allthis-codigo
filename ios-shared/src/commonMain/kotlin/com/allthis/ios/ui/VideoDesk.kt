@@ -172,9 +172,9 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     fun duplicate() { settle(); val i = here?.first ?: return; val e = project.edit.duplicate(i); change(e, e.start(i + 1)) }
     fun move(by: Int) { settle(); val (i, into) = here ?: return; val e = project.edit.move(i, i + by); if (e != project.edit) change(e, e.start(i + by) + into, go = true) }
     fun remove() { settle(); val i = here?.first ?: return; val e = project.edit.remove(i); change(e, e.start(i)) }
-    /** Los que llegan van detrás del que se ve; si se le está cambiando algo, la marca no se mueve de él: el dedo sigue puesto. Cuántos han cabido; negativo si no se dejan guardar: entonces todo queda como estaba. */
-    fun bring(fresh: List<VideoSource>): Int {
-        val held = if (busy) current else null; settle(); val was = project; val l = VideoProjects.fit(was, fresh); if (l.isEmpty()) return 0; val i = held ?: here?.first ?: -1; val next = VideoProjects.place(was, l, i)
+    /** Los que llegan van detrás del que se ve, o al final con [last]; si se le está cambiando algo, la marca no se mueve de él: el dedo sigue puesto. Cuántos han cabido; negativo si no se dejan guardar: entonces todo queda como estaba. */
+    fun bring(fresh: List<VideoSource>, last: Boolean = false): Int {
+        val held = if (busy) current else null; settle(); val was = project; val l = VideoProjects.fit(was, fresh); if (l.isEmpty()) return 0; val i = if (last) was.edit.clips.lastIndex else held ?: here?.first ?: -1; val next = VideoProjects.place(was, l, i)
         if (VideoProjects.save(next).isFailure) return -1
         project = was.copy(sources = next.sources); put(next.history, if (held == null) next.edit.start(i + 1) else if (was.edit.at(at)?.first == held) at else next.edit.start(held)); return l.size
     }

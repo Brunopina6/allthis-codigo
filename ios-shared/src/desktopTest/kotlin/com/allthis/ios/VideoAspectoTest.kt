@@ -149,21 +149,21 @@ class VideoAspectoTest {
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { hay(tag) }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
-        val n = onNodeWithTag(tag); if (!hay("editor-panel") || tag.startsWith("editor-des") || tag.startsWith("editor-re")) return n; 
+        acercaA(tag); val n = onNodeWithTag(tag); if (tag.startsWith("editor-des") || tag.startsWith("editor-re")) return n; 
         // Las filas que se deslizan a los lados: primero se baja hasta ellas.
         baja(tag)
         runCatching { n.performScrollTo() }; waitForIdle(); return n
     }
-    private fun SkikoComposeUiTest.baja(tag: String) { if (!hay(tag)) return; val panel = onNodeWithTag("editor-panel"); val c = panel.fetchSemanticsNode().boundsInRoot; val n = onNodeWithTag(tag).fetchSemanticsNode(); val y = n.positionInRoot.y; val d = if (y < c.top) y - c.top else (y + n.size.height - c.bottom).coerceAtLeast(0f); if (d != 0f) runCatching { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, d) } }; waitForIdle() }
+    private fun SkikoComposeUiTest.baja(tag: String) { if (!hay(tag) || !hay("editor-panel")) return; val panel = onNodeWithTag("editor-panel"); val c = panel.fetchSemanticsNode().boundsInRoot; val n = onNodeWithTag(tag).fetchSemanticsNode(); val y = n.positionInRoot.y; val d = if (y < c.top) y - c.top else (y + n.size.height - c.bottom).coerceAtLeast(0f); if (d != 0f) runCatching { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, d) } }; waitForIdle() }
     private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
-    private fun SkikoComposeUiTest.texto(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+    private fun SkikoComposeUiTest.texto(tag: String) = onNodeWithTag(tag.also { acercaA(it) }).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
     private fun SkikoComposeUiTest.pon(tag: String, t: Number) { lleva(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(t.toFloat()) }; waitForIdle() }
     private fun SkikoComposeUiTest.ve(t: Long) = pon("video-linea", t)
     private fun SkikoComposeUiTest.estado() = onNodeWithTag("video-linea").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
     private val g get() = VideoProjects.load(p.id).project!!
     private val trozos get() = g.edit.clips.map { Triple(it.id, it.from, it.to) }
     private val c0 get() = g.edit.clips[0]
-    private fun SkikoComposeUiTest.grupo(t: String) { onNodeWithTag("editor-grupo-$t").performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.grupo(t: String) = irAlGrupo(t)
 
     // --- Pantallas ---
     @Test fun velocidad() = en {
@@ -187,7 +187,7 @@ class VideoAspectoTest {
     @Test fun sinSonidoSeDice() { p = VideoProjects.create(listOf(archivo(4.0, sonido = false)), "Mudo", 2000).first.getOrThrow(); en { grupo("sonido"); assertTrue(hay("video-sin-sonido") && !hay("video-volumen")) } }
 
     @Test fun encuadre() = en {
-        grupo("encuadre"); toca("video-forma-9:16"); assertEquals("9:16", g.edit.shape); assertEquals(1080 to 1920, f.t.aspectos.last().let { it.width to it.height }); assertEquals(1, f.t.planes.size); lleva("video-cx").assertIsNotEnabled(); toca("video-llenar"); assertTrue(c0.fill); lleva("video-cx").assertIsEnabled(); lleva("video-cy").assertIsNotEnabled()
+        grupo("encuadre"); toca("video-forma-9:16"); assertEquals("9:16", g.edit.shape); assertEquals(1080 to 1920, f.t.aspectos.last().let { it.width to it.height }); assertEquals(1, f.t.planes.size); grupo("encuadre"); lleva("video-cx").assertIsNotEnabled(); toca("video-llenar"); assertTrue(c0.fill); lleva("video-cx").assertIsEnabled(); lleva("video-cy").assertIsNotEnabled()
         // El dedo sobre el vídeo: medio ancho a la derecha.
         val w = 3413.3f; onNodeWithTag("video-marco", useUnmergedTree = true).performTouchInput { down(Offset(width * 0.3f, height / 2f)); repeat(10) { moveBy(Offset(width * 0.05f, 0f)) }; up() }; waitForIdle(); assertEquals(0.5f - 0.5f * 1080 / (w - 1080), c0.cx, 0.01f); assertEquals(3, g.history.states.size - 1, "arrastrar es un paso")
         onNodeWithTag("video-marco", useUnmergedTree = true).performTouchInput { pinch(Offset(width * 0.4f, height / 2f), Offset(width * 0.2f, height / 2f), Offset(width * 0.6f, height / 2f), Offset(width * 0.8f, height / 2f)) }; waitForIdle(); assertTrue(c0.zoom > 1.5f, "${c0.zoom}"); val pasos = g.history.states.size; onNodeWithTag("video-marco", useUnmergedTree = true).performTouchInput { down(center); moveBy(Offset(2f, 1f)); up() }; waitForIdle(); assertEquals(pasos, g.history.states.size, "un toque que tiembla no es arrastrar"); toca("video-girar"); assertEquals(1, c0.turns); assertEquals(0.5f, c0.cx); toca("video-espejo"); assertTrue(c0.flip); toca("video-girar"); assertEquals(0, c0.turns); toca("video-girar"); assertEquals(3, c0.turns)
@@ -227,7 +227,7 @@ class VideoAspectoTest {
     /** Al girar el iPhone con el dedo puesto, lo cambiado se queda y nada sigue a medias. */
     @Test fun girarConElDedoPuesto() = runSkikoComposeUiTest(Size(844f, 844f), Density(1f)) {
         val tumbado = androidx.compose.runtime.mutableStateOf(false); val store = Store().apply { update { it.copy(animationsOn = false) } }
-        setContent { EnHiloInterfaz { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredSize(if (tumbado.value) 844.dp else 390.dp, if (tumbado.value) 390.dp else 844.dp)) { AllThisIosApp(store, Screen.VideoProject(p.id)) } } }; waitForIdle()
+        setContent { EnHiloInterfaz { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredSize(if (tumbado.value) 844.dp else 390.dp, if (tumbado.value) 390.dp else 844.dp)) { AllThisIosApp(store, Screen.VideoProject(p.id)) } } }; waitForIdle(); grupo("montaje")
         onNodeWithTag("video-linea").performTouchInput { down(Offset(center.x + 4f, center.y)); repeat(5) { moveBy(Offset(12f, 0f)) } }; waitForIdle(); assertTrue(hay("video-queda") && c0.from == 0L); runOnIdle { tumbado.value = true }; waitForIdle(); assertTrue(!hay("video-queda")); assertTrue(c0.from > 0)
     }
 
@@ -249,7 +249,7 @@ class VideoAspectoTest {
     /** Un gesto sin soltar se guarda al cambiar de grupo, al salir y al ir a otra app. */
     @Test fun sinSoltarTambienSeGuarda() {
         for (como in listOf("grupo", "salir", "fondo")) en { grupo("encuadre"); toca("video-encuadre-quitar".takeIf { c0.framed } ?: "video-entero"); pon("video-zoom", 2f); val era = c0.cx
-            onNodeWithTag("video-marco", useUnmergedTree = true).performTouchInput { down(center); moveBy(Offset(-60f, 0f)) }; waitForIdle(); assertEquals(era, c0.cx); when (como) { "grupo" -> onNodeWithTag("editor-grupo-sonido").performSemanticsAction(SemanticsActions.OnClick); "salir" -> onNodeWithTag("editor-volver").performSemanticsAction(SemanticsActions.OnClick); else -> runOnIdle { com.allthis.ios.data.Biometrics.background!!() } }; waitForIdle(); assertTrue(c0.cx > era, como) }
+            onNodeWithTag("video-marco", useUnmergedTree = true).performTouchInput { down(center); moveBy(Offset(-60f, 0f)) }; waitForIdle(); assertEquals(era, c0.cx); when (como) { "grupo" -> onNodeWithTag("editor-listo").performSemanticsAction(SemanticsActions.OnClick); "salir" -> onNodeWithTag("editor-volver").performSemanticsAction(SemanticsActions.OnClick); else -> runOnIdle { com.allthis.ios.data.Biometrics.background!!() } }; waitForIdle(); assertTrue(c0.cx > era, como) }
     }
 
     /** A medias, la hora cuadra con lo que dura. */
@@ -262,13 +262,13 @@ class VideoAspectoTest {
         d.toggle(); assertTrue(d.playing && f.t.suena); d.speedTo(2f); assertTrue(!d.playing && !f.t.suena, "cambiar la velocidad para el vídeo"); d.release()
     }
 
-    @Test fun seExportaIgualQueSeVe() = en { grupo("encuadre"); toca("video-forma-4:5"); toca("video-llenar"); toca("video-girar"); grupo("sonido"); toca("video-volumen-menos"); grupo("velocidad"); toca("video-velocidad-150"); grupo("exportar"); assertTrue(texto("editor-medidas").startsWith("1080 × 1350"), texto("editor-medidas")); toca("editor-a-fotos"); espera("editor-exportada"); val v = f.t.planes.last().first; val x = f.exportados.single(); assertEquals(v, x, "es el mismo plan"); assertEquals(1.5f, g.edit.clips[0].speed); assertTrue(x.parts[0].let { it.turns == 1 && it.volume == 0.95f }) }
+    @Test fun seExportaIgualQueSeVe() = en { grupo("encuadre"); toca("video-forma-4:5"); grupo("encuadre"); toca("video-llenar"); toca("video-girar"); grupo("sonido"); toca("video-volumen-menos"); grupo("velocidad"); toca("video-velocidad-150"); grupo("exportar"); assertTrue(texto("editor-medidas").startsWith("1080 × 1350"), texto("editor-medidas")); toca("editor-a-fotos"); espera("editor-exportada"); val v = f.t.planes.last().first; val x = f.exportados.single(); assertEquals(v, x, "es el mismo plan"); assertEquals(1.5f, g.edit.clips[0].speed); assertTrue(x.parts[0].let { it.turns == 1 && it.volume == 0.95f }) }
 
     @Test fun cabeYSeCaptura() { org.junit.Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null); val mal = mutableListOf<String>()
         fun SkikoComposeUiTest.foto(n: String) { waitForIdle(); Thread.sleep(500); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         fun SkikoComposeUiTest.mira(n: String, t: String) { val r = onRoot().fetchSemanticsNode().size; val c = onNodeWithTag(t).fetchSemanticsNode().boundsInRoot; if (c.left < 0 || c.right > r.width + 1 || c.bottom > r.height + 1 || c.height < 44 * 2 - 1 || c.width < 44 * 2 - 1) mal += "$n $t $c" }
         for ((w, a) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) en(w = w, alto = a, letra = l, px = 2f) { val n = "${w}_letra${(l * 100).toInt()}"; ve(5 * S)
-            for ((t, cosas) in listOf("velocidad" to listOf("video-velocidad-25", "video-velocidad-mas", "video-velocidad-todos"), "sonido" to listOf("video-sonido-todos", "video-silenciar", "video-salida-mas"), "encuadre" to listOf("video-forma-primero", "video-entero", "video-girar", "video-cy-mas"))) { grupo(t); foto("video_${t}_$n"); mira(n, "editor-grupo-$t"); for (x in cosas) { lleva(x); mira(n, x) } } }
+            for ((t, cosas) in listOf("velocidad" to listOf("video-velocidad-25", "video-velocidad-mas", "video-velocidad-todos"), "sonido" to listOf("video-sonido-todos", "video-silenciar", "video-salida-mas"), "encuadre" to listOf("video-entero", "video-girar", "video-cy-mas"))) { grupo(t); foto("video_${t}_$n"); mira(n, "editor-listo"); for (x in cosas) { lleva(x); mira(n, x) } } }
         for (t in IosThemes.all) en(tema = t.key, px = 2f) { grupo("sonido"); foto("video_sonido_tema_${t.key}") }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
     }

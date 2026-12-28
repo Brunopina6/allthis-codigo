@@ -72,10 +72,10 @@ class VideoPantallaTest {
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { hay(tag) }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
-        val n = onNodeWithTag(tag); if (!hay("editor-panel") || tag.startsWith("editor-des") || tag.startsWith("editor-re")) return n; runCatching { n.performScrollTo() }; waitForIdle(); return n
+        acercaA(tag); val n = onNodeWithTag(tag); if (tag.startsWith("editor-des") || tag.startsWith("editor-re")) return n; runCatching { n.performScrollTo() }; waitForIdle(); return n
     }
     private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
-    private fun SkikoComposeUiTest.texto(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+    private fun SkikoComposeUiTest.texto(tag: String) = onNodeWithTag(tag.also { acercaA(it) }).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
     private fun SkikoComposeUiTest.pon(tag: String, t: Long) { lleva(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(t.toFloat()) }; waitForIdle() }
     private fun SkikoComposeUiTest.ve(t: Long) = pon("video-linea", t)
     private fun SkikoComposeUiTest.estado() = onNodeWithTag("video-linea").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
@@ -83,9 +83,9 @@ class VideoPantallaTest {
     private val trozos get() = g.edit.clips.map { Triple(it.id, it.from, it.to) }
 
     @Test fun seVeYSeMueve() = en {
-        assertEquals(1, f.tocadores.size); assertEquals(1920 to 1080, f.t.planes.single().first.let { it.width to it.height }); assertEquals("0:00,0 / 0:16,0", texto("video-tiempo")); assertTrue(estado().startsWith("Trozo 1 de 2")); onNodeWithTag("video-corte-antes").assertIsNotEnabled(); onNodeWithTag("video-fotograma-antes").assertIsNotEnabled()
+        assertEquals(1, f.tocadores.size); assertEquals(1920 to 1080, f.t.planes.single().first.let { it.width to it.height }); assertEquals("0:00,0 / 0:16,0", texto("video-tiempo")); assertTrue(estado().startsWith("Trozo 1 de 2")); lleva("video-corte-antes").assertIsNotEnabled(); onNodeWithTag("video-fotograma-antes").assertIsNotEnabled()
         toca("video-fotograma-despues"); assertEquals(8_000, f.t.sitios.last()); toca("video-corte-despues"); assertEquals(10 * S, f.t.sitios.last()); assertTrue(estado().startsWith("Trozo 2 de 2"), estado()); assertTrue("Trozo 2 de 2 · dura 0:06,0" in texto("video-trozo")); toca("video-fotograma-antes"); assertEquals(10 * S - 8_000, f.t.sitios.last()); assertTrue(estado().startsWith("Trozo 1"))
-        toca("video-corte-antes"); assertEquals(0, f.t.sitios.last()); ve(4 * S + 1_234); assertEquals(4 * S, f.t.sitios.last(), "al principio del fotograma"); toca("video-corte-despues"); toca("video-corte-despues"); assertEquals(16 * S - 8_000, f.t.sitios.last(), "el último fotograma"); onNodeWithTag("video-corte-despues").assertIsNotEnabled(); onNodeWithTag("video-fotograma-despues").assertIsNotEnabled()
+        toca("video-corte-antes"); assertEquals(0, f.t.sitios.last()); ve(4 * S + 1_234); assertEquals(4 * S, f.t.sitios.last(), "al principio del fotograma"); toca("video-corte-despues"); toca("video-corte-despues"); assertEquals(16 * S - 8_000, f.t.sitios.last(), "el último fotograma"); lleva("video-corte-despues").assertIsNotEnabled(); onNodeWithTag("video-fotograma-despues").assertIsNotEnabled()
         assertEquals(1, f.t.planes.size, "moverse no vuelve a preparar nada"); assertTrue(!g.history.canUndo)
     }
 
@@ -103,8 +103,8 @@ class VideoPantallaTest {
     /** Tras un bloqueo se vuelve a la misma pestaña. */
     @Test fun pestanaTrasElBloqueo() = runSkikoComposeUiTest(Size(390f, 844f)) {
         val b = com.allthis.ios.data.Biometrics; b.available = "Face ID"; b.succeed = true; val store = Store().apply { update { it.copy(animationsOn = false, lockOn = true, lockAfterSeconds = 0) } }
-        setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle(); fun puesta(t: String) = onNodeWithTag("editor-grupo-$t").fetchSemanticsNode().config[SemanticsProperties.Selected]
-        toca("editor-grupo-encuadre"); b.succeed = false; runOnIdle { b.background!!() }; waitForIdle(); assertTrue(hay("bloqueo")); b.succeed = true; runOnIdle { b.foreground!!() }; waitForIdle(); assertTrue(puesta("encuadre"))
+        setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle(); fun puesta(t: String) = hay("editor-abierto-$t")
+        irAlGrupo("encuadre"); b.succeed = false; runOnIdle { b.background!!() }; waitForIdle(); assertTrue(hay("bloqueo")); b.succeed = true; runOnIdle { b.foreground!!() }; waitForIdle(); assertTrue(puesta("encuadre"))
     }
 
     @Test fun siNoSePuedeVerSeReintenta() = en { runOnIdle { f.t.error("No se puede ver el montaje ahora.") }; waitForIdle(); val n = f.t.planes.size; assertTrue(hay("editor-vista-error")); onNodeWithText("Reintentar").performClick(); waitForIdle(); assertEquals(n + 1, f.t.planes.size); assertTrue(!hay("editor-vista-error")) }
@@ -115,7 +115,7 @@ class VideoPantallaTest {
         toca("video-mover-despues"); assertEquals(listOf(1, 2, 3), trozos.map { it.first }); assertTrue(estado().startsWith("Trozo 3 de 3"), "va con él"); lleva("video-mover-despues").assertIsNotEnabled(); toca("video-mover-antes"); assertEquals(listOf(1, 3, 2), trozos.map { it.first })
         toca("video-duplicar"); assertEquals(listOf(1, 3, 4, 2), trozos.map { it.first }); assertTrue(estado().startsWith("Trozo 3 de 4")); toca("video-quitar"); toca("video-quitar"); assertEquals(listOf(1, 3), trozos.map { it.first }); assertTrue(estado().startsWith("Trozo 2 de 2"))
         toca("video-quitar"); toca("video-quitar"); assertTrue(hay("video-sin-nada") && !hay("video-trozo")); for (t in listOf("video-quitar", "video-duplicar", "video-dividir", "video-mover-antes")) lleva(t).assertIsNotEnabled(); onNodeWithTag("video-reproducir").assertIsNotEnabled(); assertEquals(0, g.edit.clips.size)
-        repeat(4) { onNodeWithTag("editor-deshacer").performClick(); waitForIdle() }; assertEquals(4, trozos.size); assertTrue(hay("video-trozo")); onNodeWithTag("editor-rehacer").performClick(); waitForIdle(); assertEquals(3, trozos.size)
+        repeat(4) { onNodeWithTag("editor-deshacer").performClick(); waitForIdle() }; assertEquals(4, trozos.size); assertTrue("Trozo" in texto("video-trozo")); onNodeWithTag("editor-rehacer").performClick(); waitForIdle(); assertEquals(3, trozos.size)
     }
 
     @Test fun losDeslizadoresRecortanAlFotograma() = en {
@@ -141,6 +141,8 @@ class VideoPantallaTest {
     }
 
     @Test fun losBordesRecortan() = en { val y = 50f
+        // Sin entrar en «Editar» los bordes no recortan: arrastrar desde ahí solo mueve.
+        linea { down(Offset(198f, y)); moveBy(Offset(20f, 0f)); moveBy(Offset(28f, 0f)); up() }; assertTrue(!hay("video-queda")); assertEquals(1, g.history.states.size); irAlGrupo("montaje"); ve(0)
         // El borde izquierdo está en el centro: arrastrar 48 puntos quita un segundo. Es un solo paso.
         linea { down(Offset(198f, y)); moveBy(Offset(20f, 0f)); moveBy(Offset(14f, 0f)); moveBy(Offset(14f, 0f)) }; assertTrue(hay("video-queda")); assertEquals("Queda en 0:09,0", texto2("video-queda")); assertEquals(1, f.t.planes.last().first.parts.size); assertEquals(S, f.t.sitios.last()); assertTrue(!g.history.canUndo); runOnIdle { com.allthis.ios.data.Biometrics.background!!() }; waitForIdle(); assertTrue(g.history.canUndo, "al salir de la app se guarda lo recortado"); linea { up() }
         assertEquals(Triple(1, S, 10 * S), trozos[0]); assertEquals(2, g.history.states.size); assertTrue(!hay("video-queda")); assertEquals(2, f.t.planes.last().first.parts.size)
@@ -220,8 +222,8 @@ class VideoPantallaTest {
         fun sigue() { mainClock.advanceTimeBy(4000); mainClock.autoAdvance = true; waitForIdle() }
         fun pulsa(t: String) { onNodeWithTag(t).performSemanticsAction(SemanticsActions.OnClick) }
         lanza(); val n = f.t.sitios.size; mainClock.advanceTimeBy(100); assertTrue(f.t.sitios.size > n, "sigue solo"); pulsa("video-reproducir"); sigue(); assertTrue(f.t.suena); toca("video-reproducir"); ve(0)
-        lanza(); val iba = f.t.sitios.last(); onNodeWithTag("video-linea").performTouchInput { click(Offset(380f, 50f)) }; sigue(); f.t.sitios.last().let { t -> assertTrue(abs(t - iba) < S, "se queda donde se para: $t, iba por $iba"); assertEquals(0, t % 8_000) }; ve(0)
-        lanza(); pulsa("video-corte-despues"); sigue(); assertEquals(10 * S, f.t.sitios.last()); ve(0)
+        lanza(); val iba = f.t.sitios.last(); onNodeWithTag("video-linea").performTouchInput { click(Offset(300f, 50f)) }; sigue(); f.t.sitios.last().let { t -> assertTrue(abs(t - iba) < S, "se queda donde se para: $t, iba por $iba"); assertEquals(0, t % 8_000) }; ve(0)
+        irAlGrupo("montaje"); lanza(); pulsa("video-corte-despues"); sigue(); assertEquals(10 * S, f.t.sitios.last()); ve(0)
         lanza(); pulsa("video-dividir"); val c = f.t.planes.last().second; sigue(); assertEquals(c, f.t.planes.last().second); assertTrue(texto("video-tiempo").startsWith(com.allthis.ios.data.VideoTime.text(c))); assertEquals(2, g.history.states.size)
     }
 
@@ -239,12 +241,12 @@ class VideoPantallaTest {
     }
 
     @Test fun exportar() = en {
-        onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); assertEquals("1920 × 1080 · 0:16,0 · 30 fotogramas por segundo", texto("editor-medidas")); assertTrue(!hay("video-linea"))
+        irAlGrupo("exportar"); waitForIdle(); assertEquals("1920 × 1080 · 0:16,0 · 30 fotogramas por segundo", texto("editor-medidas")); assertTrue(!hay("video-linea"))
         toca("editor-a-fotos"); espera("editor-exportada"); assertTrue("Guardado en Fotos como un vídeo nuevo (1920 × 1080 · 0:16,0" in texto("editor-exportada"), texto("editor-exportada")); assertEquals(listOf(true), MediaSave.saved.map { it.second }); assertEquals(1, MediaSave.files.size, "por archivo, sin cargarlo en memoria"); assertTrue(!File(MediaSave.files[0]).exists())
         // Con un cambio, «guardado» daría a entender que lo lleva.
-        onNodeWithTag("editor-grupo-montaje").performClick(); waitForIdle(); assertTrue(hay("editor-resultado")); toca("video-duplicar"); assertTrue(!hay("editor-resultado")); onNodeWithTag("editor-deshacer").performClick(); waitForIdle(); onNodeWithTag("editor-grupo-exportar").performClick(); waitForIdle(); assertTrue(!hay("editor-exportada"))
+        irAlGrupo("montaje"); waitForIdle(); assertTrue(hay("editor-resultado")); toca("video-duplicar"); assertTrue(!hay("editor-resultado")); onNodeWithTag("editor-deshacer").performClick(); waitForIdle(); irAlGrupo("exportar"); waitForIdle(); assertTrue(!hay("editor-exportada"))
         val paso = CountDownLatch(1); f.espera = { paso.await() }; toca("editor-a-fotos"); espera("editor-cancelar"); waitUntil(timeoutMillis = 15_000) { f.exportados.size == 2 }; onNodeWithTag("editor-cancelar").performClick(); waitForIdle(); paso.countDown(); espera("editor-exportar-fallo"); f.espera = null; assertEquals(1, MediaSave.saved.size)
-        f.falla = "El iPhone no ha podido."; waitUntil(timeoutMillis = 15_000) { !PhotoExporter.busy }; toca("editor-exportar-reintentar"); waitUntil(timeoutMillis = 15_000) { hay("editor-exportar-fallo") && "no ha podido" in texto("editor-exportar-fallo") }; onNodeWithTag("editor-grupo-montaje").performClick(); waitForIdle(); assertTrue("no ha podido" in texto("editor-resultado")); f.falla = null
+        f.falla = "El iPhone no ha podido."; waitUntil(timeoutMillis = 15_000) { !PhotoExporter.busy }; toca("editor-exportar-reintentar"); waitUntil(timeoutMillis = 15_000) { hay("editor-exportar-fallo") && "no ha podido" in texto("editor-exportar-fallo") }; irAlGrupo("montaje"); waitForIdle(); assertTrue("no ha podido" in texto("editor-resultado")); f.falla = null
     }
 
     @Test fun salirYVolverPorLaLista() = en(Screen.VideoEditor) {
@@ -259,12 +261,46 @@ class VideoPantallaTest {
         listOf("editar vídeo", "cortar video", "montaje").forEach { q -> assertEquals("nodo:${OwnNodes.VIDEO}", GoTo.search(q, IosAvailability.ready.keys, emptyList()).first().key, q) }
     }
 
+    /** Tocar un trozo lo elige y cambia la fila de abajo; volver deja otra vez todas. El gesto de volver va paso a paso. */
+    @Test fun lasFilasYElGestoDeVolver() = en {
+        assertTrue(hay("editor-grupo-montaje") && !hay("video-dividir") && !hay("editor-atras")); linea { click(Offset(300f, 50f)) }; assertTrue(hay("video-dividir") && hay("editor-atras")); toca("editor-atras"); assertTrue(hay("editor-grupo-montaje"))
+        irAlGrupo("velocidad"); assertTrue(hay("editor-abierto-velocidad") && !hay("video-dividir")); toca("editor-listo"); assertTrue(!hay("editor-abierto-velocidad") && hay("video-dividir"))
+        irAlGrupo("encuadre"); toca("video-completa"); assertTrue(!hay("video-linea") && !hay("editor-listo"))
+        fun atras() { onRoot().performTouchInput { down(Offset(4f, 400f)); repeat(8) { moveBy(Offset(25f, 0f)) }; up() }; waitForIdle(); Thread.sleep(450) }
+        atras(); assertTrue(hay("editor-abierto-encuadre"), "sale de pantalla completa"); atras(); assertTrue(!hay("editor-listo") && hay("video-dividir"), "cierra el panel"); atras(); assertTrue(hay("editor-grupo-montaje"), "vuelve a la fila de todo"); atras(); assertTrue(!hay("video-linea"), "y sale")
+    }
+
+    /** A pantalla completa se sigue por donde iba, sin volver a preparar el vídeo ni tocar el proyecto. */
+    @Test fun pantallaCompleta() = en {
+        fun alto() = onNodeWithTag("video-marco", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.height
+        ve(3 * S); toca("video-reproducir"); val h = alto(); toca("video-completa"); assertTrue(f.t.suena, "sigue reproduciendo"); assertTrue(!hay("editor-volver") && !hay("editor-grupo-exportar") && hay("video-posicion")); assertTrue(alto() >= h); toca("video-reproducir"); pon("video-posicion", 5 * S); assertEquals(5 * S, f.t.sitios.last())
+        toca("video-completa"); assertTrue(hay("video-linea") && hay("editor-volver")); assertTrue(texto("video-tiempo").startsWith("0:05,0")); assertEquals(1, f.t.planes.size); assertEquals(p, g)
+    }
+
+    /** El «+» de la línea de tiempo pone los vídeos al final aunque se esté viendo el primero. */
+    @Test fun anadirAlFinal() { VideoPicker.choice = listOf(archivo(2.0)); en { ve(S); toca("video-anadir-final"); onNodeWithTag("video-final-fotos").performClick(); waitUntil(timeoutMillis = 15_000) { trozos.size == 3 }; waitForIdle(); assertEquals(listOf(10 * S, 6 * S, 2 * S), g.edit.clips.map { it.length }); assertTrue(estado().startsWith("Trozo 3 de 3"))
+        // Después, «Añadir detrás» vuelve a ser detrás del que se ve.
+        VideoPicker.choice = listOf(archivo(1.0)); ve(S); toca("video-anadir"); waitUntil(timeoutMillis = 15_000) { trozos.size == 4 }; assertEquals(listOf(10 * S, S, 6 * S, 2 * S), g.edit.clips.map { it.length }) } }
+
+    /** Arriba se dice la medida de verdad, y es con la que se exporta. */
+    @Test fun laMedidaDeArribaEsLaQueSale() = en {
+        fun dice() = onNodeWithTag("video-medida").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+        assertTrue(dice().startsWith("Tamaño 1080p, calidad Alta"), dice()); toca("video-medida"); onNodeWithTag("video-medida-720").performClick(); waitForIdle(); toca("video-medida"); onNodeWithTag("video-medida-ligera").performClick(); waitForIdle(); assertTrue(dice().startsWith("Tamaño 720p, calidad Ligera"), dice())
+        irAlGrupo("exportar"); assertTrue(texto("editor-medidas").startsWith("1280 × 720"), texto("editor-medidas"))
+    }
+
+    /** El carbón es solo del editor de vídeo: al salir vuelve el tema elegido, y el acento sale siempre de él y se lee. */
+    @Test fun elCarbonEsSoloDeAqui() { val t = com.allthis.core.designsystem.theme.ThemeState
+        en(Screen.VideoEditor, tema = "blue") { val era = t.current; assertTrue(!era.isDark); espera("video-proyecto-${p.id}"); toca("video-proyecto-${p.id}"); espera("video-linea"); assertTrue(t.current.isDark); assertEquals(t.current.background.red, t.current.background.blue, "neutro"); onNodeWithTag("editor-volver").performClick(); waitForIdle(); assertEquals(era, t.current) }
+        val l = com.allthis.ios.ui.AllEditLook; for (x in IosThemes.all) { val e = com.allthis.ios.ui.VideoStudioTheme.of(x); assertEquals(e.surface.red, e.surface.green); for ((a, b) in listOf(e.accent to e.surface, e.accentDark to e.surface, e.accentDeep to e.accentContainer, e.onAccent to e.accent, e.ink to e.surface, e.inkSoft to e.surface, e.inkMuted to e.surface, androidx.compose.ui.graphics.Color.White to com.allthis.ios.ui.VideoStudioTheme.button(e.accent))) assertTrue(l.contrast(a, b) >= 4.5, "${x.key}: ${l.contrast(a, b)}") }
+    }
+
     @Test fun cabeYSeCaptura() { org.junit.Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null); val mal = mutableListOf<String>()
         fun SkikoComposeUiTest.foto(n: String) { waitForIdle(); Thread.sleep(700); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         VideoProjects.save(p.copy(history = p.history.push(p.edit.split(4 * S) { 8_000 }!!))).getOrThrow()
         fun SkikoComposeUiTest.mira(n: String, tags: List<String>) { val r = onRoot().fetchSemanticsNode().size; for (t in tags) { val c = onNodeWithTag(t).fetchSemanticsNode().boundsInRoot; if (c.left < 0 || c.right > r.width + 1 || c.bottom > r.height + 1 || c.height < 44 * 2 - 1 || c.width < 44 * 2 - 1) mal += "$n $t $c" } }
         for ((w, a) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) { val n = "${w}_letra${(l * 100).toInt()}"
-            en(w = w, alto = a, letra = l, px = 2f) { ve(5 * S); mira(n, listOf("video-corte-antes", "video-reproducir", "video-corte-despues", "video-linea", "editor-grupo-montaje", "editor-grupo-exportar")); for (t in listOf("video-dividir", "video-anadir", "video-quitar", "video-principio-mas")) { lleva(t); mira(n, listOf(t)) }; lleva("video-dividir"); foto("video_$n"); onNodeWithTag("editor-grupo-exportar").performClick(); foto("video_exportar_$n") }
+            en(w = w, alto = a, letra = l, px = 2f) { ve(5 * S); mira(n, listOf("video-completa", "video-reproducir", "editor-deshacer", "editor-rehacer", "video-linea", "video-pista-audio", "video-anadir-final", "video-medida", "editor-grupo-montaje", "editor-grupo-exportar")); foto("video_inicio_$n"); for (t in listOf("video-dividir", "video-anadir", "video-quitar", "video-corte-antes", "video-corte-despues", "video-principio-mas")) { lleva(t); mira(n, listOf(t)) }; lleva("video-dividir"); foto("video_$n"); irAlGrupo("exportar"); foto("video_exportar_$n") }
             en(Screen.VideoEditor, w, a, l, px = 2f) { espera("video-elegir"); foto("video_lista_$n"); waitUntil(timeoutMillis = 15_000) { runCatching { onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag("video-copia")) }.isSuccess }; waitForIdle(); foto("video_copia_$n")
                 val sw = onNode(androidx.compose.ui.test.isToggleable()); sw.performClick(); waitForIdle(); onNodeWithTag("video-copia-fuera").performClick(); waitForIdle(); assertEquals(true, VideoProjects.leftOut(), n); sw.performClick(); waitForIdle(); sw.performClick(); waitForIdle(); onAllNodes(androidx.compose.ui.test.isRoot())[1].let { d -> Thread.sleep(400); File(out, "video_copia_pregunta_$n.png").writeBytes(Image.makeFromBitmap(d.captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }; onNodeWithTag("video-copia-cancelar").performClick(); waitForIdle() } }
         en(w = 844, alto = 390, px = 2f) { ve(5 * S); foto("video_tumbado") }

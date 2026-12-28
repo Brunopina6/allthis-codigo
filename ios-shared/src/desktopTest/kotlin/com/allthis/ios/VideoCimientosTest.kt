@@ -9,6 +9,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
@@ -87,11 +88,11 @@ class VideoCimientosTest {
     /** Ir a Color y volver, con la pantalla pequeña, cambia la altura de la línea de tiempo y nada más. */
     @Test fun laLineaNoEmpiezaDeCero() {
         val p = crea(); runSkikoComposeUiTest(Size(320f, 568f), Density(1f)) { val store = Store(); setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle(); Thread.sleep(600); waitForIdle()
-            fun alto() = onNodeWithTag("video-linea").fetchSemanticsNode().size.height
+            irAlGrupo("montaje"); fun alto() = onNodeWithTag("video-linea").fetchSemanticsNode().size.height
             val h = alto(); val n = f.pedidas.count { it.first == p.sources[0].file }; assertTrue(n > 0)
             onNodeWithTag("video-linea").performTouchInput { pinch(center.copy(x = center.x - 20), center.copy(x = center.x - 60), center.copy(x = center.x + 20), center.copy(x = center.x + 60)) }; waitForIdle(); Thread.sleep(600); waitForIdle(); val foto = onNodeWithTag("video-linea").captureToImage().asSkiaBitmap().readPixels()!!
-            for (g in listOf("color", "exportar")) { onNodeWithTag("editor-grupo-$g").performClick(); waitForIdle(); if (g == "color") assertTrue(alto() < h); onNodeWithTag("editor-grupo-montaje").performClick(); waitForIdle(); assertEquals(h, alto()); assertTrue(foto.contentEquals(onNodeWithTag("video-linea").captureToImage().asSkiaBitmap().readPixels()!!), "$g: misma ampliación y mismas miniaturas, sin esperar") }
-            onNodeWithTag("editor-grupo-color").performClick(); waitForIdle(); val m = f.pedidas.size; onNodeWithTag("video-linea").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(12f * S) }; waitUntil(timeoutMillis = 15_000) { f.pedidas.drop(m).count { it.first == p.sources[1].file } > 1 }; assertEquals(1, f.lados.size, "también en la línea baja: si no, al volver se verían borrosas ${f.lados}") }
+            for (g in listOf("color", "exportar")) { irAlGrupo(g); waitForIdle(); if (g == "color") assertTrue(alto() < h); irAlGrupo("montaje"); waitForIdle(); assertEquals(h, alto()); assertTrue(foto.contentEquals(onNodeWithTag("video-linea").captureToImage().asSkiaBitmap().readPixels()!!), "$g: misma ampliación y mismas miniaturas, sin esperar") }
+            irAlGrupo("color"); waitForIdle(); val m = f.pedidas.size; onNodeWithTag("video-linea").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(12f * S) }; waitUntil(timeoutMillis = 15_000) { f.pedidas.drop(m).count { it.first == p.sources[1].file } > 1 }; assertEquals(1, f.lados.size, "también en la línea baja: si no, al volver se verían borrosas ${f.lados}") }
     }
 
     @Test fun losInicios() {
@@ -112,7 +113,7 @@ class VideoCimientosTest {
 
     @Test fun seAvisaDeLoQuitado() {
         val p = crea(); p.json().writeText(p.json().readText().replace("\"to\":${6 * S}", "\"to\":0"))
-        for (veces in 0..1) runSkikoComposeUiTest(Size(390f, 844f), Density(1f)) { val store = Store(); setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle(); assertEquals(veces == 0, hay("video-quitados")); if (veces == 0) { onNodeWithTag("video-duplicar").performClick(); waitForIdle() } }
+        for (veces in 0..1) runSkikoComposeUiTest(Size(390f, 844f), Density(1f)) { val store = Store(); setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle(); assertEquals(veces == 0, hay("video-quitados")); if (veces == 0) { irAlGrupo("montaje"); onNodeWithTag("video-duplicar").performScrollTo().performClick(); waitForIdle() } }
         assertTrue(p.sources.all { File(en(p), it.file).exists() })
     }
 
@@ -120,8 +121,8 @@ class VideoCimientosTest {
     @Test fun elPrimerMandoSeVe() {
         val p = crea(); val mal = mutableListOf<String>()
         for (l in listOf(1f, 1.5f, 2f)) runSkikoComposeUiTest(Size(320f, 568f), Density(1f, l)) { val store = Store(); setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle()
-            for ((g, t) in listOf("montaje" to "video-quitar", "velocidad" to "video-velocidad-100", "sonido" to "video-volumen", "encuadre" to "video-entero", "color" to "editor-filtro-ninguno")) {
-                onNodeWithTag("editor-grupo-$g").performClick(); waitForIdle(); val panel = onNodeWithTag("editor-panel").fetchSemanticsNode().boundsInRoot; val n = onNodeWithTag(t).fetchSemanticsNode(); val fin = n.positionInRoot.y + n.size.height
+            for ((g, t) in listOf("recortar" to "video-principio", "velocidad" to "video-velocidad-100", "sonido" to "video-volumen", "encuadre" to "video-entero", "color" to "editor-filtro-ninguno")) {
+                irAlGrupo(g); waitForIdle(); val panel = onNodeWithTag("editor-panel").fetchSemanticsNode().boundsInRoot; val n = onNodeWithTag(t).fetchSemanticsNode(); val fin = n.positionInRoot.y + n.size.height
                 if (fin > panel.bottom + 0.5f) mal += "letra $l, $t: acaba en $fin y se ve hasta ${panel.bottom}"
                 val v = onNodeWithTag("video-marco", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot; if (v.height < 90f) mal += "letra $l, $g: el vídeo mide ${v.height}"
             } }

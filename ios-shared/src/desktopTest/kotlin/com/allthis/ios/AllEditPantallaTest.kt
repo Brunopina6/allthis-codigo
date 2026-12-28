@@ -67,9 +67,9 @@ class AllEditPantallaTest {
 
     /** Cada herramienta abre el selector y, al llegar la foto o el vídeo, el editor ya en su grupo. */
     @Test fun lasHerramientasAbrenElEditorEnSuSitio() {
-        val casos = listOf("crop" to "editar", "filters" to "efectos", "effects" to "efectos", "frames" to "efectos", "color" to "color", "tilt" to "editar", "detail" to "efectos", "zones" to "zonas", "speed" to "velocidad", "music" to "sonido", "join" to "montaje", "shape" to "encuadre", "grade" to "color")
+        val casos = listOf("crop" to "editar", "filters" to "efectos", "effects" to "efectos", "frames" to "efectos", "color" to "color", "tilt" to "editar", "detail" to "efectos", "zones" to "zonas", "speed" to "velocidad", "music" to "sonido", "join" to "montaje", "shape" to "formato", "grade" to "color")
         for ((t, grupo) in casos) { Device.photo = FotoFicticia.archivo(); VideoPicker.choice = listOf(VideoFicticio.archivo(3.0))
-            en { if (t !in listOf("crop", "filters", "effects", "frames", "speed") && !hay("alledit-$t")) toca("alledit-mas"); toca("alledit-$t"); espera("editor-grupo-$grupo"); assertTrue(puesta("editor-grupo-$grupo"), t)
+            en { if (t !in listOf("crop", "filters", "effects", "frames", "speed") && !hay("alledit-$t")) toca("alledit-mas"); toca("alledit-$t"); if (t in listOf("speed", "shape", "grade")) espera("editor-abierto-$grupo") else if (t == "join") espera("video-dividir") else if (t == "music") espera("video-anadir-musica") else { espera("editor-grupo-$grupo"); assertTrue(puesta("editor-grupo-$grupo"), t) }
                 val dentro = mapOf("effects" to "Luces y texturas", "frames" to "Marcos", "detail" to "Detalle", "filters" to "Filtros", "tilt" to "Perspectiva", "crop" to "Recortar")[t]; if (dentro != null) assertTrue(onAllNodes(hasText(dentro, substring = true) and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty(), t) } }
         // Sin elegir herramienta se entra por donde siempre.
         Device.photo = FotoFicticia.archivo(); en { toca("alledit-foto"); espera("editor-grupo-editar"); assertTrue(puesta("editor-grupo-editar")) }

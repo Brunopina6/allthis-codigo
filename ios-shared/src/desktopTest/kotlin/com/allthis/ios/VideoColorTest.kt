@@ -107,21 +107,21 @@ class VideoColorTest {
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { hay(tag) }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
-        val n = onNodeWithTag(tag); if (!hay("editor-panel") || tag.startsWith("editor-des") || tag == "editor-rehacer") return n;
+        acercaA(tag); val n = onNodeWithTag(tag); if (tag.startsWith("editor-des") || tag == "editor-rehacer") return n;
         // Las filas que se deslizan a los lados: primero se baja hasta ellas.
         baja(tag)
         runCatching { n.performScrollTo() }; waitForIdle(); return n
     }
-    private fun SkikoComposeUiTest.baja(tag: String) { if (!hay(tag)) return; val panel = onNodeWithTag("editor-panel"); val c = panel.fetchSemanticsNode().boundsInRoot; val n = onNodeWithTag(tag).fetchSemanticsNode(); val y = n.positionInRoot.y; val d = if (y < c.top) y - c.top else (y + n.size.height - c.bottom).coerceAtLeast(0f); if (d != 0f) runCatching { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, d) } }; waitForIdle() }
+    private fun SkikoComposeUiTest.baja(tag: String) { if (!hay(tag) || !hay("editor-panel")) return; val panel = onNodeWithTag("editor-panel"); val c = panel.fetchSemanticsNode().boundsInRoot; val n = onNodeWithTag(tag).fetchSemanticsNode(); val y = n.positionInRoot.y; val d = if (y < c.top) y - c.top else (y + n.size.height - c.bottom).coerceAtLeast(0f); if (d != 0f) runCatching { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, d) } }; waitForIdle() }
     private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
-    private fun SkikoComposeUiTest.texto(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+    private fun SkikoComposeUiTest.texto(tag: String) = onNodeWithTag(tag.also { acercaA(it) }).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
     private fun SkikoComposeUiTest.pon(tag: String, t: Number) { lleva(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(t.toFloat()) }; waitForIdle() }
     private fun SkikoComposeUiTest.ve(t: Long) = pon("video-linea", t)
     private fun SkikoComposeUiTest.estado() = onNodeWithTag("video-linea").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
     private val g get() = VideoProjects.load(p.id).project!!
     private val trozos get() = g.edit.clips.map { Triple(it.id, it.from, it.to) }
     private val c0 get() = g.edit.clips[0]
-    private fun SkikoComposeUiTest.grupo(t: String) { onNodeWithTag("editor-grupo-$t").performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.grupo(t: String) = irAlGrupo(t)
 
     // --- Pantallas ---
     @Test fun filtrosEnUnTrozo() = en {
@@ -180,7 +180,7 @@ class VideoColorTest {
     }
 
     /** Donde no se puede pintar no se ofrece. */
-    @Test fun sinPintorNoHayColor() { VideoEngine.painter = false; en { assertTrue(!hay("editor-grupo-color") && hay("editor-grupo-encuadre")) } }
+    @Test fun sinPintorNoHayColor() { VideoEngine.painter = false; en { assertTrue(!hay("editor-grupo-color") && !hay("editor-grupo-ajustar") && hay("editor-grupo-formato")) } }
 
     /** Las muestras son de un fotograma del trozo que se ve, y no se repiten al moverse por él. */
     @Test fun lasMuestras() = en {
@@ -190,7 +190,7 @@ class VideoColorTest {
     @Test fun cabeYSeCaptura() { org.junit.Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null); val mal = mutableListOf<String>(); PhotoLooks.add("Atardecer cálido", vivo).getOrThrow(); PhotoLooks.add("Solo viñeta oscura", PhotoEdit(detail = PhotoDetail(vignette = -0.5f))).getOrThrow()
         fun SkikoComposeUiTest.foto(n: String) { waitForIdle(); Thread.sleep(1200); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         fun SkikoComposeUiTest.mira(n: String, t: String) { val r = onRoot().fetchSemanticsNode().size; val c = onNodeWithTag(t).fetchSemanticsNode().boundsInRoot; if (c.left < 0 || c.right > r.width + 1 || c.bottom > r.height + 1 || c.height < 44 * 2 - 1 || c.width < 44 * 2 - 1) mal += "$n $t $c" }
-        for ((w, alto) in listOf(320 to 568, 430 to 932, 844 to 390)) for (l in listOf(1f, 1.5f, 2f)) en(w = w, alto = alto, letra = l, px = 2f) { val n = "${w}_letra${(l * 100).toInt()}"; grupo("color"); foto("video_color_filtros_$n"); for (t in listOf("montaje", "velocidad", "sonido", "encuadre", "color", "exportar")) mira(n, "editor-grupo-$t"); if (w < 800) toca("editor-filtro-vivo") else onNodeWithTag("editor-filtro-vivo").performSemanticsAction(SemanticsActions.OnClick)
+        for ((w, alto) in listOf(320 to 568, 430 to 932, 844 to 390)) for (l in listOf(1f, 1.5f, 2f)) en(w = w, alto = alto, letra = l, px = 2f) { val n = "${w}_letra${(l * 100).toInt()}"; grupo("color"); foto("video_color_filtros_$n"); for (t in listOf("editor-listo", "editor-grupo-exportar")) mira(n, t); if (w < 800) toca("editor-filtro-vivo") else onNodeWithTag("editor-filtro-vivo").performSemanticsAction(SemanticsActions.OnClick)
             if (w < 800) for (x in listOf("video-color-looks", "video-color-comparar", "editor-filtro-vivo")) { lleva(x); mira(n, x) }; onNodeWithTag("video-color-color").performSemanticsAction(SemanticsActions.OnClick); foto("video_color_ajustar_$n"); onNodeWithTag("editor-color-curves").performSemanticsAction(SemanticsActions.OnClick); foto("video_color_curva_$n"); onNodeWithTag("video-color-looks").performSemanticsAction(SemanticsActions.OnClick); foto("video_color_mis_$n") }
         for (t in IosThemes.all) en(tema = t.key, px = 2f) { grupo("color"); foto("video_color_tema_${t.key}") }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))

@@ -482,7 +482,6 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     }
     val data by store.data.collectOnUi()
     val problem by store.problem.collectAsState()
-    ThemeState.current = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
     // Una pila nueva empieza sin pregunta pendiente del Asistente (la memoria es del proceso y podía sobrevivir a la pila).
     // Comparar documentos: lo leído solo vive mientras su pantalla sigue abierta, aunque el bloqueo la tape.
     val stack = remember { Format.watchDay(); com.allthis.ios.ui.AssistantMemory.forget(); mutableStateListOf<Screen>(Screen.Home).apply { if (start != Screen.Home) add(start) } }
@@ -595,6 +594,10 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     val unlockedNodes by com.allthis.ios.data.NodeLock.unlocked.collectAsState()
     val lockedNodes = remember(data.lockedNodes, unlockedNodes) { com.allthis.ios.data.NodeLock.locked(data, unlockedNodes, Biometrics.kind() != null) }
     val visible = remember(data, lockedNodes) { com.allthis.ios.data.NodeLock.mask(data, lockedNodes) }
+    // El editor de vídeo de AllEdit trabaja sobre carbón (28-dic); con su sección cerrada, o la app bloqueada, se ve el tema de siempre.
+    val studio = !locked && stack.lastOrNull() is Screen.VideoProject && com.allthis.ios.data.OwnNodes.ALLEDIT !in lockedNodes
+    val chosenTheme = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
+    ThemeState.current = if (studio) remember(chosenTheme) { com.allthis.ios.ui.VideoStudioTheme.of(chosenTheme) } else chosenTheme
     ApplySystemBars(ThemeState.current.isDark)
     // Avisos: con cada cambio de datos se calcula el plan y se reprograma solo si ha cambiado algún aviso ([ReminderSync]).
     // Antes dependía de una lista de campos a mano y faltaban algunos (la fecha de la última copia, entre otros).
@@ -700,7 +703,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     // Teclado abierto: la barra de pestañas se oculta (plan 3.6).
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // Temas de cristal (17-dic): el fondo, las tarjetas, la cápsula y la barra los leen. El logo no depende del tema.
-    val glass = com.allthis.ios.ui.GlassThemes.spec(data.themeKey)
+    val glass = if (studio) null else com.allthis.ios.ui.GlassThemes.spec(data.themeKey)
     val homeScroll = remember { com.allthis.ios.ui.HomeScroll() }
     val bottom = remember { com.allthis.ios.ui.BottomNotice() }
     val cardDecor = remember(glass) { glass?.let { com.allthis.ios.ui.cardDecorOf(it) } }

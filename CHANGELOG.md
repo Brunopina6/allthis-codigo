@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Editor de vídeo nuevo: vista previa más grande, fondo oscuro neutro, Exportar arriba, la música en su propia fila, pantalla completa y «+» para añadir al final.
 - **AllEdit**: vídeo, foto y diseño en un mismo sitio, con herramientas directas y todos tus proyectos juntos. Ya se puede cambiar el nombre y duplicar también en foto y vídeo.
 - Calendario: los documentos salen el día que caducan.
 - Préstamos: cuánto ahorras y cuándo terminas pagando un extra al mes, en dos órdenes distintos.

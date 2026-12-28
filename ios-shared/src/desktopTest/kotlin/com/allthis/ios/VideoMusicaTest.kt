@@ -153,19 +153,19 @@ class VideoMusicaTest {
     private fun SkikoComposeUiTest.hay(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.espera(tag: String) = waitUntil(timeoutMillis = 15_000) { hay(tag) }
     private fun SkikoComposeUiTest.lleva(tag: String): SemanticsNodeInteraction {
-        val n = onNodeWithTag(tag); if (!hay("editor-panel") || tag.startsWith("editor-des") || tag.startsWith("editor-re")) return n; 
+        acercaA(tag); val n = onNodeWithTag(tag); if (tag.startsWith("editor-des") || tag.startsWith("editor-re")) return n; 
         // Las filas que se deslizan a los lados: primero se baja hasta ellas.
         baja(tag)
         runCatching { n.performScrollTo() }; waitForIdle(); return n
     }
-    private fun SkikoComposeUiTest.baja(tag: String) { if (!hay(tag)) return; val panel = onNodeWithTag("editor-panel"); val c = panel.fetchSemanticsNode().boundsInRoot; val n = onNodeWithTag(tag).fetchSemanticsNode(); val y = n.positionInRoot.y; val d = if (y < c.top) y - c.top else (y + n.size.height - c.bottom).coerceAtLeast(0f); if (d != 0f) runCatching { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, d) } }; waitForIdle() }
+    private fun SkikoComposeUiTest.baja(tag: String) { if (!hay(tag) || !hay("editor-panel")) return; val panel = onNodeWithTag("editor-panel"); val c = panel.fetchSemanticsNode().boundsInRoot; val n = onNodeWithTag(tag).fetchSemanticsNode(); val y = n.positionInRoot.y; val d = if (y < c.top) y - c.top else (y + n.size.height - c.bottom).coerceAtLeast(0f); if (d != 0f) runCatching { panel.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, d) } }; waitForIdle() }
     private fun SkikoComposeUiTest.toca(tag: String) { lleva(tag).performClick(); waitForIdle() }
-    private fun SkikoComposeUiTest.texto(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+    private fun SkikoComposeUiTest.texto(tag: String) = onNodeWithTag(tag.also { acercaA(it) }).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
     private fun SkikoComposeUiTest.pon(tag: String, t: Number) { lleva(tag).performSemanticsAction(SemanticsActions.SetProgress) { it(t.toFloat()) }; waitForIdle() }
     private fun SkikoComposeUiTest.ve(t: Long) = pon("video-linea", t)
     private fun SkikoComposeUiTest.estado() = onNodeWithTag("video-linea").fetchSemanticsNode().config[SemanticsProperties.StateDescription]
     private val g get() = VideoProjects.load(p.id).project!!
-    private fun SkikoComposeUiTest.grupo(t: String) { onNodeWithTag("editor-grupo-$t").performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.grupo(t: String) = irAlGrupo(t)
 
     private val mu get() = g.edit.music
     private fun SkikoComposeUiTest.pone(path: String, tag: String = "video-anadir-musica") { VideoPicker.choice = listOf(path); toca(tag); waitUntil(timeoutMillis = 15_000) { !VideoShelf.state.value.busy }; waitForIdle() }
@@ -208,6 +208,14 @@ class VideoMusicaTest {
     }
 
     @Test fun seExportaLoQueSeOye() = en { pone(audio(12.0)); pon("musica-entrada", 2f); toca("video-forma-4:5".let { grupo("encuadre"); it }); grupo("exportar"); toca("editor-a-fotos"); espera("editor-exportada"); val x = f.exportados.single(); assertEquals(f.t.planes.last().first.heard.single().copy(ramps = emptyList()), x.heard.single().copy(ramps = emptyList())); assertEquals(listOf(0f to 0.5f, 0.5f to 0.5f), x.heard[0].ramps.map { it.a to it.b }); assertEquals(16 * S, x.duration) }
+
+    /** Su fila: arrastrar mueve el vídeo, tocarla abre sus opciones y desde el borde manda el gesto de volver. */
+    @Test fun laFilaDeLaMusica() { conMusica(); en { ve(5 * S); val fila = onNodeWithTag("video-pista-audio")
+        fila.performTouchInput { down(Offset(300f, height / 2f)); moveBy(Offset(-30f, 0f)); repeat(4) { moveBy(Offset(-24f, 0f)) }; up() }; waitForIdle(); val t = f.t.sitios.last(); assertTrue(t > 6 * S, "$t"); assertTrue(!hay("musica-cambiar"))
+        fila.performTouchInput { down(Offset(10f, height / 2f)); repeat(3) { moveBy(Offset(20f, 0f)) }; up() }; waitForIdle(); assertEquals(t, f.t.sitios.last())
+        fila.performClick(); waitForIdle(); assertTrue(hay("musica-cambiar") && hay("editor-atras")) }
+        // Sin música, la misma fila la añade.
+        VideoProjects.save(p).getOrThrow(); en { pone(audio(12.0), "video-pista-audio"); assertEquals(12 * S, mu!!.to); assertTrue(hay("musica-volumen")) } }
 
     @Test fun cabeYSeCaptura() { val fotos = System.getenv("SIN_CAPTURAS") == null; val mal = mutableListOf<String>()
         fun SkikoComposeUiTest.foto(n: String) { if (!fotos) return; waitForIdle(); Thread.sleep(500); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }

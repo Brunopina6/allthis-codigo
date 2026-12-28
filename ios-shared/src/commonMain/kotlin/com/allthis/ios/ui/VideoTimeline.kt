@@ -70,7 +70,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val RULER = 20.dp
+private val RULER = 24.dp
 internal val VIDEO_ROW = 56.dp
 /** Con poca pantalla y mucho que tocar: la imagen se queda con el resto. */
 internal val VIDEO_ROW_LOW = 28.dp
@@ -86,11 +86,13 @@ private val ZOOM = 2f..480f
 internal class TimelineView { var zoom by mutableStateOf(48f); val thumbs = VideoThumbs<ImageBitmap>(); var arrived by mutableStateOf(0) }
 
 /**
+ * [chosen]: el trozo que se ve está elegido, así que se marca y se recorta por los bordes. [clear]: lo que ocupa el tiempo escrito a la izquierda de la regla.
  * La línea de tiempo: los trozos, uno detrás de otro, corren bajo una marca fija en el centro. Arrastrar mueve; pellizcar amplía; tocar
  * lleva ahí; y los dos bordes del trozo que se ve lo recortan.
  */
 @Composable
-internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifier = Modifier, tall: androidx.compose.ui.unit.Dp = VIDEO_ROW) {
+internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifier = Modifier, tall: androidx.compose.ui.unit.Dp = VIDEO_ROW, chosen: Boolean = true, clear: Float = 0f, onClip: () -> Unit = {}) {
+    val picked by androidx.compose.runtime.rememberUpdatedState(chosen); val tapped by androidx.compose.runtime.rememberUpdatedState(onClip)
     val density = LocalDensity.current; val scope = rememberCoroutineScope(); val ui = LocalUiContext.current
     var width by remember { mutableStateOf(0) }
     val row = with(density) { tall.toPx() }
@@ -138,7 +140,7 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
                     val was = desk.playing; if (was) desk.pause()
                     val s = strip(); val i = desk.current; val start = down.position
                     // ¿Uno de los bordes? El más cercano, y dentro del trozo no más de un tercio: queda sitio para arrastrar.
-                    val side: Boolean? = if (i !in s.edit.clips.indices) null else s.span(i).let { (a, b) ->
+                    val side: Boolean? = if (!picked || i !in s.edit.clips.indices) null else s.span(i).let { (a, b) ->
                         val inside = minOf(grip, (b - a) / 3); val l = start.x in a - grip..a + inside; val r = start.x in b - inside..b + grip
                         if (l && r) abs(start.x - a) < abs(start.x - b) else if (l) true else if (r) false else null
                     }
@@ -167,7 +169,7 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
                         desk.trim != null -> desk.settle()
                         // Pararla con el dedo es solo pararla.
                         !moved && flying -> desk.rest()
-                        !moved -> if (!was && s.edit.clips.isNotEmpty()) { desk.seek(s.time(start.x).coerceIn(0, max(0, s.edit.duration - 1))); desk.rest() }
+                        !moved -> if (!was && s.edit.clips.isNotEmpty()) { val t = s.time(start.x); desk.seek(t.coerceIn(0, max(0, s.edit.duration - 1))); desk.rest(); if (start.y >= RULER.toPx() && t in 0..<s.edit.duration) tapped() }
                         pinch || side != null -> desk.rest()
                         else -> {
                             val v = speed.calculateVelocity().x
@@ -192,7 +194,7 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
         while (t <= end) {
             val x = s.x(t); if (x > w) break
             drawLine(c.InkMuted, Offset(x, top - 5.dp.toPx()), Offset(x, top - 1.dp.toPx()), 1.dp.toPx())
-            val m = text.measure(VideoTime.text(t).let { if (tick >= VideoTime.SECOND) it.substringBefore(',') else it }, label, density = fixed); drawText(m, topLeft = Offset(x - m.size.width / 2f, 0f))
+            val m = text.measure(VideoTime.text(t).let { if (tick >= VideoTime.SECOND) it.substringBefore(',') else it }, label, density = fixed); if (x - m.size.width / 2f >= clear) drawText(m, topLeft = Offset(x - m.size.width / 2f, 0f))
             t += tick
         }
         val cells = s.cells(0f, w, ::cell).groupBy { it.clip }; val now = desk.current; val gap = 1.dp.toPx(); val round = CornerRadius(6.dp.toPx())
@@ -202,9 +204,9 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
                 drawRect(c.SurfaceSubtle, box.topLeft, box.size)
                 l.forEach { q -> thumbs.near(q.file, q.t)?.let { cover(it, q.x, top, q.w, row) } }
             }
-            if (i != now) drawRoundRect(c.Outline, box.topLeft, box.size, round, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            if (i != now || !chosen) drawRoundRect(c.Outline, box.topLeft, box.size, round, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
         }
-        if (now in s.edit.clips.indices) {
+        if (chosen && now in s.edit.clips.indices) {
             val (a, b) = s.span(now); val bar = 12.dp.toPx(); val line = 3.dp.toPx()
             drawRect(c.Sage, Offset(a, top - line), Size(b - a, line)); drawRect(c.Sage, Offset(a, top + row), Size(b - a, line))
             for (left in listOf(true, false)) {
@@ -215,7 +217,7 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
             }
         }
         // La marca, con un borde del otro tono: se ve sobre cualquier imagen.
-        if (desk.trim == null) { val y = top - 4.dp.toPx(); drawLine(c.Surface, Offset(w / 2, y), Offset(w / 2, size.height), 5.dp.toPx()); drawLine(c.Ink, Offset(w / 2, y), Offset(w / 2, size.height), 2.dp.toPx()) }
+        if (desk.trim == null) { val y = top - 4.dp.toPx(); playhead(c.Sage, w / 2, y, size.height) }
     }
 }
 
