@@ -37,7 +37,7 @@ import platform.CoreImage.kCIFormatRGBA8
 import platform.Foundation.NSURL
 import platform.Foundation.create
 
-/** La matriz [m] y la tabla [tone] sobre una imagen, para fotos y para vídeos. El contexto que la dibuje tiene que trabajar en sRGB. */
+/** La matriz [m] y la tabla [tone] sobre una imagen, para fotos y para vídeos. Actúa sobre los valores con su curva, no en luz lineal: el contexto trabaja en sRGB (fotos) o sin gestión de color (vídeos). */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
 internal class ColorPass(private val m: FloatArray, tone: ToneMap?) {
     private val cube = tone?.table?.let { l -> l.usePinned { NSData.create(bytes = it.addressOf(0), length = (l.size * 4).convert()) } }
@@ -51,7 +51,7 @@ internal class ColorPass(private val m: FloatArray, tone: ToneMap?) {
                 "inputBiasVector" to CIVector.vectorWithX(m[4].toDouble(), Y = m[9].toDouble(), Z = m[14].toDouble(), W = m[19].toDouble()),
             )).imageByApplyingFilter("CIColorClamp", withInputParameters = emptyMap<Any?, Any?>())
         }
-        // La tabla de color es la misma que lee el ordenador. CIColorCube existe desde iOS 8; actúa en el espacio de trabajo, que aquí es sRGB.
+        // La tabla de color es la misma que lee el ordenador. CIColorCube existe desde iOS 8; actúa en el espacio de trabajo del contexto.
         return cube?.let { colored.imageByApplyingFilter("CIColorCube", withInputParameters = mapOf<Any?, Any?>("inputCubeDimension" to ToneMap.SIDE, "inputCubeData" to it)) } ?: colored
     }
 }

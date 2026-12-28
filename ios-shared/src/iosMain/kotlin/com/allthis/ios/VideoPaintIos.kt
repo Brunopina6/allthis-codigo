@@ -8,23 +8,21 @@ import platform.AVFoundation.AVAsynchronousVideoCompositionRequest
 import platform.CoreGraphics.CGAffineTransform
 import platform.CoreGraphics.CGAffineTransformConcat
 import platform.CoreGraphics.CGAffineTransformMake
-import platform.CoreGraphics.CGColorSpaceCreateWithName
 import platform.CoreGraphics.CGRectMake
-import platform.CoreGraphics.kCGColorSpaceITUR_709
-import platform.CoreGraphics.kCGColorSpaceSRGB
 import platform.CoreImage.CIColor
 import platform.CoreImage.CIContext
 import platform.CoreImage.CIImage
 import platform.CoreImage.CIRenderDestination
 import platform.CoreImage.kCIContextCacheIntermediates
 import platform.CoreImage.kCIContextWorkingColorSpace
+import platform.CoreImage.kCIImageColorSpace
 import platform.CoreImage.startTaskToRender
 import platform.CoreVideo.CVPixelBufferGetHeight
 import platform.CoreVideo.CVPixelBufferGetWidth
 import platform.CoreVideo.CVPixelBufferRelease
-import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSError
 import platform.Foundation.NSLock
+import platform.Foundation.NSNull
 import kotlin.math.roundToInt
 
 /**
@@ -68,11 +66,11 @@ class VideoJob internal constructor(val track: Int, private val part: VideoPlan.
         val w = CVPixelBufferGetWidth(to).toDouble(); val h = CVPixelBufferGetHeight(to).toDouble(); val frame = CGRectMake(0.0, 0.0, w, h)
         val black = CIImage.imageWithColor(CIColor.blackColor)
         // Sin fotograma, negro: lo mismo que hace el compositor de Apple.
-        val img = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it), w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
+        val img = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it, options = raw), w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
         // CIRenderDestination (iOS 11) dice si ha podido dibujar; «render» a secas no, y se daría por bueno un fotograma estropeado.
         // «flipped»: la primera fila de la memoria es la de arriba, como en cualquier fotograma. Con false es la de abajo (CIRenderDestination.h) y
         // el vídeo sale del revés: pasó en la 0.18.0 (21). VideoCheck.kt lo comprueba con vídeos de verdad en el iPhone simulado.
-        val dest = CIRenderDestination(pixelBuffer = to).apply { setColorSpace(rec709); setFlipped(true) }
+        val dest = CIRenderDestination(pixelBuffer = to).apply { setColorSpace(null); setFlipped(true) }
         val drawn = context.startTaskToRender(img.imageByCroppingToRect(frame), toDestination = dest, error = null)?.waitUntilCompletedAndReturnError(null) != null
         if (drawn) r.finishWithComposedVideoFrame(to) else r.finishWithError(failed(3))
         CVPixelBufferRelease(to)
@@ -92,9 +90,12 @@ class VideoJob internal constructor(val track: Int, private val part: VideoPlan.
 
     private companion object {
         fun failed(code: Long) = NSError.errorWithDomain("AllThis.video", code = code, userInfo = null)
-        /** En sRGB, como en las fotos: los mismos ajustes dan el mismo color. Sin guardar pasos intermedios: cada fotograma es distinto. */
-        val context: CIContext by lazy { CIContext.contextWithOptions(mapOf<Any?, Any?>(kCIContextWorkingColorSpace to CFBridgingRelease(CGColorSpaceCreateWithName(kCGColorSpaceSRGB)), kCIContextCacheIntermediates to false)) }
-        /** Vive lo que la app. */
-        val rec709 by lazy { CGColorSpaceCreateWithName(kCGColorSpaceITUR_709) }
+        /**
+         * Sin gestión de color (NSNull en el fotograma y en el contexto, y ningún espacio en el destino): AVFoundation entrega y recoge Rec. 709, y los
+         * ajustes actúan sobre esos mismos valores. Pasando por sRGB, la ida y la vuelta no casaban: poner color sin tocar nada subía el brillo guardado
+         * de 109 a 124 (52231590266). VideoCheck.kt lo compara con el compositor de Apple. Sin guardar pasos intermedios: cada fotograma es distinto.
+         */
+        val context: CIContext by lazy { CIContext.contextWithOptions(mapOf<Any?, Any?>(kCIContextWorkingColorSpace to NSNull(), kCIContextCacheIntermediates to false)) }
+        val raw = mapOf<Any?, Any?>(kCIImageColorSpace to NSNull())
     }
 }

@@ -1,5 +1,12 @@
 # Progreso
 
+## Vídeo: poner color lo aclaraba (28-dic-2026)
+- **Fallo real, confirmado en 52231590266** (iOS 26.5 simulado, `79904fb`): con el compositor propio y todos los mandos a cero, el brillo guardado en el archivo pasaba de 109 a 124, y lo mismo en la vista previa. Está en las IPA 0.18.0, 0.19.0 y 0.20.0. En esa ejecución las comprobaciones de orientación y las tres pruebas de hojas pasaron; solo falló el tono.
+- Arreglo: el compositor trabaja sin gestión de color de Core Image (`NSNull` en el fotograma y en el contexto, destino sin espacio de color). Los ajustes actúan sobre los valores Rec. 709 que entrega AVFoundation.
+- La prueba compara ahora también rojo, verde y azul en cinco sitios, y añade un vídeo etiquetado como Rec. 709.
+- Compila para iOS en Windows. **Pendiente:** que la prueba pase en el simulador, y un vídeo real (también HDR) en un iPhone.
+- iOS 27.0 en GitHub se atascó dos veces sin ejecutar ninguna prueba (52199583273 y 52219325367): la 0.20.0 no está comprobada ahí.
+
 ## 28-dic-2026 · El simulador de iOS 27.0 se atasca; el tono se mide en iOS 26.5
 
 - Ejecución 52219325367, commit `04a0965`. `pantalla` (iOS 26.5): PASA por segunda vez, con el mismo resultado.

@@ -41,9 +41,14 @@ object VideoCheck {
     /** Una imagen en memoria: 4 bytes por píxel (azul, verde, rojo, opacidad) y la primera fila, la de arriba. */
     private class Shot(val w: Int, val h: Int, val px: ByteArray) {
         private fun rgb(x: Int, y: Int): Triple<Int, Int, Int> { val i = (y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)) * 4; return Triple(px[i + 2].toInt() and 255, px[i + 1].toInt() and 255, px[i].toInt() and 255) }
-        fun mark(fx: Double, fy: Double): Char {
+        private fun mean(fx: Double, fy: Double): Triple<Int, Int, Int> {
             val x = (fx * w).toInt(); val y = (fy * h).toInt(); val l = (-1..1).flatMap { a -> (-1..1).map { b -> rgb(x + a, y + b) } }
-            val c = Triple(l.sumOf { it.first } / 9, l.sumOf { it.second } / 9, l.sumOf { it.third } / 9)
+            return Triple(l.sumOf { it.first } / 9, l.sumOf { it.second } / 9, l.sumOf { it.third } / 9)
+        }
+        /** Rojo, verde y azul de las cuatro esquinas y del fondo gris. */
+        val tones: List<Int> get() = listOf(0.1 to 0.1, 0.9 to 0.1, 0.1 to 0.9, 0.9 to 0.9, 0.5 to 0.75).flatMap { (x, y) -> mean(x, y).toList() }
+        fun mark(fx: Double, fy: Double): Char {
+            val c = mean(fx, fy)
             return palette.minBy { (_, p) -> val a = p.first - c.first; val b = p.second - c.second; val d = p.third - c.third; a * a + b * b + d * d }.key
         }
         /** Arriba a la izquierda, arriba a la derecha, abajo a la izquierda y abajo a la derecha. */
@@ -107,8 +112,8 @@ object VideoCheck {
         Turned("90 sin desplazar", { _, _ -> CGAffineTransformMake(0.0, 1.0, -1.0, 0.0, 0.0, 0.0) }, true),
     )
 
-    /** Un vídeo de medio segundo que, derecho, mide [w] × [h]. */
-    private fun film(path: String, w: Int, h: Int, t: Turned) {
+    /** Un vídeo de medio segundo que, derecho, mide [w] × [h]. [tagged]: dice que su color es Rec. 709, como los de una cámara. */
+    private fun film(path: String, w: Int, h: Int, t: Turned, tagged: Boolean = false) {
         val sw = if (t.swaps) h else w; val sh = if (t.swaps) w else h; val turn = t.put(sw.toDouble(), sh.toDouble())
         // La esquina de lo que se ve, en (0, 0): solo para dibujar.
         val level = CGRectApplyAffineTransform(CGRectMake(0.0, 0.0, sw.toDouble(), sh.toDouble()), turn).useContents { CGAffineTransformConcat(turn, CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -origin.x, -origin.y)) }
@@ -119,7 +124,7 @@ object VideoCheck {
         CVPixelBufferUnlockBaseAddress(b, 0u)
         NSFileManager.defaultManager.removeItemAtPath(path, error = null)
         val writer = AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(path), fileType = AVFileTypeQuickTimeMovie, error = null)!!
-        val into = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to sw, AVVideoHeightKey to sh)).apply { setTransform(turn); setExpectsMediaDataInRealTime(false) }
+        val into = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to sw, AVVideoHeightKey to sh) + if (tagged) mapOf<Any?, Any?>(AVVideoColorPropertiesKey to mapOf<Any?, Any?>(AVVideoColorPrimariesKey to AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey to AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey to AVVideoYCbCrMatrix_ITU_R_709_2)) else emptyMap()).apply { setTransform(turn); setExpectsMediaDataInRealTime(false) }
         val feed = AVAssetWriterInputPixelBufferAdaptor.assetWriterInputPixelBufferAdaptorWithAssetWriterInput(into, sourcePixelBufferAttributes = null)
         writer.addInput(into); check(writer.startWriting()) { "no se crea el vídeo: ${writer.error?.localizedDescription}" }; writer.startSessionAtSourceTime(CMTimeMake(0, 30))
         // Añadir un fotograma con el grabador sin sitio cierra la app: se espera un minuto y, si no, se dice por qué.
@@ -215,10 +220,13 @@ object VideoCheck {
      */
     private fun sameTone(name: String, plain: VideoPlan, dir: String, say: (String) -> Unit, tell: (Boolean, String) -> Unit) {
         val own = plain.copy(parts = plain.parts.map { it.copy(color = PhotoEdit()) })
-        val lights = listOf(plain, own).map { p -> val s = Screen(p, dir); s.shot(say)?.light.also { s.close() } }
+        val seen = listOf(plain, own).map { p -> val s = Screen(p, dir); s.shot(say).also { s.close() } }; val lights = seen.map { it?.light }
         val files = listOf(plain to "apple", own to "propio").map { (p, k) -> val o = "$dir/tono-$k.mp4"; VideoEngine.export(p, dir, o, 2_000_000, { true }, {})?.let { say("DATO $name, exportar con el compositor $k: $it") }; o }
-        val said = files.map { still(it)?.light }; val kept = files.map(::luma)
+        val stills = files.map(::still); val said = stills.map { it?.light }; val kept = files.map(::luma)
         fun near(l: List<Number?>, by: Double) = l.all { it != null } && abs(l[0]!!.toDouble() - l[1]!!.toDouble()) <= by
+        // El brillo medio puede cuadrar con los colores cambiados: también se comparan rojo, verde y azul en cinco sitios.
+        fun hues(where: String, l: List<Shot?>) { val (a, b) = l.map { it?.tones }; tell(a != null && b != null && a.zip(b).all { (x, y) -> abs(x - y) <= 6 }, "$name, mismos colores $where: $a y $b") }
+        hues("en la vista previa", seen); hues("exportado", stills)
         tell(near(lights, 2.0), "$name, mismo tono en la vista previa: luz ${lights.map { it?.roundToInt() }}")
         tell(near(said, 2.0) && near(kept, 2.0), "$name, mismo tono exportado: luz ${said.map { it?.roundToInt() }}, brillo guardado $kept")
     }
@@ -242,6 +250,8 @@ object VideoCheck {
             CGImageRelease(upright)
             tell(VideoEngine.paints, "el compositor de Swift está puesto")
             val dir = NSTemporaryDirectory().trimEnd('/') + "/prueba-video"; NSFileManager.defaultManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+            film("$dir/etiquetado.mov", LONG, SHORT, turns[0], tagged = true); val (marked, why) = VideoEngine.info("$dir/etiquetado.mov")
+            if (marked == null) tell(false, "etiquetado: no se abre ${why.orEmpty()}") else sameTone("etiquetado", VideoPlan.of(VideoEdit(listOf(VideoClip(1, "etiquetado.mov", 0, marked.duration))), listOf(marked))!!, dir, say, ::tell)
             for ((form, size) in listOf("horizontal" to (LONG to SHORT), "vertical" to (SHORT to LONG))) for ((n, t) in turns.withIndex()) autoreleasepool {
                 val file = "$form-$n.mov"; val (w, h) = size; film("$dir/$file", w, h, t); val name = "$form ${t.name}"
                 val (src, no) = VideoEngine.info("$dir/$file"); tell(src?.width == w && src.height == h, "$name: mide ${src?.width} × ${src?.height} ${no.orEmpty()}")

@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar
+- Vídeo: poner color ya no debería aclarar la imagen por sí solo (pendiente de comprobar en el simulador y en un iPhone).
+
 ## iPhone 0.20.0 (23) · 28-dic-2026 · versión de prueba, sin publicar
 
 Reúne los apartados «Sin publicar» y «Sin versión» de abajo, hasta la 0.19.0 (22). Sin probar en un iPhone:
