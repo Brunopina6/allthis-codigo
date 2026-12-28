@@ -20,6 +20,7 @@ import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_sync
 import platform.posix.usleep
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -228,12 +229,16 @@ object VideoCheck {
         fun hues(where: String, l: List<Shot?>) { val (a, b) = l.map { it?.tones }; tell(a != null && b != null && a.zip(b).all { (x, y) -> abs(x - y) <= 6 }, "$name, mismos colores $where: $a y $b") }
         hues("en la vista previa", seen); hues("exportado", stills)
         // Con ajustes de verdad: la cuenta común sobre lo que da el de Apple. Uno solo con la matriz y otro también con la tabla de color.
+        // La imagen que se lee aquí ya está pasada a sRGB, y los ajustes actúan sobre lo guardado (Rec. 709, que iOS lee con una curva de 1,961): se va y se
+        // vuelve. Sin eso salían hasta 9 de diferencia (52248110264); con eso, 3.
+        fun kept709(s: Float) = (if (s <= 0.04045f) s / 12.92f else ((s + 0.055f) / 1.055f).pow(2.4f)).pow(1 / 1.961f)
+        fun shown(v: Float) = v.pow(1.961f).let { if (it <= 0.0031308f) it * 12.92f else 1.055f * it.pow(1 / 2.4f) - 0.055f }
         for ((what, e) in listOf("exposición" to tint, "contraste e intensidad" to PhotoEdit(contrast = 0.3f, tone = PhotoTone(vibrance = 0.6f)))) {
-            val must = seen[0]?.tones?.chunked(3)?.flatMap { c -> val m = PhotoColor.first(e); val v = c.map { it / 255f }; val out = FloatArray(3)
+            val must = seen[0]?.tones?.chunked(3)?.flatMap { c -> val m = PhotoColor.first(e); val v = c.map { kept709(it / 255f) }; val out = FloatArray(3)
                 for (i in 0..2) out[i] = (m[i * 5] * v[0] + m[i * 5 + 1] * v[1] + m[i * 5 + 2] * v[2] + m[i * 5 + 4]).coerceIn(0f, 1f)
-                ToneMap.of(e)?.apply(out[0], out[1], out[2], out); out.map { (it * 255).roundToInt() } }
+                ToneMap.of(e)?.apply(out[0], out[1], out[2], out); out.map { (shown(it) * 255).roundToInt() } }
             val s = Screen(plain.copy(parts = plain.parts.map { it.copy(color = e) }), dir); val got = s.shot(say)?.tones; s.close()
-            tell(must != null && got != null && must.zip(got).all { (x, y) -> abs(x - y) <= 8 }, "$name, $what: tenía que dar $must y da $got")
+            tell(must != null && got != null && must.zip(got).all { (x, y) -> abs(x - y) <= 5 }, "$name, $what: tenía que dar $must y da $got")
         }
         tell(near(lights, 2.0), "$name, mismo tono en la vista previa: luz ${lights.map { it?.roundToInt() }}")
         tell(near(said, 2.0) && near(kept, 2.0), "$name, mismo tono exportado: luz ${said.map { it?.roundToInt() }}, brillo guardado $kept")

@@ -1,5 +1,11 @@
 # Progreso
 
+## Prueba más estricta en iOS 26.5: 52248110264 (28-dic-2026)
+- El primer intento no llegó a empezar: GitHub no tenía un Mac libre. En el segundo pasaron 4 pruebas de 5.
+- **Tildes, fallo confirmado:** iOS devuelve «Nómina» con la tilde separada aunque se guarde junta. Con el arreglo de `6443b5c`, CleanThis lo reconoce como el mismo archivo.
+- `testElColorNoGiraElVideo` falló en 3 comprobaciones de contraste e intensidad (hasta 9 de 255). **La cuenta mal hecha era la de la prueba:** usaba valores de pantalla (sRGB) y los ajustes actúan sobre los guardados (Rec. 709). Rehecha con los 60 valores medidos, la diferencia máxima es 3. El motor no se ha cambiado; el margen de la prueba baja de 8 a 5.
+- Límite: por esa misma razón, un ajuste en un vídeo puede quedar unos pocos puntos distinto que en una foto.
+
 ## Todas las pruebas del PC antes de la IPA 0.21.0 (24) (28-dic-2026)
 - **Commit `a1eb75c`: 241 clases descubiertas y ejecutadas, 3.370 pruebas, 3.368 bien, 0 mal, 2 omitidas:** `BuscadorArchivosTest.redReal` (necesita internet) y `RecorridosTest.archivosReales` (necesita archivos reales). Incluye las de desbloqueo y privacidad. Alcance: `desktopTest` de `ios-shared`.
 
@@ -18,7 +24,7 @@
 - La prueba compara ahora también rojo, verde y azul en cinco sitios, y añade un vídeo etiquetado como Rec. 709.
 - **Demostrado en el simulador (iOS 26.5), 52239102483, commit `9356658`:** con los mandos a cero, brillo guardado 109 y 108 (antes 109 y 124), luz 118 y 118, y los mismos rojo, verde y azul con un margen de 1, en la vista previa y exportado, en tres vídeos. `testElColorNoGiraElVideo`, `testEnPantallaNoSeGira` y las 3 de `SheetLockTests`, bien.
 - Tras la revisión, la prueba añade un vídeo con matriz 601 y compara los ajustes de verdad (con y sin tabla de color) con la cuenta común.
-- **Pendiente:** esa ampliación en el simulador, y un vídeo real (también HDR) en un iPhone.
+- **Pendiente:** un vídeo real (también HDR) en un iPhone.
 - iOS 27.0 en GitHub se atascó dos veces sin ejecutar ninguna prueba (52199583273 y 52219325367): la 0.20.0 no está comprobada ahí.
 
 ## 28-dic-2026 · El simulador de iOS 27.0 se atasca; el tono se mide en iOS 26.5
