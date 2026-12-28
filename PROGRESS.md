@@ -1,5 +1,10 @@
 # Progreso
 
+## Pagar antes varios préstamos (28-dic-2026, hecho en el PC)
+- Con dos préstamos o más, en «Préstamos e hipotecas» sale una tarjeta: se escribe un extra al mes y dice cuánto se ahorra y cuándo se termina, empezando por el más pequeño o por el de más interés. No guarda ni paga nada, y avisa de que no lleva las comisiones del banco.
+- `data/PayoffPlan.kt` usa el interés mensual del cuadro de siempre. `PlanDeudasTest` 6 de 6: sin extra da los mismos meses e intereses que el cuadro, y un caso hecho a mano. `PlanDeudasPantallaTest` 4 de 4, a 320 y 430 y con letra al 200 %.
+- Límites: no lleva los cambios de tipo futuros (lo dice), y las deudas entre personas no entran. Sin probar en un iPhone. No va en la IPA 0.21.0 (24).
+
 ## Caducidades de los documentos en el calendario de AllThis (28-dic-2026, hecho en el PC)
 - El día que caduca un documento sale en mes, semana, día y agenda, y al tocarlo se abre. Antes solo llegaba al Calendario de Apple. Con Documentos cerrada no sale. Los de la bóveda no salen.
 - `CalendarioCaducidadesTest`: 2 de 3 fallaban antes; ahora 3 de 3. Repetidas 9 clases de agenda, calendario y arquitectura, bien.

@@ -908,6 +908,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                                     if (k == "payslip" || k == com.allthis.ios.data.Cert10TLogic.KIND) com.allthis.core.designsystem.component.SubtleButton("Certificado 10-T y cuadre con las nóminas ›", { go(Screen.Cert10T) }, Modifier.testTag("ir-10t"))
                                     if (k == "inbox") com.allthis.ios.ui.InboxCaptureCard(store, go)
                                     if (k == "subscription") com.allthis.ios.ui.SubSuggestionsCard(data, store)
+                                    if (k == "loan") com.allthis.ios.ui.PayoffCard(data)
                                     if (k == "vehicle" || k == "refuel" || k == com.allthis.ios.data.Fines.KIND) com.allthis.core.designsystem.component.SubtleButton("Mi garaje: fichas, mantenimiento y consumo ›", { go(Screen.Garage) })
                                     if (k == "drive") com.allthis.core.designsystem.component.SubtleButton("Resumen del mes, coste por km y CSV ›", { go(Screen.GarageTrips) }, Modifier.testTag("ir-resumen-trayectos"))
                                     // En Aparcamiento, solo sin coche aparcado (con él, la tarjeta del coche y el mapa van primero; se llega también desde Trayectos).

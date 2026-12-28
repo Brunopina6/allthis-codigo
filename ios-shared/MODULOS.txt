@@ -6,7 +6,7 @@
 base: Store StoreMore Models AppLogo Format NumInput Files LocalFiles AppDisk TechLog HostEnv DatosSeguros AndroidCrypto SecretStore Haptics MediaSave PlainSpaces NodeLock AppLock SystemSheets Trash Lots Prefs OwnNodes CaptureStore SensitiveClip
 agenda: Agenda AgendaMejoras AgendaReview Birthdays Ics OwnCalendar AppleCalendar RRule NextDay TaskPatterns TaskLots NoteLots
 avisos: ShiftAlarms Reminders MoreReminders NotificationActions DeliveryLog AlarmLedger AvisosAuto AvisosFallos AvisosFiables Digests WeakDigests DaySummary
-finanzas: Finance FinanceMejoras FinanceReview BankFiles ExpenseCapture ExpenseRecovery PendingExpense ExpectedCharges Forecast MoneyPlan MonthReport Receipts SpendAnomaly SpendCuts SubDetect ShotInbox AppleReminders ReminderInbox
+finanzas: Finance FinanceMejoras FinanceReview BankFiles ExpenseCapture ExpenseRecovery PendingExpense ExpectedCharges Forecast MoneyPlan PayoffPlan MonthReport Receipts SpendAnomaly SpendCuts SubDetect ShotInbox AppleReminders ReminderInbox
 trabajo: Work Shifts WorkReview Payslips Cert10T
 ciclo: CycleDiary CycleInsights CycleIntimacy CycleReminders CycleReport CycleStats CycleStore
 documentos: Documents DocFields DocsPolish DocsReview PdfLock PdfSign PdfTools Vault VaultBackup DocPages DocPicture PdfPaint PageZoom DocValues DocDiff DocCompare DocLots
