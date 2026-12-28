@@ -114,6 +114,7 @@ internal fun CalendarScreen(data: AppData, store: Store, go: (Screen) -> Unit, b
             CalKind.EVENT -> go(Screen.CountdownEdit(it.refId))
             CalKind.ENTRY -> go(Screen.EntryEdit(it.refId, it.date.toString())) // el día abierto: para borrar solo esa ocurrencia
             CalKind.RECORD -> go(Screen.RecordEdit(it.kindKey, it.refId))
+            CalKind.DOC -> go(Screen.Documents(it.refId))
             CalKind.APPLE -> appleMsg = "«${it.title}» es del Calendario de Apple: se cambia en la app Calendario."
         }
     }
@@ -190,7 +191,7 @@ internal fun CalendarScreen(data: AppData, store: Store, go: (Screen) -> Unit, b
                     val end = today.plus(AgendaCalendar.agendaDays, DateTimeUnit.DAY)
                     val all = AgendaCalendar.items(data, today, end, apple).groupBy { it.date }
                     item(key = "agenda") { Text("De hoy a ${Format.date(end.toString())}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.InkSoft) }
-                    if (all.isEmpty()) item(key = "agenda-vacia") { EmptyState(AllThisIcons.Agenda, "Nada en los próximos ${AgendaCalendar.agendaDays} días", "Las tareas con fecha, las cuentas atrás, las citas y los registros con fecha salen aquí.") }
+                    if (all.isEmpty()) item(key = "agenda-vacia") { EmptyState(AllThisIcons.Agenda, "Nada en los próximos ${AgendaCalendar.agendaDays} días", "Las tareas con fecha, las cuentas atrás, las citas, los registros con fecha y los documentos que caducan salen aquí.") }
                     all.forEach { (day, list) ->
                         item(key = "a-$day") { DayHeader(day, today, relative = true) }
                         items(list, key = { "a-$day-${it.kind}-${it.refId}" }) { ItemRow(it, open) }
@@ -306,7 +307,7 @@ private fun ItemRow(it: CalItem, open: (CalItem) -> Unit) {
     AllThisCard(Modifier.fillMaxWidth(), onClick = { open(it) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                when (it.kind) { CalKind.TASK -> AllThisIcons.Reminders; CalKind.EVENT -> AllThisIcons.Countdown; CalKind.ENTRY -> AllThisIcons.Calendar; CalKind.RECORD -> AllThisIcons.Notes; CalKind.APPLE -> AllThisIcons.CalendarToday },
+                when (it.kind) { CalKind.TASK -> AllThisIcons.Reminders; CalKind.EVENT -> AllThisIcons.Countdown; CalKind.ENTRY -> AllThisIcons.Calendar; CalKind.RECORD -> AllThisIcons.Notes; CalKind.APPLE -> AllThisIcons.CalendarToday; CalKind.DOC -> AllThisIcons.Files },
                 null, tint = AllThisColors.SageDark, modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(10.dp))

@@ -1,5 +1,11 @@
 # Progreso
 
+## Caducidades de los documentos en el calendario de AllThis (28-dic-2026, hecho en el PC)
+- El día que caduca un documento sale en mes, semana, día y agenda, y al tocarlo se abre. Antes solo llegaba al Calendario de Apple. Con Documentos cerrada no sale. Los de la bóveda no salen.
+- `CalendarioCaducidadesTest`: 2 de 3 fallaban antes; ahora 3 de 3. Repetidas 9 clases de agenda, calendario y arquitectura, bien.
+- No va en la IPA 0.21.0 (24).
+- iOS 27.0, segundo intento de 52259231888: GitHub volvió a no tener un Mac libre y no empezó. No se repite por ahora.
+
 ## IPA 0.21.0 (24) hecha: 52259231888, commit `c228412` (28-dic-2026)
 - 43.798.946 bytes, SHA-256 `7861b2bd835bc258e82021f566879bca766e2d91fd5041693b4e1be3b39c1d40`, igual al publicado por la ejecución. Contenido revisado: versión, iOS 17.0 como mínimo, arm64, sin firmar, sin código de pruebas ni claves. Sin publicar.
 - `pantalla` (iOS 26.5), 5 de 5: color exacto con y sin ajustes (diferencia máxima 3 de 255), orientación, tildes y las 3 de hojas.

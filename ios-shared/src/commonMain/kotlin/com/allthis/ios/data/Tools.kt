@@ -309,7 +309,7 @@ object Daily {
         if (tasks.isNotEmpty()) out += "${tasks.size} tarea${if (tasks.size == 1) "" else "s"}: " + tasks.take(3).joinToString(", ") { it.title }
         // Las cuentas atrás que se repiten cuentan el día de cada ocurrencia.
         d.events.filter { Countdowns.next(it, LocalDateTime(day, kotlinx.datetime.LocalTime(0, 0))) == day }.forEach { out += "Hoy: ${it.title}" }
-        AgendaCalendar.items(d.copy(tasks = emptyList(), events = emptyList(), records = emptyList()), day, day).forEach { out += "Cita: ${it.title}" + (it.time?.let { t -> " a las $t" } ?: "") }
+        AgendaCalendar.items(d.copy(tasks = emptyList(), events = emptyList(), records = emptyList(), docs = emptyList()), day, day).forEach { out += "Cita: ${it.title}" + (it.time?.let { t -> " a las $t" } ?: "") }
         // Sin datos de salud (medicación, citas, ciclo ni ficha): este resumen se comparte o se puede enviar al servidor propio.
         // Las fechas antiguas de alguien que ya está en Familia no se repiten: ya sale su cuenta atrás.
         val inFamily = Family.coveredLegacy(d)

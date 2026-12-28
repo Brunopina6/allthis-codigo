@@ -540,7 +540,7 @@ internal object Tasks {
     }
 }
 
-internal enum class CalKind(val label: String) { TASK("Tarea"), EVENT("Cuenta atrás"), ENTRY("Cita"), RECORD("Registro"), APPLE("Calendario de Apple") }
+internal enum class CalKind(val label: String) { TASK("Tarea"), EVENT("Cuenta atrás"), ENTRY("Cita"), RECORD("Registro"), APPLE("Calendario de Apple"), DOC("Documento") }
 
 /** Lo que se ve en el calendario. [kindKey]: tipo de registro (para abrirlo). */
 internal data class CalItem(
@@ -584,7 +584,7 @@ internal object AgendaCalendar {
             .filter { d -> if (time == null) d >= now.date else LocalDateTime(d, time) >= now }.take(n)
     }
 
-    /** Tareas, cuentas atrás (con sus repeticiones), citas y registros con fecha entre [from] y [to]. */
+    /** Tareas, cuentas atrás (con sus repeticiones), citas, registros con fecha y caducidades de documentos entre [from] y [to]. */
     // [apple]: eventos del Calendario de Apple (solo lectura y sin repetir lo que ya está en AllThis).
     fun items(d: AppData, from: LocalDate, to: LocalDate, apple: List<AppleEvent> = emptyList()): List<CalItem> {
         val out = mutableListOf<CalItem>()
@@ -608,6 +608,11 @@ internal object AgendaCalendar {
         d.records.forEach { r ->
             val day = isoDate(r.date) ?: return@forEach
             if (day in from..to) out += CalItem(day, null, r.title, CalKind.RECORD, r.id, r.done, RecordSpecs.kind(r.kind)?.tab.orEmpty(), kindKey = r.kind)
+        }
+        // El día que caduca cada documento, avise o no.
+        d.docs.forEach { doc ->
+            val day = isoDate(doc.expires) ?: return@forEach
+            if (day in from..to) out += CalItem(day, null, "Caduca: ${doc.title}", CalKind.DOC, doc.id)
         }
         return out.sortedWith(compareBy<CalItem>({ it.date }, { it.time ?: "" }, { it.kind.ordinal }, { it.title.lowercase() }))
     }

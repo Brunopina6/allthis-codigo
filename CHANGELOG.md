@@ -1,5 +1,8 @@
 # Changelog
 
+## Sin publicar
+- Calendario: los documentos salen el día que caducan.
+
 ## iPhone 0.21.0 (24) · 28-dic-2026 · versión de prueba, sin publicar
 - CleanThis ya no deja tirar documentos ni fotos que AllThis está usando, y no enseña sus nombres con la sección cerrada.
 - Vídeo: poner color ya no aclara la imagen por sí solo (comprobado en el iPhone simulado con iOS 26.5; pendiente en un iPhone).
