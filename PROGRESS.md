@@ -1,5 +1,12 @@
 # Progreso
 
+## IPA 0.21.0 (24) hecha: 52259231888, commit `c228412` (28-dic-2026)
+- 43.798.946 bytes, SHA-256 `7861b2bd835bc258e82021f566879bca766e2d91fd5041693b4e1be3b39c1d40`, igual al publicado por la ejecución. Contenido revisado: versión, iOS 17.0 como mínimo, arm64, sin firmar, sin código de pruebas ni claves. Sin publicar.
+- `pantalla` (iOS 26.5), 5 de 5: color exacto con y sin ajustes (diferencia máxima 3 de 255), orientación, tildes y las 3 de hojas.
+- Entre `a1eb75c` (todas las pruebas del PC) y `c228412` solo cambian este archivo y `VideoCheck.kt`, que no va en la IPA.
+- `simulador` (iOS 27.0): no empezó, GitHub no tenía un Mac libre. **iOS 27.0 y el recorrido completo de la app siguen sin comprobar con esta versión.**
+- **Sin probar en un iPhone:** vídeo real, sobre todo HDR; fluidez; exportar.
+
 ## Prueba más estricta en iOS 26.5: 52248110264 (28-dic-2026)
 - El primer intento no llegó a empezar: GitHub no tenía un Mac libre. En el segundo pasaron 4 pruebas de 5.
 - **Tildes, fallo confirmado:** iOS devuelve «Nómina» con la tilde separada aunque se guarde junta. Con el arreglo de `6443b5c`, CleanThis lo reconoce como el mismo archivo.
