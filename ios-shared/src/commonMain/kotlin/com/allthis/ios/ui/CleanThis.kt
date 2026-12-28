@@ -40,6 +40,7 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.ThemeState
 import com.allthis.ios.data.AppData
 import com.allthis.ios.data.AppDisk
+import com.allthis.ios.data.Biometrics
 import com.allthis.ios.data.CleanDupes
 import com.allthis.ios.data.DupeReview
 import com.allthis.ios.data.CleanHistory
@@ -49,6 +50,7 @@ import com.allthis.ios.data.CleanThis
 import com.allthis.ios.data.DiskArea
 import com.allthis.ios.data.DiskSpace
 import com.allthis.ios.data.MagicBytes
+import com.allthis.ios.data.NodeLock
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.Trash
 import com.allthis.ios.data.TrashEntry
@@ -95,6 +97,8 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
     // Revisión de duplicados uno a uno (como `ReviewSwiper` de Android); null = no se está revisando.
     var review by rememberField<DupeReview?>(null)
     val inUse = CleanThis.inUse(data)
+    val open by NodeLock.unlocked.collectAsState()
+    val locked = NodeLock.locked(data, open, Biometrics.kind() != null)
 
     /** Apunta la limpieza en el historial con el espacio libre MEDIDO antes y después (sin rutas ni nombres). */
     fun record(kind: String, count: Int, bytes: Long, before: DiskSpace?) {
@@ -190,7 +194,7 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
                 CleanTab.LARGE -> {
                     item { ChoiceChips(sizes, minMb, { "≥ $it MB" }, { minMb = it }) }
                     if (visible.isEmpty() && !scanning) item { Text("No hay archivos de AllThis de $minMb MB o más.", color = AllThisColors.InkSoft) }
-                    items(visible, key = { "g-" + it.path }) { ItemRow(it, it.path in selected) { on -> selected = if (on) selected + it.path else selected - it.path } }
+                    items(visible, key = { "g-" + it.path }) { ItemRow(it, locked, it.path in selected) { on -> selected = if (on) selected + it.path else selected - it.path } }
                 }
                 CleanTab.DUPES -> {
                     item {
@@ -223,7 +227,7 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
                         } }
                     }
                     review?.let { rv -> item(key = "revision-uno-a-uno") {
-                        DupeReviewCard(rv, { review = it }, onMove = { chosen ->
+                        DupeReviewCard(rv, locked, { review = it }, onMove = { chosen ->
                             // Lo elegido pasa a la selección y se pide la misma confirmación de siempre (nada se mueve sin ella).
                             val reviewed = rv.items.map { it.path }.toSet()
                             selected = selected - reviewed + chosen.map { it.path }
@@ -233,7 +237,7 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     } }
                     if (review == null) dupes.orEmpty().forEachIndexed { gi, g ->
                         item(key = "dg-$gi") { Text("Grupo ${gi + 1}: ${g.size} copias de ${MagicBytes.size(g.first().size)}", style = MaterialTheme.typography.labelLarge, color = AllThisColors.Ink, modifier = Modifier.testTag("grupo-duplicados")) }
-                        items(g, key = { "d-$gi-" + it.path }) { ItemRow(it, it.path in selected) { on -> selected = if (on) selected + it.path else selected - it.path } }
+                        items(g, key = { "d-$gi-" + it.path }) { ItemRow(it, locked, it.path in selected) { on -> selected = if (on) selected + it.path else selected - it.path } }
                     }
                 }
                 CleanTab.TEMP -> {
@@ -245,14 +249,14 @@ fun CleanThisScreen(data: AppData, store: Store, onBack: () -> Unit) {
                     }
                     item { Text("Temporales y caché de AllThis (tmp/ y Caches/): se pueden volver a generar.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
                     if (visible.isEmpty() && !scanning) item { Text("No hay temporales.", color = AllThisColors.InkSoft) }
-                    items(visible, key = { "t-" + it.path }) { ItemRow(it, it.path in selected) { on -> selected = if (on) selected + it.path else selected - it.path } }
+                    items(visible, key = { "t-" + it.path }) { ItemRow(it, locked, it.path in selected) { on -> selected = if (on) selected + it.path else selected - it.path } }
                 }
                 CleanTab.TRASH -> {
                     if (trash.isEmpty()) item { EmptyState(AllThisIcons.Delete, "Papelera vacía", "Lo que muevas aquí desde CleanThis o File Finder se puede restaurar.") }
-                    items(trash, key = { "p-" + it.id }) { e -> TrashRow(e, e.id in trashSel, { on -> trashSel = if (on) trashSel + e.id else trashSel - e.id }) {
+                    items(trash, key = { "p-" + it.id }) { e -> TrashRow(e, locked, e.id in trashSel, { on -> trashSel = if (on) trashSel + e.id else trashSel - e.id }) {
                         val ok = Trash.restore(e.id)
                         if (ok) store.addCleanRecord(CleanRecord(Store.now(), CleanRecord.RESTORED, 1, e.size))
-                        msg = if (ok) "Restaurado: ${e.rel.substringAfterLast('/')}" else "No se pudo restaurar."
+                        msg = if (ok) "Restaurado: ${CleanThis.shownName(e.area, e.rel, data.lockedNodes.toSet())}" else "No se pudo restaurar."
                         trash = Trash.entries(); trashSel = trashSel - e.id; scan()
                     } }
                     if (trash.isNotEmpty()) item {
@@ -321,13 +325,13 @@ private fun SpaceCard(space: DiskSpace?, mine: Long, inTrash: Long) {
 }
 
 @Composable
-private fun ItemRow(it: CleanItem, checked: Boolean, onCheck: (Boolean) -> Unit) {
+private fun ItemRow(it: CleanItem, locked: Set<String>, checked: Boolean, onCheck: (Boolean) -> Unit) {
     AllThisCard(Modifier.fillMaxWidth().testTag(if (it.selectable) "archivo-limpiable" else "archivo-protegido")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Los protegidos no tienen casilla: nunca se pueden seleccionar.
             if (it.selectable) Checkbox(checked, onCheck, modifier = Modifier.testTag("marcar-${it.name}"))
             Column(Modifier.weight(1f)) {
-                Text(it.name, color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(CleanThis.shownName(it.area.key, it.rel, locked), color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${it.area.label} · ${it.rel.substringBeforeLast('/', "").ifBlank { "carpeta principal" }} · ${MagicBytes.size(it.size)} · ${formatMillis(it.modified)}",
                     style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 it.protectedReason?.let { r -> Text("Protegido: $r", style = MaterialTheme.typography.bodySmall, color = AllThisColors.SageDark) }
@@ -337,12 +341,12 @@ private fun ItemRow(it: CleanItem, checked: Boolean, onCheck: (Boolean) -> Unit)
 }
 
 @Composable
-private fun TrashRow(e: TrashEntry, checked: Boolean, onCheck: (Boolean) -> Unit, onRestore: () -> Unit) {
+private fun TrashRow(e: TrashEntry, locked: Set<String>, checked: Boolean, onCheck: (Boolean) -> Unit, onRestore: () -> Unit) {
     AllThisCard(Modifier.fillMaxWidth().testTag("en-papelera")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked, onCheck, modifier = Modifier.testTag("marcar-papelera-${e.rel.substringAfterLast('/')}"))
             Column(Modifier.weight(1f)) {
-                Text(e.rel.substringAfterLast('/'), color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(CleanThis.shownName(e.area, e.rel, locked), color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${MagicBytes.size(e.size)} · movido ${formatMillis(e.at)}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
             }
             SubtleButton("Restaurar", onRestore, Modifier.testTag("restaurar-${e.rel.substringAfterLast('/')}"), icon = AllThisIcons.Restore)
@@ -363,7 +367,7 @@ private fun ConfirmDialog(text: String, action: String, onCancel: () -> Unit, on
 
 /** Tarjeta de la revisión uno a uno de duplicados: la copia actual, cuál se conserva, decidir y deshacer. */
 @Composable
-private fun DupeReviewCard(rv: DupeReview, onChange: (DupeReview) -> Unit, onMove: (List<CleanItem>) -> Unit, onClose: () -> Unit) {
+private fun DupeReviewCard(rv: DupeReview, locked: Set<String>, onChange: (DupeReview) -> Unit, onMove: (List<CleanItem>) -> Unit, onClose: () -> Unit) {
     AllThisCard(Modifier.fillMaxWidth().testTag("revision-duplicados")) {
         Text("Revisar uno a uno", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, fontWeight = FontWeight.SemiBold)
         val total = rv.items.size
@@ -372,9 +376,10 @@ private fun DupeReviewCard(rv: DupeReview, onChange: (DupeReview) -> Unit, onMov
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.testTag("progreso-revision"))
         val cur = rv.current
         if (cur != null) {
-            Text(cur.name, style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("revision-actual"))
-            Text("${MagicBytes.size(cur.size)} · ${formatMillis(cur.modified)} · ${cur.rel}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
-            rv.keptFor[cur.path]?.let { k -> Text("Se conserva la copia «${k.name}» (${formatMillis(k.modified)}).", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
+            fun name(i: CleanItem) = CleanThis.shownName(i.area.key, i.rel, locked)
+            Text(name(cur), style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("revision-actual"))
+            Text("${MagicBytes.size(cur.size)} · ${formatMillis(cur.modified)} · ${cur.area.label}/${cur.rel.substringBeforeLast('/', "")}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+            rv.keptFor[cur.path]?.let { k -> Text("Se conserva la copia «${name(k)}» (${formatMillis(k.modified)}).", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SubtleButton("Conservar", { onChange(rv.keep()) }, Modifier.weight(1f).testTag("revisar-conservar"), icon = AllThisIcons.Check)
                 SubtleButton("A la papelera", { onChange(rv.trash()) }, Modifier.weight(1f).testTag("revisar-papelera"), color = AllThisColors.Danger, icon = AllThisIcons.Delete)

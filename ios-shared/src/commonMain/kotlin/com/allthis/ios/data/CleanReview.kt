@@ -103,8 +103,8 @@ object CleanHistory {
 object CleanDupes {
     enum class Keep(val label: String) { OLDEST("La más antigua"), NEWEST("La más reciente") }
 
-    /** Lo que se libera conservando una copia por grupo. */
-    fun reclaimable(groups: List<List<CleanItem>>): Long = groups.sumOf { g -> g.drop(1).sumOf { it.size } }
+    /** Lo que se libera conservando una copia por grupo, o todas las protegidas si hay varias. */
+    fun reclaimable(groups: List<List<CleanItem>>): Long = groups.sumOf { g -> val go = propose(g, Keep.OLDEST); g.sumOf { if (it.path in go) it.size else 0 } }
 
     /** Selección para un grupo conservando [keep] (o la protegida, que nunca se toca). */
     fun propose(group: List<CleanItem>, keep: Keep): Set<String> {

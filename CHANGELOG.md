@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- CleanThis ya no deja tirar documentos ni fotos que AllThis está usando, y no enseña sus nombres con la sección cerrada.
 - Vídeo: poner color ya no debería aclarar la imagen por sí solo (pendiente de comprobar en el simulador y en un iPhone).
 
 ## iPhone 0.20.0 (23) · 28-dic-2026 · versión de prueba, sin publicar

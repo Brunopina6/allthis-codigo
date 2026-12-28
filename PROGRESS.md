@@ -1,5 +1,12 @@
 # Progreso
 
+## CleanThis podía tirar documentos en uso (28-dic-2026, hecho en el PC)
+- **Fallo real, reproducido:** CleanThis solo protegía notas de voz, escaneos y PDF propios. Los archivos de Documentos, las fotos de cuentas atrás y aparcamientos y la foto de perfil se podían elegir, y «Buscar duplicados» marcaba el documento guardado si había una copia más antigua. Iban a la papelera de AllThis, de donde se pueden restaurar a su sitio.
+- Arreglo: `CleanThis.inUse` usa la misma lista que la copia de seguridad (`IPhoneBackup.filePaths`).
+- Sospecha S5, reproducida y corregida: con Documentos cerrada, CleanThis enseñaba los nombres de sus archivos, también en la papelera y en los temporales de compartir. Los de la bóveda no se enseñan nunca ahí.
+- `LimpiezaEnUsoTest`: 4 de 4 fallaban antes; ahora 4 de 4.
+- S4 (algo recibido con la app bloqueada se copia a «Recibido»): mirado en el código, es a propósito y no enseña nada. S6 (certificado del televisor, como hace adb): leído, sin comprobar.
+
 ## Vídeo: poner color lo aclaraba (28-dic-2026)
 - **Fallo real, confirmado en 52231590266** (iOS 26.5 simulado, `79904fb`): con el compositor propio y todos los mandos a cero, el brillo guardado en el archivo pasaba de 109 a 124, y lo mismo en la vista previa. Está en las IPA 0.18.0, 0.19.0 y 0.20.0. En esa ejecución las comprobaciones de orientación y las tres pruebas de hojas pasaron; solo falló el tono.
 - Arreglo: el compositor trabaja sin gestión de color de Core Image (`NSNull` en el fotograma y en el contexto, destino sin espacio de color). Los ajustes actúan sobre los valores Rec. 709 que entrega AVFoundation.

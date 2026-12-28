@@ -93,8 +93,20 @@ object CleanThis {
         }
     }
 
-    /** Archivos que usan las secciones de AllThis (rutas relativas a Documentos). */
-    fun inUse(d: AppData): Set<String> = d.files.map { it.path.trimStart('/') }.toSet()
+    /** Archivos que usan las secciones de AllThis (rutas relativas a Documentos): los mismos que lleva la copia de seguridad. */
+    fun inUse(d: AppData): Set<String> = IPhoneBackup.filePaths(d).map { it.trimStart('/') }.toSet()
+
+    internal const val COVERED = "Archivo de una sección protegida"
+    /**
+     * Cómo se enseña un archivo. Los de Documentos llevan su nombre de verdad, y los que se están compartiendo pueden llevar el de cualquier sección:
+     * con ella cerrada ([locked]) no se dice. Los de la bóveda, nunca.
+     */
+    fun shownName(area: String, rel: String, locked: Set<String>): String {
+        val r = rel.replace('\\', '/').trimStart('/'); val first = r.substringBefore('/')
+        val covered = if (area == DiskArea.DOCS.key) first == Docs.DIR && "files.documents" in locked
+            else first.startsWith(SharedTemp.vaultPrefix) || first.startsWith(SharedTemp.folderPrefix) && locked.isNotEmpty()
+        return if (covered) COVERED else r.substringAfterLast('/')
+    }
 
     data class GroupTotal(val group: FileGroup, val count: Int, val bytes: Long)
 
