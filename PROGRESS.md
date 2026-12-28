@@ -1,5 +1,13 @@
 # Progreso
 
+## 28-dic-2026 · Batería entera sobre AllEdit y un nombre partido en su inicio
+- Sobre el commit `23efded`: 255 clases y 3.490 pruebas descubiertas; 3.486 bien, 1 mal y 3 omitidas (`BuscadorArchivosTest.redReal`, `RecorridosTest.archivosReales`, que
+  necesitan red o archivos reales, y `FotoCapasPantallaTest.capturas`, que solo hace fotos cuando se piden y se pasó aparte).
+- La que falló (`MedidaMenusTest.normal`) tenía razón: en el inicio, «Plantillas» se partía en dos a 390 puntos y en casi todos los anchos de iPhone. Ahora se mide si la
+  palabra cabe al lado del icono y, si no, va debajo. Prueba nueva en nueve anchos y seis tamaños de letra: falla con el código anterior y pasa con este.
+- Repetidas después, en PC, EXIT 0: `MedidaMenusTest` 6, `AllEditPantallaTest` 12, `FotoCapasPantallaTest` 26, `ArquitecturaTest` 3. La batería entera se repetirá sobre
+  el commit final antes de la próxima IPA.
+
 ## 28-dic-2026 · AllEdit, E7 (primera parte): otra foto y logos encima de la foto
 - En Elementos y en «Añadir»: **Foto** (selector de Apple, una) y **Logo** (solo si hay alguno en «Mi estilo»). Se mueven, giran, recortan con marco, encuadran, ordenan y
   duplican como en Diseño. La foto elegida llega aunque el editor se cierre o la app se bloquee; se puede cancelar y deshacer.

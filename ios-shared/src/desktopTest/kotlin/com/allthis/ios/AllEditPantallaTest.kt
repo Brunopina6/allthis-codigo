@@ -57,6 +57,17 @@ class AllEditPantallaTest {
     private fun unVideo(n: String, t: Long) = VideoProjects.create(listOf(VideoFicticio.archivo(13.0, 1080, 1920)), n, t).first.getOrThrow().id
     private fun unDiseno(n: String, t: Long): String { val p = DesignProjects.create(n, 1080, 1350, t).getOrThrow(); return p.id }
 
+    /** Ninguna palabra partida ni cortada en los accesos, en los anchos de iPhone y con letra algo mayor de lo normal. */
+    @Test fun losAccesosNoPartenPalabras() { val mal = mutableListOf<String>()
+        for (w in listOf(320, 360, 375, 390, 393, 402, 414, 430, 440)) for (l in listOf(1f, 1.12f, 1.23f, 1.35f, 1.4f, 2f)) en(w, 844, l) {
+            for (t in listOf("alledit-video", "alledit-foto", "alledit-diseno", "alledit-plantillas")) { ve(t); val c = onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+                for (n in onAllNodes(hasAnyAncestor(hasTestTag(t)) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()) {
+                    val r = mutableListOf<androidx.compose.ui.text.TextLayoutResult>().also { n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(it) }.single(); val x = r.layoutInput.text.text
+                    if ((0 until r.lineCount - 1).any { val e = r.getLineEnd(it); x[e - 1].isLetter() && x[e].isLetter() }) mal += "$w letra $l: «$x» partido"
+                    if ((0 until r.lineCount).any { r.getLineRight(it) - r.getLineLeft(it) > minOf(r.size.width.toFloat(), c.width) + 1 } || r.multiParagraph.height > n.size.height + 2 || r.isLineEllipsized(r.lineCount - 1)) mal += "$w letra $l: «$x» cortado"
+                } } }
+        assertTrue(mal.isEmpty(), mal.joinToString("\n")) }
+
     @Test fun vacioEnseñaPorDondeEmpezar() = en {
         espera("alledit-vacio"); for (t in listOf("alledit-video", "alledit-foto", "alledit-diseno", "alledit-plantillas", "alledit-recortar", "alledit-mas").map { if (it == "alledit-recortar") "alledit-crop" else it }) assertTrue(hay(t), t)
         assertTrue(!hay("alledit-lupa"), "sin proyectos no hay nada que buscar"); assertTrue(!hay("alledit-filtro"))

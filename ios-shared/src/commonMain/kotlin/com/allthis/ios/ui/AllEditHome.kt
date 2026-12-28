@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -221,11 +222,14 @@ private fun Starts(big: Boolean, busy: Boolean, video: () -> Unit, photo: () -> 
     if (big) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Main("Nuevo vídeo", Icons.Outlined.Add, false, busy, "alledit-video", Modifier.fillMaxWidth().heightIn(min = 104.dp), video); Main("Editar foto", Icons.Outlined.Image, true, busy, "alledit-foto", Modifier.fillMaxWidth().heightIn(min = 104.dp), photo)
         Second("Nuevo diseño", Icons.Outlined.Draw, false, "alledit-diseno", Modifier.fillMaxWidth().heightIn(min = 56.dp), design); Second("Plantillas", Icons.Outlined.DashboardCustomize, false, "alledit-plantillas", Modifier.fillMaxWidth().heightIn(min = 56.dp), templates)
-    } else { val narrow = maxWidth < 340.dp
+    } else { val narrow = maxWidth < 340.dp; val share = if (narrow) 1.2f / 3.35f else 1.1f / 3.6f
+        // Al lado del icono (24 + 8, y 10 a cada lado) tiene que caber la palabra más larga; si no, va debajo.
+        val word = rememberTextMeasurer().measure("Plantillas", MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false).size.width
+        val above = with(LocalDensity.current) { ((maxWidth - 20.dp) * share - 52.dp).toPx() } < word + 1
         Row(Modifier.height(122.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Main("Nuevo vídeo", Icons.Outlined.Add, false, busy, "alledit-video", Modifier.weight(if (narrow) 1.15f else 1.5f).fillMaxHeight(), video); Main("Editar foto", Icons.Outlined.Image, true, busy, "alledit-foto", Modifier.weight(1f).fillMaxHeight(), photo)
             Column(Modifier.weight(if (narrow) 1.2f else 1.1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Second("Nuevo diseño", Icons.Outlined.Draw, narrow, "alledit-diseno", Modifier.fillMaxWidth().weight(1f), design); Second("Plantillas", Icons.Outlined.DashboardCustomize, narrow, "alledit-plantillas", Modifier.fillMaxWidth().weight(1f), templates)
+                Second("Nuevo diseño", Icons.Outlined.Draw, above, "alledit-diseno", Modifier.fillMaxWidth().weight(1f), design); Second("Plantillas", Icons.Outlined.DashboardCustomize, above, "alledit-plantillas", Modifier.fillMaxWidth().weight(1f), templates)
             }
         } }
 }
@@ -238,10 +242,10 @@ private fun Main(label: String, icon: ImageVector, second: Boolean, busy: Boolea
     Spacer(Modifier.height(8.dp)); Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = on, textAlign = TextAlign.Center)
 }
 
-/** [stacked]: en una pantalla estrecha, el icono encima, para que el nombre quepa entero. */
+/** [stacked]: si no cabe al lado, el icono encima, para que el nombre quepa entero. */
 @Composable
 private fun Second(label: String, icon: ImageVector, stacked: Boolean, tag: String, modifier: Modifier, onClick: () -> Unit) {
-    val m = modifier.pressable(onClick = onClick).allEditSoft().testTag(tag); val text: @Composable () -> Unit = { Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink, maxLines = if (stacked) 1 else 2, softWrap = !stacked) }
+    val m = modifier.pressable(onClick = onClick).allEditSoft().testTag(tag); val text: @Composable () -> Unit = { com.allthis.core.designsystem.component.FitText(label, MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), AllThisColors.Ink, oneLine = stacked) }
     if (stacked) Column(m.padding(horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) { AllEditIcon(icon, 21.dp); text() }
     else Row(m.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { AllEditIcon(icon, 24.dp); text() }
 }
