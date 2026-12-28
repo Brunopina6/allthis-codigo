@@ -112,8 +112,8 @@ object VideoCheck {
         Turned("90 sin desplazar", { _, _ -> CGAffineTransformMake(0.0, 1.0, -1.0, 0.0, 0.0, 0.0) }, true),
     )
 
-    /** Un vídeo de medio segundo que, derecho, mide [w] × [h]. [tagged]: dice que su color es Rec. 709, como los de una cámara. */
-    private fun film(path: String, w: Int, h: Int, t: Turned, tagged: Boolean = false) {
+    /** Un vídeo de medio segundo que, derecho, mide [w] × [h]. [tag]: qué dice de su color (primarios, curva y matriz), como los de una cámara. */
+    private fun film(path: String, w: Int, h: Int, t: Turned, tag: Triple<String?, String?, String?>? = null) {
         val sw = if (t.swaps) h else w; val sh = if (t.swaps) w else h; val turn = t.put(sw.toDouble(), sh.toDouble())
         // La esquina de lo que se ve, en (0, 0): solo para dibujar.
         val level = CGRectApplyAffineTransform(CGRectMake(0.0, 0.0, sw.toDouble(), sh.toDouble()), turn).useContents { CGAffineTransformConcat(turn, CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -origin.x, -origin.y)) }
@@ -124,7 +124,7 @@ object VideoCheck {
         CVPixelBufferUnlockBaseAddress(b, 0u)
         NSFileManager.defaultManager.removeItemAtPath(path, error = null)
         val writer = AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(path), fileType = AVFileTypeQuickTimeMovie, error = null)!!
-        val into = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to sw, AVVideoHeightKey to sh) + if (tagged) mapOf<Any?, Any?>(AVVideoColorPropertiesKey to mapOf<Any?, Any?>(AVVideoColorPrimariesKey to AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey to AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey to AVVideoYCbCrMatrix_ITU_R_709_2)) else emptyMap()).apply { setTransform(turn); setExpectsMediaDataInRealTime(false) }
+        val into = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to sw, AVVideoHeightKey to sh) + if (tag != null) mapOf<Any?, Any?>(AVVideoColorPropertiesKey to mapOf<Any?, Any?>(AVVideoColorPrimariesKey to tag.first, AVVideoTransferFunctionKey to tag.second, AVVideoYCbCrMatrixKey to tag.third)) else emptyMap()).apply { setTransform(turn); setExpectsMediaDataInRealTime(false) }
         val feed = AVAssetWriterInputPixelBufferAdaptor.assetWriterInputPixelBufferAdaptorWithAssetWriterInput(into, sourcePixelBufferAttributes = null)
         writer.addInput(into); check(writer.startWriting()) { "no se crea el vídeo: ${writer.error?.localizedDescription}" }; writer.startSessionAtSourceTime(CMTimeMake(0, 30))
         // Añadir un fotograma con el grabador sin sitio cierra la app: se espera un minuto y, si no, se dice por qué.
@@ -227,6 +227,14 @@ object VideoCheck {
         // El brillo medio puede cuadrar con los colores cambiados: también se comparan rojo, verde y azul en cinco sitios.
         fun hues(where: String, l: List<Shot?>) { val (a, b) = l.map { it?.tones }; tell(a != null && b != null && a.zip(b).all { (x, y) -> abs(x - y) <= 6 }, "$name, mismos colores $where: $a y $b") }
         hues("en la vista previa", seen); hues("exportado", stills)
+        // Con ajustes de verdad: la cuenta común sobre lo que da el de Apple. Uno solo con la matriz y otro también con la tabla de color.
+        for ((what, e) in listOf("exposición" to tint, "contraste e intensidad" to PhotoEdit(contrast = 0.3f, tone = PhotoTone(vibrance = 0.6f)))) {
+            val must = seen[0]?.tones?.chunked(3)?.flatMap { c -> val m = PhotoColor.first(e); val v = c.map { it / 255f }; val out = FloatArray(3)
+                for (i in 0..2) out[i] = (m[i * 5] * v[0] + m[i * 5 + 1] * v[1] + m[i * 5 + 2] * v[2] + m[i * 5 + 4]).coerceIn(0f, 1f)
+                ToneMap.of(e)?.apply(out[0], out[1], out[2], out); out.map { (it * 255).roundToInt() } }
+            val s = Screen(plain.copy(parts = plain.parts.map { it.copy(color = e) }), dir); val got = s.shot(say)?.tones; s.close()
+            tell(must != null && got != null && must.zip(got).all { (x, y) -> abs(x - y) <= 8 }, "$name, $what: tenía que dar $must y da $got")
+        }
         tell(near(lights, 2.0), "$name, mismo tono en la vista previa: luz ${lights.map { it?.roundToInt() }}")
         tell(near(said, 2.0) && near(kept, 2.0), "$name, mismo tono exportado: luz ${said.map { it?.roundToInt() }}, brillo guardado $kept")
     }
@@ -250,8 +258,10 @@ object VideoCheck {
             CGImageRelease(upright)
             tell(VideoEngine.paints, "el compositor de Swift está puesto")
             val dir = NSTemporaryDirectory().trimEnd('/') + "/prueba-video"; NSFileManager.defaultManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
-            film("$dir/etiquetado.mov", LONG, SHORT, turns[0], tagged = true); val (marked, why) = VideoEngine.info("$dir/etiquetado.mov")
-            if (marked == null) tell(false, "etiquetado: no se abre ${why.orEmpty()}") else sameTone("etiquetado", VideoPlan.of(VideoEdit(listOf(VideoClip(1, "etiquetado.mov", 0, marked.duration))), listOf(marked))!!, dir, say, ::tell)
+            for ((called, tag) in listOf("709" to Triple(AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrix_ITU_R_709_2), "601" to Triple(AVVideoColorPrimaries_SMPTE_C, AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrix_ITU_R_601_4))) {
+                film("$dir/color-$called.mov", LONG, SHORT, turns[0], tag); val (marked, why) = VideoEngine.info("$dir/color-$called.mov")
+                if (marked == null) tell(false, "vídeo $called: no se abre ${why.orEmpty()}") else sameTone("vídeo $called", VideoPlan.of(VideoEdit(listOf(VideoClip(1, "color-$called.mov", 0, marked.duration))), listOf(marked))!!, dir, say, ::tell)
+            }
             for ((form, size) in listOf("horizontal" to (LONG to SHORT), "vertical" to (SHORT to LONG))) for ((n, t) in turns.withIndex()) autoreleasepool {
                 val file = "$form-$n.mov"; val (w, h) = size; film("$dir/$file", w, h, t); val name = "$form ${t.name}"
                 val (src, no) = VideoEngine.info("$dir/$file"); tell(src?.width == w && src.height == h, "$name: mide ${src?.width} × ${src?.height} ${no.orEmpty()}")
