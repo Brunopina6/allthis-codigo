@@ -572,6 +572,7 @@ fun RecExtras(r: Rec, store: Store, go: (com.allthis.ios.Screen) -> Unit) {
         "pet" -> PetExtras(r, store)
         "routine" -> RoutineStepsCard(r, store)
         "errand" -> ErrandHistoryCard(r, store)
+        "lasttime" -> TurnsCard(r, store)
         "pantry" -> PantryEndCard(r, store)
         // Ficha de emergencia y contactos: llamar al teléfono guardado (como el «Llamar» de Android).
         "emergency", "contact" -> com.allthis.ios.data.Phone.dialable(r.place)?.let { tel ->

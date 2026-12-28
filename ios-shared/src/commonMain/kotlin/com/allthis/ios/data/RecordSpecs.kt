@@ -81,19 +81,20 @@ object RecordSpecs {
     val lastTime = KindSpec(
         "lasttime", "Última vez", "Añadir actividad",
         listOf(t("Actividad"), f(Field.DATE, "Última vez"), f(Field.EVERY_DAYS, "Repetir cada (número, opcional)"),
-            ex(LastTimeEvery.UNIT, "En", ExtraType.CHOICE, LastTimeEvery.units, hint = "Por ejemplo, 3 y «Meses» es cada 3 meses."), f(Field.NOTE, "Nota", multiline = true)),
+            ex(LastTimeEvery.UNIT, "En", ExtraType.CHOICE, LastTimeEvery.units, hint = "Por ejemplo, 3 y «Meses» es cada 3 meses."),
+            ex(Turns.KEY, "Turnos entre (opcional)", hint = "Nombres separados por comas, en orden. Cada vez que se marca hecha, le toca a la siguiente persona."), f(Field.NOTE, "Nota", multiline = true)),
         action = "Hecho hoy",
         badge = { r, today -> LastTimes.badge(r, today) },
         subtitle = { r ->
             val today = Format.today()
             r.date?.let { "Última: ${Format.date(it)} (${LastTimes.since(Days.parse(it), today).lowercase()})" + (LastTimeEvery.label(r)?.let { l -> " · $l" } ?: "") +
-                (LastTimes.averageDays(r)?.let { a -> " · media: cada $a días" } ?: "") } ?: "Sin hacer todavía"
+                (LastTimes.averageDays(r)?.let { a -> " · media: cada $a días" } ?: "") }.let { it ?: "Sin hacer todavía" } + (Turns.next(r)?.let { " · le toca a $it" } ?: "")
         },
         sortKey = { r, _ -> LastTimeEvery.next(r)?.toString() ?: r.date ?: "0000" },
         reminder = { r, today ->
             // Lo atrasado se avisa hoy; lo que nunca se hizo y tiene periodo, también hoy.
             val next = LastTimeEvery.next(r)?.toString() ?: if (r.date == null && r.everyDays != null) today.toString() else null
-            next?.let { maxOf(it, today.toString()) to "Ya toca: ${r.title}" }
+            next?.let { maxOf(it, today.toString()) to "Ya toca: ${r.title}" + (Turns.next(r)?.let { n -> " (le toca a $n)" } ?: "") }
         },
     )
     val habits = KindSpec(

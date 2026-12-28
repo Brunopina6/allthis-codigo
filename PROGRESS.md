@@ -1,5 +1,12 @@
 # Progreso
 
+## Tareas de casa por turnos (28-dic-2026, hecho en el PC)
+- En «¿Cuándo fue la última vez?», una actividad admite «Turnos entre» con varios nombres. Al marcarla hecha le toca a la siguiente persona; deshacer lo devuelve, y hay «Pasar el turno». Se dice a quién le toca en la lista, en el aviso y en el resumen.
+- El turno sale del historial. Cambiar la lista de nombres no se salta a nadie.
+- `TurnosTareasTest` 4 de 4 (320 y 430, letra al 200 %). Repetidas 9 clases de agenda, registros, avisos, importación y arquitectura, bien.
+- Límites: solo en este iPhone, no avisa a las demás personas. Dos veces el mismo día cuentan como una. Sin probar en un iPhone. No va en la IPA 0.21.0 (24).
+- De la lista del 22-dic ya existían el mantenimiento de la casa (Inventario), los trámites (Gestiones) y el ánimo (Diario). Siguen sin hacer: peso, entrenamientos, botiquín (revisar qué cubre Medicación), informe de síntomas en PDF, libros, tarjetas de estudio, patrimonio, ayuda para el IRPF y kit de 72 h.
+
 ## Presupuestos como sobres (28-dic-2026, hecho en el PC)
 - Cada presupuesto tiene «Acumular desde». Con una fecha, lo que sobra o falta pasa al mes siguiente desde ese mes, y Finanzas dice cuánto viene de antes. Vacío, todo sigue como estaba.
 - El Inicio y los avisos usan la misma cuenta. Un sobre que empieza el mes vacío no avisa hasta que se gasta algo.

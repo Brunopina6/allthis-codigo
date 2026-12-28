@@ -37,6 +37,7 @@ import com.allthis.ios.data.Rec
 import com.allthis.ios.data.RoutineDays
 import com.allthis.ios.data.RoutineSteps
 import com.allthis.ios.data.Store
+import com.allthis.ios.data.passTurn
 import com.allthis.ios.data.TripPlan
 import com.allthis.ios.data.TripStop
 import com.allthis.ios.data.addPackItem
@@ -180,6 +181,20 @@ internal fun PetExtras(r: Rec, store: Store) {
         }
         CardSaveButton(form, "Añadir cita", { store.addPetEvent(r.id, PetEvent("", kind, title, day, notify = notify)); title = "" },
             Modifier.fillMaxWidth().testTag("mascota-cita-anadir"), icon = AllThisIcons.Add)
+    }
+}
+
+/** A quién le toca una tarea por turnos y «Pasar el turno». */
+@Composable
+internal fun TurnsCard(r: Rec, store: Store) {
+    // Lo guardado, no lo que se está escribiendo en la ficha.
+    val saved = store.data.value.records.firstOrNull { it.id == r.id } ?: return
+    val order = com.allthis.ios.data.Turns.order(saved)
+    if (order.isEmpty()) return
+    AllThisCard(Modifier.fillMaxWidth().testTag("turnos")) {
+        ListTitle("Le toca a ${order.first()}")
+        Text("Después: " + order.drop(1).joinToString(", "), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
+        SubtleButton("Pasar el turno a ${order[1]}", { store.passTurn(r.id) }, Modifier.testTag("pasar-turno"))
     }
 }
 

@@ -45,8 +45,8 @@ internal object RecordBoard {
     fun moved(r: Rec, to: String): Rec =
         if (r.kind == "errand" && r.done && to !in closed) r.copy(status = to, done = false, doneAt = null) else r.copy(status = to)
 
-    /** Lo que se rellena solo al guardar: historial y espera de una gestión; entrega y plazos de un pedido. */
-    fun saved(prev: Rec?, r: Rec, today: LocalDate): Rec = Orders.onSave(prev, ErrandHistory.onSave(prev, ErrandCalc.fillSent(prev, r, today), today), today)
+    /** Lo que se rellena solo al guardar: historial y espera de una gestión; entrega y plazos de un pedido; a quién le toca una tarea por turnos. */
+    fun saved(prev: Rec?, r: Rec, today: LocalDate): Rec = Orders.onSave(prev, ErrandHistory.onSave(prev, ErrandCalc.fillSent(prev, Turns.saved(prev, r), today), today), today)
 
     /** Lo que ha cambiado además del estado, para que no sea una sorpresa. */
     fun sideEffects(old: Rec, new: Rec): List<String> = listOfNotNull(

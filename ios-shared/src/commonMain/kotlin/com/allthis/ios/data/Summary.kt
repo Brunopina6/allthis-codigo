@@ -88,7 +88,7 @@ object DailySummary {
                 }.take(6).also { l -> if (l.any { it.startsWith("Plazo vencido") }) level = SummaryLevel.Urgent }
                 SummarySection.LASTTIME -> records.filter { it.kind == "lasttime" && !it.done }.mapNotNull { r ->
                     val due = LastTimeEvery.next(r)?.toString() ?: return@mapNotNull null
-                    if (due <= iso) "${r.title} (última: ${Format.date(r.date!!)})" else null
+                    if (due <= iso) "${r.title} (última: ${Format.date(r.date!!)}" + (Turns.next(r)?.let { n -> "; le toca a $n" } ?: "") + ")" else null
                 }.take(6).also { level = SummaryLevel.Info }
                 SummarySection.SHOPPING -> d.shopping.count { !it.done }.let { n ->
                     if (n == 0) emptyList() else listOf(if (n == 1) "1 cosa en la lista de la compra" else "$n cosas en la lista de la compra")
