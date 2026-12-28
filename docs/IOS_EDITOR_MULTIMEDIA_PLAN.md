@@ -6,6 +6,9 @@ Encargo de Codex, 22-dic-2026 (autorizado por Bruno), ampliado el mismo día:
 
 Las marcas solo sirven para saber qué capacidad existe: no se copia código, diseño, marcas ni recursos.
 
+**Desde el 28-dic-2026** foto, vídeo y diseño se unen en «AllEdit». La matriz, las pantallas y el orden de entregas están en
+`ALLEDIT_PLAN.md`; este archivo conserva reglas, fuentes, motores y bloques.
+
 ## Reglas que no cambian
 
 - **Coste cero.**

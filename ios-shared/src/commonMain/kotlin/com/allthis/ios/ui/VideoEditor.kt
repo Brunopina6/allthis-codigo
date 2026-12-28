@@ -215,7 +215,7 @@ private fun VideoView(desk: VideoDesk, framing: Boolean, modifier: Modifier) = B
 }
 
 @Composable
-private fun Transport(desk: VideoDesk) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+internal fun Transport(desk: VideoDesk) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val on = desk.plan != null; val time = "${VideoTime.text(desk.shown)} / ${VideoTime.text(desk.edit.duration)}"
     // Al lado de los botones solo si cabe entero.
     val stacked = LocalDensity.current.fontScale >= 1.2f || maxWidth < 380.dp || time.length > 17
@@ -249,7 +249,7 @@ private fun Tool(icon: ImageVector, label: String, tag: String, enabled: Boolean
 }
 
 @Composable
-private fun CutPanel(desk: VideoDesk, canAdd: Boolean, music: () -> Unit, add: (files: Boolean) -> Unit) {
+internal fun CutPanel(desk: VideoDesk, canAdd: Boolean, music: () -> Unit, add: (files: Boolean) -> Unit) {
     val c = desk.clip; val n = desk.edit.clips.size; val i = desk.current; val has = c != null
     // Todas a la vista, sin buscar de lado: valen para el trozo que está bajo la marca.
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {

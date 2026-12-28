@@ -1,5 +1,16 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit, entrega E0: matriz y muestras
+
+- `docs/ALLEDIT_PLAN.md`: cada función de las capturas con su estado real, su criterio de aceptación y el orden E0–E11.
+- Muestras de inicio, foto y vídeo con un proyecto inventado: `MuestrasAllEditTest` (3 pruebas, EXIT 0). Son imágenes para decidir: **AllEdit
+  no está todavía en la app**. Usan las piezas reales (lienzo, línea de tiempo, paneles y temas) a 320 y 430, al 100 y 200 %, y en todos los
+  temas. Las imágenes quedan fuera del repositorio.
+- En la app solo cambia la visibilidad interna de `Transport` y `CutPanel` en `ui/VideoEditor.kt`; no cambia nada de lo que se ve.
+- Al 200 % los botones de arriba, también Exportar, enseñan solo el icono; VoiceOver dice el nombre.
+- Pendiente: visto bueno de Bruno a las muestras y su prueba de un vídeo real. La batería completa hay que repetirla sobre el commit final
+  antes de la próxima IPA.
+
 ## Revisión independiente de los cinco bloques del 28-dic (hecho en el PC)
 - 11 hallazgos, todos confirmados al releer el código. Ocho se reprodujeron con pruebas en rojo antes de arreglarlos.
 - **Préstamos:** la fecha de fin podía salir un mes antes (días de cuota distintos, o mirarlo el mismo día de la cuota). Una amortización recién apuntada no bajaba el pendiente hasta la cuota siguiente, **tampoco en la ficha del préstamo, donde ya pasaba antes**. Corregido.
