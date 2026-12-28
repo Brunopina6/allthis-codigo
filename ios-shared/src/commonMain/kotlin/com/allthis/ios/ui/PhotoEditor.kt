@@ -204,7 +204,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     }
     val layers = remember(id, measurer, layerView) { LayerDesk(layerView, measurer, loaded, { project.history.current }, { live }, ::change, { commit() }) }
     /** A otro sitio del editor: lo que estaba a medias se guarda. */
-    fun go(to: String) { commit(); find.stop(); corners.stop(); before = false; layerView.guides = null to null; tall = false; tab = to }
+    fun go(to: String) { commit(); find.stop(); corners.stop(); before = false; layerView.guides = null to null; tall = false; if (to !in LAYER_TABS) layerView.several = false; tab = to }
     /** Al fondo directamente: el de lo ya encontrado o, si aún no se ha buscado, a encontrar el sujeto. */
     fun background() {
         go("zonas"); val l = project.history.current.zones; fun mine(z: PhotoZone) = z.kind == ZoneKind.SUBJECT && z.area?.readable == true
@@ -218,7 +218,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         if (saveError != null) askLeave = true else onBack()
     }
     // El gesto de volver va paso a paso: panel, capa elegida y, por último, salir.
-    OverrideBack { if (tab.isNotEmpty()) go("") else if (layerView.selected.isNotEmpty()) layers.drop() else leave() }
+    OverrideBack { if (tab.isNotEmpty()) go("") else if (layerView.selected.isNotEmpty() || layerView.several) layers.drop() else leave() }
 
     // Siempre se dibuja lo último: mientras se dibuja una, las intermedias se saltan.
     val ui = LocalUiContext.current; val fonts = LocalFontFamilyResolver.current
@@ -242,7 +242,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
             while (here && (live != null || corners.held)) delay(50)
             if (!here) null else when (val at = where()) {
                 is BackSpot -> { val r = at.put(project.history.current, f); if (r != null) { change(r.first); commit(); zone = r.second; brush = brush.copy(erase = false, move = r.first.zones[r.second].acts) }; r != null }
-                is com.allthis.ios.data.LayerPlace -> { val r = at.put(project.history.current, f, loaded.width, loaded.height); if (r != null) { change(r.first); commit(); layerView.selected = setOf(r.second); layerView.tool = ItemTool.CONTENT }; r != null }
+                is com.allthis.ios.data.LayerPlace -> { val r = at.put(project.history.current, f, loaded.width, loaded.height); if (r != null) { change(r.first); commit(); layerView.selected = setOf(r.second); layerView.several = false; layerView.tool = ItemTool.CONTENT }; r != null }
             }
         }
         PhotoBacks.attach(id, photo)
@@ -340,6 +340,8 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                         onTap = { hit ->
                             val again = hit != null && hit.id in layerView.selected
                             when {
+                                // Eligiendo varias, tocar fuera no las suelta.
+                                layerView.several -> if (hit != null) layers.pick(hit.id, whole = true)
                                 hit == null -> { layers.drop(); if (tab == "capa" || tab == "varios") tab = "" }
                                 // Tocar otra vez un conjunto elige solo esa parte; otra vez un texto, lo abre para escribir.
                                 again && layerView.selected.size > 1 -> layers.pick(hit.id, whole = false)
@@ -394,7 +396,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         /** La bandeja de herramientas o, en su sitio, el panel abierto. */
         val below: @Composable androidx.compose.foundation.layout.ColumnScope.(Modifier, Dp, Boolean) -> Unit = { m, room, wide ->
             if (where.isEmpty()) {
-                if (wide) Box(Modifier.weight(1f)); val chosen = layerView.selected.isNotEmpty()
+                if (wide) Box(Modifier.weight(1f)); val chosen = layerView.selected.isNotEmpty() || layerView.several
                 PhotoTray(slide = if (chosen) null else ({ shut = it })) {
                     if (chosen) Box(Modifier.padding(top = 8.dp)) { PhotoTools(layers, section, act) } else if (!shut) {
                         if (section == PhotoSection.LAYERS) LayerStrip(layers, seen, add)

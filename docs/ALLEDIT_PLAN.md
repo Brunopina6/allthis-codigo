@@ -168,7 +168,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Ajustar | Lo mismo que en vídeo, y revelado si es RAW | — |
 | Filtros, Efectos, Marcos, Detalle | 27 filtros, 17 luces y texturas, grano, viñeta, 10 marcos con grosor y color, nitidez y ruido con vista al 100 % | Buscador dentro del catálogo |
 | Zonas y Fondo | Sujeto, persona, objeto, óvalo, degradado y pincel, hasta 8; quitar, desenfocar, color u otra foto de fondo | Sin ver en un iPhone |
-| Texto, Pegatinas, Formas | Todo lo de Diseño sobre la foto, con capas; hasta 100 | También otra foto, logos y letras propias (E7). Falta elegir varias a mano |
+| Texto, Pegatinas, Formas | Todo lo de Diseño sobre la foto, con capas; hasta 100 | También otra foto, logos y letras propias (E7), y elegir varias a mano (E8) |
 | Retoque | Nada | Investigar; sin botón |
 | Varias fotos | Poner y quitar ajustes a varias, con deshacer; exportarlas juntas | — |
 
@@ -210,7 +210,7 @@ desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es a
 | E3 | Exportar arriba en foto y vídeo, fila de música, vista previa según la forma del vídeo, panel de recorte aparte, nombres visibles al 200 % | E0 |
 | E4–E5 | Capas en foto (guardado y exportación) y pestaña «Añadir» | E0 |
 | E6 | Foto con capas en simulador y iPhone, 12 y 48 MP | E5 |
-| E7–E8 | Fotos sueltas, logos y letras propias (hecho en PC); foto en plantilla; recibir una imagen de otra app | E5 |
+| E7–E8 | Fotos sueltas, logos y letras propias (hecho en PC); foto en plantilla; recibir una imagen de otra app (hecho en PC, salvo la plantilla) | E5 |
 | E9 | Prueba de vídeo con varios trozos, sonido y música; después 4c, 4d y 4e | Vídeo real de Bruno para darlo por bueno |
 | E10 | Fotos como trozo, fondo, capas con texto y pegatinas (4f, 4g), transiciones (4h) | E9 |
 | E11 | Portada, montaje automático, plantillas de vídeo, papelera | E10 |

@@ -295,6 +295,19 @@ class BloqueoBandejaTest {
         }
     }
 
+    /** Una imagen recibida se edita sobre una copia igual; una que no se puede leer se queda en Recibido y se dice. */
+    @Test fun imagenRecibidaAlEditor() {
+        fun fotos() = com.allthis.ios.data.PhotoProjects.list()
+        System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-recibida").toFile().path); val s = con(); val bytes = File(FotoFicticia.archivo(640, 480)).readBytes()
+        val f = recibido("Playa ficticia.jpg", "x"); File(f.path).writeBytes(bytes)
+        en(s, Screen.Incoming(Incoming.Shared(file = f, receivedAt = 1))) { toca("recibido-alledit"); hasta("abrir el editor") { hay("editor-vista") == 1 } }
+        val p = fotos().single().project!!; assertEquals("Playa ficticia", p.name); assertTrue(File(com.allthis.ios.data.PhotoProjects.original(p)).readBytes().contentEquals(bytes)); assertFalse(File(f.path).exists()); assertEquals(0, s.data.value.docs.size)
+        val g = recibido("rota.png", "no es una imagen")
+        en(s, Screen.Incoming(Incoming.Shared(file = g, receivedAt = 2))) { toca("recibido-alledit"); hasta("decirlo") { hay("recibido-mensaje") == 1 }; assertTrue("No se puede leer" in texto("recibido-mensaje")); assertEquals(1, hay("recibido-documentos")) }
+        assertTrue(File(g.path).exists()); assertEquals(1, fotos().size); assertEquals(0, File(com.allthis.ios.data.AppDisk.temp()).listFiles().orEmpty().count { "recibida-" in it.name }, "sin restos")
+        en(s, Screen.Incoming(Incoming.Shared(file = recibido("hoja.pdf", "%PDF-1.4 ficticio"), receivedAt = 3))) { assertEquals(0, hay("recibido-alledit")) }
+    }
+
     /** Si se sale antes de que acabe, se guarda, pero no abre otra pantalla por su cuenta. */
     @Test fun leerComoNominaYSalirAntes() {
         val s = con(); val f = recibido("nomina.pdf", "%PDF-1.4 ficticio"); val sigue = retiene("nomina")

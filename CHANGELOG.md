@@ -1,6 +1,8 @@
 # Changelog
 
 ## Sin publicar
+- Editor de foto: elegir varias capas a mano y cambiarlas juntas.
+- Recibido: una imagen de otra app se puede abrir directamente en AllEdit.
 - Editor de foto: los textos pueden llevar tus propias letras (.ttf y .otf), las mismas de «Mi estilo».
 - Editor de foto: otra foto o un logo de «Mi estilo» encima, con marco, encuadre, giro y efectos.
 - Editor de foto: fondo oscuro neutro, bandeja de herramientas en cinco secciones, «Fondo» y «Perspectiva» a un toque y el nombre del proyecto arriba.

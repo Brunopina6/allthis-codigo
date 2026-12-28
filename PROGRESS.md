@@ -1,5 +1,11 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit E8, primera parte: elegir varias capas y editar lo recibido
+- Foto: «Varias» permite elegir capas a mano, en la foto o en la fila, y cambiarlas, duplicarlas, fijarlas o quitarlas juntas; un grupo entra y sale entero.
+- Recibido: «Editar en AllEdit» crea un proyecto con una copia igual de la imagen. Si no se puede leer, se dice y sigue en Recibido.
+- En PC, EXIT 0: las 12 clases de las pantallas afectadas y Kotlin de iOS para iPhone y simulador (con las letras propias incluidas). Capturas a 320 (letra al 200 %) y 430.
+- Falta de E8: llevar una foto a una plantilla. Compartir desde otra app y todo lo demás, sin probar en un iPhone.
+
 ## 28-dic-2026 · AllEdit E7, segunda parte: letras propias en la foto
 - Un texto sobre la foto puede llevar una letra de «Mi estilo», y desde el mismo panel se trae otra. El archivo se copia a la carpeta del proyecto, también el de los
   pasos de deshacer: quitarla de «Mi estilo» o duplicar la foto no la deja sin ella. Una foto sin guardar también cuenta antes de borrar un archivo de letra.

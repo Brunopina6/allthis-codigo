@@ -200,6 +200,10 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
                 }
                 else -> Unit
             }
+            // También un RAW, que aquí sale como «Archivo». Se trabaja sobre una copia igual, dentro del proyecto.
+            if (com.allthis.ios.data.PhotoFormats.ofFile(f.name) != null) SubtleButton("Editar en AllEdit", {
+                work { com.allthis.ios.data.PhotoShelf.copyOf(f.path, f.name.substringBeforeLast('.')).fold({ p -> if (finish("Ya es un proyecto de AllEdit: «${p.name}».")) open { go(Screen.PhotoProject(p.id)) } }, { e -> msg = e.message }) }
+            }, Modifier.testTag("recibido-alledit"), icon = AllThisIcons.Image)
             if (kind == SharedKind.TEXT) SubtleButton("Apuntar en la bandeja", {
                 val t = readText()?.trim()?.take(IncomingLinks.MAX_TEXT)
                 if (t.isNullOrBlank()) msg = "El texto está vacío." else { store.captureInbox(t); finish("Apuntado en la bandeja.") }

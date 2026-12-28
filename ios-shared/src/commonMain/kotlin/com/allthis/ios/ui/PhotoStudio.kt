@@ -112,6 +112,8 @@ import kotlinx.coroutines.withContext
 @Stable
 internal class LayerView {
     var selected by mutableStateOf(emptySet<Int>())
+    /** Se están eligiendo varias: tocar una la suma o la quita. */
+    var several by mutableStateOf(false)
     var guides by mutableStateOf<Pair<Float?, Float?>>(null to null)
     var tool by mutableStateOf(ItemTool.CONTENT)
     var writing by mutableStateOf<Writing?>(null)
@@ -151,15 +153,17 @@ internal class LayerDesk(
     /** Un cambio de una vez, con su paso en el historial. */
     fun now(f: (DesignPage) -> DesignPage) { done(); change(current().copy(layers = f(base()))); commit() }
 
-    fun drop() { view.selected = emptySet(); view.note = null }
+    fun drop() { view.selected = emptySet(); view.several = false; view.note = null }
+    /** Empezar o dejar de elegir varias. Al dejarlo, lo elegido sigue elegido. */
+    fun several() { view.several = !view.several; view.note = if (view.several && view.selected.isEmpty()) "Toca las capas que quieras, en la foto o en la fila." else null }
     /** Tras deshacer puede que lo elegido ya no exista. */
     fun tidy() { val p = base(); view.selected = view.selected.filter { p.item(it) != null }.toSet() }
-    fun pick(id: Int, whole: Boolean) { view.note = null; view.selected = if (whole) base().withGroup(id) else setOf(id) }
+    fun pick(id: Int, whole: Boolean) { view.note = null; val g = if (whole || view.several) base().withGroup(id) else setOf(id); view.selected = if (!view.several) g else if (id in view.selected) view.selected - g else view.selected + g }
     private fun room(n: Int): Boolean { val ok = base().items.size + n <= PhotoLayers.LIMIT; view.note = if (ok) null else "Caben hasta ${PhotoLayers.LIMIT} capas en una foto. Quita alguna para añadir más."; return ok }
     val full: Boolean get() = page().items.size >= PhotoLayers.LIMIT
 
-    fun add(i: DesignItem) { if (!room(1)) return; now { it.plus(DesignDraw.fitted(Designs.sane(i), measurer)) }; view.selected = setOfNotNull(base().items.lastOrNull()?.id); view.tool = ItemTool.CONTENT }
-    fun addAll(l: List<DesignItem>) { if (!room(l.size)) return; var new = emptySet<Int>(); now { p -> p.receive(l.map { DesignDraw.fitted(Designs.sane(it), measurer) }).let { (q, n) -> new = n; q } }; view.selected = new; view.tool = ItemTool.CONTENT }
+    fun add(i: DesignItem) { if (!room(1)) return; now { it.plus(DesignDraw.fitted(Designs.sane(i), measurer)) }; view.selected = setOfNotNull(base().items.lastOrNull()?.id); view.several = false; view.tool = ItemTool.CONTENT }
+    fun addAll(l: List<DesignItem>) { if (!room(l.size)) return; var new = emptySet<Int>(); now { p -> p.receive(l.map { DesignDraw.fitted(Designs.sane(it), measurer) }).let { (q, n) -> new = n; q } }; view.selected = new; view.several = false; view.tool = ItemTool.CONTENT }
     /** Blanco y con sombra: se lee sobre casi cualquier foto. */
     fun write(w: Writing) = if (w.id == null) add(Designs.text(base(), w.text).copy(color = 0xFFFFFFFF, shadow = DesignShadow(alpha = 0.6f, blur = 0.12f, distance = 0.03f))) else now { p -> val q = p.edit(w.id) { it.copy(text = w.text) }; fit(q, setOf(w.id), p) }
     fun duplicate() { if (!room(view.selected.size)) return; var new = emptySet<Int>(); now { p -> p.duplicated(view.selected).let { (q, n) -> new = n; q } }; if (new.isNotEmpty()) view.selected = new }
@@ -320,24 +324,28 @@ internal fun PhotoNav(section: PhotoSection, shut: Boolean, onSection: (PhotoSec
 
 /** Una herramienta de la bandeja: icono en su círculo y el nombre siempre debajo. */
 @Composable
-private fun RoundTool(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, says: String = label, onClick: () -> Unit) {
-    val tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.6f)
+private fun RoundTool(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, says: String = label, on: Boolean? = null, onClick: () -> Unit) {
+    val tint = if (on == true) AllThisColors.SageDeep else if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.6f)
     Column(Modifier.widthIn(min = 76.dp, max = 116.dp).clip(RoundedCornerShape(Radii.md)).pressable(enabled, onClick = onClick)
-        .semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button; if (!enabled) stateDescription = "No disponible" }.padding(horizontal = 4.dp, vertical = 4.dp).testTag(tag),
+        .semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button; if (on != null) selected = on; if (!enabled) stateDescription = "No disponible" }.padding(horizontal = 4.dp, vertical = 4.dp).testTag(tag),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(54.dp).studioRound(), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp)) }
+        Box(Modifier.size(54.dp).studioRound().then(if (on == true) Modifier.border(2.dp, AllThisColors.Sage, CircleShape) else Modifier), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp)) }
         UpTo(1.5f) { Text(label, style = MaterialTheme.typography.labelSmall, color = tint, textAlign = TextAlign.Center, maxLines = 2) }
     }
 }
+
+/** Elegir varias capas a mano. */
+@Composable
+private fun Several(desk: LayerDesk, n: Int) = RoundTool(AllThisIcons.Tasks, "Varias", "editor-elegir-varias", desk.view.several || n > 1, "Elegir varias capas", desk.view.several, desk::several)
 
 /** Las herramientas de la sección o, con una capa elegida, las suyas. */
 @Composable
 internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolActions) {
     val p = desk.page(); val ids = desk.view.selected; val l = p.chosen(ids); val i = l.singleOrNull(); val go = act.go
     Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (l.isNotEmpty()) Box(Modifier.padding(start = 8.dp).size(44.dp, 54.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).border(1.dp, AllThisColors.Outline, RoundedCornerShape(Radii.md)).pressable(onClick = desk::drop).semantics { contentDescription = "Volver a todas las herramientas"; role = Role.Button }.testTag("editor-atras"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.ChevronLeft, null, tint = AllThisColors.Ink) }
-        key(if (l.isEmpty()) section else if (i != null) "${i.kind}${i.art != null}" else "varios") { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).testTag("editor-herramientas"), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)) {
-            if (l.isEmpty()) when (section) {
+        if (l.isNotEmpty() || desk.view.several) Box(Modifier.padding(start = 8.dp).size(44.dp, 54.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).border(1.dp, AllThisColors.Outline, RoundedCornerShape(Radii.md)).pressable(onClick = desk::drop).semantics { contentDescription = "Volver a todas las herramientas"; role = Role.Button }.testTag("editor-atras"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.ChevronLeft, null, tint = AllThisColors.Ink) }
+        key(if (desk.view.several) "elegir" else if (l.isEmpty()) section else if (i != null) "${i.kind}${i.art != null}" else "varios") { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).testTag("editor-herramientas"), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)) {
+            if (l.isEmpty() && desk.view.several) Several(desk, p.items.size) else if (l.isEmpty()) when (section) {
                 PhotoSection.LOOK -> {
                     RoundTool(Icons.Outlined.FilterVintage, "Filtros", "editor-grupo-filtros") { act.effects(EffectSection.FILTERS) }
                     RoundTool(Icons.Outlined.AutoAwesome, "Efectos", "editor-grupo-efectos", says = "Luces, texturas y viñeta") { act.effects(EffectSection.OVERLAY) }
@@ -354,14 +362,20 @@ internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolAc
                     RoundTool(Icons.Outlined.Transform, "Perspectiva", "editor-grupo-perspectiva") { act.shape(true) }
                 }
                 PhotoSection.ELEMENTS -> layerAdds(desk).forEach { (a, can) -> RoundTool(a.icon, a.label, "editor-grupo-${a.tag}", can, "Añadir ${a.label.lowercase()}") { act.add(a) } }
-                PhotoSection.LAYERS -> RoundTool(Icons.Outlined.Layers, "Ordenar", "editor-grupo-capas", p.items.isNotEmpty(), "Ordenar y fijar las capas") { go("capas") }
+                PhotoSection.LAYERS -> {
+                    RoundTool(Icons.Outlined.Layers, "Ordenar", "editor-grupo-capas", p.items.isNotEmpty(), "Ordenar y fijar las capas") { go("capas") }
+                    Several(desk, p.items.size)
+                }
             } else {
                 val free = l.none { it.locked }
+                // La primera: mientras se eligen, no cambia de sitio al sumar otra.
+                if (desk.view.several) Several(desk, p.items.size)
                 if (i != null && free) i.tools().forEach { t -> RoundTool(iconOf(t, i), t.named(i), "diseno-h-${t.name.lowercase()}") { desk.view.tool = t; go("capa") } }
                 if (i == null) RoundTool(AllThisIcons.Tune, "Cambiar juntos", "editor-varios", free) { go("varios") }
                 RoundTool(AllThisIcons.Duplicate, "Duplicar", "diseno-duplicar", p.items.size + l.size <= PhotoLayers.LIMIT, onClick = desk::duplicate)
                 RoundTool(Icons.Outlined.Layers, "Orden", "editor-grupo-capas", says = "Ordenar y fijar las capas") { go("capas") }
                 RoundTool(if (free) AllThisIcons.Lock else AllThisIcons.LockOpen, if (free) "Fijar" else "Soltar", "diseno-bloquear") { desk.lock() }
+                if (!desk.view.several) Several(desk, p.items.size)
                 RoundTool(AllThisIcons.Delete, "Quitar", "diseno-quitar", free, onClick = desk::remove)
                 if (i != null && i.group != 0) p.withGroup(i.id).size.let { n -> if (n > 1) RoundTool(Icons.Outlined.Layers, "Elegir las $n", "diseno-grupo-entero", says = "Elegir el grupo de $n") { desk.pick(i.id, whole = true) } }
             }

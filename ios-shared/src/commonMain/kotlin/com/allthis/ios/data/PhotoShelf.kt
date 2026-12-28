@@ -46,6 +46,14 @@ internal object PhotoShelf {
         say(null); return true
     }
 
+    /** Un proyecto con una copia de [path], un archivo recibido de otra app, que no se toca. */
+    suspend fun copyOf(path: String, name: String): Result<PhotoProject> {
+        val now = Store.now(); val temp = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "recibida-$now/foto." + (PhotoFormats.ofFile(path) ?: return Result.failure(IllegalStateException("Ese tipo de imagen no se puede editar.")))
+        return try {
+            PhotoRenders.one { if (AppDisk.copy(path, temp)) PhotoProjects.create(temp, name) else Result.failure(IllegalStateException("No hay sitio para copiar la foto.")) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) } finally { PhotoExport.discard(temp); changed() }
+    }
+
     /** Con [note] no se abre solo: hay algo que leer antes. */
     fun create(path: String, name: String, ui: CoroutineContext, note: String? = null) {
         if (_state.value.creating) return

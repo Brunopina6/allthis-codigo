@@ -127,6 +127,21 @@ class FotoCapasPantallaTest {
     @Test fun loQueNoCabeEnElProyectoNoSeGuarda() { val t = Designs.text(PhotoLayers.page(800, 600), "Hola"); val propia = DesignLetter("Mía", listOf(DesignFace("letra.ttf"))); val l = PhotoLayers.page(800, 600).plus(t.copy(own = propia)).plus(Designs.image(PhotoLayers.page(800, 600), "foto.jpg", 10, 10))
         PhotoProjects.save(p.copy(history = p.history.push(PhotoEdit(layers = l)))).getOrThrow(); assertEquals("Hola", capas.single().text); assertNull(capas.single().own) }
 
+    /** Elegir varias a mano: desde la foto o desde la fila, cambiarlas juntas y deshacerlo de una vez. */
+    @Test fun elegirVariasCapas() = en {
+        fun tocaFoto(i: com.allthis.ios.data.DesignItem) { val c = punto(i.x, i.y); onRoot().performTouchInput { down(c); up() }; waitForIdle(); Thread.sleep(350); waitForIdle() }
+        forma("ellipse"); toca("editor-atras"); irACapas(); onNodeWithTag("editor-elegir-varias").performScrollTo().assertIsNotEnabled()
+        forma("heart"); forma("rect"); val (a, b, c) = capas; val pasos = h.states.size; toca("editor-atras"); toca("editor-elegir-varias"); assertTrue(hay("editor-atras") && hay("editor-capas-fila") && !hay("editor-nav"))
+        toca("editor-capa-${a.id}"); assertTrue(hay("diseno-h-size")); toca("editor-capa-${b.id}"); assertTrue(hay("editor-varios") && !hay("diseno-h-size")); toca("editor-capa-${b.id}"); assertTrue(hay("diseno-h-size"), "tocarla otra vez la quita"); toca("editor-capa-${a.id}")
+        assertTrue(hay("editor-capas-fila") && hay("editor-elegir-varias") && !hay("diseno-duplicar"), "sin ninguna, se sigue eligiendo"); toca("editor-capa-${a.id}"); toca("editor-capa-${b.id}"); assertEquals(pasos, h.states.size, "elegir no es un cambio")
+        toca("diseno-quitar"); assertEquals(listOf(c.id), capas.map { it.id }); toca("editor-deshacer"); assertEquals(3, capas.size, "un solo paso")
+        // Al dejar de elegir varias, lo elegido sigue; tocar otra la elige sola.
+        if (hay("editor-atras")) toca("editor-atras"); irACapas(); toca("editor-elegir-varias"); toca("editor-capa-${a.id}"); toca("editor-capa-${c.id}"); toca("editor-elegir-varias"); assertTrue(hay("editor-varios")); toca("editor-capa-${b.id}"); assertTrue(hay("diseno-h-size"))
+        toca("editor-atras"); assertTrue(!hay("editor-atras") && hay("editor-seccion-layers"))
+        // En la foto, tocar fuera no suelta lo elegido; volver, sí.
+        toca("editor-elegir-varias"); tocaFoto(c); assertTrue(hay("diseno-h-size") || hay("editor-varios")); val v = caja("editor-vista"); onRoot().performTouchInput { down(Offset(v.right - 12, v.top + 12)); up() }; waitForIdle(); assertTrue(hay("diseno-quitar")); toca("editor-atras"); assertTrue(!hay("diseno-quitar"))
+    }
+
     @Test fun unaLetraPropiaSeEligeSeDeshaceYSigueSiSeQuitaDeMiEstilo() { val l = LetraFicticia.enMiEstilo("Mía"); en {
         escribe("Hola"); toca("diseno-h-font"); val alto = capas.single().h; onNodeWithTag("diseno-letra-propia-0").performScrollTo(); toca("diseno-letra-propia-0"); assertEquals("Mía", capas.single().own!!.name); assertTrue(capas.single().h != alto, "se mide con ella")
         assertTrue(hay("letra-traer")); toca("editor-deshacer"); assertNull(capas.single().own); toca("editor-rehacer"); assertEquals("Mía", capas.single().own!!.name)
@@ -198,6 +213,12 @@ class FotoCapasPantallaTest {
     private fun SkikoComposeUiTest.pegatina(q: String) { toca("editor-anadir"); onNodeWithTag("editor-anadir-stickers").performClick(); espera("elementos-buscar"); onNodeWithTag("elementos-buscar").performTextInput(q); val m = SemanticsMatcher("dibujo") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("elemento-p") == true }; waitUntil(timeoutMillis = 15_000) { onAllNodes(m).fetchSemanticsNodes().isNotEmpty() }; onAllNodes(m)[0].performClick(); espera("editor-vista"); waitForIdle() }
 
     /** Capturas de verdad con un paisaje calculado; solo si se piden. */
+    @Test fun capturasDeLetraYVarias() { org.junit.Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null && System.getenv("ALLTHIS_FOTOS_MUESTRA") != null)
+        nueva(pinta = paisaje("lago")); LetraFicticia.enMiEstilo("Manuscrita")
+        en(430, 932, px = 2f) { escribe("Verano en el lago"); toca("diseno-h-font"); toca("diseno-letra-propia-0"); foto("letra_propia_430"); toca("editor-listo"); toca("diseno-h-place"); toca("diseno-pegar-3"); toca("editor-listo"); pegatina("sol"); toca("diseno-h-place"); toca("diseno-pegar-2"); toca("diseno-pegar-5"); toca("editor-listo") }
+        for ((w, alto, l) in listOf(Triple(430, 932, 1f), Triple(320, 568, 2f))) en(w, alto, l, px = 2f) { irACapas(); toca("editor-elegir-varias"); foto("varias_empezar_$w"); capas.forEach { toca("editor-capa-${it.id}") }; foto("varias_$w") }
+    }
+
     @Test fun capturas() { org.junit.Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null && System.getenv("ALLTHIS_FOTOS_MUESTRA") != null)
         nueva(pinta = paisaje("lago"))
         en(430, 932, px = 2f) { foto("foto_430"); escribe("Verano en el lago"); toca("diseno-h-place"); toca("diseno-pegar-3"); toca("editor-listo"); pegatina("sol"); toca("diseno-h-place"); toca("diseno-pegar-2"); toca("diseno-pegar-5"); toca("editor-listo") }
