@@ -9,6 +9,7 @@ import platform.CoreImage.CIContext
 import platform.CoreImage.CIImage
 import platform.CoreImage.CIRenderDestination
 import platform.CoreImage.startTaskToRender
+import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMTimeMake
 import platform.CoreVideo.*
 import platform.Foundation.*
@@ -195,6 +196,33 @@ object VideoCheck {
         return shot(c).also { CGImageRelease(c) }
     }
 
+    /** El brillo (Y) guardado en el archivo, en el fondo gris, sin que nadie lo convierta: 16 es negro y 235 blanco. */
+    private fun luma(path: String): Int? {
+        val a = AVURLAsset.URLAssetWithURL(NSURL.fileURLWithPath(path), options = null); val v = a.tracksWithMediaType(AVMediaTypeVideo).firstOrNull() as? AVAssetTrack ?: return null
+        val out = AVAssetReaderTrackOutput.assetReaderTrackOutputWithTrack(v, outputSettings = mapOf<Any?, Any?>(CFBridgingRelease(CFRetain(kCVPixelBufferPixelFormatTypeKey)) to kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange.toLong()))
+        val r = AVAssetReader.assetReaderWithAsset(a, error = null) ?: return null; r.addOutput(out); if (!r.startReading()) return null
+        val s = out.copyNextSampleBuffer(); val b = s?.let { CMSampleBufferGetImageBuffer(it) }
+        val y = b?.let { CVPixelBufferLockBaseAddress(it, kCVPixelBufferLock_ReadOnly)
+            // Abajo en el centro no hay ni letras ni esquinas.
+            val p = CVPixelBufferGetBaseAddressOfPlane(it, 0u)!!.reinterpret<ByteVar>()[(CVPixelBufferGetHeight(it).toLong() * 3 / 4) * CVPixelBufferGetBytesPerRowOfPlane(it, 0u).toLong() + CVPixelBufferGetWidth(it).toLong() / 2].toInt() and 255
+            CVPixelBufferUnlockBaseAddress(it, kCVPixelBufferLock_ReadOnly); p }
+        s?.let { CFRelease(it) }; r.cancelReading(); return y
+    }
+
+    /**
+     * Poner color sin mover ningún mando no puede aclarar ni oscurecer: el compositor propio tiene que dar lo mismo que el de Apple. En 52199583273 el
+     * mismo gris se vio en pantalla a 108 con uno y a 127 con el otro.
+     */
+    private fun sameTone(name: String, plain: VideoPlan, dir: String, say: (String) -> Unit, tell: (Boolean, String) -> Unit) {
+        val own = plain.copy(parts = plain.parts.map { it.copy(color = PhotoEdit()) })
+        val lights = listOf(plain, own).map { p -> val s = Screen(p, dir); s.shot(say)?.light.also { s.close() } }
+        val files = listOf(plain to "apple", own to "propio").map { (p, k) -> val o = "$dir/tono-$k.mp4"; VideoEngine.export(p, dir, o, 2_000_000, { true }, {})?.let { say("DATO $name, exportar con el compositor $k: $it") }; o }
+        val said = files.map { still(it)?.light }; val kept = files.map(::luma)
+        fun near(l: List<Number?>, by: Double) = l.all { it != null } && abs(l[0]!!.toDouble() - l[1]!!.toDouble()) <= by
+        tell(near(lights, 2.0), "$name, mismo tono en la vista previa: luz ${lights.map { it?.roundToInt() }}")
+        tell(near(said, 2.0) && near(kept, 2.0), "$name, mismo tono exportado: luz ${said.map { it?.roundToInt() }}, brillo guardado $kept")
+    }
+
     /**
      * Lo hace todo, fuera del hilo principal. [say]: cada resultado, que empieza por «OK» o «FALLO». [show]: las imágenes, con su nombre.
      * Devuelve cuántos fallos hay.
@@ -219,6 +247,7 @@ object VideoCheck {
                 val (src, no) = VideoEngine.info("$dir/$file"); tell(src?.width == w && src.height == h, "$name: mide ${src?.width} × ${src?.height} ${no.orEmpty()}")
                 if (src != null) {
                     val c = VideoClip(1, file, 0, src.duration)
+                    if (n == 0) sameTone(name, VideoPlan.of(VideoEdit(listOf(c)), listOf(src))!!, dir, say, ::tell)
                     // La última columna: qué esquinas se tienen que ver, si se sabe sin hacer cuentas.
                     val cases = listOf(
                         Triple("tal cual", VideoEdit(listOf(c)), "RGBY"),

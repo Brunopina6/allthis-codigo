@@ -1,5 +1,12 @@
 # Progreso
 
+## 28-dic-2026 · Vídeo en pantalla en VERDE, y una sospecha nueva: el tono
+
+- **Ejecución 52199583273, commit `f074769`, trabajo `pantalla` (iOS 26.5): PASA.** Las cuatro escenas salen derechas sin color, con color, al quitarlo, al ponerlo otra vez y al recuperarse. Miradas a ojo las 20 fotos: al quitar el color vuelve exactamente la primera.
+- La escena 0 (horizontal, sin girar) falla una vez con el compositor de Apple (-19230) y se ve con el propio: el cambio de compositor funciona. Las otras tres, 0 reintentos.
+- **SOSPECHA, sin demostrar:** sin color, el mismo gris se ve a 108 con el compositor de Apple y a 127 con el propio. Poner color podría aclarar el vídeo además de lo pedido, también al exportar. Vendría de la 0.18.0 (21). La prueba solo pedía «más claro» y no lo vigilaba. Puede ser solo cómo lo enseña el simulador.
+- `VideoCheck.kt` mide ahora los dos compositores sin ningún ajuste, en la vista previa y en el archivo, también el brillo guardado sin convertir. Compila (EXIT 0). PENDIENTE de ejecutar cuando acabe la IPA; no se toca el motor hasta medirlo.
+
 ## 28-dic-2026 · Batería entera antes de la IPA 0.20.0 (23)
 
 - **Commit `6ba8821`: 240 clases descubiertas y ejecutadas, 3.364 pruebas, 3.362 bien, 0 mal, 2 omitidas.** Incluye las de desbloqueo y privacidad. La lista sale de las clases compiladas, no de un archivo escrito a mano. Alcance: `desktopTest` de `ios-shared`, en el PC.
