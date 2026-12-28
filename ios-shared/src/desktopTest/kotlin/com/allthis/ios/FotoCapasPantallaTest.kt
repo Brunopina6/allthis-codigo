@@ -51,7 +51,7 @@ class FotoCapasPantallaTest {
     }
     private fun SkikoComposeUiTest.hay(t: String) = onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.espera(t: String) = waitUntil(timeoutMillis = 15_000) { hay(t) }
-    private fun SkikoComposeUiTest.toca(t: String) { val n = onNodeWithTag(t); runCatching { n.performScrollTo() }; n.performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.toca(t: String) { if (t == "editor-anadir" || t.startsWith("editor-capa-")) irACapas() else if (t.startsWith("editor-grupo-") && !hay(t)) return irAFoto(t.removePrefix("editor-grupo-")); val n = onNodeWithTag(t); runCatching { n.performScrollTo() }; n.performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.pon(t: String, v: Float) { onNodeWithTag(t).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; waitForIdle() }
     private fun SkikoComposeUiTest.escribe(t: String) { toca("editor-grupo-texto"); onNodeWithTag("diseno-escribir").performTextInput(t); toca("diseno-escribir-ok") }
     private fun SkikoComposeUiTest.forma(s: String) { toca("editor-anadir"); onNodeWithTag("editor-anadir-shapes").performClick(); espera("elemento-$s"); toca("elemento-$s"); espera("editor-vista") }
@@ -62,11 +62,11 @@ class FotoCapasPantallaTest {
     @Test fun ponerUnTextoCambiarloYDeshacer() = en {
         assertTrue(!hay("editor-capas-lienzo"), "sin capas no hay nada encima de la foto"); escribe("Verano en el lago")
         val t = capas.single(); assertEquals("Verano en el lago", t.text); assertEquals(0xFFFFFFFF, t.color); assertNotNull(t.shadow, "se tiene que leer sobre la foto"); assertEquals(2, h.states.size, "un paso")
-        assertTrue(hay("editor-capa-${t.id}") && hay("diseno-h-font") && hay("editor-atras") && !hay("editor-grupo-filtros"), "se ven sus opciones")
+        assertTrue(hay("editor-capa-${t.id}") && hay("diseno-h-font") && hay("editor-atras") && !hay("editor-seccion-look"), "se ven sus opciones")
         toca("diseno-h-size"); onNodeWithTag("editor-abierto-capa").assertTextEquals("Tamaño y giro"); pon("diseno-letra", 200f); assertEquals(200f, capas.single().fontSize); assertTrue(capas.single().h > t.h)
         toca("editor-listo"); toca("diseno-h-color"); toca("editor-listo"); toca("diseno-h-content"); toca("diseno-cambiar-texto"); onNodeWithTag("diseno-escribir").performTextReplacement("Otoño"); toca("diseno-escribir-ok"); assertEquals("Otoño", capas.single().text)
         toca("editor-deshacer"); assertEquals("Verano en el lago", capas.single().text); toca("editor-deshacer"); toca("editor-deshacer"); assertTrue(capas.isEmpty())
-        assertTrue(!hay("editor-listo") && hay("editor-grupo-filtros"), "sin la capa, vuelven las herramientas de la foto"); toca("editor-rehacer"); assertEquals("Verano en el lago", capas.single().text); assertTrue(PhotoProjects.intact(p))
+        assertTrue(!hay("editor-listo") && hay("editor-seccion-look"), "sin la capa, vuelven las herramientas de la foto"); toca("editor-rehacer"); assertEquals("Verano en el lago", capas.single().text); assertTrue(PhotoProjects.intact(p))
     }
 
     @Test fun cancelarElTextoNoCambiaNada() = en { toca("editor-grupo-texto"); onNodeWithTag("diseno-escribir-ok").assertIsNotEnabled(); onNodeWithTag("diseno-escribir").performTextInput("No"); onNodeWithText("Cancelar").performClick(); waitForIdle(); assertEquals(1, h.states.size) }
@@ -96,7 +96,7 @@ class FotoCapasPantallaTest {
     @Test fun ordenarFijarYLaFila() = en {
         forma("rect"); forma("ellipse"); val (a, b) = capas.map { it.id }; toca("editor-grupo-capas"); toca("diseno-subir-$a"); assertEquals(listOf(b, a), capas.map { it.id }); toca("editor-listo"); toca("editor-capa-$a"); toca("diseno-bloquear"); assertTrue(capas.first { it.id == a }.locked)
         onNodeWithTag("diseno-quitar").performScrollTo().assertIsNotEnabled(); assertTrue(!hay("diseno-h-size")); val antes = h; val c = punto(capas.last().x, capas.last().y); onRoot().performTouchInput { down(c); repeat(5) { moveBy(Offset(12f, 0f)) }; up() }; waitForIdle(); assertEquals(antes, h, "fijada no se mueve")
-        toca("diseno-bloquear"); assertTrue(!capas.first { it.id == a }.locked); toca("editor-capa-foto"); assertTrue(hay("editor-grupo-filtros"))
+        toca("diseno-bloquear"); assertTrue(!capas.first { it.id == a }.locked); toca("editor-capa-foto"); assertTrue(hay("editor-seccion-look"))
     }
 
     /** Lo que se ve encima de la foto es lo que sale en el archivo, también recortada después. */
@@ -133,13 +133,37 @@ class FotoCapasPantallaTest {
         fun atras() { onRoot().performTouchInput { down(Offset(4f, 760f)); repeat(8) { moveBy(Offset(25f, 0f)) }; up() }; waitForIdle(); Thread.sleep(450); waitForIdle() }
         atras(); assertTrue(!hay("editor-listo") && hay("editor-atras"), "cierra el panel"); atras(); assertTrue(!hay("editor-atras") && hay("editor-vista"), "suelta la capa"); atras(); assertTrue(!hay("editor-vista"), "sale") }
 
+    /** Todo lo que había sigue a mano, repartido en cinco secciones y sin repetirse. */
+    @Test fun lasCincoSeccionesTienenTodo() = en { val vistas = mutableListOf<String>()
+        for (s in com.allthis.ios.ui.PhotoSection.entries) { val t = "editor-seccion-${s.name.lowercase()}"; if (onNodeWithTag(t).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) != true) toca(t); vistas += onAllNodes(SemanticsMatcher("grupo") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("editor-grupo-") == true }).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag].removePrefix("editor-grupo-") }.filter { it != "exportar" } }
+        assertEquals(vistas.size, vistas.toSet().size, "$vistas"); assertTrue(vistas.containsAll(listOf("filtros", "efectos", "marcos", "zonas", "detalle", "editar", "color", "perspectiva", "texto", "textos", "pegatinas", "iconos", "ilustraciones", "formas")), "$vistas")
+        assertTrue(hay("editor-sin-capas") && hay("editor-anadir")); irAFoto("perspectiva"); assertTrue(hay("editor-perspectiva-v")); irAFoto("editar"); assertTrue(hay("editor-zoom")) }
+
+    @Test fun laBandejaSeEscondeYElPanelCrece() = en { val t = "editor-seccion-adjust"; toca(t); assertTrue(!hay("editor-grupo-editar") && hay(t), "queda la barra"); toca(t); assertTrue(hay("editor-grupo-editar"))
+        fun desliza(tag: String, dy: Float) { onNodeWithTag(tag).performTouchInput { down(center); repeat(6) { moveBy(Offset(0f, dy / 6)) }; up() }; waitForIdle() }
+        toca("editor-seccion-look"); assertTrue(hay("editor-grupo-filtros")); irAFoto("editar"); assertTrue(hay("editor-zoom")); irAFoto("filtros"); assertTrue(!hay("editor-panel-alto"), "ya se ve entero"); irAFoto("zonas"); toca("editor-zona-nueva-oval"); val bajo = caja("editor-panel").height; toca("editor-panel-alto"); assertTrue(caja("editor-panel").height > bajo + 40); toca("editor-panel-alto"); assertEquals(bajo, caja("editor-panel").height, 1f)
+        desliza("editor-abierto-zonas", -90f); assertTrue(caja("editor-panel").height > bajo + 40, "arriba, crece"); desliza("editor-abierto-zonas", 90f); assertEquals(bajo, caja("editor-panel").height, 1f); desliza("editor-abierto-zonas", 90f); assertTrue(!hay("editor-panel"), "abajo del todo, se cierra") }
+
+    @Test fun elNombreSeCambiaDesdeArriba() = en { onNodeWithTag("editor-nombre").performClick(); waitForIdle(); onNodeWithTag("alledit-nombre-campo").performTextReplacement("Lago en calma"); onNodeWithTag("alledit-nombre-ok").performClick(); waitForIdle(); assertEquals("Lago en calma", PhotoProjects.load(p.id).project!!.name); assertTrue(!hay("alledit-nombre-campo")); assertEquals(1, h.states.size) }
+
+    /** «Fondo» busca el sujeto él solo; si ya se encontró, va a esa zona sin buscar otra vez. */
+    @Test fun fondoVaDirecto() { var veces = 0; val area = ZoneArea.of(800, 600) { x, y -> if (kotlin.math.hypot(x - 400f, y - 300f) < 200) 1f else 0f }!!; PhotoFinder.answer = { _, _ -> veces++; area to null }
+        try { en { irAFoto("fondo"); espera("editor-zona-fondo-quitar"); toca("editor-zona-fondo-quitar"); assertTrue(h.current.zones.single().clears); toca("editor-listo"); irAFoto("fondo"); waitForIdle(); assertEquals(1, h.current.zones.size); assertEquals(1, veces) } } finally { PhotoFinder.answer = null } }
+
+    /** Carbón neutro en todos los temas, y la foto con sus colores. */
+    @Test fun elFondoEsCarbonYLaFotoNoSeTine() { for (t in IosThemes.all) en(tema = t.key) { val m = onRoot().captureToImage().toPixelMap(); val v = caja("editor-vista"); val f = m[(v.left / 2).toInt(), v.center.y.toInt()]; assertTrue(f.red < 0.12f && abs(f.red - f.green) < 0.01f && abs(f.red - f.blue) < 0.01f, "${t.key}: $f")
+        val c = m[v.center.x.toInt(), v.center.y.toInt()]; assertTrue(abs(c.red - 0x70 / 255f) < 0.03f && abs(c.green - 0x90 / 255f) < 0.03f && abs(c.blue - 0xB0 / 255f) < 0.03f, "${t.key}: $c") } }
+
     /** 320 y 430 de ancho y tumbado, con letra hasta el 200 %: foto visible, nombres a la vista y «Añadir» siempre alcanzable. */
     @Test fun cabeConLetraGrande() { val mal = mutableListOf<String>()
         for ((w, alto) in listOf(320 to 568, 430 to 932, 667 to 375)) for (l in listOf(1f, 1.5f, 2f)) en(w, alto, l) { val aqui = "$w letra $l"; escribe("Verano en el lago con toda la familia"); forma("heart")
             fun mira(donde: String) { val v = caja("editor-vista"); if (v.width < 110 || v.height < 90) mal += "$aqui/$donde: foto de ${v.width}×${v.height}"; for (t in listOf("editor-volver", "editor-medida", "editor-grupo-exportar", "editor-antes", "editor-deshacer", "editor-rehacer")) { val c = caja(t); val s = onNodeWithTag(t).fetchSemanticsNode().size; if (c.right > w || c.width < s.width - 1 || c.height < s.height - 1 || c.width < 43 || c.height < 43) mal += "$aqui/$donde: $t en $c" } }
             mira("capa"); caja("editor-anadir").let { if (it.right > w || it.width < 80 || it.height < 43) mal += "$aqui: añadir en $it" }; if (caja("editor-capas-fila").width < 110) mal += "$aqui: capas en ${caja("editor-capas-fila")}"
             for (n in listOf("Antes", "Deshacer", "Rehacer")) if (onAllNodesWithText(n, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() && onAllNodesWithContentDescription(n).fetchSemanticsNodes().isEmpty()) mal += "$aqui: falta $n"
-            toca("diseno-h-size"); mira("tamaño"); caja("editor-panel").let { if (it.height < 90) mal += "$aqui: panel de ${it.height}" }; toca("editor-listo"); toca("editor-grupo-capas"); mira("orden"); toca("editor-listo"); toca("editor-capa-foto"); mira("foto") }
+            toca("diseno-h-size"); mira("tamaño"); caja("editor-panel").let { if (it.height < 90) mal += "$aqui: panel de ${it.height}" }; toca("editor-listo"); toca("editor-grupo-capas"); mira("orden"); toca("editor-listo"); toca("editor-capa-foto")
+            // Las cinco secciones, con su nombre entero y sin tapar la foto.
+            for (s in com.allthis.ios.ui.PhotoSection.entries) { val t = "editor-seccion-${s.name.lowercase()}"; if (onNodeWithTag(t).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) != true) toca(t); mira(s.label); val c = caja(t); if (c.left < 0 || c.right > w || c.bottom > alto || c.height < 43) mal += "$aqui: $t en $c"
+                val n = onAllNodes(hasText(s.label) and hasParent(hasTestTag(t)), useUnmergedTree = true).fetchSemanticsNodes().single(); if (n.size.width > c.width || n.boundsInRoot.width < n.size.width - 1) mal += "$aqui: «${s.label}» no cabe: ${n.size.width} en ${c.width}" } }
         assertTrue(mal.isEmpty(), mal.joinToString("\n")) }
 
     private fun paisaje(n: String): BufferedImage? = System.getenv("ALLTHIS_FOTOS_MUESTRA")?.let { File(it, "$n.png") }?.takeIf { it.exists() }?.let { val i = ImageIO.read(it); BufferedImage(i.width, i.height, BufferedImage.TYPE_INT_RGB).also { o -> val g = o.createGraphics(); g.drawImage(i, 0, 0, null); g.dispose() } }

@@ -62,7 +62,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 2 | Recortar, girar, perspectiva, color, 27 filtros, 17 luces y texturas, 10 marcos | IPA | — |
 | 2 | Texto, textos con diseño, pegatinas, iconos, ilustraciones y formas sobre la foto | Local (E5), sin IPA | Se añaden, editan, guardan y exportan sin salir del editor (E4, E5) |
 | Canva | Capas, alinear, guías, grupos | Local (E5) en foto: orden, guías, posición y conjuntos ya hechos; falta elegir varias a mano. IPA en diseño | Las mismas herramientas en los dos sitios |
-| Canva | Fondo: quitar, color, desenfocar, otra foto | IPA, poco visible y sin ver con Vision en iPhone | Acceso con el nombre «Fondo» (E8) |
+| Canva | Fondo: quitar, color, desenfocar, otra foto | Local (E5): botón «Fondo» propio; sin ver con Vision en iPhone | Un toque busca el sujeto y ofrece quitar, color, desenfocar u otra foto |
 | Canva | Estilos reutilizables | A medias: ajustes de color y «Mi estilo» en colores | También letras, logos y estilos de objeto (E7) |
 | 2 | Retoque | Investigar | No se ofrece hasta medir el resultado |
 | — | Exportar siempre accesible | Local (E5), sin IPA | Arriba, a un toque |
@@ -84,14 +84,17 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 2 | Texto a imagen | Investigar: solo lo que Apple dé en el iPhone | Comprobar la API, iPhone compatibles y calidad |
 | 5 | Avatar | Investigar; sin vía gratuita y local conocida | — |
 | — | Subir resolución | Investigar; hoy solo se amplía la medida | Comparación medida contra el escalado normal |
+| Editor de foto | Mejorar e iluminación inteligente | No existen. Hay luz, color, curvas y zonas a mano | Mejora automática con reglas propias o filtros de Apple, comparada con el original y con deshacer |
+| Editor de foto | Borrar objetos y rellenar el hueco | No existe. «Quitar el fondo» no rellena | Investigar un relleno local; medir calidad y memoria |
+| Editor de foto | Ampliar la foto por fuera | No existe | Lo mismo: sin generación local comprobada no se ofrece |
 
 Nada de esto usará nube, cuentas ni pagos, ni mandará fotos fuera del iPhone.
 
 ## 2. Pantallas y menús
 
 La **distribución** está fijada por Bruno (28-dic, capturas 2, 5, 6 y 7), con los colores del tema de AllThis. El **aspecto** está aprobado, con
-dos imágenes suyas (privadas, fuera del repositorio), para el **inicio** (luz suave del tema, dos accesos con degradado, tarjetas claras) y
-para el **editor de vídeo** (fondo carbón neutro, solo ahí). El del **editor de foto** no está aprobado todavía.
+tres imágenes suyas (privadas, fuera del repositorio), para el **inicio** (luz suave del tema, dos accesos con degradado, tarjetas claras) y
+para los **editores de vídeo y de foto** (fondo carbón neutro, solo ahí; en foto, bandeja con botones redondos y secciones abajo).
 
 **De dónde sale cada cosa.** Lo que hay en AllThis se ha leído en el código. De CapCut solo se sabe lo que enseñan las siete capturas y
 tres artículos suyos (leídos el 28-dic): no se ha recorrido su app. Esos artículos nombran pocos menús del móvil, y lo que cuentan de
@@ -128,11 +131,13 @@ Editor de vídeo
 └─ Texto o capa elegidos ○: ‹ · Contenido · Letra · Color · Tamaño y giro · Posición · Efectos · Opacidad · Duplicar · Quitar
 
 Editor de foto
-├─ Arriba: Cerrar · medida (Original, 2048, 1080) · Exportar ✔
+├─ Arriba: Cerrar · nombre del proyecto · medida (Original, 2048, 1080) · Exportar ✔
 ├─ Bajo la imagen: Antes · Deshacer · Rehacer ✔
-├─ Capas, en el sitio de las pistas: Foto · cada capa · Añadir (siempre a la vista) ✔
-├─ Nada elegido: Recortar ✔ · Texto · Pegatinas · Formas · Filtros · Ajustar · Efectos · Marcos · Zonas y fondo · Detalle · Capas ✔
-└─ Capa elegida: ‹ · Texto o dibujo · Letra · Color · Tamaño y giro · Posición · Efectos · Opacidad · Estilo · Duplicar · Orden · Fijar · Quitar ✔
+├─ Secciones de abajo ✔
+│    Filtros: Filtros · Efectos · Marcos          Retoque: Fondo · Zonas · Detalle
+│    Ajustar: Recortar · Luz y color · Perspectiva          Capas: Foto · cada capa · Añadir · Ordenar
+│    Elementos: Texto · Pegatinas · Formas · Textos con diseño · Iconos · Ilustraciones · Foto ○ · Logos ○
+└─ Capa elegida: la fila de capas y ‹ · Texto o dibujo · Letra · Color · Tamaño y giro · Posición · Efectos · Opacidad · Estilo · Duplicar · Orden · Fijar · Quitar ✔
 ```
 
 En la app no saldrá ningún botón marcado con ○ hasta que su función guarde, deshaga y exporte.
@@ -162,7 +167,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Recortar | 7 formas, ampliar 100–500 %, posición, girar, espejo, enderezar ±45°, perspectiva y cuatro esquinas (Enderezar o Cancelar) | Proporción libre |
 | Ajustar | Lo mismo que en vídeo, y revelado si es RAW | — |
 | Filtros, Efectos, Marcos, Detalle | 27 filtros, 17 luces y texturas, grano, viñeta, 10 marcos con grosor y color, nitidez y ruido con vista al 100 % | Buscador dentro del catálogo |
-| Zonas y Fondo | Sujeto, persona, objeto, óvalo, degradado y pincel, hasta 8; quitar, desenfocar, color u otra foto de fondo | «Fondo» con su propio nombre (E8); sin ver en un iPhone |
+| Zonas y Fondo | Sujeto, persona, objeto, óvalo, degradado y pincel, hasta 8; quitar, desenfocar, color u otra foto de fondo | Sin ver en un iPhone |
 | Texto, Pegatinas, Formas | Todo lo de Diseño sobre la foto, con capas; hasta 100 | Letras propias, logos y fotos sueltas (E7); elegir varias a mano |
 | Retoque | Nada | Investigar; sin botón |
 | Varias fotos | Poner y quitar ajustes a varias, con deshacer; exportarlas juntas | — |
@@ -193,7 +198,7 @@ volver regresa a todas las herramientas. Sin elegirlo, sus bordes no recortan.
 ### 2.5 Letra grande y accesibilidad
 
 Los nombres no desaparecen: las filas se deslizan y la opción elegida se coloca sola a la vista. «Añadir», en las capas, queda fuera de lo que se
-desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es así en vídeo, foto y diseño. El fondo carbón es solo del editor de vídeo; en lo demás, los temas de siempre; VoiceOver, notch y teclado.
+desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es así en vídeo, foto y diseño. El fondo carbón es solo de los editores de foto y vídeo; en lo demás, los temas de siempre; VoiceOver, notch y teclado.
 
 ## 3. Orden
 
@@ -205,7 +210,7 @@ desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es a
 | E3 | Exportar arriba en foto y vídeo, fila de música, vista previa según la forma del vídeo, panel de recorte aparte, nombres visibles al 200 % | E0 |
 | E4–E5 | Capas en foto (guardado y exportación) y pestaña «Añadir» | E0 |
 | E6 | Foto con capas en simulador y iPhone, 12 y 48 MP | E5 |
-| E7–E8 | Fotos sueltas, logos y letras propias; «Fondo» visible; foto en plantilla; recibir una imagen de otra app | E5 |
+| E7–E8 | Fotos sueltas, logos y letras propias; foto en plantilla; recibir una imagen de otra app | E5 |
 | E9 | Prueba de vídeo con varios trozos, sonido y música; después 4c, 4d y 4e | Vídeo real de Bruno para darlo por bueno |
 | E10 | Fotos como trozo, fondo, capas con texto y pegatinas (4f, 4g), transiciones (4h) | E9 |
 | E11 | Portada, montaje automático, plantillas de vídeo, papelera | E10 |

@@ -169,6 +169,9 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
     var shape by rememberField(if (start == StudioTool.TILT) ShapeTool.TILT else ShapeTool.CROP, false, id)
     val corners = remember(id) { CornersUi() }
+    var section by rememberField(when (start) { StudioTool.FILTERS, StudioTool.EFFECTS, StudioTool.FRAMES -> PhotoSection.LOOK; StudioTool.CUTOUT, StudioTool.ZONES, StudioTool.DETAIL -> PhotoSection.RETOUCH; StudioTool.TEXT, StudioTool.STICKERS -> PhotoSection.ELEMENTS; else -> PhotoSection.ADJUST }, false, id)
+    /** Las herramientas, escondidas para ver más foto; el panel abierto, más alto. */
+    var shut by rememberField(false, false, id); var tall by remember(id) { mutableStateOf(false) }; var naming by remember(id) { mutableStateOf(false) }
     val layerView by rememberField(LayerView().also { v -> if (start == StudioTool.TEXT) LayerAdd.TEXT.start(v) else if (start == StudioTool.STICKERS) LayerAdd.STICKERS.start(v) }, false, id)
     val measurer = rememberTextMeasurer(cacheSize = 32)
     /** Null, aún no se sabe; dentro, null si no se puede revelar. */
@@ -201,7 +204,13 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     }
     val layers = remember(id, measurer, layerView) { LayerDesk(layerView, measurer, loaded, { project.history.current }, { live }, ::change, { commit() }) }
     /** A otro sitio del editor: lo que estaba a medias se guarda. */
-    fun go(to: String) { commit(); find.stop(); corners.stop(); before = false; layerView.guides = null to null; tab = to }
+    fun go(to: String) { commit(); find.stop(); corners.stop(); before = false; layerView.guides = null to null; tall = false; tab = to }
+    /** Al fondo directamente: el de lo ya encontrado o, si aún no se ha buscado, a encontrar el sujeto. */
+    fun background() {
+        go("zonas"); val l = project.history.current.zones; fun mine(z: PhotoZone) = z.kind == ZoneKind.SUBJECT && z.area?.readable == true
+        val n = l.indexOfLast { mine(it) && it.invert }.takeIf { it >= 0 } ?: l.indexOfFirst(::mine)
+        if (n >= 0) zone = n else if (l.size < PhotoZone.LIMIT) find.start(ZoneKind.SUBJECT)
+    }
     fun leave() {
         commit(); find.stop()
         // Si no se pudo guardar, se intenta otra vez y, si sigue sin poderse, se pregunta antes de salir.
@@ -288,7 +297,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
     val where = if (tab != "capa" && tab != "varios") tab else when { layerView.selected.size > 1 -> "varios"; item == null || item.locked -> ""; else -> "capa" }
 
     Column(Modifier.fillMaxSize()) {
-        PhotoTopBar(project, request, { request = it }, tab == "exportar", ::leave) { go("exportar") }
+        PhotoTopBar(project, request, { request = it }, tab == "exportar", ::leave, { commit(); naming = true }) { go("exportar") }
         LooksDialogs(looksUi)
         SaveErrorRow(saveError) { store(project) }
         if (tab != "exportar") ExportOutcomeRow(export) { go("exportar") }
@@ -298,7 +307,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         } }
         val canvas: @Composable (Modifier) -> Unit = { m ->
             val cropping = tab == "editar" && !before && corners.marks == null
-            Box(m.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Radii.lg)).background(AllThisColors.SurfaceSubtle), contentAlignment = Alignment.Center) {
+            Box(m.padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                 val img = image
                 if (closer()) PhotoCloseUp(loaded, edit, before, spot, Modifier.matchParentSize(), sheet.takeIf { edit.layers != null })
                 when {
@@ -340,9 +349,10 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 if (!closer()) imageError?.let { ViewError(it, Modifier.align(Alignment.BottomCenter)) { imageError = null; retry++ } }
             }
         }
+        // Cada grupo empieza por arriba, no donde se dejó el anterior.
+        val scroll = key(where, layerView.tool) { rememberScrollState() }
         val panel: @Composable (Modifier, Dp) -> Unit = { m, room ->
-            // Cada grupo empieza por arriba, no donde se dejó el anterior.
-            Column(m.verticalScroll(key(where, layerView.tool) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(m.verticalScroll(scroll).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (where) {
                     "editar" -> ShapePanel(loaded, edit, shape, { corners.stop(); shape = it }, corners, ::change, ::commit)
                     "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit, isRaw, raw, { raw = null; retry++ })
@@ -371,11 +381,25 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         }
         val controls: @Composable () -> Unit = { PhotoControls(before, before || !edit.isOriginal, { commit(); corners.stop(); before = !before }, if (project.history.canUndo) ({ commit(); step(project.history.undo()) }) else null, if (project.history.canRedo) ({ step(project.history.redo()) }) else null) }
         val add: (LayerAdd) -> Unit = { commit(); before = false; it.start(layerView) }
-        val title = when (where) { "editar" -> "Recortar"; "color" -> "Ajustar"; "zonas" -> "Zonas y fondo"; "efectos" -> effect.tool; "capa" -> item?.let { layerView.tool.named(it) }.orEmpty(); "varios" -> "Cambiar juntos"; "capas" -> "Capas"; else -> "Exportar" }
-        /** Las capas y las herramientas o, en su sitio, el panel abierto. */
+        val title = when (where) { "editar" -> "Recortar"; "color" -> "Luz y color"; "zonas" -> "Zonas y fondo"; "efectos" -> effect.tool; "capa" -> item?.let { layerView.tool.named(it) }.orEmpty(); "varios" -> "Cambiar juntos"; "capas" -> "Capas"; else -> "Exportar" }
+        val act = PhotoToolActions(::go, { tilt -> go("editar"); shape = if (tilt) ShapeTool.TILT else ShapeTool.CROP }, { effect = it; go("efectos") }, if (com.allthis.ios.data.PhotoFinder.available) ::background else null, add)
+        /** La bandeja de herramientas o, en su sitio, el panel abierto. */
         val below: @Composable androidx.compose.foundation.layout.ColumnScope.(Modifier, Dp, Boolean) -> Unit = { m, room, wide ->
-            if (where.isEmpty()) { LayerStrip(layers, add); if (wide) Box(Modifier.weight(1f)); PhotoTools(layers, ::go, { effect = it; go("efectos") }, add) }
-            else { VideoPanelHead(title, where) { go("") }; panel(m.testTag("editor-panel"), room) }
+            if (where.isEmpty()) {
+                if (wide) Box(Modifier.weight(1f)); val chosen = layerView.selected.isNotEmpty()
+                PhotoTray(slide = if (chosen) null else ({ shut = it })) {
+                    if (chosen) Box(Modifier.padding(top = 8.dp)) { PhotoTools(layers, section, act) } else if (!shut) {
+                        if (section == PhotoSection.LAYERS) LayerStrip(layers, add)
+                        if (section != PhotoSection.LAYERS || sheet.items.isNotEmpty()) PhotoTools(layers, section, act)
+                        else Text("Aún no hay capas. Con «Añadir» pones textos, pegatinas o formas sobre la foto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("editor-sin-capas"))
+                    }
+                    if (chosen) LayerStrip(layers, add) else PhotoNav(section, shut) { if (it == section) shut = !shut else { section = it; shut = false } }
+                }
+            } else {
+                // Solo se ofrece más alto si queda algo por ver (antes de medirse, el tope es el mayor número).
+                val more = tall || scroll.maxValue in 1 until Int.MAX_VALUE; val slide: ((Boolean) -> Unit)? = if (wide) null else ({ down -> if (!down) tall = more else if (tall) tall = false else go("") })
+                PhotoTray(if (wide) Modifier.weight(1f) else Modifier, slide) { PhotoPanelHead(title, where, if (wide || !more) null else tall, { tall = it }, slide) { go("") }; panel(m.testTag("editor-panel"), room) }
+            }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             // Tumbado (o poca altura): la foto a un lado y las herramientas al otro, para que ninguna tape a la otra.
@@ -384,7 +408,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
                 Column(Modifier.weight(1f).fillMaxHeight()) { below(Modifier.weight(1f).fillMaxWidth(), this@BoxWithConstraints.maxHeight - 48.dp, true) }
             } else {
                 // La curva se maneja con el dedo: tiene que verse entera, aunque la foto ceda un poco.
-                val limit = maxHeight * if (tab == "color" && color.section == ColorSection.CURVES) 0.56f else 0.46f
+                val limit = maxHeight * if (tall) 0.64f else if (tab == "color" && color.section == ColorSection.CURVES) 0.56f else 0.46f
                 Column(Modifier.fillMaxSize()) {
                     canvas(Modifier.weight(1f).fillMaxWidth())
                     controls()
@@ -394,6 +418,7 @@ fun PhotoEditorScreen(id: String, onBack: () -> Unit) {
         }
     }
 
+    if (naming) RenameDialog(id, project.name, { naming = false }) { n -> store(project.copy(name = com.allthis.ios.data.Designs.cut(n.trim(), 60).ifBlank { "Foto" })); saveError.also { if (it == null) naming = false } }
     layerView.writing?.let { w -> WritingDialog(w, { layerView.writing = it }) { layers.write(w) } }
 
     if (askLeave) AlertDialog(

@@ -594,10 +594,10 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     val unlockedNodes by com.allthis.ios.data.NodeLock.unlocked.collectAsState()
     val lockedNodes = remember(data.lockedNodes, unlockedNodes) { com.allthis.ios.data.NodeLock.locked(data, unlockedNodes, Biometrics.kind() != null) }
     val visible = remember(data, lockedNodes) { com.allthis.ios.data.NodeLock.mask(data, lockedNodes) }
-    // El editor de vídeo de AllEdit trabaja sobre carbón (28-dic); con su sección cerrada, o la app bloqueada, se ve el tema de siempre.
-    val studio = !locked && stack.lastOrNull() is Screen.VideoProject && com.allthis.ios.data.OwnNodes.ALLEDIT !in lockedNodes
+    // Los editores de foto y de vídeo de AllEdit trabajan sobre carbón (28-dic); con su sección cerrada, o la app bloqueada, se ve el tema de siempre.
+    val studio = !locked && stack.lastOrNull().let { it is Screen.VideoProject || it is Screen.PhotoProject } && com.allthis.ios.data.OwnNodes.ALLEDIT !in lockedNodes
     val chosenTheme = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
-    ThemeState.current = if (studio) remember(chosenTheme) { com.allthis.ios.ui.VideoStudioTheme.of(chosenTheme) } else chosenTheme
+    ThemeState.current = if (studio) remember(chosenTheme) { com.allthis.ios.ui.StudioTheme.of(chosenTheme) } else chosenTheme
     ApplySystemBars(ThemeState.current.isDark)
     // Avisos: con cada cambio de datos se calcula el plan y se reprograma solo si ha cambiado algún aviso ([ReminderSync]).
     // Antes dependía de una lista de campos a mano y faltaban algunos (la fecha de la última copia, entre otros).

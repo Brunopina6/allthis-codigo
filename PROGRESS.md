@@ -1,5 +1,17 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit, E5: el editor de foto con el aspecto aprobado
+- Bruno aprueba con una imagen el fondo oscuro **solo en los editores de foto y de vídeo** (`StudioTheme`, antes `VideoStudioTheme`); el inicio y lo demás siguen igual.
+- Abajo, una bandeja con botones redondos y cinco secciones que reúnen lo que ya funcionaba, sin repetir nada: Filtros (filtros, efectos, marcos), Retoque (fondo,
+  zonas, detalle), Ajustar (recortar, luz y color, perspectiva), Elementos (texto, pegatinas, formas, textos con diseño, iconos, ilustraciones) y Capas. Con una capa
+  elegida salen sus herramientas y la fila de capas. Tocar la sección ya elegida, o arrastrar, la esconde; un panel largo se puede hacer más alto.
+- «Fondo» busca el sujeto directamente, o va al ya encontrado; solo sale donde el sistema sabe separarlo. El nombre del proyecto se cambia desde arriba (a 320 o con letra
+  grande no cabe: se cambia desde la lista). Mejorar, iluminación, borrar, ampliar y editar con IA **no existen y no se enseñan**: siguen en la matriz del plan.
+- El brillo son degradados fijos, sin desenfoque; no se ha medido su coste en un iPhone. No cambian los proyectos ni la exportación.
+- `BloqueoAsistenteTest` tenía dos pruebas con la navegación anterior y no se pasó en la entrega de antes: corregidas.
+- En PC, EXIT 0: 29 clases de foto, vídeo, diseño, AllEdit y bloqueos, con 5 pruebas nuevas (320/430/tumbado, letra 100/150/200 %, 15 temas). El Kotlin de iOS
+  compila. **Sin probar en simulador ni iPhone.** Batería completa, pendiente.
+
 ## 28-dic-2026 · AllEdit, E5: textos, pegatinas y formas sobre la foto
 - La foto ya admite texto, textos con diseño, pegatinas, iconos, ilustraciones y formas **desde su editor**, con las mismas piezas que Diseño: mover, ampliar y girar con
   los dedos (con guías), letra, color, tamaño, posición, efectos, opacidad, estilo, orden, fijar, duplicar y quitar. Se ven en la vista previa, al 100 % y en la miniatura.

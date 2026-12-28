@@ -181,7 +181,7 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     }
 
     if (creating) NewDesignDialog({ creating = false }) { name, w, h -> val r = DesignProjects.create(name, w, h); r.getOrNull()?.let { creating = false; DesignShelf.changed(); go(Screen.Design(it.id)) }; r.exceptionOrNull()?.message }
-    toRename?.let { i -> RenameDialog(i, { toRename = null }) { name -> val no = when (i.kind) { StudioKind.PHOTO -> PhotoProjects.rename(i.id, name); StudioKind.VIDEO -> VideoProjects.rename(i.id, name); StudioKind.DESIGN -> DesignProjects.rename(i.id, name) }
+    toRename?.let { i -> RenameDialog(i.id, i.name.orEmpty(), { toRename = null }) { name -> val no = when (i.kind) { StudioKind.PHOTO -> PhotoProjects.rename(i.id, name); StudioKind.VIDEO -> VideoProjects.rename(i.id, name); StudioKind.DESIGN -> DesignProjects.rename(i.id, name) }
         if (no == null) { toRename = null; when (i.kind) { StudioKind.PHOTO -> PhotoShelf.changed(); StudioKind.VIDEO -> VideoShelf.changed(); StudioKind.DESIGN -> DesignShelf.changed() } }; no } }
     toDelete?.let { i ->
         AlertDialog(
@@ -313,8 +313,8 @@ private fun firstFrame(id: String): ImageBitmap? { var img: ImageBitmap? = null;
 
 /** [save] devuelve por qué no se ha podido. */
 @Composable
-private fun RenameDialog(i: StudioItem, close: () -> Unit, save: (String) -> String?) {
-    var name by remember(i.id) { mutableStateOf(i.name.orEmpty()) }; var problem by remember(i.id) { mutableStateOf<String?>(null) }
+internal fun RenameDialog(id: String, was: String, close: () -> Unit, save: (String) -> String?) {
+    var name by remember(id) { mutableStateOf(was) }; var problem by remember(id) { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = close,
         title = { Text("Nombre del proyecto") },

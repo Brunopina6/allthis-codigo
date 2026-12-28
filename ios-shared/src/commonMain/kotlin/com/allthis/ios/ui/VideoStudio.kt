@@ -95,8 +95,8 @@ import com.allthis.ios.data.VideoStrip
 import com.allthis.ios.data.VideoTime
 import com.allthis.ios.data.VideoWeight
 
-/** El fondo carbón del editor de vídeo (28-dic, aprobado por Bruno solo para él): neutro, para no engañar con los colores del vídeo. El acento sale del tema elegido. */
-internal object VideoStudioTheme {
+/** El fondo carbón de los editores de foto y de vídeo (28-dic, aprobado por Bruno solo para ellos): neutro, para no engañar con los colores. El acento sale del tema elegido. */
+internal object StudioTheme {
     private val surface = Color(0xFF242424)
     fun of(t: AppTheme): AppTheme {
         val a = bright(t.accent); fun over(f: Float) = AllEditLook.mix(Color(0xFF161616), a, f)
@@ -148,7 +148,7 @@ internal fun VideoTopBar(desk: VideoDesk, ask: VideoRequest, onAsk: (VideoReques
 /** Exportar, siempre a la vista arriba a la derecha. */
 @Composable
 internal fun ExportButton(on: Boolean, export: () -> Unit) {
-        val a = AllThisColors.Sage; val low = VideoStudioTheme.button(a); val shape = RoundedCornerShape(12.dp)
+        val a = AllThisColors.Sage; val low = StudioTheme.button(a); val shape = RoundedCornerShape(12.dp)
         Box(
             Modifier.heightIn(min = 44.dp).shadow(8.dp, shape, ambientColor = low, spotColor = low).clip(shape).background(Brush.verticalGradient(listOf(low, AllEditLook.mix(low, Color.Black, 0.14f))))
                 .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), shape).pressable(onClick = export).semantics { role = Role.Button; selected = on }.padding(horizontal = 16.dp).testTag("editor-grupo-exportar"),
@@ -255,8 +255,9 @@ internal fun VideoTools(desk: VideoDesk, row: VideoRow, canAdd: Boolean, act: Vi
 
 /** Encima del panel abierto: qué es y cómo se cierra. Lo hecho ya está guardado. */
 @Composable
-internal fun VideoPanelHead(title: String, tab: String, close: () -> Unit) { val line = AllThisColors.Outline; Row(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun VideoPanelHead(title: String, tab: String, lined: Boolean = true, extra: @Composable () -> Unit = {}, close: () -> Unit) { val line = if (lined) AllThisColors.Outline else Color.Transparent; Row(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     UpTo(1.5f) { Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() }.testTag("editor-abierto-$tab")) }
+    extra()
     Box(Modifier.size(48.dp, 44.dp).clip(RoundedCornerShape(Radii.md)).pressable(onClick = close).semantics { contentDescription = if (tab == "exportar") "Cerrar $title" else "Listo. Cerrar $title"; role = Role.Button }.testTag("editor-listo"), contentAlignment = Alignment.Center) { if (tab == "exportar") Icon(AllThisIcons.Close, null, tint = AllThisColors.Ink, modifier = Modifier.size(24.dp)) else Icon(AllThisIcons.Check, null, tint = AllThisColors.Sage, modifier = Modifier.size(26.dp)) }
 } }
 

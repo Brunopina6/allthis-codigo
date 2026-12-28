@@ -212,15 +212,15 @@ class BloqueoAsistenteTest {
         fun pon(l: List<com.allthis.ios.data.PhotoZone>) { val p = com.allthis.ios.data.PhotoProjects.load(nuevo.id).project!!; com.allthis.ios.data.PhotoProjects.save(p.copy(history = p.history.push(p.history.current.copy(zones = l)))).getOrThrow() }
         pon(z)
         en(con(), Screen.PhotoProject(nuevo.id)) {
-            toca("editor-grupo-zonas"); toca("editor-zona-2"); assertTrue(puesta("editor-zona-2")); sale(); assertTrue(puesta("editor-zona-2")); sale { pon(z.drop(1)) }; assertTrue(puesta("editor-zona-0"))
+            irAFoto("zonas"); toca("editor-zona-2"); assertTrue(puesta("editor-zona-2")); sale(); assertTrue(puesta("editor-zona-2")); sale { pon(z.drop(1)) }; assertTrue(puesta("editor-zona-0"))
         }
     }
 
     /** Los editores vuelven a la pestaña y el objeto en que se estaba. */
     @Test fun editoresSiguenDondeEstaban() {
         val f = com.allthis.ios.data.PhotoProjects.create(FotoFicticia.archivo(), "Ficticia", 1000).getOrThrow()
-        en(con(), Screen.PhotoProject(f.id)) { toca("editor-grupo-zonas"); assertTrue(puesta("editor-grupo-zonas")); sale(); assertTrue(puesta("editor-grupo-zonas")); toca("editor-grupo-exportar"); sale(); assertTrue(puesta("editor-grupo-exportar"))
-            toca("editor-grupo-color"); toca("editor-color-split"); sale(); assertTrue(puesta("editor-color-split")); toca("editor-grupo-efectos"); toca("editor-efecto-vignette"); sale(); assertTrue(puesta("editor-efecto-vignette")) }
+        en(con(), Screen.PhotoProject(f.id)) { irAFoto("zonas"); assertEquals(1, hay("editor-abierto-zonas")); sale(); assertEquals(1, hay("editor-abierto-zonas")); irAFoto("exportar"); sale(); assertEquals(1, hay("editor-abierto-exportar"))
+            irAFoto("color"); toca("editor-color-split"); sale(); assertTrue(puesta("editor-color-split")); irASeccion("editor-efecto-vignette"); sale(); assertTrue(puesta("editor-efecto-vignette")) }
         val d = DesignProjects.create("Cartel", 300, 300).getOrThrow()
         en(con(), Screen.Design(d.id)) { toca("diseno-forma-${com.allthis.ios.data.DesignShape.entries.first().name.lowercase()}"); val quien = texto("diseno-elegido"); assertTrue(puesta("editor-grupo-objeto")); sale(); assertTrue(puesta("editor-grupo-objeto")); assertEquals(quien, texto("diseno-elegido"))
             toca("diseno-h-place"); sale(); assertTrue(puesta("diseno-h-place")) }

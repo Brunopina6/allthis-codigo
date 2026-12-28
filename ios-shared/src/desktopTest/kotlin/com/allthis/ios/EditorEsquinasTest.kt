@@ -214,7 +214,7 @@ class EditorEsquinasTest {
     @Test fun sinAplicarNoCambiaNada() { guarda(PhotoEdit(tiltV = 5f)); en { toca("editor-tilt")
         fun marca() { toca("editor-esquinas"); espera("editor-esquinas-dibujo"); toca("editor-esquina-x-mas") }
         marca(); toca("editor-esquinas-cancelar"); assertTrue(!hay("editor-esquinas-dibujo")); assertEquals(PhotoEdit(tiltV = 5f), h.current)
-        marca(); irAFoto("color"); waitForIdle(); irAFoto("editar"); waitForIdle(); assertTrue(!hay("editor-esquinas-dibujo") && hay("editor-esquinas")); assertEquals(PhotoEdit(tiltV = 5f), h.current)
+        marca(); irAFoto("color"); waitForIdle(); irAFoto("perspectiva"); waitForIdle(); assertTrue(!hay("editor-esquinas-dibujo") && hay("editor-esquinas")); assertEquals(PhotoEdit(tiltV = 5f), h.current)
         marca(); toca("editor-crop"); assertTrue(!hay("editor-esquinas-dibujo")); toca("editor-tilt"); marca(); onNodeWithTag("editor-antes").performClick(); waitForIdle(); assertTrue(!hay("editor-esquinas-dibujo")); onNodeWithTag("editor-antes").performClick(); waitForIdle()
         marca(); onNodeWithTag("editor-deshacer").performClick(); waitForIdle(); assertTrue(!hay("editor-esquinas-aplicar") && hay("editor-esquinas")); assertEquals(PhotoEdit(), h.current) } }
 

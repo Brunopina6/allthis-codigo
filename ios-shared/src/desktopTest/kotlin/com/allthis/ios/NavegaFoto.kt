@@ -18,7 +18,9 @@ private fun SemanticsNodeInteractionsProvider.ve(g: String, espera: () -> Unit) 
     if (hay("editor-listo")) pulsa("editor-listo")
     if (hay("editor-atras")) pulsa("editor-atras")
     // «Efectos» empezaba por los filtros, que ahora tienen su propio botón.
-    pulsa("editor-grupo-" + when (g) { "efectos" -> "filtros"; "luces" -> "efectos"; else -> g }, lejos = true)
+    val tag = "editor-grupo-" + when (g) { "efectos" -> "filtros"; "luces" -> "efectos"; else -> g }
+    if (!hay(tag)) pulsa("editor-seccion-" + when (g) { "efectos", "filtros", "luces", "marcos" -> "look"; "fondo", "zonas", "detalle" -> "retouch"; "editar", "color", "perspectiva" -> "adjust"; "capas" -> "layers"; else -> "elements" })
+    pulsa(tag, lejos = true)
 }
 
 /** Las secciones de Efectos, cada una desde su herramienta. */
@@ -28,6 +30,8 @@ private fun SemanticsNodeInteractionsProvider.veSeccion(tag: String, espera: () 
     if (hay()) { onNodeWithTag(tag).performScrollTo().performClick(); espera() }
 }
 
+/** A la fila de capas, si no está ya a la vista. */
+@OptIn(ExperimentalTestApi::class) internal fun ComposeUiTest.irACapas() { if (onAllNodesWithTag("editor-capas-fila").fetchSemanticsNodes().isEmpty()) { if (onAllNodesWithTag("editor-listo").fetchSemanticsNodes().isNotEmpty()) { onNodeWithTag("editor-listo").performClick(); waitForIdle() }; onNodeWithTag("editor-seccion-layers").performClick(); waitForIdle() } }
 @OptIn(ExperimentalTestApi::class) internal fun ComposeUiTest.irAFoto(g: String) = ve(g) { waitForIdle() }
 @OptIn(ExperimentalTestApi::class) internal fun ComposeUiTest.irASeccion(tag: String) = veSeccion(tag) { waitForIdle() }
 internal fun ComposeTestRule.irAFoto(g: String) = ve(g) { waitForIdle() }
