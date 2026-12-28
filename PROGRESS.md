@@ -1,5 +1,12 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit: segunda propuesta y cinco materiales, a la espera de Bruno
+- `MuestrasAllEdit2Test` (5 pruebas, EXIT 0) dibuja la segunda propuesta (inicio, foto con objeto elegido, añadir, capas, efectos, vídeo horizontal y
+  vertical; 320 y 430, letra 100/150/200 % y otros cinco temas) y cinco acabados sobre la misma pantalla. **Solo son imágenes: la app no ha cambiado.**
+- **El acabado queda parado hasta que Bruno elija**, y es solo para AllEdit. Inicio, Ajustes y el resto de AllThis no se tocan.
+- En las muestras, son propuesta y no existen todavía: capas en foto desde la pantalla, buscador de efectos y de elementos, onda de sonido, botón «Ampliar»
+  de la línea de tiempo y la entrada común. Las fotos son paisajes calculados por ordenador, sin imágenes de nadie.
+
 ## 28-dic-2026 · AllEdit, E4 (primera parte): la foto guarda sus capas
 - Un proyecto de foto ya puede guardar textos, pegatinas y formas encima (`PhotoLayers`, hasta 100). **Todavía no se añaden desde la pantalla ni
   se dibujan al exportar**: mientras falte, exportar una foto con capas da un error claro en vez de una foto sin ellas.
