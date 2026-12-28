@@ -1,5 +1,12 @@
 # Progreso
 
+## 29-dic-2026 · Batería entera antes de probar la foto con capas en el iPhone simulado
+- Sobre el commit `d9d1e46`: 256 clases y 3.510 pruebas descubiertas; 3.505 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`,
+  que necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas). El commit que se sube solo añade documentos.
+- Antes se endureció la prueba común: «otra foto detrás» usa una foto distinta y pasa por dos tiras, en las grandes se mira el texto y la memoria se mide solo al exportar.
+- En cola, detrás de AllEdit: para CyberLab, estudiar ideas defensivas de Decepticon (diagnóstico, informes claros y seguimiento de correcciones) comparándolas con lo que
+  ya hay. No se instala ni se integra, y cualquier código exigiría revisar antes versión, dependencias y licencia.
+
 ## 28-dic-2026 · AllEdit E6: prueba común de la foto con capas (falta ejecutarla en el iPhone simulado)
 - `PhotoCases.kt` lleva los mismos casos al PC y al iPhone simulado, con fotos ficticias: capas (texto, formas, dibujo y otra foto), guardada tumbada, girada, en espejo y
   recortada, con partes transparentes, otra foto detrás, letra propia, plantilla y fotos grandes. Mira colores y sitios, y compara lo que se ve con el archivo.
