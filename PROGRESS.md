@@ -1,5 +1,8 @@
 # Progreso
 
+## Todas las pruebas del PC antes de la IPA 0.21.0 (24) (28-dic-2026)
+- **Commit `a1eb75c`: 241 clases descubiertas y ejecutadas, 3.370 pruebas, 3.368 bien, 0 mal, 2 omitidas:** `BuscadorArchivosTest.redReal` (necesita internet) y `RecorridosTest.archivosReales` (necesita archivos reales). Incluye las de desbloqueo y privacidad. Alcance: `desktopTest` de `ios-shared`.
+
 ## CleanThis podía tirar documentos en uso (28-dic-2026, hecho en el PC)
 - **Fallo real, reproducido:** CleanThis solo protegía notas de voz, escaneos y PDF propios. Los archivos de Documentos, las fotos de cuentas atrás y aparcamientos y la foto de perfil se podían elegir, y «Buscar duplicados» marcaba el documento guardado si había una copia más antigua. Iban a la papelera de AllThis, de donde se pueden restaurar a su sitio.
 - Arreglo: `CleanThis.inUse` usa la misma lista que la copia de seguridad (`IPhoneBackup.filePaths`).
@@ -13,8 +16,9 @@
 - **Fallo real, confirmado en 52231590266** (iOS 26.5 simulado, `79904fb`): con el compositor propio y todos los mandos a cero, el brillo guardado en el archivo pasaba de 109 a 124, y lo mismo en la vista previa. Está en las IPA 0.18.0, 0.19.0 y 0.20.0. En esa ejecución las comprobaciones de orientación y las tres pruebas de hojas pasaron; solo falló el tono.
 - Arreglo: el compositor trabaja sin gestión de color de Core Image (`NSNull` en el fotograma y en el contexto, destino sin espacio de color). Los ajustes actúan sobre los valores Rec. 709 que entrega AVFoundation.
 - La prueba compara ahora también rojo, verde y azul en cinco sitios, y añade un vídeo etiquetado como Rec. 709.
+- **Demostrado en el simulador (iOS 26.5), 52239102483, commit `9356658`:** con los mandos a cero, brillo guardado 109 y 108 (antes 109 y 124), luz 118 y 118, y los mismos rojo, verde y azul con un margen de 1, en la vista previa y exportado, en tres vídeos. `testElColorNoGiraElVideo`, `testEnPantallaNoSeGira` y las 3 de `SheetLockTests`, bien.
 - Tras la revisión, la prueba añade un vídeo con matriz 601 y compara los ajustes de verdad (con y sin tabla de color) con la cuenta común.
-- Compila para iOS en Windows. **Pendiente:** que la prueba pase en el simulador, y un vídeo real (también HDR) en un iPhone.
+- **Pendiente:** esa ampliación en el simulador, y un vídeo real (también HDR) en un iPhone.
 - iOS 27.0 en GitHub se atascó dos veces sin ejecutar ninguna prueba (52199583273 y 52219325367): la 0.20.0 no está comprobada ahí.
 
 ## 28-dic-2026 · El simulador de iOS 27.0 se atasca; el tono se mide en iOS 26.5

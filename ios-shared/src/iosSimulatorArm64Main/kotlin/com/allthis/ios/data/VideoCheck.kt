@@ -258,6 +258,11 @@ object VideoCheck {
             CGImageRelease(upright)
             tell(VideoEngine.paints, "el compositor de Swift está puesto")
             val dir = NSTemporaryDirectory().trimEnd('/') + "/prueba-video"; NSFileManager.defaultManager.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+            // De paso, lo que solo se ve en iOS: un nombre con tildes vuelve del disco siendo el mismo para CleanThis, se haya escrito como se haya escrito.
+            for ((how, word) in listOf("juntas" to "N\u00F3mina y contrase\u00F1a", "separadas" to "No\u0301mina y contrasen\u0303a")) {
+                val at = "$dir/tildes-$how"; val wrote = AppDisk.writeText("$at/$word.txt", "x"); val names = AppDisk.list(at).map { it.path.substringAfterLast('/').removeSuffix(".txt") }
+                tell(wrote && names.map(AppDisk::composed) == listOf("N\u00F3mina y contrase\u00F1a"), "tildes $how: escrito $wrote, ${names.size} archivo, vuelve igual ${names == listOf(word)}, letras ${names.map { it.length }}")
+            }
             for ((called, tag) in listOf("709" to Triple(AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrix_ITU_R_709_2), "601" to Triple(AVVideoColorPrimaries_SMPTE_C, AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrix_ITU_R_601_4))) {
                 film("$dir/color-$called.mov", LONG, SHORT, turns[0], tag); val (marked, why) = VideoEngine.info("$dir/color-$called.mov")
                 if (marked == null) tell(false, "vídeo $called: no se abre ${why.orEmpty()}") else sameTone("vídeo $called", VideoPlan.of(VideoEdit(listOf(VideoClip(1, "color-$called.mov", 0, marked.duration))), listOf(marked))!!, dir, say, ::tell)
