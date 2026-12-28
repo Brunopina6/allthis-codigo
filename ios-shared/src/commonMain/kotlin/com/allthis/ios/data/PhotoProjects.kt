@@ -34,7 +34,7 @@ data class PhotoProject(
     val file: String = PhotoProjects.ORIGINAL,
 ) {
     /** La versión más antigua que entiende todo lo que lleva. */
-    val needs get() = if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
+    val needs get() = if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null || it.own != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
     fun exported(r: PhotoExportRecord) = copy(exports = (exports + r).takeLast(20))
 }
 
@@ -54,7 +54,7 @@ object PhotoProjects {
     const val ORIGINAL = "original.jpg"
     const val FILE = "proyecto.json"
     const val THUMB = "vista-"
-    /** 2: luces, texturas, grano, marcos y los filtros de la segunda tanda. 3: textos, dibujos y formas encima. 4: también fotos. Solo se escribe la que la foto necesita. */
+    /** 2: luces, texturas, grano, marcos y los filtros de la segunda tanda. 3: textos, dibujos y formas encima. 4: también fotos y letras propias. Solo se escribe la que la foto necesita. */
     const val VERSION = 4
     /** Lado mayor de la vista previa y de la miniatura. */
     const val PREVIEW_SIDE = 1600
@@ -110,7 +110,7 @@ object PhotoProjects {
         // Sin la foto no hay proyecto: guardar aquí volvería a crear la carpeta de uno ya borrado.
         if (!AppDisk.exists(original(p))) return Result.failure(IllegalStateException("Falta la copia de la foto: no se puede guardar."))
         val text = json.encodeToString(PhotoProject.serializer(), p.copy(version = p.needs))
-        return if (AppDisk.writeText(dir(p.id) + "/" + FILE, text)) Result.success(Unit)
+        return if (DesignLetters.settle(dir(p.id), listOfNotNull(p.history.current.layers), p.history.pages) && AppDisk.writeText(dir(p.id) + "/" + FILE, text)) Result.success(Unit)
         else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
     }
 
@@ -126,6 +126,7 @@ object PhotoProjects {
         if (p.version > VERSION) return ProjectEntry(id, null, NEWER)
         if (p.id != id) return ProjectEntry(id, null, "El proyecto no coincide con su carpeta")
         if (!safeFile(p.file) || p.history.states.any { e -> e.zones.any { it.photo?.safe == false } || e.layers?.let(PhotoLayers::safe) == false }) return ProjectEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
+        DesignLetters.saw(dir(id), DesignLetters.used(p.history.pages))
         if (!AppDisk.exists(original(p))) return ProjectEntry(id, p.copy(history = p.history.sane()), "Falta la copia de la foto")
         return ProjectEntry(id, p.copy(history = p.history.sane()), null)
     }
@@ -133,6 +134,7 @@ object PhotoProjects {
     /** Cambios que no se pudieron guardar y cuya pantalla se cerró sin preguntar (bloqueo de la app, un enlace). Solo en memoria e hilo de la interfaz. */
     private val unsaved = mutableMapOf<String, PhotoProject>()
     fun keepUnsaved(p: PhotoProject) { unsaved[p.id] = p }
+    internal fun waiting(): List<PhotoProject> = unsaved.values.toList()
     fun dropUnsaved(id: String) { unsaved.remove(id) }
 
     /** Abre [id] para editar, con lo que quedara sin guardar. El segundo valor dice por qué sigue sin poderse guardar. */
@@ -174,7 +176,7 @@ object PhotoProjects {
         if (!safeId(id)) return false
         // Primero lo de dentro (una carpeta con archivos no se borra de golpe en todos los sistemas).
         AppDisk.list(dir(id)).forEach { AppDisk.delete(it.path); it.path.substringAfterLast('/').let { f -> if (f.startsWith(ZonePhoto.PREFIX)) AppDisk.delete(proxy(id, f)) } }
-        AppDisk.delete(dir(id)); AppDisk.delete(proxy(id)); AppDisk.delete(developed(id)); AppDisk.delete(developed(id, "txt"))
+        AppDisk.delete(dir(id)); AppDisk.delete(proxy(id)); AppDisk.delete(developed(id)); AppDisk.delete(developed(id, "txt")); DesignLetters.erased()
         return AppDisk.list(dir(id)).isEmpty()
     }
 

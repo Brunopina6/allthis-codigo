@@ -123,9 +123,14 @@ class FotoCapasPantallaTest {
     @Test fun alLlegarAlTopeSeDice() { val una = Designs.shape(DesignPage(2048, 1536, background = null), DesignShape.RECT); var l = PhotoLayers.page(800, 600); repeat(PhotoLayers.LIMIT - 1) { l = l.plus(una) }; PhotoProjects.save(p.copy(history = p.history.push(PhotoEdit(layers = l)))).getOrThrow()
         en { forma("ellipse"); assertEquals(PhotoLayers.LIMIT, capas.size); onNodeWithTag("editor-anadir").assertIsNotEnabled(); onNodeWithTag("diseno-duplicar").performScrollTo().assertIsNotEnabled() } }
 
-    /** Una letra propia o una foto suelta aún no van en el proyecto de la foto: no se guardan, para que siempre se pueda abrir. */
+    /** Una letra con un nombre de archivo raro o una foto que no está en el proyecto no se guardan, para que siempre se pueda abrir. */
     @Test fun loQueNoCabeEnElProyectoNoSeGuarda() { val t = Designs.text(PhotoLayers.page(800, 600), "Hola"); val propia = DesignLetter("Mía", listOf(DesignFace("letra.ttf"))); val l = PhotoLayers.page(800, 600).plus(t.copy(own = propia)).plus(Designs.image(PhotoLayers.page(800, 600), "foto.jpg", 10, 10))
         PhotoProjects.save(p.copy(history = p.history.push(PhotoEdit(layers = l)))).getOrThrow(); assertEquals("Hola", capas.single().text); assertNull(capas.single().own) }
+
+    @Test fun unaLetraPropiaSeEligeSeDeshaceYSigueSiSeQuitaDeMiEstilo() { val l = LetraFicticia.enMiEstilo("Mía"); en {
+        escribe("Hola"); toca("diseno-h-font"); val alto = capas.single().h; onNodeWithTag("diseno-letra-propia-0").performScrollTo(); toca("diseno-letra-propia-0"); assertEquals("Mía", capas.single().own!!.name); assertTrue(capas.single().h != alto, "se mide con ella")
+        assertTrue(hay("letra-traer")); toca("editor-deshacer"); assertNull(capas.single().own); toca("editor-rehacer"); assertEquals("Mía", capas.single().own!!.name)
+        assertNull(com.allthis.ios.data.DesignKit.removeLetter(l)); waitForIdle(); assertTrue(hay("diseno-letra-propia-0") && !hay("diseno-letra-falta"), "la foto lleva su copia") } }
 
     @Test fun laMedidaDeArribaEsLaDelArchivo() = en { onNodeWithTag("editor-medida").assertTextContains("800 × 600"); toca("editor-medida"); onNodeWithTag("editor-calidad-medium").performClick(); waitForIdle(); irAFoto("editar"); toca("editor-proporcion-1:1"); onNodeWithTag("editor-medida").assertTextContains("600 × 600"); irAFoto("exportar"); onNodeWithTag("editor-medidas").performScrollTo().assertTextContains("600 × 600", substring = true) }
 

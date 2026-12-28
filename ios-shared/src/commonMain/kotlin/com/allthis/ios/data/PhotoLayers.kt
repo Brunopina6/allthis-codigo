@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 /**
  * Capas de una foto (AllEdit, 28-dic): los objetos del estudio de diseño sobre la foto ya recortada, en una página sin fondo. Sus medidas no
  * dependen de los megapíxeles, así que la vista previa y el archivo llevan lo mismo. Van con el encuadre final: no siguen a un punto de la
- * foto si después se recorta o se gira. Textos, dibujos, formas y fotos (copias en la carpeta del proyecto, [ZonePhoto.PREFIX]); las letras propias, todavía no.
+ * foto si después se recorta o se gira. Textos, dibujos, formas y fotos (copias en la carpeta del proyecto, [ZonePhoto.PREFIX]). Las letras propias también se copian allí ([DesignLetters.settle]).
  *
  * Se escribe solo lo que cambia: el historial lo repite en cada paso. Si no se entiende, falla la lectura del proyecto entero y no se toca.
  */
@@ -39,11 +39,11 @@ object PhotoLayers : KSerializer<DesignPage> {
     private fun DesignItem.fits() = if (kind == DesignKind.IMAGE) file != null && ZonePhoto(file, fileW, fileH).safe else file == null
 
     /** Sin objetos no hay capas; con ellos, cada uno dentro de sus límites, sin nada que esté fuera del proyecto (no se abriría: [safe]) y la página siempre transparente. */
-    fun clean(p: DesignPage?): DesignPage? = p?.items.orEmpty().map { if (it.kind == DesignKind.IMAGE) it else it.copy(file = null) }.filter { it.fits() }.take(LIMIT).map { Designs.sane(it).copy(own = null) }.takeIf { it.isNotEmpty() }?.let { p!!.copy(background = null, background2 = null, back = null, items = it) }
+    fun clean(p: DesignPage?): DesignPage? = p?.items.orEmpty().map { if (it.kind == DesignKind.IMAGE) it else it.copy(file = null) }.filter { it.fits() }.take(LIMIT).map { Designs.sane(it).let { i -> if (i.own?.safe == false) i.copy(own = null) else i } }.takeIf { it.isNotEmpty() }?.let { p!!.copy(background = null, background2 = null, back = null, items = it) }
 
     /** Se puede dibujar tal cual: medidas posibles, cada objeto con su número y nada que esté fuera del proyecto. */
     fun safe(p: DesignPage): Boolean = Designs.sizeProblem(p.width, p.height) == null && p.items.size <= LIMIT && p.items.map { it.id }.let { it.toSet().size == it.size } &&
-        p.items.all { it.fits() && it.own == null }
+        p.items.all { it.fits() && it.own?.safe != false }
 
     /** Dónde cae la página en un resultado de [w] × [h]: entera, centrada y sin deformarse. */
     data class Fit(val k: Float, val left: Float, val top: Float)

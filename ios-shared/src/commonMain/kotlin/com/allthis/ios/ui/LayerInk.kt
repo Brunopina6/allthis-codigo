@@ -29,11 +29,12 @@ internal class LayerInk(private val fonts: FontFamily.Resolver, private val budg
         val arts = p.items.mapNotNull { it.art }
         if (arts.isNotEmpty() && !ArtShelf.load()) return null to "No se ha podido abrir el catálogo de dibujos. El proyecto no ha cambiado; puedes reintentarlo."
         if (arts.any { ArtShelf.find(it) == null }) return null to "La foto lleva un dibujo que no está en esta versión de AllThis. Quítalo o cámbialo por otro para exportar."
-        val texts = DesignExport.texts(p, fonts)
+        val texts = DesignExport.texts(p, fonts); val lost = p.items.mapNotNull { it.own }.filter { DesignFonts.family(it) == null }.map { "«${it.name}»" }.distinct()
+        val odd = if (lost.isEmpty()) null else "No se puede leer el archivo de ${lost.joinToString()}: ese texto ha salido con la letra del sistema."
         return { a: InkArea ->
             val sides = DesignImages.sides(p, PhotoLayers.place(p, a.fullW, a.fullH).k); val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }
             val fit = if (pixels > budget) sqrt(budget / pixels) else 1.0; val images = mutableMapOf<String, ImageBitmap>()
-            if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1))?.let { images[f.file] = it } != null }) Inked(InkRows(p, a, texts, images::get), if (fit < 1) "Las fotos puestas encima se han reducido un poco para que quepan en la memoria." else null) else null
+            if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1))?.let { images[f.file] = it } != null }) Inked(InkRows(p, a, texts, images::get), listOfNotNull(odd, if (fit < 1) "Las fotos puestas encima se han reducido un poco para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }) else null
         } to null
     }
     /** Píxeles de fotos abiertas a la vez, menos que en un diseño: aquí la foto de debajo también ocupa. */

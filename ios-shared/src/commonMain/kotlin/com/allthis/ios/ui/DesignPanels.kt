@@ -165,11 +165,11 @@ internal fun ItemPanel(
 internal fun DesignItem.tools() = ItemTool.entries.filter { t -> when (t) { ItemTool.FONT -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
 internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> if (i.art != null) "Dibujo" else "Forma" }
 
-/** Los mandos de una herramienta. [letters]: se pueden usar las letras propias de «Mi estilo». */
+/** Los mandos de una herramienta. */
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, letters: Boolean = true,
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit,
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     when (t) {
@@ -195,7 +195,7 @@ internal fun ItemToolPanel(
         } else if (i.art != null) ArtPanel(i, onSwap) { set { it.copy(mirror = !it.mirror) } }
         else { ShapeStrip(DesignShape.entries, i.shape, { "diseno-cambiar-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
             Row(Modifier.padding(horizontal = 16.dp)) { Toggle("Espejo", i.mirror, "diseno-espejo") { set { it.copy(mirror = !it.mirror) } } } }
-        ItemTool.FONT -> FontPanel(i, saved, change, commit, letters)
+        ItemTool.FONT -> FontPanel(i, saved, change, commit)
         ItemTool.STYLE -> StylePanel(i) { s -> set(s::on) }
         ItemTool.COLOR -> { val lines = i.art?.startsWith(ArtKind.DRAWING.prefix) == true; var ink by remember(i.id) { mutableStateOf(false) }
             // Una ilustración lleva dos: el de los detalles y el de las líneas.

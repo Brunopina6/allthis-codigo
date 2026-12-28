@@ -1,5 +1,11 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit E7, segunda parte: letras propias en la foto
+- Un texto sobre la foto puede llevar una letra de «Mi estilo», y desde el mismo panel se trae otra. El archivo se copia a la carpeta del proyecto, también el de los
+  pasos de deshacer: quitarla de «Mi estilo» o duplicar la foto no la deja sin ella. Una foto sin guardar también cuenta antes de borrar un archivo de letra.
+- Si el archivo no se puede leer, se exporta con la letra del sistema y se dice. Un nombre de archivo que lleve fuera del proyecto no se abre ni se toca.
+- En PC, EXIT 0: 48 clases de diseño, foto, vídeo y AllEdit. Sin ver en un iPhone.
+
 ## 28-dic-2026 · Batería entera sobre AllEdit y un nombre partido en su inicio
 - Sobre el commit `23efded`: 255 clases y 3.490 pruebas descubiertas; 3.486 bien, 1 mal y 3 omitidas (`BuscadorArchivosTest.redReal`, `RecorridosTest.archivosReales`, que
   necesitan red o archivos reales, y `FotoCapasPantallaTest.capturas`, que solo hace fotos cuando se piden y se pasó aparte).

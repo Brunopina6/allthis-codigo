@@ -13,6 +13,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -147,6 +148,38 @@ class FotoCapasTest {
     }
 
     /** Ningún archivo de fuera de su carpeta, ni medidas imposibles; en lo demás, un nombre de archivo suelto se quita. */
+    private fun letrasDe(p: PhotoProject) = File(PhotoProjects.dir(p.id)).list().orEmpty().filter { it.startsWith("letra-") }
+    private fun PhotoProject.conLetra(l: com.allthis.ios.data.DesignLetter?): PhotoProject { val q = PhotoLayers.of(history.current, width, height); return copy(history = history.push(history.current.copy(layers = q.plus(Designs.text(q, "Hola mundo").copy(own = l))))) }
+
+    @Test fun laLetraPropiaVaConLaFoto() {
+        val l = LetraFicticia.enMiEstilo(); val f = l.faces.single().file; val p = proyecto().conLetra(l); assertTrue(letrasDe(p).isEmpty()); PhotoProjects.save(p).getOrThrow()
+        assertEquals(listOf(f), letrasDe(p)); assertEquals(4, version(p)); assertNull(com.allthis.ios.data.DesignKit.removeLetter(l)); assertEquals(p.history, PhotoProjects.load(p.id).project!!.history)
+        val c = PhotoProjects.duplicate(p, now = 2_000).getOrThrow(); assertEquals(listOf(f), letrasDe(c)); assertTrue(PhotoProjects.delete(p.id)); assertNotNull(com.allthis.ios.data.DesignLetters.bytes(f), "la de la copia"); assertNotNull(com.allthis.ios.ui.DesignFonts.family(l))
+        assertTrue(PhotoProjects.delete(c.id)); assertNull(com.allthis.ios.data.DesignLetters.bytes(f)); assertNull(com.allthis.ios.ui.DesignFonts.family(l), "ni en el disco ni en la memoria")
+    }
+
+    /** También la de un paso que se puede rehacer y la de una foto que aún no se ha podido guardar. */
+    @Test fun ningunPasoSeQuedaSinSuLetra() {
+        val l = LetraFicticia.enMiEstilo(); val p = proyecto().conLetra(l); val atras = p.copy(history = p.history.undo()); PhotoProjects.save(atras).getOrThrow(); assertEquals(1, letrasDe(p).size); assertEquals(4, version(p))
+        val m = LetraFicticia.enMiEstilo("Dos"); val q = PhotoProjects.create(FotoFicticia.archivo(1200, 900), "Otra", 3_000).getOrThrow().conLetra(m); PhotoProjects.keepUnsaved(q); assertNull(com.allthis.ios.data.DesignKit.removeLetter(m))
+        assertTrue(letrasDe(q).isEmpty()); assertNull(PhotoProjects.open(q.id).second); assertEquals(1, letrasDe(q).size, "al quitarla de Mi estilo no se borró")
+        // Guardada ya, no la retiene: quitarla otra vez no deja nada en Mi estilo.
+        val n = LetraFicticia.enMiEstilo("Tres"); assertNull(com.allthis.ios.data.DesignKit.removeLetter(n)); assertNull(com.allthis.ios.data.DesignLetters.path(n.faces.single().file))
+    }
+
+    @Test fun unaRutaDeFueraNoPasaPorLetra() {
+        val l = LetraFicticia.enMiEstilo(); val p = proyecto().conLetra(l); PhotoProjects.save(p).getOrThrow(); val malo = texto(p).readText().replace(l.faces.single().file, "../otra.ttf"); texto(p).writeText(malo)
+        assertNotNull(PhotoProjects.load(p.id).problem); assertEquals(malo, texto(p).readText(), "no se toca")
+    }
+
+    @Test fun elArchivoSaleConSuLetraYSinEllaSeDice() {
+        fun tinta(i: java.awt.image.BufferedImage, j: java.awt.image.BufferedImage) = (0 until i.width).sumOf { x -> (0 until i.height).count { y -> !cerca(i.getRGB(x, y), j.getRGB(x, y), 60) } }
+        val l = LetraFicticia.enMiEstilo(); val base = proyecto(); val suya = base.conLetra(l); PhotoProjects.save(suya).getOrThrow(); val a = exporta(suya, now = 5); val b = exporta(base.conLetra(null), now = 6); assertTrue(tinta(a, b) > 500, "${tinta(a, b)}")
+        assertNull(com.allthis.ios.data.DesignKit.removeLetter(l)); File(PhotoProjects.dir(base.id), l.faces.single().file).delete(); com.allthis.ios.data.DesignLetters.erased()
+        val r = runBlocking { PhotoExport.render(suya, ExportSize.entries.first(), ExportQuality.HIGH, now = 7, ink = LayerInk(letras)) }; assertNull(r.error); assertTrue("letra del sistema" in r.note!!); assertTrue(tinta(b, javax.imageio.ImageIO.read(File(r.path!!))) < 50)
+        assertTrue(PhotoProjects.save(suya).isSuccess, "sin el archivo se sigue pudiendo guardar")
+    }
+
     @Test fun unaFotoDeFueraNoEntra() {
         val f = Designs.image(base, "fondo-1-1.jpg", 30, 20); assertTrue(PhotoLayers.safe(base.plus(f)))
         for (mala in listOf(f.copy(file = "../fondo-1.jpg"), f.copy(file = "fondo-../x.jpg"), f.copy(file = "original.jpg"), f.copy(file = "img-1.jpg"), f.copy(fileW = 0), f.copy(file = null))) { assertTrue(!PhotoLayers.safe(base.plus(mala)), "$mala"); assertNull(PhotoLayers.clean(base.plus(mala)), "$mala") }

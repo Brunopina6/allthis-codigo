@@ -62,7 +62,7 @@ object DesignProjects {
     fun cleanName(name: String) = Designs.cut(name.trim(), 60).ifBlank { "Diseño" }
 
     private fun write(p: DesignProject): Result<Unit> =
-        if (DesignLetters.settle(p.id, p.pages, p.history.states) && AppDisk.writeText(projectFile(p.id), json.encodeToString(DesignProject.serializer(), p.copy(version = VERSION)))) Result.success(Unit)
+        if (DesignLetters.settle(dir(p.id), p.pages, p.history.states) && AppDisk.writeText(projectFile(p.id), json.encodeToString(DesignProject.serializer(), p.copy(version = VERSION)))) Result.success(Unit)
         else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
 
     /** Guardado atómico. No vuelve a crear un diseño que ya se borró. */
@@ -80,7 +80,7 @@ object DesignProjects {
         // Uno de una versión posterior puede llevar cosas que aquí se perderían al guardar.
         if (p.version > VERSION) return DesignEntry(id, null, NEWER)
         val h = sane(p.history) ?: return DesignEntry(id, null, DAMAGED)
-        DesignLetters.saw(id, DesignLetters.used(h.states))
+        DesignLetters.saw(dir(id), DesignLetters.used(h.states))
         return DesignEntry(id, p.copy(history = h), null)
     }
 

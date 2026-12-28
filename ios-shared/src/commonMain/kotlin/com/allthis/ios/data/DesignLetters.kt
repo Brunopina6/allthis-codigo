@@ -54,7 +54,7 @@ internal data class LetterFile(val name: String, val weight: Int, val italic: Bo
 
 /**
  * Dónde está cada archivo de letra. El nombre es único y las copias son iguales, así que vale cualquiera de las carpetas en que se haya
- * visto: la de «Mi estilo» o la de un diseño.
+ * visto: la de «Mi estilo», la de un diseño o la de una foto.
  */
 object DesignLetters {
     const val MAX_BYTES = 10_000_000L
@@ -64,20 +64,21 @@ object DesignLetters {
 
     internal fun safeFile(f: String) = f.startsWith("letra-") && f.substringAfterLast('.') in setOf("ttf", "otf") && f.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
     internal fun used(pages: List<DesignPage>) = pages.flatMap { p -> p.items.mapNotNull { it.own } }.distinct()
-    internal fun saw(folder: String, letters: List<DesignLetter>) {
+    /** [dir]: la carpeta entera, no solo su nombre. */
+    internal fun saw(dir: String, letters: List<DesignLetter>) {
         val files = letters.flatMap { l -> l.faces.map { it.file } }.toSet(); if (files.isEmpty()) return
-        seen.update { was -> was + files.associateWith { was[it].orEmpty() + folder } }
+        seen.update { was -> was + files.associateWith { was[it].orEmpty() + dir } }
     }
 
     /** Ruta de un archivo que se puede leer ahora, o null. */
-    fun path(file: String): String? = if (!safeFile(file)) null else (seen.value[file].orEmpty() + DesignKit.ID).firstNotNullOfOrNull { f -> DesignProjects.path(f, file).takeIf(AppDisk::exists) }
+    fun path(file: String): String? = if (!safeFile(file)) null else (seen.value[file].orEmpty() + DesignProjects.dir(DesignKit.ID)).firstNotNullOfOrNull { d -> "$d/$file".takeIf(AppDisk::exists) }
     fun bytes(file: String): ByteArray? = path(file)?.let { p -> AppDisk.size(p)?.takeIf { it in 1..MAX_BYTES }?.let { AppDisk.read(p, 0, it.toInt()) } }
 
-    /** Lleva a la carpeta [folder] las letras que le falten. Falso si una de [pages] está y no se ha podido copiar; de una que ya no está en ningún sitio no hay nada que copiar. Las de [others] (otros pasos del historial) se intentan sin que impidan guardar. */
-    internal fun settle(folder: String, pages: List<DesignPage>, others: List<DesignPage>): Boolean {
-        fun bring(l: List<DesignLetter>) = l.flatMap { it.faces }.map { it.file }.distinct().filter(::safeFile).map { f -> val to = DesignProjects.path(folder, f); AppDisk.exists(to) || path(f)?.let { AppDisk.copy(it, to) } ?: true }.all { it }
+    /** Lleva a la carpeta [dir] las letras que le falten. Falso si una de [pages] está y no se ha podido copiar; de una que ya no está en ningún sitio no hay nada que copiar. Las de [others] (otros pasos del historial) se intentan sin que impidan guardar. */
+    internal fun settle(dir: String, pages: List<DesignPage>, others: List<DesignPage>): Boolean {
+        fun bring(l: List<DesignLetter>) = l.flatMap { it.faces }.map { it.file }.distinct().filter(::safeFile).map { f -> val to = "$dir/$f"; AppDisk.exists(to) || path(f)?.let { AppDisk.copy(it, to) } ?: true }.all { it }
         val now = used(pages); val rest = used(others) - now.toSet(); if (now.isEmpty() && rest.isEmpty()) return true
-        val ok = bring(now); bring(rest); saw(folder, now + rest); return ok
+        val ok = bring(now); bring(rest); saw(dir, now + rest); return ok
     }
 
     private val _erased = MutableStateFlow(0)
@@ -85,10 +86,10 @@ object DesignLetters {
     internal val erased: Int get() = _erased.value
     internal fun erased() = _erased.update { it + 1 }
 
-    /** Borra de «Mi estilo» los archivos de [l] que ya no necesita nadie: ni la lista de letras, ni un estilo guardado, ni un diseño sin guardar. Si algo de eso no se puede leer, se quedan. */
+    /** Borra de «Mi estilo» los archivos de [l] que ya no necesita nadie: ni la lista de letras, ni un estilo guardado, ni un diseño o una foto sin guardar. Si algo de eso no se puede leer, se quedan. */
     internal fun drop(l: DesignLetter) {
         val kit = DesignKit.load().getOrNull() ?: return; val styles = DesignStyles.load().getOrNull() ?: return
-        val needed = (kit.letters + styles.mapNotNull { it.own } + DesignProjects.waiting().flatMap { used(it.history.states) }).flatMap { x -> x.faces.map { it.file } }.toSet()
+        val needed = (kit.letters + styles.mapNotNull { it.own } + DesignProjects.waiting().flatMap { used(it.history.states) } + PhotoProjects.waiting().flatMap { used(it.history.pages) }).flatMap { x -> x.faces.map { it.file } }.toSet()
         l.faces.map { it.file }.filter { safeFile(it) && it !in needed }.forEach { AppDisk.delete(DesignProjects.path(DesignKit.ID, it)) }; erased()
     }
 }

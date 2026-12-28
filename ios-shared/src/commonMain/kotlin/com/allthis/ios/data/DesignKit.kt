@@ -173,7 +173,7 @@ object DesignKit {
         val k = AppDisk.readText(path())?.let { t -> runCatching { json.decodeFromString<DesignKitData>(t) }.getOrNull() }
         // Un nombre de archivo raro no puede llevar a otra carpeta.
         if (k == null || k.logos.any { !DesignProjects.safeFile(it.file) || it.width <= 0 || it.height <= 0 } || k.letters.any { !it.safe }) return Result.failure(IllegalStateException(PROBLEM))
-        DesignLetters.saw(ID, k.letters)
+        DesignLetters.saw(DesignProjects.dir(ID), k.letters)
         return Result.success(k)
     }
 

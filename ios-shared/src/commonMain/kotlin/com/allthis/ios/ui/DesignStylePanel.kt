@@ -79,14 +79,14 @@ internal fun FontChip(label: String, family: FontFamily?, on: Boolean, tag: Stri
 
 /** Cada letra se enseña escrita con ella misma. Solo salen las que tiene este aparato. */
 @Composable
-internal fun FontPanel(i: DesignItem, saved: DesignItem, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit, letters: Boolean = true) {
-    val fonts = remember { DesignFonts.available() }; val kit = rememberKit().getOrNull(); val mine = kit?.letters.orEmpty().takeIf { letters }.orEmpty()
+internal fun FontPanel(i: DesignItem, saved: DesignItem, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
+    val fonts = remember { DesignFonts.available() }; val kit = rememberKit().getOrNull(); val mine = kit?.letters.orEmpty()
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // Primero, las de «Mi estilo».
         (mine + listOfNotNull(i.own?.takeIf { o -> mine.none { it.name == o.name } })).forEachIndexed { n, l -> FontChip(l.name, DesignFonts.family(l), l.name == i.own?.name, "diseno-letra-propia-$n") { change { it.copy(own = l) }; commit() } }
         fonts.sortedBy { it != kit?.title && it != kit?.body }.forEach { f -> FontChip(f.label, DesignFonts.family(f), i.own == null && f == i.font, "diseno-letra-${f.name.lowercase()}") { change { it.copy(font = f, own = null) }; commit() } }
     }
-    if (letters) BringLetter(kit != null, i.id)
+    BringLetter(kit != null, i.id)
     i.own?.let { o -> if (DesignFonts.family(o) == null) DesignHint("No se puede leer el archivo de «${o.name}»: el texto se ve y se exporta con la del sistema.", Modifier.testTag("diseno-letra-falta")) }
     if (i.own == null && i.font !in fonts) DesignHint("Este texto usa «${i.font.label}», que no está en este aparato: se ve y se exporta con la del sistema.", Modifier.testTag("diseno-letra-falta"))
     EditorSlider("Entre letras", i.spacing, -0.1f..maxOf(0.5f, saved.spacing), "${(i.spacing * 100).roundToInt()} %".replace('-', '−'), 0f, "diseno-separacion", { n -> change { it.copy(spacing = n) } }, commit, reset = "Normal", resetLabel = "Separación normal entre letras", step = 0.01f)
