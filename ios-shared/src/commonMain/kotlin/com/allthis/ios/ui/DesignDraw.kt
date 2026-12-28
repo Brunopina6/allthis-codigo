@@ -252,7 +252,7 @@ internal object DesignDraw {
     }
 
     /** Un dibujo o una forma sueltos, para elegirlos: caben enteros y centrados. */
-    fun DrawScope.sample(i: DesignItem) { val k = minOf(size.width / i.w, size.height / i.h); withTransform({ translate(size.width / 2, size.height / 2); scale(k, k, Offset.Zero) }) { item(i.copy(x = 0f, y = 0f), { null }, { error("sin texto") }, k, null) } }
+    fun DrawScope.sample(i: DesignItem, images: (String) -> ImageBitmap? = { null }) { val k = minOf(size.width / i.w, size.height / i.h); withTransform({ translate(size.width / 2, size.height / 2); scale(k, k, Offset.Zero) }) { item(i.copy(x = 0f, y = 0f), images, { error("sin texto") }, k, null) } }
 
     /** Un color, o el paso de uno a otro de borde a borde de [s] en la dirección [angle]. */
     fun brush(a: Long, b: Long?, angle: Float, s: Size): Brush {

@@ -136,7 +136,7 @@ Editor de foto
 ├─ Secciones de abajo ✔
 │    Filtros: Filtros · Efectos · Marcos          Retoque: Fondo · Zonas · Detalle
 │    Ajustar: Recortar · Luz y color · Perspectiva          Capas: Foto · cada capa · Añadir · Ordenar
-│    Elementos: Texto · Pegatinas · Formas · Textos con diseño · Iconos · Ilustraciones · Foto ○ · Logos ○
+│    Elementos: Texto · Pegatinas · Formas · Textos con diseño · Iconos · Ilustraciones · Foto · Logo (si hay)
 └─ Capa elegida: la fila de capas y ‹ · Texto o dibujo · Letra · Color · Tamaño y giro · Posición · Efectos · Opacidad · Estilo · Duplicar · Orden · Fijar · Quitar ✔
 ```
 
@@ -168,7 +168,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Ajustar | Lo mismo que en vídeo, y revelado si es RAW | — |
 | Filtros, Efectos, Marcos, Detalle | 27 filtros, 17 luces y texturas, grano, viñeta, 10 marcos con grosor y color, nitidez y ruido con vista al 100 % | Buscador dentro del catálogo |
 | Zonas y Fondo | Sujeto, persona, objeto, óvalo, degradado y pincel, hasta 8; quitar, desenfocar, color u otra foto de fondo | Sin ver en un iPhone |
-| Texto, Pegatinas, Formas | Todo lo de Diseño sobre la foto, con capas; hasta 100 | Letras propias, logos y fotos sueltas (E7); elegir varias a mano |
+| Texto, Pegatinas, Formas | Todo lo de Diseño sobre la foto, con capas; hasta 100 | También otra foto y logos (E7). Faltan letras propias y elegir varias a mano |
 | Retoque | Nada | Investigar; sin botón |
 | Varias fotos | Poner y quitar ajustes a varias, con deshacer; exportarlas juntas | — |
 

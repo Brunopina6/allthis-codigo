@@ -74,7 +74,7 @@ private fun DrawScope.paper(p: DesignPage, f: DesignFrame, images: (String) -> I
 
 /** Las capas de una foto encima de ella, sin poder tocarlas. */
 @Composable
-internal fun DesignOver(p: DesignPage, margin: Dp, m: TextMeasurer, modifier: Modifier = Modifier) { val hole = AllThisColors.Outline; Canvas(modifier) { paper(p, DesignFrame(p, size, margin.toPx()), { null }, m, hole, over = true) } }
+internal fun DesignOver(p: DesignPage, images: (String) -> ImageBitmap?, margin: Dp, m: TextMeasurer, modifier: Modifier = Modifier) { val hole = AllThisColors.Outline; Canvas(modifier) { paper(p, DesignFrame(p, size, margin.toPx()), images, m, hole, over = true) } }
 
 /** Cuadros grises: así se ve qué parte es transparente. */
 internal fun DrawScope.checks() = clipRect {

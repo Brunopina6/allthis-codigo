@@ -57,7 +57,7 @@ class FotoCapasTest {
             fun dentro(d: DesignPage) = kotlinx.serialization.json.Json.encodeToString(kotlinx.serialization.serializer<String>(), kotlinx.serialization.json.Json.encodeToString(DesignPage.serializer(), d))
             assertTrue(dentro(capas) in f.readText(), bien); f.writeText(f.readText().replace(dentro(capas), dentro(m))); val antes = f.readText(); val r = PhotoProjects.load(p.id)
             assertNull(r.project, "$n"); assertTrue("dañado" in r.problem!!); assertEquals(antes, f.readText()) }
-        val p = proyecto().con(PhotoEdit(layers = capas)); val f = texto(p); f.writeText(f.readText().replace("\"version\":3", "\"version\":4")); assertTrue("más nueva" in PhotoProjects.load(p.id).problem!!)
+        val p = proyecto().con(PhotoEdit(layers = capas)); val f = texto(p); f.writeText(f.readText().replace("\"version\":3", "\"version\":${PhotoProjects.VERSION + 1}")); assertTrue("más nueva" in PhotoProjects.load(p.id).problem!!)
     }
 
     @Test fun alCambiarDeFormaQuedanDondeEstaban() {
@@ -130,5 +130,51 @@ class FotoCapasTest {
     /** Un dibujo que esta versión no tiene: se dice y no se exporta. */
     @Test fun conUnDibujoDesconocidoNoSeExporta() = runBlocking {
         val p = proyecto().con(PhotoEdit(layers = estrella.copy(items = estrella.items.map { it.copy(art = "p-no-existe") }))); val r = PhotoExport.render(p, ExportSize.entries.first(), ExportQuality.HIGH, ink = LayerInk(letras)); assertNull(r.path); assertTrue("no está en esta versión" in r.error!!, r.error)
+    }
+
+    // ---- otras fotos encima (E7)
+
+    private fun lisa(w: Int, h: Int, c: Int, tipo: String = "png"): String { val i = java.awt.image.BufferedImage(w, h, if (tipo == "png") java.awt.image.BufferedImage.TYPE_INT_ARGB else java.awt.image.BufferedImage.TYPE_INT_RGB); for (y in 0 until h) for (x in 0 until w) i.setRGB(x, y, c); return File(AppDisk.temp(), "lisa-${System.nanoTime()}.$tipo").also { javax.imageio.ImageIO.write(i, tipo, it) }.path.replace('\\', '/') }
+    private fun PhotoProject.conFoto(path: String): PhotoProject { val f = PhotoProjects.bringBack(id, path).getOrThrow(); return con(LayerPlace(DesignSpot(null, null)).put(history.current, f, width, height)!!.first) }
+    private fun fotos(p: PhotoProject) = File(PhotoProjects.dir(p.id)).list()!!.filter { it.startsWith(ZonePhoto.PREFIX) }.toSet()
+
+    @Test fun otraFotoSeGuardaSeDuplicaYNoDejaRestos() {
+        val p = proyecto().conFoto(lisa(300, 200, 0xFFD02020.toInt())); assertEquals(4, version(p)); val q = PhotoProjects.load(p.id); assertNull(q.problem); assertEquals(p.history, q.project!!.history)
+        val i = p.history.current.layers!!.items.single(); assertEquals(setOf(i.file), p.history.photos); assertEquals(300 to 200, i.fileW to i.fileH); assertEquals(1.5f, i.w / i.h, 0.01f)
+        PhotoProjects.dropUnused(p.id, p.history); assertEquals(setOf(i.file), fotos(p), "la usa un paso"); PhotoProjects.dropUnused(p.id, p.history.undo()); assertEquals(setOf(i.file), fotos(p), "rehacer la necesita")
+        val c = PhotoProjects.duplicate(p, now = 9_000).getOrThrow(); assertEquals(setOf(i.file), fotos(c)); assertNull(PhotoProjects.load(c.id).problem)
+        PhotoProjects.dropUnused(p.id, EditHistory()); assertTrue(fotos(p).isEmpty()); assertEquals(setOf(i.file), fotos(c), "la copia tiene la suya"); assertTrue(PhotoProjects.delete(c.id))
+    }
+
+    /** Ningún archivo de fuera de su carpeta, ni medidas imposibles; en lo demás, un nombre de archivo suelto se quita. */
+    @Test fun unaFotoDeFueraNoEntra() {
+        val f = Designs.image(base, "fondo-1-1.jpg", 30, 20); assertTrue(PhotoLayers.safe(base.plus(f)))
+        for (mala in listOf(f.copy(file = "../fondo-1.jpg"), f.copy(file = "fondo-../x.jpg"), f.copy(file = "original.jpg"), f.copy(file = "img-1.jpg"), f.copy(fileW = 0), f.copy(file = null))) { assertTrue(!PhotoLayers.safe(base.plus(mala)), "$mala"); assertNull(PhotoLayers.clean(base.plus(mala)), "$mala") }
+        val s = Designs.shape(base, DesignShape.STAR).copy(file = "fondo-1-1.jpg"); assertTrue(!PhotoLayers.safe(base.plus(s))); assertNull(PhotoLayers.clean(base.plus(s))!!.items.single().file)
+    }
+
+    @Test fun elArchivoLlevaLaOtraFotoYRespetaLoTransparente() {
+        val vacio = 0x00000000; val p = proyecto().conFoto(lisa(300, 300, 0xFFD02020.toInt())); val sin = exporta(proyecto(), now = 6); val con = exporta(p, now = 7)
+        assertTrue(cerca(con.getRGB(600, 450), 0xD02020), Integer.toHexString(con.getRGB(600, 450))); assertTrue(cerca(con.getRGB(60, 60), sin.getRGB(60, 60)))
+        val clara = exporta(proyecto().conFoto(lisa(300, 300, vacio)), now = 8); assertTrue(cerca(clara.getRGB(600, 450), sin.getRGB(600, 450)), "lo transparente deja ver la foto")
+    }
+
+    /** Si falta una de ellas no sale un archivo con un hueco: se dice y el proyecto sigue igual. */
+    @Test fun sinUnaDeSusFotosNoSeExporta() {
+        val p = proyecto().conFoto(lisa(300, 300, 0xFFD02020.toInt())); File(PhotoProjects.dir(p.id), fotos(p).single()).delete()
+        val r = runBlocking { PhotoExport.render(p, ExportSize.FULL, ExportQuality.HIGH, now = 9, ink = LayerInk(letras)) }; assertNull(r.path); assertTrue("fotos puestas encima" in r.error!!, r.error); assertNull(PhotoProjects.load(p.id).problem, "se puede abrir para quitarla")
+    }
+
+    @Test fun conPocaMemoriaSeReduceYSeDice() {
+        val p = proyecto().conFoto(lisa(900, 900, 0xFFD02020.toInt())); val r = runBlocking { PhotoExport.render(p, ExportSize.FULL, ExportQuality.HIGH, now = 10, ink = LayerInk(letras, budget = 10_000)) }
+        assertNull(r.error); assertTrue("reducido" in r.note!!); assertTrue(cerca(javax.imageio.ImageIO.read(File(r.path!!)).getRGB(600, 450), 0xD02020))
+    }
+
+    @Test fun cambiarLaFotoDeUnMarcoYElTope() {
+        val p = proyecto(); val f = ZonePhoto("fondo-1-1.jpg", 300, 200); val g = ZonePhoto("fondo-2-2.jpg", 100, 400); val (e, n) = LayerPlace(DesignSpot(null, null)).put(PhotoEdit(), f, p.width, p.height)!!
+        val (e2, n2) = LayerPlace(DesignSpot(n, f.file)).put(e, g, p.width, p.height)!!; assertEquals(n, n2); val a = e.layers!!.items.single(); val b = e2.layers!!.items.single(); assertEquals(g.file, b.file); assertEquals(a.w to a.h, b.w to b.h, "el marco no cambia")
+        // Si el marco ya no está, entra como capa nueva.
+        assertEquals(2, LayerPlace(DesignSpot(n, "otra.jpg")).put(e, g, p.width, p.height)!!.first.layers!!.items.size)
+        var l = base; repeat(PhotoLayers.LIMIT - 1) { l = l.plus(Designs.shape(base, DesignShape.RECT)) }; val lleno = LayerPlace(DesignSpot(null, null)).put(PhotoEdit(layers = l), f, 1200, 900)!!; assertNull(LayerPlace(DesignSpot(null, null)).put(lleno.first, g, 1200, 900)); assertTrue(LayerPlace(DesignSpot(lleno.second, f.file)).put(lleno.first, g, 1200, 900) != null)
     }
 }

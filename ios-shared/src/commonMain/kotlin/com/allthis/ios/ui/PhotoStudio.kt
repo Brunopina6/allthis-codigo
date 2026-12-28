@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Transform
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -166,11 +167,26 @@ internal class LayerDesk(
     fun lock(ids: Set<Int> = view.selected) { val on = base().canMove(ids); now { it.locked(ids, on) } }
 }
 
+/** Lo que se puede añadir ahora: el logo, solo si hay alguno en «Mi estilo». Con falso: espera a que llegue la otra foto o ya no cabe nada. */
+@Composable
+internal fun layerAdds(desk: LayerDesk): List<Pair<LayerAdd, Boolean>> {
+    val logos = rememberKit().getOrNull()?.logos.orEmpty().isNotEmpty(); val s by com.allthis.ios.data.PhotoBacks.state.collectOnUi(); val full = desk.full
+    return LayerAdd.entries.filter { it != LayerAdd.LOGO || logos }.map { it to (!full && (s.adding == null || it != LayerAdd.PHOTO && it != LayerAdd.LOGO)) }
+}
+
+/** Los logos de «Mi estilo», para poner una copia. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun LogosPanel(enabled: Boolean, onLogo: (com.allthis.ios.data.DesignImage) -> Unit) = androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    rememberKit().getOrNull()?.logos.orEmpty().forEachIndexed { n, l -> LogoView(l, Modifier.size(76.dp).pressable(enabled) { onLogo(l) }.semantics { role = Role.Button; contentDescription = "Poner el logo ${n + 1}" }.testTag("editor-logo-$n")) }
+}
+
 /** Qué se puede poner sobre la foto. */
 internal enum class LayerAdd(val label: String, val icon: ImageVector, val kind: ArtKind?, val tag: String) {
-    TEXT("Texto", Icons.Outlined.TextFields, null, "texto"), STICKERS("Pegatinas", Icons.Outlined.EmojiEmotions, ArtKind.STICKER, "pegatinas"), SHAPES("Formas", Icons.Outlined.Category, null, "formas"),
-    TEXTS("Textos con diseño", Icons.Outlined.Title, null, "textos"), ICONS("Iconos", AllThisIcons.Star, ArtKind.ICON, "iconos"), DRAWINGS("Ilustraciones", Icons.Outlined.Palette, ArtKind.DRAWING, "ilustraciones");
-    fun start(v: LayerView) { v.note = null; when (this) { TEXT -> v.writing = Writing(null, ""); TEXTS -> v.texting = true; else -> v.choosing = Choosing(null, kind) } }
+    PHOTO("Foto", AllThisIcons.Photo, null, "foto"), TEXT("Texto", Icons.Outlined.TextFields, null, "texto"), STICKERS("Pegatinas", Icons.Outlined.EmojiEmotions, ArtKind.STICKER, "pegatinas"), SHAPES("Formas", Icons.Outlined.Category, null, "formas"),
+    TEXTS("Textos con diseño", Icons.Outlined.Title, null, "textos"), ICONS("Iconos", AllThisIcons.Star, ArtKind.ICON, "iconos"), DRAWINGS("Ilustraciones", Icons.Outlined.Palette, ArtKind.DRAWING, "ilustraciones"), LOGO("Logo", Icons.Outlined.Verified, null, "logo");
+    /** La foto y el logo los trae el editor. */
+    fun start(v: LayerView) { v.note = null; when (this) { PHOTO, LOGO -> Unit; TEXT -> v.writing = Writing(null, ""); TEXTS -> v.texting = true; else -> v.choosing = Choosing(null, kind) } }
 }
 
 @Composable
@@ -211,7 +227,7 @@ internal fun PhotoControls(before: Boolean, canCompare: Boolean, compare: () -> 
 
 /** Las capas, en el sitio de las pistas: la foto y, encima, cada cosa en su orden. «Añadir» queda fuera de lo que se desliza. */
 @Composable
-internal fun LayerStrip(desk: LayerDesk, onAdd: (LayerAdd) -> Unit) {
+internal fun LayerStrip(desk: LayerDesk, images: (String) -> androidx.compose.ui.graphics.ImageBitmap?, onAdd: (LayerAdd) -> Unit) {
     val p = desk.page(); val chosen = desk.view.selected; val names = p.titles(); val ui = LocalUiContext.current; var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).testTag("editor-capas-fila"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,7 +237,7 @@ internal fun LayerStrip(desk: LayerDesk, onAdd: (LayerAdd) -> Unit) {
                 LaunchedEffect(on) { if (on) withContext(ui) { near.bringIntoView() } }
                 // Tocar una parte de un conjunto lo elige entero; otra vez, solo esa parte.
                 LayerChip(if (i.kind == DesignKind.TEXT) Designs.cut(i.text.replace('\n', ' '), 40) else names[i.id].orEmpty(), names[i.id].orEmpty(), "editor-capa-${i.id}", on, i.locked, { desk.pick(i.id, whole = !(on && chosen.size > 1)) }, Modifier.bringIntoViewRequester(near)) {
-                    if (i.kind == DesignKind.TEXT) Icon(Icons.Outlined.TextFields, null, tint = AllThisColors.SageDeep, modifier = Modifier.size(22.dp)) else Canvas(Modifier.fillMaxSize().padding(3.dp)) { with(DesignDraw) { sample(i.copy(rotation = 0f)) } }
+                    if (i.kind == DesignKind.TEXT) Icon(Icons.Outlined.TextFields, null, tint = AllThisColors.SageDeep, modifier = Modifier.size(22.dp)) else if (i.file != null && images(i.file) == null) Icon(AllThisIcons.Image, null, tint = AllThisColors.SageDeep, modifier = Modifier.size(22.dp)) else Canvas(Modifier.fillMaxSize().padding(3.dp)) { with(DesignDraw) { sample(i.copy(rotation = 0f), images) } }
                 }
             } }
         }
@@ -230,7 +246,7 @@ internal fun LayerStrip(desk: LayerDesk, onAdd: (LayerAdd) -> Unit) {
             Row(Modifier.heightIn(min = 48.dp).allEditSoft(RoundedCornerShape(12.dp), 4.dp).pressable(!full) { open = true }.semantics(mergeDescendants = true) { contentDescription = "Añadir una capa"; role = Role.Button; if (full) stateDescription = "No caben más" }.padding(horizontal = 10.dp).testTag("editor-anadir"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(AllThisIcons.Add, null, tint = AllThisColors.SageDeep, modifier = Modifier.size(22.dp)); UpTo(1.35f) { Text("Añadir", style = MaterialTheme.typography.labelLarge, color = AllThisColors.Ink, maxLines = 1) }
             }
-            DropdownMenu(open, { open = false }) { LayerAdd.entries.forEach { a -> DropdownMenuItem({ Text(a.label) }, { open = false; onAdd(a) }, Modifier.testTag("editor-anadir-${a.name.lowercase()}"), leadingIcon = { Icon(a.icon, null) }) } }
+            DropdownMenu(open, { open = false }) { layerAdds(desk).forEach { (a, can) -> DropdownMenuItem({ Text(a.label) }, { open = false; onAdd(a) }, Modifier.testTag("editor-anadir-${a.name.lowercase()}"), enabled = can, leadingIcon = { Icon(a.icon, null) }) } }
         }
     }
 }
@@ -250,7 +266,7 @@ private fun LayerChip(label: String, says: String, tag: String, on: Boolean, fix
 }
 
 private fun iconOf(t: ItemTool, i: DesignItem): ImageVector = when (t) {
-    ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) AllThisIcons.Edit else Icons.Outlined.Category
+    ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) AllThisIcons.Edit else if (i.kind == DesignKind.IMAGE) AllThisIcons.Image else Icons.Outlined.Category
     ItemTool.FONT -> Icons.Outlined.FontDownload; ItemTool.COLOR -> Icons.Outlined.Palette; ItemTool.SIZE -> Icons.Outlined.AspectRatio; ItemTool.PLACE -> Icons.Outlined.OpenWith
     ItemTool.EFFECTS -> Icons.Outlined.AutoAwesome; ItemTool.OPACITY -> Icons.Outlined.Opacity; ItemTool.STYLE -> AllThisIcons.Star
 }
@@ -337,7 +353,7 @@ internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolAc
                     RoundTool(AllThisIcons.Tune, "Luz y color", "editor-grupo-color") { go("color") }
                     RoundTool(Icons.Outlined.Transform, "Perspectiva", "editor-grupo-perspectiva") { act.shape(true) }
                 }
-                PhotoSection.ELEMENTS -> LayerAdd.entries.forEach { a -> RoundTool(a.icon, a.label, "editor-grupo-${a.tag}", !desk.full, "Añadir ${a.label.lowercase()}") { act.add(a) } }
+                PhotoSection.ELEMENTS -> layerAdds(desk).forEach { (a, can) -> RoundTool(a.icon, a.label, "editor-grupo-${a.tag}", can, "Añadir ${a.label.lowercase()}") { act.add(a) } }
                 PhotoSection.LAYERS -> RoundTool(Icons.Outlined.Layers, "Ordenar", "editor-grupo-capas", p.items.isNotEmpty(), "Ordenar y fijar las capas") { go("capas") }
             } else {
                 val free = l.none { it.locked }

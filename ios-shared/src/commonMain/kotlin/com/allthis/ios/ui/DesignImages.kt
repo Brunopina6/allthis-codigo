@@ -22,12 +22,13 @@ import com.allthis.ios.data.PhotoEngine
 import com.allthis.ios.data.PhotoGeometry
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
+import com.allthis.ios.data.ZonePhoto
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-/** Las imágenes de un diseño, abiertas al tamaño que hace falta y no más. */
+/** Las imágenes de un diseño o las capas de una foto, abiertas al tamaño que hace falta y no más. */
 internal object DesignImages {
     /** Las de [p] y el lado mayor (contando lo que recorta el marco), en píxeles, con el que se ven si el diseño se dibuja a escala [k]. Nunca más que el original. */
     fun sides(p: DesignPage, k: Float): Map<DesignImage, Int> = p.items.filter { it.file != null }.groupBy { DesignImage(it.file!!, it.fileW, it.fileH) }
@@ -35,7 +36,8 @@ internal object DesignImages {
 
     /** Abre una con el lado mayor cerca de [side]. Hay que llamarla dentro de [PhotoRenders.one]. Null si no se puede leer. */
     fun load(id: String, f: DesignImage, side: Int): ImageBitmap? {
-        val path = DesignProjects.path(id, f.file)
+        // El nombre dice de quién es: las de un proyecto de foto empiezan de otra manera.
+        val path = if (f.file.startsWith(ZonePhoto.PREFIX)) PhotoProjects.path(id, f.file) else DesignProjects.path(id, f.file)
         if (!AppDisk.exists(path)) return null
         if (DesignProjects.opensWhole(f.file)) {
             val whole = PhotoProjects.bytesOf(path)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() }

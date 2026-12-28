@@ -154,6 +154,28 @@ class FotoCapasPantallaTest {
     @Test fun elFondoEsCarbonYLaFotoNoSeTine() { for (t in IosThemes.all) en(tema = t.key) { val m = onRoot().captureToImage().toPixelMap(); val v = caja("editor-vista"); val f = m[(v.left / 2).toInt(), v.center.y.toInt()]; assertTrue(f.red < 0.12f && abs(f.red - f.green) < 0.01f && abs(f.red - f.blue) < 0.01f, "${t.key}: $f")
         val c = m[v.center.x.toInt(), v.center.y.toInt()]; assertTrue(abs(c.red - 0x70 / 255f) < 0.03f && abs(c.green - 0x90 / 255f) < 0.03f && abs(c.blue - 0xB0 / 255f) < 0.03f, "${t.key}: $c") } }
 
+    // ---- otras fotos y logos encima (E7)
+    private fun lisa(c: Int, w: Int = 300, alto: Int = 200): String { val i = BufferedImage(w, alto, BufferedImage.TYPE_INT_ARGB); for (y in 0 until alto) for (x in 0 until w) i.setRGB(x, y, c); return File(AppDisk.temp(), "otra-${System.nanoTime()}.png").also { ImageIO.write(i, "png", it) }.path.replace('\\', '/') }
+    private fun SkikoComposeUiTest.centro() = caja("editor-vista").center.let { onRoot().captureToImage().toPixelMap()[it.x.toInt(), it.y.toInt()] }
+    private fun SkikoComposeUiTest.hasta(que: () -> Boolean) { waitUntil(timeoutMillis = 15_000) { waitForIdle(); que() } }
+
+    @Test fun otraFotoEncimaSeVeSeCambiaYSeDeshace() = en { Device.photo = lisa(0xFFD02020.toInt()); irAFoto("foto"); espera("editor-atras"); val a = capas.single(); assertEquals(DesignKind.IMAGE, a.kind); assertEquals(2, h.states.size, "un paso"); hasta { centro().red > 0.7f && centro().green < 0.25f }
+        toca("diseno-h-content"); onNodeWithTag("editor-abierto-capa").assertTextEquals("Foto"); toca("diseno-marco-ellipse"); assertEquals(DesignShape.ELLIPSE, capas.single().shape); Device.photo = lisa(0xFF20C040.toInt()); toca("diseno-cambiar-foto"); hasta { capas.single().file != a.file }; assertEquals(a.w to a.h, capas.single().let { it.w to it.h }); hasta { centro().green > 0.6f && centro().red < 0.3f }
+        toca("editor-listo"); toca("editor-deshacer"); assertEquals(a.file, capas.single().file); toca("editor-deshacer"); toca("editor-deshacer"); assertTrue(capas.isEmpty()); toca("editor-rehacer"); assertEquals(a, capas.single()); assertTrue(PhotoProjects.intact(p)) }
+
+    /** Con el editor ya cerrado, la foto que llega tarde se pone en el proyecto guardado. */
+    @Test fun laFotoLlegaConElEditorCerrado() { PhotoPicker.hold = true; try { en { Device.photo = lisa(0xFFD02020.toInt()); irAFoto("foto"); espera("editor-fondo-llegando"); assertTrue(hay("editor-fondo-cancelar")); onNodeWithTag("editor-grupo-foto").performScrollTo().assertIsNotEnabled(); toca("editor-volver"); assertTrue(!hay("editor-vista")); runOnIdle { PhotoPicker.deliver() }; hasta { capas.size == 1 }; assertEquals(DesignKind.IMAGE, capas.single().kind) } } finally { PhotoPicker.hold = false } }
+
+    @Test fun cancelarLaFotoNoCambiaNada() { PhotoPicker.hold = true; try { en { Device.photo = lisa(0xFFD02020.toInt()); irAFoto("foto"); espera("editor-fondo-cancelar"); toca("editor-fondo-cancelar"); hasta { !hay("editor-fondo-llegando") }; assertTrue(capas.isEmpty()); assertEquals(1, h.states.size) } } finally { PhotoPicker.hold = false } }
+
+    @Test fun unLogoDeMiEstiloVaALaEsquina() { en { toca("editor-seccion-elements"); assertTrue(!hay("editor-grupo-logo"), "sin logos no se ofrece") }
+        assertNull(DesignKit.addLogo(DesignKit.bringLogo(lisa(0xFF2040D0.toInt(), 200, 200)).getOrThrow())); en { irAFoto("logo"); onNodeWithTag("editor-abierto-logos").assertTextEquals("Tus logos"); toca("editor-logo-0"); espera("editor-atras"); val i = capas.single(); val l = h.current.layers!!; assertTrue(i.x > l.width * 0.7f && i.y > l.height * 0.6f, "$i"); assertTrue(i.file!!.startsWith(ZonePhoto.PREFIX)) }
+        // Quitarlo de «Mi estilo» no lo quita de la foto: es una copia.
+        DesignKit.load().getOrThrow().logos.forEach { DesignKit.removeLogo(it.file) }; assertTrue(File(PhotoProjects.dir(p.id), capas.single().file!!).exists()) }
+
+    @Test fun siFaltaLaFotoDeEncimaSeDice() { val f = PhotoProjects.bringBack(p.id, lisa(0xFFD02020.toInt())).getOrThrow(); PhotoProjects.save(p.copy(history = p.history.push(LayerPlace(DesignSpot(null, null)).put(PhotoEdit(), f, 800, 600)!!.first))).getOrThrow(); File(PhotoProjects.dir(p.id), f.file).delete()
+        en { espera("editor-capas-aviso"); onNodeWithTag("editor-capas-aviso").assertTextContains("Sin ella no se exporta", substring = true); toca("editor-capa-${capas.single().id}"); toca("diseno-quitar"); hasta { !hay("editor-capas-aviso") } } }
+
     /** 320 y 430 de ancho y tumbado, con letra hasta el 200 %: foto visible, nombres a la vista y «Añadir» siempre alcanzable. */
     @Test fun cabeConLetraGrande() { val mal = mutableListOf<String>()
         for ((w, alto) in listOf(320 to 568, 430 to 932, 667 to 375)) for (l in listOf(1f, 1.5f, 2f)) en(w, alto, l) { val aqui = "$w letra $l"; escribe("Verano en el lago con toda la familia"); forma("heart")
@@ -178,5 +200,7 @@ class FotoCapasPantallaTest {
             for (g in listOf("font", "color", "size", "effects")) { toca("diseno-h-$g"); foto("texto_${g}_$n"); toca("editor-listo") }; toca("editor-capa-foto"); for (g in listOf("editar", "filtros", "color", "luces", "marcos", "zonas", "detalle", "capas", "exportar")) { irAFoto(g); foto("${g}_$n") } }
         en(844, 390, px = 2f) { foto("tumbado"); toca("editor-capa-${capas.first().id}"); toca("diseno-h-size"); foto("tumbado_tamano") }
         for (t in IosThemes.all) en(430, 932, tema = t.key, px = 2f) { toca("editor-capa-${capas.first().id}"); foto("tema_${t.key}") }
+        for (s in com.allthis.ios.ui.PhotoSection.entries) for ((w, alto, l) in listOf(Triple(430, 932, 1f), Triple(320, 568, 2f))) en(w, alto, l, px = 2f) { if (s != com.allthis.ios.ui.PhotoSection.ADJUST) toca("editor-seccion-${s.name.lowercase()}"); foto("seccion_${s.name.lowercase()}_$w") }
+        val otra = File(AppDisk.temp(), "tarde.png"); ImageIO.write(paisaje("tarde")!!, "png", otra); en(430, 932, px = 2f) { Device.photo = otra.path.replace('\\', '/'); irAFoto("foto"); espera("editor-atras"); foto("otra_foto"); toca("diseno-h-content"); toca("diseno-marco-ellipse"); foto("otra_foto_marco") }
     }
 }

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Editor de foto: otra foto o un logo de «Mi estilo» encima, con marco, encuadre, giro y efectos.
 - Editor de foto: fondo oscuro neutro, bandeja de herramientas en cinco secciones, «Fondo» y «Perspectiva» a un toque y el nombre del proyecto arriba.
 - Editor de foto: textos, pegatinas, iconos, ilustraciones y formas encima de la foto, con sus capas. Exportar y la medida, arriba; herramientas con su nombre.
 - Editor de vídeo nuevo: vista previa más grande, fondo oscuro neutro, Exportar arriba, la música en su propia fila, pantalla completa y «+» para añadir al final.

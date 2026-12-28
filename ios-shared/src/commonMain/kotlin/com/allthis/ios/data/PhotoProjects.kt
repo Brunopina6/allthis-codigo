@@ -34,7 +34,7 @@ data class PhotoProject(
     val file: String = PhotoProjects.ORIGINAL,
 ) {
     /** La versión más antigua que entiende todo lo que lleva. */
-    val needs get() = if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
+    val needs get() = if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
     fun exported(r: PhotoExportRecord) = copy(exports = (exports + r).takeLast(20))
 }
 
@@ -54,8 +54,8 @@ object PhotoProjects {
     const val ORIGINAL = "original.jpg"
     const val FILE = "proyecto.json"
     const val THUMB = "vista-"
-    /** 2: luces, texturas, grano, marcos y los filtros de la segunda tanda. 3: textos, dibujos y formas encima. Solo se escribe la que la foto necesita. */
-    const val VERSION = 3
+    /** 2: luces, texturas, grano, marcos y los filtros de la segunda tanda. 3: textos, dibujos y formas encima. 4: también fotos. Solo se escribe la que la foto necesita. */
+    const val VERSION = 4
     /** Lado mayor de la vista previa y de la miniatura. */
     const val PREVIEW_SIDE = 1600
     const val THUMB_SIDE = 480
@@ -204,14 +204,24 @@ object PhotoProjects {
     /** Un fallo inesperado al dibujar se dice; no puede cerrar la app ni dejar un proyecto sin poder abrirse. */
     private inline fun drawn(draw: () -> String?): String? = try { draw() } catch (e: Exception) { "No se ha podido dibujar la foto." }
 
-    /** Trae la foto [tempPath] a la carpeta de [id] para ponerla en una zona. */
+    fun path(id: String, file: String) = dir(id) + "/" + file
+    private fun freshFile(ext: String) = ZonePhoto.PREFIX + Store.now() + "-" + (1000..9999).random() + "." + ext
+
+    /** Una copia propia del logo [l] de «Mi estilo» para ponerlo en [id]. */
+    fun addLogo(id: String, l: DesignImage): Result<ZonePhoto> {
+        if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return Result.failure(IllegalStateException("Este proyecto ya no está."))
+        val file = freshFile(l.file.substringAfterLast('.'))
+        return if (AppDisk.copy(DesignProjects.path(DesignKit.ID, l.file), path(id, file))) Result.success(ZonePhoto(file, l.width, l.height)) else Result.failure(IllegalStateException("No se ha podido copiar el logo (¿falta espacio?)."))
+    }
+
+    /** Trae la foto [tempPath] a la carpeta de [id] para ponerla en una zona o como capa. */
     fun bringBack(id: String, tempPath: String): Result<ZonePhoto> {
         fun no(t: String) = Result.failure<ZonePhoto>(IllegalStateException(t))
         // Un proyecto ya borrado no vuelve a tener carpeta.
         if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return no("Este proyecto ya no está.")
         val (w, h) = PhotoEngine.size(tempPath) ?: return no("No se puede leer esa imagen.")
         if (w.toLong() * h > MAX_PIXELS) return no("Es demasiado grande (${w}×$h). Por ahora, hasta ${MAX_PIXELS / 1_000_000} megapíxeles.")
-        val file = ZonePhoto.PREFIX + Store.now() + "-" + (1000..9999).random() + "." + (tempPath.substringAfterLast('.').lowercase().takeIf { it in PhotoFormats.extensions } ?: "jpg")
+        val file = freshFile(tempPath.substringAfterLast('.').lowercase().takeIf { it in PhotoFormats.extensions } ?: "jpg")
         return if (AppDisk.move(tempPath, dir(id) + "/" + file)) Result.success(ZonePhoto(file, w, h)) else no("No hay sitio para copiar la foto.")
     }
     /**
@@ -308,7 +318,7 @@ object PhotoExport {
      */
     suspend fun render(p: PhotoProject, size: ExportSize, quality: ExportQuality, cancelled: () -> Boolean = { false }, now: Long = Store.now(), ink: PhotoInk? = null): ExportResult {
         // Antes de cambiar de hilo: las letras se miden en el de la interfaz.
-        val (layers, why) = p.history.current.layers?.let { l -> ink?.ready(l) ?: (null to PhotoLayers.NO_INK) } ?: (null to null)
+        val (layers, why) = p.history.current.layers?.let { l -> ink?.ready(p.id, l) ?: (null to PhotoLayers.NO_INK) } ?: (null to null)
         return PhotoRenders.one {
             val plan = PhotoProjects.sourced(p, PhotoGeometry.plan(p.width, p.height, p.history.current, size.side))
             val free = AppDisk.space()?.free
@@ -321,7 +331,9 @@ object PhotoExport {
             val hash = PhotoProjects.hashOf(PhotoProjects.original(p))
             if (hash != p.hash) return@one ExportResult(null, plan.width, plan.height, 0, if (hash == null) "No se puede leer la copia de la foto ahora. Vuelve a intentarlo." else "La copia de la foto ha cambiado desde que se importó y no se exporta. Tus ajustes siguen guardados.")
             val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "foto-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "foto" }}-$now.${if (p.history.current.clears) "png" else "jpg"}"
-            val err = PhotoEngine.render(PhotoProjects.original(p), if (layers == null) plan else plan.copy(ink = layers(InkArea(plan.width, plan.height))), quality.q, out)
+            val inked = layers?.invoke(InkArea(plan.width, plan.height))
+            if (layers != null && inked == null) return@one ExportResult(null, plan.width, plan.height, 0, "No se puede leer una de las fotos puestas encima, y sin ella no se exporta. El proyecto no ha cambiado.")
+            val err = PhotoEngine.render(PhotoProjects.original(p), plan.copy(ink = inked?.rows), quality.q, out)
             if (stop()) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, CANCELLED) }
             if (err != null) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, "$err El proyecto no ha cambiado; puedes reintentarlo.") }
             // Comprobar el resultado: existe, no está vacío y tiene el tamaño pedido.
@@ -331,7 +343,7 @@ object PhotoExport {
                 discard(out)
                 return@one ExportResult(null, plan.width, plan.height, 0, "El archivo exportado no ha salido bien. El proyecto no ha cambiado; puedes reintentarlo.")
             }
-            ExportResult(out, plan.width, plan.height, bytes, null)
+            ExportResult(out, plan.width, plan.height, bytes, null, inked?.note)
         }
     }
 }

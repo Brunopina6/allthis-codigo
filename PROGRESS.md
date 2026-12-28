@@ -1,5 +1,15 @@
 # Progreso
 
+## 28-dic-2026 · AllEdit, E7 (primera parte): otra foto y logos encima de la foto
+- En Elementos y en «Añadir»: **Foto** (selector de Apple, una) y **Logo** (solo si hay alguno en «Mi estilo»). Se mueven, giran, recortan con marco, encuadran, ordenan y
+  duplican como en Diseño. La foto elegida llega aunque el editor se cierre o la app se bloquee; se puede cancelar y deshacer.
+- El proyecto guarda una copia propia; la original no se toca. Lo que ningún paso usa se quita solo; duplicar copia también esas fotos. Un proyecto con ellas pasa a la
+  versión 4 y las versiones anteriores de AllThis dicen que es más nuevo, sin tocarlo; los demás siguen con la suya.
+- Si falta una de esas fotos se avisa y no se exporta con un hueco. Al exportar se abren hasta 16 millones de píxeles de fotos puestas; si no caben se reducen y se dice.
+- Falta de E7: letras propias en foto (antes hay que contar las fotos al limpiar letras).
+- En PC, EXIT 0: 11 pruebas nuevas y las clases consumidoras de foto, diseño y bloqueos; el Kotlin de iOS compila. **Sin probar en simulador ni iPhone**, en especial la
+  memoria con fotos de 48 MP y varias encima. Batería completa, pendiente.
+
 ## 28-dic-2026 · AllEdit, E5: el editor de foto con el aspecto aprobado
 - Bruno aprueba con una imagen el fondo oscuro **solo en los editores de foto y de vídeo** (`StudioTheme`, antes `VideoStudioTheme`); el inicio y lo demás siguen igual.
 - Abajo, una bandeja con botones redondos y cinco secciones que reúnen lo que ya funcionaba, sin repetir nada: Filtros (filtros, efectos, marcos), Retoque (fondo,

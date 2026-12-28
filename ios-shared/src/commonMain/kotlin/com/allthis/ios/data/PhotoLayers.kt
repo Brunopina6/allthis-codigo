@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
 /**
  * Capas de una foto (AllEdit, 28-dic): los objetos del estudio de diseño sobre la foto ya recortada, en una página sin fondo. Sus medidas no
  * dependen de los megapíxeles, así que la vista previa y el archivo llevan lo mismo. Van con el encuadre final: no siguen a un punto de la
- * foto si después se recorta o se gira. De momento, textos, dibujos y formas; con fotos o letras propias hará falta otra versión del proyecto.
+ * foto si después se recorta o se gira. Textos, dibujos, formas y fotos (copias en la carpeta del proyecto, [ZonePhoto.PREFIX]); las letras propias, todavía no.
  *
  * Se escribe solo lo que cambia: el historial lo repite en cada paso. Si no se entiende, falla la lectura del proyecto entero y no se toca.
  */
@@ -33,12 +33,17 @@ object PhotoLayers : KSerializer<DesignPage> {
         return DesignPage((w * k).roundToInt().coerceIn(Designs.MIN_SIDE, SIDE), (h * k).roundToInt().coerceIn(Designs.MIN_SIDE, SIDE), background = null)
     }
 
+    /** Las capas de [e], o una página vacía, con la forma del resultado de una foto de [w] × [h]. */
+    fun of(e: PhotoEdit, w: Int, h: Int): DesignPage { val s = PhotoGeometry.plan(w, h, e.onlyShape()); return e.layers?.let { recast(it, s.width, s.height) } ?: page(s.width, s.height) }
+
+    private fun DesignItem.fits() = if (kind == DesignKind.IMAGE) file != null && ZonePhoto(file, fileW, fileH).safe else file == null
+
     /** Sin objetos no hay capas; con ellos, cada uno dentro de sus límites, sin nada que esté fuera del proyecto (no se abriría: [safe]) y la página siempre transparente. */
-    fun clean(p: DesignPage?): DesignPage? = p?.takeIf { it.items.any { i -> i.kind != DesignKind.IMAGE } }?.copy(background = null, background2 = null, back = null, items = p.items.filter { it.kind != DesignKind.IMAGE }.take(LIMIT).map { Designs.sane(it).copy(own = null, file = null) })
+    fun clean(p: DesignPage?): DesignPage? = p?.items.orEmpty().map { if (it.kind == DesignKind.IMAGE) it else it.copy(file = null) }.filter { it.fits() }.take(LIMIT).map { Designs.sane(it).copy(own = null) }.takeIf { it.isNotEmpty() }?.let { p!!.copy(background = null, background2 = null, back = null, items = it) }
 
     /** Se puede dibujar tal cual: medidas posibles, cada objeto con su número y nada que esté fuera del proyecto. */
     fun safe(p: DesignPage): Boolean = Designs.sizeProblem(p.width, p.height) == null && p.items.size <= LIMIT && p.items.map { it.id }.let { it.toSet().size == it.size } &&
-        p.items.none { it.kind == DesignKind.IMAGE || it.file != null || it.own != null }
+        p.items.all { it.fits() && it.own == null }
 
     /** Dónde cae la página en un resultado de [w] × [h]: entera, centrada y sin deformarse. */
     data class Fit(val k: Float, val left: Float, val top: Float)
@@ -60,9 +65,12 @@ data class InkArea(val fullW: Int, val fullH: Int, val x: Int = 0, val y: Int = 
 
 /**
  * Quien dibuja las capas: la pantalla, con el mismo código con el que se ven. [ready] se llama en el hilo de la interfaz, donde se miden las
- * letras; lo que devuelve da, ya en otro hilo, las filas (0xAARRGGBB, sin multiplicar por la opacidad). Si no puede, dice por qué.
+ * letras; lo que devuelve da, ya en el turno de los dibujos, las filas (0xAARRGGBB, sin multiplicar por la opacidad), o null si no se puede leer una
+ * de las fotos puestas en el proyecto [id]. Si no puede, dice por qué.
  */
-interface PhotoInk { suspend fun ready(p: DesignPage): Pair<((InkArea) -> PixelRows)?, String?> }
+interface PhotoInk { suspend fun ready(id: String, p: DesignPage): Pair<((InkArea) -> Inked?)?, String?> }
+/** [note]: lo que haya que saber del resultado. */
+class Inked(val rows: PixelRows, val note: String? = null)
 
 /** Las capas encima de lo ya dibujado, lo último de todo. Donde la foto es transparente siguen viéndose. [multiplied]: lo que se lee y se escribe lleva el color multiplicado por la opacidad. */
 class InkPass(private val ink: PixelRows, private val multiplied: Boolean) : PixelPass {

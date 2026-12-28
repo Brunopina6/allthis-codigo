@@ -48,7 +48,7 @@ import com.allthis.ios.data.PhotoLayers
  * alto) y es lo único que mueve el dedo: la imagen que haya se coloca según ese punto, llegue cuando llegue la siguiente.
  */
 @Composable
-internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spot: MutableState<Offset>, modifier: Modifier = Modifier, layers: DesignPage? = null) {
+internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spot: MutableState<Offset>, modifier: Modifier = Modifier, layers: DesignPage? = null, images: (String) -> ImageBitmap? = { null }) {
     val m = rememberTextMeasurer()
     val e = if (before) edit.onlyShape() else edit
     val now by rememberUpdatedState(e)
@@ -83,7 +83,7 @@ internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spo
                     .map { (l, x, y) -> CustomAccessibilityAction(l) { move(x * room.width, y * room.height); true } }
             }.testTag("editor-vista-lupa")) { val a = all(); val (x, y) = corner(a); if (e.clears) clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { checks() }; drawImage(img, topLeft = Offset((w.x - x).toFloat(), (w.y - y).toFloat()))
                 if (layers != null && !before) { val f = PhotoLayers.place(layers, a.width, a.height)
-                    clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { withTransform({ translate(f.left - x, f.top - y); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(layers, f.k, { null }) { layout(it, m) } } } } } }
+                    clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { withTransform({ translate(f.left - x, f.top - y); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(layers, f.k, images) { layout(it, m) } } } } } }
         } else if (error == null) CircularProgressIndicator(Modifier.size(36.dp), color = AllThisColors.Sage)
         error?.let { ViewError(it, Modifier.align(Alignment.BottomCenter)) { error = null; retry++ } }
     }

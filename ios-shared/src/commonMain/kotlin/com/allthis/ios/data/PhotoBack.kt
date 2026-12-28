@@ -65,11 +65,23 @@ fun PhotoEdit.behind(n: Int, f: PhotoZone.() -> PhotoZone): Pair<PhotoEdit, Int>
     return if (fresh) copy(zones = put(n, q)) to n else if (zones.size < PhotoZone.LIMIT) copy(zones = zones + q) to zones.size else null
 }
 
+/** Dónde va la foto que se está trayendo: en una zona ([BackSpot]) o encima ([LayerPlace]). */
+sealed interface PhotoPlace
+
+/** Como capa: en el marco de [spot], si sigue ahí, o en uno nuevo. */
+data class LayerPlace(val spot: DesignSpot) : PhotoPlace {
+    /** La foto, que mide [w] × [h], con [f] encima, y el número de esa capa. Null si no cabe otra. */
+    fun put(e: PhotoEdit, f: ZonePhoto, w: Int, h: Int): Pair<PhotoEdit, Int>? {
+        val p = PhotoLayers.of(e, w, h); val same = spot.id != null && p.holds(spot); if (!same && p.items.size >= PhotoLayers.LIMIT) return null
+        val q = p.photo(DesignImage(f.file, f.w, f.h), spot); return e.copy(layers = q) to if (same) spot.id!! else q.items.last().id
+    }
+}
+
 /**
  * En qué zona va la foto que se está trayendo: la [n], que ahora es [zone]; con [n] en -1, se ha quitado. [behind]: en el fondo de lo que
  * encontró esa zona. [seen]: en qué sitio estaba en cada paso por el que se ha pasado.
  */
-data class BackSpot(val n: Int, val zone: PhotoZone, val behind: Boolean, private val seen: Map<List<PhotoZone>, Int> = emptyMap()) {
+data class BackSpot(val n: Int, val zone: PhotoZone, val behind: Boolean, private val seen: Map<List<PhotoZone>, Int> = emptyMap()) : PhotoPlace {
     constructor(e: PhotoEdit, n: Int, behind: Boolean) : this(n, e.zones[n], behind)
 
     /**
@@ -103,52 +115,61 @@ data class BackSpot(val n: Int, val zone: PhotoZone, val behind: Boolean, privat
     }
 }
 
-/** Traer la foto de una zona. Vive fuera de la pantalla: si la app se bloquea con el selector abierto, la foto elegida llega igual. */
+/** Traer la foto de una zona o de una capa. Vive fuera de la pantalla: si la app se bloquea con el selector abierto, la foto elegida llega igual. */
 internal object PhotoBacks {
     /** [adding]: el proyecto que espera una foto; [receiving]: ya elegida, se está trayendo. */
     data class State(val adding: String? = null, val receiving: Boolean = false, val messages: Map<String, String> = emptyMap())
-    private const val GONE = "La zona donde iba la foto ha cambiado. Vuelve a elegirla."
+    private fun gone(at: PhotoPlace) = if (at is LayerPlace) "Caben hasta ${PhotoLayers.LIMIT} capas en una foto. Quita alguna para añadir más." else "La zona donde iba la foto ha cambiado. Vuelve a elegirla."
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
     /** El editor abierto pone la foto él mismo, cuando no hay ningún dedo puesto; el sitio se pregunta entonces. Falso si ya no hay dónde; null si se ha cerrado antes. */
-    private val editors = mutableMapOf<String, suspend (ZonePhoto, () -> BackSpot) -> Boolean?>()
+    private val editors = mutableMapOf<String, suspend (ZonePhoto, () -> PhotoPlace) -> Boolean?>()
     /** Dónde va la que se espera. Solo en el hilo de la interfaz. */
-    private var target: BackSpot? = null
+    private var target: PhotoPlace? = null
 
-    fun attach(id: String, on: suspend (ZonePhoto, () -> BackSpot) -> Boolean?) { editors[id] = on }
-    fun detach(id: String, on: suspend (ZonePhoto, () -> BackSpot) -> Boolean?) { if (editors[id] === on) editors.remove(id) }
+    fun attach(id: String, on: suspend (ZonePhoto, () -> PhotoPlace) -> Boolean?) { editors[id] = on }
+    fun detach(id: String, on: suspend (ZonePhoto, () -> PhotoPlace) -> Boolean?) { if (editors[id] === on) editors.remove(id) }
     /** Las zonas de [id] pasan de [from] a [to]: la foto que se espera va con la suya. */
-    fun follow(id: String, from: List<PhotoZone>, to: List<PhotoZone>, back: Boolean) { if (_state.value.adding == id && from != to) target = target?.follow(from, to, back) }
+    fun follow(id: String, from: List<PhotoZone>, to: List<PhotoZone>, back: Boolean) { if (_state.value.adding == id && from != to) target = target.let { (it as? BackSpot)?.follow(from, to, back) ?: it } }
     fun say(id: String, text: String?) = _state.update { it.copy(messages = if (text == null) it.messages - id else it.messages + (id to text)) }
 
     /** El proyecto se va a borrar: lo que se estaba trayendo para él ya no hace falta. */
     fun forget(id: String) { say(id, null); if (_state.value.let { it.adding == id && it.receiving }) PhotoPicker.cancel() }
 
-    fun pick(id: String, spot: BackSpot, ui: CoroutineContext) {
+    fun pick(id: String, spot: PhotoPlace, ui: CoroutineContext) {
         if (_state.value.adding != null || PhotoShelf.state.value.receiving || DesignShelf.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null); target = spot
         PhotoPicker.pick(false, { _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             _state.update { it.copy(adding = if (path == null) null else id, receiving = false) }
-            if (path == null) say(id, err) else work.launch(ui) {
-                val r = try { PhotoRenders.one { PhotoProjects.bringBack(id, path) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
-                PhotoExport.discard(path)
-                val f = r.getOrNull(); var problem = r.exceptionOrNull()?.let { it.message ?: "No se ha podido abrir esa foto." }
-                if (f != null) {
-                    var put: Boolean? = null; while (put == null) { val editor = editors[id] ?: break; put = editor(f) { target ?: spot } }
-                    problem = if (put == null) place(id, f, target ?: spot) else GONE.takeIf { put == false }
-                    if (problem != null) PhotoProjects.dropBack(id, f)
-                }
-                _state.update { it.copy(adding = null) }; if (problem != null) say(id, problem)
-            }
+            if (path == null) say(id, err) else work.launch(ui) { settle(id, spot) { PhotoProjects.bringBack(id, path) }; PhotoExport.discard(path) }
         }
     }
 
+    /** Pone encima una copia del logo [l] de «Mi estilo». */
+    fun logo(id: String, l: DesignImage, ui: CoroutineContext) {
+        if (_state.value.adding != null) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        val spot = LayerPlace(DesignSpot(null, null, logo = true)); say(id, null); target = spot; _state.update { it.copy(adding = id, receiving = false) }
+        work.launch(ui) { settle(id, spot) { PhotoProjects.addLogo(id, l) } }
+    }
+
+    private suspend fun settle(id: String, spot: PhotoPlace, bring: () -> Result<ZonePhoto>) {
+        val r = try { PhotoRenders.one { bring() } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
+        val f = r.getOrNull(); var problem = r.exceptionOrNull()?.let { it.message ?: "No se ha podido abrir esa foto." }
+        if (f != null) {
+            var put: Boolean? = null; while (put == null) { val editor = editors[id] ?: break; put = editor(f) { target ?: spot } }
+            problem = if (put == null) place(id, f, target ?: spot) else gone(spot).takeIf { put == false }
+            if (problem != null) PhotoProjects.dropBack(id, f)
+            else if (spot is LayerPlace && f.file.endsWith(".tif")) problem = "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG."
+        }
+        _state.update { it.copy(adding = null) }; if (problem != null) say(id, problem)
+    }
+
     /** Con el editor ya cerrado, se pone en el proyecto guardado. */
-    private fun place(id: String, f: ZonePhoto, spot: BackSpot): String? {
+    private fun place(id: String, f: ZonePhoto, spot: PhotoPlace): String? {
         val (entry, unsaved) = PhotoProjects.open(id); val p = entry.project ?: return entry.problem; if (entry.problem != null) return entry.problem
         if (unsaved != null) return unsaved
-        val e = spot.put(p.history.current, f)?.first ?: return GONE
+        val e = when (spot) { is BackSpot -> spot.put(p.history.current, f)?.first; is LayerPlace -> spot.put(p.history.current, f, p.width, p.height)?.first } ?: return gone(spot)
         val h = p.history.push(e)
         return PhotoProjects.save(p.copy(history = h, updatedAt = Store.now())).exceptionOrNull()?.message.also { if (it == null) { PhotoExporter.edited(id); PhotoShelf.changed() } }
     }

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.allthis.ios.data.ArtShelf
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.InkArea
+import com.allthis.ios.data.Inked
 import com.allthis.ios.data.PhotoInk
 import com.allthis.ios.data.PhotoLayers
 import com.allthis.ios.data.PhotoProject
@@ -20,33 +21,41 @@ import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import com.allthis.ios.data.PixelRows
+import kotlin.math.sqrt
 
-/** Las capas de una foto para exportarla, con el mismo dibujo que el estudio de diseño. Sin uno de sus dibujos no se exporta. */
-internal class LayerInk(private val fonts: FontFamily.Resolver) : PhotoInk {
-    override suspend fun ready(p: DesignPage): Pair<((InkArea) -> PixelRows)?, String?> {
+/** Las capas de una foto para exportarla, con el mismo dibujo que el estudio de diseño. Sin uno de sus dibujos o de sus fotos no se exporta. */
+internal class LayerInk(private val fonts: FontFamily.Resolver, private val budget: Long = IMAGE_BUDGET) : PhotoInk {
+    override suspend fun ready(id: String, p: DesignPage): Pair<((InkArea) -> Inked?)?, String?> {
         val arts = p.items.mapNotNull { it.art }
         if (arts.isNotEmpty() && !ArtShelf.load()) return null to "No se ha podido abrir el catálogo de dibujos. El proyecto no ha cambiado; puedes reintentarlo."
         if (arts.any { ArtShelf.find(it) == null }) return null to "La foto lleva un dibujo que no está en esta versión de AllThis. Quítalo o cámbialo por otro para exportar."
         val texts = DesignExport.texts(p, fonts)
-        return { a: InkArea -> InkRows(p, a, texts) } to null
+        return { a: InkArea ->
+            val sides = DesignImages.sides(p, PhotoLayers.place(p, a.fullW, a.fullH).k); val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }
+            val fit = if (pixels > budget) sqrt(budget / pixels) else 1.0; val images = mutableMapOf<String, ImageBitmap>()
+            if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1))?.let { images[f.file] = it } != null }) Inked(InkRows(p, a, texts, images::get), if (fit < 1) "Las fotos puestas encima se han reducido un poco para que quepan en la memoria." else null) else null
+        } to null
     }
+    /** Píxeles de fotos abiertas a la vez, menos que en un diseño: aquí la foto de debajo también ocupa. */
+    companion object { const val IMAGE_BUDGET = 16_000_000L }
 }
 
-/** La miniatura de una foto con sus capas encima. El archivo guardado lleva solo la foto; un dibujo que aquí no exista se deja fuera de la miniatura. */
+/** La miniatura de una foto con sus capas encima. El archivo guardado lleva solo la foto; un dibujo o una foto que aquí no estén se dejan fuera de la miniatura. */
 internal suspend fun photoThumb(p: PhotoProject, fonts: FontFamily.Resolver): ImageBitmap? {
     val bare = PhotoRenders.one { PhotoProjects.thumbBytes(p)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } } ?: return null
     val l = p.history.current.layers ?: return bare
     if (l.items.any { it.art != null }) ArtShelf.load()
     val seen = l.copy(items = l.items.filter { i -> i.art == null || ArtShelf.find(i.art) != null }); val texts = DesignExport.texts(seen, fonts); val f = PhotoLayers.place(seen, bare.width, bare.height)
+    val images = mutableMapOf<String, ImageBitmap>(); for ((q, s) in DesignImages.sides(seen, f.k)) PhotoRenders.one { DesignImages.load(p.id, q, s) }?.let { images[q.file] = it }
     val out = ImageBitmap(bare.width, bare.height)
     CanvasDrawScope().draw(Density(1f, 1f), LayoutDirection.Ltr, Canvas(out), Size(bare.width.toFloat(), bare.height.toFloat())) {
-        drawImage(bare); withTransform({ translate(f.left, f.top); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(seen, f.k, { null }) { texts.getValue(it.id) } } }
+        drawImage(bare); withTransform({ translate(f.left, f.top); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(seen, f.k, images::get) { texts.getValue(it.id) } } }
     }
     return out
 }
 
 /** Fila a fila, dibujando tiras de hasta [most] píxeles: la capa entera ocuparía tanta memoria como la foto. */
-internal class InkRows(private val p: DesignPage, private val a: InkArea, private val texts: Map<Int, TextLayoutResult>, most: Int = 4_000_000) : PixelRows {
+internal class InkRows(private val p: DesignPage, private val a: InkArea, private val texts: Map<Int, TextLayoutResult>, private val images: (String) -> ImageBitmap? = { null }, most: Int = 4_000_000) : PixelRows {
     private val tall = (most / a.w).coerceIn(1, a.h); private var from = -1; private var px = IntArray(0)
 
     override fun row(y: Int, out: IntArray) {
@@ -60,7 +69,7 @@ internal class InkRows(private val p: DesignPage, private val a: InkArea, privat
     private fun strip(at: Int, h: Int): IntArray {
         val img = ImageBitmap(a.w, h); val f = PhotoLayers.place(p, a.fullW, a.fullH)
         CanvasDrawScope().draw(Density(1f, 1f), LayoutDirection.Ltr, Canvas(img), Size(a.w.toFloat(), h.toFloat())) {
-            withTransform({ translate(f.left - a.x, f.top - a.y - at); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(p, f.k, { null }) { texts.getValue(it.id) } } }
+            withTransform({ translate(f.left - a.x, f.top - a.y - at); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(p, f.k, images) { texts.getValue(it.id) } } }
         }
         val l = if (px.size == a.w * h) px else IntArray(a.w * h)
         img.readPixels(l, 0, 0, a.w, h); img.release(); return l

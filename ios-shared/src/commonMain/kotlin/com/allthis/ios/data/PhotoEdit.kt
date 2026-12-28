@@ -345,8 +345,8 @@ data class EditHistory(val states: List<PhotoEdit> = listOf(PhotoEdit()), val at
         return EditHistory(trimmed, trimmed.size - 1)
     }
 
-    /** Las fotos puestas en zonas que usa algún paso. */
-    val photos: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.zones.mapNotNull { it.photo?.file } }
+    /** Las fotos puestas en zonas o como capas que usa algún paso. */
+    val photos: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.zones.mapNotNull { it.photo?.file } + e.layers?.items.orEmpty().mapNotNull { it.file } }
 
     fun undo() = if (canUndo) copy(at = at - 1) else this
     fun redo() = if (canRedo) copy(at = at + 1) else this
