@@ -50,12 +50,12 @@ data class VideoLayers(@Serializable(with = PhotoLayers::class) val page: Design
 fun VideoEdit.sheet(plan: VideoPlan): DesignPage = layers?.let { PhotoLayers.recast(it.page, plan.width, plan.height) } ?: PhotoLayers.page(plan.width, plan.height)
 
 /** Donde empieza la última que aún se vería. */
-private val VideoEdit.lastSpot get() = max(0, duration - VideoClip.LEAST)
+internal val VideoEdit.lastSpot get() = max(0, duration - VideoClip.LEAST)
 /** El fotograma que se ve en [t]. Justo en un corte que cae entre dos, el primero del trozo que empieza, no el último del que acaba. */
 fun VideoEdit.shownAt(t: Long, frame: Long): Long { val f = t / frame * frame; val i = at(t.coerceIn(0, lastSpot))?.first ?: return f; val a = start(i)
     return if (f >= a) f else ((a + frame - 1) / frame * frame).coerceAtMost(max(a, a + clips[i].length - 1)) }
 /** Qué trozo se ve en [t] y por qué momento de su archivo va. */
-private fun VideoEdit.hook(t: Long): Pair<Int, Long>? = at(t.coerceIn(0, lastSpot))?.let { (i, into) -> clips[i].id to clips[i].source(into) }
+internal fun VideoEdit.hook(t: Long): Pair<Int, Long>? = at(t.coerceIn(0, lastSpot))?.let { (i, into) -> clips[i].id to clips[i].source(into) }
 
 /** Cuándo empieza a verse, en el resultado. Siempre se ve algo de ella: nunca se pierde al final. */
 fun VideoEdit.startOf(s: VideoSpan): Long { val i = index(s.clip); val c = clips.getOrNull(i) ?: return 0
@@ -111,39 +111,46 @@ fun VideoEdit.wholeLayer(id: Int) = spanned(id) { it.copy(length = VideoSpan.END
 /** Qué se ve encima, y cuándo. [frame]: empiezan y acaban justo en un fotograma, el mismo en la vista y en el archivo. */
 internal fun VideoEdit.over(frame: Long): List<VideoPlan.Over> {
     val l = layers ?: return emptyList()
+    return l.page.items.mapNotNull { i -> val s = l.span(i.id) ?: return@mapNotNull null; val (a, b) = framed(startOf(s), endOf(s), frame); if (i.empty || b <= a) null else VideoPlan.Over(i.id, a, b - a) }
+}
+/** De [from] a [to], llevado a los fotogramas en los que se ve. */
+internal fun VideoEdit.framed(from: Long, to: Long, frame: Long): Pair<Long, Long> {
     // El primer fotograma que cae dentro. Al contar la velocidad se redondea: unas partes de más no lo retrasan un fotograma.
     fun snap(t: Long) = (t - SLACK + frame - 1).coerceAtLeast(0) / frame * frame
-    return l.page.items.mapNotNull { i -> val s = l.span(i.id) ?: return@mapNotNull null; val a = min(snap(startOf(s)), max(0, duration - 1) / frame * frame)
-        // Con pocos fotogramas por segundo, una muy corta podría caer entre dos: se ve al menos en uno.
-        val b = max(endOf(s).let { if (it >= duration) it else snap(it) }, min(a + frame, duration))
-        if (i.empty || b <= a) null else VideoPlan.Over(i.id, a, b - a) }
+    val a = min(snap(from), max(0, duration - 1) / frame * frame)
+    // Con pocos fotogramas por segundo, una muy corta podría caer entre dos: se ve al menos en uno.
+    return a to max(if (to >= duration) to else snap(to), min(a + frame, duration))
 }
 private const val SLACK = 8L
 
-/** Un tramo del trozo [part] en el que se ven siempre las mismas capas, de atrás hacia delante. */
-data class VideoShot(val part: Int, val start: Long, val length: Long, val ids: List<Int>)
+/** Un tramo del trozo [part] en el que se ven siempre las mismas capas, de atrás hacia delante, y los mismos vídeos encima: [tops], sus puestos en [VideoPlan.tops]. */
+data class VideoShot(val part: Int, val start: Long, val length: Long, val ids: List<Int>, val tops: List<Int> = emptyList())
 
-/** Los trozos, partidos donde aparece o desaparece una capa. Seguidos y sin huecos; ninguno se queda sin un fotograma por culpa de una capa. */
-val VideoPlan.shots: List<VideoShot> get() = parts.flatMapIndexed { n, p ->
+/** Los trozos, partidos donde aparece o desaparece una capa o un vídeo de encima. Seguidos y sin huecos; ninguno se queda sin un fotograma por culpa de ellos. */
+val VideoPlan.shots: List<VideoShot> get() = shots(true)
+/** [drawn]: con las capas; en la vista previa las dibuja la pantalla y no cuentan. */
+fun VideoPlan.shots(drawn: Boolean): List<VideoShot> { val over = if (drawn) over else emptyList(); return parts.flatMapIndexed { n, p ->
     val end = p.start + p.length; fun first(t: Long) = (t + frame - 1) / frame
-    val cuts = over.flatMap { listOf(it.start, it.start + it.length) }.filter { it > p.start && it < end && first(it) > first(p.start) && first(it) < first(end) }.distinct().sorted()
+    val cuts = (over.flatMap { listOf(it.start, it.start + it.length) } + tops.flatMap { listOf(it.part.start, it.part.start + it.part.length) }).filter { it > p.start && it < end && first(it) > first(p.start) && first(it) < first(end) }.distinct().sorted()
     val edges = listOf(p.start) + cuts + end
-    edges.zipWithNext { a, b -> val seen = first(a) * frame; VideoShot(n, a, b - a, over.filter { seen >= it.start && seen < it.start + it.length }.map { it.id }) }
-        .fold(mutableListOf<VideoShot>()) { out, s -> val was = out.lastOrNull(); if (was != null && was.ids == s.ids) out[out.lastIndex] = was.copy(length = was.length + s.length) else out += s; out }
-}
+    edges.zipWithNext { a, b -> val seen = first(a) * frame; VideoShot(n, a, b - a, over.filter { seen >= it.start && seen < it.start + it.length }.map { it.id }, tops.indices.filter { val q = tops[it].part; seen >= q.start && seen < q.start + q.length }) }
+        .fold(mutableListOf<VideoShot>()) { out, s -> val was = out.lastOrNull(); if (was != null && was.ids == s.ids && was.tops == s.tops) out[out.lastIndex] = was.copy(length = was.length + s.length) else out += s; out }
+} }
 
 /**
- * Las capas en su sitio después de cambiar los trozos que había en [was]. La que iba con un trozo quitado se va con él; al dividir, va con el lado donde está su imagen;
+ * Las capas y los vídeos de encima, en su sitio después de cambiar los trozos que había en [was]. La que iba con un trozo quitado se va con él; al dividir, va con el lado donde está su imagen;
  * si su imagen se ha recortado por delante, empieza en el borde que queda; si por detrás, se ve al final del trozo, sin pasar al siguiente si cabe. Todo cambio de los trozos pasa por aquí.
  */
 internal fun VideoEdit.hooked(was: List<VideoClip>): VideoEdit {
-    val l = layers ?: return this; val by = clips.associateBy { it.id }; val old = was.associateBy { it.id }
-    val spans = l.spans.mapNotNull { s -> if (s.clip == VideoSpan.WHOLE) return@mapNotNull s.takeIf { clips.isNotEmpty() }
-        val c = by[s.clip]; if (c != null && s.at in c.from until c.to) return@mapNotNull s
+    if (layers == null && tops.isEmpty()) return this; val by = clips.associateBy { it.id }; val old = was.associateBy { it.id }
+    fun moved(s: VideoSpan): VideoSpan? { if (s.clip == VideoSpan.WHOLE) return s.takeIf { clips.isNotEmpty() }
+        val c = by[s.clip]; if (c != null && s.at in c.from until c.to) return s
         val twin = old[s.clip]?.let { o -> clips.firstOrNull { it.id !in old && it.file == o.file && s.at in it.from until it.to } }
-        if (twin != null) s.copy(clip = twin.id) else if (c != null) s.copy(at = if (s.at < c.from) c.from else max(c.from, c.to - ((if (s.length == VideoSpan.ENDLESS) VideoSpan.FIRST else s.length) * c.speed.toDouble()).roundToLong())) else null
+        return if (twin != null) s.copy(clip = twin.id) else if (c != null) s.copy(at = if (s.at < c.from) c.from else max(c.from, c.to - ((if (s.length == VideoSpan.ENDLESS) VideoSpan.FIRST else s.length) * c.speed.toDouble()).roundToLong())) else null
     }
-    return if (spans == l.spans) this else copy(layers = VideoLayers.clean(l.page, spans))
+    val above = tops.mapNotNull { t -> moved(t.span)?.let { if (it.clip == t.on && it.at == t.at) t else t.copy(on = it.clip, at = it.at) } }; val e = if (above == tops) this else copy(tops = above)
+    val l = layers ?: return e; val spans = l.spans.mapNotNull(::moved)
+    return if (spans == l.spans) e else e.copy(layers = VideoLayers.clean(l.page, spans))
 }
 
 /** En qué fila va cada conjunto ([VideoUnit.id]): los que se ven a la vez, en filas distintas. */

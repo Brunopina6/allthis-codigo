@@ -90,9 +90,11 @@ private fun upright(t: AVAssetTrack): Triple<CValue<CGAffineTransform>, Double, 
     return CGRectApplyAffineTransform(CGRectMake(0.0, 0.0, w, h), turn).useContents { Triple(CGAffineTransformConcat(turn, CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -origin.x, -origin.y)), size.width, size.height) }
 }
 
-/** La misma composición para ver y para exportar. [spots]: en qué pista cae cada trozo, y su imagen ya derecha. [heard]: los que tienen sonido. [added]: una pista por cada sonido añadido. */
+/** La misma composición para ver y para exportar. [spots]: en qué pista cae cada trozo, y su imagen ya derecha. [heard]: los que tienen sonido. [added]: una pista por cada sonido añadido. [above]: lo mismo que [spots], para los vídeos de encima. [floors]: sus pistas de sonido, con los que suenan en cada una. */
 @OptIn(ExperimentalForeignApi::class)
-private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val sound: AVMutableCompositionTrack?, private val heard: Set<Int>, private val added: List<AVMutableCompositionTrack>) {
+private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val sound: AVMutableCompositionTrack?, private val heard: Set<Int>, private val added: List<AVMutableCompositionTrack>, private val above: List<Spot>, private val floors: List<Pair<AVMutableCompositionTrack, List<Int>>>) {
+    /** Una pista para vídeos de encima que no coinciden. [probe]: una composición aparte con el primero, para preguntar a iOS si otro cabe en la misma pista. */
+    class Floor(val track: AVMutableCompositionTrack, val probe: AVMutableComposition) { var end = 0L; var sound: AVMutableCompositionTrack? = null; val heard = mutableListOf<Int>() }
     class Spot(val track: AVMutableCompositionTrack, val turn: CValue<CGAffineTransform>, val w: Double, val h: Double, val wide: Double, val tall: Double)
 
     /** Cómo se ve [plan], que tiene los mismos trozos que esta composición. [own]: con el compositor propio aunque no lleve color. [draw]: con las capas encima; sin él no se ponen, que en la vista previa las dibuja la pantalla. */
@@ -100,11 +102,12 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
         setRenderSize(CGSizeMake(plan.width.toDouble(), plan.height.toDouble())); setFrameDuration(time(plan.frame))
         // Con color o con capas, el compositor propio; sin nada, el de Apple.
         val stamps = draw?.takeIf { plan.over.isNotEmpty() }?.let { VideoStamps(it, plan.width, plan.height) }
-        val painter = VideoPainterBridge.impl?.takeIf { own || stamps != null || plan.parts.any { p -> p.color != null } }
+        val painter = VideoPainterBridge.impl?.takeIf { own || stamps != null || plan.tops.isNotEmpty() || plan.parts.any { p -> p.color != null } }
         if (painter != null) {
             // Sin capas, un tramo por trozo.
-            val shots = if (stamps != null) plan.shots else plan.parts.mapIndexed { i, p -> VideoShot(i, p.start, p.length, emptyList()) }
-            setInstructions(shots.mapIndexed { n, t -> val p = plan.parts[t.part]; val s = spots[t.part]; painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color, plan.parts.getOrNull(t.part + 1)?.color, passes, t, shots.getOrNull(n + 1)?.ids.orEmpty(), stamps)) }); painter.install(this)
+            val shots = plan.shots(stamps != null); val high = plan.tops.zip(above) { t, s -> VideoTopJob(s.track.trackID, t, place(t.part, s), s.wide, s.tall) }
+            setInstructions(shots.mapIndexed { n, t -> val p = plan.parts[t.part]; val s = spots[t.part]; val then = shots.getOrNull(n + 1)
+                painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color, listOfNotNull(plan.parts.getOrNull(t.part + 1)?.color) + then?.tops.orEmpty().mapNotNull { plan.tops[it].part.color }, passes, t, then?.ids.orEmpty(), stamps, t.tops.map { high[it] })) }); painter.install(this)
         } else setInstructions(plan.parts.zip(spots) { p, s ->
             val at = time(p.start); val layer = AVMutableVideoCompositionLayerInstruction.videoCompositionLayerInstructionWithAssetTrack(s.track).apply { setTransform(place(p, s), atTime = at) }
             AVMutableVideoCompositionInstruction.videoCompositionInstruction().apply { setTimeRange(CMTimeRangeMake(at, time(p.length))); setLayerInstructions(listOf(layer)) }
@@ -127,11 +130,12 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
     /** Null si todo suena tal cual. */
     fun mix(plan: VideoPlan): AVMutableAudioMix? {
         val l = plan.parts.filterIndexed { i, _ -> i in heard }
-        if (l.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L && it.low.isEmpty() } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
+        if ((l + floors.flatMap { f -> f.second.map { plan.tops[it].part } }).all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L && it.low.isEmpty() } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
         val all = plan.heard.zip(added) { h, t -> AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t).apply {
             level(listOf(h.start to h.ramps))
         } }.toMutableList()
         if (sound != null) { val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(sound); all += q; q.level(l.map { it.start to it.ramps }) }
+        for ((t, on) in floors) { val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t); all += q; q.level(on.map { plan.tops[it].part }.map { it.start to it.ramps }) }
         return AVMutableAudioMix.audioMix().apply { setInputParameters(all) }
     }
 
@@ -152,26 +156,39 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
             val from = maxOf(zero + p.from, b); val to = minOf(zero + p.to, e); if (to - from < SHORT) return null
             val k = p.length.toDouble() / (p.to - p.from); val long = ((to - from) * k).toLong(); return if (long < SHORT) null else Cut(a, s, from, to, p.start + ((from - zero - p.from) * k).toLong(), long)
         }
-        /** Null si algún vídeo o la música no se pueden leer. [aside]: solo al exportar, el sonido ya preparado de los trozos a otra velocidad; el que falte va callado. */
+        /** Null si algún vídeo o la música no se pueden leer. [aside]: solo al exportar, el sonido ya preparado de lo que va a otra velocidad, por su puesto (los de encima, detrás de los trozos); el que falte va callado. */
         fun of(plan: VideoPlan, dir: String, aside: Map<Int, String>? = null): Built? {
             val movie = AVMutableComposition.composition(); val assets = mutableMapOf<String, AVURLAsset>(); val spots = mutableListOf<Spot>(); val heard = mutableSetOf<Int>()
             // Un archivo sin sonido en medio no corre el sonido de los demás: cada trozo se pone en su sitio.
             var sound: AVMutableCompositionTrack? = null
+            fun put(p: VideoPlan.Part, v: AVAssetTrack, into: AVMutableCompositionTrack): Spot? {
+                val at = time(p.start); if (!into.insertTimeRange(CMTimeRangeMake(time(zero(v) + p.from), time(p.to - p.from)), ofTrack = v, atTime = at, error = null)) return null
+                if (p.to - p.from != p.length) into.scaleTimeRange(CMTimeRangeMake(at, time(p.to - p.from)), toDuration = time(p.length))
+                val (turn, w, h) = upright(v); val (wide, tall) = v.naturalSize.useContents { width to height }; return Spot(into, turn, w, h, wide, tall)
+            }
+            /** El sonido del puesto [i], en [into]. Null si no se puede leer; falso si ahí no hay. */
+            fun hear(i: Int, p: VideoPlan.Part, a: AVURLAsset, into: () -> AVMutableCompositionTrack?): Boolean? {
+                val c = cut(a, p) ?: return false; val own = if (aside != null && p.sped) asset(aside[i] ?: return false) else null; val made = own?.let { it.first(AVMediaTypeAudio) ?: return null }; val track = into() ?: return null
+                if (!track.insertTimeRange(if (made != null) CMTimeRangeMake(time(0), time(c.long)) else CMTimeRangeMake(time(c.from), time(c.to - c.from)), ofTrack = made ?: c.track, atTime = time(c.put), error = null)) return null
+                if (made == null && p.sped) track.scaleTimeRange(CMTimeRangeMake(time(c.put), time(c.to - c.from)), toDuration = time(c.long))
+                return true
+            }
+            fun loud() = movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid)
             plan.parts.forEachIndexed { i, p ->
-                val a = assets.getOrPut(p.file) { asset("$dir/${p.file}") }; val v = a.first(AVMediaTypeVideo) ?: return null; val zero = zero(v)
+                val a = assets.getOrPut(p.file) { asset("$dir/${p.file}") }; val v = a.first(AVMediaTypeVideo) ?: return null
                 // Vídeos de distinto tipo van en pistas distintas: la propia composición dice en cuál cabe.
                 val into = movie.mutableTrackCompatibleWithTrack(v) ?: movie.addMutableTrackWithMediaType(AVMediaTypeVideo, kCMPersistentTrackID_Invalid) ?: return null
-                val at = time(p.start); val cut = CMTimeRangeMake(time(zero + p.from), time(p.to - p.from))
-                if (!into.insertTimeRange(cut, ofTrack = v, atTime = at, error = null)) return null
-                if (p.to - p.from != p.length) into.scaleTimeRange(CMTimeRangeMake(at, time(p.to - p.from)), toDuration = time(p.length))
-                val (turn, w, h) = upright(v); val (wide, tall) = v.naturalSize.useContents { width to height }; spots += Spot(into, turn, w, h, wide, tall)
-                cut(a, p)?.let { c ->
-                    val own = if (aside != null && p.sped) asset(aside[i] ?: return@let) else null; val made = own?.let { it.first(AVMediaTypeAudio) ?: return null }
-                    val track = sound ?: movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid)?.also { sound = it } ?: return null
-                    if (!track.insertTimeRange(if (made != null) CMTimeRangeMake(time(0), time(c.long)) else CMTimeRangeMake(time(c.from), time(c.to - c.from)), ofTrack = made ?: c.track, atTime = time(c.put), error = null)) return null
-                    if (made == null && p.sped) track.scaleTimeRange(CMTimeRangeMake(time(c.put), time(c.to - c.from)), toDuration = time(c.long))
-                    heard += i
-                }
+                spots += put(p, v, into) ?: return null
+                if (hear(i, p, a) { sound ?: loud()?.also { sound = it } } ?: return null) heard += i
+            }
+            // Por orden de entrada: en una pista solo se añade detrás de lo que ya tiene. Los que coinciden van en pistas distintas.
+            val floors = mutableListOf<Floor>(); val above = arrayOfNulls<Spot>(plan.tops.size)
+            for ((n, t) in plan.tops.withIndex().sortedBy { it.value.part.start }) { val p = t.part; val a = assets.getOrPut(p.file) { asset("$dir/${p.file}") }; val v = a.first(AVMediaTypeVideo) ?: return null
+                val f = floors.firstOrNull { it.end <= p.start && it.probe.mutableTrackCompatibleWithTrack(v) != null } ?: run {
+                    val probe = AVMutableComposition.composition(); probe.addMutableTrackWithMediaType(AVMediaTypeVideo, kCMPersistentTrackID_Invalid)?.insertTimeRange(v.timeRange, ofTrack = v, atTime = time(0), error = null)
+                    Floor(movie.addMutableTrackWithMediaType(AVMediaTypeVideo, kCMPersistentTrackID_Invalid) ?: return null, probe).also { floors += it } }
+                above[n] = put(p, v, f.track) ?: return null; f.end = p.start + p.length
+                if (hear(plan.parts.size + n, p, a) { f.sound ?: loud()?.also { f.sound = it } } ?: return null) f.heard += n
             }
             val added = plan.heard.map { h ->
                 val s = asset("$dir/${h.file}").first(AVMediaTypeAudio) ?: return null; val track = movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid) ?: return null
@@ -179,7 +196,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
                 for (l in h.laps) if (!track.insertTimeRange(CMTimeRangeMake(time(zero + l.from), time(l.length)), ofTrack = s, atTime = time(l.at), error = null)) return null
                 track
             }
-            return Built(movie, spots, sound, heard, added)
+            return Built(movie, spots, sound, heard, added, above.map { it ?: return null }, floors.mapNotNull { f -> f.sound?.let { it to f.heard } })
         }
     }
 }
@@ -313,7 +330,7 @@ internal actual object VideoEngine {
     actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         // Antes que sacarlo sin su color, no se exporta.
         val over = plan.over.isNotEmpty(); if (over && draw == null) return@autoreleasepool VideoInk.NONE
-        val painted = over || plan.parts.any { it.color != null }; if (!paints && painted) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo ni nada encima."
+        val painted = over || plan.tops.isNotEmpty() || plan.parts.any { it.color != null }; if (!paints && painted) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo ni nada encima."
         val aside = mutableMapOf<Int, String>()
         val left = Flag(); val owner = Any(); val center = NSNotificationCenter.defaultCenter; val watch = center.addObserverForName(UIApplicationDidEnterBackgroundNotification, `object` = null, queue = null) { left.on = true }
         // Con la pantalla apagada iOS corta la exportación, también mientras se prepara el sonido.
@@ -326,7 +343,7 @@ internal actual object VideoEngine {
 
     private fun write(plan: VideoPlan, dir: String, out: String, bits: Int, painted: Boolean, draw: VideoDraw?, aside: MutableMap<Int, String>, left: Flag, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         val fm = NSFileManager.defaultManager; fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null); fm.removeItemAtPath(out, error = null)
-        val cuts = plan.parts.mapIndexedNotNull { i, p -> if (!p.sped || p.volume <= 0f) null else Built.cut(asset("$dir/${p.file}"), p)?.let { i to it } }
+        val cuts = (plan.parts + plan.tops.map { it.part }).mapIndexedNotNull { i, p -> if (!p.sped || p.volume <= 0f) null else Built.cut(asset("$dir/${p.file}"), p)?.let { i to it } }
         // Preparar ese sonido es una décima parte de la barra.
         val ready = if (cuts.isEmpty()) 0f else 0.1f
         cuts.forEachIndexed { n, (i, c) -> val file = "${out.substringBeforeLast('/')}/sonido-$i.wav"; aside[i] = file
@@ -438,7 +455,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
         val b = built ?: return; val resume = playing || start; val at = wanted ?: goal ?: player.currentTime().takeIf { known(it) }?.let(::ticks) ?: 0
         // Lo pendiente del montaje anterior ya no cuenta.
         val me = ++token; redone++; pause(); seeking = false; goal = null; wanted = at; trouble = said(e) ?: "sin motivo"
-        if (worn?.parts?.none { it.color != null } == true) own = !own
+        if (worn?.let { w -> w.tops.isEmpty() && w.parts.none { it.color != null } } == true) own = !own
         val wait = retry.next(); TechLog.event("video", if (wait == null) "vista-no-lista" else "vista-otra-vez", trouble.orEmpty())
         if (wait == null) { loading = false; return onError("No se puede ver el montaje ahora.") }
         loading = true; start = resume; later(wait, b, me)

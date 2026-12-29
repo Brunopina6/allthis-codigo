@@ -24,7 +24,7 @@ final class PaintInstruction: NSObject, AVVideoCompositionInstructionProtocol, @
     init(job: VideoJob) {
         self.job = job
         timeRange = CMTimeRange(start: CMTime(value: job.start, timescale: job.scale), duration: CMTime(value: job.length, timescale: job.scale))
-        requiredSourceTrackIDs = [NSNumber(value: job.track)]
+        requiredSourceTrackIDs = job.tracks.map { NSNumber(value: $0.int32Value) }
         super.init()
     }
 }

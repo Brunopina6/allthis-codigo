@@ -31,7 +31,7 @@ internal object VideoSizes {
     }
 
     /** Si va a haber sonido: música, o algún trozo que lo tenga, aunque esté a cero. */
-    fun sounds(p: VideoPlan, sources: List<VideoSource>) = p.heard.isNotEmpty() || sources.filter { it.sound }.map { it.file }.let { l -> p.parts.any { it.file in l } }
+    fun sounds(p: VideoPlan, sources: List<VideoSource>) = p.heard.isNotEmpty() || sources.filter { it.sound }.map { it.file }.let { l -> (p.parts + p.tops.map { it.part }).any { it.file in l } }
 
     /** Lo que pesaría si el codificador diera de media justo lo pedido: puede quedarse corto o pasarse. */
     fun bytes(p: VideoPlan, w: VideoWeight, sound: Boolean): Long = ((bits(p, w).toDouble() + if (sound) SOUND else 0) * p.duration / VideoTime.SECOND / 8 * 1.01).toLong()
@@ -39,7 +39,7 @@ internal object VideoSizes {
     /** Lo que se necesita libre: con margen, porque el peso no es exacto, y dos veces: al cerrarlo puede volver a escribirse, y después Fotos hace su copia. */
     fun room(p: VideoPlan, w: VideoWeight, sound: Boolean): Long = bytes(p, w, sound) * 5 / 4 * 2 + 50_000_000 + if (sound) aside(p) else 0
     /** El sonido de los trozos a otra velocidad se prepara aparte, sin comprimir: 192 000 bytes por segundo, y a la vez el original del que se hace. */
-    private fun aside(p: VideoPlan): Long = p.parts.filter { it.sped && it.volume > 0f }.let { l -> (l.sumOf { it.length } + (l.maxOfOrNull { it.to - it.from } ?: 0)) * 192_000 / VideoTime.SECOND }
+    private fun aside(p: VideoPlan): Long = (p.parts + p.tops.map { it.part }).filter { it.sped && it.volume > 0f }.let { l -> (l.sumOf { it.length } + (l.maxOfOrNull { it.to - it.from } ?: 0)) * 192_000 / VideoTime.SECOND }
 
     /** Cuánto se agranda cada trozo respecto a su archivo: el tamaño, el encuadre y el zoom juntos. */
     private fun grown(p: VideoPlan, sources: List<VideoSource>): List<Float> { val by = sources.associateBy { it.file }; return p.parts.map { t -> val s = by[t.file] ?: return@map 1f; t.w / if (t.turns % 2 == 1) s.height else s.width } }

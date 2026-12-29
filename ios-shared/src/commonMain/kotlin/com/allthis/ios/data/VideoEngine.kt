@@ -9,7 +9,9 @@ import kotlin.math.roundToInt
  * Qué se ve y se oye, y cuándo: lo mismo para la vista previa y para exportar. [width] × [height] es lo que sale; [frame], lo que dura un
  * fotograma. Lo que un trozo no llena se queda en negro.
  */
-data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts: List<Part>, /** Lo que suena además de los trozos. */ val heard: List<Heard> = emptyList(), /** Las capas que se ven, de atrás hacia delante. En la vista previa las dibuja la pantalla; en el archivo, [VideoDraw]. */ val over: List<Over> = emptyList()) {
+data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts: List<Part>, /** Lo que suena además de los trozos. */ val heard: List<Heard> = emptyList(), /** Las capas que se ven, de atrás hacia delante. En la vista previa las dibuja la pantalla; en el archivo, [VideoDraw]. */ val over: List<Over> = emptyList(), /** Los vídeos de encima, de atrás hacia delante. */ val tops: List<Top> = emptyList()) {
+    /** Un vídeo encima: [part] dice cuándo y dónde, sin girar; después gira [angle] grados a la derecha sobre su centro y se ve con la opacidad [alpha]. */
+    data class Top(val id: Int, val part: Part, val angle: Float, val alpha: Float)
     /** La capa [id] se ve desde [start] y durante [length]. */
     data class Over(val id: Int, val start: Long, val length: Long)
     /** De [from] a [to] del archivo, desde [start] y durante [length]; si es más, vuelve a empezar, y la primera vuelta entra [skip] más adentro. [ramps]: su volumen, en tramos seguidos que lo cubren entero. */
@@ -32,9 +34,10 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
         val ramps: List<Ramp> get() = Ducking.under(start, Swell(fadeIn, fadeOut, length, slope).ramps(volume), low)
     }
     /** Sin el color, para comparar. */
-    fun bare() = copy(parts = parts.map { it.copy(color = null) })
+    fun bare() = copy(parts = parts.map { it.copy(color = null) }, tops = tops.map { it.copy(part = it.part.copy(color = null)) })
     /** Los mismos trozos a la misma hora: solo cambia cómo se ven o se oyen, y no hay que preparar nada de nuevo. */
-    fun sameCuts(o: VideoPlan) = frame == o.frame && heard.map { it.copy(ramps = emptyList()) } == o.heard.map { it.copy(ramps = emptyList()) } && parts.size == o.parts.size && parts.indices.all { i -> val a = parts[i]; val b = o.parts[i]; a.file == b.file && a.start == b.start && a.length == b.length && a.from == b.from && a.to == b.to }
+    fun sameCuts(o: VideoPlan) = frame == o.frame && heard.map { it.copy(ramps = emptyList()) } == o.heard.map { it.copy(ramps = emptyList()) } && same(parts, o.parts) && same(tops.map { it.part }, o.tops.map { it.part })
+    private fun same(x: List<Part>, y: List<Part>) = x.size == y.size && x.indices.all { i -> val a = x[i]; val b = y[i]; a.file == b.file && a.start == b.start && a.length == b.length && a.from == b.from && a.to == b.to }
     val duration: Long get() = parts.lastOrNull()?.let { it.start + it.length } ?: 0
 
     companion object {
@@ -76,7 +79,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
                 val near = if (exact != null) 2.5f * max(1f, (w / bw).toFloat()) else 2.5f
                 val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val (up, down) = c.fades
                 Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color, low)
-            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, e.copy(clips = l.map { it.first }).over(frame))
+            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, e.copy(clips = l.map { it.first }).over(frame), e.copy(clips = l.map { it.first }).above(by, w, h, frame, low))
         }
     }
 }

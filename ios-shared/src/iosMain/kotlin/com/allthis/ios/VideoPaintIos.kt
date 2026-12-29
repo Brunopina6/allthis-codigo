@@ -10,6 +10,7 @@ import platform.AVFoundation.AVAsynchronousVideoCompositionRequest
 import platform.CoreGraphics.CGAffineTransform
 import platform.CoreGraphics.CGAffineTransformConcat
 import platform.CoreGraphics.CGAffineTransformMake
+import platform.CoreGraphics.CGAffineTransformMakeRotation
 import platform.CoreGraphics.CGAffineTransformMakeScale
 import platform.CoreGraphics.CGAffineTransformMakeTranslation
 import platform.CoreGraphics.CGRectMake
@@ -18,6 +19,7 @@ import platform.CoreImage.CIColor
 import platform.CoreImage.CIContext
 import platform.CoreImage.CIImage
 import platform.CoreImage.CIRenderDestination
+import platform.CoreImage.CIVector
 import platform.CoreImage.kCIContextCacheIntermediates
 import platform.CoreImage.kCIContextWorkingColorSpace
 import platform.CoreImage.kCIFormatBGRA8
@@ -31,6 +33,7 @@ import platform.Foundation.NSError
 import platform.Foundation.NSLock
 import platform.Foundation.NSNull
 import platform.Foundation.dataWithBytes
+import kotlin.math.PI
 import kotlin.math.roundToInt
 
 /**
@@ -48,10 +51,10 @@ object VideoPainterBridge {
     var impl: NativeVideoPainter? = null
 }
 
-/** Las tablas de color de un montaje. Cada una son 4 MB, y al mover un mando se pide una nueva a cada paso: se guardan solo las últimas. */
+/** Las tablas de color de un montaje. Cada una son 4 MB, y al mover un mando se pide una nueva a cada paso: se guardan solo las últimas, las que caben en un tramo y el siguiente. */
 internal class VideoPasses {
     private val lock = NSLock()
-    private val made = VideoReserve<PhotoEdit, ColorPass>(4) { ColorPass(PhotoColor.first(it), ToneMap.of(it)) }
+    private val made = VideoReserve<PhotoEdit, ColorPass>(2 * (1 + VideoTop.TOGETHER)) { ColorPass(PhotoColor.first(it), ToneMap.of(it)) }
     fun get(e: PhotoEdit): ColorPass { lock.lock(); try { return made[e] } finally { lock.unlock() } }
 }
 
@@ -71,12 +74,18 @@ internal class VideoStamps(private val draw: VideoDraw, private val width: Int, 
     }
 }
 
+/** Un vídeo de encima dentro de un tramo: su pista y cómo se pone derecho y en su sitio, sin girar. */
+@OptIn(ExperimentalForeignApi::class)
+internal class VideoTopJob(val track: Int, val top: VideoPlan.Top, val put: CValue<CGAffineTransform>, val wide: Double, val tall: Double)
+
 /**
  * Pintar un trozo: su imagen, colocada con [put] (la misma matriz que usa el compositor de Apple, contando desde arriba), con su color y
- * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: el color del trozo siguiente. [ids]: las capas que van encima durante todo este tramo, que puede ser solo una parte del trozo; [nextIds], las del siguiente. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
+ * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: los colores que harán falta después. [tops]: los vídeos que van encima, de atrás hacia delante; por debajo de las capas. [ids]: las capas que van encima durante todo este tramo, que puede ser solo una parte del trozo; [nextIds], las del siguiente. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
  */
 @OptIn(ExperimentalForeignApi::class)
-class VideoJob internal constructor(val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: PhotoEdit?, private val passes: VideoPasses, private val shot: VideoShot, private val nextIds: List<Int>, private val stamps: VideoStamps?) {
+class VideoJob internal constructor(private val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: List<PhotoEdit>, private val passes: VideoPasses, private val shot: VideoShot, private val nextIds: List<Int>, private val stamps: VideoStamps?, private val tops: List<VideoTopJob>) {
+    /** Las pistas que hacen falta: AVFoundation no entrega las demás. */
+    val tracks: List<Int> get() = (tops.map { it.track } + track).distinct()
     /** Cuándo empieza y cuánto dura, en 1/[scale] de segundo. */
     val start: Long get() = shot.start
     val length: Long get() = shot.length
@@ -90,7 +99,8 @@ class VideoJob internal constructor(val track: Int, private val part: VideoPlan.
         val w = CVPixelBufferGetWidth(to).toDouble(); val h = CVPixelBufferGetHeight(to).toDouble(); val frame = CGRectMake(0.0, 0.0, w, h)
         val black = CIImage.imageWithColor(CIColor.blackColor)
         // Sin fotograma, negro: lo mismo que hace el compositor de Apple.
-        val img = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it, options = raw), w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
+        val base = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it, options = raw), part, put, wide, tall, 0f, w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
+        val img = tops.fold(base) { under, t -> r.sourceFrameByTrackID(t.track)?.let { above(t, CIImage.imageWithCVPixelBuffer(it, options = raw), w / width, h / height) }?.imageByCompositingOverImage(under) ?: under }
         // Encima de todo y sin el color del trozo: un texto sale como se ha elegido.
         val top = if (stamps == null || shot.ids.isEmpty()) null else stamps.get(shot.ids) ?: run { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
         val whole = top?.image?.let { val s = if (w == width.toDouble() && h == height.toDouble()) it else it.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height)); s.imageByCompositingOverImage(img) } ?: img
@@ -102,14 +112,24 @@ class VideoJob internal constructor(val track: Int, private val part: VideoPlan.
         if (drawn) r.finishWithComposedVideoFrame(to) else r.finishWithError(failed(3))
         CVPixelBufferRelease(to)
         // Ya entregado este fotograma, se prepara lo del trozo siguiente: si no, el primero suyo llegaría tarde.
-        next?.let(passes::get); if (nextIds.isNotEmpty()) stamps?.get(nextIds)
+        next.forEach { passes.get(it) }; if (nextIds.isNotEmpty()) stamps?.get(nextIds)
     }
 
-    private fun placed(src: CIImage, kx: Double, ky: Double): CIImage {
+    /** Un vídeo de encima, con su color y su opacidad. */
+    private fun above(t: VideoTopJob, src: CIImage, kx: Double, ky: Double): CIImage {
+        val img = placed(src, t.top.part, t.put, t.wide, t.tall, t.top.angle, kx, ky); val dyed = t.top.part.color?.let(passes::get)?.on(img)?.imageByCroppingToRect(img.extent) ?: img
+        return if (t.top.alpha >= 1f) dyed else dyed.imageByApplyingFilter("CIColorMatrix", withInputParameters = mapOf<Any?, Any?>("inputAVector" to CIVector.vectorWithX(0.0, Y = 0.0, Z = 0.0, W = t.top.alpha.toDouble())))
+    }
+
+    private fun placed(src: CIImage, part: VideoPlan.Part, put: CValue<CGAffineTransform>, wide: Double, tall: Double, angle: Float, kx: Double, ky: Double): CIImage {
         // Core Image cuenta desde abajo y la matriz desde arriba: se da la vuelta antes y después. Con píxeles que no son cuadrados, el
         // fotograma puede no medir lo que dice la pista: se lleva a su medida.
         val up = src.extent.useContents { val sx = wide / size.width; val sy = tall / size.height; CGAffineTransformConcat(CGAffineTransformMake(sx, 0.0, 0.0, -sy, -origin.x * sx, tall + origin.y * sy), put) }
         val t = CGAffineTransformConcat(up, CGAffineTransformMake(kx, 0.0, 0.0, -ky, 0.0, height * ky))
+        // Girado, el borde lo suaviza Core Image. Contando desde abajo, a la derecha es hacia atrás.
+        if (angle != 0f) { val cx = (part.x + part.w / 2) * kx; val cy = (height - part.y - part.h / 2) * ky
+            val spin = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-cx, -cy), CGAffineTransformMakeRotation(-angle * PI / 180)), CGAffineTransformMakeTranslation(cx, cy))
+            return src.imageByApplyingTransform(CGAffineTransformConcat(t, spin), highQualityDownsample = true) }
         // El borde se prolonga y se corta a píxeles enteros: si no, queda una raya mezclada con el negro.
         val a = (part.x * kx).roundToInt(); val b = ((part.x + part.w) * kx).roundToInt(); val lo = ((height - part.y - part.h) * ky).roundToInt(); val hi = ((height - part.y) * ky).roundToInt()
         return src.imageByClampingToExtent().imageByApplyingTransform(t, highQualityDownsample = true).imageByCroppingToRect(CGRectMake(a.toDouble(), lo.toDouble(), (b - a).toDouble(), (hi - lo).toDouble()))

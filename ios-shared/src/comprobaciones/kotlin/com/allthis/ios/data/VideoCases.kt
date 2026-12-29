@@ -282,10 +282,36 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         heard("encima", p, out, 30)
     }
 
-    /** Devuelve cuántos fallos hay. */
-    fun run(): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered)
-        for ((name, f) in steps) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
+    /** Vídeos encima: dos a la vez, uno en espejo y otro del revés, cada uno en su esquina, a su hora y con su sonido; uno a medias; y uno que lo tapa todo, para leer su número de fotograma. */
+    private fun above() {
+        fun top(c: VideoClip, on: Int, at: Double, x: Double, y: Double, size: Double = 0.4) = VideoTop(c, on, at.t(), x.toFloat(), y.toFloat(), size.toFloat())
+        // La esquina de cada uno cae donde se mira la del vídeo.
+        val clips = listOf(clip(1, a, 0.0, 1.0), clip(2, mute, 0.0, 1.0), clip(3, a, 0.0, 1.0)); val one = top(clip(1, c, 0.0, 1.0).copy(flip = true), 1, 0.5, 0.26, 0.26); val two = top(clip(2, b, 0.5, 1.5).copy(volume = 0.5f), 2, 0.0, 0.74, 0.74).copy(angle = 180f)
+        val pale = top(clip(3, c, 1.0, 1.5).copy(volume = 0f, flip = true), 3, 0.5, 0.64, 0.94).copy(alpha = 0.5f)
+        val e = VideoEdit(clips, tops = listOf(one, two, pale)); val p = plan(e); val bare = plan(VideoEdit(clips)); fun on(t: Long, x: Double, y: Double) = t + 1 >= x.t() && t + 1 < y.t()
+        val same = listOf(lab.preview(listOf(bare)).single(), lab.export(bare)); var i = 0
+        both("vídeo encima", p) { n, k, by ->
+            seen(n, p, k) { t, was -> (if (on(t, 0.5, 1.5)) 'Y' else was[0]) + was.substring(1, 3) + if (on(t, 1.0, 2.0)) 'R' else was[3] }
+            val was = same[i++]; val pairs = k.frames.zip(was.frames); val (late, early) = pairs.partition { it.first.at + 1 >= 2.5.t() }
+            tell(k.frames.size == was.frames.size && early.all { (x, y) -> abs(x.light - y.light) <= 6 }, "$n: donde no hay nada, el vídeo no cambia (hasta ${early.maxOfOrNull { (x, y) -> abs(x.light - y.light) }})")
+            tell(late.isNotEmpty() && late.all { (x, y) -> abs(x.light - (y.light + 440 / 3) / 2) <= 8 }, "$n: el que va a medias deja ver lo de debajo (${late.firstOrNull()?.let { "${it.second.light} pasa a ${it.first.light}" }})")
+            val x = k.sound ?: return@both tell(false, "$n: no tiene sonido"); val l = listOf(Triple(500, 0.25, 0.0), Triple(500, 0.75, 0.0), Triple(1300, 0.75, 0.0), Triple(1300, 1.25, 0.0), Triple(800, 1.25, -6.02), Triple(800, 1.75, -6.02), Triple(500, 2.5, 0.0)).map { (hz, t, w) -> x.level(hz, t.t()) to w }
+            tell(l.all { near(it.first, it.second, 1.0) }, "$n: cada uno a su volumen: ${l.map { it.first.db() }} (tiene que ser ${l.map { it.second.db() }})"); val off = listOf(1300 to 0.25, 800 to 0.75, 500 to 1.5, 1300 to 1.75, 800 to 2.5, 1300 to 2.75).map { (hz, t) -> x.level(hz, t.t()) }; tell(off.all { it < -40 }, "$n: y callado donde no está: ${off.map { it.db() }}")
+            val cuts = listOf(x.edge(1300, 0.5.t(), true)?.minus(0.5.t()), x.edge(1300, 1.5.t(), false)?.minus(1.5.t()), x.edge(800, s, true, -6.02)?.minus(s), x.edge(800, 2 * s, false, -6.02)?.minus(2 * s)).map { it?.ms() }; tell(cuts.all { it != null && abs(it) <= by }, "$n: su sonido entra y sale a $cuts ms de su sitio")
+        }
+        // Amarillo sobre gris: tapando del todo se vería mucho más claro.
+        for (v in listOf(1f, 2f)) { val q = plan(VideoEdit(listOf(clip(1, a, 0.0, 2.0).copy(volume = 0f)), tops = listOf(top(clip(1, b, 0.2, 0.2 + v * 0.8).copy(speed = v), 1, 0.5, 0.5, 0.5, 1.0))))
+            val name = "vídeo encima que lo tapa, a ${v.toInt()}×"; fun look(n: String, k: CaseTake) { val wrong = k.frames.filter { f -> val m = on(f.at, 0.5, 1.3); val at = if (m) 6 + ((f.at - 0.5.t() + 1) / q.frame * v).toInt() else (f.at / q.frame.toDouble() + 0.01).toInt(); f.corners != (if (m) b else a).corners || abs(f.number - at) > (if (m && v > 1f) 1 else 0) }; tell(k.frames.size in 59..61 && wrong.isEmpty(), "$n: ${k.frames.size} fotogramas, cada uno el suyo" + if (wrong.isEmpty()) "" else " (${wrong.size} mal: ${wrong.take(4).map { "${it.at.ms()} ms ${it.corners} ${it.number}" }})") }
+            look("$name, vista previa", lab.preview(listOf(q)).single()); val k = lab.export(q); look("$name, exportado", k)
+            val x = k.sound; val l = listOf(x?.level(800, 0.9.t()), x?.level(800, 0.25.t()), x?.level(800, 1.6.t())).map { it ?: 0.0 }; val into = x?.edge(800, 0.5.t(), true)?.minus(0.5.t())?.ms(); tell(near(l[0], 0.0, 3.0) && l[1] < -40 && l[2] < -40 && into != null && abs(into) <= 50, "$name, exportado: suena solo mientras está (${l.map { it.db() }}) y entra a $into ms") }
+        // Moverlo no obliga a preparar el vídeo otra vez.
+        val moved = plan(e.setTop(1) { it.copy(x = 0.5f, y = 0.2f) }); tell(p.sameCuts(moved), "vídeo encima: moverlo no obliga a preparar el vídeo otra vez"); val (_, z) = lab.preview(listOf(p, moved)); seen("vídeo encima movido, vista previa", moved, z) { t, was -> was.substring(0, 3) + if (on(t, 1.0, 2.0)) 'R' else was[3] }
+    }
+
+    /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
+    fun run(only: (String) -> Boolean = { true }): Int {
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "vídeo encima" to ::above)
+        for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }
 }

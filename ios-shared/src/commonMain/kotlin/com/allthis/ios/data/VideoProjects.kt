@@ -21,7 +21,7 @@ data class VideoProject(
     fun source(file: String) = sources.firstOrNull { it.file == file }
     fun audio(file: String) = audios.firstOrNull { it.file == file }
     /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar, o la pondría toda desde el principio o una sola vez, o no la bajaría al hablar, o quitaría lo que va encima. */
-    val needs: Int get() = if (history.states.any { it.layers != null }) 6 else if (history.states.any { it.duck != null }) 5 else if (history.states.any { e -> e.sounds.any { it.loops } }) 4 else if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
+    val needs: Int get() = if (history.states.any { it.tops.isNotEmpty() }) 7 else if (history.states.any { it.layers != null }) 6 else if (history.states.any { it.duck != null }) 5 else if (history.states.any { e -> e.sounds.any { it.loops } }) 4 else if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
 }
 
 /** [cut]: al leerlo se ha quitado algún trozo que no se entendía, o no queda ningún paso con vídeos. */
@@ -37,7 +37,7 @@ object VideoProjects {
     /** Vídeos distintos en un proyecto. */
     const val SOURCES = 50
     /** Lo más nuevo que se entiende. */
-    private const val VERSION = 6
+    private const val VERSION = 7
     /** Un proyecto del que se ha quitado algo al leerlo se conserva también como estaba, con este principio y su fecha. */
     private const val BEFORE = "antes-"
     /** Lo primero que se lee: el resto de un proyecto más nuevo puede no entenderse. */
@@ -92,6 +92,9 @@ object VideoProjects {
         return p.copy(sources = p.sources + fresh, history = p.history.push(e), updatedAt = now)
     }
 
+    /** Pone [s], ya en su carpeta, encima desde [at]. Null si no cabe ahí. */
+    fun lay(p: VideoProject, s: VideoSource, at: Long, now: Long = Store.now()): VideoProject? = p.edit.addTop(s, at)?.let { p.copy(sources = if (p.source(s.file) == null) p.sources + s else p.sources, history = p.history.push(it), updatedAt = now) }
+
     /** Lleva el audio [path] a la carpeta de [id], sin tocar el proyecto. */
     fun takeSound(id: String, path: String, now: Long = Store.now()): Pair<VideoAudio?, String?> {
         if (!safeId(id)) return null to "Proyecto no válido"
@@ -109,7 +112,7 @@ object VideoProjects {
     /** Pone [a], ya en su carpeta, donde dice [to]. Null si no caben más. */
     fun score(p: VideoProject, a: VideoAudio, to: VideoSpot = VideoSpot(), now: Long = Store.now()): VideoProject? {
         val old = p.edit.soundOf(to.swap); if (old == null && p.edit.sounds.size >= VideoSound.MOST) return null
-        val loud = p.edit.sounds.any { it.volume > 0f } || p.edit.clips.any { it.volume > 0f && p.source(it.file)?.sound == true }
+        val loud = p.edit.sounds.any { it.volume > 0f } || (p.edit.clips + p.edit.tops.map { it.clip }).any { it.volume > 0f && p.source(it.file)?.sound == true }
         return p.copy(audios = p.audios + a, history = p.history.push(if (old != null) { if (to.voice) p.edit.retake(old.id, a, to.lead) else p.edit.swapSound(old.id, a) } else p.edit.sound(a, if (loud && !to.voice) VideoSound.BEHIND else 1f, to.at, to.lead, to.voice)), updatedAt = now)
     }
     /** Saca [a] de la carpeta de [id] y lo deja en [path]. */
@@ -166,7 +169,7 @@ object VideoProjects {
         val damaged = VideoEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
         if (p == null || p.sources.isEmpty() || p.sources.any { !safeFile(it.file) || it.width < 1 || it.height < 1 || it.duration < 1 } || p.audios.any { !safeSound(it.file) || it.duration < 1 }) return damaged
         if (p.id != id) return VideoEntry(id, null, "El proyecto no coincide con su carpeta")
-        val q = p.copy(history = p.history.sane(p.sources, p.audios)); val cut = p.history.states.indices.any { val a = p.history.states[it]; val b = q.history.states[it]; a.clips.size != b.clips.size || a.sounds.size != b.sounds.size || a.layers?.page?.items.orEmpty().size != b.layers?.page?.items.orEmpty().size } || q.history.states.all { it.clips.isEmpty() }
+        val q = p.copy(history = p.history.sane(p.sources, p.audios)); val cut = p.history.states.indices.any { val a = p.history.states[it]; val b = q.history.states[it]; a.clips.size != b.clips.size || a.sounds.size != b.sounds.size || a.tops.size != b.tops.size || a.layers?.page?.items.orEmpty().size != b.layers?.page?.items.orEmpty().size } || q.history.states.all { it.clips.isEmpty() }
         DesignLetters.saw(dir(id), DesignLetters.used(q.history.pages))
         // Solo cuentan los que se usan ahora o a los que se puede volver.
         fun gone(f: String) = f in q.history.files && !AppDisk.exists(dir(id) + "/" + f)
@@ -186,7 +189,7 @@ object VideoProjects {
         return if (short) "El archivo nuevo es más corto que el que faltaba: comprueba el montaje." else null
     }
     /** Un proyecto no puede quedarse sin ningún vídeo suyo. */
-    fun canDrop(e: VideoEntry, file: String): Boolean = safeSound(file) || e.project?.let { p -> p.sources.any { it.file != file && it.file !in e.lost && it.file in p.history.files } } == true
+    fun canDrop(e: VideoEntry, file: String): Boolean = safeSound(file) || e.project?.let { p -> p.history.states.any { h -> h.clips.any { it.file != file && it.file !in e.lost } } } == true
     /** Quita de todos los pasos lo que usa la copia [file], que falta. Antes se guarda cómo estaba. Null si ha ido bien, o por qué no. */
     fun drop(id: String, file: String, now: Long = Store.now()): String? {
         val e = load(id); val p = e.project ?: return e.problem; if (file !in e.lost) return null

@@ -1,0 +1,84 @@
+package com.allthis.ios.data
+
+import kotlinx.serialization.Serializable
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToLong
+
+// Bloque 4g: un vídeo encima del vídeo. Aquí, los datos y las cuentas; se dibuja en el compositor propio, igual en la vista previa que en el archivo.
+
+/**
+ * Un vídeo encima de los demás. [clip] es un trozo como los de abajo (archivo, recorte, velocidad, sonido, color, vueltas y espejo). Empieza cuando se llega al momento [at] del
+ * trozo [on], como una capa ([VideoSpan]). No alarga el vídeo: lo que se salga por el final ni se ve ni se oye.
+ */
+@Serializable
+data class VideoTop(
+    val clip: VideoClip, val on: Int, val at: Long,
+    /** Dónde está su centro, en partes de la imagen. */ val x: Float = 0.5f, val y: Float = 0.5f,
+    /** 1: tan grande como cabe entero. */ val size: Float = FIRST,
+    /** En grados, a la derecha. */ val angle: Float = 0f, val alpha: Float = 1f,
+) {
+    val id: Int get() = clip.id
+    internal val span get() = VideoSpan(clip.id, on, at, clip.length)
+    fun clamped() = copy(clip = clip.clamped().copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f), x = x.ok(0f, 1f, 0.5f), y = y.ok(0f, 1f, 0.5f), size = size.ok(SMALL, BIG, FIRST), angle = if (angle.isNaN() || angle.isInfinite()) 0f else (angle + 180f).mod(360f) - 180f, alpha = alpha.ok(0f, 1f, 1f))
+    private fun Float.ok(a: Float, b: Float, d: Float) = if (isNaN()) d else coerceIn(a, b)
+
+    companion object {
+        /** Recién puesto: se ve lo de debajo alrededor. */
+        const val FIRST = 0.6f
+        const val SMALL = 0.1f; const val BIG = 4f
+        /** En un proyecto. */
+        const val MOST = 12
+        /** A la vez, además del de abajo. Más no se ha medido en un iPhone. */
+        const val TOGETHER = 2
+    }
+}
+
+fun VideoEdit.top(id: Int?): VideoTop? = tops.firstOrNull { it.id == id }
+fun VideoEdit.startOf(t: VideoTop): Long = startOf(t.span)
+fun VideoEdit.endOf(t: VideoTop): Long = endOf(t.span)
+/** Cuántos llegan a verse a la vez. */
+val VideoEdit.crowd: Int get() { val l = tops.map { startOf(it) to endOf(it) }; return l.maxOfOrNull { (a, _) -> l.count { a >= it.first && a < it.second } } ?: 0 }
+/** Este cambio, si no junta más de los que caben; los que ya se juntaran por otra cosa no lo impiden. */
+private fun VideoEdit.unless(n: VideoEdit): VideoEdit? = n.takeIf { it.tops.size <= VideoTop.MOST && (it.crowd <= VideoTop.TOGETHER || it.crowd <= crowd) }
+private fun VideoEdit.nextTop() = (tops.maxOfOrNull { it.id } ?: 0) + 1
+private fun VideoEdit.tuned(id: Int, f: (VideoTop) -> VideoTop) = copy(tops = tops.map { if (it.id == id) f(it).clamped() else it })
+/** Lo que se le hace a un trozo de abajo, hecho a este. */
+private fun VideoTop.via(f: (VideoEdit) -> VideoEdit) = copy(clip = f(VideoEdit(listOf(clip))).clips.first())
+private fun VideoEdit.from(t: VideoTop, at: Long): VideoTop = hook(at)?.let { (c, s) -> t.copy(on = c, at = s) } ?: t
+
+/** Pone [s] encima, desde [t], delante de los que haya. Null si no cabe otro ahí. */
+fun VideoEdit.addTop(s: VideoSource, t: Long): VideoEdit? { val (c, at) = hook(t) ?: return null; if (s.duration < VideoClip.LEAST) return null
+    return unless(copy(tops = tops + VideoTop(VideoClip(nextTop(), s.file, 0, s.duration), c, at))) }
+fun VideoEdit.removeTop(id: Int) = copy(tops = tops.filter { it.id != id })
+/** Sitio, tamaño, giro o transparencia: no cambia cuándo se ve. */
+fun VideoEdit.setTop(id: Int, f: (VideoTop) -> VideoTop) = tuned(id) { t -> f(t).copy(clip = t.clip, on = t.on, at = t.at) }
+/** Sonido, color, vueltas o espejo. */
+fun VideoEdit.dressTop(id: Int, f: (VideoClip) -> VideoClip) = tuned(id) { t -> t.via { it.dress(0, f) } }
+/** Que empiece en [t]. Null si ahí se juntarían demasiados. */
+fun VideoEdit.placeTop(id: Int, t: Long): VideoEdit? = top(id)?.let { o -> if (startOf(o) == t) this else unless(tuned(id) { from(it, t) }) }
+/** Lleva a [t] del resultado el principio ([left]) o el final; lo que se ve no se mueve de su hora. Null si se juntarían demasiados. */
+fun VideoEdit.trimTop(id: Int, left: Boolean, t: Long, s: VideoSource): VideoEdit? { val o = top(id) ?: return this; val c = o.clip; val a = startOf(o)
+    fun there(v: Long) = c.from + ((v - a) * c.speed.toDouble()).roundToLong()
+    if (!left) return unless(tuned(id) { it.via { e -> e.trim(0, c.from, max(c.from, there(t)), s) } })
+    val n = o.via { it.trim(0, max(0, there(max(0, t))), c.to, s) }; return unless(tuned(id) { from(n, a + ((n.clip.from - c.from) / c.speed.toDouble()).roundToLong()) }) }
+/** Null si más despacio se juntarían demasiados. */
+fun VideoEdit.speedTop(id: Int, v: Float): VideoEdit? = unless(tuned(id) { t -> t.via { it.speed(0, v) } })
+/** Corta [id] en [t]; el lado de la derecha es nuevo. Null si no se puede. */
+fun VideoEdit.splitTop(id: Int, t: Long, frame: Long): VideoEdit? { val i = tops.indexOfFirst { it.id == id }; val o = tops.getOrNull(i) ?: return null; val a = startOf(o); if (tops.size >= VideoTop.MOST || t <= a || t >= endOf(o)) return null
+    val (x, y) = VideoEdit(listOf(o.clip)).split(t - a) { frame }?.clips ?: return null
+    return copy(tops = tops.take(i) + o.copy(clip = x) + from(o.copy(clip = y.copy(id = nextTop())), a + x.length) + tops.drop(i + 1)) }
+/** Otro igual, justo detrás. Null si ahí ya no se vería o no cabe. */
+fun VideoEdit.duplicateTop(id: Int): VideoEdit? { val i = tops.indexOfFirst { it.id == id }; val o = tops.getOrNull(i) ?: return null; val b = startOf(o) + o.clip.length; if (b > lastSpot) return null
+    return unless(copy(tops = tops.take(i + 1) + from(o.copy(clip = o.clip.copy(id = nextTop())), b) + tops.drop(i + 1))) }
+/** Uno hacia delante ([up]) o hacia atrás. */
+fun VideoEdit.liftTop(id: Int, up: Boolean): VideoEdit { val i = tops.indexOfFirst { it.id == id }; val j = if (up) i + 1 else i - 1; return if (i < 0 || j !in tops.indices) this else copy(tops = tops.toMutableList().also { it.add(j, it.removeAt(i)) }) }
+
+/** Dónde y cuándo va cada uno en un resultado de [w] × [h]. */
+internal fun VideoEdit.above(sources: Map<String, VideoSource>, w: Int, h: Int, frame: Long, low: List<Pair<Long, Float>>): List<VideoPlan.Top> = tops.mapNotNull { t ->
+    val c = t.clip; val s = sources[c.file] ?: return@mapNotNull null; val (a, b) = framed(startOf(t), endOf(t), frame)
+    // Empieza y acaba en un fotograma, como las capas, pero nunca más allá de lo que hay en el archivo: ahí no se vería nada.
+    val left = ((s.duration - c.from) / c.speed.toDouble()).toLong(); val long = if (b - a <= left) b - a else left / frame * frame; if (long <= 0) return@mapNotNull null
+    val odd = c.turns % 2 == 1; val sw = if (odd) s.height else s.width; val sh = if (odd) s.width else s.height; val z = min(w / sw.toFloat(), h / sh.toFloat()) * t.size; val pw = sw * z; val ph = sh * z; val sound = Swell(c.fadeIn, c.fadeOut, long, c.slope)
+    VideoPlan.Top(t.id, VideoPlan.Part(c.file, a, long, c.from, min(c.source(long), s.duration), t.x * w - pw / 2, t.y * h - ph / 2, pw, ph, c.volume, c.turns, c.flip, sound.up, sound.down, c.slope, c.color, low), t.angle, t.alpha)
+}
