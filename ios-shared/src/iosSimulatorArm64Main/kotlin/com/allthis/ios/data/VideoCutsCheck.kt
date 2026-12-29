@@ -93,15 +93,17 @@ object VideoCutsCheck {
         override fun preview(plans: List<VideoPlan>): List<CaseTake> {
             var problem: String? = null; var p: VideoPlayerIos? = null; onMain { p = VideoPlayerIos({}, {}, { problem = it }).also { it.load(plans[0], dir, 0) } }; val player = p!!
             try {
-                var first: AVPlayerItem? = null
+                var first: AVPlayerItem? = null; var redone = 0
                 return plans.mapIndexed { i, plan ->
                     if (i > 0) onMain { player.look(plan) }
                     var item: AVPlayerItem? = null; var w = 0; while (item == null && problem == null && w++ < 400) { onMain { item = player.player.currentItem?.takeIf { it.status == AVPlayerItemStatusReadyToPlay } }; if (item == null) usleep(50_000u) }
-                    val ready = item ?: error("la vista previa no está lista: ${problem ?: "sin respuesta"}"); if (i == 0) first = ready else check(ready === first) { "la vista previa se ha preparado otra vez" }
+                    val ready = item ?: error("la vista previa no está lista: ${problem ?: "sin respuesta"}"); var now = 0; onMain { now = player.redone }
+                    // Cambiar el aspecto no la prepara otra vez; recuperarse de un fallo de iOS, sí. Con «==»: Kotlin envuelve de nuevo cada objeto de iOS.
+                    check(i == 0 || now != redone || ready == first) { "la vista previa se ha preparado otra vez sin motivo" }; first = ready; redone = now
                     var mix: AVAudioMix? = null; var look: AVVideoComposition? = null; onMain { mix = ready.audioMix; look = ready.videoComposition }
                     read(ready.asset, look, mix, ready.audioTimePitchAlgorithm)
-                }.also { if (player.redone > 0) say("DATO la vista previa se ha recuperado ${player.redone} veces de un fallo de iOS") }
-            } finally { onMain { player.release() } }
+                }
+            } finally { onMain { if (player.redone > 0) say("DATO la vista previa se ha recuperado ${player.redone} veces de un fallo de iOS"); player.release() } }
         }
 
         /** Todos los fotogramas y todo el sonido. Con [look], compuesto como en la vista previa. */

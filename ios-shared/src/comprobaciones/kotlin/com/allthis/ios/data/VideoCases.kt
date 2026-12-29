@@ -91,11 +91,11 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     private fun clip(id: Int, f: CaseFilm, from: Double, to: Double) = VideoClip(id, f.file, from.t(), to.t()).also { made.getOrPut(f.file) { lab.film(f) } }
     private fun plan(e: VideoEdit) = VideoPlan.of(e, made.values.toList())!!
 
-    /** Lo que se ve: cada fotograma, del trozo que toca y con su número; ninguno negro. */
+    /** Lo que se ve: cada fotograma, del trozo que toca y con su número (exacto si no cambia la velocidad); ninguno negro. */
     private fun seen(name: String, p: VideoPlan, k: CaseTake) {
         val want = (p.duration.toDouble() / p.frame).roundToInt(); tell(abs(k.frames.size - want) <= 1 && abs(k.duration - p.duration) <= p.frame, "$name: ${k.frames.size} fotogramas de $want y ${k.duration.ms()} ms de ${p.duration.ms()}")
         val wrong = k.frames.mapNotNull { f ->
-            val q = p.parts.lastOrNull { it.start <= f.at + 1 } ?: return@mapNotNull "${f.at.ms()} ms: fuera"; val v = (q.to - q.from).toDouble() / q.length; val n = ((q.from + (f.at - q.start) * v) / p.frame).toInt(); val by = if (v > 1) 2 else 1
+            val q = p.parts.lastOrNull { it.start <= f.at + 1 } ?: return@mapNotNull "${f.at.ms()} ms: fuera"; val v = (q.to - q.from).toDouble() / q.length; val n = ((q.from + (f.at - q.start) * v + 1) / p.frame).toInt(); val by = if (v == 1.0) 0 else 1
             if (f.black) "${f.at.ms()} ms: negro" else if (f.corners != all.getValue(q.file).corners) "${f.at.ms()} ms: ${f.corners} y no ${all.getValue(q.file).corners}" else if (abs(f.number - n) > by) "${f.at.ms()} ms: fotograma ${f.number} y no $n" else null
         }
         tell(wrong.isEmpty(), "$name: cada fotograma en su sitio" + if (wrong.isEmpty()) "" else " (${wrong.size} mal: ${wrong.take(4)})")
@@ -106,7 +106,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         val x = k.sound ?: return tell(false, "$name: no tiene sonido"); var off = 0
         for (q in p.parts) {
             val hz = all.getValue(q.file).hz; val mid = q.start + q.length / 2; val own = hz?.let { x.level(it, mid) }; val rest = tones.filter { it != hz }.maxOf { x.level(it, mid) }; val want = if (q.volume > 0f) 20 * log10(q.volume.toDouble()) else null
-            if (own != null && want != null) tell(near(own, want, loose), "$name: ${q.file} suena a ${own.db()} (tiene que ser ${want.db()})") else if (own != null) tell(own < -50, "$name: ${q.file}, en silencio, a ${own.db()}")
+            if (own != null && want != null) x.level(hz, mid, side = 1).let { r -> tell(near(own, want, loose) && near(r, want, loose), "$name: ${q.file} suena a ${own.db()} y ${r.db()} (tiene que ser ${want.db()})") } else if (own != null) tell(own < -50, "$name: ${q.file}, en silencio, a ${own.db()}")
             tell(rest < -40, "$name: en ${q.file} no suena otro trozo (${rest.db()})")
         }
         p.parts.zipWithNext { q, r ->
@@ -126,6 +126,11 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         tell(k.frames.size == 60 && k.frames.withIndex().all { (i, f) -> f.number == i && f.corners == a.corners }, "control: se leen los ${k.frames.size} fotogramas con su número")
         val own = x.level(500, s); val rest = listOf(800, 1300, song).maxOf { x.level(it, s) }; tell(near(own, 0.0, 0.5) && rest < -50, "control: su tono, a ${own.db()}; los demás, por debajo de ${rest.db()}")
         tell(x.pitch(400, 600, s) == 500, "control: la frecuencia se mide bien")
+        fun heard(f: CaseFilm): CaseSound? { clip(1, f, 0.0, 2.0); return lab.source(f).sound.also { if (it == null) tell(false, "control: ${f.file} no suena") } }
+        heard(late)?.let { y -> val l = listOf(y.edge(800, 0.5.t(), true)?.minus(0.5.t()), y.edge(800, 1.5.t(), false)?.minus(1.5.t())).map { it?.ms() }; tell(l.all { it != null && abs(it) <= 5 }, "control: ${late.file} suena de 0,5 a 1,5 s (a $l ms)") }
+        heard(left)?.let { y -> val l = (0..1).map { y.level(800, s, side = it) }; tell(near(l[0], 0.0, 0.5) && l[1] < -50, "control: ${left.file} solo suena por la izquierda: ${l.map { it.db() }}") }
+        heard(other)?.let { y -> val l = (0..1).map { y.level(1300, s, side = it) }; tell(l.all { near(it, 0.0, 0.5) } && abs(y.pitch(1200, 1400, s) - 1300) <= 2, "control: ${other.file}: ${l.map { it.db() }}") }
+        heard(mono)?.let { y -> val l = (0..1).map { y.level(500, s, side = it) }; tell(l.all { it > -7 } && near(l[0], l[1], 0.5) && abs(y.pitch(400, 600, s) - 500) <= 2, "control: ${mono.file}: ${l.map { it.db() }}") }
     }
 
     private fun order() {
@@ -142,8 +147,8 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     private fun gaps() {
         val m = plan(VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, mute, 0.0, 1.0), clip(3, c, 0.0, 1.0)))); both("mudo en medio", m) { n, k, by -> seen(n, m, k); heard(n, m, k, by) }
-        val f = plan(VideoEdit(listOf(clip(1, mute, 0.0, 1.0), clip(2, a, 0.0, 1.0)))); both("mudo al principio", f) { n, k, by -> heard(n, f, k, by) }
-        val l = plan(VideoEdit(listOf(clip(1, late, 0.0, 2.0), clip(2, c, 0.0, 1.0)))); both("sonido que entra tarde", l) { n, k, by ->
+        val f = plan(VideoEdit(listOf(clip(1, mute, 0.0, 1.0), clip(2, a, 0.0, 1.0)))); both("mudo al principio", f) { n, k, by -> seen(n, f, k); heard(n, f, k, by) }
+        val l = plan(VideoEdit(listOf(clip(1, late, 0.0, 2.0), clip(2, c, 0.0, 1.0)))); both("sonido que entra tarde", l) { n, k, by -> seen(n, l, k)
             val x = k.sound ?: return@both tell(false, "$n: no tiene sonido"); val into = x.edge(800, 0.5.t(), true)?.minus(0.5.t())?.ms(); val out = x.edge(800, 1.5.t(), false)?.minus(1.5.t())?.ms(); val next = x.edge(1300, 2 * s, true)?.minus(2 * s)?.ms()
             tell(listOf(into, out, next).all { it != null && abs(it) <= by }, "$n: entra a $into ms, acaba a $out ms y el siguiente empieza a $next ms de lo suyo") }
         val q = plan(VideoEdit(listOf(clip(1, mute, 0.0, 1.0)))); val k = lab.export(q); seen("todo mudo", q, k); tell(k.sound == null, "todo mudo: el archivo no lleva pista de sonido")
@@ -156,7 +161,10 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
             l.forEachIndexed { i, f -> val at = i * s + s / 2; val now = (0..1).map { x.level(f.hz!!, at, side = it) }; val was = (0..1).map { alone[i]?.level(f.hz!!, s / 2, side = it) ?: 99.0 }
                 tell(now.zip(was).all { (y, z) -> if (z < -40) y < -40 else near(y, z, 1.0) }, "$n: ${f.file} suena como solo: ${now.map { it.db() }} y ${was.map { it.db() }}"); val hz = x.pitch(f.hz!! - 100, f.hz + 100, at); tell(abs(hz - f.hz) <= 5, "$n: ${f.file} conserva su tono: $hz Hz de ${f.hz}")
                 if (i > 0) { val e = x.edge(f.hz, i * s, true, now[0])?.minus(i * s)?.ms(); tell(e != null && abs(e) <= by, "$n: ${f.file} entra a $e ms del corte") } }
-            tell(x.level(800, s + s / 2, side = 1) < -40, "$n: lo que va solo por la izquierda no pasa a la derecha") }
+            // Y sin compararlo con lo que salió antes del mismo motor: cada lado tiene que oírse.
+            fun side(i: Int, k: Int) = x.level(l[i].hz!!, i * s + s / 2, side = k)
+            tell(side(1, 1) < -40 && near(side(1, 0), 0.0, 1.0), "$n: lo que va solo por la izquierda se queda ahí"); tell(near(side(2, 0), 0.0, 1.0) && near(side(2, 1), 0.0, 1.0), "$n: ${l[2].file} suena por los dos lados")
+            tell(side(0, 0) > -7 && near(side(0, 0), side(0, 1), 0.5), "$n: ${l[0].file}, de un solo canal, suena igual por los dos lados") }
     }
 
     private fun volume() {
@@ -187,9 +195,9 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     private fun color() {
         val e = VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, b, 0.0, 1.0), clip(3, c, 0.0, 1.0))); val bare = plan(e); val some = plan(e.dress(1) { it.copy(color = PhotoEdit(exposure = 0.3f)) })
         val shots = lab.preview(listOf(bare, some, bare)) + lab.export(bare) + lab.export(some); val (x, y, z) = shots
-        fun check(n: String, was: CaseTake, k: CaseTake) { seen(n, some, k); heard(n, some, k, 30); val l = was.frames.zip(k.frames); val mid = l.filter { it.first.at + 1 >= s && it.first.at + 1 < 2 * s }; val rest = l - mid.toSet()
+        fun check(n: String, was: CaseTake, k: CaseTake) { seen(n, some, k); heard(n, some, k, 30); val by = k.frames.associateBy { it.at / some.frame }; val l = was.frames.mapNotNull { o -> by[o.at / some.frame]?.let { o to it } }; tell(l.size == was.frames.size && l.size == k.frames.size, "$n: los mismos fotogramas con y sin color"); val mid = l.filter { it.first.at + 1 >= s && it.first.at + 1 < 2 * s }; val rest = l - mid.toSet()
             tell(mid.isNotEmpty() && mid.all { (o, m) -> m.light >= o.light + 4 }, "$n: el color, en todo el trozo del medio y desde el corte"); tell(rest.isNotEmpty() && rest.all { (o, m) -> abs(m.light - o.light) <= 6 }, "$n: los otros dos, sin cambios") }
-        check("color en medio, vista previa", x, y); check("color en medio, exportado", shots[3], shots[4]); tell(x.frames.zip(z.frames).all { (o, m) -> abs(o.light - m.light) <= 2 }, "color en medio: al quitarlo queda como estaba")
+        check("color en medio, vista previa", x, y); check("color en medio, exportado", shots[3], shots[4]); seen("sin color, vista previa", bare, x); seen("color quitado, vista previa", bare, z); tell(x.frames.size == z.frames.size && x.frames.zip(z.frames).all { (o, m) -> abs(o.light - m.light) <= 2 }, "color en medio: al quitarlo queda como estaba")
     }
 
     /** Devuelve cuántos fallos hay. */

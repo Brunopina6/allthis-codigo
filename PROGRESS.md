@@ -1,5 +1,13 @@
 # Progreso
 
+## 29-dic-2026 · Colores del mapa y repaso de la prueba de vídeo
+
+- **Fallo real en `MapIos.kt`:** buscaba el color de cada línea y círculo con `===`. En Kotlin/Native cada objeto que entrega iOS llega en un envoltorio nuevo, así que nunca coincidía y todos salían con el color general. Ahora usa `==`. Compila para iOS; **falta verlo en el simulador o en un iPhone**.
+- **Prueba de vídeo con varios trozos:** la misma comparación habría dado un error en falso, y en la prueba del color daba siempre por bueno que la vista se había recuperado. Corregidas las dos.
+- Además era demasiado permisiva. Ahora exige el fotograma exacto a velocidad normal, mira los dos lados del sonido y comprueba antes sus propios vídeos de prueba. En el PC detecta también tres fallos puestos a propósito: recorte corrido un fotograma, fotogramas repetidos y sin sonido a la derecha.
+- Evidencia: `CasosDeVideoTest` 2 de 2; Kotlin para iPhone y para simulador compilado, código 0. **Sin ejecutar todavía en iOS.**
+- **Dispositivo objetivo:** el iPhone de Bruno es un **iPhone 13 Pro Max**. Las medidas que falten (memoria con fotos grandes, tiempos, pantalla) se toman ahí; las del simulador no las sustituyen.
+
 ## 29-dic-2026 · AllEdit E6: la foto con capas, bien en el iPhone simulado (iOS 26.5)
 - Ejecución 52408403960 sobre `b1107da`: 6 pruebas de 6, ninguna omitida. La de foto dio 72 comprobaciones bien y 0 fallos: capas, guardada tumbada, girada, en espejo y
   recortada, transparente, otra foto detrás, letra propia, plantilla, 12 y 49 MP. Lo que se ve y el archivo difieren como mucho en el 0,1 % de los puntos.
