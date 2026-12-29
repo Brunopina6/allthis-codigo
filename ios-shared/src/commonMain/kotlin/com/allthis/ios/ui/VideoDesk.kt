@@ -171,8 +171,16 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     }
     /** A cuánto baja lo demás mientras se habla, con el dedo puesto; al soltar, [settle]. */
     fun duckTo(v: Float) { if (trim != null || hold != null || grip != null || ear != null) settle(); bare = false; val e = (live ?: project.edit).copy(duck = v.takeIf { it < 1f }); live = e; planOf(e)?.let(::dress) }
-    /** [id] es una voz, o ya no; [talk], dónde se habla en su archivo. */
-    fun voiced(id: Int, on: Boolean, talk: List<VideoTalk>) { settle(); val m = project.edit.soundOf(id) ?: return; project = project.copy(audios = project.audios.map { if (it.file == m.file) it.copy(talk = talk) else it }); change(project.edit.hear(id) { it.copy(voice = on) }, at) }
+    /** [id] es una voz, o ya no. */
+    fun voiced(id: Int, on: Boolean) { settle(); change(project.edit.hear(id) { it.copy(voice = on) }, at) }
+    /** Una voz de la que aún no se sabe dónde habla. */
+    val unheard by derivedStateOf { project.edit.sounds.filter { it.voice }.map { it.file }.filter { f -> project.audio(f)?.talk == null } }
+    /** Voces que no se han podido leer. No se guarda: puede ser cosa de un momento. */
+    var deaf by mutableStateOf(emptySet<String>())
+    /** Ya se sabe dónde se habla en [file]. No es un paso: no hay nada que deshacer. */
+    fun learned(file: String, talk: List<VideoTalk>) { if (project.audio(file) == null) return; store(project.copy(audios = project.audios.map { if (it.file == file) it.copy(talk = talk) else it })); if (!busy && project.edit.duck != null) plan?.let(::dress) }
+    /** Mientras se graba otra toma, la de antes no se oye; con null, todo como está. */
+    fun hushed(id: Int?) { planOf(if (id == null) project.edit else project.edit.hear(id) { it.copy(volume = 0f) })?.let(::dress) }
     /** Lo mismo que [tune], con el sonido elegido. */
     fun tuneSound(f: (VideoSound) -> VideoSound) { val e = hearing(false) { e, id -> e.hear(id, f) } ?: return; planOf(e)?.let(::dress) }
     /** Cuándo empieza y qué parte suena, con el dedo puesto: al soltar se prepara otra vez el vídeo, y la marca no se mueve. */

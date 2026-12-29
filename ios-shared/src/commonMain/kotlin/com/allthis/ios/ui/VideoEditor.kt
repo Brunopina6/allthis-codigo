@@ -108,7 +108,9 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     var askLeave by remember(id) { mutableStateOf(false) }
     var color by rememberField(ColorView(), false, id); var part by rememberField(VideoColorPart.FILTERS, false, id); val looks = remember(id) { LooksUi() }
     val ui = LocalUiContext.current; val main = mainContext()
-    val shelf by VideoShelf.state.collectOnUi(); val voice = remember(id) { VideoVoice(desk, main) }
+    val shelf by VideoShelf.state.collectOnUi(); val voice = remember(id) { VideoVoice(desk, main) }; VoiceKeeper(desk, voice)
+    /** Se puede traer algo: ni está llegando otra cosa ni se está grabando. */
+    val free = !shelf.busy && !voice.on
     val exports by PhotoExporter.states.collectOnUi(); val export = exports[id]
 
     fun leave() {
@@ -152,7 +154,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 when (tab) {
                     "recortar" -> CutPanel(desk)
                     "velocidad" -> SpeedPanel(desk)
-                    "sonido" -> SoundPanel(desk, !shelf.busy, ::music)
+                    "sonido" -> SoundPanel(desk, free, ::music)
                     "sitio" -> SoundPlacePanel(desk)
                     "voz" -> VoicePanel(desk, voice, shelf)
                     "encuadre" -> FramePanel(desk)
@@ -165,7 +167,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        val tools: @Composable () -> Unit = { VideoTools(desk, place.row, !shelf.busy, VideoToolActions(::to, { part = it; to(VideoPlace(VideoRow.ALL, "color")) }, { m -> if (!m) desk.pick(null); to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music)) }
+        val tools: @Composable () -> Unit = { VideoTools(desk, place.row, free, VideoToolActions(::to, { part = it; to(VideoPlace(VideoRow.ALL, "color")) }, { m -> if (!m) desk.pick(null); to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music)) }
         LooksDialogs(looks)
         // La curva se maneja con el dedo y tiene que verse entera: mientras tanto, sin línea de tiempo.
         val curve = tab == "color" && part == VideoColorPart.COLOR && color.section == ColorSection.CURVES; val line = tab != "exportar" && !curve
@@ -181,10 +183,10 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     if (line) Box {
                         VideoTimeline(desk, band, tall = if (low) VIDEO_ROW_LOW else VIDEO_ROW, chosen = place.clip, clear = if (apart) 0f else clear) { if (tab.isEmpty() || tab == "formato") to(VideoPlace(VideoRow.CLIP)) }
                         if (!apart) VideoClock(desk, Modifier.padding(start = 16.dp).onSizeChanged { clear = it.width.toFloat() + 40f })
-                        if (!low && tab.isEmpty()) VideoAddLast(!shelf.busy, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 12.dp)) { add(it, true) }
+                        if (!low && tab.isEmpty()) VideoAddLast(free, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 12.dp)) { add(it, true) }
                     }
                     if (line && (tab.isEmpty() || tab == "voz" && (!wide || high > 420.dp) || (tab == "sonido" || tab == "sitio") && desk.sound != null && (!wide || high > 420.dp)))
-                        VideoSoundTracks(desk, band, place.row == VideoRow.AUDIO || tab.isNotEmpty(), SOUND_ROW * (if (tab.isNotEmpty() || wide) 1 else if (high < 560.dp) 2 else 3), !shelf.busy, { to(VideoPlace(VideoRow.AUDIO)) }) { music(false) }
+                        VideoSoundTracks(desk, band, place.row == VideoRow.AUDIO || tab.isNotEmpty(), SOUND_ROW * (if (tab.isNotEmpty() || wide) 1 else if (high < 560.dp) 2 else 3), free, { to(VideoPlace(VideoRow.AUDIO)) }) { music(false) }
                 }
             }
             val below: @Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit = { m, room ->
@@ -192,12 +194,12 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
             }
             // A pantalla completa es la misma vista, sin lo demás: el vídeo no se vuelve a preparar.
             if (wide) Row(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(1f).fillMaxHeight()) { view(Modifier.weight(1f).fillMaxWidth()); Transport(desk, full) { desk.settle(); full = !full } }
+                Column(Modifier.weight(1f).fillMaxHeight()) { view(Modifier.weight(1f).fillMaxWidth()); Transport(desk, full) { voice.finish(); desk.settle(); full = !full } }
                 if (!full) Column(Modifier.weight(1f).fillMaxHeight()) { tracks(); if (tab.isEmpty()) Box(Modifier.weight(1f)); below(Modifier.weight(1f).fillMaxWidth(), high - if (line) 180.dp else 90.dp) }
             } else {
                 val limit = high * if (!line) 0.48f else if (tab == "color") 0.4f else if (high < 560.dp) 0.38f else 0.32f
                 Column(Modifier.fillMaxSize()) {
-                    view(Modifier.weight(1f).fillMaxWidth()); Transport(desk, full) { desk.settle(); full = !full }
+                    view(Modifier.weight(1f).fillMaxWidth()); Transport(desk, full) { voice.finish(); desk.settle(); full = !full }
                     if (!full) { tracks(); below(Modifier.fillMaxWidth().heightIn(max = limit), limit) }
                 }
             }

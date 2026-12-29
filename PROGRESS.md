@@ -5,7 +5,8 @@
 - Dónde se habla sale de medir la grabación: lo que destaca de su propio ruido de fondo. No distingue una voz de otro sonido fuerte. Un audio traído también vale: «Es una voz».
 - Se oye al momento, sin preparar otra vez el vídeo, y la vista previa y el archivo usan las mismas cuentas. Un proyecto que lo use pasa a la versión 5: una versión anterior dice que no puede abrirlo y no lo toca.
 - Límite: no se mira si se habla dentro de los propios vídeos, solo en los audios de voz.
-- Pruebas en Windows: `VideoVozTest` 10, `CasosDeVideoTest` 3 con el caso nuevo «bajar al hablar», y las de vídeo de alrededor, bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- Pruebas en Windows: `VideoVozTest` 11, `CasosDeVideoTest` 3 con el caso nuevo «bajar al hablar», y las de vídeo de alrededor, bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- Revisión aparte, antes de subir: diez fallos encontrados y corregidos. Los más serios: a pantalla completa la grabación podía seguir con el micrófono abierto; con poca voz en una grabación larga la música no bajaba; y una voz sin guardar podía perderse al grabar en otro proyecto. «Repetir la toma» ya no quita la anterior hasta tener la nueva.
 - **Pendiente:** el caso en el iPhone simulado, y oírlo en el iPhone 13 Pro Max.
 
 ## 29-dic-2026 · Vídeo 4e, primera parte: grabar la voz (hecho en el PC, sin probar con un micrófono de verdad)

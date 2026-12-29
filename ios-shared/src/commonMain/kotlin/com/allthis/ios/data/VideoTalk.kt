@@ -22,9 +22,10 @@ internal object Ducking {
     const val DOWN = VideoTime.SECOND / 5
     const val UP = VideoTime.SECOND / 2
 
+    // Lo más fuerte se busca en medio segundo, no en una parte del total: una frase en una grabación larga también cuenta.
     /** Dónde se habla, por lo fuerte que suena cada [STEP], en dB: lo que destaca del ruido de fondo de esa misma grabación. */
     fun talk(db: List<Float>): List<VideoTalk> {
-        if (db.isEmpty()) return emptyList(); val sorted = db.sorted(); val top = sorted[(sorted.size - 1) * 95 / 100]; val floor = max(sorted[(sorted.size - 1) / 10], -80f); if (top < QUIET) return emptyList()
+        if (db.isEmpty()) return emptyList(); val sorted = db.sorted(); val top = sorted[sorted.size - 1 - min((sorted.size - 1) / 20, 10)]; val floor = max(sorted[(sorted.size - 1) / 10], -80f); if (top < QUIET) return emptyList()
         // Si casi no hay diferencia, se habla todo el rato.
         val least = if (top - floor < 9f) QUIET else max(QUIET, floor + (top - floor) * 0.4f); val out = mutableListOf<VideoTalk>(); var i = 0
         while (i < db.size) { if (db[i] < least) { i++; continue }; val a = i; while (i < db.size && db[i] >= least) i++; val one = VideoTalk(a * STEP, i * STEP); if (one.to - one.from >= WORD) out += one }
@@ -44,7 +45,8 @@ internal object Ducking {
     private fun at(line: List<Pair<Long, Float>>, t: Long): Float { val i = line.indexOfLast { it.first <= t }; if (i < 0) return 1f; val a = line[i]; val b = line.getOrNull(i + 1) ?: return a.second; return a.second + (b.second - a.second) * ((t - a.first).toDouble() / (b.first - a.first)).toFloat() }
     /** Los tramos [ramps] de algo que empieza en [start], bajados según [line]. Cubren lo mismo. */
     fun under(start: Long, ramps: List<VideoPlan.Ramp>, line: List<Pair<Long, Float>>): List<VideoPlan.Ramp> { if (line.isEmpty()) return ramps
-        return ramps.flatMap { r -> val a = start + r.at; val b = a + r.length; val cuts = listOf(a) + line.map { it.first }.filter { it > a && it < b } + b
+        return ramps.flatMap { r -> val a = start + r.at; val b = a + r.length; val cuts = (listOf(a) + line.map { it.first }.filter { it > a && it < b } + b).distinct()
+            // Dos puntos a la vez (una pausa justa) darían un tramo de duración cero.
             fun own(t: Long) = r.a + (r.b - r.a) * ((t - a).toDouble() / r.length).toFloat()
             cuts.zipWithNext { x, y -> VideoPlan.Ramp(x - start, y - x, (own(x) * at(line, x)).coerceIn(0f, 1f), (own(y) * at(line, y)).coerceIn(0f, 1f)) } } }
 }

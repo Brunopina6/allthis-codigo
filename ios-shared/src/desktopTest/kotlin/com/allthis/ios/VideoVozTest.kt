@@ -56,7 +56,7 @@ class VideoVozTest {
         p = VideoProjects.create(listOf(archivo(10.0), archivo(6.0)), "Ficticio", 1000).first.getOrThrow()
         Device.micAllowed = true; Device.recordTo = { r -> File(r).also { it.parentFile.mkdirs() }.writeText("audio;${(graba * S).toLong()}") }; Device.recordSeconds = graba; Device.recordAt = 0.0
     }
-    @After fun luego() { VideoPicker.choice = emptyList(); VideoShelf.dropKept(); VideoShelf.heard(p.id); VideoEngine.fake = null; Device.micAllowed = true; Device.recordTo = null; Device.recordAt = null; Device.canRecord = true; Device.headset = false; Device.interrupted = false; Device.recording = false; Device.slowMic = null; Device.recordSeconds = 4.0 }
+    @After fun luego() { VideoPicker.choice = emptyList(); VideoShelf.state.value.kept.forEach { VideoShelf.dropKept(it.id) }; VideoShelf.heard(p.id); VideoEngine.fake = null; Device.micAllowed = true; Device.recordTo = null; Device.recordAt = null; Device.canRecord = true; Device.headset = false; Device.interrupted = false; Device.recording = false; Device.slowMic = null; Device.recordSeconds = 4.0 }
 
     private val g get() = VideoProjects.load(p.id).project!!; private val sonidos get() = g.edit.sounds
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
@@ -78,9 +78,11 @@ class VideoVozTest {
         pasa(3 * S + S / 10, 0.5); pasa(3 * S + S / 2, 0.9); pasa(5 * S, 2.4); assertTrue("0:02,0" in texto("voz-tiempo")); toca("voz-parar"); guardada()
         assertTrue(!f.t.suena && f.t.callado == null && !Device.recording); val v = sonidos.single(); assertTrue(v.voice); assertEquals(3 * S to 1f, v.start to v.volume); assertTrue(abs(v.from - S * 4 / 10) < S / 100, "${v.from / S.toFloat()}"); assertEquals(5 * S, v.to); assertEquals("Voz 1", g.audios.single().name)
         assertTrue(hay("voz-escuchar") && !hay("video-trayendo")); toca("voz-escuchar"); assertTrue(f.t.suena); assertEquals(3 * S, f.t.sitios.last())
-        // Repetir la toma quita la anterior y empieza en el mismo sitio; las dos se pueden deshacer.
-        toca("voz-otra"); pasa(3 * S + S / 2, 0.5); toca("voz-parar"); guardada(); assertEquals(listOf(3 * S to 0L), sonidos.map { it.start to it.from }); assertEquals("Voz 2", g.audio(sonidos.single().file)!!.name)
-        toca("editor-deshacer"); assertTrue(sonidos.isEmpty()); toca("editor-deshacer"); assertEquals(v, sonidos.single())
+        // Repetir la toma empieza en el mismo sitio y sustituye a la anterior, que mientras tanto no se oye; un solo paso.
+        toca("voz-otra"); assertEquals(v, sonidos.single()); assertEquals(0f, f.t.aspectos.last().heard.single().ramps.maxOf { it.b }); pasa(3 * S + S / 2, 0.5); toca("voz-parar"); guardada(); assertEquals(listOf(3 * S to 0L), sonidos.map { it.start to it.from }); assertEquals("Voz 2", g.audio(sonidos.single().file)!!.name)
+        assertEquals(1f, f.t.aspectos.lastOrNull { it.heard.isNotEmpty() }?.heard?.single()?.ramps?.maxOf { it.b }); toca("editor-deshacer"); assertEquals(v, sonidos.single())
+        // Una toma vacía no se lleva la buena.
+        Device.recordSeconds = null; toca("voz-otra"); toca("voz-parar"); assertTrue("vacía" in texto("voz-problema")); assertEquals(v, sonidos.single())
     }
 
     /** Se acaba sola: al llegar al final, si iOS la corta y al salir del editor. Lo grabado se guarda siempre. */
@@ -88,8 +90,12 @@ class VideoVozTest {
         voz(); toca("voz-grabar"); pasa(S, 1.0); runOnUiThread { f.t.time(16 * S - 1000); f.t.suena = false; f.t.end() }; waitUntil(timeoutMillis = 5000) { !Device.recording }; guardada(); assertEquals(1, sonidos.size)
         va(0); toca("voz-grabar"); pasa(S, 1.0); Device.interrupted = true; waitUntil(timeoutMillis = 5000) { !hay("voz-parar") }; Device.interrupted = false; guardada(); assertEquals(2, sonidos.size); assertTrue("cortado" in texto("video-trayendo"))
         toca("voz-grabar"); toca("editor-listo"); assertTrue(!Device.recording); guardada(); assertEquals(3, sonidos.size); toca("editor-grupo-voz"); toca("voz-grabar"); assertTrue(Device.recording); toca("editor-volver"); assertTrue(!Device.recording); guardada() }
-        assertEquals(4, sonidos.size); assertNull(VideoShelf.state.value.kept)
+        assertEquals(4, sonidos.size); assertTrue(VideoShelf.state.value.kept.isEmpty())
     }
+
+    /** A pantalla completa no se ve que se graba: se para, y nada puede dejar el micrófono abierto. */
+    @Test fun aPantallaCompletaSePara() = en { voz(); toca("voz-grabar"); pasa(S, 1.0); toca("video-completa"); assertTrue(!Device.recording); guardada(); assertEquals(1, sonidos.size)
+        var di: (() -> Unit)? = null; toca("video-completa"); Device.slowMic = { di = it }; toca("voz-grabar"); toca("video-completa"); runOnUiThread { di!!() }; waitForIdle(); assertTrue(!Device.recording) }
 
     @Test fun loQueNoSePuede() { en {
         voz(); Device.micAllowed = false; toca("voz-grabar"); assertTrue("permiso" in texto("voz-problema") && !Device.recording); Device.micAllowed = true; Device.canRecord = false; toca("voz-grabar"); assertTrue("No se pudo" in texto("voz-problema")); assertTrue(!f.t.suena)
@@ -102,8 +108,8 @@ class VideoVozTest {
     /** Si el proyecto no se puede guardar, la voz no se pierde: se vuelve a intentar. */
     @Test fun siNoSePuedeGuardarSeConserva() = en {
         voz(); toca("voz-grabar"); pasa(S, 1.0); val dir = File(VideoProjects.dir(p.id)); val vs = p.sources.map { File(dir, it.file) }; val era = vs.map { it.readText() }; vs.forEach { assertTrue(it.delete()) }
-        toca("voz-parar"); guardada(); assertTrue(sonidos.isEmpty()); assertTrue(hay("voz-reintentar") && !hay("voz-grabar")); assertTrue(File(VideoShelf.state.value.kept!!.path).exists()); assertTrue(dir.list()!!.none { it.startsWith("audio-") })
-        vs.forEachIndexed { i, v -> v.writeText(era[i]) }; toca("voz-reintentar"); guardada(); assertEquals(1, sonidos.size); assertNull(VideoShelf.state.value.kept); assertTrue(hay("voz-grabar"))
+        toca("voz-parar"); guardada(); assertTrue(sonidos.isEmpty()); assertTrue(hay("voz-reintentar") && !hay("voz-grabar")); assertTrue(File(VideoShelf.state.value.kept.single().path).exists()); assertTrue(dir.list()!!.none { it.startsWith("audio-") })
+        vs.forEachIndexed { i, v -> v.writeText(era[i]) }; toca("voz-reintentar"); guardada(); assertEquals(1, sonidos.size); assertTrue(VideoShelf.state.value.kept.isEmpty()); assertTrue(hay("voz-grabar"))
     }
 
     /** Con música, la voz entra a todo volumen y la música no se toca; el proyecto se lee igual. */
@@ -117,6 +123,8 @@ class VideoVozTest {
         val e = Ducking.STEP
         assertEquals(listOf(VideoTalk(20 * e, 60 * e)), Ducking.talk(l(20 to q, 40 to h, 40 to q))); assertEquals(1, Ducking.talk(l(20 to q, 20 to h, 10 to q, 20 to h, 20 to q)).size, "respirar no es callarse"); assertEquals(2, Ducking.talk(l(20 to q, 20 to h, 20 to q, 20 to h, 20 to q)).size)
         assertTrue(Ducking.talk(l(100 to q)).isEmpty()); assertTrue(Ducking.talk(emptyList()).isEmpty()); assertEquals(listOf(VideoTalk(0, 100 * e)), Ducking.talk(l(50 to -20f, 50 to -24f)), "sin silencios, todo es voz"); assertTrue(Ducking.talk(l(60 to q, 1 to h, 39 to q)).isEmpty(), "un golpe no es hablar")
+        // Una frase en dos minutos callados; y una pausa justa no deja un tramo de duración cero.
+        assertEquals(listOf(VideoTalk(1000 * e, 1040 * e)), Ducking.talk(l(1000 to q, 40 to h, 1360 to q))); val z = Ducking.talk(l(20 to q, 20 to h, 14 to q, 20 to h, 20 to q)); assertEquals(2, z.size); assertTrue(Ducking.under(0, listOf(VideoPlan.Ramp(0, 94 * e, 1f, 1f)), Ducking.line(z, 0.3f)).all { it.length > 0 })
         // Con ruido de fondo alto, lo que destaca.
         assertEquals(listOf(VideoTalk(30 * e, 60 * e)), Ducking.talk(l(30 to -40f, 30 to -15f, 40 to -40f))) }
 
@@ -133,7 +141,7 @@ class VideoVozTest {
 
     /** La música baja donde se habla, se ve y se exporta igual, y se guarda; una versión anterior no lo abre. */
     @Test fun bajaLaMusicaAlHablar() { p = VideoProjects.score(p, VideoProjects.takeSound(p.id, audio(60.0, "Canción.mp3")).first!!)!!; VideoProjects.save(p).getOrThrow(); en {
-        voz(); toca("voz-grabar"); pasa(S, 1.0); toca("voz-parar"); guardada(); assertEquals(listOf(VideoTalk(S, 3 * S)), g.audios[1].talk); val pasos = g.history.states.size; val planes = f.t.planes.size
+        voz(); toca("voz-grabar"); pasa(S, 1.0); toca("voz-parar"); guardada(); waitUntil(timeoutMillis = 10_000) { g.audios[1].talk != null }; assertEquals(listOf(VideoTalk(S, 3 * S)), g.audios[1].talk); val pasos = g.history.states.size; val planes = f.t.planes.size
         onNodeWithTag("voz-bajar").let { n -> runCatching { n.performScrollTo() }; n.performSemanticsAction(SemanticsActions.SetProgress) { it(0.3f) } }; waitForIdle(); assertEquals(0.3f, g.edit.duck); assertEquals(pasos + 1, g.history.states.size); assertEquals(planes, f.t.planes.size, "se oye al momento, sin preparar nada")
         val l = f.t.aspectos.last(); fun v(r: List<VideoPlan.Ramp>, t: Long) = r.last { it.at <= t }.let { it.a + (it.b - it.a) * ((t - it.at) / it.length.toFloat()) }
         val m = l.heard[0]; assertEquals(listOf(1f, 0.3f, 1f), listOf(S / 2, 2 * S, 5 * S).map { v(m.ramps, it) / m.ramps[0].a }); assertEquals(0.3f, v(l.parts[0].ramps, 2 * S)); assertEquals(1f, v(l.heard[1].ramps, 2 * S))
@@ -141,7 +149,11 @@ class VideoVozTest {
 
     /** Un audio traído también puede ser la voz. */
     @Test fun unAudioTraidoEsLaVoz() { p = VideoProjects.score(p, VideoProjects.takeSound(p.id, audio(8.0, "Nota.m4a")).first!!)!!; VideoProjects.save(p).getOrThrow(); assertNull(g.audios[0].talk); en {
-        toca("editor-grupo-audio"); toca("editor-grupo-musica"); f.habla = null; toca("voz-marcar"); waitUntil(timeoutMillis = 10_000) { hay("voz-no-leida") }; assertTrue(!sonidos[0].voice); f.habla = emptyList(); toca("voz-marcar"); waitUntil(timeoutMillis = 10_000) { hay("voz-callada") }; assertTrue(sonidos[0].voice && hay("voz-bajar")); toca("voz-marcar"); assertTrue(!sonidos[0].voice && !hay("voz-bajar")) } }
+        toca("editor-grupo-audio"); toca("editor-grupo-musica"); f.habla = null; toca("voz-marcar"); waitUntil(timeoutMillis = 10_000) { hay("voz-no-leida") }; assertTrue(sonidos[0].voice && g.audios[0].talk == null); toca("voz-marcar"); assertTrue(!sonidos[0].voice && !hay("voz-bajar")) }
+        // Al volver a abrirlo se intenta otra vez.
+        f.habla = emptyList(); en { toca("editor-grupo-audio"); toca("editor-grupo-musica"); toca("voz-marcar"); waitUntil(timeoutMillis = 10_000) { hay("voz-callada") }; assertTrue(sonidos[0].voice && hay("voz-bajar")); assertEquals(emptyList(), g.audios[0].talk) }
+        // Y al exportar no se queda sin bajar por no haberla escuchado aún.
+        f.habla = listOf(1.0..3.0); val x = g.copy(audios = g.audios.map { it.copy(talk = null) }, history = g.history.push(g.edit.copy(duck = 0.5f))); assertEquals(listOf(VideoTalk(S, 3 * S)), VideoProjects.listened(x).audios[0].talk) }
 
     @Test fun cabeYSeCaptura() { val mal = mutableListOf<String>()
         for ((w, alto) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) { val n = "video_voz_${w}_letra${(l * 100).toInt()}"; en(w, alto, l, 2f) {

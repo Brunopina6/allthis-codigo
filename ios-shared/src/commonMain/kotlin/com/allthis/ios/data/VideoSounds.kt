@@ -94,6 +94,8 @@ fun VideoEdit.soundOf(id: Int?): VideoSound? = sounds.firstOrNull { it.id == id 
 fun VideoEdit.sound(a: VideoAudio, level: Float, at: Long = 0, lead: Long = 0, voice: Boolean = false): VideoEdit = if (sounds.size >= VideoSound.MOST) this else copy(sounds = sounds + VideoSound(nextSound(), a.file, lead.coerceIn(0, max(0, a.duration - VideoClip.LEAST)), a.duration, level, start = at.coerceIn(0, latest), voice = voice))
 /** Otro audio en el sitio de [id], entero, con su volumen, su subida y su bajada. */
 fun VideoEdit.swapSound(id: Int, a: VideoAudio) = hear(id) { it.copy(file = a.file, from = 0, to = a.duration, slope = null, skip = 0, voice = false) }
+/** Otra toma en el sitio de la voz [id], sin sus primeros [lead]; con su volumen, su subida y su bajada. */
+fun VideoEdit.retake(id: Int, a: VideoAudio, lead: Long) = hear(id) { it.copy(file = a.file, from = lead.coerceIn(0, max(0, a.duration - VideoClip.LEAST)), to = a.duration, slope = null, rep = 0, skip = 0, voice = true) }
 /** Repetirlo hasta el final del vídeo, o que suene una sola vez: la vuelta con la que empieza, sin alargarse más de lo que sonaba. */
 fun VideoEdit.loopSound(id: Int, on: Boolean) = hear(id) { m -> if (m.loops == on) m else if (on) m.copy(rep = VideoSound.ENDLESS, skip = 0) else { val f = if (m.to - m.from - m.skip >= VideoClip.LEAST) m.from + m.skip else m.from; m.copy(from = f, to = min(m.to, f + m.rep), rep = 0, skip = 0) } }
 /** El principio ([left]) o el final de lo que se repite, en [t] del archivo, que dura [long]. No cambia ni dónde empieza ni hasta cuándo suena. */

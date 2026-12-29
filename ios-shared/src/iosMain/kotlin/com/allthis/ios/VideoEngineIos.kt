@@ -283,12 +283,16 @@ internal actual object VideoEngine {
 
     actual fun levels(path: String, step: Long): List<Float>? = autoreleasepool {
         val f = runCatching { AVAudioFile(forReading = NSURL.fileURLWithPath(path), error = null) }.getOrNull() ?: return@autoreleasepool null
-        val form = f.processingFormat; val n = (form.sampleRate * step / VideoTime.SECOND).roundToInt().coerceAtLeast(1); val ch = form.channelCount.toInt(); if (ch < 1) return@autoreleasepool null
-        val b = AVAudioPCMBuffer(pCMFormat = form, frameCapacity = n.toUInt()); val out = mutableListOf<Float>()
-        while (f.framePosition < f.length) {
-            if (!f.readIntoBuffer(b, frameCount = n.toUInt(), error = null)) break; val got = b.frameLength.toInt(); if (got == 0) break; val data = b.floatChannelData ?: return@autoreleasepool null
-            var sum = 0.0; for (c in 0 until ch) { val p = data[c] ?: continue; for (i in 0 until got) { val v = p[i * b.stride.toInt()].toDouble(); sum += v * v } }
-            out += (10 * log10((sum / (got.toDouble() * ch)).coerceAtLeast(1e-10))).toFloat()
+        val form = f.processingFormat; val each = form.sampleRate * step / VideoTime.SECOND; val ch = form.channelCount.toInt(); if (ch < 1) return@autoreleasepool null
+        val b = AVAudioPCMBuffer(pCMFormat = form, frameCapacity = (each.toInt() + 2).toUInt()); val out = mutableListOf<Float>(); var at = 0L; var more = each >= 1
+        while (more && at < f.length) {
+            // Hasta dónde llega cada medida se cuenta desde el principio: con 22 050 muestras por segundo no salen enteras, y redondeando cada una se iría corriendo.
+            val end = minOf(((out.size + 1) * each).toLong(), f.length); var sum = 0.0; val first = at
+            while (at < end) {
+                if (!f.readIntoBuffer(b, frameCount = (end - at).toUInt(), error = null)) { more = false; break }; val got = b.frameLength.toInt(); if (got == 0) { more = false; break }; val data = b.floatChannelData ?: return@autoreleasepool null
+                for (c in 0 until ch) { val p = data[c] ?: continue; for (i in 0 until got) { val v = p[i * b.stride.toInt()].toDouble(); sum += v * v } }; at += got
+            }
+            if (at > first) out += (10 * log10((sum / ((at - first).toDouble() * ch)).coerceAtLeast(1e-10))).toFloat()
         }
         out.ifEmpty { null }
     }

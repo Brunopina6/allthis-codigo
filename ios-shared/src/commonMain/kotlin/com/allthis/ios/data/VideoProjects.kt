@@ -93,22 +93,24 @@ object VideoProjects {
     }
 
     /** Lleva el audio [path] a la carpeta de [id], sin tocar el proyecto. */
-    fun takeSound(id: String, path: String, now: Long = Store.now(), voice: Boolean = false): Pair<VideoAudio?, String?> {
+    fun takeSound(id: String, path: String, now: Long = Store.now()): Pair<VideoAudio?, String?> {
         if (!safeId(id)) return null to "Proyecto no válido"
         val ext = AudioFormats.ofFile(path) ?: return null to AudioFormats.NOT_AUDIO
         val (long, no) = try { VideoEngine.sound(path) } catch (_: Exception) { null to "No se puede leer ese audio." }
         if (long == null) return null to no
         if (long < VideoClip.LEAST) return null to "Es demasiado corto."
         val file = "audio-$now-${(1000..9999).random()}.$ext"
-        return if (AppDisk.move(path, dir(id) + "/" + file)) VideoAudio(file, long, Designs.cut(nameOf(path).substringBeforeLast('.').trim(), 60), if (voice) talk(id, file) else null) to null else null to "No hay sitio para copiarlo."
+        return if (AppDisk.move(path, dir(id) + "/" + file)) VideoAudio(file, long, Designs.cut(nameOf(path).substringBeforeLast('.').trim(), 60)) to null else null to "No hay sitio para copiarlo."
     }
     /** Dónde se habla en el audio [file] de [id]; null si no se puede leer. Tarda: fuera del hilo de la interfaz. */
     fun talk(id: String, file: String): List<VideoTalk>? = if (!safeId(id) || !safeSound(file)) null else try { VideoEngine.levels(dir(id) + "/" + file, Ducking.STEP)?.let(Ducking::talk) } catch (_: Exception) { null }
+    /** [p] sabiendo dónde se habla en todas sus voces, si hace falta para bajar lo demás. Tarda. */
+    fun listened(p: VideoProject): VideoProject { if (p.edit.duck == null) return p; val l = p.edit.sounds.filter { it.voice }.map { it.file }.toSet(); return p.copy(audios = p.audios.map { if (it.file in l && it.talk == null) it.copy(talk = talk(p.id, it.file)) else it }) }
     /** Pone [a], ya en su carpeta, donde dice [to]. Null si no caben más. */
     fun score(p: VideoProject, a: VideoAudio, to: VideoSpot = VideoSpot(), now: Long = Store.now()): VideoProject? {
         val old = p.edit.soundOf(to.swap); if (old == null && p.edit.sounds.size >= VideoSound.MOST) return null
         val loud = p.edit.sounds.any { it.volume > 0f } || p.edit.clips.any { it.volume > 0f && p.source(it.file)?.sound == true }
-        return p.copy(audios = p.audios + a, history = p.history.push(if (old != null) p.edit.swapSound(old.id, a) else p.edit.sound(a, if (loud && !to.voice) VideoSound.BEHIND else 1f, to.at, to.lead, to.voice)), updatedAt = now)
+        return p.copy(audios = p.audios + a, history = p.history.push(if (old != null) { if (to.voice) p.edit.retake(old.id, a, to.lead) else p.edit.swapSound(old.id, a) } else p.edit.sound(a, if (loud && !to.voice) VideoSound.BEHIND else 1f, to.at, to.lead, to.voice)), updatedAt = now)
     }
     /** Saca [a] de la carpeta de [id] y lo deja en [path]. */
     fun giveBack(id: String, a: VideoAudio, path: String): Boolean = safeId(id) && safeSound(a.file) && AppDisk.move(dir(id) + "/" + a.file, path)
@@ -157,7 +159,7 @@ object VideoProjects {
     fun mend(id: String, file: String, path: String, now: Long = Store.now()): String? {
         // Mientras se elegía ha podido volver: entonces no hay nada que cambiar.
         val e = load(id); if (e.problem == null) return null; val p = e.project ?: return e.problem; if (file !in e.lost) return null
-        val (q, short, fresh) = if (safeSound(file)) { val (a, no) = takeSound(id, path, now, voice = p.audio(file)?.talk != null); if (a == null) return no; Triple(p.copy(audios = p.audios.map { if (it.file == file) a else it }, history = p.history.each { it.instead(file, a) }), a.duration < (p.audio(file)?.duration ?: 0), a.file) }
+        val (q, short, fresh) = if (safeSound(file)) { val (a, no) = takeSound(id, path, now); if (a == null) return no; Triple(p.copy(audios = p.audios.map { if (it.file == file) a else it }, history = p.history.each { it.instead(file, a) }), a.duration < (p.audio(file)?.duration ?: 0), a.file) }
         else { val (l, no) = take(id, 1, listOf(path), now); val s = l.firstOrNull() ?: return no; Triple(p.copy(sources = p.sources.map { if (it.file == file) s else it }, history = p.history.each { it.instead(file, s) }), s.duration < (p.source(file)?.duration ?: 0), s.file) }
         // El elegido puede no ser el bueno, y los recortes que no quepan en él se pierden: antes se guarda cómo estaba.
         if (!keep(e)) { AppDisk.delete(dir(id) + "/" + fresh); return "No hay sitio para guardar antes una copia de cómo estaba. No se ha cambiado nada." }
@@ -231,8 +233,8 @@ internal object VideoExport {
     suspend fun one(p: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit): ExportResult = turn.withLock { withContext(Dispatchers.Default) { render(p, r, cancelled, say) } }
 
     /** Escribe el montaje en un archivo temporal nuevo. Fuera del hilo principal. */
-    fun render(p: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit, now: Long = Store.now()): ExportResult {
-        val plan = VideoPlan.of(p.edit, p.sources, exact = r.size.short, audios = p.audios); fun no(t: String) = ExportResult(null, plan?.width ?: 0, plan?.height ?: 0, 0, t)
+    fun render(given: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit, now: Long = Store.now()): ExportResult {
+        val p = VideoProjects.listened(given); val plan = VideoPlan.of(p.edit, p.sources, exact = r.size.short, audios = p.audios); fun no(t: String) = ExportResult(null, plan?.width ?: 0, plan?.height ?: 0, 0, t)
         if (plan == null) return no(if (VideoPlan.of(p.edit, p.sources) == null) "No hay nada que exportar. Añade un vídeo." else "Con la forma de ahora, el vídeo no cabe en ${r.size.label}. Elige otro tamaño.")
         val need = VideoSizes.room(plan, r.weight, VideoSizes.sounds(plan, p.sources))
         AppDisk.space()?.let { s -> val left = s.important ?: s.free; if (left < need) return no("No hay espacio libre suficiente: hacen falta unos ${SizeFormat.bytes(need)} y quedan ${SizeFormat.bytes(left)}. El proyecto no ha cambiado: libera espacio, o elige menos tamaño o calidad.") }
