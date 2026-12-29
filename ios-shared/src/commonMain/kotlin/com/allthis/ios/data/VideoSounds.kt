@@ -43,6 +43,8 @@ data class VideoSound(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val rep: Long = 0, @EncodeDefault(EncodeDefault.Mode.NEVER) val skip: Long = 0,
 ) {
     fun clamped() = copy(volume = if (volume.isNaN()) 1f else volume.coerceIn(0f, 1f), fadeIn = fadeIn.coerceIn(0, VideoClip.FADE), fadeOut = fadeOut.coerceIn(0, VideoClip.FADE), start = start.coerceIn(0, FAR), slope = slope?.clamped()).let { if (rep <= 0 || to - from < LAP) it.copy(rep = 0, skip = 0) else it.copy(rep = rep.coerceIn(VideoClip.LEAST, ENDLESS), skip = skip.coerceIn(0, to - from - 1)) }
+    /** Lo mismo, con otro archivo. */
+    internal fun onto(a: VideoAudio): VideoSound { val n = min(to - from, a.duration); val f = min(from, a.duration - n); return copy(file = a.file, from = f, to = f + n, slope = slope.takeIf { n == to - from }).clamped() }
     val loops: Boolean get() = rep > 0
     /** Lo que sonaría si el vídeo no acabara. */
     val span: Long get() = if (loops) rep else to - from

@@ -1,12 +1,20 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo 4d, segunda parte: un archivo que falta (hecho en el PC)
+- Antes, si faltaba la copia de un vídeo o de un audio, el proyecto no se podía abrir. Ahora se abre una pantalla que dice cuál falta y dónde se usa, y deja elegir otro en su lugar o quitarlo del montaje.
+- El nuevo va a los mismos sitios, también en los pasos de deshacer, con su recorte, velocidad, volumen y color. Si es más corto, lo que no llega se acorta y se avisa.
+- Quitar pregunta antes y guarda una copia de cómo estaba el montaje; no se deshace desde el editor. El único vídeo de un proyecto solo se puede cambiar.
+- Hasta que se pulsa algo no se escribe nada, y si la copia vuelve mientras tanto, se queda la de siempre: «Volver a mirar».
+- Pruebas en Windows: `VideoFaltaTest` 8, y las de vídeo de alrededor (127 en ocho clases) y `TodasLasPantallasTest` 3, bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- **Pendiente:** no se ha ejecutado en iOS, ni en el simulador ni en el iPhone. No hay prueba con el disco lleno.
+
 ## 29-dic-2026 · Vídeo 4d, primera parte: repetir la música (hecho en el PC, sin oír en iOS)
 - Audio → «Repetir»: el audio vuelve a empezar hasta el final del vídeo, aunque el vídeo cambie después de duración, o hasta donde se diga. Se elige qué parte se repite. Se mueve, se recorta y se divide a media vuelta,
   y se deshace como lo demás. En su fila se ve dónde empieza cada vuelta. Una sola subida y una sola bajada para todo.
 - Un proyecto con algo repetido pasa a la versión 4: una versión anterior dice que no puede abrirlo y no lo toca. Los demás se guardan como antes.
 - Límites: lo que se repite dura al menos un segundo; entre vuelta y vuelta no hay fundido, así que si la canción no casa consigo misma se nota el salto.
 - Pruebas en Windows: `VideoSonidosTest` 22 y `CasosDeVideoTest` 3 (con dos defectos nuevos provocados, que se notan), bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
-- **Pendiente:** el caso «repetido» en el iPhone simulado y oírlo en el iPhone 13 Pro Max. Falta la segunda parte de 4d: cambiar un archivo que falta.
+- **Pendiente:** el caso «repetido» en el iPhone simulado y oírlo en el iPhone 13 Pro Max.
 
 ## 29-dic-2026 · El volumen por trozos y varios sonidos a la vez, bien en el iPhone simulado
 - Ejecución [52462704818](https://github.com/Brunopina6/allthis-codigo/actions/runs/52462704818) sobre `d3bf6ae` (código de `8edc0bb`), iOS 26.5: **las seis pruebas pasan**. `VideoCutsTests`: 384 bien, 0 mal y

@@ -89,8 +89,9 @@ import kotlin.math.roundToInt
 
 @Composable
 fun VideoEditorScreen(id: String, onBack: () -> Unit) {
-    val (entry, stillUnsaved) = remember(id) { VideoProjects.open(id) }
+    var look by remember(id) { mutableStateOf(0) }; val (entry, stillUnsaved) = remember(id, look) { VideoProjects.open(id) }
     val loaded = entry.project
+    if (loaded != null && entry.lost.isNotEmpty()) return VideoMissing(entry, loaded, { look++ }, onBack)
     if (loaded == null || entry.problem != null) {
         Column(Modifier.fillMaxSize()) {
             ScreenTopBar("Editor de vídeo", onBack)
@@ -212,7 +213,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
 
 /** Los vídeos que se están trayendo a este proyecto, o qué ha pasado con ellos. */
 @Composable
-private fun BringingRow(s: VideoShelf.State, id: String) {
+internal fun BringingRow(s: VideoShelf.State, id: String) {
     val mine = s.busy && s.id == id; val note = s.note?.takeIf { it.first == id }?.second
     val text = if (mine) bringing(s) else note ?: if (s.busy) "Se están trayendo archivos a otro proyecto. Espera a que termine para añadir más." else return
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {

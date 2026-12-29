@@ -53,6 +53,17 @@ internal object VideoShelf {
         if (files) VideoPicker.pickFile(got) else VideoPicker.pick(minOf(room, AT_ONCE), { n -> _state.update { it.copy(receiving = n, id = p?.id) } }, got)
     }
 
+    /** Otro archivo, de Fotos o de Archivos ([files]), en el lugar de la copia [file] de [id], que falta. */
+    fun mend(id: String, file: String, files: Boolean, ui: CoroutineContext) {
+        if (_state.value.busy) return
+        _state.update { it.copy(message = null, note = null, created = null) }
+        fun put(path: String) { _state.update { it.copy(saving = true, id = id) }; work.launch(ui) {
+            val note = try { withContext(Dispatchers.Default) { VideoProjects.mend(id, file, path) } } catch (_: Exception) { "No se ha podido traer. El proyecto no ha cambiado." }
+            withContext(Dispatchers.Default) { PhotoExport.discard(path) }; tell(id, note); _state.update { it.copy(saving = false, changes = it.changes + 1) } } }
+        val got = { l: List<String>, err: String? -> _state.update { it.copy(receiving = 0) }; l.firstOrNull()?.let(::put) ?: tell(id, err) }
+        if (VideoProjects.safeSound(file)) VideoPicker.pickSound { path, err -> got(listOfNotNull(path), err) } else if (files) VideoPicker.pickFile(got) else VideoPicker.pick(1, { n -> _state.update { it.copy(receiving = n, id = id) } }, got)
+    }
+
     const val FULL = "No caben más audios: ${VideoSound.MOST} por vídeo."
     const val STUCK = "No se ha podido añadir el audio: el proyecto no se puede guardar ahora."
     /** Un audio de Archivos para [p]; el sitio se decide al pedirlo, no al llegar. */

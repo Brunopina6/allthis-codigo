@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Vídeo: si a un proyecto le falta un vídeo o un audio, se puede elegir otro en su lugar o quitarlo, en vez de no poder abrirlo (sin comprobar aún en un iPhone).
 - Vídeo: repetir un audio hasta el final del vídeo o hasta donde quieras (sin comprobar aún en un iPhone).
 - Vídeo: hasta 12 audios a la vez, cada uno en su sitio. Se mueven, recortan, dividen, duplican y cambian de volumen por separado, con el dedo o con botones (sin comprobar aún en un iPhone).
 - Vídeo: al exportar, los trozos a otra velocidad ya no pueden quedarse sin sonido, y el volumen cambia justo en el corte, sin deslizarse de un trozo al siguiente (arreglo pendiente de comprobar en iOS).

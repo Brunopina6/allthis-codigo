@@ -233,6 +233,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo: una pista, cortes, velocidad ×0,25–×4, encuadre, formato, color, una música, volumen y fundidos | Sí | Sí | Color y giro, sí; varios trozos, orden, música y fundidos, sí; sonido a otra velocidad al exportar, sí; volumen por trozos, sí, a la tercera (52462704818). Los dos arreglos de sonido no están en la IPA. Sin probar: el sonido de la vista previa a otra velocidad | No |
 | Vídeo: varios sonidos (4c) | No | Sí | Sí: montaje y archivo, hasta 12 a la vez (52462704818); los gestos con el dedo, no | No |
 | Vídeo: repetir un audio (4d) | No | Sí | No: el caso está escrito, sin ejecutar | No |
+| Vídeo: cambiar o quitar un archivo que falta (4d) | No | Sí | No | No |
 | Vídeo: aspecto nuevo, Exportar arriba, fila de música, pantalla completa | No | Sí | No | No |
 | Foto: recorte, color, filtros, efectos, zonas, fondo, RAW, lotes | Sí | Sí | En parte, dentro de la prueba de capas | No |
 | Foto: capas, otra foto, logos, letras propias, plantillas | No | Sí | Sí (52408403960) | No |
@@ -243,8 +244,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Editor | Falta | Qué se reutiliza | Entrega |
 |---|---|---|---|
-| Vídeo | Cambiar un archivo que falta | Elegir y cambiar audios y vídeos | **4d, segunda parte: la siguiente** |
-| Vídeo | Grabar voz; bajar la música cuando se habla | La grabadora de AllThis; tramos de volumen | 4e |
+| Vídeo | Grabar voz; bajar la música cuando se habla | La grabadora de AllThis; tramos de volumen | **4e: la siguiente** |
 | Vídeo | Foto encima; **texto, pegatinas y formas con su tiempo** | El dibujo y el catálogo de Diseño | 4f |
 | Vídeo | Vídeo encima, con varias pistas a la vista; modos de fusión | Pintor propio y encuadre | 4g |
 | Vídeo | Transiciones variadas con duración | Pintor propio | 4h |
@@ -310,7 +310,9 @@ Aparte y sin botones. Cada una necesita su evaluación de licencia, compatibilid
   desplaza sola la línea de tiempo; sin catálogo de canciones.
 - **Prueba:** cuentas y pantallas en el PC, a 320 y 430 y con letra al 200 %; varios tonos medidos en el simulador. En el iPhone, pendiente.
 
-Después: 4d, 4e, 4f, 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
+Hecho en el PC después: 4d (repetir, y cambiar un archivo que falta).
+
+Después: 4e, 4f, 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
 
 Referencia para títulos y transiciones: [cinetic](https://github.com/Leonxlnx/cinetic), propuesta por Bruno. Es una guía para crear piezas con código en un ordenador, no un motor
 de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin usar su música ni sus recursos.

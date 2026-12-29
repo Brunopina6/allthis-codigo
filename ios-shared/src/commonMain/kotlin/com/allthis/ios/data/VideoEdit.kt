@@ -89,6 +89,10 @@ data class VideoClip(
         return a.copy(fadeIn = up, fadeOut = down, slope = s) to b.copy(fadeIn = up2, fadeOut = min(down2, b.length), slope = s2)
     }
 
+    /** Lo mismo, con otro archivo. Si es más corto, dura menos; y no tan rápido que no se vea. */
+    internal fun onto(s: VideoSource): VideoClip { val want = to - from; val n = min(want, s.duration); val f = min(from, s.duration - n) / s.frame * s.frame
+        return if (n == want) copy(file = s.file, from = f, to = f + n) else copy(file = s.file, from = f, to = f + n, speed = min(speed, (n / LEAST.toDouble()).toFloat()), slope = null) }
+
     val framed: Boolean get() = fill || zoom != 1f || cx != 0.5f || cy != 0.5f || turns != 0 || flip
     fun unframed() = copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f, turns = 0, flip = false)
     /** Nada fuera de lo posible, salvo la velocidad, que depende de lo que dure. */
@@ -160,6 +164,10 @@ data class VideoEdit(
 
     fun colorAll(i: Int): VideoEdit { val c = clips.getOrNull(i) ?: return this; return copy(clips = clips.map { it.copy(color = c.color) }) }
 
+    /** Los trozos de [file], con [s]: el mismo momento si llega; si no, lo más parecido que quepa. */
+    fun instead(file: String, s: VideoSource) = copy(clips = clips.map { if (it.file == file) it.onto(s) else it })
+    fun instead(file: String, a: VideoAudio) = copy(sounds = sounds.map { if (it.file == file) it.onto(a) else it })
+
     /** Lo leído de un archivo, sin nada imposible: un trozo de un vídeo que no está o que no cuadra se cambia lo justo o se quita. */
     fun sane(sources: List<VideoSource>, audios: List<VideoAudio> = emptyList()): VideoEdit {
         val seen = mutableSetOf<Int>(); var next = fresh(); val ids = mutableSetOf<Int>()
@@ -183,6 +191,7 @@ data class VideoHistory(val states: List<VideoEdit> = listOf(VideoEdit()), val a
     fun push(e: VideoEdit): VideoHistory { if (e == current) return this; val l = (states.take(at + 1) + e).takeLast(MAX); return VideoHistory(l, l.size - 1) }
     fun undo() = if (canUndo) copy(at = at - 1) else this
     fun redo() = if (canRedo) copy(at = at + 1) else this
+    fun each(f: (VideoEdit) -> VideoEdit) = copy(states = states.map(f))
     /** Los archivos que usa algún paso: los demás se pueden quitar. */
     val files: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.clips.map { it.file } + e.sounds.map { it.file } }
     fun sane(sources: List<VideoSource>, audios: List<VideoAudio> = emptyList()) = if (states.isEmpty()) VideoHistory() else VideoHistory(states.map { it.sane(sources, audios) }, at.coerceIn(0, states.size - 1))

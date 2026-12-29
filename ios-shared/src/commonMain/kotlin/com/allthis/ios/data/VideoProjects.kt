@@ -25,7 +25,7 @@ data class VideoProject(
 }
 
 /** [cut]: al leerlo se ha quitado algún trozo que no se entendía, o no queda ningún paso con vídeos. */
-data class VideoEntry(val id: String, val project: VideoProject?, val problem: String?, val cut: Boolean = false)
+data class VideoEntry(val id: String, val project: VideoProject?, val problem: String?, val cut: Boolean = false, /** Las copias que no están y hacen falta. Con ellas y [project], se puede arreglar. */ val lost: List<String> = emptyList())
 
 /**
  * Proyectos en Documentos/video/<id>/: `video-<n>.<ext>` y `audio-<n>.<ext>` (los bytes elegidos) y `proyecto.json` (guardado atómico). Uno que no se puede
@@ -144,8 +144,28 @@ object VideoProjects {
         val q = p.copy(history = p.history.sane(p.sources, p.audios)); val cut = p.history.states.indices.any { val a = p.history.states[it]; val b = q.history.states[it]; a.clips.size != b.clips.size || a.sounds.size != b.sounds.size } || q.history.states.all { it.clips.isEmpty() }
         // Solo cuentan los que se usan ahora o a los que se puede volver.
         fun gone(f: String) = f in q.history.files && !AppDisk.exists(dir(id) + "/" + f)
-        val lost = p.sources.count { gone(it.file) }; val mute = p.audios.count { gone(it.file) }
-        return VideoEntry(id, q, if (lost + mute == 0) null else if (lost == 0) "Falta la copia de la música" else if (mute > 0) "Faltan copias de vídeos y de la música" else if (lost == 1) "Falta la copia de un vídeo" else "Faltan las copias de $lost vídeos", cut)
+        val away = (p.sources.map { it.file } + p.audios.map { it.file }).filter(::gone); val mute = away.count(::safeSound); val lost = away.size - mute
+        return VideoEntry(id, q, if (lost + mute == 0) null else if (lost == 0) "Falta la copia de la música" else if (mute > 0) "Faltan copias de vídeos y de la música" else if (lost == 1) "Falta la copia de un vídeo" else "Faltan las copias de $lost vídeos", cut, away)
+    }
+
+    /** Pone [path] en el lugar de la copia [file], que falta, en todos los pasos del historial. Null si ha ido bien, o qué decir. Fuera del hilo de la interfaz. */
+    fun mend(id: String, file: String, path: String, now: Long = Store.now()): String? {
+        // Mientras se elegía ha podido volver: entonces no hay nada que cambiar.
+        val e = load(id); if (e.problem == null) return null; val p = e.project ?: return e.problem; if (file !in e.lost) return null
+        if (e.cut && !keep(e)) return "No hay sitio para guardar antes una copia de cómo estaba. No se ha cambiado nada."
+        val (q, short, fresh) = if (safeSound(file)) { val (a, no) = takeSound(id, path, now); if (a == null) return no; Triple(p.copy(audios = p.audios.map { if (it.file == file) a else it }, history = p.history.each { it.instead(file, a) }), a.duration < (p.audio(file)?.duration ?: 0), a.file) }
+        else { val (l, no) = take(id, 1, listOf(path), now); val s = l.firstOrNull() ?: return no; Triple(p.copy(sources = p.sources.map { if (it.file == file) s else it }, history = p.history.each { it.instead(file, s) }), s.duration < (p.source(file)?.duration ?: 0), s.file) }
+        write(q.copy(updatedAt = now)).exceptionOrNull()?.let { AppDisk.delete(dir(id) + "/" + fresh); return it.message }
+        return if (short) "El archivo nuevo es más corto que el que faltaba: comprueba el montaje." else null
+    }
+    /** Un proyecto no puede quedarse sin ningún vídeo suyo. */
+    fun canDrop(e: VideoEntry, file: String): Boolean = safeSound(file) || e.project?.sources?.any { it.file != file && it.file !in e.lost } == true
+    /** Quita de todos los pasos lo que usa la copia [file], que falta. Antes se guarda cómo estaba. Null si ha ido bien, o por qué no. */
+    fun drop(id: String, file: String, now: Long = Store.now()): String? {
+        val e = load(id); val p = e.project ?: return e.problem; if (file !in e.lost) return null
+        if (!canDrop(e, file)) return "Es el único vídeo del proyecto: elige otro en su lugar."
+        if (!keep(e)) return "No hay sitio para guardar antes una copia de cómo estaba. No se ha cambiado nada."
+        return write(p.copy(sources = p.sources.filter { it.file != file }, audios = p.audios.filter { it.file != file }, updatedAt = now, history = p.history.each { h -> h.copy(clips = h.clips.filter { it.file != file }, sounds = h.sounds.filter { it.file != file }) })).exceptionOrNull()?.message
     }
 
     /** Antes de poder guardar encima, lo que hay en el disco se copia tal cual. */
