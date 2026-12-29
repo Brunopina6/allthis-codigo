@@ -1,5 +1,10 @@
 # Progreso
 
+## 29-dic-2026 · Batería entera antes de probar el vídeo con varios trozos en el iPhone simulado
+- Sobre el commit `9d10257`: 257 clases y 3.512 pruebas descubiertas; 3.507 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`,
+  que necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas). El commit que sigue solo cambia este documento.
+- La ejecución en el iPhone simulado se pide con ese commit; su resultado se anotará aparte.
+
 ## 29-dic-2026 · Colores del mapa y repaso de la prueba de vídeo
 
 - **Fallo real en `MapIos.kt`:** buscaba el color de cada línea y círculo con `===`. En Kotlin/Native cada objeto que entrega iOS llega en un envoltorio nuevo, así que nunca coincidía y todos salían con el color general. Ahora usa `==`. Compila para iOS; **falta verlo en el simulador o en un iPhone**.
