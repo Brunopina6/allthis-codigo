@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,9 +105,10 @@ internal fun finishPiece(radius: Dp, height: Dp = 6.dp, k: Float = 1f, tint: Col
     else -> null
 }
 
-/** Las tarjetas con ese acabado. Se llama con [LocalFinish] ya puesto. */
+/** Las tarjetas con ese acabado. Se llama con [LocalFinish] ya puesto. Es el mismo mientras no cambie el tema: uno nuevo cada vez obligaría a rehacer la pantalla entera. */
 @Composable
-internal fun finishCards(): CardDecor? = finishPiece(26.dp)?.let { CardDecor(SolidColor(Color.Transparent), SolidColor(Color.Transparent), RoundedCornerShape(26.dp), piece = it) }
+internal fun finishCards(): CardDecor? { val piece = finishPiece(26.dp) ?: return null
+    return remember(LocalFinish.current, com.allthis.core.designsystem.theme.ThemeState.current) { CardDecor(SolidColor(Color.Transparent), SolidColor(Color.Transparent), RoundedCornerShape(26.dp), piece = piece) } }
 
 /** Lo mismo en pequeño y sin sombras, para la vista previa de un tema que no es el que está puesto. */
 internal fun Modifier.miniPiece(t: AppTheme, shape: Shape, tint: Color?): Modifier = clip(shape).then(

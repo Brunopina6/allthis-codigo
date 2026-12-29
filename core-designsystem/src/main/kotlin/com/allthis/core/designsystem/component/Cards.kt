@@ -108,20 +108,6 @@ fun AllThisCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val decor = LocalCardDecor.current
-    if (decor != null && !LocalInsideCard.current) {
-        Column(
-            modifier
-                .then(decor.piece ?: (if (decor.shadow > 0.dp) Modifier.softShadow(decor.shadow, decor.shape) else Modifier)
-                    .clip(decor.shape)
-                    .background(decor.fill)
-                    .border(decor.borderWidth, decor.border, decor.shape))
-                .then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier)
-                .padding(contentPadding),
-        ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalInsideCard provides true) { content() }
-        }
-        return
-    }
     val shape = RoundedCornerShape(Radii.xl)
     if (LocalInsideCard.current) {
         Column(
@@ -130,12 +116,13 @@ fun AllThisCard(
         )
         return
     }
+    val look = if (decor == null) Modifier.softShadow(8.dp, shape).clip(shape).background(MaterialTheme.colorScheme.surface).border(1.dp, AllThisColors.Outline.copy(alpha = 0.5f), shape)
+        else decor.piece ?: (if (decor.shadow > 0.dp) Modifier.softShadow(decor.shadow, decor.shape) else Modifier)
+            .clip(decor.shape).background(decor.fill).border(decor.borderWidth, decor.border, decor.shape)
+    // Un solo sitio para el contenido, con acabado o sin él: si no, al cambiar de uno a otro se perdería lo escrito dentro.
     Column(
         modifier
-            .softShadow(8.dp, shape)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, AllThisColors.Outline.copy(alpha = 0.5f), shape)
+            .then(look)
             .then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier)
             .padding(contentPadding),
     ) {
@@ -172,9 +159,10 @@ fun Pill(
     content: Color = AllThisColors.InkSoft,
     icon: ImageVector? = null,
     maxLines: Int = 1,
+    shape: Shape = RoundedCornerShape(Radii.pill),
 ) {
     Row(
-        modifier.clip(RoundedCornerShape(Radii.pill)).background(container).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.clip(shape).background(container).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

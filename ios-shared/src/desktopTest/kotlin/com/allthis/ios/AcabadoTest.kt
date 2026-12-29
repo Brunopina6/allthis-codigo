@@ -2,6 +2,8 @@ package com.allthis.ios
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -104,6 +106,23 @@ class AcabadoTest {
             for (p in listOf(Screen.Home, Screen.Settings, Screen.Notes, Screen.Finance)) en(390, 844, 1f, lleno().copy(themeKey = tema), p) { assertEquals(IosThemes.byKey(tema), ThemeState.current, "$tema $p") } }
         Biometrics.available = "Face ID"; Biometrics.succeed = false
         try { en(390, 844, 1f, lleno().copy(themeKey = "emerald", lockedNodes = listOf(OwnNodes.ALLEDIT)), Screen.AllEdit) { assertEquals(FinishThemes.Mint, ThemeState.current) } } finally { Biometrics.succeed = true; Biometrics.available = null } }
+
+    /** Al pasar de un acabado a otro, lo que hay dentro de una tarjeta sigue como estaba. */
+    @Test fun loEscritoEnUnaTarjetaNoSePierdeAlCambiarDeAcabado() { val con = com.allthis.core.designsystem.component.CardDecor(androidx.compose.ui.graphics.SolidColor(Color.Red), androidx.compose.ui.graphics.SolidColor(Color.Red), androidx.compose.ui.graphics.RectangleShape)
+        var decor by androidx.compose.runtime.mutableStateOf<com.allthis.core.designsystem.component.CardDecor?>(con); var veces = 0
+        runSkikoComposeUiTest(Size(200f, 200f)) { setContent { EnHiloInterfaz { CompositionLocalProvider(com.allthis.core.designsystem.component.LocalCardDecor provides decor) { com.allthis.core.designsystem.component.AllThisCard { androidx.compose.runtime.remember { veces++ } } } } }
+            waitForIdle(); for (d in listOf(null, con, con.copy(piece = androidx.compose.ui.Modifier), null)) { decor = d; waitForIdle() }; assertEquals(1, veces) } }
+
+    /** El acabado de las tarjetas es el mismo objeto mientras no cambie el tema: si no, cada fotograma del teclado reharía la pantalla entera. */
+    @Test fun elAcabadoDeLasTarjetasNoSeRehaceSinMotivo() { val antes = ThemeState.current; val vistos = mutableListOf<Any?>(); var n by androidx.compose.runtime.mutableStateOf(0); var finish by androidx.compose.runtime.mutableStateOf(Finish.CLEAR)
+        try { ThemeState.current = FinishThemes.Mint; runSkikoComposeUiTest(Size(100f, 100f)) { setContent { EnHiloInterfaz { CompositionLocalProvider(LocalFinish provides finish) { n; vistos += finishCards() } } }
+            waitForIdle(); repeat(5) { n++; waitForIdle() }; assertTrue(vistos.size >= 6 && vistos.all { it != null && it === vistos[0] }, "${vistos.size} ${vistos.distinct().size}")
+            ThemeState.current = AppThemes.Neon; waitForIdle(); assertTrue(vistos.last() !== vistos[0], "otro tema, otro acabado"); val neon = vistos.last(); finish = Finish.RELIEF; waitForIdle(); assertTrue(vistos.last() !== neon) } } finally { ThemeState.current = antes } }
+
+    /** Con animaciones: al entrar en AllEdit y al salir solo queda a la vista la pantalla a la que se va. */
+    @Test fun alEntrarYSalirDeAllEditNoSeVenLasDos() = en(390, 844, 1f, lleno().copy(themeKey = "emerald", animationsOn = true, recent = listOf(RecentRef(Recent.SECTION, OwnNodes.ALLEDIT, Store.now())))) {
+        mainClock.autoAdvance = false; onNodeWithTag("seguir-seccion-${OwnNodes.ALLEDIT}").performClick(); mainClock.advanceTimeBy(700); assertTrue(ThemeState.current.isDark); assertEquals(0, onAllNodesWithTag("inicio-hoy").fetchSemanticsNodes().size)
+        onNodeWithContentDescription("Volver").performClick(); mainClock.advanceTimeBy(700); assertEquals(FinishThemes.Mint, ThemeState.current); assertEquals(0, onAllNodesWithTag("alledit-inicio").fetchSemanticsNodes().size) }
 
     @Test fun capturas() { Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null); out.mkdirs()
         fun SkikoComposeUiTest.saca(n: String) { repeat(3) { Thread.sleep(150); waitForIdle() }; File(out, "$n.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }

@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -122,12 +124,13 @@ internal fun RecentRow(shown: List<Recent.Shown>, data: AppData, go: (Screen) ->
             Text("Seguir donde lo dejaste", style = MaterialTheme.typography.titleSmall, color = AllThisColors.InkMuted, modifier = Modifier.weight(1f))
             SubtleButton("Borrar", onClear, Modifier.testTag("seguir-borrar"))
         }
-        val gap = if (LocalFinish.current == Finish.RELIEF) 11.dp else 7.dp; val piece = finishPiece(18.dp, 3.dp, 1.2f); val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= com.allthis.core.designsystem.component.LARGE_FONT
+        val gap = if (LocalFinish.current == Finish.RELIEF) 11.dp else 8.dp; val piece = finishPiece(18.dp, 3.dp, 1.2f); val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= com.allthis.core.designsystem.component.LARGE_FONT
         FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
             shown.forEach { s ->
                 val target = recentScreen(s, data)
-                Pill(s.label, (piece ?: Modifier).clickable(enabled = target != null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir") { target?.let(go) }.testTag("seguir-${s.ref.kind}-${s.ref.id}"), container = if (piece != null) androidx.compose.ui.graphics.Color.Transparent else AllThisColors.SurfaceSubtle,
-                    content = if (piece != null) AllThisColors.Ink else AllThisColors.InkSoft, icon = AllThisIcons.History, maxLines = if (large) 4 else 2)
+                // 36 de alto y 8 de hueco: 44 para el dedo en cada fila.
+                Pill(s.label, Modifier.heightIn(min = 36.dp).then(piece ?: Modifier).clickable(enabled = target != null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir") { target?.let(go) }.testTag("seguir-${s.ref.kind}-${s.ref.id}"), container = if (piece != null) androidx.compose.ui.graphics.Color.Transparent else AllThisColors.SurfaceSubtle,
+                    content = if (piece != null) AllThisColors.Ink else AllThisColors.InkSoft, icon = AllThisIcons.History, maxLines = if (large) 4 else 2, shape = RoundedCornerShape(18.dp))
             }
         }
     }

@@ -597,7 +597,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     val lockedNodes = remember(data.lockedNodes, unlockedNodes) { com.allthis.ios.data.NodeLock.locked(data, unlockedNodes, Biometrics.kind() != null) }
     val visible = remember(data, lockedNodes) { com.allthis.ios.data.NodeLock.mask(data, lockedNodes) }
     // AllEdit, con su inicio, va sobre carbón (29-dic); con su sección cerrada, o la app bloqueada, se ve el tema de siempre.
-    val studio = !locked && stack.lastOrNull()?.let { com.allthis.ios.data.OwnNodes.ALLEDIT in screenNodes(it) } == true && com.allthis.ios.data.OwnNodes.ALLEDIT !in lockedNodes
+    fun studioOf(s: List<Screen>) = s.lastOrNull()?.let { com.allthis.ios.data.OwnNodes.ALLEDIT in screenNodes(it) } == true && com.allthis.ios.data.OwnNodes.ALLEDIT !in lockedNodes
+    val studio = !locked && studioOf(stack)
     val chosenTheme = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
     ThemeState.current = if (studio) remember(chosenTheme) { com.allthis.ios.ui.StudioTheme.of(chosenTheme) } else chosenTheme
     ApplySystemBars(ThemeState.current.isDark)
@@ -761,6 +762,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                 transitionSpec = {
                     // Sin animaciones: se cambia de pantalla sin deslizar.
                     if (!visual.animationsEnabled) return@AnimatedContent androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    // Al entrar en AllEdit o salir cambia todo el aspecto: la pantalla que se va no se queda a la vista con los colores de la otra.
+                    if (studioOf(initialState) != studioOf(targetState)) return@AnimatedContent fadeIn(tween(200)) togetherWith fadeOut(androidx.compose.animation.core.snap())
                     // Cambio de pestaña: fundido, como Android (se deduce de las dos pilas, sin marcas aparte).
                     if (com.allthis.ios.data.TabNav.isTabSwitch(layout, initialState, targetState)) return@AnimatedContent fadeIn(tween(220)) togetherWith fadeOut(tween(160))
                     val forward = targetState.size >= initialState.size

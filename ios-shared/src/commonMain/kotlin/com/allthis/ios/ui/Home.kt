@@ -589,7 +589,7 @@ private fun PillContent(icon: ImageVector, label: String, title: String, detail:
         val figure = with(density) { bigStyle.lineHeight.toDp() }
         val count = if (roomy) with(density) { figure.roundToPx() } + tall(caption, captionStyle, fullPx, 1) else 0
         val highest = if (label.isEmpty()) HERO_TOP + 6.dp else HERO_TOP
-        val texts = with(density) { maxOf(tall(small, labelStyle, textPx, rows) + under, count).toDp() }
+        val texts = with(density) { maxOf(tall(small, labelStyle, if (stacked) (textPx - 20.dp.roundToPx()).coerceAtLeast(1) else textPx, rows) + under, count).toDp() }
         val needDp = if (stacked) texts + 44.dp else maxOf(texts, 36.dp)
         // Antes de crecer, cede hasta 6 dp del margen de arriba: con un nombre corto la cápsula mide lo de siempre.
         val top = (heroHeight() * heroDry(progress) - HERO_GAP - needDp).coerceIn(HERO_TOP - 6.dp, highest)
@@ -601,7 +601,7 @@ private fun PillContent(icon: ImageVector, label: String, title: String, detail:
                 Column(modifier, horizontalAlignment = if (stacked) Alignment.CenterHorizontally else Alignment.Start) {
                     if (small.isNotEmpty()) Text(small, style = labelStyle, textAlign = align, color = h.textColor.copy(alpha = h.softAlpha), maxLines = rows, overflow = TextOverflow.Ellipsis,
                         // Sin el número, VoiceOver sigue diciendo el porcentaje.
-                        modifier = line.testTag("importante-etiqueta").then(if (roomy || compact != null) Modifier else Modifier.semantics { contentDescription = "$label · $detail" }))
+                        modifier = line.padding(horizontal = if (stacked) 10.dp else 0.dp).testTag("importante-etiqueta").then(if (roomy || compact != null) Modifier else Modifier.semantics { contentDescription = "$label · $detail" }))
                     Text(title, style = titleStyle, textAlign = align, color = h.titleColor, maxLines = if (roomy) 2 else if (large) 6 else 3, overflow = TextOverflow.Ellipsis, modifier = line.testTag("importante-titulo"))
                     if (roomy && rest.isNotEmpty()) Text(rest, style = detailStyle, color = h.textColor.copy(alpha = h.softAlpha), maxLines = rows, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("importante-detalle"))
