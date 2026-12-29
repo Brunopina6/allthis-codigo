@@ -308,9 +308,25 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         val moved = plan(e.setTop(1) { it.copy(x = 0.5f, y = 0.2f) }); tell(p.sameCuts(moved), "vídeo encima: moverlo no obliga a preparar el vídeo otra vez"); val (_, z) = lab.preview(listOf(p, moved)); seen("vídeo encima movido, vista previa", moved, z) { t, was -> was.substring(0, 3) + if (on(t, 1.0, 2.0)) 'R' else was[3] }
     }
 
+    /** Cómo se mezcla un vídeo con lo de debajo, y su marco con las esquinas redondas, derecho y girado. Se mira el amarillo (200, 200, 40) sobre el gris (110): los números salen de las fórmulas de cada mezcla en la norma del PDF. */
+    private fun mixing() {
+        val want = listOf(TopMix.NORMAL to 146.7, TopMix.MULTIPLY to 63.3, TopMix.SCREEN to 193.4, TopMix.OVERLAY to 126.5, TopMix.SOFT to 117.5, TopMix.DARKEN to 86.7, TopMix.LIGHTEN to 170.0, TopMix.DIFFERENCE to 83.3)
+        fun one(i: Int, m: TopMix, alpha: Float) = VideoTop(clip(i + 1, c, 0.0, 0.2).copy(volume = 0f, flip = true), 1, (i * 0.2).t(), 0.64f, 0.94f, 0.4f, alpha = alpha, mix = m)
+        // El último, multiplicado y además a medias.
+        val under = clip(1, a, 0.0, 2.0); val p = plan(VideoEdit(listOf(under), tops = want.mapIndexed { i, (m, _) -> one(i, m, 1f) } + one(want.size, TopMix.MULTIPLY, 0.5f))); val all = want.map { it.first.label to it.second } + ("Multiplicar, a medias" to 86.6)
+        for ((n, k) in listOf("mezcla y marco, vista previa" to lab.preview(listOf(p)).single(), "mezcla y marco, exportado" to lab.export(p))) { seen(n, p, k)
+            all.forEachIndexed { i, (m, v) -> val l = k.frames.filter { it.at + 1 >= (i * 0.2).t() && it.at + 1 < (i * 0.2 + 0.2).t() }.map { it.light }; tell(l.isNotEmpty() && l.all { abs(it - v) <= 5 }, "$n: $m da ${l.minOrNull()} a ${l.maxOrNull()} (tiene que ser ${v.roundToInt()})") }
+            val rest = k.frames.filter { it.at + 1 >= 1.8.t() }; tell(rest.isNotEmpty() && rest.all { abs(it.light - 110) <= 5 }, "$n: y sin nada encima, el gris de siempre") }
+        // Casi todo tapado por uno muy redondo: en las esquinas se ve el de debajo y, donde se mira la luz, el marco.
+        for ((turn, y) in listOf(0f to 0.45f, 180f to 0.45f)) { val f = VideoTop(clip(1, b, 0.0, 1.0).copy(volume = 0f), 1, 0, 0.5f, y, 0.9f, angle = turn, border = VideoTop.THICK, ink = 0xFFFFC878, corner = 1f); val e = VideoEdit(listOf(clip(1, a, 0.0, 1.0))); val bare = plan(e.copy(tops = listOf(f.copy(border = 0f)))); val q = plan(e.copy(tops = listOf(f)))
+            val n = "mezcla y marco, a ${turn.roundToInt()} grados"; for ((how, l) in listOf("vista previa" to lab.preview(listOf(q, bare)), "exportado" to listOf(lab.export(q), lab.export(bare)))) { val (k, z) = l
+                tell(k.frames.size in 29..31 && k.frames.all { it.corners == a.corners }, "$n, $how: por las esquinas redondas se ve el de debajo (${k.frames.map { it.corners }.distinct()})"); tell(k.frames.all { abs(it.light - 192) <= 5 }, "$n, $how: el marco, de su color (${k.frames.minOfOrNull { it.light }} a ${k.frames.maxOfOrNull { it.light }}, tiene que ser 192)")
+                tell(z.frames.size in 29..31 && z.frames.all { it.corners == a.corners && abs(it.light - 110) <= 5 }, "$n, $how: sin marco, solo las esquinas") } }
+    }
+
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "vídeo encima" to ::above)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "vídeo encima" to ::above, "mezcla y marco" to ::mixing)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

@@ -1,5 +1,16 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo 4g, tercera parte: mezcla y marco de los vídeos encima (hecho en el PC, sin ver en iOS)
+- «Encima» → un vídeo → «Mezcla»: normal, multiplicar, trama, superponer, luz suave, oscurecer, aclarar y diferencia, cada una con su explicación y con la opacidad al lado. → «Marco»: grosor, color y esquinas redondas. «Restablecer» devuelve el sitio y no toca la mezcla ni el marco.
+- El marco va por dentro, así que no cambia lo que ocupa; con giro, gira con él. Se guarda con el proyecto. La vista previa y el archivo usan el mismo dibujo.
+- Pruebas en Windows: `VideoEncimaTest` 28, `CasosDeVideoTest` 3 (detecta a propósito un motor sin mezcla, sin marco o con esquinas rectas) y las de vídeo, foto y AllEdit de alrededor (23 clases en total), bien. Capturas de los dos paneles a 320 y 430 y con letra al 200 %. Kotlin compila para iPhone y simulador.
+- **Pendiente:** el paso «mezcla y marco» y el de «vídeo encima» no se han ejecutado en el iPhone simulado; tampoco se ha visto en el iPhone 13 Pro Max. La batería entera no se ha repetido desde `9acd9de`.
+
+## 29-dic-2026 · Acabado visual: muestras, nada aplicado
+- Bruno descarta el parallax y elige cinco imágenes: cristal menta y perla con naranja para el Inicio, y carbón con cristal y verde para AllEdit, con la cápsula de siempre y todos los temas.
+- Hay muestras hechas con las pantallas reales y datos inventados, fuera del repositorio. No se aplica nada hasta su visto bueno.
+- Fallos que ya estaban y se han visto al hacerlas, sin corregir: con la cápsula muy llena el líquido roza la fecha y «días»; con letra al 200 % se corta el nombre en «Seguir donde lo dejaste».
+
 ## 29-dic-2026 · Vídeo 4g, segunda parte: la pantalla de los vídeos encima (hecho en el PC, sin ver en iOS)
 - «Encima» → «Vídeo», de Fotos o de Archivos. Se ve desde la marca y se coloca con el dedo: mover, ampliar y girar. Tiene «Cuándo se ve», tamaño y sitio, dividir, velocidad, volumen, filtros, ajustes, orden, duplicar y quitar.
 - Tiene su fila bajo el vídeo. Si llega con otro panel abierto o escribiendo, se pone sin cambiar lo que se está editando; con el editor cerrado, va al proyecto guardado.

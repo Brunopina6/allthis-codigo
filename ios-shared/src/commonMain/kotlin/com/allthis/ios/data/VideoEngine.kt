@@ -10,8 +10,11 @@ import kotlin.math.roundToInt
  * fotograma. Lo que un trozo no llena se queda en negro.
  */
 data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts: List<Part>, /** Lo que suena además de los trozos. */ val heard: List<Heard> = emptyList(), /** Las capas que se ven, de atrás hacia delante. En la vista previa las dibuja la pantalla; en el archivo, [VideoDraw]. */ val over: List<Over> = emptyList(), /** Los vídeos de encima, de atrás hacia delante. */ val tops: List<Top> = emptyList()) {
-    /** Un vídeo encima: [part] dice cuándo y dónde, sin girar; después gira [angle] grados a la derecha sobre su centro y se ve con la opacidad [alpha]. */
-    data class Top(val id: Int, val part: Part, val angle: Float, val alpha: Float)
+    /**
+     * Un vídeo encima: [part] dice cuándo y dónde, sin girar; después gira [angle] grados a la derecha sobre su centro y se ve con la opacidad [alpha], mezclado con lo de
+     * debajo según [mix]. [border]: grosor del marco, por dentro y de color [ink]; [corner]: radio de sus esquinas. Los dos, en píxeles.
+     */
+    data class Top(val id: Int, val part: Part, val angle: Float, val alpha: Float, val mix: TopMix = TopMix.NORMAL, val border: Float = 0f, val ink: Long = 0xFFFFFFFF, val corner: Float = 0f)
     /** La capa [id] se ve desde [start] y durante [length]. */
     data class Over(val id: Int, val start: Long, val length: Long)
     /** De [from] a [to] del archivo, desde [start] y durante [length]; si es más, vuelve a empezar, y la primera vuelta entra [skip] más adentro. [ramps]: su volumen, en tramos seguidos que lo cubren entero. */

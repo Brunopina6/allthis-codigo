@@ -134,7 +134,7 @@ internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String
     val clip: Boolean get() = row == VideoRow.CLIP || tab == "color" && row != VideoRow.TOP
     companion object {
         fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "logos" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "tiempo" -> "Cuándo se ve"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "color" -> part.label; else -> "Exportar" }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "tiempo" -> "Cuándo se ve"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "color" -> part.label; else -> "Exportar" }
     }
 }
 

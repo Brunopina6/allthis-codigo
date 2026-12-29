@@ -91,6 +91,15 @@ class VideoEncimaTest {
         assertNull(e.dressTop(1) { it.copy(color = PhotoEdit(exposure = 0.3f)) }.plan().bare().tops.single().part.color)
     }
 
+    /** El marco y las esquinas van con su tamaño, en cualquier resolución, y nada de esto obliga a preparar el vídeo otra vez. */
+    @Test fun marcoYMezcla() {
+        val e = solo.addTop(c, S)!!; val n = e.setTop(1) { it.copy(mix = TopMix.SCREEN, border = 0.1f, ink = 0xFF102030, corner = 0.5f) }; val t = n.plan().tops.single(); assertEquals(TopMix.SCREEN to 0xFF102030, t.mix to t.ink); assertEquals(t.part.w * 0.1f, t.border, 0.01f); assertEquals(t.part.w / 4, t.corner, 0.01f); assertTrue(e.plan().sameCuts(n.plan()))
+        val grande = VideoPlan.of(n, tres, exact = 2160)!!.tops.single(); assertEquals(t.border * 2, grande.border, 0.05f); assertEquals(t.corner * 2, grande.corner, 0.05f); val z = e.plan().tops.single(); assertEquals(listOf(0f, 0f), listOf(z.border, z.corner)); assertEquals(TopMix.NORMAL, z.mix)
+        val mal = e.setTop(1) { it.copy(border = 9f, corner = Float.NaN) }.top(1)!!; assertEquals(listOf(VideoTop.THICK, 0f), listOf(mal.border, mal.corner)); val x = n.top(1)!!.copy(x = 0.1f, angle = 9f).fresh(); assertEquals(n.top(1), x)
+        // Las dos mitades y la copia lo conservan.
+        assertTrue(n.splitTop(1, 2 * S, 8000)!!.tops.all { it.mix == TopMix.SCREEN && it.corner == 0.5f }); assertTrue(n.duplicateTop(1)!!.tops.all { it.border == 0.1f && it.ink == 0xFF102030 })
+    }
+
     /** Los tramos cubren el vídeo sin huecos, y en cada fotograma se piden los que se ven y solo esos. */
     @Test fun losTramos() {
         for (v in listOf(1f, 0.7f, 1.5f)) { val e = solo.speed(0, v).addTop(c, S)!!.addTop(c, 3 * S + 777)!!.addTop(b, 9 * S)!!.speedTop(2, 1.3f)!!; val plan = e.plan()
@@ -109,7 +118,7 @@ class VideoEncimaTest {
     @Test fun seGuarda() {
         val archivo = File(VideoProjects.dir(p.id), "proyecto.json"); VideoProjects.save(p).getOrThrow(); assertTrue("\"tops\"" !in archivo.readText() && "\"version\":1" in archivo.readText())
         val (l, no) = VideoProjects.take(p.id, VideoProjects.room(p), listOf(video(4.0, 1080, 1920)), 2000); assertNull(no); val q = VideoProjects.lay(p, l.single(), 4 * S, 2000)!!; assertEquals(3, q.sources.size); assertEquals(1, q.edit.tops.size); assertTrue(q.history.undo().current.tops.isEmpty())
-        val r = q.copy(history = q.history.push(q.edit.setTop(1) { it.copy(x = 0.2f, angle = 30f, alpha = 0.5f) })); VideoProjects.save(r).getOrThrow(); assertTrue("\"version\":7" in archivo.readText()); val e = VideoProjects.load(p.id); assertNull(e.problem); assertTrue(!e.cut); assertEquals(r.edit, e.project!!.edit)
+        val r = q.copy(history = q.history.push(q.edit.setTop(1) { it.copy(x = 0.2f, angle = 30f, alpha = 0.5f, mix = TopMix.MULTIPLY, border = 0.05f, ink = 0xFFB3261E, corner = 0.3f) })); VideoProjects.save(r).getOrThrow(); assertTrue("\"version\":7" in archivo.readText()); val e = VideoProjects.load(p.id); assertNull(e.problem); assertTrue(!e.cut); assertEquals(r.edit, e.project!!.edit)
         // Ordenar los archivos no se lleva el suyo; una copia lo incluye.
         assertEquals(3, VideoProjects.tidy(r).sources.size); assertTrue(File(VideoProjects.dir(p.id), l.single().file).exists()); val d = VideoProjects.duplicate(r, 3000).getOrThrow(); assertNull(VideoProjects.load(d.id).problem); assertEquals(r.edit.tops, VideoProjects.load(d.id).project!!.edit.tops)
         // Si falta su copia se dice, y se puede quitar o cambiar por otro.
@@ -184,6 +193,13 @@ class VideoEncimaTest {
         va(6 * S + S / 2); toca("encima-dividir"); assertEquals(2, g.tops.size); toca("encima-quitar"); assertEquals(listOf(1), g.tops.map { it.id }); toca("editor-deshacer"); assertEquals(2, g.tops.size)
     }
 
+    @Test fun suMarcoYSuMezcla() = en {
+        va(S); toca("editor-grupo-encima"); trae(); toca("encima-marco"); assertTrue(!hay("encima-color-nombre")); val planes = f.t.planes.size; pon("encima-grosor", 0.05f); pon("encima-esquinas", 0.4f); onNodeWithTag("encima-color-otro").performScrollTo(); waitForIdle(); toca("encima-color-negro"); g.top(1)!!.let { assertEquals(listOf(0.05f, 0.4f), listOf(it.border, it.corner)); assertTrue(it.ink != 0xFFFFFFFF, "${it.ink}") }
+        toca("editor-listo"); toca("encima-mezcla"); assertTrue(hay("encima-mezcla-que")); for (m in TopMix.entries.drop(1)) { toca("encima-mezcla-${m.name.lowercase()}"); assertEquals(m, g.top(1)!!.mix); assertEquals(m, f.t.aspectos.last().tops.single().mix) }; pon("encima-mezcla-opacidad", 0.5f); assertEquals(0.5f, g.top(1)!!.alpha); assertEquals(planes, f.t.planes.size); toca("editor-listo")
+        // Restablecer el sitio no se lleva el marco ni la mezcla.
+        toca("encima-tamano"); toca("encima-restablecer"); g.top(1)!!.let { assertEquals(1f, it.alpha); assertEquals(0.05f, it.border); assertEquals(TopMix.DIFFERENCE, it.mix) }; toca("editor-listo"); toca("editor-deshacer"); assertEquals(0.5f, g.top(1)!!.alpha)
+    }
+
     /** El color es el suyo, y no cambia el del trozo de abajo; comparar lo quita de los dos. */
     @Test fun suColor() = en {
         va(S); toca("editor-grupo-encima"); trae(); toca("encima-filtros"); assertTrue(!hay("video-color-todos")); toca("editor-filtro-vivo"); pon("editor-intensidad", 0.5f); assertTrue(g.top(1)!!.clip.color!!.let { it.filter == "vivo" && it.amount < 1f }); assertTrue(g.clips.all { it.color == null }); toca("video-color-comparar"); assertNull(f.t.aspectos.last().tops.single().part.color); toca("editor-listo"); assertTrue(hay("encima-quitar"), "vuelve a sus herramientas")
@@ -247,7 +263,7 @@ class VideoEncimaTest {
     @Test fun capturas() {
         for ((n, w, h, l) in listOf(listOf("encima_320", 320, 568, 1f), listOf("encima_320_200", 320, 568, 2f), listOf("encima_430", 430, 932, 1f), listOf("encima_430_200", 430, 932, 2f))) { VideoProjects.save(p).getOrThrow(); en(w as Int, h as Int, l as Float, 2f) {
             fun foto(t: String) { waitForIdle(); if (System.getenv("SIN_CAPTURAS") == null) File(out, "${n}_$t.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
-            va(2 * S); toca("editor-grupo-encima"); foto("fila"); trae(); foto("elegido"); toca("encima-tamano"); foto("tamano"); toca("editor-listo"); toca("encima-tiempo"); foto("tiempo"); toca("editor-listo"); toca("encima-filtros"); foto("filtros"); toca("editor-listo"); va(3 * S); trae(3.0, 1920, 1080); foto("dos"); toca("editor-atras"); foto("todo"); assertTrue(hay("video-pista-encima"))
+            va(2 * S); toca("editor-grupo-encima"); foto("fila"); trae(); foto("elegido"); toca("encima-tamano"); foto("tamano"); toca("editor-listo"); toca("encima-marco"); pon("encima-grosor", 0.06f); pon("encima-esquinas", 0.4f); foto("marco"); toca("editor-listo"); toca("encima-mezcla"); toca("encima-mezcla-multiply"); foto("mezcla"); toca("editor-listo"); toca("encima-tiempo"); foto("tiempo"); toca("editor-listo"); toca("encima-filtros"); foto("filtros"); toca("editor-listo"); va(3 * S); trae(3.0, 1920, 1080); foto("dos"); toca("editor-atras"); foto("todo"); assertTrue(hay("video-pista-encima"))
         } }
     }
 }

@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.FirstPage
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.FlipToFront
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PictureInPicture
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Speed
@@ -38,6 +40,7 @@ import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.VideoClip
 import com.allthis.ios.data.VideoShelf
 import com.allthis.ios.data.VideoTime
+import com.allthis.ios.data.TopMix
 import com.allthis.ios.data.VideoTop
 import com.allthis.ios.data.endOf
 import com.allthis.ios.data.lastSpot
@@ -91,6 +94,8 @@ internal fun TopTools(desk: VideoDesk, canAdd: Boolean, go: (tab: String) -> Uni
     if (t != null) { val name = desk.nameOf(t); val i = desk.edit.tops.indexOfFirst { it.id == t.id }
         RowTool(Icons.Outlined.Schedule, "Cuándo se ve", "encima-tiempo", says = "Cuándo se ve y qué parte: $name") { go("tiempo") }
         RowTool(iconOf(ItemTool.SIZE, DesignItem(0, DesignKind.SHAPE, 0f, 0f, 1f, 1f)), "Tamaño y sitio", "encima-tamano", says = "Tamaño, sitio y giro: $name") { go("tamano") }
+        RowTool(Icons.Outlined.CropFree, "Marco", "encima-marco", says = "Marco y esquinas: $name") { go("marco") }
+        RowTool(Icons.Outlined.Layers, "Mezcla", "encima-mezcla", says = "Cómo se mezcla con lo de debajo: $name") { go("mezcla") }
         RowTool(Icons.Outlined.ContentCut, "Dividir", "encima-dividir", desk.canSplitTop, "Dividir aquí: $name") { desk.splitTop() }
         RowTool(Icons.Outlined.Speed, "Velocidad", "encima-velocidad", says = "Velocidad: $name") { go("velocidad") }
         RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Volumen", "encima-sonido", says = "Volumen: $name") { go("sonido") }
@@ -112,7 +117,7 @@ internal fun AddAbove(on: Boolean, more: Boolean, add: (files: Boolean) -> Unit)
 @Composable
 internal fun TopPanel(desk: VideoDesk, tab: String) {
     val t = desk.top ?: return Aside("Elige un vídeo de los que van encima.", "encima-sin-elegir")
-    when (tab) { "tiempo" -> TopTime(desk, t); "velocidad" -> TopSpeed(desk, t); "sonido" -> TopSound(desk, t); else -> TopPlace(desk, t) }
+    when (tab) { "tiempo" -> TopTime(desk, t); "velocidad" -> TopSpeed(desk, t); "sonido" -> TopSound(desk, t); "marco" -> TopBorder(desk, t); "mezcla" -> TopMixing(desk, t); else -> TopPlace(desk, t) }
     if (desk.jam) TopNote(TOO_MANY, "encima-no-cabe")
 }
 private const val TOO_MANY = "Más allá no cabe: se juntarían más de ${VideoTop.TOGETHER} vídeos encima a la vez."
@@ -156,9 +161,24 @@ private fun TopPlace(desk: VideoDesk, t: VideoTop) {
         SubtleButton("Llenar", { val p = desk.plan; val b = desk.sizeOf(t.copy(size = 1f)); if (p != null && b != null) { desk.tuneTop { it.copy(x = 0.5f, y = 0.5f, angle = 0f, size = max(p.width / b.first, p.height / b.second)) }; desk.settle() } }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Que tape todo el vídeo de abajo" }.testTag("encima-llenar"), icon = Icons.Outlined.Fullscreen)
         SubtleButton("Girar un cuarto", { desk.dressTop { it.copy(turns = it.turns + if (it.flip) 3 else 1) }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Girar un cuarto de vuelta a la derecha" }.testTag("encima-girar"), icon = AllThisIcons.Refresh)
         SubtleButton("Espejo", { desk.dressTop { it.copy(flip = !it.flip) }; desk.settle() }, Modifier.heightIn(min = 48.dp).testTag("encima-espejo"), icon = AllThisIcons.Compare)
-        SubtleButton("Restablecer", { desk.tuneTop { VideoTop(it.clip, it.on, it.at) }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Restablecer tamaño, sitio, giro y opacidad" }.testTag("encima-restablecer"), enabled = t != VideoTop(t.clip, t.on, t.at))
+        SubtleButton("Restablecer", { desk.tuneTop { it.fresh() }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Restablecer tamaño, sitio, giro y opacidad" }.testTag("encima-restablecer"), enabled = t != t.fresh())
     }
     Aside("También puedes moverlo con el dedo sobre la imagen, y cambiarlo de tamaño o girarlo con dos.")
+}
+
+@Composable
+private fun TopBorder(desk: VideoDesk, t: VideoTop) {
+    EditorSlider("Grosor", t.border, 0f..VideoTop.THICK, if (t.border == 0f) "Sin marco" else "${(t.border * 100).roundToInt()} %", 0f, "encima-grosor", { v -> desk.tuneTop { it.copy(border = v) } }, desk::settle, reset = "Quitar", resetLabel = "Quitar el marco", step = 0.01f)
+    EditorSlider("Esquinas", t.corner, 0f..1f, if (t.corner == 0f) "Rectas" else "${(t.corner * 100).roundToInt()} %", 0f, "encima-esquinas", { v -> desk.tuneTop { it.copy(corner = v) } }, desk::settle, reset = "Rectas", resetLabel = "Esquinas rectas", step = 0.05f)
+    if (t.border > 0f) Swatches(t.ink, false, emptyList(), "encima-color", inDesign = false, of = " para el marco") { c -> if (c != null) { desk.tuneTop { it.copy(ink = c) }; desk.settle() } }
+    Aside("El marco va por dentro: tapa un poco el borde de su imagen y no cambia lo que ocupa.")
+}
+
+@Composable
+private fun TopMixing(desk: VideoDesk, t: VideoTop) {
+    ToolChips(TopMix.entries, t.mix, { it.label }, { "encima-mezcla-${it.name.lowercase()}" }, { m -> desk.tuneTop { it.copy(mix = m) }; desk.settle() })
+    Aside(t.mix.what, "encima-mezcla-que")
+    EditorSlider("Opacidad", t.alpha, 0f..1f, "${(t.alpha * 100).roundToInt()} %", 1f, "encima-mezcla-opacidad", { v -> desk.tuneTop { it.copy(alpha = v) } }, desk::settle, step = 0.05f)
 }
 
 @Composable

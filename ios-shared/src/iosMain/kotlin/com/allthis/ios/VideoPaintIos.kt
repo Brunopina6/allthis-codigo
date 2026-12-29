@@ -13,13 +13,16 @@ import platform.CoreGraphics.CGAffineTransformMake
 import platform.CoreGraphics.CGAffineTransformMakeRotation
 import platform.CoreGraphics.CGAffineTransformMakeScale
 import platform.CoreGraphics.CGAffineTransformMakeTranslation
+import platform.CoreGraphics.CGRect
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
 import platform.CoreImage.CIColor
 import platform.CoreImage.CIContext
+import platform.CoreImage.CIFilter
 import platform.CoreImage.CIImage
 import platform.CoreImage.CIRenderDestination
 import platform.CoreImage.CIVector
+import platform.CoreImage.filterWithName
 import platform.CoreImage.kCIContextCacheIntermediates
 import platform.CoreImage.kCIContextWorkingColorSpace
 import platform.CoreImage.kCIFormatBGRA8
@@ -100,7 +103,7 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         val black = CIImage.imageWithColor(CIColor.blackColor)
         // Sin fotograma, negro: lo mismo que hace el compositor de Apple.
         val base = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it, options = raw), part, put, wide, tall, 0f, w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
-        val img = tops.fold(base) { under, t -> r.sourceFrameByTrackID(t.track)?.let { above(t, CIImage.imageWithCVPixelBuffer(it, options = raw), w / width, h / height) }?.imageByCompositingOverImage(under) ?: under }
+        val img = tops.fold(base) { under, t -> r.sourceFrameByTrackID(t.track)?.let { above(t, CIImage.imageWithCVPixelBuffer(it, options = raw), w / width, h / height) }?.let { mixed(it, under, t.top.mix) } ?: under }
         // Encima de todo y sin el color del trozo: un texto sale como se ha elegido.
         val top = if (stamps == null || shot.ids.isEmpty()) null else stamps.get(shot.ids) ?: run { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
         val whole = top?.image?.let { val s = if (w == width.toDouble() && h == height.toDouble()) it else it.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height)); s.imageByCompositingOverImage(img) } ?: img
@@ -115,21 +118,42 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         next.forEach { passes.get(it) }; if (nextIds.isNotEmpty()) stamps?.get(nextIds)
     }
 
-    /** Un vídeo de encima, con su color y su opacidad. */
+    /** Con la imagen de debajo. Los filtros de mezcla cuentan con la transparencia: donde no hay vídeo, queda lo de debajo. */
+    private fun mixed(img: CIImage, under: CIImage, mix: TopMix): CIImage { val name = when (mix) {
+            TopMix.NORMAL -> return img.imageByCompositingOverImage(under)
+            TopMix.MULTIPLY -> "CIMultiplyBlendMode"; TopMix.SCREEN -> "CIScreenBlendMode"; TopMix.OVERLAY -> "CIOverlayBlendMode"; TopMix.SOFT -> "CISoftLightBlendMode"
+            TopMix.DARKEN -> "CIDarkenBlendMode"; TopMix.LIGHTEN -> "CILightenBlendMode"; TopMix.DIFFERENCE -> "CIDifferenceBlendMode" }
+        return img.imageByApplyingFilter(name, withInputParameters = mapOf<Any?, Any?>("inputBackgroundImage" to under)) }
+
+    /** Un rectángulo de esquinas redondas, [by] más adentro que [box]. CIRoundedRectangleGenerator, iOS 13. */
+    private fun round(box: CValue<CGRect>, by: Double, corner: Double, color: CIColor): CIImage? { val r = box.useContents { CGRectMake(origin.x + by, origin.y + by, maxOf(1.0, size.width - 2 * by), maxOf(1.0, size.height - 2 * by)) }
+        return CIFilter.filterWithName("CIRoundedRectangleGenerator", withInputParameters = mapOf<Any?, Any?>("inputExtent" to CIVector.vectorWithCGRect(r), "inputRadius" to maxOf(0.0, corner - by), "inputColor" to color))?.outputImage }
+
+    /** [img], sin girar todavía, con su marco y sus esquinas. */
+    private fun framed(img: CIImage, t: VideoPlan.Top, k: Double): CIImage { val box = img.extent; val b = t.border * k; val c = t.corner * k; val hole = round(box, b, c, CIColor.whiteColor) ?: return img
+        val cut = img.imageByApplyingFilter("CISourceInCompositing", withInputParameters = mapOf<Any?, Any?>("inputBackgroundImage" to hole)); if (b <= 0) return cut
+        fun part(n: Int) = ((t.ink shr n) and 255) / 255.0
+        return round(box, 0.0, c, CIColor.colorWithRed(part(16), green = part(8), blue = part(0)))?.let(cut::imageByCompositingOverImage) ?: cut }
+
+    /** Un vídeo de encima, con su color, su marco y su opacidad. */
     private fun above(t: VideoTopJob, src: CIImage, kx: Double, ky: Double): CIImage {
-        val img = placed(src, t.top.part, t.put, t.wide, t.tall, t.top.angle, kx, ky); val dyed = t.top.part.color?.let(passes::get)?.on(img)?.imageByCroppingToRect(img.extent) ?: img
+        // Con marco, primero derecho y con él puesto, y después se gira todo junto.
+        val bare = t.top.border <= 0f && t.top.corner <= 0f; val img = placed(src, t.top.part, t.put, t.wide, t.tall, if (bare) t.top.angle else 0f, kx, ky)
+        val dyed = (t.top.part.color?.let(passes::get)?.on(img)?.imageByCroppingToRect(img.extent) ?: img).let { if (bare) it else { val f = framed(it, t.top, minOf(kx, ky)); if (t.top.angle == 0f) f else f.imageByApplyingTransform(spin(t.top.part, t.top.angle, kx, ky), highQualityDownsample = true) } }
         return if (t.top.alpha >= 1f) dyed else dyed.imageByApplyingFilter("CIColorMatrix", withInputParameters = mapOf<Any?, Any?>("inputAVector" to CIVector.vectorWithX(0.0, Y = 0.0, Z = 0.0, W = t.top.alpha.toDouble())))
     }
+
+    /** Girar sobre su centro. Contando desde abajo, a la derecha es hacia atrás. */
+    private fun spin(part: VideoPlan.Part, angle: Float, kx: Double, ky: Double): CValue<CGAffineTransform> { val cx = (part.x + part.w / 2) * kx; val cy = (height - part.y - part.h / 2) * ky
+        return CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-cx, -cy), CGAffineTransformMakeRotation(-angle * PI / 180)), CGAffineTransformMakeTranslation(cx, cy)) }
 
     private fun placed(src: CIImage, part: VideoPlan.Part, put: CValue<CGAffineTransform>, wide: Double, tall: Double, angle: Float, kx: Double, ky: Double): CIImage {
         // Core Image cuenta desde abajo y la matriz desde arriba: se da la vuelta antes y después. Con píxeles que no son cuadrados, el
         // fotograma puede no medir lo que dice la pista: se lleva a su medida.
         val up = src.extent.useContents { val sx = wide / size.width; val sy = tall / size.height; CGAffineTransformConcat(CGAffineTransformMake(sx, 0.0, 0.0, -sy, -origin.x * sx, tall + origin.y * sy), put) }
         val t = CGAffineTransformConcat(up, CGAffineTransformMake(kx, 0.0, 0.0, -ky, 0.0, height * ky))
-        // Girado, el borde lo suaviza Core Image. Contando desde abajo, a la derecha es hacia atrás.
-        if (angle != 0f) { val cx = (part.x + part.w / 2) * kx; val cy = (height - part.y - part.h / 2) * ky
-            val spin = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-cx, -cy), CGAffineTransformMakeRotation(-angle * PI / 180)), CGAffineTransformMakeTranslation(cx, cy))
-            return src.imageByApplyingTransform(CGAffineTransformConcat(t, spin), highQualityDownsample = true) }
+        // Girado, el borde lo suaviza Core Image.
+        if (angle != 0f) return src.imageByApplyingTransform(CGAffineTransformConcat(t, spin(part, angle, kx, ky)), highQualityDownsample = true)
         // El borde se prolonga y se corta a píxeles enteros: si no, queda una raya mezclada con el negro.
         val a = (part.x * kx).roundToInt(); val b = ((part.x + part.w) * kx).roundToInt(); val lo = ((height - part.y - part.h) * ky).roundToInt(); val hi = ((height - part.y) * ky).roundToInt()
         return src.imageByClampingToExtent().imageByApplyingTransform(t, highQualityDownsample = true).imageByCroppingToRect(CGRectMake(a.toDouble(), lo.toDouble(), (b - a).toDouble(), (hi - lo).toDouble()))

@@ -18,21 +18,40 @@ data class VideoTop(
     /** Dónde está su centro, en partes de la imagen. */ val x: Float = 0.5f, val y: Float = 0.5f,
     /** 1: tan grande como cabe entero. */ val size: Float = FIRST,
     /** En grados, a la derecha. */ val angle: Float = 0f, val alpha: Float = 1f,
+    val mix: TopMix = TopMix.NORMAL,
+    /** Grosor del marco, en partes de su lado corto; va por dentro, así que no cambia lo que mide. */ val border: Float = 0f, val ink: Long = 0xFFFFFFFF,
+    /** 0, esquinas rectas; 1, tan redondas como se puede. */ val corner: Float = 0f,
 ) {
     val id: Int get() = clip.id
     internal val span get() = VideoSpan(clip.id, on, at, clip.length)
-    fun clamped() = copy(clip = clip.clamped().copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f), x = x.ok(0f, 1f, 0.5f), y = y.ok(0f, 1f, 0.5f), size = size.ok(SMALL, BIG, FIRST), angle = if (angle.isNaN() || angle.isInfinite()) 0f else (angle + 180f).mod(360f) - 180f, alpha = alpha.ok(0f, 1f, 1f))
+    fun clamped() = copy(clip = clip.clamped().copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f), x = x.ok(0f, 1f, 0.5f), y = y.ok(0f, 1f, 0.5f), size = size.ok(SMALL, BIG, FIRST), angle = if (angle.isNaN() || angle.isInfinite()) 0f else (angle + 180f).mod(360f) - 180f, alpha = alpha.ok(0f, 1f, 1f), border = border.ok(0f, THICK, 0f), corner = corner.ok(0f, 1f, 0f))
+    /** Como recién puesto, sin tocar su marco ni cómo se mezcla. */
+    fun fresh() = copy(x = 0.5f, y = 0.5f, size = FIRST, angle = 0f, alpha = 1f)
     private fun Float.ok(a: Float, b: Float, d: Float) = if (isNaN()) d else coerceIn(a, b)
 
     companion object {
         /** Recién puesto: se ve lo de debajo alrededor. */
         const val FIRST = 0.6f
         const val SMALL = 0.1f; const val BIG = 4f
+        /** El marco más grueso. */ const val THICK = 0.15f
         /** En un proyecto. */
         const val MOST = 12
         /** A la vez, además del de abajo. Más no se ha medido en un iPhone. */
         const val TOGETHER = 2
     }
+}
+
+/** Cómo se junta la imagen de encima con la de debajo. */
+@Serializable
+enum class TopMix(val label: String, val what: String) {
+    NORMAL("Normal", "Tapa lo de debajo."),
+    MULTIPLY("Multiplicar", "Oscurece: lo blanco desaparece y lo negro se queda. Sirve para dibujos sobre fondo blanco."),
+    SCREEN("Trama", "Aclara: lo negro desaparece. Sirve para luces, fuego o lluvia sobre fondo negro."),
+    OVERLAY("Superponer", "Más contraste: aclara lo claro y oscurece lo oscuro de debajo."),
+    SOFT("Luz suave", "Como superponer, pero más suave."),
+    DARKEN("Oscurecer", "En cada punto queda lo más oscuro de los dos."),
+    LIGHTEN("Aclarar", "En cada punto queda lo más claro de los dos."),
+    DIFFERENCE("Diferencia", "Resta un color del otro: donde son iguales sale negro."),
 }
 
 fun VideoEdit.top(id: Int?): VideoTop? = tops.firstOrNull { it.id == id }
@@ -66,7 +85,7 @@ fun VideoEdit.stickTop(id: Int, t: Long, long: Long, mark: Long, near: Long): Lo
     val points = starts + duration + mark + tops.filter { it.id != id }.flatMap { listOf(startOf(it), endOf(it)) } + units.flatMap { listOf(startOf(it.span), endOf(it.span)) }
     val by = points.flatMap { p -> if (long == 0L) listOf(p - t) else listOf(p - t, p - t - long) }.minBy { abs(it) }; return if (abs(by) <= near) t + by else t }
 fun VideoEdit.removeTop(id: Int) = copy(tops = tops.filter { it.id != id })
-/** Sitio, tamaño, giro o transparencia: no cambia cuándo se ve. */
+/** Sitio, tamaño, giro, transparencia, marco o mezcla: no cambia cuándo se ve. */
 fun VideoEdit.setTop(id: Int, f: (VideoTop) -> VideoTop) = tuned(id) { t -> f(t).copy(clip = t.clip, on = t.on, at = t.at) }
 /** Sonido, color, vueltas o espejo. */
 fun VideoEdit.dressTop(id: Int, f: (VideoClip) -> VideoClip) = tuned(id) { t -> t.via { it.dress(0, f) } }
@@ -99,5 +118,5 @@ internal fun VideoEdit.above(sources: Map<String, VideoSource>, w: Int, h: Int, 
     // Empieza y acaba en un fotograma, como las capas, pero nunca más allá de lo que hay en el archivo: ahí no se vería nada.
     val left = ((s.duration - c.from) / c.speed.toDouble()).toLong(); val long = if (b - a <= left) b - a else left / frame * frame; if (long <= 0) return@mapNotNull null
     val (pw, ph) = t.box(s, w, h); val sound = Swell(c.fadeIn, c.fadeOut, long, c.slope)
-    VideoPlan.Top(t.id, VideoPlan.Part(c.file, a, long, c.from, min(c.source(long), s.duration), t.x * w - pw / 2, t.y * h - ph / 2, pw, ph, c.volume, c.turns, c.flip, sound.up, sound.down, c.slope, c.color, low), t.angle, t.alpha)
+    VideoPlan.Top(t.id, VideoPlan.Part(c.file, a, long, c.from, min(c.source(long), s.duration), t.x * w - pw / 2, t.y * h - ph / 2, pw, ph, c.volume, c.turns, c.flip, sound.up, sound.down, c.slope, c.color, low), t.angle, t.alpha, t.mix, min(pw, ph) * t.border, t.ink, min(pw, ph) / 2 * t.corner)
 }

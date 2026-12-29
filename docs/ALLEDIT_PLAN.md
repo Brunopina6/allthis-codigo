@@ -152,7 +152,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Audio | Fila de abajo, o su pista | Hasta 12 audios desde Archivos: mover, recortar, dividir, duplicar, volumen, subida y bajada (0–5 s), repetir, cambiar, quitar. Sonido de cada trozo | — | Forma de onda (V1). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
 | Texto | Fila de abajo, o su pista | Hecho en el PC, sin animar (4f) | Letra, tamaño, color, contorno, sombra, alineación, textos con diseño | Capas de vídeo con tiempo propio (4f); animaciones después | Sí, al hacerlo | El fotograma exportado coincide con la vista previa |
 | Efectos | Fila de abajo | Nada en vídeo (en foto, 17 luces y texturas, 10 marcos, grano, viñeta) | — | Necesita 4f y medir velocidad en iPhone | Sí, al hacerlo | Lo mismo, y tiempo de exportación |
-| Superposición | Fila de abajo | Foto, logo y vídeo, hecho en el PC (4f, 4g) | Tamaño, giro, posición, opacidad | Modos de fusión y marco para el vídeo (4g, tercera parte) | Sí, al hacerlo | Máximo de capas medido en iPhone |
+| Superposición | Fila de abajo | Foto, logo y vídeo, hecho en el PC (4f, 4g) | Tamaño, giro, posición, opacidad | Modos de fusión para las fotos | Sí, al hacerlo | Máximo de capas medido en iPhone |
 | Subtítulos | Fila de abajo | Nada | Estilos de texto | A mano, tras Texto. Automáticos: investigar Speech en el iPhone | Sí, al hacerlo | Errores y tiempos medidos en español, sin red |
 | Filtros | Fila de abajo | 27 filtros por grupos con intensidad, por trozo o igual en todos | — | — | Sí | Color de lo exportado; falta vídeo real en iPhone |
 | Ajustar | Fila de abajo | Luz, contraste, altas luces, sombras, blancos, negros, saturación, viveza, temperatura, tinte; curvas; por color; sombras y luces; mis ajustes | — | Nitidez, ruido y viñeta en vídeo | Sí | Lo mismo |
@@ -248,7 +248,6 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Editor | Falta | Qué se reutiliza | Entrega |
 |---|---|---|---|
-| Vídeo | Modos de fusión y marco para el vídeo de encima | Pintor propio y vídeo encima (hecho en el PC) | **4g, tercera parte: la siguiente** |
 | Vídeo | Transiciones variadas con duración | Pintor propio | 4h |
 | Vídeo | Croma | Tablas de color, cuando guarden la transparencia | 4i |
 | Vídeo | Separar el sonido, sacar el audio de otro vídeo, puntos de volumen, ecualizador | Tramos de volumen | 4j |
@@ -314,11 +313,11 @@ Aparte y sin botones. Cada una necesita su evaluación de licencia, compatibilid
 
 Hecho en el PC después: 4d (repetir, y cambiar un archivo que falta), 4e (grabar voz, y bajar lo demás al hablar) y 4f (textos, pegatinas, formas, fotos y logos encima).
 
-Hecho en el PC también: 4g, el motor y la pantalla (vídeos encima del vídeo). Faltan sus modos de fusión.
+Hecho en el PC también: 4g, el motor y la pantalla (vídeos encima del vídeo), con su mezcla y su marco. Falta verlo en el simulador y en el iPhone.
 
-Después: el resto de 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
+Después: 4s (la siguiente), 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
 
-#### Diseño de 4g: vídeo encima del vídeo (partes 1 y 2 hechas en el PC; fusión y marco, pendientes)
+#### Diseño de 4g: vídeo encima del vídeo (hecho en el PC; simulador e iPhone, pendientes)
 
 - **Recorrido:** Encima → Vídeo → elegir → colocar con el dedo → «Cuándo se ve» → Exportar. Sus herramientas: recortar, velocidad, volumen, filtros y ajustes, tamaño y giro, opacidad, marco y modo de fusión.
 - **Datos:** cada uno es un trozo como los de abajo (archivo, recorte, velocidad, volumen y color) con su sitio (centro, ancho, giro, opacidad) y su enganche a la imagen, igual que un texto. Va siempre
@@ -328,7 +327,7 @@ Después: el resto de 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo ent
 - **Sonido:** una pista por cada vídeo de encima que suene, con la mezcla actual y «Lo demás, al hablar».
 - **Límites:** no alarga el vídeo; dos a la vez además del de abajo, hasta medir en el iPhone 13 Pro Max cuántos vídeos 4K puede leer a la vez.
 - **Prueba:** tiempos, orden, posición y guardado en el PC; en el simulador, tonos y colores conocidos con dos vídeos a la vez, orientación y sonido de cada uno. iPhone, pendiente.
-- **Orden:** 1) datos, plan y motor con un vídeo encima; 2) pantalla y herramientas; 3) modos de fusión.
+- **Orden:** 1) datos, plan y motor con un vídeo encima; 2) pantalla y herramientas; 3) modos de fusión y marco. El marco se pone con el vídeo derecho y después gira todo junto; las mezclas son las de Core Image y su prueba compara con las fórmulas de la norma del PDF.
 
 Referencia para títulos y transiciones: [cinetic](https://github.com/Leonxlnx/cinetic), propuesta por Bruno. Es una guía para crear piezas con código en un ordenador, no un motor
 de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin usar su música ni sus recursos.
