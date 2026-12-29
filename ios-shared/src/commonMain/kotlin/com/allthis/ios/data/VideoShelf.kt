@@ -157,7 +157,7 @@ internal object VideoShelf {
     fun delete(id: String, ui: CoroutineContext) {
         if (id in _state.value.deleting) return
         if (_state.value.mending && _state.value.id == id) return say("Se está arreglando. Espera a que termine para borrarlo.")
-        PhotoExporter.forget(id); VideoProjects.dropUnsaved(id)
+        PhotoExporter.forget(id); PhotoBacks.forget(id); VideoProjects.dropUnsaved(id)
         _state.update { it.copy(deleting = it.deleting + id, message = null) }
         work.launch(ui) {
             val ok = try { withContext(Dispatchers.Default) { VideoProjects.delete(id) } } catch (_: Exception) { false }

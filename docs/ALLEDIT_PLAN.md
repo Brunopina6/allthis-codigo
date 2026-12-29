@@ -44,7 +44,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Audio: música | A medias: varios sonidos, moverlos, recortarlos y dividirlos (4c; bien en simulador, no en la IPA); repetirlos (4d, en el PC) | Oírlo en iPhone |
 | 5 | Audio: grabar voz | Hecho en el PC (4e), sin probar con un micrófono de verdad | Voz en su sitio, con el retardo medido en iPhone |
 | 5 | Texto y títulos animados | Texto quieto hecho en el PC (4f); animado, bloque 5 | Lo exportado coincide con la vista previa |
-| 6 | Superposición de foto o vídeo | Pendiente (4f, 4g) | Mover, escalar y tiempo propio; máximo de capas medido |
+| 6 | Superposición de foto o vídeo | Foto, hecha en el PC (4f); vídeo, pendiente (4g) | Mover, escalar y tiempo propio; máximo de capas medido |
 | 6 | Pegatinas y efectos en vídeo | Pegatinas hechas en el PC (4f); efectos, pendientes | Usan el catálogo de AllThis |
 | — | Transiciones | Pendiente (4h) | Solapan y acortan el total, que se enseña |
 | 6 | Filtros y Ajustar | IPA; el giro se arregló y se probó en simulador | Vídeo vertical real, con y sin color, en iPhone |
@@ -152,7 +152,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Audio | Fila de abajo, o su pista | Hasta 12 audios desde Archivos: mover, recortar, dividir, duplicar, volumen, subida y bajada (0–5 s), repetir, cambiar, quitar. Sonido de cada trozo | — | Forma de onda (V1). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
 | Texto | Fila de abajo, o su pista | Hecho en el PC, sin animar (4f) | Letra, tamaño, color, contorno, sombra, alineación, textos con diseño | Capas de vídeo con tiempo propio (4f); animaciones después | Sí, al hacerlo | El fotograma exportado coincide con la vista previa |
 | Efectos | Fila de abajo | Nada en vídeo (en foto, 17 luces y texturas, 10 marcos, grano, viñeta) | — | Necesita 4f y medir velocidad en iPhone | Sí, al hacerlo | Lo mismo, y tiempo de exportación |
-| Superposición | Fila de abajo | Nada | Tamaño, giro, posición, opacidad | Segunda pista de vídeo o foto (4f, 4g) | Sí, al hacerlo | Máximo de capas medido en iPhone |
+| Superposición | Fila de abajo | Foto y logo, hecho en el PC (4f) | Tamaño, giro, posición, opacidad | Segunda pista de vídeo o foto (4f, 4g) | Sí, al hacerlo | Máximo de capas medido en iPhone |
 | Subtítulos | Fila de abajo | Nada | Estilos de texto | A mano, tras Texto. Automáticos: investigar Speech en el iPhone | Sí, al hacerlo | Errores y tiempos medidos en español, sin red |
 | Filtros | Fila de abajo | 27 filtros por grupos con intensidad, por trozo o igual en todos | — | — | Sí | Color de lo exportado; falta vídeo real en iPhone |
 | Ajustar | Fila de abajo | Luz, contraste, altas luces, sombras, blancos, negros, saturación, viveza, temperatura, tinte; curvas; por color; sombras y luces; mis ajustes | — | Nitidez, ruido y viñeta en vídeo | Sí | Lo mismo |
@@ -237,6 +237,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo: grabar la voz (4e) | No | Sí | No | No: hay que medir si encaja con la imagen |
 | Vídeo: bajar la música al hablar (4e) | No | Sí | No: el caso está escrito, sin ejecutar | No |
 | Vídeo: texto, pegatinas y formas encima, con su tiempo (4f) | No | Sí | No: el caso está escrito, sin ejecutar | No |
+| Vídeo: fotos y logos encima, con su tiempo (4f) | No | Sí | No: sin caso todavía | No |
 | Vídeo: aspecto nuevo, Exportar arriba, fila de música, pantalla completa | No | Sí | No | No |
 | Foto: recorte, color, filtros, efectos, zonas, fondo, RAW, lotes | Sí | Sí | En parte, dentro de la prueba de capas | No |
 | Foto: capas, otra foto, logos, letras propias, plantillas | No | Sí | Sí (52408403960) | No |
@@ -247,8 +248,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Editor | Falta | Qué se reutiliza | Entrega |
 |---|---|---|---|
-| Vídeo | **Foto encima** (texto, pegatinas y formas, hechos en el PC) | Las fotos de las capas de Foto | **4f, segunda parte: la siguiente** |
-| Vídeo | Vídeo encima, con varias pistas a la vista; modos de fusión | Pintor propio y encuadre | 4g |
+| Vídeo | Vídeo encima, con varias pistas a la vista; modos de fusión | Pintor propio y encuadre | **4g: la siguiente** |
 | Vídeo | Transiciones variadas con duración | Pintor propio | 4h |
 | Vídeo | Croma | Tablas de color, cuando guarden la transparencia | 4i |
 | Vídeo | Separar el sonido, sacar el audio de otro vídeo, puntos de volumen, ecualizador | Tramos de volumen | 4j |
@@ -312,9 +312,9 @@ Aparte y sin botones. Cada una necesita su evaluación de licencia, compatibilid
   desplaza sola la línea de tiempo; sin catálogo de canciones.
 - **Prueba:** cuentas y pantallas en el PC, a 320 y 430 y con letra al 200 %; varios tonos medidos en el simulador. En el iPhone, pendiente.
 
-Hecho en el PC después: 4d (repetir, y cambiar un archivo que falta), 4e (grabar voz, y bajar lo demás al hablar) y la primera parte de 4f (textos, pegatinas y formas encima).
+Hecho en el PC después: 4d (repetir, y cambiar un archivo que falta), 4e (grabar voz, y bajar lo demás al hablar) y 4f (textos, pegatinas, formas, fotos y logos encima).
 
-Después: la foto encima (4f), 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
+Después: 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
 
 Referencia para títulos y transiciones: [cinetic](https://github.com/Leonxlnx/cinetic), propuesta por Bruno. Es una guía para crear piezas con código en un ordenador, no un motor
 de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin usar su música ni sus recursos.

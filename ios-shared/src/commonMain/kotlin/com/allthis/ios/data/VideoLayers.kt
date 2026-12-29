@@ -68,6 +68,14 @@ fun VideoEdit.paged(p: DesignPage, at: Long): VideoEdit {
     val was = layers?.spans.orEmpty().associateBy { it.item }; val h = hook(at)
     return copy(layers = VideoLayers.clean(p, p.items.mapNotNull { i -> was[i.id] ?: h?.let { (c, t) -> VideoSpan(i.id, c, t, VideoSpan.FIRST) } }))
 }
+/** Una foto como capa de un vídeo: en el marco de [spot], si sigue ahí, o en uno nuevo que se ve desde [at], donde iba el vídeo al pedirla. */
+data class OverPlace(val spot: DesignSpot, val at: Long) : PhotoPlace {
+    /** El montaje de [plan] con [f] encima, y el número de esa capa. Null si no cabe otra. */
+    fun put(e: VideoEdit, plan: VideoPlan, f: ZonePhoto): Pair<VideoEdit, Int>? {
+        val p = e.sheet(plan); val same = spot.id != null && p.holds(spot); if (!same && p.items.size >= VideoLayers.LIMIT) return null
+        val q = p.photo(DesignImage(f.file, f.w, f.h), spot); val id = if (same) spot.id!! else q.items.last().id; return e.paged(q, at).takeIf { it.layers?.page?.item(id) != null }?.to(id)
+    }
+}
 /** Una copia de cada una de [ids], con el mismo tiempo. Devuelve también las nuevas. */
 fun VideoEdit.duplicateLayers(p: DesignPage, ids: Set<Int>): Pair<VideoEdit, Set<Int>> {
     val l = layers ?: return this to emptySet(); if (p.items.size + p.chosen(ids).size > VideoLayers.LIMIT) return this to emptySet()
@@ -157,7 +165,7 @@ class VideoStamp(val x: Int, val y: Int, val w: Int, val h: Int, val px: ByteArr
 /** Dibuja juntas, de atrás hacia delante, las capas que se le piden, en un vídeo de esas medidas. Null si no puede: entonces no se exporta. */
 typealias VideoDraw = (ids: List<Int>, w: Int, h: Int) -> VideoStamp?
 /** Quien dibuja las capas: la pantalla, con el mismo código con el que se ven. [ready] mide las letras, en el hilo de la interfaz, o dice por qué no puede. */
-interface VideoInk { /** Con quien dibuja puede venir lo que no ha salido igual. */ suspend fun ready(id: String, p: DesignPage): Pair<VideoDraw?, String?>
+interface VideoInk { /** Con quien dibuja puede venir lo que no ha salido igual. */ suspend fun ready(id: String, p: DesignPage, /** Lo que medirá el vídeo. */ w: Int = p.width, h: Int = p.height, /** Qué capas se ven juntas en cada tramo. */ together: List<List<Int>> = listOf(p.items.map { it.id })): Pair<VideoDraw?, String?>
     companion object { internal const val NONE = "Este vídeo lleva textos o dibujos encima y no se han podido preparar." }
 }
 

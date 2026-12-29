@@ -243,6 +243,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
             if (!here) null else when (val at = where()) {
                 is BackSpot -> { val r = at.put(project.history.current, f); if (r != null) { change(r.first); commit(); zone = r.second; brush = brush.copy(erase = false, move = r.first.zones[r.second].acts) }; r != null }
                 is com.allthis.ios.data.LayerPlace -> { val r = at.put(project.history.current, f, loaded.width, loaded.height); if (r != null) { change(r.first); commit(); layerView.selected = setOf(r.second); layerView.several = false; layerView.tool = ItemTool.CONTENT }; r != null }
+                is com.allthis.ios.data.OverPlace -> false
             }
         }
         PhotoBacks.attach(id, photo)

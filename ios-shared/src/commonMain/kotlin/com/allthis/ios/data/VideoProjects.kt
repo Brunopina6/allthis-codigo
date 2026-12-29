@@ -50,13 +50,13 @@ object VideoProjects {
     internal fun safeFile(f: String) = f.startsWith("video-") && VideoFormats.ofFile(f) != null && f.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
     internal fun safeSound(f: String) = f.startsWith("audio-") && AudioFormats.ofFile(f) != null && f.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
     private fun nameOf(path: String) = path.replace('\\', '/').substringAfterLast('/')
-    private fun no(t: String) = Result.failure<VideoProject>(IllegalStateException(t))
+    private fun <T> no(t: String): Result<T> = Result.failure(IllegalStateException(t))
 
     /** Con los vídeos de [paths], en ese orden. Si alguno no vale, se dice y se hace con los demás. */
     fun create(paths: List<String>, name: String, now: Long = Store.now()): Pair<Result<VideoProject>, String?> {
         val p = VideoProject("v$now-" + (1000..9999).random(), Designs.cut(name.trim(), 60).ifBlank { "Vídeo" }, now, now)
         val (fresh, note) = take(p.id, room(p), paths, now)
-        if (fresh.isEmpty()) return no(note ?: "No se ha elegido ningún vídeo.") to note
+        if (fresh.isEmpty()) return no<VideoProject>(note ?: "No se ha elegido ningún vídeo.") to note
         // El primer paso ya los lleva: deshacer no puede dejar el proyecto recién creado sin nada.
         val q = place(p, fresh, -1, now).let { it.copy(history = VideoHistory(listOf(it.edit))) }
         // Es nuevo: no puede tener nada sin guardar, y esto no va en el hilo de la interfaz.
@@ -116,6 +116,23 @@ object VideoProjects {
     fun giveBack(id: String, a: VideoAudio, path: String): Boolean = safeId(id) && safeSound(a.file) && AppDisk.move(dir(id) + "/" + a.file, path)
     fun discard(id: String, a: VideoAudio) { if (safeId(id) && safeSound(a.file)) AppDisk.delete(dir(id) + "/" + a.file) }
 
+    /** [id] es de un proyecto de vídeo. */
+    internal fun mine(id: String) = id.startsWith("v") && safeId(id)
+    private fun here(id: String) = safeId(id) && AppDisk.exists(dir(id) + "/" + FILE)
+    /** Trae la foto [path] a la carpeta de [id] para ponerla encima, sin tocar el proyecto. */
+    internal fun bringPhoto(id: String, path: String): Result<ZonePhoto> = if (!here(id)) no("Este proyecto ya no está.") else PhotoProjects.bringTo(dir(id), path, DesignProjects.MAX_ALPHA_PIXELS)
+    /** Una copia propia del logo [l] de «Mi estilo». */
+    internal fun addLogo(id: String, l: DesignImage): Result<ZonePhoto> = if (!here(id)) no("Este proyecto ya no está.") else PhotoProjects.logoTo(dir(id), l)
+    /** Una que no se ha llegado a poner. */
+    internal fun dropPhoto(id: String, f: ZonePhoto) { if (safeId(id) && f.safe) AppDisk.delete(dir(id) + "/" + f.file) }
+    /** Con el editor ya cerrado, [f] se pone en el proyecto guardado. Null si ha ido bien, o por qué no; [full] si no cabe. */
+    internal fun placePhoto(id: String, f: ZonePhoto, to: OverPlace, full: String): String? {
+        if (id in VideoShelf.state.value.deleting) return "Este proyecto ya no está."
+        val (e, unsaved) = open(id); val p = e.project ?: return e.problem; (e.problem ?: unsaved)?.let { return it }
+        val plan = VideoPlan.of(p.edit, p.sources) ?: return "El vídeo se ha quedado sin trozos: no hay dónde ponerla."; val (next, _) = to.put(p.edit, plan, f) ?: return full
+        return save(p.copy(history = p.history.push(next), updatedAt = Store.now())).exceptionOrNull()?.message.also { if (it == null) { PhotoExporter.edited(id); VideoShelf.changed() } }
+    }
+
     /** Los que al final no se han usado. */
     fun discard(id: String, fresh: List<VideoSource>) { if (safeId(id)) fresh.forEach { if (safeFile(it.file)) AppDisk.delete(dir(id) + "/" + it.file) } }
 
@@ -124,7 +141,7 @@ object VideoProjects {
         if (AppDisk.list(dir(p.id)).any { nameOf(it.path).startsWith(BEFORE) }) return p
         val used = p.history.files; val q = p.copy(sources = p.sources.filter { it.file in used }, audios = p.audios.filter { it.file in used })
         if (q.sources.isEmpty() || (q != p && save(q).isFailure)) return p
-        AppDisk.list(dir(p.id)).forEach { f -> val n = nameOf(f.path); if ((safeFile(n) || safeSound(n) || DesignLetters.safeFile(n)) && n !in used) AppDisk.delete(f.path) }
+        AppDisk.list(dir(p.id)).forEach { f -> val n = nameOf(f.path); if ((safeFile(n) || safeSound(n) || DesignLetters.safeFile(n) || n.startsWith(ZonePhoto.PREFIX)) && n !in used) AppDisk.delete(f.path) }
         return q
     }
 
@@ -234,9 +251,11 @@ internal object VideoExport {
     private val turn = Mutex()
     /** De uno en uno: el motor tarda en soltar uno cancelado, y dos vídeos 4K a la vez no caben en memoria. */
     suspend fun one(p: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit, ink: VideoInk? = null): ExportResult {
-        // Antes de cambiar de hilo: las letras se miden en el de la interfaz.
-        val (draw, no) = if (p.edit.layers == null) null to null else VideoPlan.of(p.edit, p.sources)?.let { ink?.ready(p.id, p.edit.sheet(it)) } ?: (null to null)
-        return turn.withLock { withContext(Dispatchers.Default) { render(p, r, cancelled, say, draw = draw, why = no) } }
+        return turn.withLock {
+            // Antes de cambiar de hilo: las letras se miden en el de la interfaz.
+            val (draw, no) = if (p.edit.layers == null) null to null else VideoPlan.of(p.edit, p.sources, exact = r.size.short)?.let { ink?.ready(p.id, p.edit.sheet(it), it.width, it.height, it.shots.map { s -> s.ids }.distinct()) } ?: (null to null)
+            withContext(Dispatchers.Default) { render(p, r, cancelled, say, draw = draw, why = no) }
+        }
     }
 
     /** Escribe el montaje en un archivo temporal nuevo. Fuera del hilo principal. */

@@ -29,6 +29,8 @@ import com.allthis.ios.data.hear
 import com.allthis.ios.data.hush
 import com.allthis.ios.data.lapSound
 import com.allthis.ios.data.loopSound
+import com.allthis.ios.data.OverPlace
+import com.allthis.ios.data.ZonePhoto
 import com.allthis.ios.data.over
 import com.allthis.ios.data.paged
 import com.allthis.ios.data.placeLayer
@@ -233,10 +235,14 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     val sketch: DesignPage? get() = if (brush == 0) plan?.let { edit.sheet(it) } else null
     /** Las que se ven ahora. Al recortar un trozo se ve su archivo entero, sin nada encima. */
     val visible by derivedStateOf { if (trim != null) emptySet() else { val t = edit.shownAt(shown.coerceAtMost(last), frame); edit.over(frame).filter { t >= it.start && t < it.start + it.length }.map { it.id }.toSet() } }
+    /** Las que se ven ahora o dentro de poco: sus fotos tienen que estar abiertas antes de que aparezcan, y las demás ocuparían para nada. */
+    val soon by derivedStateOf { val t = shown; edit.over(frame).filter { it.start < t + 10 * VideoTime.SECOND && it.start + it.length > t - 2 * VideoTime.SECOND }.map { it.id }.toSet() }
     /** El fotograma de la marca, que es donde aparece lo que se pone encima. */
     val spotted: Long get() = project.edit.shownAt(at.coerceAtMost(last), frame)
     /** Las capas pasan a ser las de [p], con el dedo puesto; al soltar, [settle]. Las nuevas se ven desde la marca. */
     fun ink(p: DesignPage) { if (live != null && brush != 0) settle(); val e = (live ?: project.edit).paged(p, spotted); brush = 0; live = e }
+    /** Pone la foto [f], ya en la carpeta del proyecto. Su número, o null si no cabe. */
+    fun bringPhoto(f: ZonePhoto, to: OverPlace): Int? { settle(); val (e, n) = to.put(project.edit, plan ?: return null, f) ?: return null; change(e, at); return n }
     fun twin(ids: Set<Int>): Set<Int> { settle(); val (e, new) = project.edit.duplicateLayers(sheet, ids); if (new.isNotEmpty()) change(e, at); return new }
     /** Cuándo se ve la capa [id] y lo que va con ella, con el dedo puesto. */
     fun moveLayer(id: Int, t: Long) = timed(id) { placeLayer(id, t) }

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Vídeo: fotos y logos encima, con su marco y su tiempo (sin comprobar aún en un iPhone).
 - Vídeo: textos, pegatinas, iconos, ilustraciones y formas encima, cada cosa con su tiempo (sin comprobar aún en un iPhone).
 - Vídeo: la música y el sonido del vídeo pueden bajar solos mientras hablas (sin comprobar aún en un iPhone).
 - Vídeo: graba tu voz mientras ves el vídeo y queda en su sitio (sin comprobar aún en un iPhone).

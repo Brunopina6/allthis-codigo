@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.allthis.ios.data.ArtShelf
+import com.allthis.ios.data.DesignImage
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.InkArea
 import com.allthis.ios.data.Inked
@@ -50,11 +51,24 @@ internal class LayerInk(private val fonts: FontFamily.Resolver, private val budg
 
 /** Las capas de un vídeo para exportarlo, con el mismo dibujo que se ve en el editor. */
 internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk {
-    override suspend fun ready(id: String, p: DesignPage): Pair<VideoDraw?, String?> {
+    override suspend fun ready(id: String, p: DesignPage, w: Int, h: Int, together: List<List<Int>>): Pair<VideoDraw?, String?> {
         LayerInk.artless(p, "El vídeo")?.let { return null to it }
         val texts = DesignExport.texts(p, fonts)
-        return { ids: List<Int>, w: Int, h: Int -> val q = p.copy(items = p.items.filter { it.id in ids }); VideoTone.stamp(InkRows(q, InkArea(w, h), texts), w, h) } to LayerInk.fontless(p)
+        if (DesignImages.sides(p, 1f).keys.any { f -> !PhotoRenders.one { DesignImages.there(id, f) } }) return null to "No se puede leer una de las fotos puestas encima del vídeo."
+        /** Las fotos de las capas [ids], con lo que mide cada una, y cuánto se reducen para caber juntas. */
+        fun needs(ids: List<Int>, w: Int, h: Int): Pair<Map<DesignImage, Int>, Double> { val q = p.copy(items = p.items.filter { it.id in ids }); val sides = DesignImages.sides(q, PhotoLayers.place(p, w, h).k)
+            val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }; return sides to if (pixels > IMAGE_BUDGET) sqrt(IMAGE_BUDGET / pixels) else 1.0 }
+        val least = together.minOfOrNull { needs(it, w, h).second } ?: 1.0
+        val odd = listOfNotNull(LayerInk.fontless(p), if (least < 0.95) "Donde coinciden varias fotos encima, salen al ${(least * 100).toInt()} % de su detalle para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }
+        return { ids: List<Int>, w: Int, h: Int ->
+            // Solo las de este tramo, y se sueltan al acabar el dibujo: el vídeo también ocupa.
+            val (sides, fit) = needs(ids, w, h); val images = mutableMapOf<String, ImageBitmap>()
+            try { if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1), "-video")?.let { images[f.file] = it } != null }) VideoTone.stamp(InkRows(p.copy(items = p.items.filter { it.id in ids }), InkArea(w, h), texts, images::get), w, h) else null }
+            finally { images.values.forEach { it.release() } }
+        } to odd
     }
+    /** Píxeles de fotos abiertas a la vez, menos que en una foto. */
+    private companion object { const val IMAGE_BUDGET = 12_000_000L }
 }
 
 /** La miniatura de una foto con sus capas encima. El archivo guardado lleva solo la foto; un dibujo o una foto que aquí no estén se dejan fuera de la miniatura. [clear]: con sus partes transparentes, que la miniatura guardada lleva en blanco. */

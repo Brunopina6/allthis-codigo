@@ -212,19 +212,28 @@ object PhotoProjects {
     /** Una copia propia del logo [l] de «Mi estilo» para ponerlo en [id]. */
     fun addLogo(id: String, l: DesignImage): Result<ZonePhoto> {
         if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return Result.failure(IllegalStateException("Este proyecto ya no está."))
+        return logoTo(dir(id), l)
+    }
+    /** [to]: la carpeta de un proyecto que existe, de foto o de vídeo. */
+    internal fun logoTo(to: String, l: DesignImage): Result<ZonePhoto> {
         val file = freshFile(l.file.substringAfterLast('.'))
-        return if (AppDisk.copy(DesignProjects.path(DesignKit.ID, l.file), path(id, file))) Result.success(ZonePhoto(file, l.width, l.height)) else Result.failure(IllegalStateException("No se ha podido copiar el logo (¿falta espacio?)."))
+        return if (AppDisk.copy(DesignProjects.path(DesignKit.ID, l.file), "$to/$file")) Result.success(ZonePhoto(file, l.width, l.height)) else Result.failure(IllegalStateException("No se ha podido copiar el logo (¿falta espacio?)."))
     }
 
     /** Trae la foto [tempPath] a la carpeta de [id] para ponerla en una zona o como capa. */
     fun bringBack(id: String, tempPath: String): Result<ZonePhoto> {
-        fun no(t: String) = Result.failure<ZonePhoto>(IllegalStateException(t))
         // Un proyecto ya borrado no vuelve a tener carpeta.
-        if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return no("Este proyecto ya no está.")
+        if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return Result.failure(IllegalStateException("Este proyecto ya no está."))
+        return bringTo(dir(id), tempPath)
+    }
+    /** [to]: la carpeta de un proyecto que existe, de foto o de vídeo. */
+    internal fun bringTo(to: String, tempPath: String, /** Lo más que puede medir una de las que se abren enteras. */ whole: Long = MAX_PIXELS): Result<ZonePhoto> {
+        fun no(t: String) = Result.failure<ZonePhoto>(IllegalStateException(t))
         val (w, h) = PhotoEngine.size(tempPath) ?: return no("No se puede leer esa imagen.")
-        if (w.toLong() * h > MAX_PIXELS) return no("Es demasiado grande (${w}×$h). Por ahora, hasta ${MAX_PIXELS / 1_000_000} megapíxeles.")
-        val file = freshFile(tempPath.substringAfterLast('.').lowercase().takeIf { it in PhotoFormats.extensions } ?: "jpg")
-        return if (AppDisk.move(tempPath, dir(id) + "/" + file)) Result.success(ZonePhoto(file, w, h)) else no("No hay sitio para copiar la foto.")
+        val ext = tempPath.substringAfterLast('.').lowercase().takeIf { it in PhotoFormats.extensions } ?: "jpg"; val max = if (DesignProjects.opensWhole(ext)) whole else MAX_PIXELS
+        if (w.toLong() * h > max) return no("Es demasiado grande (${w}×$h). Por ahora, hasta ${max / 1_000_000} megapíxeles" + if (max < MAX_PIXELS) " en ${PhotoFormats.label(ext)}." else ".")
+        val file = freshFile(ext)
+        return if (AppDisk.move(tempPath, "$to/$file")) Result.success(ZonePhoto(file, w, h)) else no("No hay sitio para copiar la foto.")
     }
     /**
      * Quita de la carpeta las fotos de zona que ningún paso de [saved], lo que acaba de guardarse o leerse, usa ya. Nunca durante una

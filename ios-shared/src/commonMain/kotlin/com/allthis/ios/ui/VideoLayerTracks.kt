@@ -46,7 +46,7 @@ import kotlin.math.roundToLong
 internal fun VideoDesk.unit(layers: LayerDesk): VideoUnit? = edit.unitOf(layers.view.selected.minOrNull())
 /** Cómo se llama: lo que pone, si es un texto; o lo que es. */
 private fun VideoDesk.titleOf(u: VideoUnit): String { val p = edit.layers?.page ?: return ""; val i = p.item(u.id) ?: return ""
-    return if (u.ids.size > 1) p.items.firstOrNull { it.id in u.ids && it.kind == DesignKind.TEXT }?.let { Designs.cut(it.text.replace('\n', ' '), 40) } ?: "Conjunto de ${u.ids.size}" else if (i.kind == DesignKind.TEXT) Designs.cut(i.text.replace('\n', ' '), 40) else p.titles()[u.id].orEmpty() }
+    return if (u.ids.size > 1) p.items.firstOrNull { it.id in u.ids && it.kind == DesignKind.TEXT }?.let { Designs.cut(it.text.replace('\n', ' '), 40) } ?: "Conjunto de ${u.ids.size}" else if (i.kind == DesignKind.TEXT) Designs.cut(i.text.replace('\n', ' '), 40) else if (i.kind == DesignKind.IMAGE) "Foto" else p.titles()[u.id].orEmpty() }
 private fun VideoDesk.whenOf(s: VideoSpan, say: (Long) -> String): String { val a = edit.startOf(s); return if (a == 0L && s.length == VideoSpan.ENDLESS) "se ve durante todo el vídeo" else "se ve de ${say(a)} a ${say(edit.endOf(s))}" }
 
 internal class LayerTrack(private val desk: VideoDesk, private val layers: LayerDesk) : TrackKind {
@@ -73,11 +73,11 @@ internal fun VideoLayerTracks(desk: VideoDesk, layers: LayerDesk, view: Timeline
 
 /** Lo que va encima, dibujado sobre el vídeo tal como saldrá. [touch]: además se toca, se mueve y se amplía. */
 @Composable
-internal fun VideoOver(desk: VideoDesk, layers: LayerDesk, measurer: TextMeasurer, margin: Dp, touch: Boolean, modifier: Modifier, onPick: () -> Unit) {
+internal fun VideoOver(desk: VideoDesk, layers: LayerDesk, images: (String) -> ImageBitmap?, measurer: TextMeasurer, margin: Dp, touch: Boolean, modifier: Modifier, onPick: () -> Unit) {
     val all = layers.page(); val on = desk.visible; if (on.isEmpty()) return
-    val page = remember(all, on) { all.copy(items = all.items.filter { it.id in on }) }; val none: (String) -> ImageBitmap? = { null }; val v = layers.view
-    if (!touch) return DesignOver(page, none, margin, measurer, modifier.testTag("video-capas-dibujo"))
-    DesignCanvas(page, v.selected.filter { it in on }.toSet(), v.guides, none, measurer, margin,
+    val page = remember(all, on) { all.copy(items = all.items.filter { it.id in on }) }; val v = layers.view
+    if (!touch) return DesignOver(page, images, margin, measurer, modifier.testTag("video-capas-dibujo"))
+    DesignCanvas(page, v.selected.filter { it in on }.toSet(), v.guides, images, measurer, margin,
         onTap = { hit ->
             val again = hit != null && hit.id in v.selected
             when {

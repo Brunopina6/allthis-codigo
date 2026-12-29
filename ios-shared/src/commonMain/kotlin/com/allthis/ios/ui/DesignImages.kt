@@ -22,6 +22,7 @@ import com.allthis.ios.data.PhotoEngine
 import com.allthis.ios.data.PhotoGeometry
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
+import com.allthis.ios.data.VideoProjects
 import com.allthis.ios.data.ZonePhoto
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -34,17 +35,21 @@ internal object DesignImages {
     fun sides(p: DesignPage, k: Float): Map<DesignImage, Int> = p.items.filter { it.file != null }.groupBy { DesignImage(it.file!!, it.fileW, it.fileH) }
         .mapValues { (f, l) -> ceil(l.maxOf { maxOf(it.fileW, it.fileH) * it.crop().first } * k).toInt().coerceIn(1, maxOf(f.width, f.height)) }
 
-    /** Abre una con el lado mayor cerca de [side]. Hay que llamarla dentro de [PhotoRenders.one]. Null si no se puede leer. */
-    fun load(id: String, f: DesignImage, side: Int): ImageBitmap? {
-        // El nombre dice de quién es: las de un proyecto de foto empiezan de otra manera.
-        val path = if (f.file.startsWith(ZonePhoto.PREFIX)) PhotoProjects.path(id, f.file) else DesignProjects.path(id, f.file)
+    // El nombre dice de quién es: las de un proyecto de foto o de vídeo empiezan de otra manera.
+    private fun path(id: String, f: DesignImage) = if (f.file.startsWith(ZonePhoto.PREFIX)) (if (VideoProjects.mine(id)) VideoProjects.dir(id) + "/" + f.file else PhotoProjects.path(id, f.file)) else DesignProjects.path(id, f.file)
+    /** Está y se entiende, sin abrirla entera. */
+    fun there(id: String, f: DesignImage): Boolean = path(id, f).let { AppDisk.exists(it) && PhotoEngine.size(it) != null }
+
+    /** Abre una con el lado mayor cerca de [side]. Hay que llamarla dentro de [PhotoRenders.one], o con un [turn] propio para no pisar el archivo temporal de otra. Null si no se puede leer. */
+    fun load(id: String, f: DesignImage, side: Int, turn: String = ""): ImageBitmap? {
+        val path = path(id, f)
         if (!AppDisk.exists(path)) return null
         if (DesignProjects.opensWhole(f.file)) {
             val whole = PhotoProjects.bytesOf(path)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() }
             // Con otras medidas llevaría un giro apuntado que aquí no se aplica: esa va por el motor de fotos.
             if (whole != null && whole.width == f.width && whole.height == f.height) return shrink(whole, side)
         }
-        val out = AppDisk.caches() + "/diseno-$id.jpg"
+        val out = AppDisk.caches() + "/diseno-$id$turn.jpg"
         return try {
             if (PhotoEngine.render(path, PhotoGeometry.plan(f.width, f.height, PhotoEdit(), side), 0.95f, out) != null) null
             else PhotoProjects.bytesOf(out)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() }

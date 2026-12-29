@@ -65,7 +65,7 @@ fun PhotoEdit.behind(n: Int, f: PhotoZone.() -> PhotoZone): Pair<PhotoEdit, Int>
     return if (fresh) copy(zones = put(n, q)) to n else if (zones.size < PhotoZone.LIMIT) copy(zones = zones + q) to zones.size else null
 }
 
-/** Dónde va la foto que se está trayendo: en una zona ([BackSpot]) o encima ([LayerPlace]). */
+/** Dónde va la foto que se está trayendo: en una zona ([BackSpot]), encima de una foto ([LayerPlace]) o encima de un vídeo ([OverPlace]). */
 sealed interface PhotoPlace
 
 /** Como capa: en el marco de [spot], si sigue ahí, o en uno nuevo. */
@@ -119,7 +119,7 @@ data class BackSpot(val n: Int, val zone: PhotoZone, val behind: Boolean, privat
 internal object PhotoBacks {
     /** [adding]: el proyecto que espera una foto; [receiving]: ya elegida, se está trayendo. */
     data class State(val adding: String? = null, val receiving: Boolean = false, val messages: Map<String, String> = emptyMap())
-    private fun gone(at: PhotoPlace) = if (at is LayerPlace) "Caben hasta ${PhotoLayers.LIMIT} capas en una foto. Quita alguna para añadir más." else "La zona donde iba la foto ha cambiado. Vuelve a elegirla."
+    private fun gone(at: PhotoPlace) = if (at is LayerPlace) "Caben hasta ${PhotoLayers.LIMIT} capas en una foto. Quita alguna para añadir más." else if (at is OverPlace) "No se ha podido poner. Caben hasta ${VideoLayers.LIMIT} capas en un vídeo, y tiene que quedarle algún trozo." else "La zona donde iba la foto ha cambiado. Vuelve a elegirla."
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -142,15 +142,15 @@ internal object PhotoBacks {
         say(id, null); target = spot
         PhotoPicker.pick(false, { _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             _state.update { it.copy(adding = if (path == null) null else id, receiving = false) }
-            if (path == null) say(id, err) else work.launch(ui) { settle(id, spot) { PhotoProjects.bringBack(id, path) }; PhotoExport.discard(path) }
+            if (path == null) say(id, err) else work.launch(ui) { settle(id, spot) { if (VideoProjects.mine(id)) VideoProjects.bringPhoto(id, path) else PhotoProjects.bringBack(id, path) }; PhotoExport.discard(path) }
         }
     }
 
     /** Pone encima una copia del logo [l] de «Mi estilo». */
-    fun logo(id: String, l: DesignImage, ui: CoroutineContext) {
+    fun logo(id: String, l: DesignImage, ui: CoroutineContext, spot: PhotoPlace = LayerPlace(DesignSpot(null, null, logo = true))) {
         if (_state.value.adding != null) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
-        val spot = LayerPlace(DesignSpot(null, null, logo = true)); say(id, null); target = spot; _state.update { it.copy(adding = id, receiving = false) }
-        work.launch(ui) { settle(id, spot) { PhotoProjects.addLogo(id, l) } }
+        say(id, null); target = spot; _state.update { it.copy(adding = id, receiving = false) }
+        work.launch(ui) { settle(id, spot) { if (VideoProjects.mine(id)) VideoProjects.addLogo(id, l) else PhotoProjects.addLogo(id, l) } }
     }
 
     private suspend fun settle(id: String, spot: PhotoPlace, bring: () -> Result<ZonePhoto>) {
@@ -159,17 +159,18 @@ internal object PhotoBacks {
         if (f != null) {
             var put: Boolean? = null; while (put == null) { val editor = editors[id] ?: break; put = editor(f) { target ?: spot } }
             problem = if (put == null) place(id, f, target ?: spot) else gone(spot).takeIf { put == false }
-            if (problem != null) PhotoProjects.dropBack(id, f)
-            else if (spot is LayerPlace && f.file.endsWith(".tif")) problem = "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG."
+            if (problem != null) { if (VideoProjects.mine(id)) VideoProjects.dropPhoto(id, f) else PhotoProjects.dropBack(id, f) }
+            else if (spot !is BackSpot && f.file.endsWith(".tif")) problem = "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG."
         }
         _state.update { it.copy(adding = null) }; if (problem != null) say(id, problem)
     }
 
     /** Con el editor ya cerrado, se pone en el proyecto guardado. */
     private fun place(id: String, f: ZonePhoto, spot: PhotoPlace): String? {
+        if (spot is OverPlace) return VideoProjects.placePhoto(id, f, spot, gone(spot))
         val (entry, unsaved) = PhotoProjects.open(id); val p = entry.project ?: return entry.problem; if (entry.problem != null) return entry.problem
         if (unsaved != null) return unsaved
-        val e = when (spot) { is BackSpot -> spot.put(p.history.current, f)?.first; is LayerPlace -> spot.put(p.history.current, f, p.width, p.height)?.first } ?: return gone(spot)
+        val e = when (spot) { is BackSpot -> spot.put(p.history.current, f)?.first; is LayerPlace -> spot.put(p.history.current, f, p.width, p.height)?.first; is OverPlace -> null } ?: return gone(spot)
         val h = p.history.push(e)
         return PhotoProjects.save(p.copy(history = h, updatedAt = Store.now())).exceptionOrNull()?.message.also { if (it == null) { PhotoExporter.edited(id); PhotoShelf.changed() } }
     }

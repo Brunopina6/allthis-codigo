@@ -133,8 +133,8 @@ internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String
     /** Lo que se toca es el trozo que se ve: se marca y se recorta por los bordes. */
     val clip: Boolean get() = row == VideoRow.CLIP || tab == "color"
     companion object {
-        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "tiempo" -> "Cuándo se ve"; "capas" -> "Orden"; "varios" -> "Cambiar juntos"; "color" -> part.label; else -> "Exportar" }
+        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "logos" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "tiempo" -> "Cuándo se ve"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "color" -> part.label; else -> "Exportar" }
     }
 }
 
@@ -277,7 +277,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                     RowTool(if (free) AllThisIcons.Lock else AllThisIcons.LockOpen, if (free) "Fijar" else "Soltar", "diseno-bloquear") { layers.lock() }
                     RowTool(AllThisIcons.Delete, "Quitar", "diseno-quitar", free) { layers.remove() }
                 }
-                LayerAdd.entries.filter { it != LayerAdd.PHOTO && it != LayerAdd.LOGO }.forEach { a -> RowTool(if (chosen.isEmpty()) a.icon else AllThisIcons.Add, a.label, "editor-grupo-${a.tag}", has && !layers.full, "Añadir ${a.label.lowercase()}") { act.layer(a) } }
+                layerAdds(layers).forEach { (a, on) -> RowTool(if (chosen.isEmpty()) a.icon else AllThisIcons.Add, a.label, "editor-grupo-${a.tag}", has && on, if (a == LayerAdd.PHOTO) "Añadir una foto encima" else "Añadir ${a.label.lowercase()}") { act.layer(a) } }
             }
         }
     }

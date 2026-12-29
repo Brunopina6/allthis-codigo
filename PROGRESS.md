@@ -1,5 +1,14 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo 4f, segunda parte: fotos y logos encima (hecho en el PC, sin ver en iOS)
+- «Encima» → «Foto», o un logo de «Mi estilo». Se copia en la carpeta del proyecto y se ve desde donde iba el vídeo al pedirla. Tiene marco, encuadre, giro, efectos y tiempo, como en Foto; se cambia por otra sin perder su sitio.
+- Si llega con el editor cerrado, se pone en el proyecto guardado. Si llega grabando la voz, viendo el vídeo o en otro panel, no interrumpe.
+- Al exportar se abre solo la foto que toca en cada momento y se suelta después. Donde coinciden varias muy grandes se reducen, y se dice cuánto. Si falta una, no se exporta y se dice.
+- Límites: un PNG o WebP, hasta 16 MP; los demás, hasta 50 MP; 40 capas en total.
+- Pruebas en Windows: `VideoFotosEncimaTest` 12, y las de vídeo, foto y diseño de alrededor, bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- Revisión aparte, antes de guardar: sin fallos graves ni fotos perdidas; siete puntos corregidos.
+- **Pendiente:** ninguna prueba en iOS lleva todavía una foto encima; la memoria en 4K y el color de fotos Display P3 están sin medir; y verlo en el iPhone 13 Pro Max.
+
 ## 29-dic-2026 · Batería entera sobre `9acd9de`, antes de probar repetir, bajar al hablar y encima en el iPhone simulado
 - 262 clases descubiertas y ejecutadas; 3.577 pruebas: 3.572 bien, 0 mal, 5 omitidas.
 - Omitidas: `BuscadorArchivosTest.redReal` (necesita red), `RecorridosTest.archivosReales` (necesita archivos reales) y tres de capturas de `FotoCapasPantallaTest`, que solo se piden a mano.
