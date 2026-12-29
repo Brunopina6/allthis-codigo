@@ -1,5 +1,10 @@
 # Progreso
 
+## 29-dic-2026 · Caso «foto encima» para el iPhone simulado (hecho en el PC, sin ejecutar en iOS)
+- Una foto que tapa todo el vídeo medio segundo después de empezar, y otra pequeña al final: tienen que salir en sus fotogramas, enteras, del derecho, en su sitio y con su luz, sin tocar lo demás.
+- La prueba del simulador exige ahora también «foto encima», «vídeo encima» y «mezcla y marco». Además anota la memoria al exportar en 4K, sin nada encima y con dos vídeos 4K, una foto y una forma. Es un dato orientativo: no dice si cabe en un iPhone.
+- `CasosDeVideoTest` 3 y `ArquitecturaTest` 3, bien; el caso nota una foto que llega tarde o del revés. Kotlin compila para iPhone y simulador; el Swift cambiado, sin compilar.
+
 ## 29-dic-2026 · Vídeo 4g, tercera parte: mezcla y marco de los vídeos encima (hecho en el PC, sin ver en iOS)
 - «Encima» → un vídeo → «Mezcla»: normal, multiplicar, trama, superponer, luz suave, oscurecer, aclarar y diferencia, cada una con su explicación y con la opacidad al lado. → «Marco»: grosor, color y esquinas redondas. «Restablecer» devuelve el sitio y no toca la mezcla ni el marco.
 - El marco va por dentro, así que no cambia lo que ocupa; con giro, gira con él. Se guarda con el proyecto. La vista previa y el archivo usan el mismo dibujo.

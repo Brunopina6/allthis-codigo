@@ -55,6 +55,22 @@ class CaseFrame(val at: Long, val corners: String, val number: Int, val light: I
     }
 }
 
+/** Una imagen PNG sin comprimir, hecha a mano: [bgra] son azul, verde, rojo y opacidad de cada píxel. Vale igual en el PC y en el iPhone. */
+object CasePng {
+    fun of(w: Int, h: Int, bgra: ByteArray): ByteArray {
+        val out = mutableListOf<ByteArray>(); fun four(v: Int) = ByteArray(4) { (v ushr (24 - 8 * it)).toByte() }
+        fun part(name: String, data: ByteArray) { val body = name.encodeToByteArray() + data; out += four(data.size); out += body; out += four(crc(body)) }
+        val rows = ByteArray(h * (1 + w * 3)); for (y in 0 until h) for (x in 0 until w) for (c in 0..2) rows[y * (1 + w * 3) + 1 + x * 3 + c] = bgra[(y * w + x) * 4 + 2 - c]
+        val blocks = (rows.size + 65_534) / 65_535; val z = ByteArray(2 + rows.size + 5 * blocks + 4); z[0] = 0x78; z[1] = 1; var at = 2; var i = 0; var s1 = 1; var s2 = 0
+        while (i < rows.size) { val n = minOf(65_535, rows.size - i); z[at++] = if (i + n == rows.size) 1 else 0; for (v in listOf(n, n.inv())) { z[at++] = v.toByte(); z[at++] = (v shr 8).toByte() }; rows.copyInto(z, at, i, i + n); at += n; i += n }
+        for (b in rows) { s1 = (s1 + (b.toInt() and 255)) % 65_521; s2 = (s2 + s1) % 65_521 }; four((s2 shl 16) or s1).copyInto(z, at)
+        part("IHDR", four(w) + four(h) + byteArrayOf(8, 2, 0, 0, 0)); part("IDAT", z); part("IEND", ByteArray(0))
+        val all = ByteArray(8 + out.sumOf { it.size }); byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10).copyInto(all); var k = 8; for (b in out) { b.copyInto(all, k); k += b.size }; return all
+    }
+    private val table = IntArray(256) { n -> var c = n; repeat(8) { c = if (c and 1 == 1) (c ushr 1) xor 0xEDB88320.toInt() else c ushr 1 }; c }
+    private fun crc(b: ByteArray): Int { var c = -1; for (x in b) c = table[(c xor x.toInt()) and 255] xor (c ushr 8); return c.inv() }
+}
+
 /** Lo que sale de un montaje, visto en la vista previa o leído del archivo. [sound] null: no lleva pista de sonido. */
 class CaseTake(val duration: Long, val frames: List<CaseFrame>, val sound: CaseSound?)
 
@@ -74,6 +90,8 @@ interface VideoLab {
     fun export(plan: VideoPlan): CaseTake
     /** El archivo con [page] encima, dibujada por el mismo código que en la app. */
     fun exportOver(plan: VideoPlan, page: DesignPage): CaseTake
+    /** Guarda una foto donde [exportOver] busca las de su página. */
+    fun photo(name: String, png: ByteArray)
     /** Falso si el sonido de la vista previa a otra velocidad no se puede leer aquí: entonces se dice, y solo se mira el del archivo. */
     val hearsSpeed: Boolean get() = true
 }
@@ -282,6 +300,23 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         heard("encima", p, out, 30)
     }
 
+    /** Una foto encima: la que lo tapa todo se ve entera, del derecho y con sus grises, justo mientras le toca; la pequeña, en su sitio, sin tocar lo demás. */
+    private fun pictured() {
+        val w = CaseFrame.W; val h = CaseFrame.H; val base = PhotoLayers.page(w, h); lab.photo("fondo-1-1.png", CasePng.of(w, h, CaseFrame.paint("YBGR", 77)))
+        fun put(id: Int, x: Float, y: Float, size: Float) = Designs.image(base, "fondo-1-1.png", w, h).copy(id = id, x = base.width * x, y = base.height * y, w = base.width * size, h = base.height * size)
+        // La pequeña enseña su esquina de abajo a la derecha, roja, donde se mira la del vídeo, amarilla.
+        val clips = listOf(clip(1, a, 0.0, 2.0), clip(2, a, 0.0, 1.0)); val whole = put(1, 0.5f, 0.5f, 1f); val small = put(2, 0.74f, 0.74f, 0.4f)
+        val e = VideoEdit(clips).paged(base.copy(items = listOf(whole)), s / 2).trimLayer(1, false, s + s / 2).paged(base.copy(items = listOf(whole, small)), 2 * s)
+        val p = plan(e); val out = lab.exportOver(p, e.layers!!.page); val (on, off) = out.frames.partition { it.at + 1 >= s / 2 && it.at + 1 < s + s / 2 }
+        tell(out.frames.size in 89..91 && on.size in 29..31, "foto encima: ${out.frames.size} fotogramas, y se ve en ${on.size} de 30")
+        tell(on.isNotEmpty() && on.all { it.corners == "YBGR" && it.number == 77 }, "foto encima: entera y del derecho (${on.map { "${it.corners} ${it.number}" }.distinct().take(3)})")
+        // Una foto y un vídeo no guardan igual la misma luz: (110 / 255) en sRGB es 0,156, y eso en un vídeo es 0,156 ^ (1 / 1,961) = 99 / 255.
+        tell(on.isNotEmpty() && on.all { abs(it.light - 99) <= 5 }, "foto encima: su gris 110 pasa al 99 del vídeo, que se ve igual (${on.minOfOrNull { it.light }} a ${on.maxOfOrNull { it.light }})")
+        val wrong = off.filter { it.corners != (if (it.at + 1 >= 2 * s) "RGBR" else a.corners) || abs(it.light - 110) > 6 }
+        tell(off.isNotEmpty() && wrong.isEmpty(), "foto encima: fuera de su rato no está, y la pequeña no toca lo demás" + if (wrong.isEmpty()) "" else " (${wrong.take(3).map { "${it.at.ms()} ms: ${it.corners} ${it.light}" }})")
+        heard("foto encima", p, out, 30)
+    }
+
     /** Vídeos encima: dos a la vez, uno en espejo y otro del revés, cada uno en su esquina, a su hora y con su sonido; uno a medias; y uno que lo tapa todo, para leer su número de fotograma. */
     private fun above() {
         fun top(c: VideoClip, on: Int, at: Double, x: Double, y: Double, size: Double = 0.4) = VideoTop(c, on, at.t(), x.toFloat(), y.toFloat(), size.toFloat())
@@ -326,7 +361,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "vídeo encima" to ::above, "mezcla y marco" to ::mixing)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "vídeo encima" to ::above, "mezcla y marco" to ::mixing)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

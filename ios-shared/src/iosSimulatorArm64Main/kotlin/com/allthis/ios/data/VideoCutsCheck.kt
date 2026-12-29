@@ -72,10 +72,12 @@ object VideoCutsCheck {
         override fun wav(file: String, hz: Int, seconds: Int, from: Double): VideoAudio { tone(file, hz, seconds, 48_000, 2, from = from); val (long, no) = VideoEngine.sound("$dir/$file"); return VideoAudio(file, long ?: error("$file: $no")) }
 
         /** Imagen en H.264 y, si suena, el tono sin comprimir: así el archivo de prueba no añade retrasos suyos. */
-        override fun film(f: CaseFilm): VideoSource = autoreleasepool {
+        override fun film(f: CaseFilm): VideoSource = film(f, CaseFrame.W, CaseFrame.H)
+        /** iOS estira cada fotograma a [w] por [h]. */
+        private fun film(f: CaseFilm, w: Int, h: Int): VideoSource = autoreleasepool {
             val path = "$dir/${f.file}"; NSFileManager.defaultManager.removeItemAtPath(path, error = null)
             val writer = AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(path), fileType = AVFileTypeQuickTimeMovie, error = null)!!
-            val video = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to CaseFrame.W, AVVideoHeightKey to CaseFrame.H)).apply { setExpectsMediaDataInRealTime(false) }
+            val video = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to w, AVVideoHeightKey to h)).apply { setExpectsMediaDataInRealTime(false) }
             val feed = AVAssetWriterInputPixelBufferAdaptor.assetWriterInputPixelBufferAdaptorWithAssetWriterInput(video, sourcePixelBufferAttributes = null); writer.addInput(video)
             var reader: AVAssetReader? = null; var from: AVAssetReaderTrackOutput? = null; var sound: AVAssetWriterInput? = null
             if (f.hz != null) {
@@ -94,7 +96,7 @@ object VideoCutsCheck {
                 if (moved) idle = 0 else { check(++idle < 12_000) { "el grabador se ha parado" }; usleep(5_000u) }
             }
             writer.endSessionAtSourceTime(CMTimeMake(all.toLong(), 30)); writer.finishWritingWithCompletionHandler { }
-            var w = 0; while (writer.status == AVAssetWriterStatusWriting && w++ < 4000) usleep(5_000u); check(writer.status == AVAssetWriterStatusCompleted) { "${f.file} no se termina: ${said(writer.error)}" }
+            var tries = 0; while (writer.status == AVAssetWriterStatusWriting && tries++ < 4000) usleep(5_000u); check(writer.status == AVAssetWriterStatusCompleted) { "${f.file} no se termina: ${said(writer.error)}" }
             asset(f.file).track(AVMediaTypeAudio)?.let { t -> if (f.from > 0) t.timeRange.useContents { say("DATO ${f.file}: iOS dice que su sonido empieza en ${start.value.toDouble() / start.timescale} s y dura ${duration.value.toDouble() / duration.timescale} s") } }
             val (src, no) = VideoEngine.info(path); src ?: error("${f.file}: $no")
         }
@@ -104,6 +106,19 @@ object VideoCutsCheck {
         override fun source(f: CaseFilm) = read(asset(f.file), null, null, null)
 
         override fun exportOver(plan: VideoPlan, page: DesignPage): CaseTake { val (draw, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", page) }; return out(plan, draw ?: error("no se dibuja: $no")) }
+        override fun photo(name: String, png: ByteArray) { val to = PhotoProjects.dir("prueba"); NSFileManager.defaultManager.createDirectoryAtPath(to, withIntermediateDirectories = true, attributes = null, error = null); check(AppDisk.writeBytes("$to/$name", png)) { "no se puede escribir $name" } }
+        /** Solo datos: lo que ocupa exportar en 4K, sin nada encima y con dos vídeos 4K, una foto y una forma a la vez. Es la memoria del simulador: orienta, no dice si cabe en un iPhone. */
+        fun heavy() = autoreleasepool {
+            val w = 3840; val h = 2160; val s = VideoTime.SECOND; val l = listOf("RGBY", "RYBG", "RYGB").mapIndexed { i, c -> film(CaseFilm("grande-$i.mov", c, null, 1), w, h) }
+            fun whole(i: Int) = VideoClip(i + 1, l[i].file, 0, l[i].duration)
+            val under = VideoEdit(listOf(whole(0))); val base = PhotoLayers.page(w, h); photo("fondo-1-1.png", CasePng.of(CaseFrame.W, CaseFrame.H, CaseFrame.paint("YBGR", 77)))
+            val shape = DesignItem(1, DesignKind.SHAPE, base.width / 2f, base.height / 2f, base.width.toFloat(), base.height.toFloat(), color = 0xFF406080, opacity = 0.5f); val pic = Designs.image(base, "fondo-1-1.png", CaseFrame.W, CaseFrame.H).copy(id = 2)
+            val full = under.copy(tops = listOf(VideoTop(whole(1).copy(id = 1), 1, 0, 0.3f, 0.3f), VideoTop(whole(2).copy(id = 2), 1, 0, 0.7f, 0.7f, mix = TopMix.SCREEN, border = 0.05f, corner = 0.3f))).paged(base.copy(items = listOf(shape, pic)), 0).wholeLayer(1).wholeLayer(2)
+            for ((name, e) in listOf("solo" to under, "con dos vídeos, una foto y una forma encima" to full)) {
+                val plan = VideoPlan.of(e, l, exact = 2160)!!; val draw = e.layers?.let { x -> val (d, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", x.page) }; d ?: error("$no") }
+                val file = "$dir/grande.mp4"; val (peak, from) = PhotoCheck.peak { VideoEngine.export(plan, dir, file, 40_000_000, draw, { true }) { }?.let { error("no se exporta: $it") } }; AppDisk.delete(file)
+                say("DATO vídeo de ${plan.width} por ${plan.height} $name: memoria al exportar, de ${from / 1_000_000} a ${peak / 1_000_000} MB como mucho") }
+        }
         /** Solo datos: cómo enseña iOS, en los colores de la pantalla, un gris puesto encima de un vídeo. Tiene que salir como se eligió. */
         fun greys() = autoreleasepool {
             val f = VideoSource("a.mov", CaseFrame.W, CaseFrame.H, VideoTime.SECOND); val e = VideoEdit(listOf(VideoClip(1, "a.mov", 0, VideoTime.SECOND)))
@@ -192,6 +207,6 @@ object VideoCutsCheck {
         // Lo que iOS dice que tarda el efecto, para poder juzgar los bordes medidos.
         say("DATO retraso del cambio de velocidad: " + listOf(0.25f, 0.5f, 2f, 4f).joinToString { r -> "$r: ${AVAudioUnitTimePitch().apply { rate = r }.AUAudioUnit.latency * 1000} ms" })
         try { Phone(say).jumps() } catch (e: Throwable) { say("DATO los saltos de volumen no se han podido medir: ${e.message}") }
-        return try { val lab = Phone(say); VideoCases(lab, say).run().also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null) }
+        return try { val lab = Phone(say); VideoCases(lab, say).run().also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") }; try { lab.heavy() } catch (e: Throwable) { say("DATO la memoria en 4K no se ha podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null); fm.removeItemAtPath(PhotoProjects.dir("prueba"), error = null) }
     }
 }

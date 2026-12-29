@@ -81,12 +81,18 @@ object PhotoCheck {
     @Volatile private var watching = false
     @Volatile private var peak = 0L
 
+    /** Lo más que se ha ocupado mientras se hace [what], y lo que se ocupaba antes. */
+    internal inline fun peak(what: () -> Unit): Pair<Long, Long> { val from = watch(); val ended = dispatch_semaphore_create(0)
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED.convert(), 0u)) { look(); dispatch_semaphore_signal(ended) }
+        try { what() } finally { watching = false; dispatch_semaphore_wait(ended, DISPATCH_TIME_FOREVER) }
+        return peak to from }
+    private fun watch(): Long { val from = Phone.memory(); peak = from; watching = true; return from }
+    private fun look() { while (watching) { peak = maxOf(peak, Phone.memory()); usleep(5_000u) } }
+
     /** Fuera del hilo principal. Devuelve cuántos fallos hay. La memoria es la del simulador: orienta, no dice si cabe en un iPhone. */
     fun run(say: (String) -> Unit, show: (String, UIImage) -> Unit): Int = runBlocking {
         PhotoCases(Phone, say, { name, c -> c.picture()?.let { show(name, it) } }) { name, step ->
-            val from = Phone.memory(); peak = from; watching = true; val ended = dispatch_semaphore_create(0)
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED.convert(), 0u)) { while (watching) { peak = maxOf(peak, Phone.memory()); usleep(5_000u) }; dispatch_semaphore_signal(ended) }
-            try { step() } finally { watching = false; dispatch_semaphore_wait(ended, DISPATCH_TIME_FOREVER) }
+            val (peak, from) = peak { step() }
             say("DATO $name: memoria al exportar, de ${from / 1_000_000} a ${peak / 1_000_000} MB como mucho")
         }.run(listOf(4032 to 3024, 8064 to 6048))
     }
