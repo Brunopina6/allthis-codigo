@@ -272,11 +272,14 @@ class DocsLoteTest {
     }
 
     @Test fun loQueLlegaMientrasSeEligeNoAbreLaFicha() {
-        val f = File.createTempFile("grande", ".bin").apply { writeBytes(ByteArray(60_000_000) { (it % 251).toByte() }) }; FileIo.picked = listOf(f.path)
-        val s = store(); en(s) {
-            onNodeWithTag("doc-archivos").performClick(); empieza("a"); assertEquals(5, s.data.value.docs.size, "ha llegado antes de elegir: la prueba no vale")
+        // El archivo se queda a medio leer hasta que ya se está eligiendo: antes se fiaba de que 60 MB tardasen más, y alguna vez llegaban primero.
+        val f = File.createTempFile("llega", ".bin").apply { writeBytes(ByteArray(60_000) { (it % 251).toByte() }) }; FileIo.picked = listOf(f.path)
+        val leyendo = java.util.concurrent.CountDownLatch(1); val sigue = java.util.concurrent.CountDownLatch(1); val seg = java.util.concurrent.TimeUnit.SECONDS
+        FileIo.beforeRead = { if (it == f.path) { leyendo.countDown(); sigue.await(30, seg) } }
+        val s = store(); try { en(s) {
+            onNodeWithTag("doc-archivos").performClick(); assertTrue(leyendo.await(20, seg), "no ha empezado a leerlo"); empieza("a"); assertEquals(5, s.data.value.docs.size, "ha llegado antes de elegir: la prueba no vale"); sigue.countDown()
             waitUntil(timeoutMillis = 30_000) { s.data.value.docs.size == 6 }; Thread.sleep(300); waitForIdle(); assertEquals(1, hay("elegir-barra")); assertEquals("1 elegido", dice("elegir-cuantas")); assertEquals(0, hay("doc-ficha-lista"))
-        }
+        } } finally { sigue.countDown(); FileIo.beforeRead = null }
     }
 
     private fun SkikoComposeUiTest.texto(t: String) = onAllNodesWithText(t, useUnmergedTree = true).onLast().fetchSemanticsNode().let { n -> ArrayList<androidx.compose.ui.text.TextLayoutResult>().also { n.config[SemanticsActions.GetTextLayoutResult].action!!(it) }.single() }
