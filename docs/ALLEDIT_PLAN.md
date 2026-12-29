@@ -316,6 +316,18 @@ Hecho en el PC después: 4d (repetir, y cambiar un archivo que falta), 4e (graba
 
 Después: 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
 
+#### Diseño de 4g: vídeo encima del vídeo (sin empezar)
+
+- **Recorrido:** Encima → Vídeo → elegir → colocar con el dedo → «Cuándo se ve» → Exportar. Sus herramientas: recortar, velocidad, volumen, filtros y ajustes, tamaño y giro, opacidad, marco y modo de fusión.
+- **Datos:** cada uno es un trozo como los de abajo (archivo, recorte, velocidad, volumen y color) con su sitio (centro, ancho, giro, opacidad) y su enganche a la imagen, igual que un texto. Va siempre
+  por debajo de textos, pegatinas y fotos, y se dice. Un proyecto que lo use pasa a la versión 7.
+- **Motor:** los que no coinciden comparten pista; los que coinciden, no. El compositor propio pide todas las pistas del momento (`requiredSourceTrackIDs`) y los pone uno sobre otro. Aquí la vista previa y el
+  archivo sí usan el mismo dibujo. Los tramos se parten donde aparece o desaparece uno, como con las capas.
+- **Sonido:** una pista por cada vídeo de encima que suene, con la mezcla actual y «Lo demás, al hablar».
+- **Límites:** no alarga el vídeo; dos a la vez además del de abajo, hasta medir en el iPhone 13 Pro Max cuántos vídeos 4K puede leer a la vez.
+- **Prueba:** tiempos, orden, posición y guardado en el PC; en el simulador, tonos y colores conocidos con dos vídeos a la vez, orientación y sonido de cada uno. iPhone, pendiente.
+- **Orden:** 1) datos, plan y motor con un vídeo encima; 2) pantalla y herramientas; 3) modos de fusión.
+
 Referencia para títulos y transiciones: [cinetic](https://github.com/Leonxlnx/cinetic), propuesta por Bruno. Es una guía para crear piezas con código en un ordenador, no un motor
 de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin usar su música ni sus recursos.
 
