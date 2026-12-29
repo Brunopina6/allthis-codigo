@@ -1,5 +1,12 @@
 # Progreso
 
+## 29-dic-2026 · AllEdit E6: la foto con capas, bien en el iPhone simulado (iOS 26.5)
+- Ejecución 52408403960 sobre `b1107da`: 6 pruebas de 6, ninguna omitida. La de foto dio 72 comprobaciones bien y 0 fallos: capas, guardada tumbada, girada, en espejo y
+  recortada, transparente, otra foto detrás, letra propia, plantilla, 12 y 49 MP. Lo que se ve y el archivo difieren como mucho en el 0,1 % de los puntos.
+- Tiempo y memoria al exportar, en esa máquina: 12 MP, 4,6 s y hasta 314 MB; 49 MP, 13,3 s y de 602 a 799 MB (la prueba ya ocupaba mucho antes de empezar). «Otra foto
+  detrás» tardó 9 s con 4 MP: es lo más lento y habrá que medirlo en un iPhone. Son datos del simulador; no dicen lo que tarda ni si cabe en un iPhone de verdad.
+- Sin comprobar: fotos reales, HEIC, RAW, HDR y un iPhone. No se ha hecho IPA ni publicado nada.
+
 ## 29-dic-2026 · AllEdit E9, primera parte: prueba de vídeo con varios trozos, sonido y música (sin ejecutar en iOS)
 - `VideoCases.kt`: orden y recortes, trozos mudos, volumen por trozo, velocidad, sonidos de distinto formato, subidas y bajadas (también dividiendo dentro), música y color
   solo en el trozo del medio. Cada fotograma ficticio lleva su número y cada vídeo su tono, así que se mide qué se ve y qué se oye en cada momento, en el montaje de la
