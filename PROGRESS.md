@@ -8,6 +8,10 @@
   de mentira del PC ahora hace lo mismo y da los mismos números que iOS (−2,5, −12 y −6 dB).
 - Arreglo nuevo: cada salto se hace en 5 ms y ningún tramo empieza con un valor distinto del que acaba (`VideoPlan.joined`). Vale también para los audios añadidos. **Pendiente** de repetir en el simulador; si el volumen
   volviera a fallar sería la tercera vez y habría que parar y replantearlo.
+- Revisión de solo lectura: la explicación encaja con las medidas de las dos ejecuciones, pero falta medir que iOS respete un tramo tan corto como 5 ms. La próxima ejecución lo mide aparte, con saltos de
+  0 a 100 ms y huecos de 1 a 20 ms, y apunta el volumen justo después de cada corte: son datos, no cambian lo que aprueba o suspende.
+- Fila de audios: mantener pulsado uno con el vídeo en marcha ahora lo para al levantarlo (la fila corría bajo el dedo), y el principio de un audio pegado al elegido ya se puede levantar. `VideoSonidosTest`, 19 bien;
+  las dos pruebas nuevas fallan con el código anterior.
 - Memoria al exportar fotos en esa ejecución: 12 MP, hasta 281 MB; 49 MP, hasta 800 MB. Es del simulador, no de un iPhone.
 
 ## 29-dic-2026 · Vídeo 4c: varios sonidos a la vez (hecho en el PC, sin oír en iOS)

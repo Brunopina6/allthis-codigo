@@ -190,6 +190,20 @@ class VideoSonidosTest {
         fila.performTouchInput { down(Offset(200f, 22f)); up() }; waitForIdle(); assertTrue(elegido(1)); toca("editor-deshacer"); toca("editor-deshacer"); assertEquals(3 * S to 0L, sonidos[1].let { it.start to it.from })
     } }
 
+    /** Al levantar uno con el vídeo en marcha, se para: si no, la fila correría bajo el dedo. */
+    @Test fun mantenerPulsadoPara() { dos(); en {
+        irAlGrupo("audio"); val fila = onNodeWithTag("video-pista-audio"); val y2 = 66f; onNodeWithTag("video-reproducir").performClick(); waitForIdle(); assertTrue(f.t.suena)
+        fila.performTouchInput { down(Offset(195f + 3.4f * 48, y2)) }; mainClock.advanceTimeBy(900); waitForIdle(); assertTrue(!f.t.suena, "se para al levantarlo"); f.t.time(S); waitForIdle()
+        fila.performTouchInput { repeat(6) { moveBy(Offset(8f, 0f)) }; up() }; waitForIdle(); assertTrue(abs(sonidos[1].start - 4 * S) <= S / 5, "${sonidos[1].start / S.toFloat()}")
+    } }
+
+    /** Con dos pegados, el principio del otro es del otro, no del borde del elegido. */
+    @Test fun elVecinoPegadoSeLevanta() { dos(); en {
+        irAlGrupo("audio"); toca("video-audio-2"); pon("video-linea", 5 * S); toca("audio-dividir"); assertTrue(elegido(3)); val fila = onNodeWithTag("video-pista-audio"); val y2 = 66f
+        fila.performTouchInput { down(Offset(195f - 8f, y2)); advanceEventTime(900); repeat(6) { moveBy(Offset(-8f, 0f)) }; up() }; waitForIdle()
+        assertTrue(elegido(2)); assertEquals(5 * S, sonidos.first { it.id == 3 }.start); assertTrue(abs(sonidos.first { it.id == 2 }.start - 2 * S) <= S / 5, "$sonidos")
+    } }
+
     /** Una canción más larga que el vídeo: estirar hacia fuera lo que no se ve no la corta. */
     @Test fun elFinalQueNoSeVe() { dos(); en {
         irAlGrupo("audio"); toca("video-audio-1"); pon("video-linea", 15 * S); val fila = onNodeWithTag("video-pista-audio"); val era = g.history.states.size

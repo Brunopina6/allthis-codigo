@@ -121,10 +121,10 @@ internal fun VideoSoundTracks(desk: VideoDesk, view: TimelineView, open: Boolean
                 Modifier.fillMaxWidth().height(if (open) SOUND_ROW * rows else SOUND_ROW).onGloballyPositioned { left[0] = it.positionInRoot().x }.onSizeChanged { width = it.width }
                     .pointerInput(desk) { awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false); val x = down.position.x; val y = down.position.y; val grip = GRIP.toPx(); val own = desk.sound
-                        // Un borde del elegido; por dentro, no más de un tercio: queda sitio para lo demás.
-                        val side: Boolean? = if (!opened || own == null || now[own.id]?.let { y in it * row..(it + 1) * row } != true) null else span(own).let { (a, b) -> val inside = minOf(grip, (b - a) / 3)
-                            val l = x in a - grip..a + inside; val r = x in b - inside..b + grip; if (l && r) abs(x - a) < abs(x - b) else if (l) true else if (r) false else null }
                         val hit = desk.edit.sounds.firstOrNull { m -> val (a, b) = span(m); val (top, end) = band(now[m.id] ?: 0); x in a..b && y in top - inset..end + inset }
+                        // Un borde del elegido, salvo encima de otro; por dentro, no más de un tercio: queda sitio para lo demás.
+                        val side: Boolean? = if (!opened || own == null || now[own.id]?.let { y in it * row..(it + 1) * row } != true) null else span(own).let { (a, b) -> val inside = minOf(grip, (b - a) / 3)
+                            val l = x in a - grip..a + inside; val r = x in b - inside..b + grip; if (hit != null && hit.id != own.id) null else if (l && r) abs(x - a) < abs(x - b) else if (l) true else if (r) false else null }
                         var lifted = false
                         val ch = if (opened && side == null && hit != null) withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { decide(down) } ?: down.also { lifted = true } else decide(down)
                         if (!lifted && !ch.pressed) {
@@ -134,7 +134,8 @@ internal fun VideoSoundTracks(desk: VideoDesk, view: TimelineView, open: Boolean
                         // En vertical mandan las filas.
                         if (!lifted && (ch.isConsumed || abs(ch.position.y - y) > abs(ch.position.x - x))) return@awaitEachGesture
                         if (left[0] + x < EDGE.toPx()) return@awaitEachGesture
-                        if (lifted) { desk.pick(hit!!.id); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                        // Parado desde que se levanta: si no, la fila seguiría corriendo bajo el dedo.
+                        if (lifted) { desk.pause(); desk.pick(hit!!.id); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
                         val m = if (lifted) hit else if (side != null) own else null; var at = desk.at.toDouble(); val near = (8.dp.toPx() / k()).toLong(); val mark = desk.at; var mine = false
                         ch.consume(); var past = ch.position.x
                         drag(down.id) { p ->

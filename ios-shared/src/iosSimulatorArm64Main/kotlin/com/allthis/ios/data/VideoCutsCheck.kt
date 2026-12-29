@@ -108,20 +108,42 @@ object VideoCutsCheck {
             } finally { onMain { if (player.redone > 0) say("DATO la vista previa se ha recuperado ${player.redone} veces de un fallo de iOS"); player.release() } }
         }
 
+        /** Solo datos, no aprueba ni suspende: qué hace iOS con un volumen que baja a la mitad en el segundo 1, según lo que dure el salto o el hueco. */
+        fun jumps() = autoreleasepool {
+            tone("salto.wav", 1000, 2, 48_000, 2); val from = asset("salto.wav").track(AVMediaTypeAudio) ?: error("salto.wav no se lee"); val s = VideoTime.SECOND; val ms = s / 1000
+            fun ramp(at: Long, to: Long, a: Float, b: Float) = VideoPlan.Ramp(at, to - at, a, b)
+            val ways = listOf(0L, 1L, 5L, 20L, 50L, 100L).map { n -> "salto de $n ms" to listOfNotNull(ramp(0, s, 1f, 1f), if (n > 0) ramp(s, s + n * ms, 1f, 0.5f) else null, ramp(s + n * ms, 2 * s, 0.5f, 0.5f)) } +
+                listOf(1L, 5L, 20L).map { n -> "hueco de $n ms" to listOf(ramp(0, s - n * ms, 1f, 1f), ramp(s, 2 * s, 0.5f, 0.5f)) }
+            for ((name, l) in ways) {
+                val movie = AVMutableComposition.composition(); val track = movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid) ?: error("no hay pista"); check(track.insertTimeRange(CMTimeRangeMake(time(0), time(2 * s)), ofTrack = from, atTime = time(0), error = null)) { "no se monta" }
+                val how = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(track); for (r in l) how.setVolumeRampFromStartVolume(r.a, toEndVolume = r.b, timeRange = CMTimeRangeMake(time(r.at), time(r.length)))
+                val out = AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(listOf(track), audioSettings = pcm(48_000, 2)).apply { setAudioMix(AVMutableAudioMix.audioMix().apply { setInputParameters(listOf(how)) }) }
+                val x = hear(movie, out, 2 * s); val at = listOf(-50, 5, 10, 20, 30, 50, 100, 200, 500, 900)
+                val kept = memScoped { val a = alloc<FloatVar>(); val b = alloc<FloatVar>(); val r = alloc<CMTimeRange>(); listOf(2L, 500L).joinToString { t -> if (how.getVolumeRampForTime(time(s + t * ms), a.ptr, b.ptr, r.ptr)) "${a.value} a ${b.value} desde ${r.start.value * 1000 / r.start.timescale} ms durante ${r.duration.value * 1000 / r.duration.timescale} ms" else "nada" } }
+                say("DATO $name, de 0 a -6 dB: " + at.joinToString { t -> "a $t ms ${(x.level(1000, s + t * ms, 0.01) * 10).roundToInt() / 10.0}" } + "; iOS guarda: $kept")
+            }
+        }
+
         /** Todos los fotogramas y todo el sonido. Con [look], compuesto como en la vista previa. */
         private fun read(a: AVAsset, look: AVVideoComposition?, mix: AVAudioMix?, pitch: String?): CaseTake = autoreleasepool {
             val long = ticks(a.duration); val frames = mutableListOf<CaseFrame>(); val v = a.tracksWithMediaType(AVMediaTypeVideo); val s = a.tracksWithMediaType(AVMediaTypeAudio)
             val seen: AVAssetReaderOutput = if (look != null) AVAssetReaderVideoCompositionOutput.assetReaderVideoCompositionOutputWithVideoTracks(v, videoSettings = bgra()).apply { setVideoComposition(look) } else AVAssetReaderTrackOutput.assetReaderTrackOutputWithTrack(v.first() as AVAssetTrack, outputSettings = bgra())
             drain(a, seen) { b, at -> val i = CMSampleBufferGetImageBuffer(b) ?: return@drain; frames += frame(i, at) }
             if (s.isEmpty()) return@autoreleasepool CaseTake(long, frames, null)
-            val rate = 48_000; val px = ShortArray((long.toDouble() / VideoTime.SECOND * rate).roundToInt() * 2)
+            val rate = 48_000
             val heard: AVAssetReaderOutput = if (look != null) AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(s, audioSettings = pcm(rate, 2)).apply { setAudioMix(mix); setAudioTimePitchAlgorithm(pitch) } else AVAssetReaderTrackOutput.assetReaderTrackOutputWithTrack(s.first() as AVAssetTrack, outputSettings = pcm(rate, 2))
+            CaseTake(long, frames, hear(a, heard, long))
+        }
+
+        /** Todo lo que da [heard], en dos canales a 48.000 muestras por segundo. */
+        private fun hear(a: AVAsset, heard: AVAssetReaderOutput, long: Long): CaseSound {
+            val rate = 48_000; val px = ShortArray((long.toDouble() / VideoTime.SECOND * rate).roundToInt() * 2)
             drain(a, heard) { b, at ->
                 val data = CMSampleBufferGetDataBuffer(b) ?: return@drain; val size = CMBlockBufferGetDataLength(data).toInt(); if (size == 0) return@drain; val raw = ByteArray(size); raw.usePinned { p -> check(CMBlockBufferCopyDataBytes(data, 0u, size.convert(), p.addressOf(0)) == 0) { "no se copia el sonido" } }
                 // Cada muestra, a su hora: no se supone que empiece en 0 ni que no haya huecos.
                 val from = (at.toDouble() / VideoTime.SECOND * rate).roundToInt() * 2; for (k in 0 until size / 2) { val i = from + k; if (i in px.indices) px[i] = ((raw[k * 2].toInt() and 255) or (raw[k * 2 + 1].toInt() shl 8)).toShort() }
             }
-            CaseTake(long, frames, CaseSound(rate, 2, px))
+            return CaseSound(rate, 2, px)
         }
 
         private fun drain(a: AVAsset, from: AVAssetReaderOutput, each: (CMSampleBufferRef, Long) -> Unit) {
@@ -144,6 +166,7 @@ object VideoCutsCheck {
         val fm = NSFileManager.defaultManager; fm.removeItemAtPath(dir, error = null); fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
         // Lo que iOS dice que tarda el efecto, para poder juzgar los bordes medidos.
         say("DATO retraso del cambio de velocidad: " + listOf(0.25f, 0.5f, 2f, 4f).joinToString { r -> "$r: ${AVAudioUnitTimePitch().apply { rate = r }.AUAudioUnit.latency * 1000} ms" })
+        try { Phone(say).jumps() } catch (e: Throwable) { say("DATO los saltos de volumen no se han podido medir: ${e.message}") }
         return try { VideoCases(Phone(say), say).run() } finally { fm.removeItemAtPath(dir, error = null) }
     }
 }
