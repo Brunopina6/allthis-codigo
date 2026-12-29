@@ -189,9 +189,10 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
         if (saveError == null) PhotoProjects.dropUnsaved(id)
     }
     fun commit(e: PhotoEdit? = live) {
-        live = null
-        val h = project.history.push(e ?: return)
+        val h = project.history.push(e ?: return run { live = null })
         if (h != project.history) { PhotoExporter.edited(id); store(project.copy(history = h, updatedAt = Store.now())); if (saveError == null) PhotoProjects.dropUnused(id, h) }
+        // Al final: quien espera a que no haya nada a medias tiene que encontrar ya guardado lo hecho.
+        live = null
     }
     fun change(e: PhotoEdit) { before = false; live = e }
     fun step(h: com.allthis.ios.data.EditHistory) {

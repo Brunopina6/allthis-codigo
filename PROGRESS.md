@@ -1,5 +1,10 @@
 # Progreso
 
+## 29-dic-2026 · Foto: el trazo a medias se guarda antes de soltarse
+- La batería sobre `c387ab0` dio 1 fallo en 3.617: `EditorSujetoTest.noCortaElTrazoQueSeEstaPintando`. No era lentitud: repetida 180 veces falló 3, y en 2 se perdía el trazo.
+- Causa: al levantar el dedo se soltaba el trazo y después se guardaba. En la prueba, el dedo y la búsqueda del sujeto van en hilos distintos y la búsqueda se colaba en medio. En el iPhone los dos van en el hilo principal, así que ahí no se espera que ocurra; no se ha visto en ninguno.
+- Arreglo: primero se guarda y luego se suelta. Alargando a propósito ese hueco, antes fallaba siempre y ahora no falla; otras 180 vueltas, 0 fallos.
+
 ## 29-dic-2026 · Caso «foto encima» para el iPhone simulado (hecho en el PC, sin ejecutar en iOS)
 - Una foto que tapa todo el vídeo medio segundo después de empezar, y otra pequeña al final: tienen que salir en sus fotogramas, enteras, del derecho, en su sitio y con su luz, sin tocar lo demás.
 - La prueba del simulador exige ahora también «foto encima», «vídeo encima» y «mezcla y marco». Además anota la memoria al exportar en 4K, sin nada encima y con dos vídeos 4K, una foto y una forma. Es un dato orientativo: no dice si cabe en un iPhone.
