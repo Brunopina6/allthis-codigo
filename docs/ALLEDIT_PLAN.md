@@ -44,7 +44,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Audio: música | A medias: varios sonidos, moverlos, recortarlos y dividirlos (4c; bien en simulador, no en la IPA); repetirlos (4d, en el PC) | Oírlo en iPhone |
 | 5 | Audio: grabar voz | Hecho en el PC (4e), sin probar con un micrófono de verdad | Voz en su sitio, con el retardo medido en iPhone |
 | 5 | Texto y títulos animados | Texto quieto hecho en el PC (4f); animado, bloque 5 | Lo exportado coincide con la vista previa |
-| 6 | Superposición de foto o vídeo | Foto, hecha en el PC (4f); vídeo, pendiente (4g) | Mover, escalar y tiempo propio; máximo de capas medido |
+| 6 | Superposición de foto o vídeo | Foto (4f) y vídeo (4g), hechas en el PC | Mover, escalar y tiempo propio; máximo de capas medido |
 | 6 | Pegatinas y efectos en vídeo | Pegatinas hechas en el PC (4f); efectos, pendientes | Usan el catálogo de AllThis |
 | — | Transiciones | Pendiente (4h) | Solapan y acortan el total, que se enseña |
 | 6 | Filtros y Ajustar | IPA; el giro se arregló y se probó en simulador | Vídeo vertical real, con y sin color, en iPhone |
@@ -152,7 +152,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Audio | Fila de abajo, o su pista | Hasta 12 audios desde Archivos: mover, recortar, dividir, duplicar, volumen, subida y bajada (0–5 s), repetir, cambiar, quitar. Sonido de cada trozo | — | Forma de onda (V1). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
 | Texto | Fila de abajo, o su pista | Hecho en el PC, sin animar (4f) | Letra, tamaño, color, contorno, sombra, alineación, textos con diseño | Capas de vídeo con tiempo propio (4f); animaciones después | Sí, al hacerlo | El fotograma exportado coincide con la vista previa |
 | Efectos | Fila de abajo | Nada en vídeo (en foto, 17 luces y texturas, 10 marcos, grano, viñeta) | — | Necesita 4f y medir velocidad en iPhone | Sí, al hacerlo | Lo mismo, y tiempo de exportación |
-| Superposición | Fila de abajo | Foto y logo, hecho en el PC (4f) | Tamaño, giro, posición, opacidad | Segunda pista de vídeo o foto (4f, 4g) | Sí, al hacerlo | Máximo de capas medido en iPhone |
+| Superposición | Fila de abajo | Foto, logo y vídeo, hecho en el PC (4f, 4g) | Tamaño, giro, posición, opacidad | Modos de fusión y marco para el vídeo (4g, tercera parte) | Sí, al hacerlo | Máximo de capas medido en iPhone |
 | Subtítulos | Fila de abajo | Nada | Estilos de texto | A mano, tras Texto. Automáticos: investigar Speech en el iPhone | Sí, al hacerlo | Errores y tiempos medidos en español, sin red |
 | Filtros | Fila de abajo | 27 filtros por grupos con intensidad, por trozo o igual en todos | — | — | Sí | Color de lo exportado; falta vídeo real en iPhone |
 | Ajustar | Fila de abajo | Luz, contraste, altas luces, sombras, blancos, negros, saturación, viveza, temperatura, tinte; curvas; por color; sombras y luces; mis ajustes | — | Nitidez, ruido y viñeta en vídeo | Sí | Lo mismo |
@@ -248,7 +248,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Editor | Falta | Qué se reutiliza | Entrega |
 |---|---|---|---|
-| Vídeo | Vídeo encima, con varias pistas a la vista; modos de fusión | Pintor propio y encuadre | **4g: la siguiente** |
+| Vídeo | Modos de fusión y marco para el vídeo de encima | Pintor propio y vídeo encima (hecho en el PC) | **4g, tercera parte: la siguiente** |
 | Vídeo | Transiciones variadas con duración | Pintor propio | 4h |
 | Vídeo | Croma | Tablas de color, cuando guarden la transparencia | 4i |
 | Vídeo | Separar el sonido, sacar el audio de otro vídeo, puntos de volumen, ecualizador | Tramos de volumen | 4j |
@@ -314,9 +314,11 @@ Aparte y sin botones. Cada una necesita su evaluación de licencia, compatibilid
 
 Hecho en el PC después: 4d (repetir, y cambiar un archivo que falta), 4e (grabar voz, y bajar lo demás al hablar) y 4f (textos, pegatinas, formas, fotos y logos encima).
 
-Después: 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
+Hecho en el PC también: 4g, el motor y la pantalla (vídeos encima del vídeo). Faltan sus modos de fusión.
 
-#### Diseño de 4g: vídeo encima del vídeo (sin empezar)
+Después: el resto de 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
+
+#### Diseño de 4g: vídeo encima del vídeo (partes 1 y 2 hechas en el PC; fusión y marco, pendientes)
 
 - **Recorrido:** Encima → Vídeo → elegir → colocar con el dedo → «Cuándo se ve» → Exportar. Sus herramientas: recortar, velocidad, volumen, filtros y ajustes, tamaño y giro, opacidad, marco y modo de fusión.
 - **Datos:** cada uno es un trozo como los de abajo (archivo, recorte, velocidad, volumen y color) con su sitio (centro, ancho, giro, opacidad) y su enganche a la imagen, igual que un texto. Va siempre

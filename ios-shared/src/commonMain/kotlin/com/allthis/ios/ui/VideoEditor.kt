@@ -140,7 +140,9 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
         if (desk.saveError != null) askLeave = true else onBack()
     }
     /** A otro sitio del editor: lo que estaba a medias se guarda y se vuelve a ver como queda. */
-    fun to(p: VideoPlace) { voice.finish(); desk.settle(); desk.compare(false); if (p.row != VideoRow.LAYER) layers.drop(); place = p }
+    fun to(p: VideoPlace) { voice.finish(); desk.settle(); desk.compare(false); if (p.row != VideoRow.LAYER) layers.drop(); if (p.row != VideoRow.TOP) desk.raise(null); desk.calm(); place = p }
+    /** A las herramientas de lo que va encima, sin soltar lo elegido. Un vídeo elegido antes dejaría su marco en la imagen y el dedo lo movería a él. */
+    fun toLayer() { desk.raise(null); place = VideoPlace(VideoRow.LAYER) }
     fun add(files: Boolean, end: Boolean) { voice.finish(); desk.pause(); desk.settle(); last = end; VideoShelf.pick(desk.project, files, main) }
     fun music(swap: Boolean) { voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickMusic(desk.project, if (swap) VideoSpot(desk.sound?.start ?: 0, desk.picked) else desk.spot, main) }
     fun export() { desk.pause(); to(VideoPlace(place.row, "exportar")) }
@@ -148,14 +150,17 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     OverrideBack { if (full) full = false else if (tab.isNotEmpty()) to(place.copy(tab = "")) else if (place.row == VideoRow.LAYER && (layerView.selected.isNotEmpty() || layerView.several)) layers.drop() else if (place.row != VideoRow.ALL) to(VideoPlace()) else leave() }
     DisposableEffect(id) {
         val arrive: (List<VideoSource>) -> Int = { desk.bring(it, last) }
-        VideoShelf.attach(id, arrive) { a, spot -> desk.bringSound(a, spot).also { if (it == null && !spot.voice && place.tab.isEmpty()) place = VideoPlace(VideoRow.AUDIO, "sonido") } }
-        // La foto elegida para poner encima, llegue cuando llegue; con el dedo puesto, se espera.
         var here = true
+        // Con el dedo puesto se espera, y con un panel abierto o escribiendo no se cambia lo elegido.
+        val above: suspend (VideoSource, Long) -> String? = { s, t -> while (here && desk.busy) delay(50)
+            if (!here) VideoShelf.CLOSED else desk.bringTop(s, t).also { if (it == null && !voice.on && place.tab.isEmpty() && layerView.writing == null && layerView.choosing == null && !layerView.texting) { layers.drop(); desk.raiseNew(); place = VideoPlace(VideoRow.TOP); if (!desk.playing) desk.raised?.let(desk::revealTop) } } }
+        VideoShelf.attach(id, arrive, above) { a, spot -> desk.bringSound(a, spot).also { if (it == null && !spot.voice && place.tab.isEmpty()) { desk.raise(null); place = VideoPlace(VideoRow.AUDIO, "sonido") } } }
+        // La foto elegida para poner encima, llegue cuando llegue; con el dedo puesto, se espera.
         val photo: suspend (ZonePhoto, () -> PhotoPlace) -> Boolean? = { f, where ->
             while (here && desk.busy) delay(50)
             if (!here) null else (where() as? OverPlace)?.let { desk.bringPhoto(f, it) }?.also { n -> 
                 // Grabando, viendo el vídeo o en otro panel no se quita a nadie de lo que está haciendo.
-                if (!voice.on && !desk.playing && (place.tab.isEmpty() || place.row == VideoRow.LAYER)) { layerView.selected = setOf(n); layerView.several = false; if (place.row != VideoRow.LAYER) place = VideoPlace(VideoRow.LAYER); desk.reveal(n) } } != null
+                if (!voice.on && !desk.playing && (place.tab.isEmpty() || place.row == VideoRow.LAYER)) { layerView.selected = setOf(n); layerView.several = false; if (place.row != VideoRow.LAYER) toLayer(); desk.reveal(n) } } != null
         }
         PhotoBacks.attach(id, photo)
         val stop = Biometrics.onBackground { voice.finish(); desk.pause(); desk.settle() }
@@ -172,14 +177,14 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
 
     val sheet = layers.page(); val used = listOf(sheet).usedColors(); val arts = rememberDesignArts(sheet)
     val pictures = rememberDesignPictures(id, desk.soon.let { l -> sheet.copy(items = sheet.items.filter { it.id in l }) }, sheet.width * PhotoProjects.PREVIEW_SIDE / max(sheet.width, sheet.height)); val adding = PhotoBacks.state.collectOnUi().value.adding != null
-    layerView.writing?.let { w -> WritingDialog(w, { layerView.writing = it }) { layers.write(w); if (w.id == null) place = VideoPlace(VideoRow.LAYER) } }
+    layerView.writing?.let { w -> WritingDialog(w, { layerView.writing = it }) { layers.write(w); if (w.id == null) toLayer() } }
     // Sin salir del editor: el vídeo sigue preparado donde estaba.
     layerView.choosing?.let { c ->
-        val old = c.id?.let(layers.base()::item); fun done() { layerView.choosing = null; place = VideoPlace(VideoRow.LAYER) }
+        val old = c.id?.let(layers.base()::item); fun done() { layerView.choosing = null; toLayer() }
         return DesignArtScreen(if (old == null) "Añadir encima" else "Cambiar el dibujo", c.kind, { s -> done(); if (old == null) layers.add(Designs.shape(layers.base(), s)) else layers.now { p -> p.edit(old.id) { Designs.swap(p, it, s) } } },
             { a -> done(); if (old == null) layers.add(Designs.art(layers.base(), a)) else layers.now { p -> p.edit(old.id) { Designs.swap(it, a) } } }) { layerView.choosing = null }
     }
-    if (layerView.texting) return DesignTextsScreen(sheet, used, { _, l -> layerView.texting = false; place = VideoPlace(VideoRow.LAYER); layers.addAll(l) }) { layerView.texting = false }
+    if (layerView.texting) return DesignTextsScreen(sheet, used, { _, l -> layerView.texting = false; toLayer(); layers.addAll(l) }) { layerView.texting = false }
     val item = layers.item
     Column(Modifier.fillMaxSize()) {
         if (!full) VideoTopBar(desk, ask, { ask = it; if (export is ExportState.Failed) PhotoExporter.dismiss(id) }, tab == "exportar", ::leave, ::export)
@@ -189,17 +194,18 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
         if (entry.cut && !full && tab.isEmpty()) Aside("Algún trozo de este proyecto no se podía leer y se ha quitado. Se guarda una copia de cómo estaba.", "video-quitados")
         if (!full) desk.gone?.let { n -> Text(if (n == 1) "También se ha quitado lo que llevaba encima." else "También se han quitado las $n cosas que llevaba encima.",
             style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("video-capas-idas")) }
+        if (!full && (tab.isEmpty() || tab == "exportar")) TopNotes(desk)
         val lost = if (pictures.missing.isEmpty()) null else "No se puede leer una de las fotos puestas encima. Sin ella no se exporta."
         (layerView.note ?: arts.problem?.takeIf { desk.edit.layers != null } ?: lost)?.let { why -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(why, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("video-capas-aviso"))
             if (layerView.note == null) (if (arts.problem != null) arts.retry else pictures::retry)?.let { SubtleButton("Reintentar", it) }
         } }
         val view: @Composable (Modifier) -> Unit = { m -> VideoView(desk, tab == "encuadre" && !full, m) { margin, over ->
-            VideoOver(desk, layers, pictures.bitmaps::get, measurer, margin, !full && tab in OVER_TABS, over) { if (place.row != VideoRow.LAYER || tab.isNotEmpty() && layerView.selected.isEmpty()) to(VideoPlace(VideoRow.LAYER)) }
+            VideoOver(desk, layers, pictures.bitmaps::get, measurer, margin, !full && tab in OVER_TABS, over) { video -> if (video) { if (place.row != VideoRow.TOP) to(VideoPlace(VideoRow.TOP)) } else if (place.row != VideoRow.LAYER || tab.isNotEmpty() && layerView.selected.isEmpty()) to(VideoPlace(VideoRow.LAYER)) }
         } }
         val panel: @Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit = { m, room ->
             Column(m.verticalScroll(key(tab) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when (tab) {
+                if (place.row == VideoRow.TOP && tab != "color" && tab != "exportar") TopPanel(desk, tab) else when (tab) {
                     "recortar" -> CutPanel(desk)
                     "velocidad" -> SpeedPanel(desk)
                     "sonido" -> SoundPanel(desk, free, ::music)
@@ -212,9 +218,9 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                         ItemToolPanel(sheet, item, layers.base().item(item.id) ?: item, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = adding,
                             onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }) }
                     "logos" -> LogosPanel(!adding && !layers.full) { l -> to(VideoPlace(VideoRow.LAYER)); PhotoBacks.logo(id, l, main, over(logo = true)) }
-                    "varios" -> ManyPanel(sheet, layers.base(), layerView.selected, used, { f -> layers.now(f) }, { f -> layers.edit(f = f) }, { f -> layers.put(f(layers.base())) }, layers::done, layers::duplicate) { layers.remove(); if (layerView.selected.isEmpty()) place = VideoPlace(VideoRow.LAYER) }
+                    "varios" -> ManyPanel(sheet, layers.base(), layerView.selected, used, { f -> layers.now(f) }, { f -> layers.edit(f = f) }, { f -> layers.put(f(layers.base())) }, layers::done, layers::duplicate) { layers.remove(); if (layerView.selected.isEmpty()) toLayer() }
                     "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false); desk.reveal(it) }, { i, up -> layers.now { it.order(i, up) } }) { i -> layers.lock(setOf(i)) }
-                    "color" -> VideoColorPanel(desk, part, { part = it }, color, { color = it }, looks, room)
+                    "color" -> VideoColorPanel(desk, part, { part = it }, color, { color = it }, looks, room, above = place.row == VideoRow.TOP)
                     else -> VideoExportPanel(desk, export, exports.values.any { it is ExportState.Working }, ask, { ask = it; if (export is ExportState.Failed) PhotoExporter.dismiss(id) }) { r ->
                     desk.pause(); desk.settle(); val p = desk.project
                     PhotoExporter.start(id, r, main, VideoExport.words) { cancelled, say -> VideoExport.one(p, r, cancelled, say, VideoLayerInk(fonts)) }
@@ -222,7 +228,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        val tools: @Composable () -> Unit = { VideoTools(desk, layers, place.row, free, VideoToolActions(::to, { part = it; to(VideoPlace(VideoRow.ALL, "color")) }, { m -> if (!m) desk.pick(null); to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music, { a -> voice.finish(); desk.pause(); desk.settle(); a.start(layerView); if (a == LayerAdd.PHOTO) PhotoBacks.pick(id, over(), main) else if (a == LayerAdd.LOGO) { layers.drop(); to(VideoPlace(VideoRow.LAYER, "logos")) } })) }
+        val tools: @Composable () -> Unit = { VideoTools(desk, layers, place.row, free, VideoToolActions(::to, { part = it; to(VideoPlace(if (place.row == VideoRow.TOP) VideoRow.TOP else VideoRow.ALL, "color")) }, { m -> if (!m) desk.pick(null); to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music, { a -> voice.finish(); desk.pause(); desk.settle(); a.start(layerView); if (a == LayerAdd.PHOTO) PhotoBacks.pick(id, over(), main) else if (a == LayerAdd.LOGO) { layers.drop(); to(VideoPlace(VideoRow.LAYER, "logos")) } }, { files -> voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickAbove(desk.project, files, desk.spotted, main) })) }
         LooksDialogs(looks)
         // La curva se maneja con el dedo y tiene que verse entera: mientras tanto, sin línea de tiempo.
         val curve = tab == "color" && part == VideoColorPart.COLOR && color.section == ColorSection.CURVES; val line = tab != "exportar" && !curve
@@ -241,13 +247,14 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                         if (!low && tab.isEmpty()) VideoAddLast(free, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 12.dp)) { add(it, true) }
                     }
                     val small = tab.isNotEmpty() || wide || high < 560.dp
-                    if (line && !low && (tab.isEmpty() || tab == "tiempo" && (!wide || high > 420.dp))) VideoLayerTracks(desk, layers, band, place.row == VideoRow.LAYER, SOUND_ROW * (if (small) 1 else 2)) { to(VideoPlace(VideoRow.LAYER)) }
-                    if (line && !(place.row == VideoRow.LAYER && desk.edit.layers != null) && (tab.isEmpty() || tab == "voz" && (!wide || high > 420.dp) || (tab == "sonido" || tab == "sitio") && desk.sound != null && (!wide || high > 420.dp)))
+                    val above = place.row == VideoRow.TOP; if (line && !low && (tab.isEmpty() || above && tab != "tamano" && (!wide || high > 420.dp))) VideoTopTracks(desk, band, above, SOUND_ROW * (if (small) 1 else 2)) { to(VideoPlace(VideoRow.TOP)) }
+                    if (line && !low && !above && (tab.isEmpty() || tab == "tiempo" && (!wide || high > 420.dp))) VideoLayerTracks(desk, layers, band, place.row == VideoRow.LAYER, SOUND_ROW * (if (small) 1 else 2)) { to(VideoPlace(VideoRow.LAYER)) }
+                    if (line && !above && !(place.row == VideoRow.LAYER && desk.edit.layers != null) && (tab.isEmpty() || tab == "voz" && (!wide || high > 420.dp) || (tab == "sonido" || tab == "sitio") && desk.sound != null && (!wide || high > 420.dp)))
                         VideoSoundTracks(desk, band, place.row == VideoRow.AUDIO || tab.isNotEmpty(), SOUND_ROW * (if (tab.isNotEmpty() || wide) 1 else if (high < 560.dp) 2 else 3), free, { to(VideoPlace(VideoRow.AUDIO)) }) { music(false) }
                 }
             }
             val below: @Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit = { m, room ->
-                if (tab.isEmpty()) tools() else { VideoPanelHead(if (tab == "capa") item?.let { layerView.tool.named(it) } ?: "Encima" else VideoPlace.title(tab, part, desk.sound != null), tab) { to(place.copy(tab = "")) }; panel(m.testTag("editor-panel"), room) }
+                if (tab.isEmpty()) tools() else { VideoPanelHead(if (tab == "capa") item?.let { layerView.tool.named(it) } ?: "Encima" else VideoPlace.title(tab, part, desk.sound != null && place.row != VideoRow.TOP), tab) { to(place.copy(tab = "")) }; panel(m.testTag("editor-panel"), room) }
             }
             // A pantalla completa es la misma vista, sin lo demás: el vídeo no se vuelve a preparar.
             if (wide) Row(Modifier.fillMaxSize()) {
@@ -273,7 +280,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
 }
 
 /** Donde se toca lo que va encima. En los demás paneles se ve, pero el dedo es de otra cosa. */
-private val OVER_TABS = setOf("", "capa", "varios", "capas")
+private val OVER_TABS = setOf("", "capa", "varios", "capas", "tamano")
 
 /** Los vídeos que se están trayendo a este proyecto, o qué ha pasado con ellos. */
 @Composable
@@ -366,8 +373,8 @@ internal fun Whom(desk: VideoDesk, tag: String, same: Boolean, all: (com.allthis
 internal fun Aside(text: String, tag: String? = null) = Text(text, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 20.dp).then(if (tag == null) Modifier else Modifier.testTag(tag)))
 
 /** «×1,5». */
-private fun times(v: Float) = "×" + ((v * 100).roundToInt() / 100.0).toString().removeSuffix(".0").replace('.', ',')
-private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 4f)
+internal fun times(v: Float) = "×" + ((v * 100).roundToInt() / 100.0).toString().removeSuffix(".0").replace('.', ',')
+internal val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f, 4f)
 
 @Composable
 private fun SpeedPanel(desk: VideoDesk) {
@@ -395,11 +402,11 @@ private fun SoundPanel(desk: VideoDesk, canAdd: Boolean, add: (swap: Boolean) ->
 }
 
 @Composable
-private fun Volume(v: Float, tag: String, set: (Float) -> Unit, done: () -> Unit, short: Boolean = false) = EditorSlider("Volumen", v, 0f..1f, if (v == 0f) "Sin sonido" else "${(v * 100).roundToInt()} %", 1f, tag, { set((it * 100).roundToInt() / 100f) }, done, reset = "Al 100 %".takeIf { !short }, resetLabel = "Volumen al 100 %", step = 0.05f, short = short)
+internal fun Volume(v: Float, tag: String, set: (Float) -> Unit, done: () -> Unit, short: Boolean = false) = EditorSlider("Volumen", v, 0f..1f, if (v == 0f) "Sin sonido" else "${(v * 100).roundToInt()} %", 1f, tag, { set((it * 100).roundToInt() / 100f) }, done, reset = "Al 100 %".takeIf { !short }, resetLabel = "Volumen al 100 %", step = 0.05f, short = short)
 
 /** Subir al empezar o bajar al acabar. */
 @Composable
-private fun Fade(first: Boolean, v: Long, tag: String, enabled: Boolean, set: (Long) -> Unit, done: () -> Unit) { val second = VideoTime.SECOND
+internal fun Fade(first: Boolean, v: Long, tag: String, enabled: Boolean, set: (Long) -> Unit, done: () -> Unit) { val second = VideoTime.SECOND
     EditorSlider(if (first) "Subir al empezar" else "Bajar al acabar", v / second.toFloat(), 0f..com.allthis.ios.data.VideoClip.FADE / second.toFloat(), if (v == 0L) "No" else "${VideoTime.text(v).substringAfter(':').removePrefix("0")} s", 0f, tag, { set((it * 10).roundToInt() * (second / 10)) }, done, enabled = enabled, step = 0.1f)
 }
 

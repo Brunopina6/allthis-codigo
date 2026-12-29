@@ -35,8 +35,11 @@ internal object VideoShelf {
     /** Lo mismo con un audio: null si se ha puesto o, si no, por qué. */
     private val ears = mutableMapOf<String, (VideoAudio, VideoSpot) -> String?>()
 
-    fun attach(id: String, place: (List<VideoSource>) -> Int, music: (VideoAudio, VideoSpot) -> String?) { editors[id] = place; ears[id] = music }
-    fun detach(id: String, place: (List<VideoSource>) -> Int) { if (editors[id] === place) { editors.remove(id); ears.remove(id) } }
+    /** Lo mismo con un vídeo que va encima, desde ese momento. */
+    private val roofs = mutableMapOf<String, suspend (VideoSource, Long) -> String?>()
+
+    fun attach(id: String, place: (List<VideoSource>) -> Int, above: suspend (VideoSource, Long) -> String?, music: (VideoAudio, VideoSpot) -> String?) { editors[id] = place; ears[id] = music; roofs[id] = above }
+    fun detach(id: String, place: (List<VideoSource>) -> Int) { if (editors[id] === place) { editors.remove(id); ears.remove(id); roofs.remove(id) } }
     fun say(message: String?) = _state.update { it.copy(message = message) }
     fun changed() = _state.update { it.copy(changes = it.changes + 1) }
     /** La lista ya ha abierto el proyecto nuevo, o ya no toca abrirlo. */
@@ -65,6 +68,38 @@ internal object VideoShelf {
             withContext(Dispatchers.Default) { PhotoExport.discard(path) }; PhotoExporter.edited(id); tell(id, note); _state.update { it.copy(saving = false, mending = false, changes = it.changes + 1) } } }
         val got = { l: List<String>, err: String? -> if (l.size > 1) work.launch { l.drop(1).forEach(PhotoExport::discard) }; _state.update { it.copy(receiving = 0) }; l.firstOrNull()?.let(::put) ?: tell(id, err) }
         if (VideoProjects.safeSound(file)) VideoPicker.pickSound { path, err -> got(listOfNotNull(path), err) } else if (files) VideoPicker.pickFile(got) else VideoPicker.pick(1, { n -> _state.update { it.copy(receiving = n, id = id) } }, got)
+    }
+
+    const val CROWDED = "Ahí ya hay ${VideoTop.TOGETHER} vídeos encima a la vez. Lleva el vídeo a otro momento, o quita uno."
+    const val PILED = "No caben más vídeos encima: ${VideoTop.MOST} por proyecto."
+    private const val UNSAVED = "No se ha podido añadir: el proyecto no se puede guardar ahora."
+    internal fun full(e: VideoEdit) = if (e.clips.isEmpty()) "No se ha añadido: ya no hay ningún vídeo debajo." else if (e.tops.size >= VideoTop.MOST) PILED else CROWDED
+    /** Lo que dice un editor que se ha cerrado mientras esperaba: lo suyo va al proyecto guardado. */
+    internal const val CLOSED = ""
+    /** Un vídeo para ponerlo encima de [p] desde [at]; el sitio se decide al pedirlo, no al llegar. */
+    fun pickAbove(p: VideoProject, files: Boolean, at: Long, ui: CoroutineContext) {
+        if (_state.value.busy) return
+        _state.update { it.copy(message = null, note = null, created = null) }; val id = p.id
+        if (!p.edit.roomForTop(at)) return tell(id, full(p.edit)); if (p.sources.size >= VideoProjects.SOURCES) return tell(id, "No caben más: ${VideoProjects.SOURCES} vídeos distintos por proyecto.")
+        val got = { l: List<String>, err: String? -> if (l.size > 1) work.launch { l.drop(1).forEach(PhotoExport::discard) }; _state.update { it.copy(receiving = 0) }; l.firstOrNull()?.let { keepAbove(id, it, at, ui) } ?: tell(id, err) }
+        if (files) VideoPicker.pickFile(got) else VideoPicker.pick(1, { n -> _state.update { it.copy(receiving = n, id = id) } }, got)
+    }
+    private fun keepAbove(id: String, path: String, at: Long, ui: CoroutineContext) {
+        _state.update { it.copy(saving = true, id = id) }
+        work.launch(ui) {
+            val note = try {
+                val (l, no) = withContext(Dispatchers.Default) { VideoProjects.take(id, 1, listOf(path)) }; val s = l.firstOrNull()
+                if (s == null) no else { val said = try { putAbove(id, s, at) } catch (_: Exception) { UNSAVED }; if (said != null) withContext(Dispatchers.Default) { VideoProjects.discard(id, l) }; said }
+            } catch (_: Exception) { "No se ha podido traer el vídeo." }
+            withContext(Dispatchers.Default) { PhotoExport.discard(path) }; _state.update { it.copy(saving = false, changes = it.changes + 1) }; tell(id, note)
+        }
+    }
+    private suspend fun putAbove(id: String, s: VideoSource, at: Long): String? {
+        if (id in _state.value.deleting) return UNSAVED
+        while (true) { val said = (roofs[id] ?: break)(s, at); if (said != CLOSED) return said }
+        if (id in _state.value.deleting) return UNSAVED
+        val p = VideoProjects.open(id).first.takeIf { it.problem == null }?.project ?: return UNSAVED
+        return if (VideoProjects.save(VideoProjects.lay(p, s, at) ?: return full(p.edit)).isSuccess) null else UNSAVED
     }
 
     const val FULL = "No caben más audios: ${VideoSound.MOST} por vídeo."

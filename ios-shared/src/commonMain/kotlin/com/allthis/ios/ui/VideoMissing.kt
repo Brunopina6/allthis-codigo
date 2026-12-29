@@ -47,7 +47,7 @@ internal fun VideoMissing(e: VideoEntry, p: VideoProject, again: () -> Unit, onB
     LaunchedEffect(shelf.changes) { if (shelf.changes != first) again() }
     fun name(f: String) = p.audio(f)?.let { a -> "«${a.name.ifEmpty { "Audio" }}», audio de ${VideoTime.text(a.duration)}" } ?: p.source(f)?.let { "Vídeo de ${VideoTime.text(it.duration)}, ${it.width} × ${it.height}" }.orEmpty()
     /** Dónde se usa ahora; puede estar solo en un paso al que se vuelve deshaciendo. */
-    fun used(f: String): String { val n = p.edit.clips.count { it.file == f } + p.edit.sounds.count { it.file == f }; return if (n == 0) "Ahora no se usa; hace falta si deshaces." else if (n == 1) "Se usa una vez en el montaje." else "Se usa $n veces en el montaje." }
+    fun used(f: String): String { val n = (p.edit.clips + p.edit.tops.map { it.clip }).count { it.file == f } + p.edit.sounds.count { it.file == f }; return if (n == 0) "Ahora no se usa; hace falta si deshaces." else if (n == 1) "Se usa una vez en el montaje." else "Se usa $n veces en el montaje." }
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Editor de vídeo", { VideoShelf.heard(e.id); onBack() })
         BringingRow(shelf, e.id)

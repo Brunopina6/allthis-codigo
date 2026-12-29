@@ -121,7 +121,7 @@ internal fun VideoEdit.framed(from: Long, to: Long, frame: Long): Pair<Long, Lon
     // Con pocos fotogramas por segundo, una muy corta podría caer entre dos: se ve al menos en uno.
     return a to max(if (to >= duration) to else snap(to), min(a + frame, duration))
 }
-private const val SLACK = 8L
+internal const val SLACK = 8L
 
 /** Un tramo del trozo [part] en el que se ven siempre las mismas capas, de atrás hacia delante, y los mismos vídeos encima: [tops], sus puestos en [VideoPlan.tops]. */
 data class VideoShot(val part: Int, val start: Long, val length: Long, val ids: List<Int>, val tops: List<Int> = emptyList())

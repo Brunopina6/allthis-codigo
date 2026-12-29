@@ -126,15 +126,15 @@ internal object StudioTheme {
     fun button(a: Color): Color = (0..20).map { AllEditLook.mix(a, Color.Black, it / 20f) }.first { AllEditLook.contrast(it, Color.White) >= AllEditLook.LEAST }
 }
 
-/** Qué fila de herramientas hay abajo: las de todo el vídeo, las del trozo, las del audio o las de lo que va encima. */
-internal enum class VideoRow { ALL, CLIP, AUDIO, LAYER }
+/** Qué fila de herramientas hay abajo: las de todo el vídeo, las del trozo, las del audio las de lo que va encima o las de un vídeo de encima. */
+internal enum class VideoRow { ALL, CLIP, AUDIO, LAYER, TOP }
 /** Dónde se está en el editor. [tab]: el panel abierto, o vacío. */
 internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String = "") {
     /** Lo que se toca es el trozo que se ve: se marca y se recorta por los bordes. */
-    val clip: Boolean get() = row == VideoRow.CLIP || tab == "color"
+    val clip: Boolean get() = row == VideoRow.CLIP || tab == "color" && row != VideoRow.TOP
     companion object {
         fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "logos" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "tiempo" -> "Cuándo se ve"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "color" -> part.label; else -> "Exportar" }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "tiempo" -> "Cuándo se ve"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "color" -> part.label; else -> "Exportar" }
     }
 }
 
@@ -213,13 +213,13 @@ internal fun RowTool(icon: ImageVector, label: String, tag: String, enabled: Boo
     }
 }
 
-internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: (swap: Boolean) -> Unit, val layer: (LayerAdd) -> Unit)
+internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: (swap: Boolean) -> Unit, val layer: (LayerAdd) -> Unit, val above: (files: Boolean) -> Unit)
 
 /** La fila de herramientas. [canAdd]: no se está trayendo nada. Solo sale lo que ya funciona. */
 @Composable
 internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAdd: Boolean, act: VideoToolActions) {
     val c = desk.clip; val n = desk.edit.clips.size; val i = desk.current; val has = c != null; val m = desk.sound; val chosen = layers.page().chosen(layers.view.selected)
-    ToolRow(row to if (row == VideoRow.LAYER) chosen.isNotEmpty() else (m != null), if (row == VideoRow.ALL) null else ({ act.go(VideoPlace()) })) {
+    ToolRow(row to if (row == VideoRow.LAYER) chosen.isNotEmpty() else if (row == VideoRow.TOP) desk.top != null else (m != null), if (row == VideoRow.ALL) null else ({ act.go(VideoPlace()) })) {
         when (row) {
             VideoRow.ALL -> {
                 RowTool(Icons.Outlined.ContentCut, "Editar", "editor-grupo-montaje", has, "Editar el trozo") { act.go(VideoPlace(VideoRow.CLIP)) }
@@ -264,6 +264,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                 RowTool(Icons.Outlined.Mic, "Grabar voz", "editor-grupo-voz", has && canAdd, "Grabar tu voz desde la marca") { act.go(VideoPlace(row, "voz")) }
                 RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Sonido del trozo", "editor-grupo-sonido", has) { act.sound(false) }
             }
+            VideoRow.TOP -> TopTools(desk, canAdd, { act.go(VideoPlace(row, it)) }, act.color, act.above)
             VideoRow.LAYER -> {
                 val free = chosen.none { it.locked }; val one = chosen.singleOrNull(); val v = layers.view
                 if (chosen.isNotEmpty()) {
@@ -277,6 +278,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                     RowTool(if (free) AllThisIcons.Lock else AllThisIcons.LockOpen, if (free) "Fijar" else "Soltar", "diseno-bloquear") { layers.lock() }
                     RowTool(AllThisIcons.Delete, "Quitar", "diseno-quitar", free) { layers.remove() }
                 }
+                if (chosen.isEmpty()) AddAbove(has && canAdd, false, act.above)
                 layerAdds(layers).forEach { (a, on) -> RowTool(if (chosen.isEmpty()) a.icon else AllThisIcons.Add, a.label, "editor-grupo-${a.tag}", has && on, if (a == LayerAdd.PHOTO) "Añadir una foto encima" else "Añadir ${a.label.lowercase()}") { act.layer(a) } }
             }
         }

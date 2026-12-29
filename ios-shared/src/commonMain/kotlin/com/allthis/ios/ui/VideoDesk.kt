@@ -22,6 +22,18 @@ import com.allthis.ios.data.VideoSource
 import com.allthis.ios.data.VideoSpot
 import com.allthis.ios.data.VideoTalk
 import com.allthis.ios.data.VideoTime
+import com.allthis.ios.data.VideoTop
+import com.allthis.ios.data.box
+import com.allthis.ios.data.dressTop
+import com.allthis.ios.data.duplicateTop
+import com.allthis.ios.data.liftTop
+import com.allthis.ios.data.placeTop
+import com.allthis.ios.data.removeTop
+import com.allthis.ios.data.setTop
+import com.allthis.ios.data.speedTop
+import com.allthis.ios.data.splitTop
+import com.allthis.ios.data.top
+import com.allthis.ios.data.trimTop
 import com.allthis.ios.data.duplicateLayers
 import com.allthis.ios.data.duplicateSound
 import com.allthis.ios.data.endOf
@@ -38,6 +50,8 @@ import com.allthis.ios.data.placeSound
 import com.allthis.ios.data.sheet
 import com.allthis.ios.data.soundOf
 import com.allthis.ios.data.splitSound
+import com.allthis.ios.data.crowd
+import com.allthis.ios.data.framed
 import com.allthis.ios.data.shownAt
 import com.allthis.ios.data.startOf
 import com.allthis.ios.data.trimLayer
@@ -63,6 +77,16 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     private var ear: Pair<Int, Boolean>? = null
     /** Lo que está a medias son las capas: 0, cómo son; otro número, cuándo se ve la de ese conjunto. */
     private var brush: Int? = null
+    /** Lo que está a medias es de este vídeo de encima y, con true, cambia cuándo se ve. */
+    private var lift: Pair<Int, Boolean>? = null
+    /** Se está cambiando cuándo se ve un vídeo de encima, y no otra cosa. */
+    val lifting: Boolean get() = lift?.second == true
+    /** El vídeo de encima con el que se trabaja, que puede haberse ido al deshacer. */
+    var raised by mutableStateOf<Int?>(null); private set
+    val top: VideoTop? get() = edit.top(raised)
+    fun raise(id: Int?) { if (id == raised) return; settle(); raised = id; jam = false }
+    /** Lo último que se ha querido hacer juntaría demasiados a la vez, y se ha quedado como estaba. */
+    var jam by mutableStateOf(false); private set
     /** Se está cambiando cuándo se ve una capa, y no otra cosa. */
     val timing: Boolean get() = brush.let { it != null && it > 0 }
     /** Se está moviendo o recortando un sonido, y no otra cosa. */
@@ -135,7 +159,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
         playing = false; player.pause(); at = to.coerceIn(0, last); show()
     }
     private fun dress(p: VideoPlan) { player.look(worn(p)); if (!playing) player.seek(at.coerceAtMost(last)) }
-    private fun change(e: VideoEdit, to: Long, go: Boolean = false) { val was = project.edit; val n = (was.layers?.page?.items?.size ?: 0) - (e.layers?.page?.items?.size ?: 0)
+    private fun change(e: VideoEdit, to: Long, go: Boolean = false) { val was = project.edit; val n = (was.layers?.page?.items?.size ?: 0) - (e.layers?.page?.items?.size ?: 0) + was.tops.size - e.tops.size; jam = false
         if (n > 0 && e.clips.size < was.clips.size) taken = e to n
         put(project.history.push(e), to, go) }
     /** Cómo quedó al quitar un trozo que llevaba cosas encima, y cuántas eran. */
@@ -144,8 +168,8 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     val gone: Int? get() = taken?.takeIf { it.first == project.edit }?.second
     val canUndo: Boolean get() = project.history.canUndo || busy
     val canRedo: Boolean get() = project.history.canRedo
-    fun undo() { settle(); put(project.history.undo(), at) }
-    fun redo() { settle(); put(project.history.redo(), at) }
+    fun undo() { settle(); jam = false; put(project.history.undo(), at) }
+    fun redo() { settle(); jam = false; put(project.history.redo(), at) }
 
     // --- Recortar ---
     /** Mientras se recorta se ve el archivo entero, para enseñar justo el fotograma del borde, también al alargarlo. */
@@ -168,10 +192,10 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     private fun place(e: VideoEdit, i: Int, src: Long): Long { val c = e.clips[i]; return e.start(i) + ((src - c.from) / c.speed.toDouble()).toLong().coerceIn(0, max(0, c.length - 1)) }
     /** Lo que está a medias pasa al historial, en un solo paso. */
     fun settle() {
-        val t = trim; val e = (live ?: return).let { l -> grip?.let { i -> l.dress(i) { it } } ?: l }; val h = hold; trim = null; live = null; hold = null; grip = null; ear = null; val ink = brush != null; brush = null
+        val told = jam && lifting; val t = trim; val e = (live ?: return).let { l -> grip?.let { i -> l.dress(i) { it } } ?: l }.let { l -> lift?.let { (id, _) -> l.setTop(id) { it }.dressTop(id) { it } } ?: l }; val h = hold; trim = null; live = null; hold = null; grip = null; ear = null; lift = null; val ink = brush != null; brush = null
         // Las capas no van en el reproductor: las dibuja la pantalla.
         if (ink && e == project.edit) return
-        if (t == null) return if (h == null) { if (e == project.edit) plan?.let(::dress) ?: Unit else change(e, at) } else if (e != project.edit) change(e, place(e, h.first, h.second).let { it / frame * frame }.coerceAtLeast(e.start(h.first))) else Unit
+        if (t == null) return if (h == null) { if (e == project.edit) plan?.let(::dress) ?: Unit else { change(e, at); jam = told } } else if (e != project.edit) change(e, place(e, h.first, h.second).let { it / frame * frame }.coerceAtLeast(e.start(h.first))) else Unit
         if (e == project.edit) return show()
         change(e, if (t.left) e.start(t.i) else e.start(t.i) + e.clips[t.i].length - frame)
     }
@@ -190,13 +214,13 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     }
     /** Se ve y se oye al momento, también reproduciendo. */
     fun tune(f: (VideoClip) -> VideoClip) {
-        if (trim != null || hold != null || ear != null || brush != null) settle(); val i = grip ?: here?.first ?: return; bare = false; val was = live ?: project.edit; val e = was.dress(i, f); grip = i
+        if (trim != null || hold != null || ear != null || brush != null || lift != null) settle(); val i = grip ?: here?.first ?: return; bare = false; val was = live ?: project.edit; val e = was.dress(i, f); grip = i
         // El color, tal cual hasta soltar: recortado en cada paso, un tinte que pasa por cero perdería su tono.
         live = was.clips.getOrNull(i)?.let(f)?.color.let { c -> e.copy(clips = e.clips.mapIndexed { n, x -> if (n == i) x.copy(color = c) else x }) }
         planOf(e)?.let(::dress)
     }
     /** A cuánto baja lo demás mientras se habla, con el dedo puesto; al soltar, [settle]. */
-    fun duckTo(v: Float) { if (trim != null || hold != null || grip != null || ear != null || brush != null) settle(); bare = false; val e = (live ?: project.edit).copy(duck = v.takeIf { it < 1f }); live = e; planOf(e)?.let(::dress) }
+    fun duckTo(v: Float) { if (trim != null || hold != null || grip != null || ear != null || brush != null || lift != null) settle(); bare = false; val e = (live ?: project.edit).copy(duck = v.takeIf { it < 1f }); live = e; planOf(e)?.let(::dress) }
     /** [id] es una voz, o ya no. */
     fun voiced(id: Int, on: Boolean) { settle(); change(project.edit.hear(id) { it.copy(voice = on) }, at) }
     /** Una voz de la que aún no se sabe dónde habla. */
@@ -229,6 +253,42 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     fun duplicateSound() = another { e, id -> e.duplicateSound(id) }
     private fun another(f: (VideoEdit, Int) -> VideoEdit?) { settle(); val was = project.edit; val e = picked?.let { f(was, it) } ?: return; val ids = was.sounds.map { it.id }; change(e, at); picked = e.sounds.firstOrNull { it.id !in ids }?.id ?: picked }
     fun removeSound() { settle(); val m = project.edit.soundOf(picked) ?: return; picked = null; change(project.edit.hush(m.id), at) }
+    // --- Los vídeos de encima ---
+    /** Los que se ven ahora, de atrás hacia delante. */
+    val above: List<VideoTop> get() = if (trim != null) emptyList() else { val t = edit.shownAt(shown.coerceAtMost(last), frame); edit.tops.filter { val (a, b) = edit.framed(edit.startOf(it), edit.endOf(it), frame); t in a until b } }
+    /** Lo que mide [t] en la vista, sin girar. */
+    fun sizeOf(t: VideoTop): Pair<Float, Float>? { val p = plan ?: return null; val s = project.source(t.clip.file) ?: return null; return t.box(s, p.width, p.height) }
+    /** Cambia el elegido con el dedo puesto; se ve y se oye al momento. Al soltar, [settle]. */
+    fun tuneTop(f: (VideoTop) -> VideoTop) = topped { e, id -> e.setTop(id, f) }
+    fun dressTop(f: (VideoClip) -> VideoClip) = topped { e, id -> val c = e.top(id)?.clip?.let(f)?.color; val n = e.dressTop(id, f)
+        // Como en [tune]: el color, tal cual hasta soltar.
+        n.copy(tops = n.tops.map { if (it.id == id) it.copy(clip = it.clip.copy(color = c)) else it }) }
+    private fun topped(f: (VideoEdit, Int) -> VideoEdit) { val id = raised ?: return; if (lift != id to false) settle(); val was = live ?: project.edit; if (was.top(id) == null) return
+        bare = false; lift = id to false; val e = f(was, id); live = e; planOf(e)?.let(::dress) }
+    /** Cuándo se ve o cuánto dura, con el dedo puesto. Se cuenta siempre desde lo guardado: volver al sitio lo deja como estaba. */
+    fun moveTop(t: Long) = retime { e, id -> e.placeTop(id, t) }
+    fun trimTop(left: Boolean, t: Long) = retime { e, id -> e.top(id)?.let { project.source(it.clip.file) }?.let { e.trimTop(id, left, t, it) } }
+    fun speedTop(v: Float) = retime { e, id -> e.speedTop(id, v) }
+    private fun retime(f: (VideoEdit, Int) -> VideoEdit?) { val id = raised ?: return; if (lift != id to true) settle(); if (project.edit.top(id) == null) return
+        pause(); bare = false; lift = id to true; val e = f(project.edit, id); jam = e == null; if (e != null) live = e else if (live == null) live = project.edit }
+    val canSplitTop by derivedStateOf { !busy && project.edit.top(raised)?.let { project.edit.splitTop(it.id, at, frameOf(it.clip.file)) } != null }
+    fun splitTop() = moreTops { e, t -> e.splitTop(t.id, at, frameOf(t.clip.file)) }
+    val canDuplicateTop by derivedStateOf { !busy && raised?.let { project.edit.duplicateTop(it) } != null }
+    fun duplicateTop() = moreTops { e, t -> e.duplicateTop(t.id) }
+    /** Se queda elegido el nuevo. */
+    private fun moreTops(f: (VideoEdit, VideoTop) -> VideoEdit?) { settle(); val was = project.edit; val e = was.top(raised)?.let { f(was, it) } ?: return; val ids = was.tops.map { it.id }; change(e, at); raised = e.tops.firstOrNull { it.id !in ids }?.id ?: raised }
+    fun removeTop() { settle(); val t = project.edit.top(raised) ?: return; raised = null; change(project.edit.removeTop(t.id), at) }
+    fun liftTop(up: Boolean) { settle(); change(project.edit.liftTop(raised ?: return, up), at) }
+    /** La marca, dentro de lo que dura [id], para poder verlo. */
+    fun revealTop(id: Int) { settle(); val t = project.edit.top(id) ?: return; val e = project.edit; if (above.none { it.id == id }) seek(e.framed(e.startOf(t), e.endOf(t), frame).first) }
+    /** Null si se ha puesto; si no, por qué, y todo queda como estaba. No cambia lo elegido: puede que se esté con otra cosa. */
+    fun bringTop(s: VideoSource, t: Long): String? { settle(); val next = VideoProjects.lay(project, s, t) ?: return VideoShelf.full(project.edit); if (VideoProjects.save(next).isFailure) return VideoShelf.STUCK.replace("el audio", "el vídeo")
+        project = project.copy(sources = next.sources); put(next.history, at); return null }
+    /** El último que se ha traído. */
+    fun raiseNew() = raise(project.edit.tops.maxOfOrNull { it.id })
+    /** Cuántos se juntan, si son más de los que se dejan poner: al quitar o mover un trozo de abajo pueden acercarse. */
+    val pile: Int? by derivedStateOf { project.edit.crowd.takeIf { it > VideoTop.TOGETHER } }
+    fun calm() { jam = false }
     // --- Lo que va encima ---
     /** La página de las capas guardada y, si se les está cambiando algo, como van. */
     val sheet: DesignPage get() = plan?.let { project.edit.sheet(it) } ?: PhotoLayers.page(16, 9)
@@ -279,7 +339,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     }
 
     /** Lo guardado, sin lo que no se ha podido guardar. */
-    fun back(p: VideoProject) { trim = null; live = null; hold = null; grip = null; ear = null; brush = null; picked = null; project = p; saveError = null; at = 0; VideoProjects.dropUnsaved(id); show() }
+    fun back(p: VideoProject) { trim = null; live = null; hold = null; grip = null; ear = null; lift = null; brush = null; picked = null; raised = null; project = p; saveError = null; at = 0; VideoProjects.dropUnsaved(id); show() }
     fun release() { playing = false; player.release() }
 
     companion object { /** La vista no necesita más: se coloca todo igual que al exportar. */ const val VIEW = 1920 }

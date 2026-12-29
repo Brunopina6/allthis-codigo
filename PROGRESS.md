@@ -1,5 +1,14 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo 4g, segunda parte: la pantalla de los vídeos encima (hecho en el PC, sin ver en iOS)
+- «Encima» → «Vídeo», de Fotos o de Archivos. Se ve desde la marca y se coloca con el dedo: mover, ampliar y girar. Tiene «Cuándo se ve», tamaño y sitio, dividir, velocidad, volumen, filtros, ajustes, orden, duplicar y quitar.
+- Tiene su fila bajo el vídeo. Si llega con otro panel abierto o escribiendo, se pone sin cambiar lo que se está editando; con el editor cerrado, va al proyecto guardado.
+- Límites: dos a la vez además del de abajo y 12 por proyecto; no alarga el vídeo; va siempre por debajo de textos y fotos. Si al traerlo no cabe entero antes de juntarse tres, acaba antes. Si al quitar o mover un trozo de abajo se juntan más, no se quita ninguno y se avisa.
+- Pruebas en Windows: `VideoEncimaTest` 26, y las de vídeo, foto y diseño de alrededor (39 clases), bien. Capturas revisadas a 320 y 430 y con letra al 200 %. Kotlin compila para iPhone y simulador.
+- Revisión aparte, antes de guardar: dos fallos serios corregidos (un vídeo que llegaba tarde podía quedarse con los cambios de otro, y al pellizcar el tamaño podía aplicarse dos veces) y cinco menores.
+- **Pendiente:** el cambio en Swift no se ha compilado; el caso «vídeo encima» no se ha ejecutado en el iPhone simulado; no se sabe cuántos vídeos 4K puede leer a la vez el iPhone 13 Pro Max, ni la memoria que ocupan; y verlo en él. Después, modos de fusión y marco.
+- La batería entera no se ha repetido desde `9acd9de`.
+
 ## 29-dic-2026 · Repetir, bajar al hablar y encima, bien en el iPhone simulado
 - Ejecución [52516579242](https://github.com/Brunopina6/allthis-codigo/actions/runs/52516579242) sobre `eda210f`, iOS 26.5 simulado: las 6 pruebas pasan; 700 comprobaciones bien, 0 mal y 6 «SIN PROBAR» (el sonido de la vista previa a otra velocidad, que hay que oír en un iPhone).
 - Repetir: cada vuelta empieza a 1 ms de su sitio, en la vista y en el archivo.

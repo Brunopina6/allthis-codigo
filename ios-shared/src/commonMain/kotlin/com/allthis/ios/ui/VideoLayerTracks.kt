@@ -73,25 +73,28 @@ internal fun VideoLayerTracks(desk: VideoDesk, layers: LayerDesk, view: Timeline
 
 /** Lo que va encima, dibujado sobre el vídeo tal como saldrá. [touch]: además se toca, se mueve y se amplía. */
 @Composable
-internal fun VideoOver(desk: VideoDesk, layers: LayerDesk, images: (String) -> ImageBitmap?, measurer: TextMeasurer, margin: Dp, touch: Boolean, modifier: Modifier, onPick: () -> Unit) {
-    val all = layers.page(); val on = desk.visible; if (on.isEmpty()) return
-    val page = remember(all, on) { all.copy(items = all.items.filter { it.id in on }) }; val v = layers.view
+internal fun VideoOver(desk: VideoDesk, layers: LayerDesk, images: (String) -> ImageBitmap?, measurer: TextMeasurer, margin: Dp, touch: Boolean, modifier: Modifier, /** Lo tocado es un vídeo ([Boolean]) o una capa. */ onPick: (Boolean) -> Unit) {
+    val all = layers.page(); val on = desk.visible; val frames = if (touch) TopFrames.items(desk, all) else emptyList(); if (on.isEmpty() && frames.isEmpty()) return
+    val page = remember(all, on, frames) { all.copy(items = frames + all.items.filter { it.id in on }) }; val v = layers.view; val up = desk.top?.id?.let(TopFrames::of)?.takeIf { n -> frames.any { it.id == n } }
+    fun raise(id: Int) { layers.drop(); desk.raise(id); onPick(true) }
     if (!touch) return DesignOver(page, images, margin, measurer, modifier.testTag("video-capas-dibujo"))
-    DesignCanvas(page, v.selected.filter { it in on }.toSet(), v.guides, images, measurer, margin,
+    DesignCanvas(page, if (up != null) setOf(up) else v.selected.filter { it in on }.toSet(), v.guides, images, measurer, margin,
         onTap = { hit ->
-            val again = hit != null && hit.id in v.selected
+            val again = hit != null && hit.id in v.selected; val top = TopFrames.idOf(hit?.id)
             when {
+                top != null -> if (!v.several && hit?.id != up) raise(top)
+                hit == null && up != null -> desk.raise(null)
                 v.several -> if (hit != null) layers.pick(hit.id, whole = true)
                 hit == null -> layers.drop()
                 // Tocar otra vez un conjunto elige solo esa parte; otra vez un texto, lo abre para escribir.
                 again && v.selected.size > 1 -> layers.pick(hit.id, whole = false)
                 again -> if (hit.kind == DesignKind.TEXT && !hit.locked) { desk.pause(); v.writing = Writing(hit.id, hit.text) }
-                else -> { layers.pick(hit.id, whole = true); onPick() }
+                else -> { desk.raise(null); layers.pick(hit.id, whole = true); onPick(false) }
             }
         },
         // Lo que ahora no se ve sigue en su sitio.
-        onLive = { p, ids, g -> if (!desk.playing) { val new = p.items.associateBy { it.id }; if (ids != v.selected) { v.selected = if (v.several) v.selected + ids else ids; onPick() }; layers.put(all.copy(items = layers.page().items.map { new[it.id] ?: it }), ids); v.guides = g } },
-        onDone = layers::done,
+        onLive = { p, ids, g -> val top = TopFrames.idOf(ids.singleOrNull()); if (top != null) { if (!v.several) { desk.pause(); if (desk.raised != top) raise(top); val i = p.item(ids.first()); if (i != null) desk.tuneTop { TopFrames.moved(desk, it, i, all) }; v.guides = g } } else if (!desk.playing) { if (up != null) desk.raise(null); val new = p.items.associateBy { it.id }; if (ids != v.selected) { v.selected = if (v.several) v.selected + ids else ids; onPick(false) }; layers.put(all.copy(items = layers.page().items.map { new[it.id] ?: it }), ids); v.guides = g } },
+        onDone = { if (desk.top != null) { v.guides = null to null; desk.settle() } else layers.done() },
         modifier.semantics { contentDescription = "Encima del vídeo ahora: ${page.items.size}. Debajo se elige cada cosa." }.testTag("video-capas-lienzo"), slots = false, over = true)
 }
 
