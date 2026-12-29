@@ -5,13 +5,13 @@ la firma, los proyectos guardados ni las rutas internas (`tools.editor`, `tools.
 Las siete capturas de referencia son privadas y no están en el repositorio. Reglas, motores y fuentes: `IOS_EDITOR_MULTIMEDIA_PLAN.md`.
 
 **Qué significa cada estado**
-- **IPA**: está en la 0.21.0 (24). Desde esa IPA no ha cambiado ningún editor, así que IPA y local coinciden. No quiere decir que se
-  haya validado en un iPhone.
+- **IPA**: está en la 0.21.0 (24). No quiere decir que se haya validado en un iPhone. **Local**: hecho en el PC después de esa IPA.
 - **A medias**: existe una parte; se dice cuál.
 - **Pendiente**: no existe. **Depende de…**: no se puede empezar sin eso. **Investigar**: no se sabe si es viable; no lleva botón.
 
 **Límites de lo que ya existe**
-- Foto y diseño están probados en el PC; su motor de iPhone compila, pero no hay ninguna validación en un iPhone.
+- Foto y diseño están probados en el PC, y la foto con capas también en el iPhone simulado. No hay ninguna validación en un iPhone.
+- Todo lo que falta, en el apartado 4.
 - El vídeo se ha exportado en el simulador con un solo trozo mudo de 0,5 s. Cortes, velocidad, sonido y música no se han ejecutado
   nunca con AVFoundation. Falta el vídeo real de Bruno.
 
@@ -26,7 +26,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 2 | Recuperar proyectos | A medias: guardado automático; uno dañado se enseña y no se pisa | El dañado sale con su fecha y su motivo. Papelera propia: entrega E11 |
 | 2 | Nombre y duplicar | Local (E1 y E2), sin IPA | También en foto y vídeo; antes de copiar un vídeo se comprueba el espacio |
 | 1 | Catálogo visual con búsqueda, categorías y favoritas | IPA para diseño (54 plantillas, 8 categorías) | Se abre desde AllEdit y se ve a dos columnas |
-| 1 | Plantillas de foto | Pendiente (E8) | Una foto editada entra en el hueco de una plantilla sin exportar e importar |
+| 1 | Foto en una plantilla | Local (E8), sin IPA; va aplanada al hueco más grande | Una foto editada entra en el hueco de una plantilla sin exportar e importar |
 | 1 | Plantillas de vídeo o animadas | Depende de capas, texto y transiciones de vídeo | Plantilla propia con huecos, editable y exportada igual que se ve |
 | 2, 4 | Elegir solo los archivos necesarios | IPA: selector de Apple, sin permiso de fototeca | Nunca se pide acceso total (captura 3: no se copia) |
 | 4 | Elegir varios, mezclando fotos y vídeos | A medias: varios vídeos sí; mezcla no | Depende de las fotos como trozo (E10) |
@@ -42,7 +42,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Editar: dividir, recortar, ordenar, duplicar, velocidad | IPA, sin ejecutar con varios trozos en iOS | Prueba en simulador con varios trozos y sonido, y vídeo real en iPhone |
 | 5 | Silenciar trozo, volumen, fundidos | IPA, sin oír en iOS | Lo mismo |
 | 5 | Audio: música | A medias: una, desde 0; ya tiene su fila (E3) | Fila propia (E3); mover, recortar y repetir (4c, 4d) |
-| 5 | Audio: grabar voz | Depende de 4c | Voz en su sitio, con el retardo medido en iPhone |
+| 5 | Audio: grabar voz | Pendiente (4e), después de 4c | Voz en su sitio, con el retardo medido en iPhone |
 | 5 | Texto y títulos animados | Depende de las capas de vídeo (4f) | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Pendiente (4f, 4g) | Mover, escalar y tiempo propio; máximo de capas medido |
 | 6 | Pegatinas y efectos en vídeo | Dependen de 4f | Usan el catálogo de AllThis |
@@ -61,9 +61,9 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 |---|---|---|---|
 | 2 | Recortar, girar, perspectiva, color, 27 filtros, 17 luces y texturas, 10 marcos | IPA | — |
 | 2 | Texto, textos con diseño, pegatinas, iconos, ilustraciones y formas sobre la foto | Local (E5), sin IPA | Se añaden, editan, guardan y exportan sin salir del editor (E4, E5) |
-| Canva | Capas, alinear, guías, grupos | Local (E5) en foto: orden, guías, posición y conjuntos ya hechos; falta elegir varias a mano. IPA en diseño | Las mismas herramientas en los dos sitios |
+| Canva | Capas, alinear, guías, grupos | Local (E5) en foto: orden, guías, posición, conjuntos y elegir varias. IPA en diseño | Las mismas herramientas en los dos sitios |
 | Canva | Fondo: quitar, color, desenfocar, otra foto | Local (E5): botón «Fondo» propio; sin ver con Vision en iPhone | Un toque busca el sujeto y ofrece quitar, color, desenfocar u otra foto |
-| Canva | Estilos reutilizables | A medias: ajustes de color y «Mi estilo» en colores | También letras, logos y estilos de objeto (E7) |
+| Canva | Estilos reutilizables | Local (E7), sin IPA: colores, letras, logos y estilos de objeto | Lo guardado en un sitio sirve en el otro |
 | 2 | Retoque | Investigar | No se ofrece hasta medir el resultado |
 | — | Exportar siempre accesible | Local (E5), sin IPA | Arriba, a un toque |
 
@@ -149,7 +149,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Menú | Se abre en | Disponible hoy | Reutilizable de Diseño | Pendiente o condicionado | Deshacer | Cómo se comprueba |
 |---|---|---|---|---|---|---|
 | Editar | Fila de abajo, o tocando un trozo | Dividir, empezar y acabar aquí, principio y final por fotogramas, mover, duplicar, quitar; velocidad ×0,25–×4; volumen; encuadre (entero o llenar, ampliar 100–400 %, posición, girar, espejo) | — | Curvas de velocidad, marcha atrás, congelar, recorte libre | Sí | Duración y orden de lo exportado, con varios trozos y sonido |
-| Audio | Fila de abajo, o su pista | Una música desde Archivos: volumen, subida y bajada (0–5 s), cambiar, quitar. Sonido de cada trozo | — | Moverla, recortarla, repetirla, varias (4c, 4d); voz grabada (4c). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
+| Audio | Fila de abajo, o su pista | Una música desde Archivos: volumen, subida y bajada (0–5 s), cambiar, quitar. Sonido de cada trozo | — | Moverla, recortarla, repetirla, varias (4c, 4d); voz grabada (4e). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
 | Texto | Fila de abajo, o su pista | Nada | Letra, tamaño, color, contorno, sombra, alineación, textos con diseño | Capas de vídeo con tiempo propio (4f); animaciones después | Sí, al hacerlo | El fotograma exportado coincide con la vista previa |
 | Efectos | Fila de abajo | Nada en vídeo (en foto, 17 luces y texturas, 10 marcos, grano, viñeta) | — | Necesita 4f y medir velocidad en iPhone | Sí, al hacerlo | Lo mismo, y tiempo de exportación |
 | Superposición | Fila de abajo | Nada | Tamaño, giro, posición, opacidad | Segunda pista de vídeo o foto (4f, 4g) | Sí, al hacerlo | Máximo de capas medido en iPhone |
@@ -168,8 +168,8 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Ajustar | Lo mismo que en vídeo, y revelado si es RAW | — |
 | Filtros, Efectos, Marcos, Detalle | 27 filtros, 17 luces y texturas, grano, viñeta, 10 marcos con grosor y color, nitidez y ruido con vista al 100 % | Buscador dentro del catálogo |
 | Zonas y Fondo | Sujeto, persona, objeto, óvalo, degradado y pincel, hasta 8; quitar, desenfocar, color u otra foto de fondo | Sin ver en un iPhone |
-| Texto, Pegatinas, Formas | Todo lo de Diseño sobre la foto, con capas; hasta 100 | También otra foto, logos y letras propias (E7), y elegir varias a mano (E8) |
-| Retoque | Nada | Investigar; sin botón |
+| Texto, Pegatinas, Formas | Todo lo de Diseño sobre la foto, con capas; hasta 100 | Modos de fusión y dibujo a mano (F2) |
+| Retoque de piel u objetos | Nada: la sección «Retoque» solo reúne Fondo, Zonas y Detalle | Bloque 6 |
 | Varias fotos | Poner y quitar ajustes a varias, con deshacer; exportarlas juntas | — |
 
 ### 2.3 Sobre qué actúa cada herramienta
@@ -211,9 +211,104 @@ desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es a
 | E4–E5 | Capas en foto (guardado y exportación) y pestaña «Añadir» | E0 |
 | E6 | Foto con capas en simulador y iPhone, 12 y 48 MP. Bien en el simulador con iOS 26.5 (52408403960); falta verla en un iPhone | E5 |
 | E7–E8 | Fotos sueltas, logos y letras propias; foto en plantilla; recibir una imagen de otra app (hecho en PC) | E5 |
-| E9 | Prueba de vídeo con varios trozos, sonido y música; después 4c, 4d y 4e | Vídeo real de Bruno para darlo por bueno |
+| E9 | Prueba de vídeo con varios trozos, sonido y música; después 4c, 4d y 4e | Bruno autoriza seguir (29-dic) sin esperar a su prueba; el vídeo real sigue haciendo falta para darlo por bueno |
 | E10 | Fotos como trozo, fondo, capas con texto y pegatinas (4f, 4g), transiciones (4h) | E9 |
 | E11 | Portada, montaje automático, plantillas de vídeo, papelera | E10 |
 
 Cada entrega lleva pruebas, capturas a 320 y 430 y sus límites. No se dirá «mejor» ni «equivalente»: se medirán pasos, legibilidad,
 precisión y resultado exportado.
+
+## 4. Lo que falta frente a CapCut y Canva (29-dic-2026)
+
+**AllEdit tiene bastantes menos capacidades que las dos.** El rediseño y el editor básico no cierran el encargo, y nada de esto es equivalencia.
+
+De dónde sale: el código de `00f38d2` leído por dos lecturas independientes, y páginas públicas oficiales. De Canva solo se pudo leer entera su ficha
+de App Store; el resto son extractos de buscador, porque su web no deja leerla. No se han recorrido las apps, así que puede faltar algo.
+
+**Dónde está cada cosa.** «IPA» es la 0.21.0 (24); «Local», hecho en el PC después y sin IPA; «Simulador», ejecutado con el motor de Apple en GitHub.
+**En un iPhone real no hay nada comprobado**: el de referencia es el iPhone 13 Pro Max de Bruno, y el simulador no lo sustituye.
+
+| Lo que ya hay | IPA | Local | Simulador | iPhone |
+|---|---|---|---|---|
+| Vídeo: una pista, cortes, velocidad ×0,25–×4, encuadre, formato, color, una música, volumen y fundidos | Sí | Sí | Color y giro, sí; varios trozos y sonido, ejecución 52423345514 | No |
+| Vídeo: aspecto nuevo, Exportar arriba, fila de música, pantalla completa | No | Sí | No | No |
+| Foto: recorte, color, filtros, efectos, zonas, fondo, RAW, lotes | Sí | Sí | En parte, dentro de la prueba de capas | No |
+| Foto: capas, otra foto, logos, letras propias, plantillas | No | Sí | Sí (52408403960) | No |
+| Diseño: capas, páginas, 54 plantillas, Mi estilo, PNG, JPEG y PDF | Sí | Sí | No | No |
+| Inicio común, nombre y duplicar | No | Sí | No | No |
+
+### 4.1 Herramientas
+
+| Editor | Falta | Qué se reutiliza | Entrega |
+|---|---|---|---|
+| Vídeo | **Varios sonidos, moverlos y recortarlos** (hoy uno, desde el segundo 0) | La lista de sonidos del proyecto y la mezcla del motor | **4c, la siguiente** |
+| Vídeo | Repetir la música; cambiar un archivo que falta | 4c | 4d |
+| Vídeo | Grabar voz; bajar la música cuando se habla | La grabadora de AllThis; tramos de volumen | 4e |
+| Vídeo | Foto encima; **texto, pegatinas y formas con su tiempo** | El dibujo y el catálogo de Diseño | 4f |
+| Vídeo | Vídeo encima, con varias pistas a la vista; modos de fusión | Pintor propio y encuadre | 4g |
+| Vídeo | Transiciones variadas con duración | Pintor propio | 4h |
+| Vídeo | Croma | Tablas de color, cuando guarden la transparencia | 4i |
+| Vídeo | Separar el sonido, sacar el audio de otro vídeo, puntos de volumen, ecualizador | Tramos de volumen | 4j |
+| Vídeo | Fotogramas clave con aceleración, títulos animados, curvas de velocidad | Encuadre, curvas y textos de Diseño | Bloque 5 |
+| Vídeo | Subtítulos a mano, con estilo y siempre editables | Texto de 4f | 4s, tras 4f |
+| Vídeo | Foto como trozo, congelar un fotograma, fondo de color o desenfocado | Fotogramas del motor; colores de Diseño | E10 |
+| Vídeo | Portada, plantillas de vídeo, montaje automático, papelera de proyectos | Huecos y favoritas de Diseño | E11 |
+| Vídeo | Marcha atrás, máscaras con forma, forma de onda, marcas de ritmo | Lector y escritor de la exportación; formas | V1 (nueva), tras el bloque 5 |
+| Vídeo | Estabilizar, cámara lenta suave, reducir ruido del sonido | Nada útil todavía | Investigar |
+| Vídeo | HDR, volumen por encima del 100 % | — | Investigar; hoy el HDR sale con color normal |
+| Foto | Retoque de retrato (piel, manchas) | Zonas de persona y pincel | Bloque 6, midiendo el resultado |
+| Foto | Collage: elegir varias y repartirlas solas; recorte libre | 6 plantillas de collage; huecos | F1 (nueva) |
+| Diseño | Color, filtros y quitar el fondo de una foto **sin salir del diseño** | Todo el editor de foto | F1 (nueva) |
+| Foto y diseño | Modos de fusión, dibujo a mano y goma, QR dentro del diseño | El QR y el trazo de firma de AllThis | F2 (nueva) |
+| Diseño | Texto en curva, estilo por palabra, subrayado y listas | Dibujo de texto | F2 (nueva) |
+| Diseño | Tablas y gráficos con datos | Formas, grupos y colores de Mi estilo | F3 (nueva) |
+| Diseño | Animar objetos y páginas; exportar en vídeo o GIF; vídeo dentro del diseño | Páginas y escritor MP4 | D7, tras el bloque 5 |
+| Diseño | SVG y PDF con texto de verdad | Formas vectoriales | Investigar: Skiko no trae PDF |
+| Todos | Llevarse un proyecto a otro iPhone y meterlo en las copias de AllThis | Cada proyecto ya es una carpeta | F3 (nueva) |
+| Todos | Trabajar varias personas a la vez, comentarios | — | Fuera: necesita servidor y cuentas |
+
+### 4.2 Contenido de catálogo
+
+No sustituye a ninguna herramienta de arriba: cientos de pegatinas no son una transición.
+
+| Contenido | Hoy | Falta | Entrega |
+|---|---|---|---|
+| Plantillas | 54, todas de diseño fijo | De vídeo, animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
+| Transiciones y animaciones de texto | 0 | Un grupo corto y distinto entre sí | 4h y bloque 5 |
+| Efectos en vídeo | 27 filtros | Llevar las 17 luces y texturas, el grano y la viñeta | Tras 4f, midiendo la velocidad |
+| Música y efectos de sonido | 0 | Solo propios o con licencia comprobada | Investigar |
+| Fotos y vídeos de archivo | 0 | Lo mismo; pesan mucho dentro de la app | Investigar |
+| Pegatinas, iconos, ilustraciones, formas | 282, 188, 32 y 38 | Todas son fijas; animadas, tras el bloque 5 | Sin prisa |
+| Letras | 13 (una es la del sistema) y hasta 10 propias | Más, con licencia OFL | F4 |
+
+Canva anuncia más de un millón de plantillas gratis. No se intenta igualar el número: se crece por usos reales.
+
+### 4.3 Inteligencia artificial
+
+Aparte y sin botones. Cada una necesita su evaluación de licencia, compatibilidad, calidad, memoria y tiempo en el iPhone 13 Pro Max. Ninguna está prometida.
+
+| Falta | Situación |
+|---|---|
+| Subtítulos automáticos | Lo más viable: AllThis ya pasa voz a texto, pero sin tiempos y sin exigir que se haga dentro del iPhone. Las dos cosas son condición |
+| Quitar el fondo a una persona en vídeo | Vision ya lo hace en una foto; falta que sea estable y rápido fotograma a fotograma |
+| Leer un texto con voz, traducir subtítulos | Investigar las voces de iOS; el traductor ya existe |
+| Mejora automática de color | Posible con reglas propias, sin modelo |
+| Borrar un objeto y rellenar; ampliar por fuera | Sin motor. Investigar uno local |
+| Más resolución de verdad | Sin motor. Agrandar no recupera detalle, y la app lo dice |
+| Generar imágenes o vídeo | Sin motor. No se ha autorizado instalar modelos |
+| Avatar o cara 3D | Sin vía conocida. [GNM](https://github.com/google/GNM), propuesto por Bruno, necesita Python y no demuestra funcionar en un iPhone |
+| Cambiar la voz, limpiarla, letras de canciones | Investigar, sin prioridad |
+
+### 4.4 Próximo bloque completo: 4c, varios sonidos
+
+- **Recorrido:** Audio → Añadir → el sonido aparece en su pista, en la marca → moverlo, recortarlo por los dos lados, dividirlo, duplicarlo o quitarlo, con el dedo o con
+  botones → deshacer → cerrar y volver a abrir → exportar.
+- **Guardado:** los proyectos de hoy se abren igual. Uno con varios sonidos no lo abrirá una versión anterior, que lo dirá en vez de estropearlo.
+- **Exportación:** lo que se oye en la vista previa y en el archivo, con la misma mezcla.
+- **Límites:** un sonido nunca alarga el vídeo; un tope de sonidos hasta medir en un iPhone; sin catálogo de canciones.
+- **Prueba:** cuentas y pantallas en el PC, a 320 y 430 y con letra al 200 %; varios tonos medidos en el simulador. En el iPhone, pendiente.
+
+Después: 4d, 4e, 4f, 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
+
+Referencia para títulos y transiciones: [cinetic](https://github.com/Leonxlnx/cinetic), propuesta por Bruno. Es una guía para crear piezas con código en un ordenador, no un motor
+de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin usar su música ni sus recursos.

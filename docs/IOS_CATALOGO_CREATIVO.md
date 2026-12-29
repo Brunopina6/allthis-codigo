@@ -7,7 +7,7 @@ No es paridad con Canva: su catálogo es de millones de recursos y con servicio 
 
 | | IPA 0.18.0 (21) | Entregas 1 a 4 (0.19.0, sin publicar) |
 |---|---|---|
-| Formas (también marcos de foto) | 6 | 38 |
+| Formas (37 sirven también de marco de foto) | 6 | 38 |
 | Pegatinas en color | 0 | 282 |
 | Iconos de un color | 0 | 188 |
 | Ilustraciones | 0 | 32 |
@@ -67,5 +67,6 @@ Archivos: `ios-shared/src/commonMain/composeResources/files/arte/*.txt`. Una lí
 
 ## Lo siguiente
 
-5. Plantillas nuevas que usen estos recursos.
+Lo que falta de contenido, separado de las herramientas, está en `ALLEDIT_PLAN.md`, apartado 4.2.
+
 6. Efectos y elementos encima de los vídeos, cuando su orientación esté comprobada en un Mac y con un vídeo real.

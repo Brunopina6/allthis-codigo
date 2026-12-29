@@ -35,6 +35,10 @@
 - Antes se endureció la prueba común: «otra foto detrás» usa una foto distinta y pasa por dos tiras, en las grandes se mira el texto y la memoria se mide solo al exportar.
 - En cola, detrás de AllEdit: para CyberLab, estudiar ideas defensivas de Decepticon (diagnóstico, informes claros y seguimiento de correcciones) comparándolas con lo que
   ya hay. No se instala ni se integra, y cualquier código exigiría revisar antes versión, dependencias y licencia.
+- También en cola, propuestos por Bruno (29-dic) y sin instalar ni descargar nada; lo que son lo ha mirado Codex en sus README:
+  - `Ray-lea/Argus`: ideas para un historial de recursos en los diagnósticos. Es para Windows y AGPL-3.0: no se copia código.
+  - `kalil0321/reverse-api-engineer`: solo si aparece una fuente pública o autorizada concreta sin API oficial. Sin saltar accesos ni usar sesiones personales. No resuelve BAT ni las tiendas.
+  - `cinetic` y `GNM` son de AllEdit: están en `docs/ALLEDIT_PLAN.md`, apartado 4. UI UX Pro Max ya se evaluó.
 
 ## 28-dic-2026 · AllEdit E6: prueba común de la foto con capas (falta ejecutarla en el iPhone simulado)
 - `PhotoCases.kt` lleva los mismos casos al PC y al iPhone simulado, con fotos ficticias: capas (texto, formas, dibujo y otra foto), guardada tumbada, girada, en espejo y

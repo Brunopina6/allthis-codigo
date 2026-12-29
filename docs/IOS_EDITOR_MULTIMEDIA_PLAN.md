@@ -199,7 +199,7 @@ medicamentos; 5) mi alquiler.
 | 4a. Cimientos | **Hecha en el PC** (24-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 4b. Música | **Hecha en el PC** (24-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin oír |
 | 4r. Resolución y peso al exportar | **Hecho en el PC** (25-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
-| 4c–8 | Pendientes. Antes de 4c, la parada: Swift en macOS y un vídeo de verdad en un iPhone |
+| 4c–8 | Pendientes. Bruno levanta la parada antes de 4c (29-dic). El vídeo de verdad en un iPhone sigue pendiente |
 | Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 pendiente: necesita el motor de vídeo (bloques 3 a 5) |
 
 Nada está verificado en un iPhone.
