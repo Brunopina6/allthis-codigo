@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Mapas: el círculo de «Punto elegido» y las líneas vuelven a llevar su propio color (sin comprobar aún en un iPhone).
 - De foto a diseño: «Usar en una plantilla» enseña las plantillas con tu foto ya puesta y crea el diseño.
 - Editor de foto: elegir varias capas a mano y cambiarlas juntas.
 - Recibido: una imagen de otra app se puede abrir directamente en AllEdit.

@@ -102,11 +102,12 @@ private class MapDelegate : NSObject(), MKMapViewDelegateProtocol {
     override fun mapView(mapView: MKMapView, rendererForOverlay: MKOverlayProtocol): MKOverlayRenderer {
         (rendererForOverlay as? MKPolyline)?.let { l ->
             // MKPolylineRenderer (iOS 7+): solo trazados oficiales.
-            val tone = lineTones.firstOrNull { it.first === l }?.second ?: PinTone.VEHICLE
+            // Con «==»: cada vez que iOS entrega un objeto suyo, Kotlin lo envuelve de nuevo y «===» nunca coincide.
+            val tone = lineTones.firstOrNull { it.first == l }?.second ?: PinTone.VEHICLE
             return MKPolylineRenderer(polyline = l).apply { strokeColor = pinColor(tone).ui(0.85f); lineWidth = 4.0 }
         }
         val c = rendererForOverlay as? MKCircle ?: return MKOverlayRenderer(overlay = rendererForOverlay)
-        val tone = circleTones.firstOrNull { it.first === c }?.second ?: PinTone.PLACE
+        val tone = circleTones.firstOrNull { it.first == c }?.second ?: PinTone.PLACE
         return MKCircleRenderer(circle = c).apply {
             val color = pinColor(tone)
             fillColor = color.ui(if (tone == PinTone.PICK) 0.08f else 0.18f)
