@@ -29,6 +29,8 @@ import com.allthis.ios.data.VideoSpot
 import com.allthis.ios.data.VideoTime
 import com.allthis.ios.data.loopSound
 import com.allthis.ios.data.sound
+import com.allthis.ios.data.splitSound
+import com.allthis.ios.data.trimSound
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.junit.After
@@ -83,6 +85,23 @@ class VideoFaltaTest {
         // El último no se puede quitar, solo cambiar.
         quita(w); assertTrue(!VideoProjects.canDrop(lee(), w)); val ya = json(); assertTrue("único" in VideoProjects.drop(p.id, w)!!); assertEquals(ya, json()); assertNull(VideoProjects.mend(p.id, w, archivo(6.0))); assertNull(lee().problem)
     }
+
+    /** Con el archivo equivocado, lo de antes sigue guardado. */
+    @Test fun cambiarTambienGuardaAntes() { val v = p.sources[0].file; val era = json(); quita(v); assertTrue("más corto" in VideoProjects.mend(p.id, v, archivo(1.0), 7000)!!); assertEquals(listOf(era), dir.listFiles()!!.filter { it.name.startsWith("antes-") }.map { it.readText() }); val q = lee().project!!; assertEquals(q, VideoProjects.tidy(q)) }
+
+    /** Sin ningún vídeo, el audio también se puede arreglar o quitar; y los vídeos, después. */
+    @Test fun sinNingunVideo() { val m = p.audios[0].file; p.sources.forEach { quita(it.file) }; quita(m); assertNull(VideoProjects.mend(p.id, m, audio(8.0), 7000)); assertEquals(2, lee().lost.size); quita(lee().project!!.audios[0].file); assertNull(VideoProjects.drop(p.id, lee().project!!.audios[0].file)); assertTrue(lee().project!!.edit.sounds.isEmpty()); for (s in p.sources) assertNull(VideoProjects.mend(p.id, s.file, archivo(10.0))); assertNull(lee().problem)
+        // Uno que ya no se usa no cuenta para poder quitar el otro.
+        val q = lee().project!!; val (a, b) = q.sources.map { it.file }; VideoProjects.save(q.copy(history = com.allthis.ios.data.VideoHistory(listOf(q.edit.copy(clips = q.edit.clips.filter { it.file == a }))))).getOrThrow(); quita(a); assertTrue(File(dir, b).exists() && !VideoProjects.canDrop(lee(), a)) }
+
+    /** Mientras se arregla no se borra: al guardarlo volvería. */
+    @Test fun noSeBorraMientrasSeArregla() { val v = p.sources[0].file; quita(v); val sigue = java.util.concurrent.CountDownLatch(1); f.alLeer = { sigue.await() }; VideoPicker.choice = listOf(archivo(10.0)); VideoShelf.mend(p.id, v, false, kotlinx.coroutines.Dispatchers.Default); assertTrue(VideoShelf.state.value.mending); VideoShelf.delete(p.id, kotlinx.coroutines.Dispatchers.Default); assertTrue("Espera" in VideoShelf.state.value.message!! && p.id !in VideoShelf.state.value.deleting)
+        sigue.countDown(); val fin = System.currentTimeMillis() + 10_000; while (VideoShelf.state.value.busy && System.currentTimeMillis() < fin) Thread.sleep(20); assertTrue(!VideoShelf.state.value.mending); assertNull(lee().problem); VideoShelf.say(null) }
+
+    @Test fun dejarDeRepetirMediaVuelta() { val n = VideoAudio("audio-1.mp3", 8 * S); val e = VideoEdit().add(VideoSource("video-a.mov", 1920, 1080, 20 * S, 30f)).sound(n, 1f).loopSound(1, true).let { it.splitSound(it.sounds[0].id, 3 * S)!! }
+        val x = e.loopSound(e.sounds[0].id, false).loopSound(e.sounds[1].id, false); assertEquals(listOf(listOf(0L, 0L, 3 * S), listOf(3 * S, 3 * S, 8 * S)), x.sounds.map { listOf(it.start, it.from, it.to) })
+        // Uno que empieza cuando el vídeo ya ha acabado no pasa a repetirse sin fin por estirarlo.
+        val z = e.copy(sounds = listOf(e.sounds[0].copy(start = 30 * S))); assertEquals(z, z.trimSound(1, false, z.sounds[0].end, 8 * S)) }
 
     // --- Pantalla ---
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {

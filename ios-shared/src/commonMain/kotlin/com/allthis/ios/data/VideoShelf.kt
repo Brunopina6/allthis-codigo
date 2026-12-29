@@ -19,7 +19,7 @@ internal object VideoShelf {
     /** [receiving]: cuántos está entregando Fotos. [saving]: ya han llegado y se están mirando y guardando. [id]: el proyecto al que van, o null si es uno nuevo. [note]: algo que decir en el proyecto de esa clave. */
     data class State(
         val receiving: Int = 0, val saving: Boolean = false, val id: String? = null, val deleting: Set<String> = emptySet(), val created: String? = null,
-        val message: String? = null, val note: Pair<String, String>? = null, val changes: Int = 0, val copying: Set<String> = emptySet(),
+        val message: String? = null, val note: Pair<String, String>? = null, val changes: Int = 0, val copying: Set<String> = emptySet(), /** Se está arreglando [id]: hasta que acabe no se borra, porque al guardarlo volvería. */ val mending: Boolean = false,
     ) { val busy: Boolean get() = receiving > 0 || saving }
 
     /** De una vez: más tardan demasiado y no se ven venir. */
@@ -55,12 +55,12 @@ internal object VideoShelf {
 
     /** Otro archivo, de Fotos o de Archivos ([files]), en el lugar de la copia [file] de [id], que falta. */
     fun mend(id: String, file: String, files: Boolean, ui: CoroutineContext) {
-        if (_state.value.busy) return
+        if (_state.value.busy || id in _state.value.deleting) return
         _state.update { it.copy(message = null, note = null, created = null) }
-        fun put(path: String) { _state.update { it.copy(saving = true, id = id) }; work.launch(ui) {
+        fun put(path: String) { _state.update { it.copy(saving = true, id = id, mending = true) }; work.launch(ui) {
             val note = try { withContext(Dispatchers.Default) { VideoProjects.mend(id, file, path) } } catch (_: Exception) { "No se ha podido traer. El proyecto no ha cambiado." }
-            withContext(Dispatchers.Default) { PhotoExport.discard(path) }; tell(id, note); _state.update { it.copy(saving = false, changes = it.changes + 1) } } }
-        val got = { l: List<String>, err: String? -> _state.update { it.copy(receiving = 0) }; l.firstOrNull()?.let(::put) ?: tell(id, err) }
+            withContext(Dispatchers.Default) { PhotoExport.discard(path) }; PhotoExporter.edited(id); tell(id, note); _state.update { it.copy(saving = false, mending = false, changes = it.changes + 1) } } }
+        val got = { l: List<String>, err: String? -> if (l.size > 1) work.launch { l.drop(1).forEach(PhotoExport::discard) }; _state.update { it.copy(receiving = 0) }; l.firstOrNull()?.let(::put) ?: tell(id, err) }
         if (VideoProjects.safeSound(file)) VideoPicker.pickSound { path, err -> got(listOfNotNull(path), err) } else if (files) VideoPicker.pickFile(got) else VideoPicker.pick(1, { n -> _state.update { it.copy(receiving = n, id = id) } }, got)
     }
 
@@ -142,6 +142,7 @@ internal object VideoShelf {
     /** Desde aquí el proyecto deja de salir en la lista. */
     fun delete(id: String, ui: CoroutineContext) {
         if (id in _state.value.deleting) return
+        if (_state.value.mending && _state.value.id == id) return say("Se está arreglando. Espera a que termine para borrarlo.")
         PhotoExporter.forget(id); VideoProjects.dropUnsaved(id)
         _state.update { it.copy(deleting = it.deleting + id, message = null) }
         work.launch(ui) {

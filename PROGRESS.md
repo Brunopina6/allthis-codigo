@@ -3,9 +3,10 @@
 ## 29-dic-2026 · Vídeo 4d, segunda parte: un archivo que falta (hecho en el PC)
 - Antes, si faltaba la copia de un vídeo o de un audio, el proyecto no se podía abrir. Ahora se abre una pantalla que dice cuál falta y dónde se usa, y deja elegir otro en su lugar o quitarlo del montaje.
 - El nuevo va a los mismos sitios, también en los pasos de deshacer, con su recorte, velocidad, volumen y color. Si es más corto, lo que no llega se acorta y se avisa.
-- Quitar pregunta antes y guarda una copia de cómo estaba el montaje; no se deshace desde el editor. El único vídeo de un proyecto solo se puede cambiar.
+- Tanto al cambiar como al quitar se guarda antes una copia de cómo estaba el montaje, en la carpeta del proyecto. Todavía no hay un botón para volver a ella, y mientras exista no se limpian los archivos que sobran. Quitar pregunta antes. El único vídeo de un proyecto solo se puede cambiar.
 - Hasta que se pulsa algo no se escribe nada, y si la copia vuelve mientras tanto, se queda la de siempre: «Volver a mirar».
-- Pruebas en Windows: `VideoFaltaTest` 8, y las de vídeo de alrededor (127 en ocho clases) y `TodasLasPantallasTest` 3, bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- Pruebas en Windows: `VideoFaltaTest` 12, y las de vídeo de alrededor (127 en ocho clases) y `TodasLasPantallasTest` 3, bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- Revisión aparte, antes de subir: siete fallos encontrados y corregidos. El más serio, que al elegir un archivo equivocado se perdían los recortes sin copia. También: un proyecto borrado mientras se arreglaba podía volver; sin ningún vídeo no se podía arreglar el audio; y «No repetir» en medio audio lo alargaba encima del otro medio.
 - **Pendiente:** no se ha ejecutado en iOS, ni en el simulador ni en el iPhone. No hay prueba con el disco lleno.
 
 ## 29-dic-2026 · Vídeo 4d, primera parte: repetir la música (hecho en el PC, sin oír en iOS)

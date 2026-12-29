@@ -22,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.AllThisCard
@@ -30,6 +32,7 @@ import com.allthis.core.designsystem.component.ScreenTopBar
 import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
+import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.VideoEntry
 import com.allthis.ios.data.VideoProject
 import com.allthis.ios.data.VideoProjects
@@ -51,7 +54,7 @@ internal fun VideoMissing(e: VideoEntry, p: VideoProject, again: () -> Unit, onB
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (e.lost.size == 1) "Falta un archivo de este proyecto" else "Faltan ${e.lost.size} archivos de este proyecto", style = MaterialTheme.typography.titleMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("video-falta"))
             Text("AllThis no encuentra su copia. El montaje sigue entero: elige el archivo otra vez, u otro en su lugar, y va a los mismos sitios. Si es más corto, lo que no llegue se acorta.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
-            problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.testTag("video-falta-problema")) }
+            problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("video-falta-problema")) }
             e.lost.forEachIndexed { i, f -> val sound = p.audio(f) != null; val n = i + 1
                 AllThisCard(Modifier.fillMaxWidth().testTag("video-falta-$n")) {
                     Text(name(f), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink); Text(used(f), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
@@ -62,14 +65,14 @@ internal fun VideoMissing(e: VideoEntry, p: VideoProject, again: () -> Unit, onB
                     }
                 }
             }
-            SubtleButton("Volver a mirar", { problem = null; again() }, Modifier.heightIn(min = 48.dp).testTag("video-falta-mirar"))
+            SubtleButton("Volver a mirar", { problem = null; again() }, Modifier.heightIn(min = 48.dp).testTag("video-falta-mirar"), enabled = !shelf.busy)
             Text("Si acabas de encender o restaurar el iPhone, puede que solo haya que esperar.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         }
     }
     out?.let { f -> AlertDialog(
         onDismissRequest = { out = null }, title = { Text("¿Quitarlo del montaje?") },
         text = { Text(name(f) + ". " + (if (p.audio(f) != null) "Deja de sonar, y lo demás se queda donde está." else "Sus trozos desaparecen y los de detrás se adelantan; los audios se quedan donde están.") + " No se puede deshacer desde el editor. Se guarda una copia de cómo estaba el montaje.") },
-        confirmButton = { TextButton({ out = null; problem = VideoProjects.drop(e.id, f); VideoShelf.changed() }, Modifier.testTag("video-falta-quitar-si")) { Text("Quitar") } },
+        confirmButton = { TextButton({ out = null; problem = VideoProjects.drop(e.id, f); PhotoExporter.edited(e.id); VideoShelf.changed() }, Modifier.testTag("video-falta-quitar-si")) { Text("Quitar") } },
         dismissButton = { TextButton({ out = null }) { Text("Cancelar") } },
     ) }
 }

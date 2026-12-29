@@ -92,8 +92,8 @@ fun VideoEdit.soundOf(id: Int?): VideoSound? = sounds.firstOrNull { it.id == id 
 fun VideoEdit.sound(a: VideoAudio, level: Float, at: Long = 0): VideoEdit = if (sounds.size >= VideoSound.MOST) this else copy(sounds = sounds + VideoSound(nextSound(), a.file, 0, a.duration, level, start = at.coerceIn(0, latest)))
 /** Otro audio en el sitio de [id], entero, con su volumen, su subida y su bajada. */
 fun VideoEdit.swapSound(id: Int, a: VideoAudio) = hear(id) { it.copy(file = a.file, from = 0, to = a.duration, slope = null, skip = 0) }
-/** Repetirlo hasta el final del vídeo, o que suene una sola vez. */
-fun VideoEdit.loopSound(id: Int, on: Boolean) = hear(id) { if (it.loops == on) it else it.copy(rep = if (on) VideoSound.ENDLESS else 0, skip = 0) }
+/** Repetirlo hasta el final del vídeo, o que suene una sola vez: la vuelta con la que empieza, sin alargarse más de lo que sonaba. */
+fun VideoEdit.loopSound(id: Int, on: Boolean) = hear(id) { m -> if (m.loops == on) m else if (on) m.copy(rep = VideoSound.ENDLESS, skip = 0) else { val f = if (m.to - m.from - m.skip >= VideoClip.LEAST) m.from + m.skip else m.from; m.copy(from = f, to = min(m.to, f + m.rep), rep = 0, skip = 0) } }
 /** El principio ([left]) o el final de lo que se repite, en [t] del archivo, que dura [long]. No cambia ni dónde empieza ni hasta cuándo suena. */
 fun VideoEdit.lapSound(id: Int, left: Boolean, t: Long, long: Long) = hear(id) { m -> if (left) m.copy(from = t.coerceIn(0, max(0, m.to - VideoSound.LAP)), skip = 0) else m.copy(to = t.coerceIn(min(m.from + VideoSound.LAP, long), long), skip = 0) }
 fun VideoEdit.hear(id: Int, f: (VideoSound) -> VideoSound) = copy(sounds = sounds.map { if (it.id == id) it.turned(f(it)) else it })
@@ -104,7 +104,7 @@ fun VideoEdit.placeSound(id: Int, t: Long) = hear(id) { it.copy(start = t.coerce
 fun VideoEdit.trimSound(id: Int, left: Boolean, t: Long, long: Long) = hear(id) { m ->
     if (m.loops) { if (left) { val s = t.coerceIn(0, max(0, min(m.end - VideoClip.LEAST, max(m.start, latest)))); val by = s - m.start; m.copy(start = s, rep = m.less(by), skip = (m.skip + by).mod(m.to - m.from)) }
         // Llevado hasta el final del vídeo, se queda pegado a él aunque luego cambie.
-        else m.copy(rep = if (t >= duration) VideoSound.ENDLESS else (t - m.start).coerceAtLeast(VideoClip.LEAST)) }
+        else m.copy(rep = if (t >= duration && m.start < duration) VideoSound.ENDLESS else (t - m.start).coerceAtLeast(VideoClip.LEAST)) }
     else if (left) { val low = max(0, m.from - m.start); val top = min(m.to - VideoClip.LEAST, m.from + max(0, latest - m.start)); val f = (m.from + t - m.start).coerceIn(low, max(low, top)); m.copy(from = f, start = m.start + f - m.from) }
     else m.copy(to = (m.from + t - m.start).coerceIn(min(m.from + VideoClip.LEAST, long), long))
 }
