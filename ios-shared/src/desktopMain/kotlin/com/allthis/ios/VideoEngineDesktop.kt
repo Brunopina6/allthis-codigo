@@ -6,7 +6,7 @@ internal interface VideoFake {
     fun sound(path: String): Pair<Long?, String?>
     fun levels(path: String, step: Long): List<Float>?
     fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit)
-    fun export(plan: VideoPlan, dir: String, out: String, bits: Int, go: () -> Boolean, progress: (Float) -> Unit): String?
+    fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String?
     fun player(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit): VideoPlayer
 }
 
@@ -20,7 +20,7 @@ internal actual object VideoEngine {
     actual fun sound(path: String): Pair<Long?, String?> = fake?.sound(path) ?: (null to NO)
     actual fun levels(path: String, step: Long): List<Float>? = fake?.levels(path, step)
     actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) { fake?.frames(path, times, side, go, each) }
-    actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, go: () -> Boolean, progress: (Float) -> Unit): String? = fake?.let { return it.export(plan, dir, out, bits, go, progress) } ?: NO
+    actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String? = fake?.let { return it.export(plan, dir, out, bits, draw, go, progress) } ?: NO
 }
 
 internal actual fun videoPlayer(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit): VideoPlayer = VideoEngine.fake!!.player(onTime, onEnd, onError)

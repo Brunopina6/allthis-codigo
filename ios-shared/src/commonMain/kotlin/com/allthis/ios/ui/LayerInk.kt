@@ -21,16 +21,16 @@ import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import com.allthis.ios.data.PixelRows
+import com.allthis.ios.data.VideoDraw
+import com.allthis.ios.data.VideoInk
+import com.allthis.ios.data.VideoTone
 import kotlin.math.sqrt
 
 /** Las capas de una foto para exportarla, con el mismo dibujo que el estudio de diseño. Sin uno de sus dibujos o de sus fotos no se exporta. */
 internal class LayerInk(private val fonts: FontFamily.Resolver, private val budget: Long = IMAGE_BUDGET) : PhotoInk {
     override suspend fun ready(id: String, p: DesignPage): Pair<((InkArea) -> Inked?)?, String?> {
-        val arts = p.items.mapNotNull { it.art }
-        if (arts.isNotEmpty() && !ArtShelf.load()) return null to "No se ha podido abrir el catálogo de dibujos. El proyecto no ha cambiado; puedes reintentarlo."
-        if (arts.any { ArtShelf.find(it) == null }) return null to "La foto lleva un dibujo que no está en esta versión de AllThis. Quítalo o cámbialo por otro para exportar."
-        val texts = DesignExport.texts(p, fonts); val lost = p.items.mapNotNull { it.own }.filter { DesignFonts.family(it) == null }.map { "«${it.name}»" }.distinct()
-        val odd = if (lost.isEmpty()) null else "No se puede leer el archivo de ${lost.joinToString()}: ese texto ha salido con la letra del sistema."
+        artless(p, "La foto")?.let { return null to it }
+        val texts = DesignExport.texts(p, fonts); val odd = fontless(p)
         return { a: InkArea ->
             val sides = DesignImages.sides(p, PhotoLayers.place(p, a.fullW, a.fullH).k); val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }
             val fit = if (pixels > budget) sqrt(budget / pixels) else 1.0; val images = mutableMapOf<String, ImageBitmap>()
@@ -38,7 +38,23 @@ internal class LayerInk(private val fonts: FontFamily.Resolver, private val budg
         } to null
     }
     /** Píxeles de fotos abiertas a la vez, menos que en un diseño: aquí la foto de debajo también ocupa. */
-    companion object { const val IMAGE_BUDGET = 16_000_000L }
+    companion object { const val IMAGE_BUDGET = 16_000_000L
+        /** Qué letras propias de [p] no se pueden leer; null si están todas. */
+        internal fun fontless(p: DesignPage): String? { val lost = p.items.mapNotNull { it.own }.filter { DesignFonts.family(it) == null }.map { "«${it.name}»" }.distinct()
+            return if (lost.isEmpty()) null else "No se puede leer el archivo de ${lost.joinToString()}: ese texto ha salido con la letra del sistema." }
+        /** Por qué no se pueden dibujar los dibujos de [p]; null si están todos. */
+        internal suspend fun artless(p: DesignPage, what: String): String? { val arts = p.items.mapNotNull { it.art }
+            return if (arts.isNotEmpty() && !ArtShelf.load()) "No se ha podido abrir el catálogo de dibujos. El proyecto no ha cambiado; puedes reintentarlo." else if (arts.any { ArtShelf.find(it) == null }) "$what lleva un dibujo que no está en esta versión de AllThis. Quítalo o cámbialo por otro para exportar." else null }
+    }
+}
+
+/** Las capas de un vídeo para exportarlo, con el mismo dibujo que se ve en el editor. */
+internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk {
+    override suspend fun ready(id: String, p: DesignPage): Pair<VideoDraw?, String?> {
+        LayerInk.artless(p, "El vídeo")?.let { return null to it }
+        val texts = DesignExport.texts(p, fonts)
+        return { ids: List<Int>, w: Int, h: Int -> val q = p.copy(items = p.items.filter { it.id in ids }); VideoTone.stamp(InkRows(q, InkArea(w, h), texts), w, h) } to LayerInk.fontless(p)
+    }
 }
 
 /** La miniatura de una foto con sus capas encima. El archivo guardado lleva solo la foto; un dibujo o una foto que aquí no estén se dejan fuera de la miniatura. [clear]: con sus partes transparentes, que la miniatura guardada lleva en blanco. */

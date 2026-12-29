@@ -1,5 +1,6 @@
 package com.allthis.ios
 
+import com.allthis.ios.data.shots
 import com.allthis.ios.data.CaseFilm
 import com.allthis.ios.data.CaseFrame
 import com.allthis.ios.data.CaseSound
@@ -22,7 +23,7 @@ import kotlin.test.assertTrue
  * notarse. No dice nada de AVFoundation: eso lo prueba el iPhone simulado.
  */
 class CasosDeVideoTest {
-    private enum class Flaw { NONE, SWAPPED, LATE, SLIDES, NO_RAMP, BLACK, OLD_MIX, PITCH, LEAK, LONG_MUSIC, SHIFTED, REPEATS, NO_RIGHT, /** Sin quitar los saltos de volumen, como en 52439141952. */ GLIDES, /** Y se pierde el sonido de lo acelerado. */ MUTE_FAST, HOLES, /** El sonido añadido, siempre desde el principio de su archivo o del vídeo. */ FROM_ZERO, START_ZERO, /** Sin volver a empezar. */ ONCE, /** Cada vuelta, desde el principio aunque venga de un corte. */ NO_SKIP, /** Un hueco de 15 ms donde empieza cada uno. */ GAP }
+    private enum class Flaw { NONE, /** Lo de encima, un fotograma tarde; del revés; tapando sin dejar ver. */ OVER_LATE, OVER_FLIPPED, OVER_SOLID, SWAPPED, LATE, SLIDES, NO_RAMP, BLACK, OLD_MIX, PITCH, LEAK, LONG_MUSIC, SHIFTED, REPEATS, NO_RIGHT, /** Sin quitar los saltos de volumen, como en 52439141952. */ GLIDES, /** Y se pierde el sonido de lo acelerado. */ MUTE_FAST, HOLES, /** El sonido añadido, siempre desde el principio de su archivo o del vídeo. */ FROM_ZERO, START_ZERO, /** Sin volver a empezar. */ ONCE, /** Cada vuelta, desde el principio aunque venga de un corte. */ NO_SKIP, /** Un hueco de 15 ms donde empieza cada uno. */ GAP }
     private class Ideal(val flaw: Flaw) : VideoLab {
         private val s = VideoTime.SECOND.toDouble(); private val films = mutableMapOf<String, CaseFilm>(); private val songs = mutableMapOf<String, Pair<Int, Double>>()
         override fun film(f: CaseFilm): VideoSource { films[f.file] = f; return VideoSource(f.file, CaseFrame.W, CaseFrame.H, f.seconds * VideoTime.SECOND, 30f, f.hz != null) }
@@ -55,6 +56,14 @@ class CasosDeVideoTest {
         }
         override fun preview(plans: List<VideoPlan>) = plans.map { render(it, if (flaw == Flaw.OLD_MIX) plans[0] else it) }
         override fun export(plan: VideoPlan) = render(plan)
+        override fun exportOver(plan: VideoPlan, page: com.allthis.ios.data.DesignPage): CaseTake {
+            val draw = kotlinx.coroutines.runBlocking { com.allthis.ios.ui.VideoLayerInk(androidx.compose.ui.text.font.createFontFamilyResolver()).ready("prueba", page) }.first!!; val k = render(plan); val l = plan.shots; val got = mutableMapOf<List<Int>, com.allthis.ios.data.VideoStamp>()
+            return CaseTake(k.duration, k.frames.map { f -> val at = f.at - if (flaw == Flaw.OVER_LATE) plan.frame else 0; val q = plan.parts.last { it.start <= f.at + 1 }; val s = got.getOrPut(l.last { it.start <= maxOf(0, at) + 1 }.ids) { draw(l.last { it.start <= maxOf(0, at) + 1 }.ids, plan.width, plan.height)!! }
+                val under = CaseFrame.paint(films.getValue(q.file).corners, f.number); fun old(x: Double, y: Double) = ((y * CaseFrame.H).toInt() * CaseFrame.W + (x * CaseFrame.W).toInt()).let { i -> (2 downTo 0).map { under[i * 4 + it].toInt() and 255 } }
+                val plus = f.light - CaseFrame.of(f.at, ::old).light
+                CaseFrame.of(f.at) { x, y -> val px = (x * CaseFrame.W).toInt(); val py = (y * CaseFrame.H).toInt(); val was = old(x, y).map { minOf(255, it + plus) }
+                    val sx = px - s.x; val sy = (if (flaw == Flaw.OVER_FLIPPED) CaseFrame.H - 1 - py else py) - s.y; if (sx !in 0 until s.w || sy !in 0 until s.h) was else { val o = (sy * s.w + sx) * 4; val a = if (flaw == Flaw.OVER_SOLID && s.px[o + 3].toInt() != 0) 255 else s.px[o + 3].toInt() and 255; was.mapIndexed { c, v -> minOf(255, (s.px[o + 2 - c].toInt() and 255) + v * (255 - a) / 255) } } } }, k.sound)
+        }
     }
 
     @Test fun conUnMotorIdealNoHayFallos() { val l = mutableListOf<String>(); val n = VideoCases(Ideal(Flaw.NONE)) { l += it }.run(); assertEquals(0, n, l.filter { it.startsWith("FALLO") }.joinToString("\n")); assertTrue(l.count { it.startsWith("OK ") } > 120, "${l.size}") }
@@ -62,6 +71,6 @@ class CasosDeVideoTest {
     @Test fun losSaltosDeVolumenFallanIgualQueEnIOS() { val l = mutableListOf<String>(); VideoCases(Ideal(Flaw.GLIDES)) { l += it }.run()
         for (x in listOf("volumen por trozos, exportado: b.mov suena a -2.5 dB", "volumen por trozos, exportado: c.mov, en silencio, a -12.0 dB", "volumen por trozos, exportado: a.mov suena a -6.0 dB", "volumen por trozos, exportado: en el corte de 3000 ms, el sonido cambia a [ninguna parte]", "velocidad y volumen, exportado: b.mov suena a -2.5 dB", "subida y bajada, exportado: el siguiente, entero (-6.0 dB)", "dividido en la subida, exportado: el siguiente, entero (-6.0 dB)")) assertTrue(l.any { it.startsWith("FALLO $x") }, "$x\n" + l.filter { it.startsWith("FALLO") }.joinToString("\n")) }
     /** Cada defecto se nota, y donde toca. */
-    @Test fun cadaDefectoSeNota() { for ((f, where) in mapOf(Flaw.SWAPPED to "orden", Flaw.LATE to "orden", Flaw.SLIDES to "mudo en medio", Flaw.NO_RAMP to "subida y bajada", Flaw.BLACK to "orden", Flaw.OLD_MIX to "volumen por trozos", Flaw.PITCH to "velocidad", Flaw.LEAK to "sonidos distintos", Flaw.LONG_MUSIC to "música corta", Flaw.SHIFTED to "orden", Flaw.REPEATS to "orden", Flaw.NO_RIGHT to "sonidos distintos", Flaw.GLIDES to "volumen por trozos", Flaw.MUTE_FAST to "velocidad", Flaw.HOLES to "orden", Flaw.FROM_ZERO to "varios sonidos", Flaw.START_ZERO to "varios sonidos", Flaw.GAP to "sonido dividido", Flaw.ONCE to "repetido", Flaw.NO_SKIP to "repetido y dividido")) {
+    @Test fun cadaDefectoSeNota() { for ((f, where) in mapOf(Flaw.OVER_LATE to "encima", Flaw.OVER_FLIPPED to "encima", Flaw.OVER_SOLID to "encima", Flaw.SWAPPED to "orden", Flaw.LATE to "orden", Flaw.SLIDES to "mudo en medio", Flaw.NO_RAMP to "subida y bajada", Flaw.BLACK to "orden", Flaw.OLD_MIX to "volumen por trozos", Flaw.PITCH to "velocidad", Flaw.LEAK to "sonidos distintos", Flaw.LONG_MUSIC to "música corta", Flaw.SHIFTED to "orden", Flaw.REPEATS to "orden", Flaw.NO_RIGHT to "sonidos distintos", Flaw.GLIDES to "volumen por trozos", Flaw.MUTE_FAST to "velocidad", Flaw.HOLES to "orden", Flaw.FROM_ZERO to "varios sonidos", Flaw.START_ZERO to "varios sonidos", Flaw.GAP to "sonido dividido", Flaw.ONCE to "repetido", Flaw.NO_SKIP to "repetido y dividido")) {
         val l = mutableListOf<String>(); assertTrue(VideoCases(Ideal(f)) { l += it }.run() > 0, "$f no se nota"); assertTrue(l.any { it.startsWith("FALLO $where") }, "$f: " + l.filter { it.startsWith("FALLO") }.take(4)) } }
 }

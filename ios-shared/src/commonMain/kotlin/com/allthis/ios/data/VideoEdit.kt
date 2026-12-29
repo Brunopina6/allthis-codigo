@@ -115,6 +115,8 @@ data class VideoEdit(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val sounds: List<VideoSound> = emptyList(),
     /** A qué parte de su volumen baja todo lo demás mientras se habla; null, no baja. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val duck: Float? = null,
+    /** Textos, dibujos y formas encima, cada cosa con su tiempo. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val layers: VideoLayers? = null,
 ) {
     val duration: Long get() = clips.sumOf { it.length }
     fun index(id: Int?) = clips.indexOfFirst { it.id == id }
@@ -130,7 +132,9 @@ data class VideoEdit(
     private fun fresh() = (clips.maxOfOrNull { it.id } ?: 0) + 1
     /** [n] tiene otro principio ([start]) u otro final. */
     private fun recut(i: Int, start: Boolean, n: VideoClip) = set(i, if (n == clips[i]) n else n.copy(slope = n.slope?.redone(start)).clamped())
-    private fun set(i: Int, vararg c: VideoClip) = copy(clips = clips.take(i) + c + clips.drop(i + 1))
+    private fun set(i: Int, vararg c: VideoClip) = with(clips.take(i) + c + clips.drop(i + 1))
+    /** Con otros trozos, y las capas cada una con el suyo. */
+    private fun with(l: List<VideoClip>) = copy(clips = l).hooked(clips)
 
     /** Detrás de [after], o al final. */
     fun add(s: VideoSource, after: Int = clips.lastIndex): VideoEdit = if (clips.size >= LIMIT || s.duration < VideoClip.LEAST) this else { val c = VideoClip(fresh(), s.file, 0, s.duration); val i = after.coerceIn(-1, clips.lastIndex) + 1; copy(clips = clips.take(i) + c + clips.drop(i)) }
@@ -151,7 +155,7 @@ data class VideoEdit(
     private fun snap(t: Long, s: VideoSource) = (t.toDouble() / s.frame).roundToLong() * s.frame
 
     fun move(i: Int, to: Int): VideoEdit = if (i !in clips.indices || to !in clips.indices || i == to) this else copy(clips = clips.toMutableList().also { it.add(to, it.removeAt(i)) })
-    fun remove(i: Int): VideoEdit = if (i !in clips.indices) this else copy(clips = clips.filterIndexed { n, _ -> n != i })
+    fun remove(i: Int): VideoEdit = if (i !in clips.indices) this else with(clips.filterIndexed { n, _ -> n != i })
     fun duplicate(i: Int): VideoEdit = if (i !in clips.indices || clips.size >= LIMIT) this else set(i, clips[i], clips[i].copy(id = fresh()))
     fun speed(i: Int, v: Float): VideoEdit { val c = clips.getOrNull(i) ?: return this; if (v.isNaN()) return this; val top = min(VideoClip.FASTEST, ((c.to - c.from) / VideoClip.LEAST.toDouble()).toFloat()); val n = c.copy(speed = v.coerceIn(min(VideoClip.SLOWEST, top), max(VideoClip.SLOWEST, top))); return set(i, if (n == c) c else n.copy(slope = null)) }
     /** La velocidad de [i], en todos; cada uno, hasta donde puede. */
@@ -167,8 +171,11 @@ data class VideoEdit(
     fun colorAll(i: Int): VideoEdit { val c = clips.getOrNull(i) ?: return this; return copy(clips = clips.map { it.copy(color = c.color) }) }
 
     /** Los trozos de [file], con [s]: el mismo momento si llega; si no, lo más parecido que quepa. */
-    fun instead(file: String, s: VideoSource) = copy(clips = clips.map { if (it.file == file) it.onto(s) else it })
+    fun instead(file: String, s: VideoSource) = with(clips.map { if (it.file == file) it.onto(s) else it })
     fun instead(file: String, a: VideoAudio) = copy(sounds = sounds.map { if (it.file == file) it.onto(a) else it })
+
+    /** Sin lo que usa la copia [file]. */
+    fun without(file: String) = with(clips.filter { it.file != file }).let { e -> e.copy(sounds = e.sounds.filter { it.file != file }) }
 
     /** Lo leído de un archivo, sin nada imposible: un trozo de un vídeo que no está o que no cuadra se cambia lo justo o se quita. */
     fun sane(sources: List<VideoSource>, audios: List<VideoAudio> = emptyList()): VideoEdit {
@@ -179,7 +186,7 @@ data class VideoEdit(
             val v = if (c.speed.isNaN()) 1f else c.speed.coerceIn(VideoClip.SLOWEST, VideoClip.FASTEST); val to = c.to.coerceIn(0, s.duration); val from = c.from.coerceIn(0, to)
             val id = if (c.id > 0 && seen.add(c.id)) c.id else { while (!seen.add(next)) next++; next }
             c.copy(id = id, from = from, to = to, speed = v).clamped().takeIf { it.length > 0 }
-        })
+        }, layers = layers?.let { VideoLayers.clean(it.page, it.spans) }).hooked(clips)
     }
 
     companion object { const val LIMIT = 200; val SHAPES = listOf("9:16", "4:5", "1:1", "16:9", "3:4", "2:3") }
@@ -195,7 +202,9 @@ data class VideoHistory(val states: List<VideoEdit> = listOf(VideoEdit()), val a
     fun redo() = if (canRedo) copy(at = at + 1) else this
     fun each(f: (VideoEdit) -> VideoEdit) = copy(states = states.map(f))
     /** Los archivos que usa algún paso: los demás se pueden quitar. */
-    val files: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.clips.map { it.file } + e.sounds.map { it.file } }
+    val files: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.clips.map { it.file } + e.sounds.map { it.file } + e.layers?.page?.items.orEmpty().flatMap { i -> listOfNotNull(i.file) + i.own?.faces.orEmpty().map { it.file } } }
+    /** Las capas de cada paso. */
+    internal val pages: List<DesignPage> get() = states.mapNotNull { it.layers?.page }
     fun sane(sources: List<VideoSource>, audios: List<VideoAudio> = emptyList()) = if (states.isEmpty()) VideoHistory() else VideoHistory(states.map { it.sane(sources, audios) }, at.coerceIn(0, states.size - 1))
     companion object { const val MAX = 100 }
 }

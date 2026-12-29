@@ -25,7 +25,7 @@ final class VideoCutsTests: XCTestCase {
         guard alive else { return XCTFail("La app se ha cerrado durante la prueba de trozos. Lo último: \(lines.split(separator: "\n").last ?? "nada")") }
         let wrong = lines.split(separator: "\n").filter { !$0.hasPrefix("OK ") && !$0.hasPrefix("DATO ") }.joined(separator: "\n")
         XCTAssertEqual(result.label, "FIN 0 fallos", wrong)
-        for name in ["control", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color"] {
+        for name in ["control", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color", "encima"] {
             XCTAssertTrue(lines.contains("DATO \(name): "), "No se ha probado «\(name)»")
         }
         XCTAssertTrue(lines.contains("vista previa") && lines.contains("exportado"), "No se ha probado todo")

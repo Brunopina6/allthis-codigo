@@ -1,5 +1,19 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo 4f, primera parte: textos, pegatinas y formas encima (hecho en el PC, sin ver en iOS)
+- Texto, pegatinas, iconos, ilustraciones, formas y textos con diseño encima del vídeo, cada cosa con su tiempo. Es el mismo dibujo y las mismas herramientas de Foto y Diseño. Hasta 40.
+- Van con la imagen: si se mueve, se recorta o se acelera el trozo, siguen en su momento. «Todo el vídeo» no depende de ningún trozo. Al quitar un trozo se va lo que llevaba encima, con aviso, y Deshacer trae las dos cosas.
+- Tienen su fila bajo el vídeo: se arrastran y se recortan con el dedo, o con «Cuándo se ve», por fotogramas.
+- La vista las dibuja la pantalla sobre el reproductor; en el archivo las pone el compositor propio. Si no se pueden dibujar, no se exporta: nunca un vídeo sin su texto. Un proyecto con capas pasa a la versión 6: una versión anterior dice que no puede abrirlo y no lo toca.
+- Pruebas en Windows: `VideoCapasTest` 16, `CasosDeVideoTest` 3 con el caso nuevo «encima», y las de vídeo, foto y diseño de alrededor, bien. Capturas revisadas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- Revisión aparte, antes de guardar: sin pérdida de datos; dos fallos serios corregidos (un texto puesto en un corte podía ir con el trozo anterior, y «Todo el vídeo» dependía del primero) y otros seis menores.
+- **Pendiente:** el caso en el iPhone simulado (orientación, tono y fotograma exacto en el que aparecen); la memoria con capas en 4K, estimada en 130–160 MB más al cambiar de capa y sin medir; y verlo en el iPhone 13 Pro Max. Foto encima del vídeo: segunda parte.
+
+## 29-dic-2026 · Batería entera sobre `38acbbf`: un fallo, corregido
+- 261 clases y 3.561 pruebas: 3.555 bien, 1 mal, 5 omitidas (dos necesitan red o archivos reales; tres son capturas de Foto que solo se piden a mano).
+- El fallo: `ArquitecturaTest.ningunCruceNuevoEntreModulos`. El vídeo usaba una pieza de las copias de seguridad para pedir a iOS un rato para terminar. Pasa a la base común en `7e9e606`, sin relajar la prueba.
+- La batería entera no se ha repetido sobre `7e9e606`; toca sobre el commit que se suba.
+
 ## 29-dic-2026 · Vídeo 4e, segunda parte: bajar la música al hablar (hecho en el PC, sin oír en iOS)
 - «Lo demás, al hablar»: la música y el sonido de los vídeos bajan al tanto por ciento elegido mientras se habla, y vuelven a subir. Baja un quinto de segundo antes de la primera palabra y sube en medio segundo; respirar no la hace subir.
 - Dónde se habla sale de medir la grabación: lo que destaca de su propio ruido de fondo. No distingue una voz de otro sonido fuerte. Un audio traído también vale: «Es una voz».

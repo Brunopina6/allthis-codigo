@@ -123,23 +123,28 @@ internal class LayerView {
     var note by mutableStateOf<String?>(null)
 }
 
-/**
- * Las capas de una foto mientras se editan: los mismos objetos que el estudio de diseño. Aquí se decide qué cambia; guardar, deshacer y
- * dibujar la foto es del editor ([change] en vivo y [commit] al soltar).
- */
-internal class LayerDesk(
-    val view: LayerView, private val measurer: TextMeasurer, private val photo: PhotoProject,
-    private val current: () -> PhotoEdit, private val live: () -> PhotoEdit?, private val change: (PhotoEdit) -> Unit, private val commit: () -> Unit,
-) {
+/** Las capas de una foto como página, con la forma que tendrá el archivo. */
+internal class PhotoPaper(private val photo: PhotoProject) {
     private var shape: PhotoEdit? = null; private var size = 0 to 0
-
-    /** La página de [e], con la forma que tendrá el archivo. */
     fun page(e: PhotoEdit): DesignPage {
         val s = e.onlyShape(); if (s != shape) { size = PhotoGeometry.plan(photo.width, photo.height, s).let { it.width to it.height }; shape = s }
         return e.layers?.let { PhotoLayers.recast(it, size.first, size.second) } ?: PhotoLayers.page(size.first, size.second)
     }
-    fun base() = page(current())
-    fun page() = page(live() ?: current())
+}
+
+/**
+ * Las capas de una foto o de un vídeo mientras se editan: los mismos objetos que el estudio de diseño. Aquí se decide qué cambia; guardar, deshacer y
+ * dibujar lo de debajo es del editor ([change] en vivo y [commit] al soltar).
+ */
+internal class LayerDesk(
+    val view: LayerView, private val measurer: TextMeasurer,
+    /** Las capas guardadas y, si hay algo a medias, cómo van. */
+    private val saved: () -> DesignPage, private val live: () -> DesignPage?, private val change: (DesignPage) -> Unit, private val commit: () -> Unit, val most: Int = PhotoLayers.LIMIT, private val what: String = "una foto",
+    /** Quien copia las capas pedidas y dice cuáles son las nuevas, si no basta con copiar los objetos. */
+    private val twin: ((Set<Int>) -> Set<Int>)? = null,
+) {
+    fun base() = saved()
+    fun page() = live() ?: saved()
     val item: DesignItem? get() = view.selected.singleOrNull()?.let(page()::item)
 
     private fun fit(p: DesignPage, ids: Set<Int>, was: DesignPage) = p.copy(items = p.items.map { i ->
@@ -147,11 +152,11 @@ internal class LayerDesk(
         val w = was.item(i.id); if (i.id !in ids || i.locked || w != null && i.copy(x = w.x, y = w.y, rotation = w.rotation) == w) i else DesignDraw.fitted(i, measurer)
     })
     /** Mientras se arrastra. */
-    fun put(p: DesignPage, ids: Set<Int> = view.selected) = change((live() ?: current()).copy(layers = fit(p, ids, base())))
+    fun put(p: DesignPage, ids: Set<Int> = view.selected) = change(fit(p, ids, base()))
     fun edit(ids: Set<Int> = view.selected, f: (DesignItem) -> DesignItem) = put(ids.fold(page()) { p, i -> p.edit(i, f) }, ids)
     fun done() { view.guides = null to null; commit() }
     /** Un cambio de una vez, con su paso en el historial. */
-    fun now(f: (DesignPage) -> DesignPage) { done(); change(current().copy(layers = f(base()))); commit() }
+    fun now(f: (DesignPage) -> DesignPage) { done(); change(f(base())); commit() }
 
     fun drop() { view.selected = emptySet(); view.several = false; view.note = null }
     /** Empezar o dejar de elegir varias. Al dejarlo, lo elegido sigue elegido. */
@@ -159,14 +164,14 @@ internal class LayerDesk(
     /** Tras deshacer puede que lo elegido ya no exista. */
     fun tidy() { val p = base(); view.selected = view.selected.filter { p.item(it) != null }.toSet() }
     fun pick(id: Int, whole: Boolean) { view.note = null; val g = if (whole || view.several) base().withGroup(id) else setOf(id); view.selected = if (!view.several) g else if (view.selected.containsAll(g)) view.selected - g else view.selected + g }
-    private fun room(n: Int): Boolean { val ok = base().items.size + n <= PhotoLayers.LIMIT; view.note = if (ok) null else "Caben hasta ${PhotoLayers.LIMIT} capas en una foto. Quita alguna para añadir más."; return ok }
-    val full: Boolean get() = page().items.size >= PhotoLayers.LIMIT
+    private fun room(n: Int): Boolean { val ok = base().items.size + n <= most; view.note = if (ok) null else "Caben hasta $most capas en $what. Quita alguna para añadir más."; return ok }
+    val full: Boolean get() = page().items.size >= most
 
     fun add(i: DesignItem) { if (!room(1)) return; now { it.plus(DesignDraw.fitted(Designs.sane(i), measurer)) }; view.selected = setOfNotNull(base().items.lastOrNull()?.id); view.several = false; view.tool = ItemTool.CONTENT }
     fun addAll(l: List<DesignItem>) { if (!room(l.size)) return; var new = emptySet<Int>(); now { p -> p.receive(l.map { DesignDraw.fitted(Designs.sane(it), measurer) }).let { (q, n) -> new = n; q } }; view.selected = new; view.several = false; view.tool = ItemTool.CONTENT }
     /** Blanco y con sombra: se lee sobre casi cualquier foto. */
     fun write(w: Writing) = if (w.id == null) add(Designs.text(base(), w.text).copy(color = 0xFFFFFFFF, shadow = DesignShadow(alpha = 0.6f, blur = 0.12f, distance = 0.03f))) else now { p -> val q = p.edit(w.id) { it.copy(text = w.text) }; fit(q, setOf(w.id), p) }
-    fun duplicate() { if (!room(view.selected.size)) return; var new = emptySet<Int>(); now { p -> p.duplicated(view.selected).let { (q, n) -> new = n; q } }; if (new.isNotEmpty()) view.selected = new }
+    fun duplicate() { if (!room(view.selected.size)) return; var new = emptySet<Int>(); if (twin != null) { done(); new = twin.invoke(view.selected) } else now { p -> p.duplicated(view.selected).let { (q, n) -> new = n; q } }; if (new.isNotEmpty()) view.selected = new }
     fun remove() { val ids = view.selected; now { it.without(ids) }; tidy() }
     fun lock(ids: Set<Int> = view.selected) { val on = base().canMove(ids); now { it.locked(ids, on) } }
 }
@@ -269,7 +274,7 @@ private fun LayerChip(label: String, says: String, tag: String, on: Boolean, fix
     }
 }
 
-private fun iconOf(t: ItemTool, i: DesignItem): ImageVector = when (t) {
+internal fun iconOf(t: ItemTool, i: DesignItem): ImageVector = when (t) {
     ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) AllThisIcons.Edit else if (i.kind == DesignKind.IMAGE) AllThisIcons.Image else Icons.Outlined.Category
     ItemTool.FONT -> Icons.Outlined.FontDownload; ItemTool.COLOR -> Icons.Outlined.Palette; ItemTool.SIZE -> Icons.Outlined.AspectRatio; ItemTool.PLACE -> Icons.Outlined.OpenWith
     ItemTool.EFFECTS -> Icons.Outlined.AutoAwesome; ItemTool.OPACITY -> Icons.Outlined.Opacity; ItemTool.STYLE -> AllThisIcons.Star

@@ -20,8 +20,8 @@ data class VideoProject(
     val edit: VideoEdit get() = history.current
     fun source(file: String) = sources.firstOrNull { it.file == file }
     fun audio(file: String) = audios.firstOrNull { it.file == file }
-    /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar, o la pondría toda desde el principio o una sola vez, o no la bajaría al hablar. */
-    val needs: Int get() = if (history.states.any { it.duck != null }) 5 else if (history.states.any { e -> e.sounds.any { it.loops } }) 4 else if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
+    /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar, o la pondría toda desde el principio o una sola vez, o no la bajaría al hablar, o quitaría lo que va encima. */
+    val needs: Int get() = if (history.states.any { it.layers != null }) 6 else if (history.states.any { it.duck != null }) 5 else if (history.states.any { e -> e.sounds.any { it.loops } }) 4 else if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
 }
 
 /** [cut]: al leerlo se ha quitado algún trozo que no se entendía, o no queda ningún paso con vídeos. */
@@ -37,7 +37,7 @@ object VideoProjects {
     /** Vídeos distintos en un proyecto. */
     const val SOURCES = 50
     /** Lo más nuevo que se entiende. */
-    private const val VERSION = 5
+    private const val VERSION = 6
     /** Un proyecto del que se ha quitado algo al leerlo se conserva también como estaba, con este principio y su fecha. */
     private const val BEFORE = "antes-"
     /** Lo primero que se lee: el resto de un proyecto más nuevo puede no entenderse. */
@@ -124,7 +124,7 @@ object VideoProjects {
         if (AppDisk.list(dir(p.id)).any { nameOf(it.path).startsWith(BEFORE) }) return p
         val used = p.history.files; val q = p.copy(sources = p.sources.filter { it.file in used }, audios = p.audios.filter { it.file in used })
         if (q.sources.isEmpty() || (q != p && save(q).isFailure)) return p
-        AppDisk.list(dir(p.id)).forEach { f -> val n = nameOf(f.path); if ((safeFile(n) || safeSound(n)) && n !in used) AppDisk.delete(f.path) }
+        AppDisk.list(dir(p.id)).forEach { f -> val n = nameOf(f.path); if ((safeFile(n) || safeSound(n) || DesignLetters.safeFile(n)) && n !in used) AppDisk.delete(f.path) }
         return q
     }
 
@@ -136,7 +136,8 @@ object VideoProjects {
         if (!safeId(p.id)) return Result.failure(IllegalArgumentException("Proyecto no válido"))
         // Sin ningún vídeo en su carpeta el proyecto ya no existe: guardar volvería a crearla.
         if (if (mending) !AppDisk.exists(dir(p.id) + "/" + FILE) else p.sources.none { AppDisk.exists(dir(p.id) + "/" + it.file) }) return Result.failure(IllegalStateException("Faltan los vídeos del proyecto: no se puede guardar."))
-        return if (AppDisk.writeText(dir(p.id) + "/" + FILE, json.encodeToString(VideoProject.serializer(), p.copy(version = p.needs)))) Result.success(Unit)
+        // Las letras propias van con el proyecto: una copia de seguridad o «Mi estilo» vacío no lo dejan sin ellas.
+        return if (DesignLetters.settle(dir(p.id), listOfNotNull(p.edit.layers?.page), p.history.pages) && AppDisk.writeText(dir(p.id) + "/" + FILE, json.encodeToString(VideoProject.serializer(), p.copy(version = p.needs)))) Result.success(Unit)
         else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
     }
 
@@ -148,7 +149,8 @@ object VideoProjects {
         val damaged = VideoEntry(id, null, "El archivo del proyecto está dañado; no se ha tocado")
         if (p == null || p.sources.isEmpty() || p.sources.any { !safeFile(it.file) || it.width < 1 || it.height < 1 || it.duration < 1 } || p.audios.any { !safeSound(it.file) || it.duration < 1 }) return damaged
         if (p.id != id) return VideoEntry(id, null, "El proyecto no coincide con su carpeta")
-        val q = p.copy(history = p.history.sane(p.sources, p.audios)); val cut = p.history.states.indices.any { val a = p.history.states[it]; val b = q.history.states[it]; a.clips.size != b.clips.size || a.sounds.size != b.sounds.size } || q.history.states.all { it.clips.isEmpty() }
+        val q = p.copy(history = p.history.sane(p.sources, p.audios)); val cut = p.history.states.indices.any { val a = p.history.states[it]; val b = q.history.states[it]; a.clips.size != b.clips.size || a.sounds.size != b.sounds.size || a.layers?.page?.items.orEmpty().size != b.layers?.page?.items.orEmpty().size } || q.history.states.all { it.clips.isEmpty() }
+        DesignLetters.saw(dir(id), DesignLetters.used(q.history.pages))
         // Solo cuentan los que se usan ahora o a los que se puede volver.
         fun gone(f: String) = f in q.history.files && !AppDisk.exists(dir(id) + "/" + f)
         val away = (p.sources.map { it.file } + p.audios.map { it.file }).filter(::gone); val mute = away.count(::safeSound); val lost = away.size - mute
@@ -173,7 +175,7 @@ object VideoProjects {
         val e = load(id); val p = e.project ?: return e.problem; if (file !in e.lost) return null
         if (!canDrop(e, file)) return "Es el único vídeo del proyecto: elige otro en su lugar."
         if (!keep(e)) return "No hay sitio para guardar antes una copia de cómo estaba. No se ha cambiado nada."
-        return write(p.copy(sources = p.sources.filter { it.file != file }, audios = p.audios.filter { it.file != file }, updatedAt = now, history = p.history.each { h -> h.copy(clips = h.clips.filter { it.file != file }, sounds = h.sounds.filter { it.file != file }) }), mending = true).exceptionOrNull()?.message
+        return write(p.copy(sources = p.sources.filter { it.file != file }, audios = p.audios.filter { it.file != file }, updatedAt = now, history = p.history.each { it.without(file) }), mending = true).exceptionOrNull()?.message
     }
 
     /** Antes de poder guardar encima, lo que hay en el disco se copia tal cual. */
@@ -186,6 +188,7 @@ object VideoProjects {
     private val unsaved = mutableMapOf<String, VideoProject>()
     fun keepUnsaved(p: VideoProject) { unsaved[p.id] = p }
     fun dropUnsaved(id: String) { unsaved.remove(id) }
+    internal fun waiting(): Collection<VideoProject> = unsaved.values
     /** Abre [id] con lo que quedara sin guardar. El segundo valor dice por qué sigue sin poderse guardar. */
     fun open(id: String): Pair<VideoEntry, String?> {
         val p = unsaved[id] ?: return load(id).let { if (it.cut && it.problem == null && !keep(it)) VideoEntry(id, null, "Hay trozos que no se pueden leer, y no hay sitio para guardar antes una copia de cómo estaba") else it } to null
@@ -202,7 +205,7 @@ object VideoProjects {
     /** Otro proyecto como está [p] ahora: sin los pasos anteriores y solo con los vídeos y el audio que usa. Fuera del hilo de la interfaz. */
     fun duplicate(p: VideoProject, now: Long = Store.now(), space: DiskSpace? = AppDisk.space()): Result<VideoProject> {
         if (!safeId(p.id)) return no("Proyecto no válido")
-        val h = VideoHistory(listOf(p.edit)); val used = h.files; if (p.edit.clips.isEmpty()) return no("No tiene ningún vídeo que copiar.")
+        val h = VideoHistory(listOf(p.edit)); /* Una letra que ya no está en ningún sitio no impide copiar: ese texto sale con la del sistema. */ val used = h.files.filter { !DesignLetters.safeFile(it) || AppDisk.exists(dir(p.id) + "/" + it) }.toSet(); if (p.edit.clips.isEmpty()) return no("No tiene ningún vídeo que copiar.")
         val c = p.copy(id = "v$now-" + (1000..9999).random(), name = ProjectCopy.name(p.name), createdAt = now, updatedAt = now, history = h, sources = p.sources.filter { it.file in used }, audios = p.audios.filter { it.file in used })
         // Sin la protección de las fotos, como los originales: exportar sigue con el iPhone bloqueado.
         return ProjectCopy.make(dir(p.id), dir(c.id), used, false, space) { write(c).isSuccess }?.let { no(it) } ?: Result.success(c)
@@ -219,7 +222,7 @@ object VideoProjects {
     /** Borra el proyecto y sus copias. Los vídeos de Fotos no se tocan. */
     fun delete(id: String): Boolean {
         if (!safeId(id)) return false
-        AppDisk.list(dir(id)).forEach { AppDisk.delete(it.path) }; AppDisk.delete(dir(id))
+        AppDisk.list(dir(id)).forEach { AppDisk.delete(it.path) }; AppDisk.delete(dir(id)); DesignLetters.erased()
         return AppDisk.list(dir(id)).isEmpty()
     }
 }
@@ -230,22 +233,28 @@ internal object VideoExport {
     val words = ExportWords("Preparando el vídeo…", { "Vídeo preparado para compartir ($it)." }, { "Guardado en Fotos como un vídeo nuevo ($it). Los originales no han cambiado." })
     private val turn = Mutex()
     /** De uno en uno: el motor tarda en soltar uno cancelado, y dos vídeos 4K a la vez no caben en memoria. */
-    suspend fun one(p: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit): ExportResult = turn.withLock { withContext(Dispatchers.Default) { render(p, r, cancelled, say) } }
+    suspend fun one(p: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit, ink: VideoInk? = null): ExportResult {
+        // Antes de cambiar de hilo: las letras se miden en el de la interfaz.
+        val (draw, no) = if (p.edit.layers == null) null to null else VideoPlan.of(p.edit, p.sources)?.let { ink?.ready(p.id, p.edit.sheet(it)) } ?: (null to null)
+        return turn.withLock { withContext(Dispatchers.Default) { render(p, r, cancelled, say, draw = draw, why = no) } }
+    }
 
     /** Escribe el montaje en un archivo temporal nuevo. Fuera del hilo principal. */
-    fun render(given: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit, now: Long = Store.now()): ExportResult {
+    fun render(given: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit, now: Long = Store.now(), draw: VideoDraw? = null, why: String? = null): ExportResult {
         val p = VideoProjects.listened(given); val plan = VideoPlan.of(p.edit, p.sources, exact = r.size.short, audios = p.audios); fun no(t: String) = ExportResult(null, plan?.width ?: 0, plan?.height ?: 0, 0, t)
         if (plan == null) return no(if (VideoPlan.of(p.edit, p.sources) == null) "No hay nada que exportar. Añade un vídeo." else "Con la forma de ahora, el vídeo no cabe en ${r.size.label}. Elige otro tamaño.")
+        // Nunca un archivo sin el texto o los dibujos que lleva el vídeo.
+        if (plan.over.isNotEmpty() && draw == null) return no((why ?: VideoInk.NONE) + " El proyecto no ha cambiado; puedes reintentarlo.")
         val need = VideoSizes.room(plan, r.weight, VideoSizes.sounds(plan, p.sources))
         AppDisk.space()?.let { s -> val left = s.important ?: s.free; if (left < need) return no("No hay espacio libre suficiente: hacen falta unos ${SizeFormat.bytes(need)} y quedan ${SizeFormat.bytes(left)}. El proyecto no ha cambiado: libera espacio, o elige menos tamaño o calidad.") }
         if (cancelled()) return no(PhotoExport.CANCELLED)
         val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "video-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "video" }}-$now.mp4"; var told = -1
-        val err = try { VideoEngine.export(plan, VideoProjects.dir(p.id), out, VideoSizes.bits(plan, r.weight), { !cancelled() }) { f -> val n = (f * 100).toInt().coerceIn(0, 100); if (n != told) { told = n; say("Exportando el vídeo: $n %") } } } catch (_: Exception) { "No se ha podido exportar." }
+        val err = try { VideoEngine.export(plan, VideoProjects.dir(p.id), out, VideoSizes.bits(plan, r.weight), draw, { !cancelled() }) { f -> val n = (f * 100).toInt().coerceIn(0, 100); if (n != told) { told = n; say("Exportando el vídeo: $n %") } } } catch (_: Exception) { "No se ha podido exportar." }
         if (cancelled()) { PhotoExport.discard(out); return no(PhotoExport.CANCELLED) }
         if (err != null) { PhotoExport.discard(out); return no("$err El proyecto no ha cambiado; puedes reintentarlo.") }
         // Lo escrito se vuelve a leer: tiene que ser un vídeo, de esas medidas y con esa duración.
         val made = try { VideoEngine.info(out).first } catch (_: Exception) { null }; val bytes = AppDisk.size(out) ?: 0
         if (made == null || bytes <= 0 || made.width != plan.width || made.height != plan.height || kotlin.math.abs(made.duration - plan.duration) > VideoTime.SECOND / 5) { PhotoExport.discard(out); return no("El vídeo exportado no ha salido bien. El proyecto no ha cambiado; puedes reintentarlo.") }
-        return ExportResult(out, plan.width, plan.height, bytes, null, what = { "${plan.width} × ${plan.height} · ${VideoTime.text(plan.duration)} · pesa ${SizeFormat.bytes(bytes)}" })
+        return ExportResult(out, plan.width, plan.height, bytes, null, note = why.takeIf { plan.over.isNotEmpty() }, what = { "${plan.width} × ${plan.height} · ${VideoTime.text(plan.duration)} · pesa ${SizeFormat.bytes(bytes)}" })
     }
 }

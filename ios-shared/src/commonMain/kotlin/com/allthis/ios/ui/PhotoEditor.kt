@@ -202,7 +202,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
         val ids = h.current.layers?.items.orEmpty().map { it.id }; layerView.selected = layerView.selected.filter { it in ids }.toSet()
         if (layerView.selected.isEmpty() && tab in setOf("capa", "varios")) tab = ""
     }
-    val layers = remember(id, measurer, layerView) { LayerDesk(layerView, measurer, loaded, { project.history.current }, { live }, ::change, { commit() }) }
+    val layers = remember(id, measurer, layerView) { val paper = PhotoPaper(loaded); LayerDesk(layerView, measurer, { paper.page(project.history.current) }, { live?.let(paper::page) }, { p -> change((live ?: project.history.current).copy(layers = p)) }, { commit() }) }
     /** A otro sitio del editor: lo que estaba a medias se guarda. */
     fun go(to: String) { commit(); find.stop(); corners.stop(); before = false; layerView.guides = null to null; tall = false; if (to !in LAYER_TABS) { layerView.several = false; layerView.note = null }; tab = to }
     /** Al fondo directamente: el de lo ya encontrado o, si aún no se ha buscado, a encontrar el sujeto. */

@@ -2,27 +2,35 @@ package com.allthis.ios.data
 
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.useContents
+import kotlinx.cinterop.usePinned
 import platform.AVFoundation.AVAsynchronousVideoCompositionRequest
 import platform.CoreGraphics.CGAffineTransform
 import platform.CoreGraphics.CGAffineTransformConcat
 import platform.CoreGraphics.CGAffineTransformMake
+import platform.CoreGraphics.CGAffineTransformMakeScale
+import platform.CoreGraphics.CGAffineTransformMakeTranslation
 import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.CGSizeMake
 import platform.CoreImage.CIColor
 import platform.CoreImage.CIContext
 import platform.CoreImage.CIImage
 import platform.CoreImage.CIRenderDestination
 import platform.CoreImage.kCIContextCacheIntermediates
 import platform.CoreImage.kCIContextWorkingColorSpace
+import platform.CoreImage.kCIFormatBGRA8
 import platform.CoreImage.kCIImageColorSpace
 import platform.CoreImage.startTaskToRender
 import platform.CoreVideo.CVPixelBufferGetHeight
 import platform.CoreVideo.CVPixelBufferGetWidth
 import platform.CoreVideo.CVPixelBufferRelease
+import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSLock
 import platform.Foundation.NSNull
+import platform.Foundation.dataWithBytes
 import kotlin.math.roundToInt
 
 /**
@@ -47,15 +55,31 @@ internal class VideoPasses {
     fun get(e: PhotoEdit): ColorPass { lock.lock(); try { return made[e] } finally { lock.unlock() } }
 }
 
+/** Los dibujos de las capas en un montaje de [width] × [height]. Uno a pantalla completa en 4K son 33 MB: se guardan solo los dos últimos, el de ahora y el siguiente. */
+@OptIn(ExperimentalForeignApi::class)
+internal class VideoStamps(private val draw: VideoDraw, private val width: Int, private val height: Int) {
+    /** [image]: null si no hay nada que poner. */
+    class Made(val image: CIImage?)
+    private val lock = NSLock()
+    private val made = VideoReserve<List<Int>, Made>(2) { ids -> val s = draw(ids, width, height) ?: throw IllegalStateException("capas"); Made(if (s.px.isEmpty()) null else image(s)) }
+    /** Null si no se ha podido dibujar. */
+    fun get(ids: List<Int>): Made? { lock.lock(); try { return made[ids] } catch (_: Throwable) { return null } finally { lock.unlock() } }
+    private fun image(s: VideoStamp): CIImage {
+        val data = s.px.usePinned { NSData.dataWithBytes(it.addressOf(0), s.px.size.toULong()) }
+        // Sin espacio de color, como los fotogramas: los valores ya son los de un vídeo. La primera fila de la memoria es la de arriba, y Core Image cuenta desde abajo.
+        return CIImage.imageWithBitmapData(data, bytesPerRow = (s.w * 4).toULong(), size = CGSizeMake(s.w.toDouble(), s.h.toDouble()), format = kCIFormatBGRA8, colorSpace = null).imageByApplyingTransform(CGAffineTransformMakeTranslation(s.x.toDouble(), (height - s.y - s.h).toDouble()))
+    }
+}
+
 /**
  * Pintar un trozo: su imagen, colocada con [put] (la misma matriz que usa el compositor de Apple, contando desde arriba), con su color y
- * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: el color del trozo siguiente. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
+ * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: el color del trozo siguiente. [ids]: las capas que van encima durante todo este tramo, que puede ser solo una parte del trozo; [nextIds], las del siguiente. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
  */
 @OptIn(ExperimentalForeignApi::class)
-class VideoJob internal constructor(val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: PhotoEdit?, private val passes: VideoPasses) {
+class VideoJob internal constructor(val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: PhotoEdit?, private val passes: VideoPasses, private val shot: VideoShot, private val nextIds: List<Int>, private val stamps: VideoStamps?) {
     /** Cuándo empieza y cuánto dura, en 1/[scale] de segundo. */
-    val start: Long get() = part.start
-    val length: Long get() = part.length
+    val start: Long get() = shot.start
+    val length: Long get() = shot.length
     val scale: Int get() = VideoTime.SECOND.toInt()
 
     /** [request]: un AVAsynchronousVideoCompositionRequest. Lo termina siempre, bien o con error. */
@@ -67,15 +91,18 @@ class VideoJob internal constructor(val track: Int, private val part: VideoPlan.
         val black = CIImage.imageWithColor(CIColor.blackColor)
         // Sin fotograma, negro: lo mismo que hace el compositor de Apple.
         val img = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it, options = raw), w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
+        // Encima de todo y sin el color del trozo: un texto sale como se ha elegido.
+        val top = if (stamps == null || shot.ids.isEmpty()) null else stamps.get(shot.ids) ?: run { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
+        val whole = top?.image?.let { val s = if (w == width.toDouble() && h == height.toDouble()) it else it.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height)); s.imageByCompositingOverImage(img) } ?: img
         // CIRenderDestination (iOS 11) dice si ha podido dibujar; «render» a secas no, y se daría por bueno un fotograma estropeado.
         // «flipped»: la primera fila de la memoria es la de arriba, como en cualquier fotograma. Con false es la de abajo (CIRenderDestination.h) y
         // el vídeo sale del revés: pasó en la 0.18.0 (21). VideoCheck.kt lo comprueba con vídeos de verdad en el iPhone simulado.
         val dest = CIRenderDestination(pixelBuffer = to).apply { setColorSpace(null); setFlipped(true) }
-        val drawn = context.startTaskToRender(img.imageByCroppingToRect(frame), toDestination = dest, error = null)?.waitUntilCompletedAndReturnError(null) != null
+        val drawn = context.startTaskToRender(whole.imageByCroppingToRect(frame), toDestination = dest, error = null)?.waitUntilCompletedAndReturnError(null) != null
         if (drawn) r.finishWithComposedVideoFrame(to) else r.finishWithError(failed(3))
         CVPixelBufferRelease(to)
         // Ya entregado este fotograma, se prepara lo del trozo siguiente: si no, el primero suyo llegaría tarde.
-        next?.let(passes::get)
+        next?.let(passes::get); if (nextIds.isNotEmpty()) stamps?.get(nextIds)
     }
 
     private fun placed(src: CIImage, kx: Double, ky: Double): CIImage {

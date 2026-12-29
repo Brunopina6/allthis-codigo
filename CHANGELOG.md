@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Vídeo: textos, pegatinas, iconos, ilustraciones y formas encima, cada cosa con su tiempo (sin comprobar aún en un iPhone).
 - Vídeo: la música y el sonido del vídeo pueden bajar solos mientras hablas (sin comprobar aún en un iPhone).
 - Vídeo: graba tu voz mientras ves el vídeo y queda en su sitio (sin comprobar aún en un iPhone).
 - Vídeo: si a un proyecto le falta un vídeo o un audio, se puede elegir otro en su lugar o quitarlo, en vez de no poder abrirlo (sin comprobar aún en un iPhone).

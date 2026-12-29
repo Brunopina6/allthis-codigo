@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -98,76 +99,116 @@ private fun VideoDesk.whenOf(m: VideoSound, say: (Long) -> String): String { val
 /** Qué se repite y hasta cuándo. */
 internal fun VideoDesk.lapsOf(m: VideoSound) = "se repite cada ${VideoTime.text(m.to - m.from)}" + (if (m.start > 0) " desde ${VideoTime.text(m.start)}" else "") + if (m.end >= edit.duration) " hasta el final del vídeo." else " hasta ${VideoTime.text(m.end)}."
 
+/** Algo que va en una fila bajo los trozos: se ve de [start] a [shown], y acabaría en [end] si el vídeo fuera más largo. [lap]: cada cuánto se repite, y por dónde va al empezar. [quiet]: ahí ya no hay vídeo. */
+internal class TrackBar(val id: Int, val start: Long, val shown: Long, val end: Long, val name: String, val says: String, val quiet: Boolean = false, val lap: Pair<Long, Long>? = null)
+/** Unas filas y lo que se puede hacer en ellas. */
+internal interface TrackKind {
+    /** Como están ahora, también con el dedo puesto. */
+    val bars: List<TrackBar>
+    val lanes: Map<Int, Int>
+    val picked: Int?
+    /** Se está moviendo o recortando una, y no otra cosa. */
+    val moving: Boolean
+    fun pick(id: Int?)
+    /** Tocada, no levantada para moverla: lleva el vídeo a donde se ve, también si ya era la elegida. */
+    fun show(id: Int) {}
+    fun move(id: Int, t: Long)
+    fun trim(id: Int, left: Boolean, t: Long)
+    fun stick(id: Int, t: Long, long: Long, mark: Long, near: Long): Long
+    /** Lo que se lee sin que quepa el nombre. */ val icon: ImageVector
+    val tag: String; val each: String
+}
+
+/** Los sonidos añadidos. */
+internal class SoundTrack(private val desk: VideoDesk) : TrackKind {
+    override val bars get() = desk.edit.sounds.mapIndexed { n, m -> val total = desk.edit.duration; val name = desk.fileOf(m).let { if (m.loops) "$it · se repite" else it }
+        TrackBar(m.id, m.start, m.shown(total), m.end, if (desk.edit.sounds.size > 1) "${n + 1} · $name" else name, "${desk.nameOf(m)}: ${desk.fileOf(m)}, ${desk.whenOf(m, VideoTime::spoken)}", m.start >= total, if (m.loops) m.to - m.from to m.skip else null) }
+    override val lanes get() = desk.project.edit.lanes()
+    override val picked get() = desk.picked
+    override val moving get() = desk.moving
+    override fun pick(id: Int?) = desk.pick(id)
+    override fun move(id: Int, t: Long) = desk.moveSound(t)
+    override fun trim(id: Int, left: Boolean, t: Long) = desk.trimSound(left, t)
+    override fun stick(id: Int, t: Long, long: Long, mark: Long, near: Long) = desk.edit.stick(id, t, long, mark, near)
+    override val icon get() = Icons.Outlined.MusicNote
+    override val tag get() = "video-pista-audio"; override val each get() = "video-audio"
+}
+
+@Composable
+internal fun VideoSoundTracks(desk: VideoDesk, view: TimelineView, open: Boolean, most: Dp, canAdd: Boolean, onSound: () -> Unit, add: () -> Unit) {
+    val track = remember(desk) { SoundTrack(desk) }
+    if (desk.edit.sounds.isEmpty()) NoSound(desk, view, canAdd, add) else TrackRows(desk, view, track, open, most, onSound)
+}
+
 /**
- * Las filas de los sonidos. Cerradas ([open] falso) son una sola, y tocarla lleva a Audio. Abiertas, los que suenan a la vez van en filas distintas, sin pasar de
+ * Unas filas bajo los trozos. Cerradas ([open] falso) son una sola, y tocarla lleva a sus herramientas ([onOpen]). Abiertas, lo que va a la vez va en filas distintas, sin pasar de
  * [most]: tocar uno lo elige, sus bordes lo recortan y, manteniéndolo pulsado, se mueve. Arrastrar sin más mueve el vídeo, igual que en los trozos.
  */
 @Composable
-internal fun VideoSoundTracks(desk: VideoDesk, view: TimelineView, open: Boolean, most: Dp, canAdd: Boolean, onSound: () -> Unit, add: () -> Unit) {
-    if (desk.edit.sounds.isEmpty()) return NoSound(desk, view, canAdd, add)
+internal fun TrackRows(desk: VideoDesk, view: TimelineView, track: TrackKind, open: Boolean, most: Dp, onOpen: () -> Unit) {
     val d = LocalDensity.current; var width by remember { mutableStateOf(0) }; val left = remember { floatArrayOf(0f) }; val scroll = rememberScrollState(); val haptic = LocalHapticFeedback.current
-    val opened by rememberUpdatedState(open); val go by rememberUpdatedState(onSound)
+    val opened by rememberUpdatedState(open); val go by rememberUpdatedState(onOpen)
     // Con el dedo puesto cada uno sigue en su fila; al soltar se colocan otra vez.
-    val e = desk.project.edit; val lanes = remember(e) { e.lanes() }; val rows = (lanes.values.maxOrNull() ?: 0) + 1; val now by rememberUpdatedState(lanes); val many by rememberUpdatedState(rows)
+    val e = desk.project.edit; val lanes = remember(e, track) { track.lanes }; val rows = (lanes.values.maxOrNull() ?: 0) + 1; val now by rememberUpdatedState(lanes); val many by rememberUpdatedState(rows)
     fun k() = view.zoom * d.density / VideoTime.SECOND
     fun strip() = VideoStrip(desk.edit, desk.seen, width.toFloat(), k())
     val row = with(d) { SOUND_ROW.toPx() }; val inset = with(d) { 4.dp.toPx() }
     /** Arriba y abajo de la fila [n]. */
     fun band(n: Int): Pair<Float, Float> = if (opened || many == 1) n * row + inset to (n + 1) * row - inset else { val h = (row - 2 * inset) / many; inset + n * h to inset + (n + 1) * h - 1 }
-    fun span(m: VideoSound) = strip().let { it.x(m.start) to it.x(m.shown(desk.edit.duration)) }
-    LaunchedEffect(open, desk.picked, lanes, most, scroll.maxValue) { val n = lanes[desk.picked]; if (open && n != null) { val top = (n * row).roundToInt(); val page = with(d) { minOf(SOUND_ROW * rows, most).toPx() }.roundToInt(); if (top < scroll.value) scroll.scrollTo(top) else if (top + row > scroll.value + page) scroll.scrollTo((top + row).roundToInt() - page) } }
+    fun span(m: TrackBar) = strip().let { it.x(m.start) to it.x(m.shown) }
+    LaunchedEffect(open, track.picked, lanes, most, scroll.maxValue) { val n = lanes[track.picked]; if (open && n != null) { val top = (n * row).roundToInt(); val page = with(d) { minOf(SOUND_ROW * rows, most).toPx() }.roundToInt(); if (top < scroll.value) scroll.scrollTo(top) else if (top + row > scroll.value + page) scroll.scrollTo((top + row).roundToInt() - page) } }
 
     val measure = rememberTextMeasurer(); val c = AllThisColors; val fixed = Density(d.density, d.fontScale.coerceAtMost(1.4f)); val text = MaterialTheme.typography.labelMedium.copy(color = c.Ink)
-    Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(if (open) minOf(SOUND_ROW * rows, most) else SOUND_ROW).clipToBounds().testTag("video-pista-audio")) {
+    Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(if (open) minOf(SOUND_ROW * rows, most) else SOUND_ROW).clipToBounds().testTag(track.tag)) {
         Box(Modifier.fillMaxWidth().verticalScroll(scroll, enabled = open)) {
             Box(
                 Modifier.fillMaxWidth().height(if (open) SOUND_ROW * rows else SOUND_ROW).onGloballyPositioned { left[0] = it.positionInRoot().x }.onSizeChanged { width = it.width }
-                    .pointerInput(desk) { awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false); val x = down.position.x; val y = down.position.y; val grip = GRIP.toPx(); val own = desk.sound
-                        val hit = desk.edit.sounds.firstOrNull { m -> val (a, b) = span(m); val (top, end) = band(now[m.id] ?: 0); x in a..b && y in top - inset..end + inset }
+                    .pointerInput(track) { awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false); val x = down.position.x; val y = down.position.y; val grip = GRIP.toPx(); val all = track.bars; val own = all.firstOrNull { it.id == track.picked }
+                        val hit = all.firstOrNull { m -> val (a, b) = span(m); val (top, end) = band(now[m.id] ?: 0); x in a..b && y in top - inset..end + inset }
                         // Un borde del elegido, salvo encima de otro; por dentro, no más de un tercio: queda sitio para lo demás.
                         val side: Boolean? = if (!opened || own == null || now[own.id]?.let { y in it * row..(it + 1) * row } != true) null else span(own).let { (a, b) -> val inside = minOf(grip, (b - a) / 3)
                             val l = x in a - grip..a + inside; val r = x in b - inside..b + grip; if (hit != null && hit.id != own.id) null else if (l && r) abs(x - a) < abs(x - b) else if (l) true else if (r) false else null }
                         var lifted = false
                         val ch = if (opened && side == null && hit != null) withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { decide(down) } ?: down.also { lifted = true } else decide(down)
                         if (!lifted && !ch.pressed) {
-                            if (!ch.isConsumed) { ch.consume(); if (opened) desk.pick(hit?.id) else { (hit ?: desk.edit.sounds.singleOrNull())?.let { desk.pick(it.id) }; go() } }
+                            if (!ch.isConsumed) { ch.consume(); if (opened) { track.pick(hit?.id); hit?.let { track.show(it.id) } } else { (hit ?: all.singleOrNull())?.let { track.pick(it.id); track.show(it.id) }; go() } }
                             return@awaitEachGesture
                         }
                         // En vertical mandan las filas.
                         if (!lifted && (ch.isConsumed || abs(ch.position.y - y) > abs(ch.position.x - x))) return@awaitEachGesture
                         if (left[0] + x < EDGE.toPx()) return@awaitEachGesture
                         // Parado desde que se levanta: si no, la fila seguiría corriendo bajo el dedo.
-                        if (lifted) { desk.pause(); desk.pick(hit!!.id); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                        if (lifted) { desk.pause(); track.pick(hit!!.id); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
                         val m = if (lifted) hit else if (side != null) own else null; var at = desk.at.toDouble(); val near = (8.dp.toPx() / k()).toLong(); val mark = desk.at; var mine = false
                         ch.consume(); var past = ch.position.x
                         drag(down.id) { p ->
                             val dx = p.position.x - past; past = p.position.x; if (dx == 0f) return@drag true
                             if (m == null) { at = (at - dx / k().toDouble()).coerceIn(0.0, desk.edit.duration.toDouble()); desk.seek(at.toLong()); return@drag true }
                             // Otro mando, con otro dedo, ha acabado este gesto.
-                            if (mine && !desk.moving || desk.picked != m.id) return@drag false
+                            if (mine && !track.moving || track.picked != m.id) return@drag false
                             val moved = ((p.position.x - x) / k().toDouble()).toLong(); val total = desk.edit.duration
-                            fun fit(t: Long, long: Long) = desk.edit.stick(m.id, t, long, mark, near).let { s -> if (s != t) s else (t.toDouble() / desk.frame).roundToLong() * desk.frame }
-                            if (side == null) desk.moveSound(fit(m.start + moved, if (m.end > total) 0 else m.end - m.start)) else { val t = fit((if (side) m.start else m.shown(total)) + moved, 0)
+                            fun fit(t: Long, long: Long) = track.stick(m.id, t, long, mark, near).let { s -> if (s != t) s else (t.toDouble() / desk.frame).roundToLong() * desk.frame }
+                            if (side == null) track.move(m.id, fit(m.start + moved, if (m.end > total) 0 else m.end - m.start)) else { val t = fit((if (side) m.start else m.shown) + moved, 0)
                                 // Lo que se sale del vídeo no se ve: hacia fuera no hay nada que cortar.
-                                desk.trimSound(side, if (!side && m.end > total && t >= total) m.end else t) }
+                                track.trim(m.id, side, if (!side && m.end > total && t >= total) m.end else t) }
                             mine = true; true
                         }
-                        if (m == null) desk.rest() else if (mine && desk.moving) desk.settle()
+                        if (m == null) desk.rest() else if (mine && track.moving) desk.settle()
                     } }
                     .drawBehind {
                         val half = size.width / 2; val note = 48.dp.toPx()
-                        for (m in desk.edit.sounds) {
-                            val (a, b) = span(m); if (b < 0 || a > size.width) continue; val (top, end) = band(lanes[m.id] ?: 0); val on = open && m.id == desk.picked; val quiet = m.start >= desk.edit.duration; val r = CornerRadius(minOf(6.dp.toPx(), (end - top) / 3))
+                        for (m in track.bars) {
+                            val (a, b) = span(m); if (b < 0 || a > size.width) continue; val (top, end) = band(lanes[m.id] ?: 0); val on = open && m.id == track.picked; val quiet = m.quiet; val r = CornerRadius(minOf(6.dp.toPx(), (end - top) / 3))
                             val at = Offset(a, top); val box = Size(max(1f, b - a), end - top)
                             drawRoundRect(if (quiet) c.Surface else AllEditLook.mix(c.SurfaceSubtle, c.Sage, if (on) 0.5f else 0.34f), at, box, r)
                             if (quiet || rows > 1) drawRoundRect(if (quiet) c.InkMuted else c.SurfaceSubtle, at, box, r, style = Stroke(1.dp.toPx()))
                             // Dónde vuelve a empezar, sin tachar el nombre. Muy juntas no se distinguen.
-                            if (m.loops && !quiet && (m.to - m.from) * k() > 6.dp.toPx()) { val lap = (m.to - m.from) * k(); var x = a + lap - m.skip * k(); while (x < min(b, size.width)) { if (x > 0) { val tall = (end - top) * 0.24f; drawLine(c.Sage, Offset(x, top), Offset(x, top + tall), 2.dp.toPx()); drawLine(c.Sage, Offset(x, end - tall), Offset(x, end), 2.dp.toPx()) }; x += lap } }
+                            if (m.lap != null && !quiet && m.lap.first * k() > 6.dp.toPx()) { val lap = m.lap.first * k(); var x = a + lap - m.lap.second * k(); while (x < min(b, size.width)) { if (x > 0) { val tall = (end - top) * 0.24f; drawLine(c.Sage, Offset(x, top), Offset(x, top + tall), 2.dp.toPx()); drawLine(c.Sage, Offset(x, end - tall), Offset(x, end), 2.dp.toPx()) }; x += lap } }
                             if (open || rows == 1) {
                                 // El nombre, detrás de la marca si cabe: que no lo parta.
-                                val right = minOf(b, size.width); val from = max(a, half).takeIf { right - it > 90.dp.toPx() }?.plus(8.dp.toPx()) ?: (max(a, if (rows == 1) note else 0f) + if (on) 14.dp.toPx() else 8.dp.toPx()); val room = (right - from).toInt()
-                                val name = desk.fileOf(m).let { if (m.loops) "$it · se repite" else it }.let { if (desk.edit.sounds.size > 1) "${desk.edit.sounds.indexOf(m) + 1} · $it" else it }
+                                val pad = if (on) 14.dp.toPx() else 8.dp.toPx(); val right = minOf(b - (if (on) pad else 0f), size.width); val from = max(a + pad, max(a, half).takeIf { right - it > 90.dp.toPx() }?.plus(8.dp.toPx()) ?: (max(a, if (rows == 1) note else 0f) + pad)); val room = (right - from).toInt()
+                                val name = m.name
                                 if (room > 24.dp.toPx()) { val t = measure.measure(name, text, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = room), density = fixed); clipRect(from, top, from + room, end) { drawText(t, topLeft = Offset(from, (top + end - t.size.height) / 2)) } }
                             }
                             if (on) {
@@ -181,14 +222,14 @@ internal fun VideoSoundTracks(desk: VideoDesk, view: TimelineView, open: Boolean
                     },
             ) {
                 // Lo que lee VoiceOver, en el sitio de cada uno; los dedos van a la fila entera.
-                for (m in desk.edit.sounds) Box(
+                for (m in track.bars) Box(
                     Modifier.layout { box, _ -> val (a, b) = span(m); val x = a.coerceIn(0f, (width - row).coerceAtLeast(0f)); val w = (b.coerceIn(0f, width.toFloat()) - x).coerceAtLeast(row); val (top, end) = if (opened) (lanes[m.id] ?: 0) * row to ((lanes[m.id] ?: 0) + 1) * row else band(lanes[m.id] ?: 0)
                         val p = box.measure(Constraints.fixed(w.roundToInt(), (end - top).roundToInt().coerceAtLeast(1))); layout(0, 0) { p.place(x.roundToInt(), top.roundToInt()) } }
-                        .semantics { contentDescription = "${desk.nameOf(m)}: ${desk.fileOf(m)}, ${desk.whenOf(m, VideoTime::spoken)}"; role = Role.Button; selected = open && desk.picked == m.id; onClick(if (open) "Elegir" else "Ver sus opciones") { desk.pick(m.id); if (!open) onSound(); true } }.testTag("video-audio-${m.id}"),
+                        .semantics { contentDescription = m.says; role = Role.Button; selected = open && track.picked == m.id; onClick(if (open) "Elegir" else "Ver sus opciones") { track.pick(m.id); track.show(m.id); if (!open) onOpen(); true } }.testTag("${track.each}-${m.id}"),
                 )
             }
         }
-        if (rows == 1) Note(true)
+        if (rows == 1) Note(true, track.icon)
     }
 }
 
@@ -204,7 +245,7 @@ private suspend fun AwaitPointerEventScope.drag(id: PointerId, each: (PointerInp
 } }
 
 @Composable
-private fun Note(on: Boolean) = Box(Modifier.height(SOUND_ROW), contentAlignment = Alignment.CenterStart) { Box(Modifier.padding(start = 10.dp).size(36.dp).clip(RoundedCornerShape(8.dp)).background(AllThisColors.Surface), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.MusicNote, null, tint = if (on) AllThisColors.Ink else AllThisColors.InkMuted, modifier = Modifier.size(20.dp)) } }
+private fun Note(on: Boolean, icon: ImageVector = Icons.Outlined.MusicNote) = Box(Modifier.height(SOUND_ROW), contentAlignment = Alignment.CenterStart) { Box(Modifier.padding(start = 10.dp).size(36.dp).clip(RoundedCornerShape(8.dp)).background(AllThisColors.Surface), contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (on) AllThisColors.Ink else AllThisColors.InkMuted, modifier = Modifier.size(20.dp)) } }
 
 /** Sin ninguno todavía: la fila entera lo añade, y arrastrar mueve el vídeo como en las demás. */
 @Composable

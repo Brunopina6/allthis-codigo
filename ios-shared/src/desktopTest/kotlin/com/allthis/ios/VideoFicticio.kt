@@ -6,6 +6,7 @@ import com.allthis.ios.data.VideoPlan
 import com.allthis.ios.data.VideoPlayer
 import com.allthis.ios.data.VideoSource
 import com.allthis.ios.data.VideoTime
+import com.allthis.ios.data.shots
 import java.awt.Color
 import java.awt.Font
 import java.awt.image.BufferedImage
@@ -54,7 +55,9 @@ internal class VideoFicticio : VideoFake {
             im.createGraphics().apply { color = Color.getHSBColor(tono, 0.45f, 0.45f + 0.4f * t / s.duration); fillRect(0, 0, im.width, im.height); color = Color.WHITE; font = Font("SansSerif", Font.BOLD, im.height / 4); drawString(VideoTime.text(t).dropLast(2), im.width / 8, im.height * 5 / 8); dispose() }
             each(t, ByteArrayOutputStream().also { ImageIO.write(im, "jpg", it) }.toByteArray()) }
     }
-    override fun export(plan: VideoPlan, dir: String, out: String, bits: Int, go: () -> Boolean, progress: (Float) -> Unit): String? { if (dentro.incrementAndGet() > 1) juntos = true; this.bits += bits; try { return saca(plan, dir, out, go, progress) } finally { dentro.decrementAndGet() } }
+    /** Lo dibujado encima en la última exportación, por capas. */
+    val puestas = java.util.concurrent.ConcurrentHashMap<List<Int>, com.allthis.ios.data.VideoStamp>()
+    override fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: com.allthis.ios.data.VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String? { if (dentro.incrementAndGet() > 1) juntos = true; this.bits += bits; try { puestas.clear(); for (s in plan.shots) if (s.ids.isNotEmpty()) puestas.getOrPut(s.ids) { draw!!(s.ids, plan.width, plan.height) ?: return "No se puede dibujar." }; return saca(plan, dir, out, go, progress) } finally { dentro.decrementAndGet() } }
     private fun saca(plan: VideoPlan, dir: String, out: String, go: () -> Boolean, progress: (Float) -> Unit): String? {
         exportados += plan; progress(0.424f); espera?.invoke(); if (!go()) { File(out).apply { parentFile.mkdirs(); writeText("a medias") }; return "cancelado" }; falla?.let { File(out).apply { parentFile.mkdirs(); writeText("a medias") }; return it }
         estan(plan, dir)

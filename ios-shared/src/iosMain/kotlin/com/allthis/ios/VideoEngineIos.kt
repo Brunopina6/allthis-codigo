@@ -95,13 +95,16 @@ private fun upright(t: AVAssetTrack): Triple<CValue<CGAffineTransform>, Double, 
 private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val sound: AVMutableCompositionTrack?, private val heard: Set<Int>, private val added: List<AVMutableCompositionTrack>) {
     class Spot(val track: AVMutableCompositionTrack, val turn: CValue<CGAffineTransform>, val w: Double, val h: Double, val wide: Double, val tall: Double)
 
-    /** Cómo se ve [plan], que tiene los mismos trozos que esta composición. [own]: con el compositor propio aunque no lleve color. */
-    fun look(plan: VideoPlan, own: Boolean = false): AVMutableVideoComposition = AVMutableVideoComposition.videoComposition().apply {
+    /** Cómo se ve [plan], que tiene los mismos trozos que esta composición. [own]: con el compositor propio aunque no lleve color. [draw]: con las capas encima; sin él no se ponen, que en la vista previa las dibuja la pantalla. */
+    fun look(plan: VideoPlan, own: Boolean = false, draw: VideoDraw? = null): AVMutableVideoComposition = AVMutableVideoComposition.videoComposition().apply {
         setRenderSize(CGSizeMake(plan.width.toDouble(), plan.height.toDouble())); setFrameDuration(time(plan.frame))
-        // Con color, el compositor propio; sin él, el de Apple.
-        val painter = VideoPainterBridge.impl?.takeIf { own || plan.parts.any { p -> p.color != null } }
+        // Con color o con capas, el compositor propio; sin nada, el de Apple.
+        val stamps = draw?.takeIf { plan.over.isNotEmpty() }?.let { VideoStamps(it, plan.width, plan.height) }
+        val painter = VideoPainterBridge.impl?.takeIf { own || stamps != null || plan.parts.any { p -> p.color != null } }
         if (painter != null) {
-            setInstructions(plan.parts.mapIndexed { i, p -> val s = spots[i]; painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color, plan.parts.getOrNull(i + 1)?.color, passes)) }); painter.install(this)
+            // Sin capas, un tramo por trozo.
+            val shots = if (stamps != null) plan.shots else plan.parts.mapIndexed { i, p -> VideoShot(i, p.start, p.length, emptyList()) }
+            setInstructions(shots.mapIndexed { n, t -> val p = plan.parts[t.part]; val s = spots[t.part]; painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color, plan.parts.getOrNull(t.part + 1)?.color, passes, t, shots.getOrNull(n + 1)?.ids.orEmpty(), stamps)) }); painter.install(this)
         } else setInstructions(plan.parts.zip(spots) { p, s ->
             val at = time(p.start); val layer = AVMutableVideoCompositionLayerInstruction.videoCompositionLayerInstructionWithAssetTrack(s.track).apply { setTransform(place(p, s), atTime = at) }
             AVMutableVideoCompositionInstruction.videoCompositionInstruction().apply { setTimeRange(CMTimeRangeMake(at, time(p.length))); setLayerInstructions(listOf(layer)) }
@@ -307,20 +310,21 @@ internal actual object VideoEngine {
     private const val STUCK = 12_000
 
     /** Se lee el montaje ya compuesto y se escribe con el peso pedido: AVAssetExportSession no deja elegirlo. */
-    actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
+    actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         // Antes que sacarlo sin su color, no se exporta.
-        val painted = plan.parts.any { it.color != null }; if (!paints && painted) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo."
+        val over = plan.over.isNotEmpty(); if (over && draw == null) return@autoreleasepool VideoInk.NONE
+        val painted = over || plan.parts.any { it.color != null }; if (!paints && painted) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo ni nada encima."
         val aside = mutableMapOf<Int, String>()
         val left = Flag(); val owner = Any(); val center = NSNotificationCenter.defaultCenter; val watch = center.addObserverForName(UIApplicationDidEnterBackgroundNotification, `object` = null, queue = null) { left.on = true }
         // Con la pantalla apagada iOS corta la exportación, también mientras se prepara el sonido.
         dispatch_async(dispatch_get_main_queue()) { Awake.hold(owner) }
-        try { write(plan, dir, out, bits, painted, aside, left, go, progress) } finally {
+        try { write(plan, dir, out, bits, painted, draw, aside, left, go, progress) } finally {
             aside.values.forEach { NSFileManager.defaultManager.removeItemAtPath(it, error = null) }
             center.removeObserver(watch); dispatch_async(dispatch_get_main_queue()) { Awake.drop(owner) }
         }
     }
 
-    private fun write(plan: VideoPlan, dir: String, out: String, bits: Int, painted: Boolean, aside: MutableMap<Int, String>, left: Flag, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
+    private fun write(plan: VideoPlan, dir: String, out: String, bits: Int, painted: Boolean, draw: VideoDraw?, aside: MutableMap<Int, String>, left: Flag, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         val fm = NSFileManager.defaultManager; fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null); fm.removeItemAtPath(out, error = null)
         val cuts = plan.parts.mapIndexedNotNull { i, p -> if (!p.sped || p.volume <= 0f) null else Built.cut(asset("$dir/${p.file}"), p)?.let { i to it } }
         // Preparar ese sonido es una décima parte de la barra.
@@ -338,7 +342,7 @@ internal actual object VideoEngine {
         val lanes = mutableListOf<Lane>()
         fun add(from: AVAssetReaderOutput, into: AVAssetWriterInput): String? { val (l, no) = Lane.of(writer, b.movie, from, into, plan.duration); if (l != null) lanes += l; return no }
         // Con la escala del montaje, 29,97 y 23,976 salen exactos.
-        add(AVAssetReaderVideoCompositionOutput.assetReaderVideoCompositionOutputWithVideoTracks(b.movie.tracksWithMediaType(AVMediaTypeVideo), videoSettings = pixels(painted)).apply { setVideoComposition(b.look(plan)) },
+        add(AVAssetReaderVideoCompositionOutput.assetReaderVideoCompositionOutputWithVideoTracks(b.movie.tracksWithMediaType(AVMediaTypeVideo), videoSettings = pixels(painted)).apply { setVideoComposition(b.look(plan, draw = draw)) },
             AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = look).apply { setMediaTimeScale(SCALE) })?.let { return@autoreleasepool it }
         // Sin sonido no hay pista: pedir una mezcla vacía no vale.
         if (loud.isNotEmpty()) add(AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(loud, audioSettings = raw()).apply { b.mix(plan)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) },

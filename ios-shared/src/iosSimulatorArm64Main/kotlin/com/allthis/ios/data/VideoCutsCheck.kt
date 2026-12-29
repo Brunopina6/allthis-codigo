@@ -1,5 +1,18 @@
 package com.allthis.ios.data
 
+import platform.CoreGraphics.kCGColorSpaceSRGB
+import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.CGImageRelease
+import platform.CoreGraphics.CGImageAlphaInfo
+import platform.CoreGraphics.CGContextRelease
+import platform.CoreGraphics.CGContextDrawImage
+import platform.CoreGraphics.CGColorSpaceRelease
+import platform.CoreGraphics.CGColorSpaceCreateWithName
+import platform.CoreGraphics.CGBitmapContextCreate
+import platform.AVFoundation.AVAssetImageGenerator
+import kotlinx.coroutines.runBlocking
+import com.allthis.ios.ui.VideoLayerInk
+import androidx.compose.ui.text.font.createFontFamilyResolver
 import kotlinx.cinterop.*
 import kotlinx.cinterop.ByteVar
 import platform.AVFAudio.*
@@ -90,7 +103,18 @@ object VideoCutsCheck {
         override val hearsSpeed get() = false
         override fun source(f: CaseFilm) = read(asset(f.file), null, null, null)
 
-        override fun export(plan: VideoPlan): CaseTake { val file = "salida-${n++}.mp4"; VideoEngine.export(plan, dir, "$dir/$file", 2_000_000, { true }) { }?.let { error("no se exporta: $it") }; return read(asset(file), null, null, null).also { AppDisk.delete("$dir/$file") } }
+        override fun exportOver(plan: VideoPlan, page: DesignPage): CaseTake { val (draw, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", page) }; return out(plan, draw ?: error("no se dibuja: $no")) }
+        /** Solo datos: cómo enseña iOS, en los colores de la pantalla, un gris puesto encima de un vídeo. Tiene que salir como se eligió. */
+        fun greys() = autoreleasepool {
+            val f = VideoSource("a.mov", CaseFrame.W, CaseFrame.H, VideoTime.SECOND); val e = VideoEdit(listOf(VideoClip(1, "a.mov", 0, VideoTime.SECOND)))
+            for (v in listOf(32, 64, 128, 192, 230)) { val c = 0xFF000000 or (v * 0x10101L); val base = PhotoLayers.page(CaseFrame.W, CaseFrame.H); val x = e.paged(base.copy(items = listOf(DesignItem(1, DesignKind.SHAPE, base.width / 2f, base.height / 2f, base.width.toFloat(), base.height.toFloat(), color = c))), 0).wholeLayer(1)
+                val plan = VideoPlan.of(x, listOf(f))!!; val (draw, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", x.layers!!.page) }; val file = "$dir/gris-$v.mp4"; VideoEngine.export(plan, dir, file, 2_000_000, draw ?: error("$no"), { true }) { }?.let { error(it) }
+                val g = AVAssetImageGenerator.assetImageGeneratorWithAsset(asset("gris-$v.mp4")); val img = g.copyCGImageAtTime(time(VideoTime.SECOND / 2), actualTime = null, error = null) ?: error("sin imagen"); val px = ByteArray(4); val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
+                px.usePinned { p -> val ctx = CGBitmapContextCreate(p.addressOf(0), 1u, 1u, 8u, 4u, space, CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value); CGContextDrawImage(ctx, CGRectMake(0.0, 0.0, 1.0, 1.0), img); CGContextRelease(ctx) }; CGColorSpaceRelease(space); CGImageRelease(img); AppDisk.delete(file)
+                say("DATO gris $v puesto encima: iOS lo enseña como ${px[0].toInt() and 255}, ${px[1].toInt() and 255}, ${px[2].toInt() and 255}; en el archivo se escribe ${VideoTone.table[v]}") }
+        }
+        override fun export(plan: VideoPlan): CaseTake = out(plan, null)
+        private fun out(plan: VideoPlan, draw: VideoDraw?): CaseTake { val file = "salida-${n++}.mp4"; VideoEngine.export(plan, dir, "$dir/$file", 2_000_000, draw, { true }) { }?.let { error("no se exporta: $it") }; return read(asset(file), null, null, null).also { AppDisk.delete("$dir/$file") } }
 
         /** El montaje, la mezcla y el compositor que lleva puestos el reproductor del editor, leídos enteros. */
         override fun preview(plans: List<VideoPlan>): List<CaseTake> {
@@ -168,6 +192,6 @@ object VideoCutsCheck {
         // Lo que iOS dice que tarda el efecto, para poder juzgar los bordes medidos.
         say("DATO retraso del cambio de velocidad: " + listOf(0.25f, 0.5f, 2f, 4f).joinToString { r -> "$r: ${AVAudioUnitTimePitch().apply { rate = r }.AUAudioUnit.latency * 1000} ms" })
         try { Phone(say).jumps() } catch (e: Throwable) { say("DATO los saltos de volumen no se han podido medir: ${e.message}") }
-        return try { VideoCases(Phone(say), say).run() } finally { fm.removeItemAtPath(dir, error = null) }
+        return try { val lab = Phone(say); VideoCases(lab, say).run().also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null) }
     }
 }

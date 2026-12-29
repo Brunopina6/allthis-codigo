@@ -72,6 +72,8 @@ interface VideoLab {
     /** La vista previa de los primeros y, sin volver a cargar, la de cada uno de los demás, que tienen los mismos cortes. */
     fun preview(plans: List<VideoPlan>): List<CaseTake>
     fun export(plan: VideoPlan): CaseTake
+    /** El archivo con [page] encima, dibujada por el mismo código que en la app. */
+    fun exportOver(plan: VideoPlan, page: DesignPage): CaseTake
     /** Falso si el sonido de la vista previa a otra velocidad no se puede leer aquí: entonces se dice, y solo se mira el del archivo. */
     val hearsSpeed: Boolean get() = true
 }
@@ -97,14 +99,14 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     private fun plan(e: VideoEdit) = VideoPlan.of(e, made.values.toList())!!
 
     /** Lo que se ve: cada fotograma, del trozo que toca y con su número (exacto si no cambia la velocidad); ninguno negro. */
-    private fun seen(name: String, p: VideoPlan, k: CaseTake) {
+    private fun seen(name: String, p: VideoPlan, k: CaseTake, /** Las esquinas que tienen que verse en ese momento, si algo las tapa. */ over: (Long, String) -> String = { _, c -> c }) {
         val want = (p.duration.toDouble() / p.frame).roundToInt(); // A cámara lenta iOS no repite fotogramas: cada uno dura más. Entre dos seguidos no puede pasar más de lo que dura el del vídeo a esa velocidad.
         fun each(at: Long) = p.parts.lastOrNull { it.start <= at + 1 }?.let { maxOf(p.frame, (p.frame * (it.length.toDouble() / (it.to - it.from))).toLong()) } ?: p.frame
         val ends = k.frames.map { it.at } + p.duration; val hole = ends.zipWithNext { a, b -> (b - a) - each(a) }.maxOrNull() ?: 0; val least = p.parts.sumOf { minOf(it.length, it.to - it.from).toDouble() / p.frame }.roundToInt()
         tell(k.frames.size in least - 1..want + 1 && k.frames.firstOrNull()?.let { it.at <= p.frame / 2 } == true && hole <= p.frame / 2 && abs(k.duration - p.duration) <= p.frame, "$name: ${k.frames.size} fotogramas de $want${if (least < want) ", $least distintos," else ""} y ${k.duration.ms()} ms de ${p.duration.ms()}" + if (hole > p.frame / 2) "; falta imagen durante ${hole.ms()} ms" else "")
         val wrong = k.frames.mapNotNull { f ->
             val q = p.parts.lastOrNull { it.start <= f.at + 1 } ?: return@mapNotNull "${f.at.ms()} ms: fuera"; val v = (q.to - q.from).toDouble() / q.length; val n = ((q.from + (f.at - q.start) * v + 1) / p.frame).toInt(); val by = if (v == 1.0) 0 else if (v > 2) 2 else 1
-            if (f.black) "${f.at.ms()} ms: negro" else if (f.corners != all.getValue(q.file).corners) "${f.at.ms()} ms: ${f.corners} y no ${all.getValue(q.file).corners}" else if (abs(f.number - n) > by) "${f.at.ms()} ms: fotograma ${f.number} y no $n" else null
+            if (f.black) "${f.at.ms()} ms: negro" else if (f.corners != over(f.at, all.getValue(q.file).corners)) "${f.at.ms()} ms: ${f.corners} y no ${over(f.at, all.getValue(q.file).corners)}" else if (abs(f.number - n) > by) "${f.at.ms()} ms: fotograma ${f.number} y no $n" else null
         }
         tell(wrong.isEmpty(), "$name: cada fotograma en su sitio" + if (wrong.isEmpty()) "" else " (${wrong.size} mal: ${wrong.take(4)})")
     }
@@ -263,9 +265,26 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         check("color en medio, vista previa", x, y); check("color en medio, exportado", shots[3], shots[4]); seen("sin color, vista previa", bare, x); seen("color quitado, vista previa", bare, z); tell(x.frames.size == z.frames.size && x.frames.zip(z.frames).all { (o, m) -> abs(o.light - m.light) <= 2 }, "color en medio: al quitarlo queda como estaba")
     }
 
+    /** Lo que va encima: en su sitio, del derecho, a su hora (también a caballo de un corte y sobre un trozo con color y a otra velocidad) y con su transparencia; el vídeo de debajo no cambia. */
+    private fun layered() {
+        val w = CaseFrame.W; val h = CaseFrame.H; val base = PhotoLayers.page(w, h); val k = base.width / w.toFloat()
+        fun box(id: Int, x: Double, y: Double, wide: Double, tall: Double, color: Long, opacity: Float = 1f) = DesignItem(id, DesignKind.SHAPE, (x * w * k).toFloat(), (y * h * k).toFloat(), (wide * w * k).toFloat(), (tall * h * k).toFloat(), color = color, opacity = opacity)
+        // Azul arriba a la izquierda a mitad de vídeo, rojo abajo a la derecha todo el rato y, abajo en medio, blanco a medias al final.
+        val blue = box(1, 0.15, 0.15, 0.3, 0.3, 0xFF0000FF); val red = box(2, 0.85, 0.85, 0.3, 0.3, 0xFFFF0000); val pale = box(3, 0.5, 0.8, 0.2, 0.12, 0xFFFFFFFF, 0.5f)
+        val clips = listOf(clip(1, a, 0.0, 1.0), clip(2, b, 0.0, 2.0).copy(speed = 2f, color = PhotoEdit(exposure = 0.2f)), clip(3, c, 0.0, 1.0))
+        val e = VideoEdit(clips).paged(base.copy(items = listOf(blue)), s / 2).paged(base.copy(items = listOf(blue, red)), 0).wholeLayer(2).paged(base.copy(items = listOf(blue, red, pale)), 2 * s + s / 2).trimLayer(1, false, s + s / 2)
+        val p = plan(e); val out = lab.exportOver(p, e.layers!!.page); val bare = lab.export(plan(VideoEdit(clips)))
+        seen("encima", p, out) { t, was -> (if (t + 1 >= s / 2 && t + 1 < s + s / 2) 'B' else was[0]) + was.substring(1, 3) + 'R' }
+        tell(out.frames.size == bare.frames.size, "encima: los mismos fotogramas que sin nada (${out.frames.size} y ${bare.frames.size})")
+        val pairs = out.frames.zip(bare.frames); val (late, early) = pairs.partition { it.first.at + 1 >= 2 * s + s / 2 }
+        tell(early.isNotEmpty() && early.all { (x, y) -> abs(x.light - y.light) <= 6 }, "encima: donde no hay nada, el vídeo no cambia (hasta ${early.maxOfOrNull { (x, y) -> abs(x.light - y.light) }})")
+        tell(late.isNotEmpty() && late.all { (x, y) -> abs(x.light - (y.light + 255) / 2) <= 8 }, "encima: el blanco a medias deja ver lo de debajo (${late.firstOrNull()?.let { "${it.second.light} pasa a ${it.first.light}" }})")
+        heard("encima", p, out, 30)
+    }
+
     /** Devuelve cuántos fallos hay. */
     fun run(): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered)
         for ((name, f) in steps) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

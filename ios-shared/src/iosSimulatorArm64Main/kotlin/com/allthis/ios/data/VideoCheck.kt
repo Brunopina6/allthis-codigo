@@ -223,7 +223,7 @@ object VideoCheck {
     private fun sameTone(name: String, plain: VideoPlan, dir: String, say: (String) -> Unit, tell: (Boolean, String) -> Unit) {
         val own = plain.copy(parts = plain.parts.map { it.copy(color = PhotoEdit()) })
         val seen = listOf(plain, own).map { p -> val s = Screen(p, dir); s.shot(say).also { s.close() } }; val lights = seen.map { it?.light }
-        val files = listOf(plain to "apple", own to "propio").map { (p, k) -> val o = "$dir/tono-$k.mp4"; VideoEngine.export(p, dir, o, 2_000_000, { true }, {})?.let { say("DATO $name, exportar con el compositor $k: $it") }; o }
+        val files = listOf(plain to "apple", own to "propio").map { (p, k) -> val o = "$dir/tono-$k.mp4"; VideoEngine.export(p, dir, o, 2_000_000, null, { true }, {})?.let { say("DATO $name, exportar con el compositor $k: $it") }; o }
         val stills = files.map(::still); val said = stills.map { it?.light }; val kept = files.map(::luma)
         fun near(l: List<Number?>, by: Double) = l.all { it != null } && abs(l[0]!!.toDouble() - l[1]!!.toDouble()) <= by
         // El brillo medio puede cuadrar con los colores cambiados: también se comparan rojo, verde y azul en cinco sitios.
@@ -301,7 +301,7 @@ object VideoCheck {
                         val screen = Screen(plain, dir)
                         val before = screen.shot(say); screen.look(color); val on = screen.shot(say); screen.look(plain); val off = screen.shot(say); screen.close()
                         same("vista previa", before, on); tell(before != null && off != null && before.apart(off) <= 0.02 && abs(before.light - off.light) < 2, "$at, vista previa: al quitar el color vuelve a como estaba")
-                        val outs = listOf(plain to "sin", color to "con").map { (p, k) -> val o = "$dir/sale-$k.mp4"; val e = VideoEngine.export(p, dir, o, 2_000_000, { true }, {}); if (e != null) say("DATO $at, exportar $k color: $e"); if (e == null) still(o) else null }
+                        val outs = listOf(plain to "sin", color to "con").map { (p, k) -> val o = "$dir/sale-$k.mp4"; val e = VideoEngine.export(p, dir, o, 2_000_000, null, { true }, {}); if (e != null) say("DATO $at, exportar $k color: $e"); if (e == null) still(o) else null }
                         same("exportado", outs[0], outs[1])
                     }
                 }

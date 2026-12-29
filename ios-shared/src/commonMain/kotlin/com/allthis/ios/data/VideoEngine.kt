@@ -9,7 +9,9 @@ import kotlin.math.roundToInt
  * Qué se ve y se oye, y cuándo: lo mismo para la vista previa y para exportar. [width] × [height] es lo que sale; [frame], lo que dura un
  * fotograma. Lo que un trozo no llena se queda en negro.
  */
-data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts: List<Part>, /** Lo que suena además de los trozos. */ val heard: List<Heard> = emptyList()) {
+data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts: List<Part>, /** Lo que suena además de los trozos. */ val heard: List<Heard> = emptyList(), /** Las capas que se ven, de atrás hacia delante. En la vista previa las dibuja la pantalla; en el archivo, [VideoDraw]. */ val over: List<Over> = emptyList()) {
+    /** La capa [id] se ve desde [start] y durante [length]. */
+    data class Over(val id: Int, val start: Long, val length: Long)
     /** De [from] a [to] del archivo, desde [start] y durante [length]; si es más, vuelve a empezar, y la primera vuelta entra [skip] más adentro. [ramps]: su volumen, en tramos seguidos que lo cubren entero. */
     data class Heard(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val ramps: List<Ramp>, val skip: Long = 0) {
         /** Cada vuelta. Menos de una milésima no se pone: no se oye, y puede no llegar a unas muestras. */
@@ -66,14 +68,15 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
             // HEVC y H.264 guardan el color de dos en dos píxeles: medidas pares.
             fun even(v: Double) = max(2, (v * k / 2).roundToInt() * 2).let { if (exact != null) min(it, SIDE) else it }
             val w = like?.width ?: even(bw); val h = like?.height ?: even(bh); val starts = e.copy(clips = l.map { it.first }).starts; val long = l.sumOf { it.first.length }; val low = e.duck?.let { Ducking.line(Ducking.spoken(e.sounds, audios, long), it) } ?: emptyList()
-            return VideoPlan(w, h, l.minOf { it.second.frame }.coerceAtLeast(VideoTime.SECOND / 60), l.mapIndexed { i, (c, s) ->
+            val frame = l.minOf { it.second.frame }.coerceAtLeast(VideoTime.SECOND / 60)
+            return VideoPlan(w, h, frame, l.mapIndexed { i, (c, s) ->
                 val side1 = if (c.turns % 2 == 1) s.height else s.width; val side2 = if (c.turns % 2 == 1) s.width else s.height; val zx = w / side1.toFloat(); val zy = h / side2.toFloat()
                 val z = (if (c.fill) max(zx, zy) else min(zx, zy)) * c.zoom; val pw = side1 * z; val ph = side2 * z
                 // Un par de píxeles de diferencia por redondear no dejan una raya negra; agrandados, son más.
                 val near = if (exact != null) 2.5f * max(1f, (w / bw).toFloat()) else 2.5f
                 val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val (up, down) = c.fades
                 Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color, low)
-            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } })
+            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, e.copy(clips = l.map { it.first }).over(frame))
         }
     }
 }
@@ -114,8 +117,8 @@ internal expect object VideoEngine {
     fun levels(path: String, step: Long): List<Float>?
     /** Los fotogramas de [path] en [times], en JPEG y con ese lado mayor, según van saliendo. [go]: falso cuando ya no hacen falta. */
     fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit)
-    /** Escribe [plan] en [out]; [dir] es la carpeta de los archivos y [bits], los que se piden por segundo para la imagen, de media. Null si ha ido bien, o el motivo. [progress], de 0 a 1. */
-    fun export(plan: VideoPlan, dir: String, out: String, bits: Int, go: () -> Boolean, progress: (Float) -> Unit): String?
+    /** Escribe [plan] en [out]; [dir] es la carpeta de los archivos y [bits], los que se piden por segundo para la imagen, de media; [draw], quien dibuja las capas de [VideoPlan.over], si hay. Null si ha ido bien, o el motivo. [progress], de 0 a 1. */
+    fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String?
 }
 
 /** La vista previa. Todo en el hilo de la interfaz. */

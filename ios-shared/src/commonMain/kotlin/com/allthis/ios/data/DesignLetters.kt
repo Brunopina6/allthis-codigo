@@ -54,7 +54,7 @@ internal data class LetterFile(val name: String, val weight: Int, val italic: Bo
 
 /**
  * Dónde está cada archivo de letra. El nombre es único y las copias son iguales, así que vale cualquiera de las carpetas en que se haya
- * visto: la de «Mi estilo», la de un diseño o la de una foto.
+ * visto: la de «Mi estilo», la de un diseño, la de una foto o la de un vídeo.
  */
 object DesignLetters {
     const val MAX_BYTES = 10_000_000L
@@ -89,10 +89,10 @@ object DesignLetters {
     internal val erased: Int get() = _erased.value
     internal fun erased() = _erased.update { it + 1 }
 
-    /** Borra de «Mi estilo» los archivos de [l] que ya no necesita nadie: ni la lista de letras, ni un estilo guardado, ni un diseño o una foto sin guardar. Si algo de eso no se puede leer, se quedan. */
+    /** Borra de «Mi estilo» los archivos de [l] que ya no necesita nadie: ni la lista de letras, ni un estilo guardado, ni un diseño, una foto o un vídeo sin guardar. Si algo de eso no se puede leer, se quedan. */
     internal fun drop(l: DesignLetter) {
         val kit = DesignKit.load().getOrNull() ?: return; val styles = DesignStyles.load().getOrNull() ?: return
-        val needed = (kit.letters + styles.mapNotNull { it.own } + DesignProjects.waiting().flatMap { used(it.history.states) } + PhotoProjects.waiting().flatMap { used(it.history.pages) }).flatMap { x -> x.faces.map { it.file } }.toSet()
+        val needed = (kit.letters + styles.mapNotNull { it.own } + DesignProjects.waiting().flatMap { used(it.history.states) } + PhotoProjects.waiting().flatMap { used(it.history.pages) } + VideoProjects.waiting().flatMap { used(it.history.pages) }).flatMap { x -> x.faces.map { it.file } }.toSet()
         l.faces.map { it.file }.filter { safeFile(it) && it !in needed }.forEach { AppDisk.delete(DesignProjects.path(DesignKit.ID, it)) }; erased()
     }
 }
