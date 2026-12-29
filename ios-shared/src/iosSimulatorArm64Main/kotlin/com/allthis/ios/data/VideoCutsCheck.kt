@@ -116,8 +116,17 @@ object VideoCutsCheck {
             val full = under.copy(tops = listOf(VideoTop(whole(1).copy(id = 1), 1, 0, 0.3f, 0.3f), VideoTop(whole(2).copy(id = 2), 1, 0, 0.7f, 0.7f, mix = TopMix.SCREEN, border = 0.05f, corner = 0.3f))).paged(base.copy(items = listOf(shape, pic)), 0).wholeLayer(1).wholeLayer(2)
             for ((name, e) in listOf("solo" to under, "con dos vídeos, una foto y una forma encima" to full)) {
                 val plan = VideoPlan.of(e, l, exact = 2160)!!; val draw = e.layers?.let { x -> val (d, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", x.page) }; d ?: error("$no") }
-                val file = "$dir/grande.mp4"; val (peak, from) = PhotoCheck.peak { VideoEngine.export(plan, dir, file, 40_000_000, draw, { true }) { }?.let { error("no se exporta: $it") } }; AppDisk.delete(file)
-                say("DATO vídeo de ${plan.width} por ${plan.height} $name: memoria al exportar, de ${from / 1_000_000} a ${peak / 1_000_000} MB como mucho") }
+                val file = "$dir/grande.mp4"; val began = kotlin.time.TimeSource.Monotonic.markNow(); val (peak, from) = PhotoCheck.peak { VideoEngine.export(plan, dir, file, 40_000_000, draw, { true }) { }?.let { error("no se exporta: $it") } }; AppDisk.delete(file)
+                say("DATO vídeo de ${plan.width} por ${plan.height} $name: memoria al exportar, de ${from / 1_000_000} a ${peak / 1_000_000} MB como mucho, en ${began.elapsedNow().inWholeMilliseconds} ms") }
+        }
+        /** Con la memoria agotada a mitad (de mentira), se para, se dice y no queda un archivo a medias. Con ella de sobra, el mismo vídeo sale. Devuelve cuántos fallos hay. */
+        fun short(): Int {
+            val l = listOf(film(CaseFilm("justo.mov", "RGBY", null, 1))); val plan = VideoPlan.of(VideoEdit(listOf(VideoClip(1, l[0].file, 0, l[0].duration))), l)!!; val file = "$dir/justo.mp4"; val real = LocalLlmBridge.memory
+            fun out(left: (Int) -> Long): String? { var n = 0; LocalLlmBridge.memory = object : MemoryProbe { override fun availableBytes() = left(n++); override fun physicalBytes() = 0L }
+                return try { VideoEngine.export(plan, dir, file, 2_000_000, null, { true }) { } } finally { LocalLlmBridge.memory = real } }
+            var bad = 0; fun see(ok: Boolean, what: String) { say("${if (ok) "OK" else "FALLO"} memoria: $what"); if (!ok) bad++ }
+            val no = out { if (it < 4) 1_000_000_000L else 1_000_000L }; see(no == VideoRoom.FULL, "sin sitio se para y se dice ($no)"); see(!AppDisk.exists(file), "no queda un archivo a medias")
+            val yes = out { 1_000_000_000L }; see(yes == null && AppDisk.exists(file), "con sitio se exporta ($yes)"); AppDisk.delete(file); return bad
         }
         /** Solo datos: cómo enseña iOS, en los colores de la pantalla, un gris puesto encima de un vídeo. Tiene que salir como se eligió. */
         fun greys() = autoreleasepool {
@@ -207,6 +216,6 @@ object VideoCutsCheck {
         // Lo que iOS dice que tarda el efecto, para poder juzgar los bordes medidos.
         say("DATO retraso del cambio de velocidad: " + listOf(0.25f, 0.5f, 2f, 4f).joinToString { r -> "$r: ${AVAudioUnitTimePitch().apply { rate = r }.AUAudioUnit.latency * 1000} ms" })
         try { Phone(say).jumps() } catch (e: Throwable) { say("DATO los saltos de volumen no se han podido medir: ${e.message}") }
-        return try { val lab = Phone(say); VideoCases(lab, say).run().also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") }; try { lab.heavy() } catch (e: Throwable) { say("DATO la memoria en 4K no se ha podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null); fm.removeItemAtPath(PhotoProjects.dir("prueba"), error = null) }
+        return try { val lab = Phone(say); (VideoCases(lab, say).run() + lab.short()).also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") }; try { lab.heavy() } catch (e: Throwable) { say("DATO la memoria en 4K no se ha podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null); fm.removeItemAtPath(PhotoProjects.dir("prueba"), error = null) }
     }
 }

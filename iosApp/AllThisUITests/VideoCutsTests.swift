@@ -29,6 +29,7 @@ final class VideoCutsTests: XCTestCase {
         for name in ["control", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color", "encima", "foto encima", "vídeo encima", "mezcla y marco"] {
             XCTAssertTrue(lines.contains("DATO \(name): "), "No se ha probado «\(name)»")
         }
+        for what in ["sin sitio se para", "no queda un archivo a medias", "con sitio se exporta"] { XCTAssertTrue(lines.contains("OK memoria: \(what)"), "No se ha probado: \(what)") }
         XCTAssertTrue(lines.contains("vista previa") && lines.contains("exportado"), "No se ha probado todo")
     }
 }

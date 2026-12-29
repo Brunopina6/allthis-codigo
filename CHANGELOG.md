@@ -1,6 +1,7 @@
 # Changelog
 
-## Sin publicar
+## iPhone 0.22.0 (25) · en preparación, sin publicar
+- Vídeo: exportar en grande con cosas encima suelta antes la memoria que ya no usa. Si aun así no queda, se para y lo dice, sin quitar nada del vídeo ni cambiar el tamaño elegido (sin comprobar aún en un iPhone).
 - Aspecto: Esmeralda pasa a cristal menta y hay un tema más, «Perla naranja», con relieve suave. Los demás conservan sus colores y su cápsula, ahora con tarjetas de cristal (sin comprobar aún en un iPhone).
 - AllEdit: carbón con cristal y verde en todo, también en su inicio, con cualquier tema.
 - Inicio: el líquido de la cápsula ya no roza el texto, y con letra grande se leen enteros los nombres, el resumen del día, las notas y el saldo.

@@ -1,5 +1,15 @@
 # Progreso
 
+## 29-dic-2026 · Memoria al exportar en 4K y prueba visual de Inicio y AllEdit (hecho en el PC, sin ejecutar en iOS)
+- **Causa probable, sin medir todavía:** los objetos de iOS de cada fotograma (12 a 33 MB cada uno en 4K) siguen vivos hasta que Kotlin recoge, y Kotlin no sabe lo que pesan. Lo dice su documentación; que ahí estén los 2.204 MB lo dirá la próxima ejecución, que vuelve a medir lo mismo.
+- `VideoWaste`: cuenta lo pintado y pide recoger cada 192 MB. Vale también para la vista previa.
+- `VideoRoom`: con menos de 199 MB libres en 4K (150 en tamaños pequeños) se recoge y se espera hasta 2 s; si no basta, la exportación se para y lo dice. No quita capas ni cambia el tamaño. Si iOS no dice cuánta memoria queda, no se para nunca.
+- No baja lo que gastan el lector y el codificador de Apple: un vídeo 4K solo, sin nada encima, llegó a 930 MB en el simulador y ahí no pinta AllThis.
+- **Pruebas en el simulador, añadidas:** memoria agotada de mentira a mitad (se para, lo dice y no deja archivo a medias) y `FinishTests`: Inicio en menta y en Perla naranja, AllEdit en carbón, volver de AllEdit y letra grande, con capturas y el color del fondo. Los datos son ficticios y van en un archivo aparte.
+- Con «[ios-ipa] » se ejecuta también el trabajo `pantalla`: la próxima IPA y la prueba visual salen de la misma ejecución.
+- **PC:** `VideoCimientosTest` 11 y `AcabadoTest` 9, bien. Kotlin para iPhone y simulador compila. El Swift nuevo solo se compila en GitHub.
+- **Pendiente en el iPhone 13 Pro Max:** memoria y tiempo de una exportación 4K de verdad, si la vista previa va igual de fluida recogiendo más a menudo, y el aspecto y la fluidez del acabado.
+
 ## 29-dic-2026 · Lo puesto encima del vídeo, bien en el iPhone simulado; el acabado solo se ha compilado
 - Ejecución [52617150957](https://github.com/Brunopina6/allthis-codigo/actions/runs/52617150957) sobre `2136a02`, iOS simulado: las 7 pruebas pasan; 767 comprobaciones bien, 0 mal y 6 «SIN PROBAR» (el sonido de la vista previa a otra velocidad, que hay que oír en un iPhone).
 - Comprobado por primera vez en iOS: foto encima, vídeo encima, y su mezcla y marco, en la vista previa y en el archivo.

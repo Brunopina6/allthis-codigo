@@ -24,6 +24,8 @@ import com.allthis.ios.data.VideoPlan
 import com.allthis.ios.data.VideoProject
 import com.allthis.ios.data.VideoProjects
 import com.allthis.ios.data.VideoReserve
+import com.allthis.ios.data.VideoRoom
+import com.allthis.ios.data.VideoWaste
 import com.allthis.ios.data.VideoSource
 import com.allthis.ios.data.VideoStrip
 import org.junit.After
@@ -107,6 +109,28 @@ class VideoCimientosTest {
     @Test fun laReservaTieneTope() {
         val hechas = mutableListOf<Int>(); val r = VideoReserve<Int, String>(4) { hechas += it; "$it" }; for (i in 0..99) { assertEquals("$i", r[i]); assertTrue(r.size <= 4); assertEquals("-1", r[-1]) }
         assertEquals(1, hechas.count { it == -1 }, "la que se sigue usando no se rehace"); assertEquals("99", r[99]); assertEquals(101, hechas.size); r[96]; assertEquals(102, hechas.size)
+    }
+
+    /** Se recoge cada cierta cantidad pintada, también con varios hilos a la vez, y no a cada fotograma. */
+    @Test fun seRecogeCadaCiertaCantidad() {
+        val w = VideoWaste(100); assertEquals(listOf(false, false, true, false, true, false), List(6) { w.add(40) }); assertTrue(w.add(1000)); assertTrue(!w.add(1))
+        val m = VideoWaste(1000); val veces = java.util.concurrent.atomic.AtomicInteger(); List(8) { Thread { repeat(10_000) { if (m.add(1)) veces.incrementAndGet() } }.apply { start() } }.forEach { it.join() }; assertEquals(80, veces.get())
+        val uhd = VideoWaste.frame(3840, 2160, 3L * 3840 * 2160); assertTrue(VideoWaste.MOST / uhd in 1..4, "$uhd"); assertTrue(VideoWaste.MOST / VideoWaste.frame(1920, 1080, 1920 * 1080) in 10..20)
+    }
+
+    /** Sin memoria se recoge y se espera; si vuelve a haber, se sigue, y si no, se para. Sin saber cuánta queda no se para nunca. */
+    @Test fun sinMemoriaSeParaYSeDice() {
+        var limpias = 0; var esperas = 0; var sigue = true
+        fun con(libre: () -> Long) = VideoRoom(200, libre, { limpias++ }) { esperas++; sigue }
+        con { 0 }.let { r -> repeat(5) { assertTrue(r.enough()) } }; assertEquals(0, limpias + esperas)
+        var queda = 500L; val r = con { queda }; assertTrue(r.enough()); queda = 200; assertTrue(r.enough()); assertEquals(0, limpias + esperas)
+        // Recoger devuelve sitio.
+        val vuelve = VideoRoom(200, { queda }, { limpias++; if (limpias == 3) queda = 300 }) { esperas++; true }; queda = 10; assertTrue(vuelve.enough()); assertEquals(3 to 3, limpias to esperas)
+        // No lo devuelve, ni agotada del todo: 0 después de haber sabido cuánta quedaba no es «no se sabe».
+        for (poco in listOf(199L, 0L)) { limpias = 0; esperas = 0; queda = 300; val x = con { queda }; queda = poco; assertTrue(!x.enough()); assertEquals(VideoRoom.TRIES to VideoRoom.TRIES, limpias to esperas) }
+        // Cancelar mientras se espera no se dice como falta de memoria.
+        esperas = 0; sigue = false; queda = 300; val c = con { queda }; queda = 1; assertTrue(c.enough()); assertEquals(1, esperas)
+        assertEquals(3840L * 2160 * 24, VideoRoom.need(3840, 2160)); assertEquals(150_000_000L, VideoRoom.need(1280, 720))
     }
 
     private fun SkikoComposeUiTest.hay(t: String) = onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()

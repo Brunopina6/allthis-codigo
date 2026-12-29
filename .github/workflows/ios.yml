@@ -10,7 +10,8 @@
 #     compila. GitHub compara sin distinguir mayúsculas. Cualquier otro push crea una ejecución con todo saltado, que no gasta.
 #     Con «[ios-simulador] » solo van las pruebas de Linux y el iPhone simulado: la IPA se salta. Tiene su propio grupo, así que no
 #     cancela una IPA en marcha (20-dic).
-#     Con «[ios-pantalla] » solo van las pruebas de Linux y el vídeo en pantalla en iOS 26.
+#     Con «[ios-pantalla] » solo van las pruebas de Linux y las del iPhone simulado con iOS 26 (vídeo, fotos, hojas y acabado). Con
+#     «[ios-ipa] » van también, desde el 29-dic: la IPA sale con Inicio y AllEdit ya vistos en iOS.
 #     («Run workflow» exige el archivo en la rama predeterminada, main, y ahí no está: por eso la marca.)
 #     Ejemplo: git commit --allow-empty -m "[ios-ipa] Compilar iPhone"
 #   - Las pruebas de Kotlin van antes en Linux (0,006 $/min, 10 veces menos); si fallan, no se enciende ningún Mac.
@@ -359,7 +360,7 @@ jobs:
         run: |
           cd iosApp
           if ! xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-               -derivedDataPath build -resultBundlePath Resultados.xcresult -skip-testing:AllThisUITests/VideoColorTests -skip-testing:AllThisUITests/PhotoLayersTests -skip-testing:AllThisUITests/VideoCutsTests -skip-testing:AllThisUITests/SheetLockTests \
+               -derivedDataPath build -resultBundlePath Resultados.xcresult -skip-testing:AllThisUITests/VideoColorTests -skip-testing:AllThisUITests/PhotoLayersTests -skip-testing:AllThisUITests/VideoCutsTests -skip-testing:AllThisUITests/SheetLockTests -skip-testing:AllThisUITests/FinishTests \
                CODE_SIGNING_ALLOWED=NO >xcodebuild.log 2>&1; then
             grep -E "error|failed|No aparece|XCTAssert" xcodebuild.log | tail -40
             tail -60 xcodebuild.log
@@ -397,7 +398,7 @@ jobs:
   # Va aparte para que una falta de máquinas macos-26 no tumbe lo demás. Etiqueta estándar y gratuita en un repositorio público.
   pantalla:
     needs: pruebas
-    if: ${{ inputs.simulador || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') || startsWith(github.event.head_commit.message, '[ios-pantalla] ') }}
+    if: ${{ inputs.simulador || startsWith(github.event.head_commit.message, '[ios-ipa+simulador] ') || startsWith(github.event.head_commit.message, '[ios-simulador] ') || startsWith(github.event.head_commit.message, '[ios-pantalla] ') || startsWith(github.event.head_commit.message, '[ios-ipa] ') }}
     runs-on: macos-26
     timeout-minutes: 120
     env:
@@ -497,18 +498,19 @@ jobs:
           # Tiene que haberse ejecutado y pasado: una prueba omitida no vale como comprobada.
           grep -qE "testEnPantallaNoSeGira.* passed" xcodebuild-pantalla.log || { echo "::error::La prueba en pantalla no se ha ejecutado"; exit 1; }
       # En iOS 26 porque la máquina de iOS 27.0 se atascó dos veces sin llegar a probar nada (52199583273 y 52219325367). Aunque falle lo anterior.
-      - name: Medir la orientación y el tono, y probar las fotos con capas y las hojas
+      - name: Medir la orientación y el tono, y probar el acabado, las fotos con capas y las hojas
         if: ${{ !cancelled() && steps.prueba.outcome != 'skipped' }}
         timeout-minutes: 40
         run: |
           cd iosApp
           set -o pipefail; codigo=0
           xcodebuild test-without-building -project AllThis.xcodeproj -scheme AllThis -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build -resultBundlePath Tono.xcresult -only-testing:AllThisUITests/VideoColorTests/testElColorNoGiraElVideo -only-testing:AllThisUITests/PhotoLayersTests -only-testing:AllThisUITests/VideoCutsTests -only-testing:AllThisUITests/SheetLockTests \
+            -derivedDataPath build -resultBundlePath Tono.xcresult -only-testing:AllThisUITests/FinishTests -only-testing:AllThisUITests/VideoColorTests/testElColorNoGiraElVideo -only-testing:AllThisUITests/PhotoLayersTests -only-testing:AllThisUITests/VideoCutsTests -only-testing:AllThisUITests/SheetLockTests \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-tono.log | grep --line-buffered -E "Test Case|Executed|error:|XCTAssert|FALLO|TEST (EXECUTE )?(FAILED|SUCCEEDED)" || codigo=$?
           mkdir -p tono && xcrun xcresulttool export attachments --path Tono.xcresult --output-path tono >/dev/null || true
           grep -rhE "mismo tono|^DATO|^FALLO" tono --include=*.txt || true
+          grep -E "PRUEBA-ACABADO" xcodebuild-tono.log || true
           exit "$codigo"
       # También si la app se cierra al abrirla la primera vez y la prueba no llega a empezar.
       - name: Sacar las capturas y el registro

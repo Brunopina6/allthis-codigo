@@ -32,6 +32,8 @@ import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationState
 import platform.posix.ENOSPC
 import kotlin.concurrent.Volatile
+import kotlin.native.runtime.GC
+import kotlin.native.runtime.NativeRuntimeApi
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.autoreleasepool
@@ -341,6 +343,7 @@ internal actual object VideoEngine {
         }
     }
 
+    @OptIn(NativeRuntimeApi::class)
     private fun write(plan: VideoPlan, dir: String, out: String, bits: Int, painted: Boolean, draw: VideoDraw?, aside: MutableMap<Int, String>, left: Flag, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         val fm = NSFileManager.defaultManager; fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null); fm.removeItemAtPath(out, error = null)
         val cuts = (plan.parts + plan.tops.map { it.part }).mapIndexedNotNull { i, p -> if (!p.sped || p.volume <= 0f) null else Built.cut(asset("$dir/${p.file}"), p)?.let { i to it } }
@@ -368,10 +371,13 @@ internal actual object VideoEngine {
             if (!writer.startWriting()) return@autoreleasepool why(writer.error, left.on)
             writer.startSessionAtSourceTime(time(0))
             for (l in lanes) if (!l.reader.startReading()) return@autoreleasepool why(l.reader.error, left.on)
+            // Mientras se espera no se lee, y sin leer no se pinta nada nuevo.
+            val room = VideoRoom(VideoRoom.need(plan.width, plan.height), { LocalLlmBridge.memory?.availableBytes() ?: 0 }, { GC.collect() }) { usleep(100_000u); go() }
             var idle = 0
             // Un solo hilo reparte: avanza la que puede y no se espera a ninguna.
             while (lanes.any { it.open }) {
                 if (!go()) return@autoreleasepool PhotoExport.CANCELLED
+                if (!room.enough()) return@autoreleasepool VideoRoom.FULL
                 var moved = false
                 for (l in lanes) when (l.step()) { Step.MOVED -> moved = true; Step.WAIT -> Unit; Step.READ -> return@autoreleasepool why(l.reader.error, left.on); Step.WRITE -> return@autoreleasepool why(writer.error, left.on) }
                 if (moved) { idle = 0; progress((ready + (1 - ready) * lanes[0].at.toFloat() / plan.duration.coerceAtLeast(1)).coerceIn(0f, 0.99f)) }

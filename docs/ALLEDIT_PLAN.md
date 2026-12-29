@@ -325,6 +325,8 @@ Después: 4s (la siguiente), 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entr
 - **Motor:** los que no coinciden comparten pista; los que coinciden, no. El compositor propio pide todas las pistas del momento (`requiredSourceTrackIDs`) y los pone uno sobre otro. Aquí la vista previa y el
   archivo sí usan el mismo dibujo. Los tramos se parten donde aparece o desaparece uno, como con las capas.
 - **Sonido:** una pista por cada vídeo de encima que suene, con la mezcla actual y «Lo demás, al hablar».
+- **Memoria al exportar:** cada fotograma pintado pasa por objetos de iOS que Kotlin no suelta hasta que recoge, sin saber lo que pesan. Ahora se cuentan y se recoge cada 192 MB. Si a la app le quedan menos de
+  seis fotogramas del resultado (199 MB en 4K, nunca menos de 150), recoge, espera hasta dos segundos y, si no basta, se para y lo dice. No quita nada ni cambia el tamaño elegido.
 - **Límites:** no alarga el vídeo; dos a la vez además del de abajo, hasta medir en el iPhone 13 Pro Max cuántos vídeos 4K puede leer a la vez.
 - **Prueba:** tiempos, orden, posición y guardado en el PC; en el simulador, tonos y colores conocidos con dos vídeos a la vez, orientación y sonido de cada uno. iPhone, pendiente.
 - **Orden:** 1) datos, plan y motor con un vídeo encima; 2) pantalla y herramientas; 3) modos de fusión y marco. El marco se pone con el vídeo derecho y después gira todo junto; las mezclas son las de Core Image y su prueba compara con las fórmulas de la norma del PDF.

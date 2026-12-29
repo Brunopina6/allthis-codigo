@@ -28,6 +28,7 @@ import platform.CoreImage.kCIContextWorkingColorSpace
 import platform.CoreImage.kCIFormatBGRA8
 import platform.CoreImage.kCIImageColorSpace
 import platform.CoreImage.startTaskToRender
+import platform.CoreVideo.CVImageBufferRef
 import platform.CoreVideo.CVPixelBufferGetHeight
 import platform.CoreVideo.CVPixelBufferGetWidth
 import platform.CoreVideo.CVPixelBufferRelease
@@ -37,6 +38,8 @@ import platform.Foundation.NSLock
 import platform.Foundation.NSNull
 import platform.Foundation.dataWithBytes
 import kotlin.math.PI
+import kotlin.native.runtime.GC
+import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.math.roundToInt
 
 /**
@@ -53,6 +56,11 @@ interface NativeVideoPainter {
 object VideoPainterBridge {
     var impl: NativeVideoPainter? = null
 }
+
+/** Lo pintado que Kotlin todavía no ha soltado, de todos los vídeos a la vez. Recoger no espera: sigue en su propio hilo. */
+@OptIn(NativeRuntimeApi::class)
+internal object VideoTrash { private val waste = VideoWaste(VideoWaste.MOST)
+    fun add(bytes: Long) { if (waste.add(bytes)) GC.schedule() } }
 
 /** Las tablas de color de un montaje. Cada una son 4 MB, y al mover un mando se pide una nueva a cada paso: se guardan solo las últimas, las que caben en un tramo y el siguiente. */
 internal class VideoPasses {
@@ -71,6 +79,8 @@ internal class VideoStamps(private val draw: VideoDraw, private val width: Int, 
     /** Null si no se ha podido dibujar. */
     fun get(ids: List<Int>): Made? { lock.lock(); try { return made[ids] } catch (_: Throwable) { return null } finally { lock.unlock() } }
     private fun image(s: VideoStamp): CIImage {
+        // La copia de Kotlin ya no hace falta en cuanto la tiene iOS; la de iOS, cuando deje de estar entre las dos últimas.
+        VideoTrash.add(s.px.size * 2L)
         val data = s.px.usePinned { NSData.dataWithBytes(it.addressOf(0), s.px.size.toULong()) }
         // Sin espacio de color, como los fotogramas: los valores ya son los de un vídeo. La primera fila de la memoria es la de arriba, y Core Image cuenta desde abajo.
         return CIImage.imageWithBitmapData(data, bytesPerRow = (s.w * 4).toULong(), size = CGSizeMake(s.w.toDouble(), s.h.toDouble()), format = kCIFormatBGRA8, colorSpace = null).imageByApplyingTransform(CGAffineTransformMakeTranslation(s.x.toDouble(), (height - s.y - s.h).toDouble()))
@@ -101,9 +111,10 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         val to = r.renderContext.newPixelBuffer() ?: return@autoreleasepool r.finishWithError(failed(1))
         val w = CVPixelBufferGetWidth(to).toDouble(); val h = CVPixelBufferGetHeight(to).toDouble(); val frame = CGRectMake(0.0, 0.0, w, h)
         val black = CIImage.imageWithColor(CIColor.blackColor)
+        var sources = 0L; fun image(b: CVImageBufferRef): CIImage { sources += CVPixelBufferGetWidth(b).toLong() * CVPixelBufferGetHeight(b).toLong(); return CIImage.imageWithCVPixelBuffer(b, options = raw) }
         // Sin fotograma, negro: lo mismo que hace el compositor de Apple.
-        val base = r.sourceFrameByTrackID(track)?.let { placed(CIImage.imageWithCVPixelBuffer(it, options = raw), part, put, wide, tall, 0f, w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
-        val img = tops.fold(base) { under, t -> r.sourceFrameByTrackID(t.track)?.let { above(t, CIImage.imageWithCVPixelBuffer(it, options = raw), w / width, h / height) }?.let { mixed(it, under, t.top.mix) } ?: under }
+        val base = r.sourceFrameByTrackID(track)?.let { placed(image(it), part, put, wide, tall, 0f, w / width, h / height) }?.let { color?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
+        val img = tops.fold(base) { under, t -> r.sourceFrameByTrackID(t.track)?.let { above(t, image(it), w / width, h / height) }?.let { mixed(it, under, t.top.mix) } ?: under }
         // Encima de todo y sin el color del trozo: un texto sale como se ha elegido.
         val top = if (stamps == null || shot.ids.isEmpty()) null else stamps.get(shot.ids) ?: run { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
         val whole = top?.image?.let { val s = if (w == width.toDouble() && h == height.toDouble()) it else it.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height)); s.imageByCompositingOverImage(img) } ?: img
@@ -113,7 +124,7 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         val dest = CIRenderDestination(pixelBuffer = to).apply { setColorSpace(null); setFlipped(true) }
         val drawn = context.startTaskToRender(whole.imageByCroppingToRect(frame), toDestination = dest, error = null)?.waitUntilCompletedAndReturnError(null) != null
         if (drawn) r.finishWithComposedVideoFrame(to) else r.finishWithError(failed(3))
-        CVPixelBufferRelease(to)
+        CVPixelBufferRelease(to); VideoTrash.add(VideoWaste.frame(w.toLong(), h.toLong(), sources))
         // Ya entregado este fotograma, se prepara lo del trozo siguiente: si no, el primero suyo llegaría tarde.
         next.forEach { passes.get(it) }; if (nextIds.isNotEmpty()) stamps?.get(nextIds)
     }
