@@ -1,5 +1,10 @@
 # Progreso
 
+## 29-dic-2026 · Batería entera sobre `151a25f`, antes de probar lo puesto encima del vídeo en el iPhone simulado
+- 264 clases descubiertas y ejecutadas; 3.617 pruebas: 3.612 bien, 0 mal y 5 omitidas.
+- Omitidas: `redReal` (usa internet), `archivosReales` (no hay archivos reales) y tres que solo hacen capturas (`capturas`, `capturasDePlantilla` y `capturasDeLetraYVarias`).
+- Este apunte es lo único que cambia después de esa batería.
+
 ## 29-dic-2026 · Foto: el trazo a medias se guarda antes de soltarse
 - La batería sobre `c387ab0` dio 1 fallo en 3.617: `EditorSujetoTest.noCortaElTrazoQueSeEstaPintando`. No era lentitud: repetida 180 veces falló 3, y en 2 se perdía el trazo.
 - Causa: al levantar el dedo se soltaba el trazo y después se guardaba. En la prueba, el dedo y la búsqueda del sujeto van en hilos distintos y la búsqueda se colaba en medio. En el iPhone los dos van en el hilo principal, así que ahí no se espera que ocurra; no se ha visto en ninguno.
