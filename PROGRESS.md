@@ -1,5 +1,11 @@
 # Progreso
 
+## 29-dic-2026 · Lo puesto encima del vídeo, bien en el iPhone simulado; el acabado solo se ha compilado
+- Ejecución [52617150957](https://github.com/Brunopina6/allthis-codigo/actions/runs/52617150957) sobre `2136a02`, iOS simulado: las 7 pruebas pasan; 767 comprobaciones bien, 0 mal y 6 «SIN PROBAR» (el sonido de la vista previa a otra velocidad, que hay que oír en un iPhone).
+- Comprobado por primera vez en iOS: foto encima, vídeo encima, y su mezcla y marco, en la vista previa y en el archivo.
+- **El acabado no se ha visto en iOS.** Se compila y la app arranca, pero ninguna de esas pruebas abre el Inicio ni AllEdit. Falta una que los abra y los capture.
+- Memoria al exportar en 4K en el simulador: hasta 930 MB con un vídeo solo y hasta 2.204 MB con dos vídeos, una foto y una forma encima. Es mucho: en un iPhone el sistema podría cerrar la app. No se sabe hasta medirlo en el 13 Pro Max.
+
 ## 29-dic-2026 · Batería entera sobre `05a587a`, antes de probar en el iPhone simulado
 - 265 clases descubiertas y ejecutadas; 3.626 pruebas: 3.621 bien, 0 mal y 5 omitidas.
 - Omitidas: `redReal` (usa internet), `archivosReales` (no hay archivos reales) y tres que solo hacen capturas (`capturas`, `capturasDePlantilla` y `capturasDeLetraYVarias`).
