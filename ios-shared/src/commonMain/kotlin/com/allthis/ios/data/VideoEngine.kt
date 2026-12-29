@@ -18,7 +18,12 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
      * De [from] a [to] del archivo, desde [start] y durante [length] en el resultado. [x], [y], [w] y [h]: dónde va, en píxeles y contando desde
      * arriba, ya girado [turns] cuartos a la derecha y, con [flip], en espejo; lo que caiga fuera no se ve. [fadeIn] y [fadeOut] son del sonido y nunca se pisan.
      */
-    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null)
+    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null) {
+        /** Va a otra velocidad. */
+        val sped: Boolean get() = to - from != length
+        /** Su volumen, en tramos seguidos que lo cubren entero. No basta con decir cuánto vale en cada corte: iOS iría deslizándolo de uno a otro. */
+        val ramps: List<Ramp> get() { val z = slope ?: VideoSlope(); return listOf(Ramp(0, fadeIn, volume * z.a, volume * z.b), Ramp(fadeIn, length - fadeIn - fadeOut, volume, volume), Ramp(length - fadeOut, fadeOut, volume * z.c, volume * z.d)).filter { it.length > 0 } }
+    }
     /** Sin el color, para comparar. */
     fun bare() = copy(parts = parts.map { it.copy(color = null) })
     /** Los mismos trozos a la misma hora: solo cambia cómo se ven o se oyen, y no hay que preparar nada de nuevo. */

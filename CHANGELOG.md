@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Vídeo: al exportar, los trozos a otra velocidad ya no pueden quedarse sin sonido, y el volumen cambia justo en el corte, sin deslizarse de un trozo al siguiente (arreglo pendiente de comprobar en iOS).
 - Mapas: el círculo de «Punto elegido» y las líneas vuelven a llevar su propio color (sin comprobar aún en un iPhone).
 - De foto a diseño: «Usar en una plantilla» enseña las plantillas con tu foto ya puesta y crea el diseño.
 - Editor de foto: elegir varias capas a mano y cambiarlas juntas.

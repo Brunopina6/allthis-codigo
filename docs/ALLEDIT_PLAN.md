@@ -230,7 +230,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Lo que ya hay | IPA | Local | Simulador | iPhone |
 |---|---|---|---|---|
-| Vídeo: una pista, cortes, velocidad ×0,25–×4, encuadre, formato, color, una música, volumen y fundidos | Sí | Sí | Color y giro, sí; varios trozos y sonido, ejecución 52423345514 | No |
+| Vídeo: una pista, cortes, velocidad ×0,25–×4, encuadre, formato, color, una música, volumen y fundidos | Sí | Sí | Color y giro, sí; varios trozos, orden, música y fundidos, sí; volumen por trozos y sonido a otra velocidad fallaron (52423345514): arreglados en local, sin repetir | No |
 | Vídeo: aspecto nuevo, Exportar arriba, fila de música, pantalla completa | No | Sí | No | No |
 | Foto: recorte, color, filtros, efectos, zonas, fondo, RAW, lotes | Sí | Sí | En parte, dentro de la prueba de capas | No |
 | Foto: capas, otra foto, logos, letras propias, plantillas | No | Sí | Sí (52408403960) | No |

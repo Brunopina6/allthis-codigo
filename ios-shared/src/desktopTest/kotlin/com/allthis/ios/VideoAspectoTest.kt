@@ -52,6 +52,8 @@ import com.allthis.ios.data.VideoFrames
 import com.allthis.ios.data.VideoHistory
 import com.allthis.ios.data.VideoPlan
 import com.allthis.ios.data.VideoSlope
+import com.allthis.ios.data.VideoSizes
+import com.allthis.ios.data.VideoWeight
 import com.allthis.ios.data.VideoSource
 import com.allthis.ios.data.VideoTime
 import java.io.File
@@ -108,6 +110,19 @@ class VideoAspectoTest {
     }
 
     /** Dividir no cambia nada de lo que se oye, tampoco dentro de una subida o una bajada, ni dividiendo lo dividido. */
+    /** iOS desliza el volumen entre dos puntos sueltos: los tramos tienen que cubrir cada trozo entero, sin pisarse, y dar lo mismo que [VideoClip.level]. */
+    @Test fun elVolumenVaEnTramosQueLoCubrenTodo() {
+        val r = kotlin.random.Random(7); fun t() = r.nextLong(0, 6 * S)
+        repeat(400) {
+            val i = r.nextInt(2); val e = dos.dress(i) { c -> c.copy(volume = r.nextFloat(), fadeIn = t(), fadeOut = t()) }.speed(i, listOf(0.25f, 1f, 1.7f, 4f).random(r)).let { x -> x.split(x.start(i) + r.nextLong(S / 2, S)) { S / 30 } ?: x }
+            VideoPlan.of(e, listOf(a, b))!!.parts.forEachIndexed { n, q -> val l = q.ramps; val c = e.clips[n]
+                assertEquals(0L, l.first().at); l.zipWithNext { x, y -> assertEquals(x.at + x.length, y.at) }; assertEquals(q.length, l.last().let { it.at + it.length }); assertTrue(l.all { it.length > 0 && it.a in 0f..1f && it.b in 0f..1f })
+                for (k in 1..9) { val at = q.length * k / 10; val z = l.last { it.at <= at }; assertEquals(c.volume * c.level(at), z.a + (z.b - z.a) * ((at - z.at) / z.length.toFloat()), 0.01f) } }
+        }
+        val p = VideoPlan.of(dos.speed(0, 2f), listOf(a, b))!!; assertEquals(listOf(true, false), p.parts.map { it.sped })
+        fun need(x: VideoPlan) = VideoSizes.room(x, VideoWeight.NORMAL, true) - 2 * (VideoSizes.bytes(x, VideoWeight.NORMAL, true) * 5 / 4)
+        assertTrue(need(p) >= 50_000_000 + 15 * 192_000L, "el sonido que se prepara aparte también ocupa"); assertTrue(need(VideoPlan.of(dos, listOf(a, b))!!) <= 50_000_001)
+    }
     @Test fun dividirSuenaIgual() {
         fun suena(e: VideoEdit, t: Long) = e.at(t)!!.let { (i, into) -> e.clips[i].let { it.volume * it.level(into) } }
         fun igual(antes: VideoEdit, luego: VideoEdit) { assertEquals(antes.duration, luego.duration); for (n in 0 until 100) { val t = antes.duration * n / 100 + 7; assertEquals(suena(antes, t), suena(luego, t), 0.001f, "en $t: ${luego.clips}") } }

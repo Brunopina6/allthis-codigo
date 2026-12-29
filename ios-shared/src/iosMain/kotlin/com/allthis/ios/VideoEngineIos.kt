@@ -122,37 +122,47 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
         val l = plan.parts.filterIndexed { i, _ -> i in heard }
         if (l.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
         val all = plan.heard.zip(added) { h, t -> AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t).apply {
-            for (r in h.ramps) if (r.a == r.b) setVolume(r.a, atTime = time(h.start + r.at)) else setVolumeRampFromStartVolume(r.a, toEndVolume = r.b, timeRange = CMTimeRangeMake(time(h.start + r.at), time(r.length)))
+            level(h.start, h.ramps)
         } }.toMutableList()
-        if (sound != null) { val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(sound); all += q; for (p in l) { val v = p.volume; val s = p.slope ?: VideoSlope()
-            if (p.fadeIn > 0) q.setVolumeRampFromStartVolume(v * s.a, toEndVolume = v * s.b, timeRange = CMTimeRangeMake(time(p.start), time(p.fadeIn))) else if (p.fadeOut < p.length) q.setVolume(v, atTime = time(p.start))
-            if (p.fadeOut > 0) q.setVolumeRampFromStartVolume(v * s.c, toEndVolume = v * s.d, timeRange = CMTimeRangeMake(time(p.start + p.length - p.fadeOut), time(p.fadeOut)))
-        } }
+        if (sound != null) { val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(sound); all += q; for (p in l) q.level(p.start, p.ramps) }
         return AVMutableAudioMix.audioMix().apply { setInputParameters(all) }
     }
 
+    /** También lo que no cambia va como un tramo: con setVolume(_:at:) solo, iOS desliza el volumen de un punto al siguiente (medido en 52423345514). */
+    private fun AVMutableAudioMixInputParameters.level(start: Long, l: List<VideoPlan.Ramp>) { for (r in l) setVolumeRampFromStartVolume(r.a, toEndVolume = r.b, timeRange = CMTimeRangeMake(time(start + r.at), time(r.length))) }
+
+    /** El sonido de un trozo: de [from] a [to] de su pista, desde [put] y durante [long] en el resultado. */
+    class Cut(val asset: AVURLAsset, val track: AVAssetTrack, val from: Long, val to: Long, val put: Long, val long: Long)
+
     companion object {
-        /** Null si algún vídeo o la música no se pueden leer. */
-        fun of(plan: VideoPlan, dir: String): Built? {
+        /** Menos de una centésima no se oye, y puede no llegar ni a una muestra. */
+        private const val SHORT = VideoTime.SECOND / 100
+        private fun zero(v: AVAssetTrack) = v.timeRange.useContents { CMTimeMake(start.value, start.timescale) }.let(::ticks)
+        /** Puede empezar más tarde o acabar antes que la imagen. Null si ahí no hay sonido. */
+        fun cut(a: AVURLAsset, p: VideoPlan.Part): Cut? {
+            val zero = zero(a.first(AVMediaTypeVideo) ?: return null); val s = a.first(AVMediaTypeAudio) ?: return null
+            val (b, e) = s.timeRange.useContents { ticks(CMTimeMake(start.value, start.timescale)) to ticks(CMTimeMake(duration.value, duration.timescale)) }.let { (b, d) -> b to b + d }
+            val from = maxOf(zero + p.from, b); val to = minOf(zero + p.to, e); if (to - from < SHORT) return null
+            val k = p.length.toDouble() / (p.to - p.from); val long = ((to - from) * k).toLong(); return if (long < SHORT) null else Cut(a, s, from, to, p.start + ((from - zero - p.from) * k).toLong(), long)
+        }
+        /** Null si algún vídeo o la música no se pueden leer. [aside]: solo al exportar, el sonido ya preparado de los trozos a otra velocidad; el que falte va callado. */
+        fun of(plan: VideoPlan, dir: String, aside: Map<Int, String>? = null): Built? {
             val movie = AVMutableComposition.composition(); val assets = mutableMapOf<String, AVURLAsset>(); val spots = mutableListOf<Spot>(); val heard = mutableSetOf<Int>()
             // Un archivo sin sonido en medio no corre el sonido de los demás: cada trozo se pone en su sitio.
             var sound: AVMutableCompositionTrack? = null
             plan.parts.forEachIndexed { i, p ->
-                val a = assets.getOrPut(p.file) { asset("$dir/${p.file}") }; val v = a.first(AVMediaTypeVideo) ?: return null; val zero = v.timeRange.useContents { CMTimeMake(start.value, start.timescale) }.let(::ticks)
+                val a = assets.getOrPut(p.file) { asset("$dir/${p.file}") }; val v = a.first(AVMediaTypeVideo) ?: return null; val zero = zero(v)
                 // Vídeos de distinto tipo van en pistas distintas: la propia composición dice en cuál cabe.
                 val into = movie.mutableTrackCompatibleWithTrack(v) ?: movie.addMutableTrackWithMediaType(AVMediaTypeVideo, kCMPersistentTrackID_Invalid) ?: return null
                 val at = time(p.start); val cut = CMTimeRangeMake(time(zero + p.from), time(p.to - p.from))
                 if (!into.insertTimeRange(cut, ofTrack = v, atTime = at, error = null)) return null
                 if (p.to - p.from != p.length) into.scaleTimeRange(CMTimeRangeMake(at, time(p.to - p.from)), toDuration = time(p.length))
                 val (turn, w, h) = upright(v); val (wide, tall) = v.naturalSize.useContents { width to height }; spots += Spot(into, turn, w, h, wide, tall)
-                a.first(AVMediaTypeAudio)?.let { s ->
-                    val (b, e) = s.timeRange.useContents { ticks(CMTimeMake(start.value, start.timescale)) to ticks(CMTimeMake(duration.value, duration.timescale)) }.let { (b, d) -> b to b + d }
-                    // El sonido puede empezar más tarde o acabar antes que la imagen.
-                    val from = maxOf(zero + p.from, b); val to = minOf(zero + p.to, e); if (to <= from) return@let
+                cut(a, p)?.let { c ->
+                    val own = if (aside != null && p.sped) asset(aside[i] ?: return@let) else null; val made = own?.let { it.first(AVMediaTypeAudio) ?: return null }
                     val track = sound ?: movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid)?.also { sound = it } ?: return null
-                    val k = p.length.toDouble() / (p.to - p.from); val put = p.start + ((from - zero - p.from) * k).toLong(); val long = ((to - from) * k).toLong()
-                    if (!track.insertTimeRange(CMTimeRangeMake(time(from), time(to - from)), ofTrack = s, atTime = time(put), error = null)) return null
-                    if (k != 1.0) track.scaleTimeRange(CMTimeRangeMake(time(put), time(to - from)), toDuration = time(long))
+                    if (!track.insertTimeRange(if (made != null) CMTimeRangeMake(time(0), time(c.long)) else CMTimeRangeMake(time(c.from), time(c.to - c.from)), ofTrack = made ?: c.track, atTime = time(c.put), error = null)) return null
+                    if (made == null && p.sped) track.scaleTimeRange(CMTimeRangeMake(time(c.put), time(c.to - c.from)), toDuration = time(c.long))
                     heard += i
                 }
             }
@@ -280,8 +290,24 @@ internal actual object VideoEngine {
     actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         // Antes que sacarlo sin su color, no se exporta.
         val painted = plan.parts.any { it.color != null }; if (!paints && painted) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo."
-        val b = Built.of(plan, dir) ?: return@autoreleasepool "No se puede leer uno de los vídeos o la música."
+        val aside = mutableMapOf<Int, String>()
+        val left = Flag(); val owner = Any(); val center = NSNotificationCenter.defaultCenter; val watch = center.addObserverForName(UIApplicationDidEnterBackgroundNotification, `object` = null, queue = null) { left.on = true }
+        // Con la pantalla apagada iOS corta la exportación, también mientras se prepara el sonido.
+        dispatch_async(dispatch_get_main_queue()) { Awake.hold(owner) }
+        try { write(plan, dir, out, bits, painted, aside, left, go, progress) } finally {
+            aside.values.forEach { NSFileManager.defaultManager.removeItemAtPath(it, error = null) }
+            center.removeObserver(watch); dispatch_async(dispatch_get_main_queue()) { Awake.drop(owner) }
+        }
+    }
+
+    private fun write(plan: VideoPlan, dir: String, out: String, bits: Int, painted: Boolean, aside: MutableMap<Int, String>, left: Flag, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         val fm = NSFileManager.defaultManager; fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null); fm.removeItemAtPath(out, error = null)
+        val cuts = plan.parts.mapIndexedNotNull { i, p -> if (!p.sped || p.volume <= 0f) null else Built.cut(asset("$dir/${p.file}"), p)?.let { i to it } }
+        // Preparar ese sonido es una décima parte de la barra.
+        val ready = if (cuts.isEmpty()) 0f else 0.1f
+        cuts.forEachIndexed { n, (i, c) -> val file = "${out.substringBeforeLast('/')}/sonido-$i.wav"; aside[i] = file
+            if (!VideoStretch.make(c.asset, c.track, c.from, c.to, c.long, file, go) { progress(ready * (n + it) / cuts.size) }) return@autoreleasepool if (!go()) PhotoExport.CANCELLED else if (left.on) why(null, true) else "No se ha podido preparar el sonido de un trozo a otra velocidad. Puede que falte espacio en el iPhone o que el trozo sea demasiado largo." }
+        val b = Built.of(plan, dir, aside) ?: return@autoreleasepool "No se puede leer uno de los vídeos o la música."
         val (made, bad) = memScoped { val e = alloc<ObjCObjectVar<NSError?>>(); val w = AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(out), fileType = AVFileTypeMPEG4, error = e.ptr); w to e.value }
         val writer = made ?: return@autoreleasepool why(bad, false)
         // En una web se empieza a ver sin descargarlo entero.
@@ -297,9 +323,6 @@ internal actual object VideoEngine {
         // Sin sonido no hay pista: pedir una mezcla vacía no vale.
         if (loud.isNotEmpty()) add(AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(loud, audioSettings = raw()).apply { b.mix(plan)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) },
             AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeAudio, outputSettings = tone()))?.let { return@autoreleasepool it }
-        val left = Flag(); val center = NSNotificationCenter.defaultCenter; val watch = center.addObserverForName(UIApplicationDidEnterBackgroundNotification, `object` = null, queue = null) { left.on = true }
-        // Con la pantalla apagada iOS corta la exportación.
-        dispatch_async(dispatch_get_main_queue()) { Awake.hold(writer) }
         try {
             if (!writer.startWriting()) return@autoreleasepool why(writer.error, left.on)
             writer.startSessionAtSourceTime(time(0))
@@ -310,7 +333,7 @@ internal actual object VideoEngine {
                 if (!go()) return@autoreleasepool PhotoExport.CANCELLED
                 var moved = false
                 for (l in lanes) when (l.step()) { Step.MOVED -> moved = true; Step.WAIT -> Unit; Step.READ -> return@autoreleasepool why(l.reader.error, left.on); Step.WRITE -> return@autoreleasepool why(writer.error, left.on) }
-                if (moved) { idle = 0; progress((lanes[0].at.toFloat() / plan.duration.coerceAtLeast(1)).coerceIn(0f, 0.99f)) }
+                if (moved) { idle = 0; progress((ready + (1 - ready) * lanes[0].at.toFloat() / plan.duration.coerceAtLeast(1)).coerceIn(0f, 0.99f)) }
                 else { if (++idle > STUCK) return@autoreleasepool "La exportación se ha quedado parada. Prueba con un tamaño menor."; usleep(5_000u) }
             }
             if (writer.status != AVAssetWriterStatusWriting) return@autoreleasepool why(writer.error, left.on)
@@ -324,7 +347,6 @@ internal actual object VideoEngine {
             // Primero los lectores; el escritor borra lo que llevara.
             lanes.forEach { if (it.reader.status == AVAssetReaderStatusReading) it.reader.cancelReading() }
             if (writer.status == AVAssetWriterStatusWriting) writer.cancelWriting()
-            center.removeObserver(watch); dispatch_async(dispatch_get_main_queue()) { Awake.drop(writer) }
         }
     }
 

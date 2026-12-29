@@ -85,6 +85,8 @@ object VideoCutsCheck {
             val (src, no) = VideoEngine.info(path); src ?: error("${f.file}: $no")
         }
 
+        /** Leer entero un montaje a otra velocidad pasa por el mezclador que se adelanta (52423345514); el reproductor va a la hora del reloj y no usa ese. */
+        override val hearsSpeed get() = false
         override fun source(f: CaseFilm) = read(asset(f.file), null, null, null)
 
         override fun export(plan: VideoPlan): CaseTake { val file = "salida-${n++}.mp4"; VideoEngine.export(plan, dir, "$dir/$file", 2_000_000, { true }) { }?.let { error("no se exporta: $it") }; return read(asset(file), null, null, null).also { AppDisk.delete("$dir/$file") } }
@@ -140,6 +142,8 @@ object VideoCutsCheck {
     /** Fuera del hilo principal. Devuelve cuántos fallos hay. */
     fun run(say: (String) -> Unit): Int {
         val fm = NSFileManager.defaultManager; fm.removeItemAtPath(dir, error = null); fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
+        // Lo que iOS dice que tarda el efecto, para poder juzgar los bordes medidos.
+        say("DATO retraso del cambio de velocidad: " + listOf(0.25f, 0.5f, 2f, 4f).joinToString { r -> "$r: ${AVAudioUnitTimePitch().apply { rate = r }.AUAudioUnit.latency * 1000} ms" })
         return try { VideoCases(Phone(say), say).run() } finally { fm.removeItemAtPath(dir, error = null) }
     }
 }

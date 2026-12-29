@@ -1,5 +1,17 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo con varios trozos en el iPhone simulado: dos fallos reales de sonido y su arreglo (sin repetir aún en iOS)
+- Ejecución [52423345514](https://github.com/Brunopina6/allthis-codigo/actions/runs/52423345514) sobre `00f38d2`, iOS 26.5: **fallida**. `VideoCutsTests`: 261 bien y 20 mal, sin saltarse ningún apartado.
+  Las otras seis pruebas, bien (giro y tono, foto con capas, bloqueo de hojas, vídeo en pantalla).
+- Fallo 1: con volúmenes distintos en cada trozo, iOS lo deslizaba de un corte al siguiente, en la vista previa y en el archivo. Ahora todo el volumen va en tramos seguidos que cubren cada trozo.
+- Fallo 2: un trozo acelerado salía en silencio en el archivo. El mezclador de iOS se adelanta al leer fuera de tiempo real. Ahora ese sonido se prepara antes, con su tono, en un archivo temporal
+  (`VideoStretchIos.kt`) que se borra al acabar, al cancelar o al fallar. Pide más sitio libre: 192.000 bytes por segundo.
+- No era un fallo: a cámara lenta iOS no repite fotogramas (120 de 150). La prueba mira ahora que no falte imagen.
+- Una revisión aparte encontró que la pantalla podía apagarse mientras se preparaba el sonido: ahora se mantiene encendida y la barra avanza también ahí.
+- Casos nuevos: ×4 y ×0,25, velocidad con volumen, con fundidos, con sonido que entra tarde y con sonidos de un canal y de 44,1 kHz; la exportación acelerada se repite cuatro veces.
+- **La IPA 0.21.0 (24) lleva los dos fallos.** El arreglo pasa en el PC contra un motor ideal y compila para iOS; falta ejecutarlo en el simulador.
+- Sin probar: el sonido de la vista previa a otra velocidad, que solo se puede oír en un iPhone, la memoria con vídeo y cualquier cosa en el iPhone 13 Pro Max.
+
 ## 29-dic-2026 · Batería entera antes de probar el vídeo con varios trozos en el iPhone simulado
 - Sobre el commit `9d10257`: 257 clases y 3.512 pruebas descubiertas; 3.507 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`,
   que necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas). El commit que sigue solo cambia este documento.

@@ -69,6 +69,8 @@ interface VideoLab {
     /** La vista previa de los primeros y, sin volver a cargar, la de cada uno de los demás, que tienen los mismos cortes. */
     fun preview(plans: List<VideoPlan>): List<CaseTake>
     fun export(plan: VideoPlan): CaseTake
+    /** Falso si el sonido de la vista previa a otra velocidad no se puede leer aquí: entonces se dice, y solo se mira el del archivo. */
+    val hearsSpeed: Boolean get() = true
 }
 
 /**
@@ -93,9 +95,12 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Lo que se ve: cada fotograma, del trozo que toca y con su número (exacto si no cambia la velocidad); ninguno negro. */
     private fun seen(name: String, p: VideoPlan, k: CaseTake) {
-        val want = (p.duration.toDouble() / p.frame).roundToInt(); tell(abs(k.frames.size - want) <= 1 && abs(k.duration - p.duration) <= p.frame, "$name: ${k.frames.size} fotogramas de $want y ${k.duration.ms()} ms de ${p.duration.ms()}")
+        val want = (p.duration.toDouble() / p.frame).roundToInt(); // A cámara lenta iOS no repite fotogramas: cada uno dura más. Entre dos seguidos no puede pasar más de lo que dura el del vídeo a esa velocidad.
+        fun each(at: Long) = p.parts.lastOrNull { it.start <= at + 1 }?.let { maxOf(p.frame, (p.frame * (it.length.toDouble() / (it.to - it.from))).toLong()) } ?: p.frame
+        val ends = k.frames.map { it.at } + p.duration; val hole = ends.zipWithNext { a, b -> (b - a) - each(a) }.maxOrNull() ?: 0; val least = p.parts.sumOf { minOf(it.length, it.to - it.from).toDouble() / p.frame }.roundToInt()
+        tell(k.frames.size in least - 1..want + 1 && k.frames.firstOrNull()?.let { it.at <= p.frame / 2 } == true && hole <= p.frame / 2 && abs(k.duration - p.duration) <= p.frame, "$name: ${k.frames.size} fotogramas de $want${if (least < want) ", $least distintos," else ""} y ${k.duration.ms()} ms de ${p.duration.ms()}" + if (hole > p.frame / 2) "; falta imagen durante ${hole.ms()} ms" else "")
         val wrong = k.frames.mapNotNull { f ->
-            val q = p.parts.lastOrNull { it.start <= f.at + 1 } ?: return@mapNotNull "${f.at.ms()} ms: fuera"; val v = (q.to - q.from).toDouble() / q.length; val n = ((q.from + (f.at - q.start) * v + 1) / p.frame).toInt(); val by = if (v == 1.0) 0 else 1
+            val q = p.parts.lastOrNull { it.start <= f.at + 1 } ?: return@mapNotNull "${f.at.ms()} ms: fuera"; val v = (q.to - q.from).toDouble() / q.length; val n = ((q.from + (f.at - q.start) * v + 1) / p.frame).toInt(); val by = if (v == 1.0) 0 else if (v > 2) 2 else 1
             if (f.black) "${f.at.ms()} ms: negro" else if (f.corners != all.getValue(q.file).corners) "${f.at.ms()} ms: ${f.corners} y no ${all.getValue(q.file).corners}" else if (abs(f.number - n) > by) "${f.at.ms()} ms: fotograma ${f.number} y no $n" else null
         }
         tell(wrong.isEmpty(), "$name: cada fotograma en su sitio" + if (wrong.isEmpty()) "" else " (${wrong.size} mal: ${wrong.take(4)})")
@@ -140,9 +145,20 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     private fun speed() {
         val e = VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, b, 0.0, 2.0), clip(3, c, 0.0, 1.0), clip(4, a, 0.0, 1.0))).speed(1, 2f).speed(2, 0.5f); val p = plan(e)
-        both("velocidad", p) { n, k, _ -> seen(n, p, k); heard(n, p, k, 50, 3.0)
+        fun fast(name: String, q: VideoPlan, check: (String, CaseTake) -> Unit) { val n = "$name, vista previa"; val k = lab.preview(listOf(q)).single(); if (lab.hearsSpeed) check(n, k) else { seen(n, q, k); say("SIN PROBAR $n: su sonido, porque al leerlo entero iOS se adelanta y lo deja en silencio; hay que oírlo en un iPhone") }; check("$name, exportado", lab.export(q)) }
+        fast("velocidad", p) { n, k -> seen(n, p, k); heard(n, p, k, 50, 3.0)
             k.sound?.let { x -> val up = x.level(1600, 1.5.t()); val down = x.level(650, 3.0.t()); tell(up < -20 && down < -20, "$n: rápido no suena agudo (${up.db()}) ni lento, grave (${down.db()})")
                 val back = x.edge(500, 4 * s, true)?.minus(4 * s)?.ms(); tell(back != null && abs(back) <= 30, "$n: el error no se acumula: el último entra a $back ms") } }
+        // El fallo de iOS era una carrera: una vez bien no basta.
+        for (i in 2..4) heard("velocidad, exportado otra vez ($i)", p, lab.export(p), 50, 3.0)
+        val far = plan(VideoEdit(listOf(clip(1, a, 0.0, 2.0), clip(2, b, 0.0, 0.5), clip(3, c, 0.0, 1.0))).speed(0, 4f).speed(1, 0.25f)); fast("velocidad extrema", far) { n, k -> seen(n, far, k); heard(n, far, k, 60, 3.0) }
+        val slow = plan(VideoEdit(listOf(clip(1, late, 0.0, 2.0), clip(2, c, 0.0, 1.0))).speed(0, 2f)); fast("velocidad, sonido que entra tarde", slow) { n, k -> seen(n, slow, k); val x = k.sound
+            val l = listOf(x?.edge(800, 0.25.t(), true)?.minus(0.25.t()), x?.edge(800, 0.75.t(), false)?.minus(0.75.t()), x?.edge(1300, s, true)?.minus(s)).map { it?.ms() }; tell(l.all { it != null && abs(it) <= 50 }, "$n: entra, acaba y sigue el siguiente a $l ms de lo suyo") }
+        val odd = plan(VideoEdit(listOf(clip(1, mono, 0.0, 2.0), clip(2, other, 0.0, 1.0))).speed(0, 2f).speed(1, 0.5f)); fast("velocidad, sonidos distintos", odd) { n, k -> val x = k.sound ?: return@fast tell(false, "$n: no tiene sonido")
+            listOf(Triple(mono, 0.5, -7.0), Triple(other, 2.0, -3.0)).forEach { (f, at, least) -> val l = (0..1).map { x.level(f.hz!!, at.t(), side = it) }; val hz = x.pitch(f.hz!! - 100, f.hz + 100, at.t()); tell(l.all { it > least - 1 && it < 3 } && near(l[0], l[1], 1.0) && abs(hz - f.hz) <= 5, "$n: ${f.file}, por los dos lados (${l.map { it.db() }}) y con su tono ($hz Hz)") } }
+        val mixed = plan(e.dress(1) { it.copy(volume = 0.5f) }.dress(2) { it.copy(volume = 0f) }); fast("velocidad y volumen", mixed) { n, k -> heard(n, mixed, k, 50, 3.0) }
+        val dip = plan(VideoEdit(listOf(clip(1, a, 0.0, 2.0), clip(2, c, 0.0, 1.0))).speed(0, 0.5f).dress(0) { it.copy(fadeIn = 2 * s, fadeOut = s) })
+        fast("velocidad y fundidos", dip) { n, k -> val x = k.sound; val l = listOf(1.0, 2.5, 3.5).map { x?.level(500, it.t()) ?: -120.0 }; tell(near(l[0], -6.0, 2.0) && near(l[1], 0.0, 2.0) && near(l[2], -6.0, 2.0), "$n: ${l.map { it.db() }} (tiene que ser [-6.0 dB, 0.0 dB, -6.0 dB])") }
     }
 
     private fun gaps() {
