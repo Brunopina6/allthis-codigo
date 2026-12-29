@@ -42,6 +42,13 @@ object VoicePlayback {
 
 object FileKind { const val VOICE = "voz"; const val SCAN = "escaneo"; const val PDF = "pdf"; const val IMAGE = "imagen"; const val OTHER = "archivo" }
 
+/** Un rato más de iOS para terminar lo que esté a medias si la app pasa a segundo plano (`beginBackgroundTask`). */
+expect object ExtraTime {
+    /** Devuelve su número; hay que cerrarlo siempre con [end]. */
+    fun begin(): Long
+    fun end(id: Long)
+}
+
 /** Funciones del teléfono que trabajan con archivos (micrófono, cámara de documentos, PDF, fotos). */
 expect object Device {
     fun requestMic(onResult: (Boolean) -> Unit)

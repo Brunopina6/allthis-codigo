@@ -191,9 +191,9 @@ class RevisionPlanHerramientasTest {
         Net.fake = { onMainThread += SwingUtilities.isEventDispatchThread(); """[{"tag_name":"v1.0","name":"","published_at":"2026-12-01","prerelease":false,"draft":false,"assets":[]}]""" }
         com.allthis.ios.data.BackupDisk.reset()
         ToolsHooks.checkVersionsNow(store)
-        until("comprobada") { store.data.value.finderSeen["u/r"] == "v1.0" && com.allthis.ios.data.BackupDisk.openBackground == 0 }
+        until("comprobada") { store.data.value.finderSeen["u/r"] == "v1.0" && com.allthis.ios.data.ExtraTime.open == 0 }
         assertEquals(listOf(true), onMainThread, "la consulta y las escrituras en Store van por el hilo principal")
-        assertEquals(1, com.allthis.ios.data.BackupDisk.backgroundTasks, "con un rato de iOS por si se sale de la app (plan 3.7)")
+        assertEquals(1, com.allthis.ios.data.ExtraTime.total, "con un rato de iOS por si se sale de la app (plan 3.7)")
     }
 
     // ───────── Copia de seguridad ─────────

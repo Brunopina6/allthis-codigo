@@ -12,8 +12,6 @@ actual object BackupDisk {
     var lockAfterAppends: Int? = null
     var protected = true
     var appends = 0
-    var backgroundTasks = 0
-    var openBackground = 0
 
     actual fun protectedDataAvailable(): Boolean = protected
     actual fun startFile(path: String): Boolean = runCatching { File(path).apply { parentFile?.mkdirs() }.writeBytes(ByteArray(0)); true }.getOrDefault(false)
@@ -37,9 +35,14 @@ actual object BackupDisk {
         d.parentFile?.mkdirs()
         return runCatching { Files.createLink(d.toPath(), File(from).toPath()); true }.getOrElse { copy(from, to) }
     }
-    actual fun beginBackground(): Long { backgroundTasks++; openBackground++; return backgroundTasks.toLong() }
-    actual fun endBackground(id: Long) { openBackground-- }
-    fun reset() { lockAfterAppends = null; protected = true; appends = 0; backgroundTasks = 0; openBackground = 0 }
+    fun reset() { lockAfterAppends = null; protected = true; appends = 0; ExtraTime.total = 0; ExtraTime.open = 0 }
+}
+
+/** En las pruebas, cuántos se han pedido y cuántos siguen abiertos. */
+actual object ExtraTime {
+    var total = 0; var open = 0
+    actual fun begin(): Long { total++; open++; return total.toLong() }
+    actual fun end(id: Long) { open-- }
 }
 
 actual object BackupFolder {

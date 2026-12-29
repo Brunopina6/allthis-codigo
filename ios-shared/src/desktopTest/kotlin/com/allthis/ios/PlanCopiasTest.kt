@@ -216,7 +216,7 @@ class PlanCopiasTest {
         assertEquals("", first.folder)
         assertTrue(File(AutoBackupRunner.internalPath()).isFile)
         assertEquals(1, folder.listFiles()!!.count { AutoBackupPolicy.NAME.matches(it.name) })
-        assertEquals(0, BackupDisk.openBackground)
+        assertEquals(0, com.allthis.ios.data.ExtraTime.open)
         AutoBackupRunner.apply(store, first)
         assertEquals(now, store.data.value.backupLastAt)
 
@@ -254,7 +254,7 @@ class PlanCopiasTest {
         assertFalse(File(AutoBackupRunner.internalPath() + ".partial").exists())
         assertContentEquals(before, File(AutoBackupRunner.internalPath()).readBytes())
         assertEquals("bloqueado", AutoBackupRunner.state().lastCode)
-        assertEquals(0, BackupDisk.openBackground)
+        assertEquals(0, com.allthis.ios.data.ExtraTime.open)
         // Sin contraseña no se hace nada (y se dice).
         AutoBackupKeys.forget(); BackupDisk.reset()
         assertEquals("sin-contrasena", runBlocking { AutoBackupRunner.runNow(store.data.value, BackupTarget.ALL, true, now + 2 * 86_400_000L) }.code)

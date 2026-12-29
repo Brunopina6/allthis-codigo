@@ -119,17 +119,21 @@ actual object BackupDisk {
         return fm.linkItemAtPath(from, toPath = to, error = null) || copy(from, to)
     }
 
-    actual fun beginBackground(): Long {
-        // Apple: se puede llamar desde cualquier hilo. Si iOS avisa de que se acaba el tiempo, se cierra la tarea (la copia que esté a
-        // medias falla al escribir con el iPhone bloqueado y su .partial se borra).
+}
+
+/** Un rato más de iOS para terminar lo que esté a medias. */
+actual object ExtraTime {
+    actual fun begin(): Long {
+        // Apple: se puede llamar desde cualquier hilo. Si iOS avisa de que se acaba el tiempo, se cierra la tarea (una copia de seguridad
+        // a medias falla al escribir con el iPhone bloqueado y su .partial se borra).
         var id = 0uL
-        id = UIApplication.sharedApplication.beginBackgroundTaskWithName("AllThis-copia") {
+        id = UIApplication.sharedApplication.beginBackgroundTaskWithName("AllThis") {
             UIApplication.sharedApplication.endBackgroundTask(id)
         }
         return id.toLong()
     }
 
-    actual fun endBackground(id: Long) {
+    actual fun end(id: Long) {
         if (id > 0) UIApplication.sharedApplication.endBackgroundTask(id.toULong())
     }
 }

@@ -85,7 +85,7 @@ internal object VideoShelf {
     private fun keepMusic(id: String, path: String, to: VideoSpot, ui: CoroutineContext, say: String? = null) {
         _state.update { it.copy(saving = true, id = id) }
         // Si se sale de AllThis justo ahora, un rato para acabar de guardarla.
-        val rest = if (to.voice) BackupDisk.beginBackground() else 0
+        val rest = if (to.voice) ExtraTime.begin() else 0
         work.launch(ui) {
             var bad = false; var left = path
             val note = try {
@@ -95,7 +95,7 @@ internal object VideoShelf {
             } catch (_: Exception) { bad = true; "No se ha podido traer el audio." }
             val keep = bad && to.voice && withContext(Dispatchers.Default) { AppDisk.exists(left) }
             if (!keep) withContext(Dispatchers.Default) { PhotoExport.discard(path) }
-            _state.update { it.copy(saving = false, changes = it.changes + 1, kept = it.kept.filter { k -> k.path != path } + if (keep) listOf(Kept(id, left, to)) else emptyList()) }; tell(id, listOfNotNull(say, note).joinToString(" ").ifEmpty { null }); if (to.voice) BackupDisk.endBackground(rest)
+            _state.update { it.copy(saving = false, changes = it.changes + 1, kept = it.kept.filter { k -> k.path != path } + if (keep) listOf(Kept(id, left, to)) else emptyList()) }; tell(id, listOfNotNull(say, note).joinToString(" ").ifEmpty { null }); if (to.voice) ExtraTime.end(rest)
         }
     }
     private fun putMusic(id: String, a: VideoAudio, to: VideoSpot): String? {

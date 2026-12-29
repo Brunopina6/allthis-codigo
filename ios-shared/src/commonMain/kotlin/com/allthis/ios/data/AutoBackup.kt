@@ -213,9 +213,6 @@ expect object BackupDisk {
      * para «congelar» la copia que se sube a Drive: aunque `ultima.allthis` pase a ser otra, este nombre sigue siendo la de antes.
      */
     fun link(from: String, to: String): Boolean
-    /** Pide a iOS un rato para terminar si la app pasa a segundo plano (`beginBackgroundTask`). Devuelve el identificador. */
-    fun beginBackground(): Long
-    fun endBackground(id: Long)
 }
 
 /**
@@ -374,7 +371,7 @@ object AutoBackupRunner {
         if (reason != null) return AutoBackupOutcome(reason, now, forced = force)
         _status.value = AutoBackupRun(true, "Preparando la copia…", _status.value.last)
         TechLog.event("copia", "inicio", target.code + if (force) " forzada" else "")
-        val bg = runCatching { BackupDisk.beginBackground() }.getOrDefault(-1L)
+        val bg = runCatching { ExtraTime.begin() }.getOrDefault(-1L)
         try {
             val docs = AppDisk.documents()
             // Espacio: lo que ocupan los archivos y los datos, con margen.
@@ -421,7 +418,7 @@ object AutoBackupRunner {
             TechLog.event("copia", "hecha", "archivos=${written.files} carpeta=${if (folder == null) "no" else if (folder == "") "ok" else "fallo"} papelera=$trashed")
             return finish(st, AutoBackupOutcome("ok", now, written, folder, trashed, trashFailed, driveWanted, force))
         } finally {
-            runCatching { BackupDisk.endBackground(bg) }
+            runCatching { ExtraTime.end(bg) }
         }
     }
 

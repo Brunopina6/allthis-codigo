@@ -606,8 +606,8 @@ object AutomationHooks {
     internal fun start(store: Store, now: Long = Store.now()): Boolean {
         if (store.loadProblem != null || !AutomationSync.favoritesDue(store.data.value.automations, now)) return false
         work.launch {
-            val bg = runCatching { BackupDisk.beginBackground() }.getOrDefault(-1L)
-            try { runCatching { AutomationSync.checkFavorites(store, now) } } finally { if (bg >= 0) runCatching { BackupDisk.endBackground(bg) } }
+            val bg = runCatching { ExtraTime.begin() }.getOrDefault(-1L)
+            try { runCatching { AutomationSync.checkFavorites(store, now) } } finally { if (bg >= 0) runCatching { ExtraTime.end(bg) } }
         }
         return true
     }

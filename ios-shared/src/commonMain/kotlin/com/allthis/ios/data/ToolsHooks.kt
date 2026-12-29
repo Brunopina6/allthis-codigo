@@ -57,8 +57,8 @@ object ToolsHooks {
      */
     private fun checkVersions(store: Store, force: Boolean) {
         work.launch {
-            val bg = runCatching { BackupDisk.beginBackground() }.getOrDefault(-1L)
-            try { runCatching { FinderUpdates.check(store, force) } } finally { if (bg >= 0) runCatching { BackupDisk.endBackground(bg) } }
+            val bg = runCatching { ExtraTime.begin() }.getOrDefault(-1L)
+            try { runCatching { FinderUpdates.check(store, force) } } finally { if (bg >= 0) runCatching { ExtraTime.end(bg) } }
         }
     }
 }
