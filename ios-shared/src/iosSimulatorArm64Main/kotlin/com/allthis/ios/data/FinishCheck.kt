@@ -12,8 +12,8 @@ import platform.Foundation.NSTemporaryDirectory
 import platform.UIKit.UIViewController
 
 /**
- * La app entera, con sus pantallas de verdad y datos ficticios, para que la prueba les haga una foto: Inicio y AllEdit. Los datos van en un archivo aparte,
- * así que los de la app no se tocan. Solo entra en la app del iPhone simulado: la IPA no lo lleva. La abre FinishCheckView.swift y la mira FinishTests.swift.
+ * La app entera, con sus pantallas de verdad y datos ficticios, para que la prueba les haga una foto: Inicio y AllEdit. Los datos van en un archivo aparte
+ * y los de la app no se tocan; el diseño y la foto de prueba sí se quedan en la lista de AllEdit de ese simulador. Solo entra en la app del iPhone simulado: la IPA no lo lleva. La abre FinishCheckView.swift y la mira FinishTests.swift.
  */
 object FinishCheck {
     private const val FILE = "prueba-acabado.json"

@@ -5,8 +5,8 @@
 - `VideoWaste`: cuenta lo pintado y pide recoger cada 192 MB. Vale también para la vista previa.
 - `VideoRoom`: con menos de 199 MB libres en 4K (150 en tamaños pequeños) se recoge y se espera hasta 2 s; si no basta, la exportación se para y lo dice. No quita capas ni cambia el tamaño. Si iOS no dice cuánta memoria queda, no se para nunca.
 - No baja lo que gastan el lector y el codificador de Apple: un vídeo 4K solo, sin nada encima, llegó a 930 MB en el simulador y ahí no pinta AllThis.
-- **Pruebas en el simulador, añadidas:** memoria agotada de mentira a mitad (se para, lo dice y no deja archivo a medias) y `FinishTests`: Inicio en menta y en Perla naranja, AllEdit en carbón, volver de AllEdit y letra grande, con capturas y el color del fondo. Los datos son ficticios y van en un archivo aparte.
-- Con «[ios-ipa] » se ejecuta también el trabajo `pantalla`: la próxima IPA y la prueba visual salen de la misma ejecución.
+- **Pruebas en el simulador, añadidas:** memoria agotada de mentira pasado el 40 % (se para, lo dice y no deja archivo a medias) y `FinishTests`: Inicio en menta y en Perla naranja, AllEdit en carbón, volver de AllEdit y letra grande, con capturas y el color del fondo. Los datos son ficticios y van en un archivo aparte.
+- Con «[ios-ipa] » se ejecuta también el trabajo `pantalla`: la próxima IPA y la prueba visual salen de la misma ejecución. La IPA no espera a las pruebas: hay que mirar que `pantalla` esté en verde antes de instalarla.
 - **PC:** `VideoCimientosTest` 11 y `AcabadoTest` 9, bien. Kotlin para iPhone y simulador compila. El Swift nuevo solo se compila en GitHub.
 - **Pendiente en el iPhone 13 Pro Max:** memoria y tiempo de una exportación 4K de verdad, si la vista previa va igual de fluida recogiendo más a menudo, y el aspecto y la fluidez del acabado.
 

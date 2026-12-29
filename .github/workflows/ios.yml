@@ -11,7 +11,7 @@
 #     Con «[ios-simulador] » solo van las pruebas de Linux y el iPhone simulado: la IPA se salta. Tiene su propio grupo, así que no
 #     cancela una IPA en marcha (20-dic).
 #     Con «[ios-pantalla] » solo van las pruebas de Linux y las del iPhone simulado con iOS 26 (vídeo, fotos, hojas y acabado). Con
-#     «[ios-ipa] » van también, desde el 29-dic: la IPA sale con Inicio y AllEdit ya vistos en iOS.
+#     «[ios-ipa] » van también, desde el 29-dic. La IPA no las espera: antes de instalarla hay que mirar que «pantalla» esté en verde.
 #     («Run workflow» exige el archivo en la rama predeterminada, main, y ahí no está: por eso la marca.)
 #     Ejemplo: git commit --allow-empty -m "[ios-ipa] Compilar iPhone"
 #   - Las pruebas de Kotlin van antes en Linux (0,006 $/min, 10 veces menos); si fallan, no se enciende ningún Mac.

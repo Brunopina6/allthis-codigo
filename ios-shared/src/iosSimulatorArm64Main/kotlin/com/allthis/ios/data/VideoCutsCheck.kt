@@ -122,10 +122,12 @@ object VideoCutsCheck {
         /** Con la memoria agotada a mitad (de mentira), se para, se dice y no queda un archivo a medias. Con ella de sobra, el mismo vídeo sale. Devuelve cuántos fallos hay. */
         fun short(): Int {
             val l = listOf(film(CaseFilm("justo.mov", "RGBY", null, 1))); val plan = VideoPlan.of(VideoEdit(listOf(VideoClip(1, l[0].file, 0, l[0].duration))), l)!!; val file = "$dir/justo.mp4"; val real = LocalLlmBridge.memory
-            fun out(left: (Int) -> Long): String? { var n = 0; LocalLlmBridge.memory = object : MemoryProbe { override fun availableBytes() = left(n++); override fun physicalBytes() = 0L }
-                return try { VideoEngine.export(plan, dir, file, 2_000_000, null, { true }) { } } finally { LocalLlmBridge.memory = real } }
+            var far = 0f; var there = false
+            fun out(left: () -> Long): String? { far = 0f; LocalLlmBridge.memory = object : MemoryProbe { override fun availableBytes() = left(); override fun physicalBytes() = 0L }
+                return try { VideoEngine.export(plan, dir, file, 2_000_000, null, { true }) { far = it; if (it > 0.3f && AppDisk.exists(file)) there = true } } finally { LocalLlmBridge.memory = real } }
             var bad = 0; fun see(ok: Boolean, what: String) { say("${if (ok) "OK" else "FALLO"} memoria: $what"); if (!ok) bad++ }
-            val no = out { if (it < 4) 1_000_000_000L else 1_000_000L }; see(no == VideoRoom.FULL, "sin sitio se para y se dice ($no)"); see(!AppDisk.exists(file), "no queda un archivo a medias")
+            val no = out { if (far < 0.4f) 1_000_000_000L else 1_000_000L }; see(no == VideoRoom.FULL && far >= 0.4f && far < 1f, "sin sitio se para y se dice, al ${(far * 100).toInt()} % ($no)"); see(!AppDisk.exists(file), "no queda un archivo a medias")
+            say("DATO memoria: antes de parar, el archivo ${if (there) "ya estaba en su sitio" else "todavía no estaba en su sitio"}")
             val yes = out { 1_000_000_000L }; see(yes == null && AppDisk.exists(file), "con sitio se exporta ($yes)"); AppDisk.delete(file); return bad
         }
         /** Solo datos: cómo enseña iOS, en los colores de la pantalla, un gris puesto encima de un vídeo. Tiene que salir como se eligió. */

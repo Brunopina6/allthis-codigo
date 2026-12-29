@@ -17,13 +17,13 @@ final class FinishTests: XCTestCase {
 
     private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    /// Está y cae dentro de la pantalla a lo ancho; `top`, además, sin tener que bajar.
+    /// Está y cae dentro de la pantalla a lo ancho; `top`, además, entero y sin tener que bajar.
     private func see(_ id: String, top: Bool = true) {
         let e = el(id)
         XCTAssertTrue(e.waitForExistence(timeout: 60), "No aparece: \(id)")
         let screen = app.windows.firstMatch.frame, f = e.frame
         XCTAssertTrue(f.width > 0 && f.minX >= -1 && f.maxX <= screen.maxX + 1, "\(id) se sale de la pantalla: \(f)")
-        if top { XCTAssertTrue(f.minY >= 0 && f.minY < screen.maxY, "\(id) no está a la vista: \(f)") }
+        if top { XCTAssertTrue(f.minY >= 0 && f.maxY <= screen.maxY && e.isHittable, "\(id) no está entero a la vista: \(f)") }
     }
 
     /// Hace la captura y devuelve el color medio del borde izquierdo, donde solo hay fondo.

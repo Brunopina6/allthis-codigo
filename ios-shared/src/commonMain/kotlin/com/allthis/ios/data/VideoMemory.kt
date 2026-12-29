@@ -38,7 +38,8 @@ internal class VideoRoom(private val need: Long, private val free: () -> Long, p
     companion object {
         /** Esperas antes de rendirse; con las de 100 ms de la exportación, unos dos segundos. */
         const val TRIES = 20
-        const val FULL = "No queda memoria en el iPhone para un vídeo de este tamaño con todo lo que lleva. Cierra otras apps y vuelve a probar, o elige un tamaño menor. El proyecto está igual."
+        /** El límite es el de esta app: cerrar otras no lo sube. Abrirla de nuevo sí suelta lo que tuviera ocupado. */
+        const val FULL = "AllThis se ha quedado sin memoria para un vídeo de este tamaño con todo lo que lleva. Elige un tamaño menor, o cierra AllThis del todo, ábrela y vuelve a probar. El proyecto está igual."
         /** Lo que tiene que quedar libre para seguir: seis fotogramas del resultado, que es lo que puede estar a medias a la vez, y nunca menos de 150 MB. */
         fun need(w: Int, h: Int): Long = maxOf(150_000_000L, w.toLong() * h * 4 * 6)
     }
