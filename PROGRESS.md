@@ -1,5 +1,10 @@
 # Progreso
 
+## 29-dic-2026 · Batería entera sobre `9acd9de`, antes de probar repetir, bajar al hablar y encima en el iPhone simulado
+- 262 clases descubiertas y ejecutadas; 3.577 pruebas: 3.572 bien, 0 mal, 5 omitidas.
+- Omitidas: `BuscadorArchivosTest.redReal` (necesita red), `RecorridosTest.archivosReales` (necesita archivos reales) y tres de capturas de `FotoCapasPantallaTest`, que solo se piden a mano.
+- El commit que se sube solo añade este apunte. Ejecución `[ios-pantalla]`, sin IPA ni publicación.
+
 ## 29-dic-2026 · Vídeo 4f, primera parte: textos, pegatinas y formas encima (hecho en el PC, sin ver en iOS)
 - Texto, pegatinas, iconos, ilustraciones, formas y textos con diseño encima del vídeo, cada cosa con su tiempo. Es el mismo dibujo y las mismas herramientas de Foto y Diseño. Hasta 40.
 - Van con la imagen: si se mueve, se recorta o se acelera el trozo, siguen en su momento. «Todo el vídeo» no depende de ningún trozo. Al quitar un trozo se va lo que llevaba encima, con aviso, y Deshacer trae las dos cosas.
