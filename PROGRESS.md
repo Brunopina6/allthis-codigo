@@ -1,5 +1,10 @@
 # Progreso
 
+## 30-dic-2026 · Batería entera sobre `d9265df`, antes de la IPA 0.22.0 (25)
+- 265 clases descubiertas y ejecutadas; 3.628 pruebas: 3.623 bien, 0 mal, 5 omitidas.
+- Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
+- Después de la batería solo cambia esta nota. Sin ejecutar aún en iOS.
+
 ## 29-dic-2026 · Memoria al exportar en 4K y prueba visual de Inicio y AllEdit (hecho en el PC, sin ejecutar en iOS)
 - **Causa probable, sin medir todavía:** los objetos de iOS de cada fotograma (12 a 33 MB cada uno en 4K) siguen vivos hasta que Kotlin recoge, y Kotlin no sabe lo que pesan. Lo dice su documentación; que ahí estén los 2.204 MB lo dirá la próxima ejecución, que vuelve a medir lo mismo.
 - `VideoWaste`: cuenta lo pintado y pide recoger cada 192 MB. Vale también para la vista previa.
