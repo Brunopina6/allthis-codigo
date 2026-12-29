@@ -126,8 +126,8 @@ internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String
     /** Lo que se toca es el trozo que se ve: se marca y se recorta por los bordes. */
     val clip: Boolean get() = row == VideoRow.CLIP || tab == "color"
     companion object {
-        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido" -> VideoPlace(VideoRow.AUDIO); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Música" else "Volumen"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "color" -> part.label; else -> "Exportar" }
+        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio" -> VideoPlace(VideoRow.AUDIO); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "color" -> part.label; else -> "Exportar" }
     }
 }
 
@@ -206,17 +206,17 @@ internal fun RowTool(icon: ImageVector, label: String, tag: String, enabled: Boo
     }
 }
 
-internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: () -> Unit)
+internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: (swap: Boolean) -> Unit)
 
 /** La fila de herramientas. [canAdd]: no se está trayendo nada. Solo sale lo que ya funciona. */
 @Composable
 internal fun VideoTools(desk: VideoDesk, row: VideoRow, canAdd: Boolean, act: VideoToolActions) {
-    val c = desk.clip; val n = desk.edit.clips.size; val i = desk.current; val has = c != null; val m = desk.edit.music
-    ToolRow(row, if (row == VideoRow.ALL) null else ({ act.go(VideoPlace()) })) {
+    val c = desk.clip; val n = desk.edit.clips.size; val i = desk.current; val has = c != null; val m = desk.sound
+    ToolRow(row to (m != null), if (row == VideoRow.ALL) null else ({ act.go(VideoPlace()) })) {
         when (row) {
             VideoRow.ALL -> {
                 RowTool(Icons.Outlined.ContentCut, "Editar", "editor-grupo-montaje", has, "Editar el trozo") { act.go(VideoPlace(VideoRow.CLIP)) }
-                RowTool(Icons.Outlined.MusicNote, "Audio", "editor-grupo-audio", has) { act.go(VideoPlace(VideoRow.AUDIO)) }
+                RowTool(Icons.Outlined.MusicNote, "Audio", "editor-grupo-audio", has) { if (m == null) desk.pick(desk.edit.sounds.singleOrNull()?.id); act.go(VideoPlace(VideoRow.AUDIO)) }
                 if (VideoEngine.paints) {
                     RowTool(Icons.Outlined.FilterVintage, "Filtros", "editor-grupo-color", has) { act.color(VideoColorPart.FILTERS) }
                     RowTool(AllThisIcons.Tune, "Ajustar", "editor-grupo-ajustar", has) { act.color(VideoColorPart.COLOR) }
@@ -241,12 +241,15 @@ internal fun VideoTools(desk: VideoDesk, row: VideoRow, canAdd: Boolean, act: Vi
                 RowTool(Icons.Outlined.SkipNext, "Corte siguiente", "video-corte-despues", has && desk.at < desk.end) { desk.jump(true) }
             }
             VideoRow.AUDIO -> {
-                if (m == null) RowTool(Icons.Outlined.MusicNote, "Añadir música", "video-anadir-musica", has && canAdd) { act.music() }
-                else {
-                    RowTool(AllThisIcons.Tune, "Volumen y fundidos", "editor-grupo-musica", true, "Volumen y fundidos de la música") { act.sound(true) }
-                    RowTool(Icons.Outlined.MusicNote, "Cambiar", "musica-cambiar", canAdd, "Cambiar la música") { act.music() }
-                    RowTool(AllThisIcons.Delete, "Quitar", "musica-quitar", true, "Quitar la música") { desk.removeMusic() }
+                if (m != null) { val name = desk.nameOf(m)
+                    RowTool(AllThisIcons.Tune, "Volumen y fundidos", "editor-grupo-musica", true, "Volumen y fundidos: $name") { act.sound(true) }
+                    RowTool(Icons.Outlined.Straighten, "Mover y recortar", "editor-grupo-sitio", true, "Mover y recortar: $name") { act.go(VideoPlace(row, "sitio")) }
+                    RowTool(Icons.Outlined.ContentCut, "Dividir", "audio-dividir", desk.canSplitSound, "Dividir aquí: $name") { desk.splitSound() }
+                    RowTool(AllThisIcons.Duplicate, "Duplicar", "audio-duplicar", desk.canDuplicateSound, "Duplicar detrás: $name") { desk.duplicateSound() }
+                    RowTool(Icons.Outlined.MusicNote, "Cambiar", "musica-cambiar", canAdd, "Cambiar por otro archivo: $name") { act.music(true) }
+                    RowTool(AllThisIcons.Delete, "Quitar", "musica-quitar", true, "Quitar: $name") { desk.removeSound() }
                 }
+                RowTool(AllThisIcons.Add, if (desk.edit.sounds.isEmpty()) "Añadir audio" else "Añadir otro", "video-anadir-musica", has && canAdd, if (desk.edit.sounds.isEmpty()) "Añadir audio" else "Añadir otro audio desde la marca") { act.music(false) }
                 RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Sonido del trozo", "editor-grupo-sonido", has) { act.sound(false) }
             }
         }
@@ -260,39 +263,6 @@ internal fun VideoPanelHead(title: String, tab: String, lined: Boolean = true, e
     extra()
     Box(Modifier.size(48.dp, 44.dp).clip(RoundedCornerShape(Radii.md)).pressable(onClick = close).semantics { contentDescription = if (tab == "exportar") "Cerrar $title" else "Listo. Cerrar $title"; role = Role.Button }.testTag("editor-listo"), contentAlignment = Alignment.Center) { if (tab == "exportar") Icon(AllThisIcons.Close, null, tint = AllThisColors.Ink, modifier = Modifier.size(24.dp)) else Icon(AllThisIcons.Check, null, tint = AllThisColors.Sage, modifier = Modifier.size(26.dp)) }
 } }
-
-/** La música, en su sitio bajo los trozos: empieza con el vídeo y se corta con él. Tocarla abre sus opciones; arrastrar mueve el vídeo. */
-@Composable
-internal fun VideoMusicTrack(desk: VideoDesk, view: TimelineView, chosen: Boolean, canAdd: Boolean, onMusic: () -> Unit, add: () -> Unit) {
-    val d = LocalDensity.current; var width by remember { mutableStateOf(0) }; val left = remember { floatArrayOf(0f) }; val m = desk.edit.music; val c = AllThisColors; val name = m?.let { desk.project.audio(it.file)?.name }.orEmpty().ifEmpty { "Música" }
-    val measure = rememberTextMeasurer(); val on = desk.edit.clips.isNotEmpty() && (m != null || canAdd); val fixed = Density(d.density, d.fontScale.coerceAtMost(1.4f)); val note = 48.dp
-    fun k() = view.zoom * d.density / VideoTime.SECOND
-    val text = MaterialTheme.typography.labelMedium.copy(color = if (m != null) c.Ink else c.InkSoft); val tone = AllEditLook.mix(c.SurfaceSubtle, c.Sage, if (chosen) 0.5f else 0.34f)
-    Box(
-        Modifier.fillMaxWidth().padding(top = 2.dp).height(44.dp).onGloballyPositioned { left[0] = it.positionInRoot().x }.onSizeChanged { width = it.width }.pressable(on, onClick = if (m == null) add else onMusic)
-            // Desde el borde de la pantalla es el gesto de volver: no mueve el vídeo.
-            .pointerInput(desk) { awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false); if (left[0] + down.position.x < 30.dp.toPx()) return@awaitEachGesture
-                var at = desk.at.toDouble(); fun move(dx: Float) { at = (at - dx / k().toDouble()).coerceIn(0.0, desk.edit.duration.toDouble()); desk.seek(at.toLong()) }
-                val first = awaitHorizontalTouchSlopOrCancellation(down.id) { ch, over -> ch.consume(); at = desk.at.toDouble(); move(over) } ?: return@awaitEachGesture
-                horizontalDrag(first.id) { ch -> val dx = ch.positionChange().x; ch.consume(); move(dx) }; desk.rest()
-            } }
-            .semantics { contentDescription = if (m == null) "Añadir música" else "Música: $name. Ver sus opciones"; role = Role.Button; if (!on) stateDescription = "No disponible" }.testTag("video-pista-audio")
-            .drawBehind {
-                val s = VideoStrip(desk.edit, desk.seen, width.toFloat(), k()); val y = 4.dp.toPx(); val h = size.height - 2 * y; val r = CornerRadius(6.dp.toPx()); val a = s.x(0L); val b = s.x(if (m == null) desk.edit.duration else m.length(desk.edit.duration))
-                if (b > a) {
-                    if (m == null) drawRoundRect(c.Surface, Offset(a, y), Size(b - a, h), r) else drawRoundRect(tone, Offset(a, y), Size(b - a, h), r)
-                    if (chosen && m != null) drawRoundRect(c.Sage, Offset(a, y), Size(b - a, h), r, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-                    // El nombre, detrás de la marca si cabe: que no lo parta.
-                    val right = minOf(b, size.width); val from = maxOf(a, size.width / 2).takeIf { right - it > 90.dp.toPx() }?.plus(8.dp.toPx()) ?: (maxOf(a, note.toPx()) + 8.dp.toPx()); val room = (right - from).toInt()
-                    if (room > 24.dp.toPx()) { val t = measure.measure(if (m == null) "+ Añadir música" else name, text, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = room), density = fixed); clipRect(from, 0f, from + room, size.height) { drawText(t, topLeft = Offset(from, (size.height - t.size.height) / 2)) } }
-                }
-                // La misma marca que arriba, sin cortarse.
-                if (desk.trim == null) playhead(c.Sage, size.width / 2, 0f, size.height)
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) { Box(Modifier.padding(start = 10.dp).size(36.dp).clip(RoundedCornerShape(8.dp)).background(c.Surface), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.MusicNote, null, tint = if (on) c.Ink else c.InkMuted, modifier = Modifier.size(20.dp)) } }
-}
 
 /** La marca del centro, con un borde oscuro: se ve sobre cualquier imagen. */
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.playhead(c: Color, x: Float, top: Float, bottom: Float) {

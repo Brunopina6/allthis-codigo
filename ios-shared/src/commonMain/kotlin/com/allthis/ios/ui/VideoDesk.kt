@@ -15,8 +15,17 @@ import com.allthis.ios.data.VideoPlan
 import com.allthis.ios.data.VideoProject
 import com.allthis.ios.data.VideoProjects
 import com.allthis.ios.data.VideoSound
+import com.allthis.ios.data.VideoShelf
 import com.allthis.ios.data.VideoSource
+import com.allthis.ios.data.VideoSpot
 import com.allthis.ios.data.VideoTime
+import com.allthis.ios.data.duplicateSound
+import com.allthis.ios.data.hear
+import com.allthis.ios.data.hush
+import com.allthis.ios.data.placeSound
+import com.allthis.ios.data.soundOf
+import com.allthis.ios.data.splitSound
+import com.allthis.ios.data.trimSound
 import com.allthis.ios.data.videoPlayer
 import kotlin.math.max
 
@@ -33,8 +42,14 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     private var hold by mutableStateOf<Pair<Int, Long>?>(null)
     /** Cambiando el sonido o el encuadre de este trozo: sigue siendo él aunque al reproducir se pase al siguiente. */
     private var grip by mutableStateOf<Int?>(null)
-    /** Lo que está a medias es de la música. */
-    private var ear = false
+    /** Lo que está a medias es de este sonido añadido y, con true, cambia cuándo suena. */
+    private var ear: Pair<Int, Boolean>? = null
+    /** Se está moviendo o recortando un sonido, y no otra cosa. */
+    val moving: Boolean get() = ear?.second == true
+    /** El sonido añadido con el que se trabaja, que puede haberse ido al deshacer; null, el trozo que se ve. */
+    var picked by mutableStateOf<Int?>(null); private set
+    val sound: VideoSound? get() = edit.soundOf(picked)
+    fun pick(id: Int?) { if (id == picked) return; settle(); picked = id }
     /** Hay algo a medias, con el dedo puesto. */
     val busy: Boolean get() = live != null
     /** Por dónde va, en el resultado. */
@@ -123,7 +138,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     private fun place(e: VideoEdit, i: Int, src: Long): Long { val c = e.clips[i]; return e.start(i) + ((src - c.from) / c.speed.toDouble()).toLong().coerceIn(0, max(0, c.length - 1)) }
     /** Lo que está a medias pasa al historial, en un solo paso. */
     fun settle() {
-        val t = trim; val e = (live ?: return).let { l -> grip?.let { i -> l.dress(i) { it } } ?: l }; val h = hold; trim = null; live = null; hold = null; grip = null; ear = false
+        val t = trim; val e = (live ?: return).let { l -> grip?.let { i -> l.dress(i) { it } } ?: l }; val h = hold; trim = null; live = null; hold = null; grip = null; ear = null
         if (t == null) return if (h == null) { if (e == project.edit) plan?.let(::dress) ?: Unit else change(e, at) } else if (e != project.edit) change(e, place(e, h.first, h.second).let { it / frame * frame }.coerceAtLeast(e.start(h.first))) else Unit
         if (e == project.edit) return show()
         change(e, if (t.left) e.start(t.i) else e.start(t.i) + e.clips[t.i].length - frame)
@@ -143,21 +158,35 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     }
     /** Se ve y se oye al momento, también reproduciendo. */
     fun tune(f: (VideoClip) -> VideoClip) {
-        if (trim != null || hold != null || ear) settle(); val i = grip ?: here?.first ?: return; bare = false; val was = live ?: project.edit; val e = was.dress(i, f); grip = i
+        if (trim != null || hold != null || ear != null) settle(); val i = grip ?: here?.first ?: return; bare = false; val was = live ?: project.edit; val e = was.dress(i, f); grip = i
         // El color, tal cual hasta soltar: recortado en cada paso, un tinte que pasa por cero perdería su tono.
         live = was.clips.getOrNull(i)?.let(f)?.color.let { c -> e.copy(clips = e.clips.mapIndexed { n, x -> if (n == i) x.copy(color = c) else x }) }
         VideoPlan.of(e, project.sources, VIEW)?.let(::dress)
     }
-    /** Lo mismo que [tune], con la música. */
-    fun tuneMusic(f: (VideoSound) -> VideoSound) {
-        if (!ear) settle(); val was = live ?: project.edit; val m = was.music ?: return; bare = false; ear = true
-        val e = was.hear(m.id, f); live = e; VideoPlan.of(e, project.sources, VIEW)?.let(::dress)
+    /** Lo mismo que [tune], con el sonido elegido. */
+    fun tuneSound(f: (VideoSound) -> VideoSound) { val e = hearing(false) { e, id -> e.hear(id, f) } ?: return; VideoPlan.of(e, project.sources, VIEW)?.let(::dress) }
+    /** Cuándo empieza y qué parte suena, con el dedo puesto: al soltar se prepara otra vez el vídeo, y la marca no se mueve. */
+    fun moveSound(t: Long) { hearing(true) { e, id -> e.placeSound(id, t) } }
+    fun trimSound(left: Boolean, t: Long) { hearing(true) { e, id -> e.soundOf(id)?.let { m -> project.audio(m.file) }?.let { e.trimSound(id, left, t, it.duration) } ?: e } }
+    private fun hearing(moves: Boolean, f: (VideoEdit, Int) -> VideoEdit): VideoEdit? {
+        val id = picked ?: return null; if (ear != id to moves) settle(); val was = live ?: project.edit; if (was.soundOf(id) == null) return null
+        // Se compara con lo guardado, no con el paso anterior del dedo: volver al sitio lo deja como estaba.
+        val e = f(was, id); val old = project.edit.soundOf(id)
+        if (moves) pause(); bare = false; ear = id to moves; return e.copy(sounds = e.sounds.map { if (it.id == id && old != null) old.turned(it.copy(slope = old.slope)) else it }).also { live = it }
     }
-    fun removeMusic() { settle(); val m = project.edit.music ?: return; change(project.edit.hush(m.id), at) }
-    /** Falso si no se deja guardar: entonces todo queda como estaba. */
-    fun bringMusic(a: VideoAudio): Boolean {
-        settle(); val next = VideoProjects.score(project, a); if (VideoProjects.save(next).isFailure) return false
-        project = project.copy(audios = next.audios); put(next.history, at); return true
+    val canSplitSound by derivedStateOf { !busy && picked?.let { project.edit.splitSound(it, at) } != null }
+    /** Se queda elegido el de la derecha. */
+    fun splitSound() = another { e, id -> e.splitSound(id, at) }
+    val canDuplicateSound by derivedStateOf { !busy && picked?.let { project.edit.duplicateSound(it) } != null }
+    fun duplicateSound() = another { e, id -> e.duplicateSound(id) }
+    private fun another(f: (VideoEdit, Int) -> VideoEdit?) { settle(); val was = project.edit; val e = picked?.let { f(was, it) } ?: return; val ids = was.sounds.map { it.id }; change(e, at); picked = e.sounds.firstOrNull { it.id !in ids }?.id ?: picked }
+    fun removeSound() { settle(); val m = project.edit.soundOf(picked) ?: return; picked = null; change(project.edit.hush(m.id), at) }
+    /** El primero suena desde el principio, como música de fondo; los demás, desde la marca. */
+    val spot: VideoSpot get() = VideoSpot(if (project.edit.sounds.isEmpty()) 0 else at)
+    /** Null si se ha puesto; si no, por qué, y todo queda como estaba. */
+    fun bringSound(a: VideoAudio, to: VideoSpot): String? {
+        settle(); val next = VideoProjects.score(project, a, to) ?: return VideoShelf.FULL; if (VideoProjects.save(next).isFailure) return VideoShelf.STUCK
+        project = project.copy(audios = next.audios); put(next.history, at); picked = next.edit.sounds.firstOrNull { it.file == a.file }?.id; return null
     }
     /** Lo de este trozo, en todos. */
     fun everywhere(f: (VideoEdit, Int) -> VideoEdit) { settle(); val (i, into) = here ?: return; val src = project.edit.clips[i].source(into); val e = f(project.edit, i); change(e, place(e, i, src).let { it / frame * frame }.coerceAtLeast(e.start(i))) }
@@ -180,7 +209,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     }
 
     /** Lo guardado, sin lo que no se ha podido guardar. */
-    fun back(p: VideoProject) { trim = null; live = null; hold = null; grip = null; ear = false; project = p; saveError = null; at = 0; VideoProjects.dropUnsaved(id); show() }
+    fun back(p: VideoProject) { trim = null; live = null; hold = null; grip = null; ear = null; picked = null; project = p; saveError = null; at = 0; VideoProjects.dropUnsaved(id); show() }
     fun release() { playing = false; player.release() }
 
     companion object { /** La vista no necesita más: se coloca todo igual que al exportar. */ const val VIEW = 1920 }

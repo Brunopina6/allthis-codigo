@@ -35,12 +35,12 @@ object VideoCutsCheck {
     private fun bgra(): Map<Any?, Any?> = mapOf(CFBridgingRelease(CFRetain(kCVPixelBufferPixelFormatTypeKey)) to kCVPixelFormatType_32BGRA.toInt())
 
     /** Un WAV de 16 bits con un tono. */
-    private fun tone(file: String, hz: Int, seconds: Int, rate: Int, ch: Int, left: Boolean = false) {
+    private fun tone(file: String, hz: Int, seconds: Int, rate: Int, ch: Int, left: Boolean = false, from: Double = 0.0) {
         val n = seconds * rate; val size = n * ch * 2; val out = ByteArray(44 + size); var at = 0
         fun text(s: String) = s.forEach { out[at++] = it.code.toByte() }
         fun num(v: Int, bytes: Int) = repeat(bytes) { out[at++] = (v shr (8 * it)).toByte() }
         text("RIFF"); num(36 + size, 4); text("WAVEfmt "); num(16, 4); num(1, 2); num(ch, 2); num(rate, 4); num(rate * ch * 2, 4); num(ch * 2, 2); num(16, 2); text("data"); num(size, 4)
-        for (i in 0 until n) { val v = (CaseSound.LOUD * sin(2 * PI * hz * i / rate)).roundToInt(); for (k in 0 until ch) num(if (left && k > 0) 0 else v, 2) }
+        for (i in 0 until n) { val v = if (i < from * rate) 0 else (CaseSound.LOUD * sin(2 * PI * hz * i / rate)).roundToInt(); for (k in 0 until ch) num(if (left && k > 0) 0 else v, 2) }
         check(AppDisk.writeBytes("$dir/$file", out)) { "no se puede escribir $file" }
     }
 
@@ -55,7 +55,7 @@ object VideoCutsCheck {
     private class Phone(val say: (String) -> Unit) : VideoLab {
         private var n = 0
 
-        override fun wav(file: String, hz: Int, seconds: Int): VideoAudio { tone(file, hz, seconds, 48_000, 2); val (long, no) = VideoEngine.sound("$dir/$file"); return VideoAudio(file, long ?: error("$file: $no")) }
+        override fun wav(file: String, hz: Int, seconds: Int, from: Double): VideoAudio { tone(file, hz, seconds, 48_000, 2, from = from); val (long, no) = VideoEngine.sound("$dir/$file"); return VideoAudio(file, long ?: error("$file: $no")) }
 
         /** Imagen en H.264 y, si suena, el tono sin comprimir: así el archivo de prueba no añade retrasos suyos. */
         override fun film(f: CaseFilm): VideoSource = autoreleasepool {

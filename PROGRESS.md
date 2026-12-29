@@ -1,5 +1,15 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo 4c: varios sonidos a la vez (hecho en el PC, sin oír en iOS)
+- Hasta 12 audios, cada uno en su sitio: se añaden en la marca, se mueven, se recortan por los dos lados, se dividen, se duplican, se cambian y se quitan, con el dedo o con botones. Los que suenan
+  a la vez van en filas distintas. Cada uno tiene su volumen, su subida y su bajada. La vista previa y el archivo usan la misma mezcla.
+- Los proyectos con una sola música desde el principio se guardan como antes. Con varios sonidos el proyecto pasa a la versión 3: una versión anterior dice que no puede abrirlo y no lo toca.
+- Revisión de solo lectura, corregido: estirar el final de una canción más larga que el vídeo la cortaba; arrastrar sobre la fila vacía abría Archivos; con el editor abierto, la fila cerrada no acertaba al pasar
+  de una fila a dos; un audio lejos de la marca quedaba fuera del alcance de VoiceOver; devolver un borde a su sitio perdía parte de una subida cortada; dos dedos a la vez podían llenar el historial.
+- Pruebas en Windows: `VideoSonidosTest` 17 y `CasosDeVideoTest` 2 (con tres defectos nuevos provocados, que se notan), bien. Compila para iPhone y simulador.
+- **Pendiente:** el caso «varios sonidos» en el iPhone simulado, con 12 tonos a la vez y sin huecos donde se divide; oírlo y arrastrar con el dedo en el iPhone 13 Pro Max. Límites: sin forma de onda, la línea de tiempo no se
+  desplaza sola al arrastrar hasta el borde y varios audios fuertes a la vez pueden saturar.
+
 ## 29-dic-2026 · Batería entera con el arreglo del sonido, antes de repetirlo en el iPhone simulado
 - Sobre el commit `10d4e41`: 257 clases y 3.513 pruebas descubiertas; 3.508 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`,
   que necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas).

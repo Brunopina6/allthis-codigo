@@ -28,7 +28,7 @@ class AllEditCopiarTest {
         PhotoProjects.save(q).getOrThrow(); return PhotoProjects.load(p.id).project!! }
 
     private fun video(): VideoProject { val p = VideoProjects.create(listOf(VideoFicticio.archivo(9.0), VideoFicticio.archivo(4.0)), "Viaje", 1_000).first.getOrThrow()
-        File(VideoProjects.dir(p.id), "audio-1.mp3").writeText("audio;${60 * VideoTime.SECOND}"); val q = VideoProjects.score(p, VideoAudio("audio-1.mp3", 60 * VideoTime.SECOND, "Mi canción"), 2_000); VideoProjects.save(q).getOrThrow(); return VideoProjects.load(p.id).project!! }
+        File(VideoProjects.dir(p.id), "audio-1.mp3").writeText("audio;${60 * VideoTime.SECOND}"); val q = VideoProjects.score(p, VideoAudio("audio-1.mp3", 60 * VideoTime.SECOND, "Mi canción"), now = 2_000)!!; VideoProjects.save(q).getOrThrow(); return VideoProjects.load(p.id).project!! }
 
     @Test fun laFotoSeDuplicaEnteraYAparte() {
         val p = foto(); val antes = huella(PhotoProjects.dir(p.id)); val c = PhotoProjects.duplicate(p, 5_000).getOrThrow()

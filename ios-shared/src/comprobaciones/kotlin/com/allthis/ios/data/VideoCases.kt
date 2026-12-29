@@ -63,7 +63,8 @@ class CaseFilm(val file: String, val corners: String, val hz: Int?, val seconds:
 
 interface VideoLab {
     fun film(f: CaseFilm): VideoSource
-    fun wav(file: String, hz: Int, seconds: Int): VideoAudio
+    /** Un tono que empieza en el segundo [from] de su archivo. */
+    fun wav(file: String, hz: Int, seconds: Int, from: Double = 0.0): VideoAudio
     /** El archivo de [f] tal cual, sin pasar por el montaje. */
     fun source(f: CaseFilm): CaseTake
     /** La vista previa de los primeros y, sin volver a cargar, la de cada uno de los demás, que tienen los mismos cortes. */
@@ -199,13 +200,28 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     private fun music() {
         val long = lab.wav("musica.wav", song, 6); val short = lab.wav("corta.wav", song, 1); val base = VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, mute, 0.0, 1.0), clip(3, c, 0.0, 1.0)))
-        val e = base.music(long, 0.5f).let { it.hear(it.music!!.id) { m -> m.copy(fadeIn = s / 2, fadeOut = s) } }; val p = plan(e); val low = plan(e.hear(e.music!!.id) { it.copy(volume = 0.25f) })
+        val e = base.sound(long, 0.5f).let { it.hear(it.sounds[0].id) { m -> m.copy(fadeIn = s / 2, fadeOut = s) } }; val p = plan(e); val low = plan(e.hear(e.sounds[0].id) { it.copy(volume = 0.25f) })
         fun check(n: String, q: VideoPlan, k: CaseTake, vol: Double, by: Int) { seen(n, q, k); heard(n, q, k, by); val x = k.sound ?: return
             val at = listOf(0.25 to 0.5, 1.5 to 1.0, 2.25 to 0.75, 2.5 to 0.5, 2.75 to 0.25).map { (t, v) -> x.level(song, t.t(), 0.05) to 20 * log10(v * vol) }; tell(at.all { (y, w) -> near(y, w, 1.5) }, "$n: la música, a ${at.map { it.first.db() }} (tiene que ser ${at.map { it.second.db() }})")
             val end = x.level(song, 3 * s - s / 50, 0.03); tell(end < 20 * log10(vol) - 20, "$n: al final ya casi no se oye (${end.db()})"); tell(x.peak < 0.95, "$n: no se satura (${(x.peak * 100).roundToInt()} %)") }
         val (x, y) = lab.preview(listOf(p, low)); check("música, vista previa", p, x, 0.5, 20); check("música más baja, vista previa", low, y, 0.25, 20); check("música, exportado", p, lab.export(p), 0.5, 30)
-        val q = plan(base.music(short, 1f)); both("música corta", q) { n, k, by -> val z = k.sound ?: return@both tell(false, "$n: no tiene sonido"); val out = z.edge(song, s, false)?.minus(s)?.ms(); val after = z.level(song, 1.2.t()); tell(out != null && abs(out) <= by && after < -50, "$n: acaba a $out ms de lo suyo y después no suena (${after.db()})"); seen(n, q, k) }
-        val o = plan(VideoEdit(listOf(clip(1, mute, 0.0, 2.0))).music(long, 1f)); both("solo música", o) { n, k, _ -> val l = k.sound?.level(song, s); tell(l != null && near(l, 0.0, 1.0), "$n: suena a ${l?.db()}"); seen(n, o, k) }
+        val q = plan(base.sound(short, 1f)); both("música corta", q) { n, k, by -> val z = k.sound ?: return@both tell(false, "$n: no tiene sonido"); val out = z.edge(song, s, false)?.minus(s)?.ms(); val after = z.level(song, 1.2.t()); tell(out != null && abs(out) <= by && after < -50, "$n: acaba a $out ms de lo suyo y después no suena (${after.db()})"); seen(n, q, k) }
+        val o = plan(VideoEdit(listOf(clip(1, mute, 0.0, 2.0))).sound(long, 1f)); both("solo música", o) { n, k, _ -> val l = k.sound?.level(song, s); tell(l != null && near(l, 0.0, 1.0), "$n: suena a ${l?.db()}"); seen(n, o, k) }
+    }
+
+    /** Cada uno por su cuenta: movidos, recortados, divididos y a la vez. */
+    private fun several() {
+        val x = lab.wav("tarde-1.wav", 2100, 6, 1.0); val y = lab.wav("otro.wav", 3100, 2); val base = VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, mute, 0.0, 1.0), clip(3, c, 0.0, 1.0)))
+        val e = base.sound(x, 0.5f).trimSound(1, true, 1.25.t(), x.duration).placeSound(1, 0.5.t()).sound(y, 0.4f, s).trimSound(2, false, 2.5.t(), y.duration).splitSound(2, 1.5.t())!!.hear(3) { it.copy(volume = 0.2f) }; val p = plan(e)
+        both("varios sonidos", p) { n, k, by -> seen(n, p, k); heard(n, p, k, by); val z = k.sound ?: return@both
+            val l = listOf(z.edge(2100, 0.5.t(), true, -6.02)?.minus(0.5.t()), z.edge(3100, s, true, -7.96)?.minus(s), z.edge(3100, 2.5.t(), false, -13.98)?.minus(2.5.t())).map { it?.ms() }; tell(l.all { it != null && abs(it) <= by }, "$n: entran y salen a $l ms de su sitio")
+            val v = listOf(2100 to 0.75, 2100 to 2.75, 3100 to 1.25, 3100 to 2.0).map { (hz, t) -> z.level(hz, t.t()) }; tell(v.zip(listOf(-6.02, -6.02, -7.96, -13.98)).all { (o, w) -> near(o, w, 1.0) }, "$n: cada uno a su volumen: ${v.map { it.db() }}") }
+        val f = base.sound(x, 1f).trimSound(1, true, 1.25.t(), x.duration).placeSound(1, 0.5.t()).hear(1) { it.copy(fadeIn = s, fadeOut = s) }; val cut = plan(f.splitSound(1, s)!!.splitSound(2, 2.25.t())!!)
+        both("sonido dividido en la subida y en la bajada", cut) { n, k, _ -> val z = k.sound ?: return@both tell(false, "$n: no tiene sonido"); val at = listOf(0.75 to 0.25, 1.25 to 0.75, 1.75 to 1.0, 2.15 to 0.85, 2.5 to 0.5, 2.75 to 0.25); val v = at.map { (t, _) -> z.level(2100, t.t(), 0.05) }
+            tell(v.zip(at).all { (o, w) -> near(o, 20 * log10(w.second), 1.5) }, "$n: ${v.map { it.db() }} (tiene que ser ${at.map { (20 * log10(it.second)).db() }})")
+            // Donde se cortó no puede quedar un hueco, ni de unas centésimas.
+            for ((t, w) in listOf(1.0 to 0.5, 2.25 to 0.75)) { val u = (-2..2).map { z.level(2100, (t + it / 100.0).t(), 0.02) }; tell(u.all { near(it, 20 * log10(w), 3.0) }, "$n: sin hueco en el corte de $t s: ${u.map { it.db() }}") } }
+        val hz = List(VideoSound.MOST) { 2100 + 500 * it }; val crowd = plan(hz.foldIndexed(base) { i, q, h -> q.sound(lab.wav("grupo-$i.wav", h, 4), 0.2f) }); both("todos los que caben, a la vez", crowd) { n, k, by -> heard(n, crowd, k, by); val z = k.sound ?: return@both; val v = hz.map { z.level(it, 1.5.t()) }; tell(v.all { near(it, -13.98, 1.0) } && z.peak < 0.95, "$n: ${v.map { it.db() }}, sin saturarse (${(z.peak * 100).roundToInt()} %)") }
     }
 
     private fun color() {
@@ -218,7 +234,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. */
     fun run(): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "color" to ::color)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "color" to ::color)
         for ((name, f) in steps) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

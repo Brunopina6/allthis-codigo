@@ -62,6 +62,11 @@ import kotlin.test.assertTrue
 import com.allthis.ios.VideoFicticio.Companion.audio
 import com.allthis.ios.data.VideoAudio
 import com.allthis.ios.data.VideoSound
+import com.allthis.ios.data.VideoSpot
+import com.allthis.ios.data.hear
+import com.allthis.ios.data.hush
+import com.allthis.ios.data.sound
+import com.allthis.ios.data.swapSound
 import kotlin.random.Random
 
 /** Bloque 4b, editor de vídeo: una música de Archivos. El motor es ficticio: aquí se prueba lo que se le pide, no cómo suena en el iPhone. */
@@ -80,16 +85,16 @@ class VideoMusicaTest {
     private val dir get() = File(VideoProjects.dir(p.id))
     private fun audios() = dir.listFiles()!!.map { it.name }.filter { it.startsWith("audio-") }
     private fun json() = File(dir, "proyecto.json").readText()
-    private fun conMusica(seg: Double = 60.0): VideoProject { val x = VideoProjects.takeSound(p.id, audio(seg), 2000).first!!; return VideoProjects.score(p, x, 2000).also { VideoProjects.save(it).getOrThrow() } }
+    private fun conMusica(seg: Double = 60.0): VideoProject { val x = VideoProjects.takeSound(p.id, audio(seg), 2000).first!!; return VideoProjects.score(p, x, now = 2000)!!.also { VideoProjects.save(it).getOrThrow() } }
 
     // --- Cuentas ---
     @Test fun nuncaAlargaElVideo() {
         fun suena(e: VideoEdit) = VideoPlan.of(e, listOf(a))!!.let { q -> assertEquals(e.duration, q.duration); q.heard.single() }
-        val e = VideoEdit().add(a).music(m, 0.5f).hear(1) { it.copy(fadeIn = 2 * S, fadeOut = 3 * S) }
+        val e = VideoEdit().add(a).sound(m, 0.5f).hear(1) { it.copy(fadeIn = 2 * S, fadeOut = 3 * S) }
         suena(e).let { assertEquals(listOf(0L, 10 * S, 0L, 10 * S), listOf(it.start, it.length, it.from, it.to)); assertEquals(listOf(VideoPlan.Ramp(0, 2 * S, 0f, 0.5f), VideoPlan.Ramp(2 * S, 5 * S, 0.5f, 0.5f), VideoPlan.Ramp(7 * S, 3 * S, 0.5f, 0f)), it.ramps, "la bajada acaba con el vídeo") }
         assertEquals(20 * S, suena(e.duplicate(0)).length, "si el vídeo se alarga, sigue"); assertEquals(2 * S, suena(e.trim(0, 0, 2 * S, a)).length)
         suena(e.trim(0, 0, S, a)).ramps.let { assertEquals(listOf(S * 2 / 5, S * 3 / 5), it.map { r -> r.length }) }
-        assertEquals(4 * S, suena(VideoEdit().add(a).music(m.copy(duration = 4 * S), 1f)).length); assertNull(VideoPlan.of(VideoEdit().music(m, 1f), listOf(a)))
+        assertEquals(4 * S, suena(VideoEdit().add(a).sound(m.copy(duration = 4 * S), 1f)).length); assertNull(VideoPlan.of(VideoEdit().sound(m, 1f), listOf(a)))
         assertEquals(emptyList(), VideoPlan.of(VideoEdit().add(a), listOf(a))!!.heard)
     }
 
@@ -101,13 +106,13 @@ class VideoMusicaTest {
     }
 
     @Test fun cambiarConservaElVolumen() {
-        val e = VideoEdit().add(a).music(m, 0.5f).hear(1) { it.copy(volume = 0.3f, fadeOut = S) }; val n = e.music(m.copy(file = "audio-2.wav", duration = 5 * S), 1f)
-        assertEquals(1, n.sounds.size); assertEquals(VideoSound(2, "audio-2.wav", 0, 5 * S, 0.3f, 0, S), n.music); assertNull(n.hush(2).music); assertEquals(e, e.hush(9))
+        val e = VideoEdit().add(a).sound(m, 0.5f).hear(1) { it.copy(volume = 0.3f, fadeOut = S) }; val n = e.swapSound(1, m.copy(file = "audio-2.wav", duration = 5 * S))
+        assertEquals(1, n.sounds.size); assertEquals(VideoSound(1, "audio-2.wav", 0, 5 * S, 0.3f, 0, S), n.sounds.single()); assertNull(n.hush(1).sounds.firstOrNull()); assertEquals(e, e.hush(9))
     }
 
     @Test fun soloElVolumenNoPreparaNada() {
-        val e = VideoEdit().add(a).music(m, 0.5f); fun q(x: VideoEdit) = VideoPlan.of(x, listOf(a))!!
-        assertTrue(q(e).sameCuts(q(e.hear(1) { it.copy(volume = 0f, fadeIn = S) }))); assertTrue(!q(e).sameCuts(q(e.hush(1)))); assertTrue(!q(e).sameCuts(q(e.music(m.copy(file = "audio-2.mp3"), 1f)))); assertTrue(!q(e).sameCuts(q(e.hear(1) { it.copy(from = S) })))
+        val e = VideoEdit().add(a).sound(m, 0.5f); fun q(x: VideoEdit) = VideoPlan.of(x, listOf(a))!!
+        assertTrue(q(e).sameCuts(q(e.hear(1) { it.copy(volume = 0f, fadeIn = S) }))); assertTrue(!q(e).sameCuts(q(e.hush(1)))); assertTrue(!q(e).sameCuts(q(e.swapSound(1, m.copy(file = "audio-2.mp3"))))); assertTrue(!q(e).sameCuts(q(e.hear(1) { it.copy(from = S) })))
     }
 
     // --- Guardar ---
@@ -116,7 +121,7 @@ class VideoMusicaTest {
         assertTrue("\"version\":1" in json() && "sounds" !in json() && "audios" !in json()); val q = conMusica(); assertTrue("\"version\":2" in json())
         VideoProjects.save(q.copy(history = q.history.push(q.edit.hush(1)))).getOrThrow(); assertTrue("\"version\":2" in json(), "se puede deshacer")
         VideoProjects.save(p.copy(history = VideoHistory(listOf(p.edit)))).getOrThrow(); assertTrue("\"version\":1" in json() && "audios" !in json())
-        assertTrue("más nueva" in json().replace("\"version\":1", "\"version\":3").let { File(dir, "proyecto.json").writeText(it); VideoProjects.load(p.id).problem!! })
+        assertTrue("más nueva" in json().replace("\"version\":1", "\"version\":9").let { File(dir, "proyecto.json").writeText(it); VideoProjects.load(p.id).problem!! })
     }
 
     @Test fun laMusicaNoSePierdeNiSobra() {
@@ -135,7 +140,7 @@ class VideoMusicaTest {
     @Test fun siFaltaOSeEstropeaSeDice() {
         val q = conMusica(); val bien = json(); val x = File(dir, q.audios[0].file); val t = x.readText(); x.delete(); assertEquals("Falta la copia de la música", VideoProjects.load(p.id).problem); File(dir, p.sources[0].file).let { v -> val s = v.readText(); v.delete(); assertEquals("Faltan copias de vídeos y de la música", VideoProjects.load(p.id).problem); v.writeText(s) }; x.writeText(t); assertNull(VideoProjects.load(p.id).problem)
         // Un sonido de un audio que no está en la lista: se quita, se avisa y se conserva lo de antes.
-        File(dir, "proyecto.json").writeText(bien.replace(Regex("\"audios\":\\[.*?\\]"), "\"audios\":[]")); VideoProjects.open(p.id).first.let { assertTrue(it.cut); assertNull(it.project!!.edit.music); VideoProjects.tidy(it.project!!) }; assertTrue(x.exists(), "no se borra nada")
+        File(dir, "proyecto.json").writeText(bien.replace(Regex("\"audios\":\\[.*?\\]"), "\"audios\":[]")); VideoProjects.open(p.id).first.let { assertTrue(it.cut); assertNull(it.project!!.edit.sounds.firstOrNull()); VideoProjects.tidy(it.project!!) }; assertTrue(x.exists(), "no se borra nada")
         for (malo in listOf("../../fuera.mp3", "audio-1.exe", "video-1.mp3")) { File(dir, "proyecto.json").writeText(bien.replace(x.name, malo)); assertTrue("dañado" in VideoProjects.load(p.id).problem!!, malo) }
     }
 
@@ -167,7 +172,7 @@ class VideoMusicaTest {
     private val g get() = VideoProjects.load(p.id).project!!
     private fun SkikoComposeUiTest.grupo(t: String) = irAlGrupo(t)
 
-    private val mu get() = g.edit.music
+    private val mu get() = g.edit.sounds.firstOrNull()
     private fun SkikoComposeUiTest.pone(path: String, tag: String = "video-anadir-musica") { VideoPicker.choice = listOf(path); toca(tag); waitUntil(timeoutMillis = 15_000) { !VideoShelf.state.value.busy }; waitForIdle() }
 
     @Test fun seAnadeSeOyeYSeQuita() = en {
@@ -176,18 +181,18 @@ class VideoMusicaTest {
         // Sonando, el volumen cambia sin parar, y todo el gesto es un paso.
         toca("video-reproducir"); val n = f.t.planes.size; pon("musica-volumen", 0.8f); toca("musica-salida-mas"); assertTrue(f.t.suena); assertEquals(n, f.t.planes.size); assertEquals(0.8f to S / 10, mu!!.volume to mu!!.fadeOut); f.t.aspectos.last().let { q -> assertEquals(0.8f, q.heard[0].ramps[0].a); assertTrue(q.parts.all { it.volume == 1f }) }; assertEquals(4, g.history.states.size)
         // El trozo es otra cosa.
-        toca("video-de-trozo"); toca("video-volumen-menos"); assertEquals(0.95f to 0.8f, g.edit.clips[0].volume to mu!!.volume); assertTrue(!hay("musica-volumen") && !hay("video-musica")); toca("video-de-musica")
+        toca("video-de-trozo"); toca("video-volumen-menos"); assertEquals(0.95f to 0.8f, g.edit.clips[0].volume to mu!!.volume); assertTrue(!hay("musica-volumen") && !hay("video-musica")); toca("video-de-audio-1")
         val x = audios(); toca("musica-quitar"); assertNull(mu); assertEquals(emptyList(), f.t.planes.last().first.heard); assertTrue(hay("video-volumen") && hay("video-musica")); assertEquals(x, audios()); toca("editor-deshacer"); assertEquals(0.8f, mu!!.volume); assertEquals(1, f.t.planes.last().first.heard.size)
         repeat(4) { toca("editor-deshacer") }; assertEquals(p.edit, g.edit)
     }
 
     /** Dos gestos seguidos, uno en la música y otro en el trozo, son dos pasos aunque el primero no se haya soltado. */
     @Test fun unGestoNoSeMezclaConOtro() {
-        val d = com.allthis.ios.ui.VideoDesk(conMusica(), null); val n = d.project.history.states.size
-        d.tuneMusic { it.copy(volume = 0.2f) }; d.tuneMusic { it.copy(volume = 0.1f) }; d.tune { it.copy(volume = 0.7f) }; assertEquals(n + 1, d.project.history.states.size); d.tuneMusic { it.copy(fadeIn = S) }; assertEquals(n + 2, d.project.history.states.size); d.settle(); assertEquals(n + 3, d.project.history.states.size)
-        assertEquals(Triple(0.1f, S, 0.7f), d.edit.music!!.let { Triple(it.volume, it.fadeIn, d.edit.clips[0].volume) }); d.tuneMusic { it.copy(volume = 0.9f) }; d.undo(); assertEquals(0.1f to S, d.edit.music!!.let { it.volume to it.fadeIn }); d.undo(); assertEquals(0L, d.edit.music!!.fadeIn)
+        val d = com.allthis.ios.ui.VideoDesk(conMusica(), null).also { it.pick(1) }; val n = d.project.history.states.size
+        d.tuneSound { it.copy(volume = 0.2f) }; d.tuneSound { it.copy(volume = 0.1f) }; d.tune { it.copy(volume = 0.7f) }; assertEquals(n + 1, d.project.history.states.size); d.tuneSound { it.copy(fadeIn = S) }; assertEquals(n + 2, d.project.history.states.size); d.settle(); assertEquals(n + 3, d.project.history.states.size)
+        assertEquals(Triple(0.1f, S, 0.7f), d.edit.sounds[0].let { Triple(it.volume, it.fadeIn, d.edit.clips[0].volume) }); d.tuneSound { it.copy(volume = 0.9f) }; d.undo(); assertEquals(0.1f to S, d.edit.sounds[0].let { it.volume to it.fadeIn }); d.undo(); assertEquals(0L, d.edit.sounds[0].fadeIn)
         // Lo del montaje no la toca.
-        d.seek(3 * S); d.split(); d.duplicate(); d.remove(); d.cutAway(true); assertEquals(0.1f, d.edit.music!!.volume); d.release()
+        d.seek(3 * S); d.split(); d.duplicate(); d.remove(); d.cutAway(true); assertEquals(0.1f, d.edit.sounds[0].volume); d.release()
     }
 
     @Test fun cambiarlaYLosAvisos() = en {
@@ -201,7 +206,7 @@ class VideoMusicaTest {
     @Test fun sobreUnVideoMudo() { p = VideoProjects.create(listOf(archivo(4.0, sonido = false)), "Mudo", 3000).first.getOrThrow(); en { grupo("sonido"); assertTrue(hay("video-sin-sonido")); pone(audio(9.0), "video-musica"); assertEquals(1f, mu!!.volume); toca("video-de-trozo"); assertTrue(hay("video-sin-sonido")) } }
 
     /** La pantalla se ha cerrado (bloqueo de la app) con Archivos abierto. */
-    @Test fun conElEditorCerradoNoSePierde() { en { }; val q = p.copy(history = p.history.push(p.edit.duplicate(0)), updatedAt = 2000); VideoProjects.save(q).getOrThrow(); VideoPicker.choice = listOf(audio(20.0)); VideoShelf.pickMusic(p.id, kotlinx.coroutines.Dispatchers.Default); val fin = System.currentTimeMillis() + 15_000; while (VideoShelf.state.value.busy && System.currentTimeMillis() < fin) Thread.sleep(20); assertEquals(20 * S, mu!!.to); assertEquals(3, g.edit.clips.size, "se pone en lo guardado, no en lo que tenía el editor cerrado"); assertEquals(audios(), g.audios.map { it.file }) }
+    @Test fun conElEditorCerradoNoSePierde() { en { }; val q = p.copy(history = p.history.push(p.edit.duplicate(0)), updatedAt = 2000); VideoProjects.save(q).getOrThrow(); VideoPicker.choice = listOf(audio(20.0)); VideoShelf.pickMusic(q, VideoSpot(), kotlinx.coroutines.Dispatchers.Default); val fin = System.currentTimeMillis() + 15_000; while (VideoShelf.state.value.busy && System.currentTimeMillis() < fin) Thread.sleep(20); assertEquals(20 * S, mu!!.to); assertEquals(3, g.edit.clips.size, "se pone en lo guardado, no en lo que tenía el editor cerrado"); assertEquals(audios(), g.audios.map { it.file }) }
 
     @Test fun sinPoderGuardarNoQuedaNada() = en {
         val j = File(dir, "proyecto.json"); val bien = j.readText(); j.delete(); File(j, "x").mkdirs(); VideoPicker.choice = listOf(audio(5.0)); toca("video-anadir-musica"); espera("video-aviso-cerrar"); assertTrue("no se puede guardar" in texto("video-trayendo")); assertEquals(emptyList(), audios()); assertTrue(!hay("musica-volumen")); j.deleteRecursively(); j.writeText(bien)
@@ -222,9 +227,9 @@ class VideoMusicaTest {
         fun SkikoComposeUiTest.mira(n: String, t: String) { val r = onRoot().fetchSemanticsNode().size; val c = onNodeWithTag(t).fetchSemanticsNode().boundsInRoot; if (c.left < 0 || c.right > r.width + 1 || c.bottom > r.height + 1 || c.height < 44 * 2 - 1 || c.width < 44 * 2 - 1) mal += "$n $t $c" }
         conMusica()
         for ((w, a) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) en(w = w, alto = a, letra = l, px = 2f) { val n = "${w}_letra${(l * 100).toInt()}"; grupo("sonido")
-            for ((de, vol) in listOf("video-de-trozo" to "video-volumen", "video-de-musica" to "musica-volumen")) { toca(de); val panel = onNodeWithTag("editor-panel").fetchSemanticsNode().boundsInRoot; val v = onNodeWithTag(vol).fetchSemanticsNode(); if (v.positionInRoot.y + v.size.height > panel.bottom + 0.5f) mal += "$n: $vol acaba en ${v.positionInRoot.y + v.size.height} y se ve hasta ${panel.bottom}" }
+            for ((de, vol) in listOf("video-de-trozo" to "video-volumen", "video-de-audio-1" to "musica-volumen")) { toca(de); val panel = onNodeWithTag("editor-panel").fetchSemanticsNode().boundsInRoot; val v = onNodeWithTag(vol).fetchSemanticsNode(); if (v.positionInRoot.y + v.size.height > panel.bottom + 0.5f) mal += "$n: $vol acaba en ${v.positionInRoot.y + v.size.height} y se ve hasta ${panel.bottom}" }
             foto("video_musica_$n")
-            for (x in listOf("video-de-trozo", "video-de-musica", "musica-salida-mas", "musica-cambiar", "musica-quitar")) { lleva(x); mira(n, x) }; foto("video_musica_fin_$n") }
+            for (x in listOf("video-de-trozo", "video-de-audio-1", "musica-salida-mas", "musica-cambiar", "musica-quitar")) { lleva(x); mira(n, x) }; foto("video_musica_fin_$n") }
         VideoProjects.save(p).getOrThrow(); en(w = 320, alto = 568, letra = 2f, px = 2f) { lleva("video-anadir-musica"); mira("montaje", "video-anadir-musica"); foto("video_musica_montaje_320_letra200"); grupo("sonido"); lleva("video-musica"); mira("sonido", "video-musica"); foto("video_musica_sin_320_letra200") }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
     }

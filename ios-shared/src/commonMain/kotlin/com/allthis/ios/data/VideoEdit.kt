@@ -52,6 +52,10 @@ object VideoColor : KSerializer<PhotoEdit> {
 data class VideoSlope(val a: Float = 0f, val b: Float = 1f, val c: Float = 1f, val d: Float = 0f) {
     /** Tras cambiar el principio o el final: ese lado vuelve a ser entero y el otro solo conserva su extremo, el que pega con el trozo de al lado. Por dentro no puede quedar un salto. */
     fun redone(start: Boolean) = if (start) VideoSlope(d = d) else VideoSlope(a = a)
+    /** Null si es lo de siempre: no hace falta escribirlo. */
+    fun plain() = takeIf { it != VideoSlope() }
+    fun clamped() = VideoSlope(a.ok(0f), b.ok(1f), c.ok(1f), d.ok(0f)).plain()
+    private fun Float.ok(d: Float) = if (isNaN()) d else coerceIn(0f, 1f)
 }
 
 /** Un trozo de [file], de [from] a [to] en el tiempo de ese archivo. [id] no cambia al moverlo ni al recortarlo. */
@@ -75,25 +79,20 @@ data class VideoClip(
     fun source(t: Long): Long = from + if (speed == 1f) t else (t * speed.toDouble()).roundToLong()
 
     /** Lo que suben y bajan de verdad: si no caben las dos, se reparten el trozo en proporción. */
-    val fades: Pair<Long, Long> get() { val sum = fadeIn + fadeOut; if (sum <= length) return fadeIn to fadeOut; val a = (length * (fadeIn.toDouble() / sum)).roundToLong(); return a to length - a }
+    val fades: Pair<Long, Long> get() = swell.let { it.up to it.down }
+    private val swell get() = Swell(fadeIn, fadeOut, length, slope)
     /** Qué parte del volumen suena cuando lleva [t]. */
-    fun level(t: Long): Float {
-        val (up, down) = fades; val s = slope ?: VideoSlope(); val turn = length - down
-        return if (t < up) s.a + (s.b - s.a) * (t / up.toFloat()) else if (t > turn) s.c + (s.d - s.c) * ((t - turn) / down.toFloat()) else 1f
-    }
+    fun level(t: Long): Float = swell.level(t)
     /** Los dos lados de cortar en [cut], en el tiempo del archivo: suenan igual que antes de cortar. */
     fun halves(cut: Long, id: Int): Pair<VideoClip, VideoClip> {
-        val a = copy(to = cut); val b = copy(id = id, from = cut); val t = a.length; val (up, down) = fades; val turn = length - down; val s = slope ?: VideoSlope(); val g = level(t)
-        val inUp = t < up; val inDown = t > turn
-        return a.copy(fadeIn = min(up, t), fadeOut = max(0, t - turn), slope = s.copy(b = if (inUp) g else s.b, c = if (inDown) s.c else 1f, d = if (inDown) g else 0f).plain()) to
-            b.copy(fadeIn = max(0, up - t), fadeOut = min(down, b.length), slope = s.copy(a = if (inUp) g else 0f, b = if (inUp) s.b else 1f, c = if (inDown) g else s.c).plain())
+        val a = copy(to = cut); val b = copy(id = id, from = cut); val t = a.length; val (up, down, s) = swell.before(t); val (up2, down2, s2) = swell.after(t)
+        return a.copy(fadeIn = up, fadeOut = down, slope = s) to b.copy(fadeIn = up2, fadeOut = min(down2, b.length), slope = s2)
     }
-    private fun VideoSlope.plain() = takeIf { it != VideoSlope() }
 
     val framed: Boolean get() = fill || zoom != 1f || cx != 0.5f || cy != 0.5f || turns != 0 || flip
     fun unframed() = copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f, turns = 0, flip = false)
     /** Nada fuera de lo posible, salvo la velocidad, que depende de lo que dure. */
-    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.let { VideoSlope(it.a.ok(0f, 1f, 0f), it.b.ok(0f, 1f, 1f), it.c.ok(0f, 1f, 1f), it.d.ok(0f, 1f, 0f)).plain() }, zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4), color = color?.paint())
+    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.clamped(), zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4), color = color?.paint())
     private fun Float.ok(a: Float, b: Float, d: Float) = if (isNaN()) d else coerceIn(a, b)
 
     companion object {
@@ -111,13 +110,6 @@ data class VideoEdit(
     /** Lo que suena además de los trozos. No se escribe si no hay: un proyecto sin ello se guarda como siempre. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val sounds: List<VideoSound> = emptyList(),
 ) {
-    /** De momento, un solo sonido añadido. */
-    val music: VideoSound? get() = sounds.firstOrNull()
-    /** Pone [a], entero y al volumen [level]; si ya había música, ocupa su sitio con su volumen, su subida y su bajada. */
-    fun music(a: VideoAudio, level: Float): VideoEdit { val m = music; val n = VideoSound((sounds.maxOfOrNull { it.id } ?: 0) + 1, a.file, 0, a.duration, m?.volume ?: level, m?.fadeIn ?: 0, m?.fadeOut ?: 0); return copy(sounds = listOf(n) + sounds.drop(1)) }
-    fun hear(id: Int, f: (VideoSound) -> VideoSound) = copy(sounds = sounds.map { if (it.id == id) f(it).clamped() else it })
-    fun hush(id: Int) = copy(sounds = sounds.filter { it.id != id })
-
     val duration: Long get() = clips.sumOf { it.length }
     fun index(id: Int?) = clips.indexOfFirst { it.id == id }
     /** Cuándo empieza cada trozo. Todo lo demás (lo que se ve, la línea de tiempo) sale de aquí. */
@@ -171,7 +163,7 @@ data class VideoEdit(
     /** Lo leído de un archivo, sin nada imposible: un trozo de un vídeo que no está o que no cuadra se cambia lo justo o se quita. */
     fun sane(sources: List<VideoSource>, audios: List<VideoAudio> = emptyList()): VideoEdit {
         val seen = mutableSetOf<Int>(); var next = fresh(); val ids = mutableSetOf<Int>()
-        val heard = sounds.mapNotNull { m -> val a = audios.firstOrNull { it.file == m.file } ?: return@mapNotNull null; val to = m.to.coerceIn(0, a.duration); m.copy(from = m.from.coerceIn(0, to), to = to).clamped().takeIf { it.to > it.from && ids.add(it.id) } }
+        val heard = sounds.take(VideoSound.MOST).mapNotNull { m -> val a = audios.firstOrNull { it.file == m.file } ?: return@mapNotNull null; val to = m.to.coerceIn(0, a.duration); m.copy(from = m.from.coerceIn(0, to), to = to).clamped().takeIf { it.to > it.from && ids.add(it.id) } }
         return copy(sounds = heard, shape = shape?.takeIf { it in SHAPES }, clips = clips.take(LIMIT).mapNotNull { c ->
             val s = sources.firstOrNull { it.file == c.file } ?: return@mapNotNull null
             val v = if (c.speed.isNaN()) 1f else c.speed.coerceIn(VideoClip.SLOWEST, VideoClip.FASTEST); val to = c.to.coerceIn(0, s.duration); val from = c.from.coerceIn(0, to)

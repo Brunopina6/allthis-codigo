@@ -41,7 +41,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5–7 | Pantalla completa | Local (E3), sin IPA | Entrar y salir sin perder el punto de reproducción |
 | 5 | Editar: dividir, recortar, ordenar, duplicar, velocidad | IPA, sin ejecutar con varios trozos en iOS | Prueba en simulador con varios trozos y sonido, y vídeo real en iPhone |
 | 5 | Silenciar trozo, volumen, fundidos | IPA, sin oír en iOS | Lo mismo |
-| 5 | Audio: música | A medias: una, desde 0; ya tiene su fila (E3) | Fila propia (E3); mover, recortar y repetir (4c, 4d) |
+| 5 | Audio: música | A medias: varios sonidos, moverlos, recortarlos y dividirlos (4c, en local) | Repetir la música (4d) |
 | 5 | Audio: grabar voz | Pendiente (4e), después de 4c | Voz en su sitio, con el retardo medido en iPhone |
 | 5 | Texto y títulos animados | Depende de las capas de vídeo (4f) | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Pendiente (4f, 4g) | Mover, escalar y tiempo propio; máximo de capas medido |
@@ -149,7 +149,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Menú | Se abre en | Disponible hoy | Reutilizable de Diseño | Pendiente o condicionado | Deshacer | Cómo se comprueba |
 |---|---|---|---|---|---|---|
 | Editar | Fila de abajo, o tocando un trozo | Dividir, empezar y acabar aquí, principio y final por fotogramas, mover, duplicar, quitar; velocidad ×0,25–×4; volumen; encuadre (entero o llenar, ampliar 100–400 %, posición, girar, espejo) | — | Curvas de velocidad, marcha atrás, congelar, recorte libre | Sí | Duración y orden de lo exportado, con varios trozos y sonido |
-| Audio | Fila de abajo, o su pista | Una música desde Archivos: volumen, subida y bajada (0–5 s), cambiar, quitar. Sonido de cada trozo | — | Moverla, recortarla, repetirla, varias (4c, 4d); voz grabada (4e). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
+| Audio | Fila de abajo, o su pista | Hasta 12 audios desde Archivos: mover, recortar, dividir, duplicar, volumen, subida y bajada (0–5 s), cambiar, quitar. Sonido de cada trozo | — | Repetirlos (4d); forma de onda (V1); voz grabada (4e). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
 | Texto | Fila de abajo, o su pista | Nada | Letra, tamaño, color, contorno, sombra, alineación, textos con diseño | Capas de vídeo con tiempo propio (4f); animaciones después | Sí, al hacerlo | El fotograma exportado coincide con la vista previa |
 | Efectos | Fila de abajo | Nada en vídeo (en foto, 17 luces y texturas, 10 marcos, grano, viñeta) | — | Necesita 4f y medir velocidad en iPhone | Sí, al hacerlo | Lo mismo, y tiempo de exportación |
 | Superposición | Fila de abajo | Nada | Tamaño, giro, posición, opacidad | Segunda pista de vídeo o foto (4f, 4g) | Sí, al hacerlo | Máximo de capas medido en iPhone |
@@ -231,6 +231,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Lo que ya hay | IPA | Local | Simulador | iPhone |
 |---|---|---|---|---|
 | Vídeo: una pista, cortes, velocidad ×0,25–×4, encuadre, formato, color, una música, volumen y fundidos | Sí | Sí | Color y giro, sí; varios trozos, orden, música y fundidos, sí; volumen por trozos y sonido a otra velocidad fallaron (52423345514): arreglados en local, sin repetir | No |
+| Vídeo: varios sonidos (4c) | No | Sí | No: el caso está escrito, sin ejecutar | No |
 | Vídeo: aspecto nuevo, Exportar arriba, fila de música, pantalla completa | No | Sí | No | No |
 | Foto: recorte, color, filtros, efectos, zonas, fondo, RAW, lotes | Sí | Sí | En parte, dentro de la prueba de capas | No |
 | Foto: capas, otra foto, logos, letras propias, plantillas | No | Sí | Sí (52408403960) | No |
@@ -241,8 +242,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Editor | Falta | Qué se reutiliza | Entrega |
 |---|---|---|---|
-| Vídeo | **Varios sonidos, moverlos y recortarlos** (hoy uno, desde el segundo 0) | La lista de sonidos del proyecto y la mezcla del motor | **4c, la siguiente** |
-| Vídeo | Repetir la música; cambiar un archivo que falta | 4c | 4d |
+| Vídeo | Repetir la música; cambiar un archivo que falta | 4c, hecho en el PC | **4d, la siguiente** |
 | Vídeo | Grabar voz; bajar la música cuando se habla | La grabadora de AllThis; tramos de volumen | 4e |
 | Vídeo | Foto encima; **texto, pegatinas y formas con su tiempo** | El dibujo y el catálogo de Diseño | 4f |
 | Vídeo | Vídeo encima, con varias pistas a la vista; modos de fusión | Pintor propio y encuadre | 4g |
@@ -299,13 +299,14 @@ Aparte y sin botones. Cada una necesita su evaluación de licencia, compatibilid
 | Avatar o cara 3D | Sin vía conocida. [GNM](https://github.com/google/GNM), propuesto por Bruno, necesita Python y no demuestra funcionar en un iPhone |
 | Cambiar la voz, limpiarla, letras de canciones | Investigar, sin prioridad |
 
-### 4.4 Próximo bloque completo: 4c, varios sonidos
+### 4.4 Bloque 4c, varios sonidos: hecho en el PC (29-dic)
 
 - **Recorrido:** Audio → Añadir → el sonido aparece en su pista, en la marca → moverlo, recortarlo por los dos lados, dividirlo, duplicarlo o quitarlo, con el dedo o con
   botones → deshacer → cerrar y volver a abrir → exportar.
 - **Guardado:** los proyectos de hoy se abren igual. Uno con varios sonidos no lo abrirá una versión anterior, que lo dirá en vez de estropearlo.
 - **Exportación:** lo que se oye en la vista previa y en el archivo, con la misma mezcla.
-- **Límites:** un sonido nunca alarga el vídeo; un tope de sonidos hasta medir en un iPhone; sin catálogo de canciones.
+- **Límites:** un sonido nunca alarga el vídeo; como mucho 12, hasta medir en un iPhone; varios fuertes a la vez pueden saturar; sin forma de onda; al arrastrar no se
+  desplaza sola la línea de tiempo; sin catálogo de canciones.
 - **Prueba:** cuentas y pantallas en el PC, a 320 y 430 y con letra al 200 %; varios tonos medidos en el simulador. En el iPhone, pendiente.
 
 Después: 4d, 4e, 4f, 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.

@@ -34,7 +34,7 @@ class AllEditVideoCapturasTest {
         id = VideoProjects.create(listOf(VideoFicticio.archivo(9.0, 1080, 1920), VideoFicticio.archivo(6.0, 1080, 1920)), "Paseo", 1000).first.getOrThrow().id
     }
     @After fun luego() { VideoPicker.cancel(); VideoEngine.fake = null }
-    private fun musica() { val p = VideoProjects.load(id).project!!; val a = VideoProjects.takeSound(id, VideoFicticio.audio(12.0, "Tarde tranquila.m4a"), 2000).first!!; VideoProjects.save(VideoProjects.score(p, a, 2000)).getOrThrow() }
+    private fun musica() { val p = VideoProjects.load(id).project!!; val a = VideoProjects.takeSound(id, VideoFicticio.audio(12.0, "Tarde tranquila.m4a"), 2000).first!!; VideoProjects.save(VideoProjects.score(p, a, now = 2000)!!).getOrThrow() }
 
     private fun en(w: Int, alto: Int, letra: Float = 1f, tema: String = "emerald", block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * 2f, alto * 2f), Density(2f, letra)) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }; setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(id)) } }; waitForIdle(); onNodeWithTag("video-linea").performSemanticsAction(SemanticsActions.SetProgress) { it(1.2f * S) }; waitForIdle(); block()

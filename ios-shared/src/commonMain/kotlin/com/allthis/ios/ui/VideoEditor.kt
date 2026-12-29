@@ -80,7 +80,9 @@ import com.allthis.ios.data.VideoProjects
 import com.allthis.ios.data.VideoRequest
 import com.allthis.ios.data.VideoShelf
 import com.allthis.ios.data.VideoSource
+import com.allthis.ios.data.VideoSpot
 import com.allthis.ios.data.VideoTime
+import com.allthis.ios.data.soundOf
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -104,8 +106,6 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     var ask by rememberField(VideoRequest(), false, id)
     var askLeave by remember(id) { mutableStateOf(false) }
     var color by rememberField(ColorView(), false, id); var part by rememberField(VideoColorPart.FILTERS, false, id); val looks = remember(id) { LooksUi() }
-    /** En Sonido: se le cambia a la música, no al trozo. */
-    var onMusic by rememberField(false, false, id)
     val ui = LocalUiContext.current; val main = mainContext()
     val shelf by VideoShelf.state.collectOnUi()
     val exports by PhotoExporter.states.collectOnUi(); val export = exports[id]
@@ -119,13 +119,13 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     /** A otro sitio del editor: lo que estaba a medias se guarda y se vuelve a ver como queda. */
     fun to(p: VideoPlace) { desk.settle(); desk.compare(false); place = p }
     fun add(files: Boolean, end: Boolean) { desk.pause(); desk.settle(); last = end; VideoShelf.pick(desk.project, files, main) }
-    fun music() { desk.pause(); desk.settle(); VideoShelf.pickMusic(id, main) }
+    fun music(swap: Boolean) { desk.pause(); desk.settle(); VideoShelf.pickMusic(desk.project, if (swap) VideoSpot(desk.sound?.start ?: 0, desk.picked) else desk.spot, main) }
     fun export() { desk.pause(); to(VideoPlace(place.row, "exportar")) }
     // El gesto de volver va paso a paso: pantalla completa, panel, fila de herramientas y, por último, salir.
     OverrideBack { if (full) full = false else if (tab.isNotEmpty()) to(place.copy(tab = "")) else if (place.row != VideoRow.ALL) to(VideoPlace()) else leave() }
     DisposableEffect(id) {
         val arrive: (List<VideoSource>) -> Int = { desk.bring(it, last) }
-        VideoShelf.attach(id, arrive) { a -> desk.bringMusic(a).also { if (it) { onMusic = true; if (place.tab.isEmpty()) place = VideoPlace(VideoRow.AUDIO, "sonido") } } }
+        VideoShelf.attach(id, arrive) { a, spot -> desk.bringSound(a, spot).also { if (it == null && place.tab.isEmpty()) place = VideoPlace(VideoRow.AUDIO, "sonido") } }
         val stop = Biometrics.onBackground { desk.pause(); desk.settle() }
         onDispose {
             VideoShelf.detach(id, arrive); stop(); VideoShelf.heard(id)
@@ -150,7 +150,8 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 when (tab) {
                     "recortar" -> CutPanel(desk)
                     "velocidad" -> SpeedPanel(desk)
-                    "sonido" -> SoundPanel(desk, onMusic, { desk.settle(); onMusic = it }, !shelf.busy, ::music)
+                    "sonido" -> SoundPanel(desk, !shelf.busy, ::music)
+                    "sitio" -> SoundPlacePanel(desk)
                     "encuadre" -> FramePanel(desk)
                     "formato" -> ShapePanel(desk)
                     "color" -> VideoColorPanel(desk, part, { part = it }, color, { color = it }, looks, room)
@@ -161,7 +162,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        val tools: @Composable () -> Unit = { VideoTools(desk, place.row, !shelf.busy, VideoToolActions(::to, { part = it; to(VideoPlace(VideoRow.ALL, "color")) }, { m -> onMusic = m; to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music)) }
+        val tools: @Composable () -> Unit = { VideoTools(desk, place.row, !shelf.busy, VideoToolActions(::to, { part = it; to(VideoPlace(VideoRow.ALL, "color")) }, { m -> if (!m) desk.pick(null); to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music)) }
         LooksDialogs(looks)
         // La curva se maneja con el dedo y tiene que verse entera: mientras tanto, sin línea de tiempo.
         val curve = tab == "color" && part == VideoColorPart.COLOR && color.section == ColorSection.CURVES; val line = tab != "exportar" && !curve
@@ -179,11 +180,12 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                         if (!apart) VideoClock(desk, Modifier.padding(start = 16.dp).onSizeChanged { clear = it.width.toFloat() + 40f })
                         if (!low && tab.isEmpty()) VideoAddLast(!shelf.busy, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 12.dp)) { add(it, true) }
                     }
-                    if (line && (tab.isEmpty() || tab == "sonido" && onMusic && (!wide || high > 420.dp))) VideoMusicTrack(desk, band, place.row == VideoRow.AUDIO || tab == "sonido", !shelf.busy, { to(VideoPlace(VideoRow.AUDIO)) }, ::music)
+                    if (line && (tab.isEmpty() || (tab == "sonido" || tab == "sitio") && desk.sound != null && (!wide || high > 420.dp)))
+                        VideoSoundTracks(desk, band, place.row == VideoRow.AUDIO || tab.isNotEmpty(), SOUND_ROW * (if (tab.isNotEmpty() || wide) 1 else if (high < 560.dp) 2 else 3), !shelf.busy, { to(VideoPlace(VideoRow.AUDIO)) }) { music(false) }
                 }
             }
             val below: @Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit = { m, room ->
-                if (tab.isEmpty()) tools() else { VideoPanelHead(VideoPlace.title(tab, part, onMusic && desk.edit.music != null), tab) { to(place.copy(tab = "")) }; panel(m.testTag("editor-panel"), room) }
+                if (tab.isEmpty()) tools() else { VideoPanelHead(VideoPlace.title(tab, part, desk.sound != null), tab) { to(place.copy(tab = "")) }; panel(m.testTag("editor-panel"), room) }
             }
             // A pantalla completa es la misma vista, sin lo demás: el vídeo no se vuelve a preparar.
             if (wide) Row(Modifier.fillMaxSize()) {
@@ -312,14 +314,14 @@ private fun SpeedPanel(desk: VideoDesk) {
 }
 
 @Composable
-private fun SoundPanel(desk: VideoDesk, onMusic: Boolean, choose: (Boolean) -> Unit, canAdd: Boolean, add: () -> Unit) {
-    val c = desk.clip ?: return Aside("Añade un vídeo para cambiar su sonido."); val s = desk.source(c) ?: return; val m = desk.edit.music
-    if (m != null) ToolChips(listOf(false, true), onMusic, { if (it) "Música" else if (desk.edit.clips.size > 1) "Trozo ${desk.current + 1}" else "Vídeo" }, { if (it) "video-de-musica" else "video-de-trozo" }, choose)
-    if (m != null && onMusic) return MusicPanel(desk, m, canAdd, add)
+private fun SoundPanel(desk: VideoDesk, canAdd: Boolean, add: (swap: Boolean) -> Unit) {
+    val c = desk.clip ?: return Aside("Añade un vídeo para cambiar su sonido."); val s = desk.source(c) ?: return; val m = desk.sound; val l = desk.edit.sounds
+    if (l.isNotEmpty()) ToolChips(listOf<Int?>(null) + l.map { it.id }, m?.id, { n -> desk.edit.soundOf(n)?.let(desk::nameOf) ?: if (desk.edit.clips.size > 1) "Trozo ${desk.current + 1}" else "Vídeo" }, { if (it == null) "video-de-trozo" else "video-de-audio-$it" }, desk::pick)
+    if (m != null) return MusicPanel(desk, m, canAdd) { add(true) }
     if (s.sound) ClipSound(desk, c) else Aside("Este vídeo no tiene sonido.", "video-sin-sonido")
     Whom(desk, "video-sonido", desk.edit.soundAll(desk.current) == desk.edit, { e, i -> e.soundAll(i) })
-    if (m == null) {
-        SubtleButton("Añadir música", add, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("video-musica"), icon = Icons.Outlined.MusicNote, enabled = canAdd)
+    if (l.isEmpty()) {
+        SubtleButton("Añadir audio", { add(false) }, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("video-musica"), icon = Icons.Outlined.MusicNote, enabled = canAdd)
         Aside("Un audio que tengas en Archivos: MP3, M4A, WAV… Las canciones de Apple Music están protegidas y no se pueden usar.")
     }
 }
@@ -335,21 +337,21 @@ private fun Fade(first: Boolean, v: Long, tag: String, enabled: Boolean, set: (L
 
 @Composable
 private fun MusicPanel(desk: VideoDesk, m: com.allthis.ios.data.VideoSound, canAdd: Boolean, change: () -> Unit) {
-    val total = desk.edit.duration; val long = m.length(total); val a = desk.project.audio(m.file)
-    Volume(m.volume, "musica-volumen", { v -> desk.tuneMusic { it.copy(volume = v) } }, desk::settle, short = true)
-    Fade(true, m.fadeIn, "musica-entrada", m.volume > 0f, { t -> desk.tuneMusic { it.copy(fadeIn = t) } }, desk::settle)
-    Fade(false, m.fadeOut, "musica-salida", m.volume > 0f, { t -> desk.tuneMusic { it.copy(fadeOut = t) } }, desk::settle)
-    if (m.volume > 0f && m.fadeIn + m.fadeOut > long) Aside("Suena ${VideoTime.text(long)}: la subida y la bajada se acortan para caber.", "musica-justo")
-    Aside((a?.name.orEmpty().ifEmpty { "La música" }) + " · " + if (m.to - m.from > total) "dura ${VideoTime.text(m.to - m.from)} y se corta donde acaba el vídeo." else if (long < total) "acaba en ${VideoTime.text(long)}, antes que el vídeo." else "suena todo el vídeo.", "musica-dura")
+    val total = desk.edit.duration; val long = m.length(total)
+    Volume(m.volume, "musica-volumen", { v -> desk.tuneSound { it.copy(volume = v) } }, desk::settle, short = true)
+    Fade(true, m.fadeIn, "musica-entrada", m.volume > 0f, { t -> desk.tuneSound { it.copy(fadeIn = t) } }, desk::settle)
+    Fade(false, m.fadeOut, "musica-salida", m.volume > 0f, { t -> desk.tuneSound { it.copy(fadeOut = t) } }, desk::settle)
+    if (long > 0 && m.volume > 0f && m.fadeIn + m.fadeOut > long) Aside("Suena ${VideoTime.text(long)}: la subida y la bajada se acortan para caber.", "musica-justo")
+    Aside(desk.fileOf(m) + " · " + if (long == 0L) "empieza en ${VideoTime.text(m.start)}, cuando el vídeo ya ha acabado: no se oye." else (if (m.start > 0) "empieza en ${VideoTime.text(m.start)}, " else "") + if (m.end > total) "dura ${VideoTime.text(m.to - m.from)} y se corta donde acaba el vídeo." else if (m.end < total) "acaba en ${VideoTime.text(m.end)}, antes que el vídeo." else if (m.start > 0) "y acaba con el vídeo." else "suena todo el vídeo.", "musica-dura")
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SubtleButton("Cambiar música", change, Modifier.heightIn(min = 48.dp).testTag("musica-cambiar"), icon = Icons.Outlined.MusicNote, enabled = canAdd)
-        SubtleButton("Quitar música", desk::removeMusic, Modifier.heightIn(min = 48.dp).testTag("musica-quitar"), icon = AllThisIcons.Delete)
+        SubtleButton("Cambiar audio", change, Modifier.heightIn(min = 48.dp).testTag("musica-cambiar"), icon = Icons.Outlined.MusicNote, enabled = canAdd)
+        SubtleButton("Quitar audio", desk::removeSound, Modifier.heightIn(min = 48.dp).testTag("musica-quitar"), icon = AllThisIcons.Delete)
     }
 }
 
 @Composable
 private fun ClipSound(desk: VideoDesk, c: com.allthis.ios.data.VideoClip) {
-    Volume(c.volume, "video-volumen", { v -> desk.tune { it.copy(volume = v) } }, desk::settle, short = desk.edit.music != null)
+    Volume(c.volume, "video-volumen", { v -> desk.tune { it.copy(volume = v) } }, desk::settle, short = desk.edit.sounds.isNotEmpty())
     SubtleButton(if (c.volume == 0f) "Volver a oírlo" else "Silenciar", { desk.tune { it.copy(volume = if (c.volume == 0f) 1f else 0f) }; desk.settle() }, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("video-silenciar"))
     Fade(true, c.fadeIn, "video-entrada", c.volume > 0f, { t -> desk.tune { it.copy(fadeIn = t) } }, desk::settle)
     Fade(false, c.fadeOut, "video-salida", c.volume > 0f, { t -> desk.tune { it.copy(fadeOut = t) } }, desk::settle)

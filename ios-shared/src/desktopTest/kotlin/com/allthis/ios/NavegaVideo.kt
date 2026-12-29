@@ -19,7 +19,7 @@ internal fun ComposeUiTest.irAlGrupo(g: String) {
     if (hay("editor-listo")) pulsa("editor-listo")
     if (g == "montaje") { if (hay("video-dividir")) return; if (hay("editor-atras")) pulsa("editor-atras"); return pulsa("editor-grupo-montaje") }
     if (g == "audio") { if (hay("editor-atras")) pulsa("editor-atras"); return pulsa("editor-grupo-audio") }
-    if (!hay("editor-grupo-$g")) { if (hay("editor-atras")) pulsa("editor-atras"); if (g in DEL_TROZO) pulsa("editor-grupo-montaje") else if (g == "sonido" || g == "musica") pulsa("editor-grupo-audio") }
+    if (!hay("editor-grupo-$g")) { if (hay("editor-atras")) pulsa("editor-atras"); if (g in DEL_TROZO) pulsa("editor-grupo-montaje") else if (g == "sonido" || g == "musica" || g == "sitio") pulsa("editor-grupo-audio") }
     pulsa("editor-grupo-$g")
 }
 
@@ -30,7 +30,8 @@ internal fun ComposeUiTest.acercaA(tag: String) {
     val g = when {
         tag.startsWith("video-principio") || tag.startsWith("video-final") || tag == "video-trozo" -> "recortar"
         tag in setOf("video-dividir", "video-empezar", "video-acabar", "video-duplicar", "video-quitar", "video-anadir", "video-anadir-archivos") || tag.startsWith("video-mover-") || tag.startsWith("video-corte-") -> "montaje"
-        tag == "video-anadir-musica" || tag == "musica-cambiar" || tag == "musica-quitar" -> "audio"
+        tag == "video-anadir-musica" || tag == "musica-cambiar" || tag == "musica-quitar" || tag == "audio-dividir" || tag == "audio-duplicar" -> "audio"
+        tag.startsWith("sitio-") -> "sitio"
         tag.startsWith("video-forma-") -> "formato"
         else -> return
     }

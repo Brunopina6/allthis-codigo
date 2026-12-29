@@ -29,10 +29,10 @@ internal object VideoShelf {
     val state: StateFlow<State> = _state.asStateFlow()
     /** Editores abiertos: ponen ellos lo que llega, para no pisar lo que se esté montando, y dicen cuántos caben; negativo si no se deja guardar. */
     private val editors = mutableMapOf<String, (List<VideoSource>) -> Int>()
-    /** Lo mismo con la música: falso si no se deja guardar. */
-    private val ears = mutableMapOf<String, (VideoAudio) -> Boolean>()
+    /** Lo mismo con un audio: null si se ha puesto o, si no, por qué. */
+    private val ears = mutableMapOf<String, (VideoAudio, VideoSpot) -> String?>()
 
-    fun attach(id: String, place: (List<VideoSource>) -> Int, music: (VideoAudio) -> Boolean) { editors[id] = place; ears[id] = music }
+    fun attach(id: String, place: (List<VideoSource>) -> Int, music: (VideoAudio, VideoSpot) -> String?) { editors[id] = place; ears[id] = music }
     fun detach(id: String, place: (List<VideoSource>) -> Int) { if (editors[id] === place) { editors.remove(id); ears.remove(id) } }
     fun say(message: String?) = _state.update { it.copy(message = message) }
     fun changed() = _state.update { it.copy(changes = it.changes + 1) }
@@ -53,28 +53,31 @@ internal object VideoShelf {
         if (files) VideoPicker.pickFile(got) else VideoPicker.pick(minOf(room, AT_ONCE), { n -> _state.update { it.copy(receiving = n, id = p?.id) } }, got)
     }
 
-    /** Una música de Archivos para [id]; si ya tenía, la cambia. */
-    fun pickMusic(id: String, ui: CoroutineContext) {
+    const val FULL = "No caben más audios: ${VideoSound.MOST} por vídeo."
+    const val STUCK = "No se ha podido añadir el audio: el proyecto no se puede guardar ahora."
+    /** Un audio de Archivos para [p]; el sitio se decide al pedirlo, no al llegar. */
+    fun pickMusic(p: VideoProject, to: VideoSpot, ui: CoroutineContext) {
         if (_state.value.busy) return
-        _state.update { it.copy(message = null, note = null, created = null) }
-        VideoPicker.pickSound { path, err -> if (path == null) tell(id, err) else keepMusic(id, path, ui) }
+        _state.update { it.copy(message = null, note = null, created = null) }; val id = p.id
+        if (to.swap == null && p.edit.sounds.size >= VideoSound.MOST) return tell(id, FULL)
+        VideoPicker.pickSound { path, err -> if (path == null) tell(id, err) else keepMusic(id, path, to, ui) }
     }
-    private fun keepMusic(id: String, path: String, ui: CoroutineContext) {
+    private fun keepMusic(id: String, path: String, to: VideoSpot, ui: CoroutineContext) {
         _state.update { it.copy(saving = true, id = id) }
         work.launch(ui) {
             val note = try {
                 val (a, no) = withContext(Dispatchers.Default) { VideoProjects.takeSound(id, path) }
-                if (a == null) no else if (putMusic(id, a)) null else { withContext(Dispatchers.Default) { VideoProjects.discard(id, a) }; "No se ha podido añadir la música: el proyecto no se puede guardar ahora." }
-            } catch (_: Exception) { "No se ha podido traer la música." }
+                if (a == null) no else putMusic(id, a, to)?.also { withContext(Dispatchers.Default) { VideoProjects.discard(id, a) } }
+            } catch (_: Exception) { "No se ha podido traer el audio." }
             withContext(Dispatchers.Default) { PhotoExport.discard(path) }
             _state.update { it.copy(saving = false, changes = it.changes + 1) }; tell(id, note)
         }
     }
-    private fun putMusic(id: String, a: VideoAudio): Boolean {
-        if (id in _state.value.deleting) return false
-        ears[id]?.let { return it(a) }
-        val p = VideoProjects.open(id).first.takeIf { it.problem == null }?.project ?: return false
-        return VideoProjects.save(VideoProjects.score(p, a)).isSuccess
+    private fun putMusic(id: String, a: VideoAudio, to: VideoSpot): String? {
+        if (id in _state.value.deleting) return STUCK
+        ears[id]?.let { return it(a, to) }
+        val p = VideoProjects.open(id).first.takeIf { it.problem == null }?.project ?: return STUCK
+        return if (VideoProjects.save(VideoProjects.score(p, a, to) ?: return FULL).isSuccess) null else STUCK
     }
 
     private fun tell(id: String?, text: String?) = _state.update { if (id == null) it.copy(message = text) else it.copy(note = text?.let { t -> id to t }) }

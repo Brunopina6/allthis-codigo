@@ -22,7 +22,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
         /** Va a otra velocidad. */
         val sped: Boolean get() = to - from != length
         /** Su volumen, en tramos seguidos que lo cubren entero. No basta con decir cuánto vale en cada corte: iOS iría deslizándolo de uno a otro. */
-        val ramps: List<Ramp> get() { val z = slope ?: VideoSlope(); return listOf(Ramp(0, fadeIn, volume * z.a, volume * z.b), Ramp(fadeIn, length - fadeIn - fadeOut, volume, volume), Ramp(length - fadeOut, fadeOut, volume * z.c, volume * z.d)).filter { it.length > 0 } }
+        val ramps: List<Ramp> get() = Swell(fadeIn, fadeOut, length, slope).ramps(volume)
     }
     /** Sin el color, para comparar. */
     fun bare() = copy(parts = parts.map { it.copy(color = null) })

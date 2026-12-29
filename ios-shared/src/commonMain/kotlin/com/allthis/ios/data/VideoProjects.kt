@@ -20,8 +20,8 @@ data class VideoProject(
     val edit: VideoEdit get() = history.current
     fun source(file: String) = sources.firstOrNull { it.file == file }
     fun audio(file: String) = audios.firstOrNull { it.file == file }
-    /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar. */
-    val needs: Int get() = if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
+    /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar, o la pondría toda desde el principio. */
+    val needs: Int get() = if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
 }
 
 /** [cut]: al leerlo se ha quitado algún trozo que no se entendía, o no queda ningún paso con vídeos. */
@@ -37,7 +37,7 @@ object VideoProjects {
     /** Vídeos distintos en un proyecto. */
     const val SOURCES = 50
     /** Lo más nuevo que se entiende. */
-    private const val VERSION = 2
+    private const val VERSION = 3
     /** Un proyecto del que se ha quitado algo al leerlo se conserva también como estaba, con este principio y su fecha. */
     private const val BEFORE = "antes-"
     /** Lo primero que se lee: el resto de un proyecto más nuevo puede no entenderse. */
@@ -102,10 +102,11 @@ object VideoProjects {
         val file = "audio-$now-${(1000..9999).random()}.$ext"
         return if (AppDisk.move(path, dir(id) + "/" + file)) VideoAudio(file, long, Designs.cut(nameOf(path).substringBeforeLast('.').trim(), 60)) to null else null to "No hay sitio para copiarlo."
     }
-    /** Pone [a], ya en su carpeta, de música. */
-    fun score(p: VideoProject, a: VideoAudio, now: Long = Store.now()): VideoProject {
-        val loud = p.edit.clips.any { it.volume > 0f && p.source(it.file)?.sound == true }
-        return p.copy(audios = p.audios + a, history = p.history.push(p.edit.music(a, if (loud) VideoSound.BEHIND else 1f)), updatedAt = now)
+    /** Pone [a], ya en su carpeta, donde dice [to]. Null si no caben más. */
+    fun score(p: VideoProject, a: VideoAudio, to: VideoSpot = VideoSpot(), now: Long = Store.now()): VideoProject? {
+        val old = p.edit.soundOf(to.swap); if (old == null && p.edit.sounds.size >= VideoSound.MOST) return null
+        val loud = p.edit.sounds.any { it.volume > 0f } || p.edit.clips.any { it.volume > 0f && p.source(it.file)?.sound == true }
+        return p.copy(audios = p.audios + a, history = p.history.push(if (old != null) p.edit.swapSound(old.id, a) else p.edit.sound(a, if (loud) VideoSound.BEHIND else 1f, to.at)), updatedAt = now)
     }
     fun discard(id: String, a: VideoAudio) { if (safeId(id) && safeSound(a.file)) AppDisk.delete(dir(id) + "/" + a.file) }
 

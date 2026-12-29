@@ -57,6 +57,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.pow
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import java.awt.Color as Tinta
 
@@ -225,7 +226,7 @@ class MuestrasAllEdit3Test {
                 if (meta) Aviso("Objetivo, aún no funciona entero: faltan Texto, Efectos, Superposición, Subtítulos, Pegatinas, Fondo y pantalla completa") } }
 
     private fun mesa(alto: Boolean, audio: Boolean, t: Long): VideoDesk { val f = if (alto) listOf(VideoFicticio.archivo(9.0, 1080, 1920), VideoFicticio.archivo(4.0, 1080, 1920)) else listOf(VideoFicticio.archivo(9.0), VideoFicticio.archivo(4.0)); val p = VideoProjects.create(f, "Muestra", if (alto) 2000 else if (audio) 3000 else 1000).first.getOrThrow()
-        return VideoDesk(p, null).also { d -> if (audio) { File(VideoProjects.dir(p.id), "audio-1.mp3").writeText("audio;${60 * VideoTime.SECOND}"); assertTrue(d.bringMusic(VideoAudio("audio-1.mp3", 60 * VideoTime.SECOND, "Audio de ejemplo"))) }; d.seek(t) } }
+        return VideoDesk(p, null).also { d -> if (audio) { File(VideoProjects.dir(p.id), "audio-1.mp3").writeText("audio;${60 * VideoTime.SECOND}"); assertEquals(null, d.bringSound(VideoAudio("audio-1.mp3", 60 * VideoTime.SECOND, "Audio de ejemplo"), com.allthis.ios.data.VideoSpot())) }; d.seek(t) } }
 
     // ---- Foto ----
 
