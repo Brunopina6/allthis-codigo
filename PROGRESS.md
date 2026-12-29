@@ -1,5 +1,14 @@
 # Progreso
 
+## 29-dic-2026 · El volumen por trozos y varios sonidos a la vez, bien en el iPhone simulado
+- Ejecución [52462704818](https://github.com/Brunopina6/allthis-codigo/actions/runs/52462704818) sobre `d3bf6ae` (código de `8edc0bb`), iOS 26.5: **las seis pruebas pasan**. `VideoCutsTests`: 384 bien, 0 mal y
+  6 «SIN PROBAR» (el sonido de la vista previa a otra velocidad, que solo se puede oír en un iPhone).
+- Volumen por trozos, vista previa y archivo: cada trozo a lo suyo de punta a punta. Tras un corte tarda entre 20 y 30 ms en llegar.
+- Varios sonidos (4c), vista previa y archivo: movidos, recortados y divididos entran y salen a 3 ms o menos de su sitio, sin hueco donde se dividen; 12 a la vez, cada uno a su volumen y sin saturar (63 %).
+- **Lo que no sabemos:** la causa exacta del fallo anterior. En la prueba mínima, con dos tramos y un solo sonido, iOS respeta también un salto directo; en el montaje de cuatro trozos no lo hacía (52439141952). El arreglo
+  está medido; la explicación «iOS no hace caso del valor inicial» no vale para todos los casos.
+- Memoria al exportar fotos, simulador: 12 MP, hasta 281 MB; 49 MP, hasta 798 MB. **Pendiente:** todo esto en el iPhone 13 Pro Max.
+
 ## 29-dic-2026 · Batería entera antes de la tercera validación del volumen en el iPhone simulado
 - Sobre el commit `8edc0bb`: 259 clases y 3.535 pruebas descubiertas; 3.530 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`,
   que necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas).

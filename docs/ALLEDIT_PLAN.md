@@ -39,9 +39,9 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5–7 | Reproducir, deshacer, rehacer | IPA | Siempre a la vista con letra grande |
 | 5–7 | Exportar siempre accesible | Local (E3), sin IPA | Arriba, a un toque desde cualquier herramienta |
 | 5–7 | Pantalla completa | Local (E3), sin IPA | Entrar y salir sin perder el punto de reproducción |
-| 5 | Editar: dividir, recortar, ordenar, duplicar, velocidad | IPA, sin ejecutar con varios trozos en iOS | Prueba en simulador con varios trozos y sonido, y vídeo real en iPhone |
-| 5 | Silenciar trozo, volumen, fundidos | IPA, sin oír en iOS | Lo mismo |
-| 5 | Audio: música | A medias: varios sonidos, moverlos, recortarlos y dividirlos (4c, en local) | Repetir la música (4d) |
+| 5 | Editar: dividir, recortar, ordenar, duplicar, velocidad | IPA; varios trozos, bien en simulador (52462704818) | Vídeo real en iPhone |
+| 5 | Silenciar trozo, volumen, fundidos | Bien en simulador (52462704818); la IPA 0.21.0 aún lleva los fallos | Próxima IPA y oírlo en iPhone |
+| 5 | Audio: música | A medias: varios sonidos, moverlos, recortarlos y dividirlos (4c; bien en simulador, no en la IPA) | Repetir la música (4d) |
 | 5 | Audio: grabar voz | Pendiente (4e), después de 4c | Voz en su sitio, con el retardo medido en iPhone |
 | 5 | Texto y títulos animados | Depende de las capas de vídeo (4f) | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Pendiente (4f, 4g) | Mover, escalar y tiempo propio; máximo de capas medido |
@@ -230,8 +230,8 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Lo que ya hay | IPA | Local | Simulador | iPhone |
 |---|---|---|---|---|
-| Vídeo: una pista, cortes, velocidad ×0,25–×4, encuadre, formato, color, una música, volumen y fundidos | Sí | Sí | Color y giro, sí; varios trozos, orden, música y fundidos, sí; sonido a otra velocidad al exportar, sí (52439141952); volumen por trozos, dos veces mal: segundo arreglo en local, sin repetir | No |
-| Vídeo: varios sonidos (4c) | No | Sí | No: el caso está escrito, sin ejecutar | No |
+| Vídeo: una pista, cortes, velocidad ×0,25–×4, encuadre, formato, color, una música, volumen y fundidos | Sí | Sí | Color y giro, sí; varios trozos, orden, música y fundidos, sí; sonido a otra velocidad al exportar, sí; volumen por trozos, sí, a la tercera (52462704818). Los dos arreglos de sonido no están en la IPA. Sin probar: el sonido de la vista previa a otra velocidad | No |
+| Vídeo: varios sonidos (4c) | No | Sí | Sí: montaje y archivo, hasta 12 a la vez (52462704818); los gestos con el dedo, no | No |
 | Vídeo: aspecto nuevo, Exportar arriba, fila de música, pantalla completa | No | Sí | No | No |
 | Foto: recorte, color, filtros, efectos, zonas, fondo, RAW, lotes | Sí | Sí | En parte, dentro de la prueba de capas | No |
 | Foto: capas, otra foto, logos, letras propias, plantillas | No | Sí | Sí (52408403960) | No |
@@ -299,7 +299,7 @@ Aparte y sin botones. Cada una necesita su evaluación de licencia, compatibilid
 | Avatar o cara 3D | Sin vía conocida. [GNM](https://github.com/google/GNM), propuesto por Bruno, necesita Python y no demuestra funcionar en un iPhone |
 | Cambiar la voz, limpiarla, letras de canciones | Investigar, sin prioridad |
 
-### 4.4 Bloque 4c, varios sonidos: hecho en el PC (29-dic)
+### 4.4 Bloque 4c, varios sonidos: hecho, y bien en el simulador (29-dic)
 
 - **Recorrido:** Audio → Añadir → el sonido aparece en su pista, en la marca → moverlo, recortarlo por los dos lados, dividirlo, duplicarlo o quitarlo, con el dedo o con
   botones → deshacer → cerrar y volver a abrir → exportar.
