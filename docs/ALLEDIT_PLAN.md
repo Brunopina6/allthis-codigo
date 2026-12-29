@@ -232,11 +232,11 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 |---|---|---|---|---|
 | Vídeo: una pista, cortes, velocidad ×0,25–×4, encuadre, formato, color, una música, volumen y fundidos | Sí | Sí | Color y giro, sí; varios trozos, orden, música y fundidos, sí; sonido a otra velocidad al exportar, sí; volumen por trozos, sí, a la tercera (52462704818). Los dos arreglos de sonido no están en la IPA. Sin probar: el sonido de la vista previa a otra velocidad | No |
 | Vídeo: varios sonidos (4c) | No | Sí | Sí: montaje y archivo, hasta 12 a la vez (52462704818); los gestos con el dedo, no | No |
-| Vídeo: repetir un audio (4d) | No | Sí | No: el caso está escrito, sin ejecutar | No |
+| Vídeo: repetir un audio (4d) | No | Sí | Sí (52516579242) | No |
 | Vídeo: cambiar o quitar un archivo que falta (4d) | No | Sí | No | No |
 | Vídeo: grabar la voz (4e) | No | Sí | No | No: hay que medir si encaja con la imagen |
-| Vídeo: bajar la música al hablar (4e) | No | Sí | No: el caso está escrito, sin ejecutar | No |
-| Vídeo: texto, pegatinas y formas encima, con su tiempo (4f) | No | Sí | No: el caso está escrito, sin ejecutar | No |
+| Vídeo: bajar la música al hablar (4e) | No | Sí | Sí (52516579242) | No |
+| Vídeo: texto, pegatinas y formas encima, con su tiempo (4f) | No | Sí | Sí (52516579242) | No |
 | Vídeo: fotos y logos encima, con su tiempo (4f) | No | Sí | No: sin caso todavía | No |
 | Vídeo: aspecto nuevo, Exportar arriba, fila de música, pantalla completa | No | Sí | No | No |
 | Foto: recorte, color, filtros, efectos, zonas, fondo, RAW, lotes | Sí | Sí | En parte, dentro de la prueba de capas | No |

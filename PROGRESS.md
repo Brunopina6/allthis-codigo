@@ -1,5 +1,13 @@
 # Progreso
 
+## 29-dic-2026 · Repetir, bajar al hablar y encima, bien en el iPhone simulado
+- Ejecución [52516579242](https://github.com/Brunopina6/allthis-codigo/actions/runs/52516579242) sobre `eda210f`, iOS 26.5 simulado: las 6 pruebas pasan; 700 comprobaciones bien, 0 mal y 6 «SIN PROBAR» (el sonido de la vista previa a otra velocidad, que hay que oír en un iPhone).
+- Repetir: cada vuelta empieza a 1 ms de su sitio, en la vista y en el archivo.
+- Bajar al hablar: el volumen medido es el calculado, con 0,1 dB de diferencia como mucho, y ponerlo no obliga a preparar otra vez el vídeo.
+- Encima: cada dibujo aparece y desaparece en su fotograma y en su sitio, sin girar; donde no hay nada el vídeo no cambia. Los grises puestos (32, 64, 128, 192 y 230) se ven con 1 de diferencia como mucho: la tabla de tono se queda como está.
+- Memoria al exportar fotos en el simulador: hasta 281 MB con 12 MP y hasta 800 MB con 49 MP. La del vídeo con capas no se ha medido.
+- No incluye las fotos encima del vídeo (`a307cd2`, posterior). El vídeo real en el iPhone 13 Pro Max sigue pendiente.
+
 ## 29-dic-2026 · Vídeo 4f, segunda parte: fotos y logos encima (hecho en el PC, sin ver en iOS)
 - «Encima» → «Foto», o un logo de «Mi estilo». Se copia en la carpeta del proyecto y se ve desde donde iba el vídeo al pedirla. Tiene marco, encuadre, giro, efectos y tiempo, como en Foto; se cambia por otra sin perder su sitio.
 - Si llega con el editor cerrado, se pone en el proyecto guardado. Si llega grabando la voz, viendo el vídeo o en otro panel, no interrumpe.

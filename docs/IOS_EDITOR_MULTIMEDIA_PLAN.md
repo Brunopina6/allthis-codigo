@@ -200,9 +200,9 @@ medicamentos; 5) mi alquiler.
 | 4b. Música | **Hecha en el PC** (24-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin oír |
 | 4r. Resolución y peso al exportar | **Hecho en el PC** (25-dic). Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
 | 4c. Varios sonidos | **Hecho en el PC** (29-dic): `data/VideoSounds.kt`, `ui/VideoSoundTracks.kt`; prueba, `VideoSonidosTest`. Compila para iPhone. Simulador: montaje y archivo, bien (52462704818). iPhone: sin oír |
-| 4d. Repetir y archivo que falta | **Hecho en el PC** (29-dic): `ui/VideoMissing.kt`; pruebas, `VideoSonidosTest` y `VideoFaltaTest`. Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
-| 4e. Voz | **Hecho en el PC** (29-dic): `ui/VideoVoice.kt`, `data/VideoTalk.kt`; prueba, `VideoVozTest`. Compila para iPhone. Simulador: sin probar. iPhone: sin probar |
-| 4f. Encima del vídeo | **Hecho en el PC** (29-dic): `data/VideoLayers.kt`, `ui/VideoLayerTracks.kt`; pruebas, `VideoCapasTest` y `VideoFotosEncimaTest`. Compila para iPhone. Simulador: sin probar. iPhone: sin probar. |
+| 4d. Repetir y archivo que falta | **Hecho en el PC** (29-dic): `ui/VideoMissing.kt`; pruebas, `VideoSonidosTest` y `VideoFaltaTest`. Compila para iPhone. Simulador: repetir, bien (52516579242); archivo que falta, sin probar. iPhone: sin probar |
+| 4e. Voz | **Hecho en el PC** (29-dic): `ui/VideoVoice.kt`, `data/VideoTalk.kt`; prueba, `VideoVozTest`. Compila para iPhone. Simulador: bajar al hablar, bien (52516579242); el micrófono, sin probar. iPhone: sin probar |
+| 4f. Encima del vídeo | **Hecho en el PC** (29-dic): `data/VideoLayers.kt`, `ui/VideoLayerTracks.kt`; pruebas, `VideoCapasTest` y `VideoFotosEncimaTest`. Compila para iPhone. Simulador: formas con su tiempo, bien (52516579242); fotos, sin probar. iPhone: sin probar. |
 | 4g–8 | Pendientes. Bruno levanta la parada antes de 4c (29-dic). El vídeo de verdad en un iPhone sigue pendiente |
 | Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 pendiente: necesita el motor de vídeo (bloques 3 a 5) |
 
