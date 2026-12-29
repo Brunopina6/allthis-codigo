@@ -33,7 +33,7 @@ class CasosDeVideoTest {
         private fun sound(long: Double, f: (Double, Int) -> Double): CaseSound { val n = (long * 48_000).roundToInt(); return CaseSound(48_000, 2, ShortArray(n * 2) { f(it / 2 / 48_000.0, it % 2).roundToInt().coerceIn(-32768, 32767).toShort() }) }
         private fun gain(q: VideoPlan.Part, t: Double, plan: VideoPlan?): Double { if (flaw == Flaw.NO_RAMP) return q.volume.toDouble()
             return volume((plan?.parts ?: listOf(q)).filter { films.getValue(it.file).hz != null }.map { it.start to it.ramps }, q.start / s + t) }
-        /** Como lo hace iOS: un tramo que empieza justo donde acaba otro sigue desde el valor del anterior, diga lo que diga. */
+        /** Como lo hizo iOS en 52439141952: un tramo que empieza justo donde acaba otro sigue desde el valor del anterior, diga lo que diga. */
         private fun volume(l: List<Pair<Long, List<VideoPlan.Ramp>>>, t: Double): Double { val r = if (flaw == Flaw.GLIDES) l.flatMap { (at, x) -> x.map { it.copy(at = at + it.at) } } else joined.getOrPut(l) { VideoPlan.joined(l) }
             val i = r.indexOfLast { it.at / s <= t }.coerceAtLeast(0); val z = r[i]; val was = r.getOrNull(i - 1)?.takeIf { it.at + it.length == z.at }; val a = was?.b ?: z.a; return a + (z.b - a) * ((t - z.at / s) / (z.length / s)).coerceIn(0.0, 1.0) }
         private val joined = mutableMapOf<List<Pair<Long, List<VideoPlan.Ramp>>>, List<VideoPlan.Ramp>>()
@@ -57,7 +57,7 @@ class CasosDeVideoTest {
     }
 
     @Test fun conUnMotorIdealNoHayFallos() { val l = mutableListOf<String>(); val n = VideoCases(Ideal(Flaw.NONE)) { l += it }.run(); assertEquals(0, n, l.filter { it.startsWith("FALLO") }.joinToString("\n")); assertTrue(l.count { it.startsWith("OK ") } > 120, "${l.size}") }
-    /** Con los saltos de volumen salen aquí los mismos números que dio el iPhone simulado en 52439141952: la causa es esa. */
+    /** Con los saltos de volumen salen aquí los mismos números que dio el iPhone simulado en 52439141952. Por qué iOS lo hace ahí y no con dos tramos sueltos (52462704818), no se sabe. */
     @Test fun losSaltosDeVolumenFallanIgualQueEnIOS() { val l = mutableListOf<String>(); VideoCases(Ideal(Flaw.GLIDES)) { l += it }.run()
         for (x in listOf("volumen por trozos, exportado: b.mov suena a -2.5 dB", "volumen por trozos, exportado: c.mov, en silencio, a -12.0 dB", "volumen por trozos, exportado: a.mov suena a -6.0 dB", "volumen por trozos, exportado: en el corte de 3000 ms, el sonido cambia a [ninguna parte]", "velocidad y volumen, exportado: b.mov suena a -2.5 dB", "subida y bajada, exportado: el siguiente, entero (-6.0 dB)", "dividido en la subida, exportado: el siguiente, entero (-6.0 dB)")) assertTrue(l.any { it.startsWith("FALLO $x") }, "$x\n" + l.filter { it.startsWith("FALLO") }.joinToString("\n")) }
     /** Cada defecto se nota, y donde toca. */

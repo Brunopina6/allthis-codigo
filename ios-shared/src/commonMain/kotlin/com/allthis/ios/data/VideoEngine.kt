@@ -38,8 +38,8 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
         /** Lo que tarda el volumen en saltar de un valor a otro: no se oye como un cambio lento ni hace un chasquido. */
         const val STEP = VideoTime.SECOND / 200
         /**
-         * El volumen de una pista entera, contado desde el principio del resultado, sin saltos: donde un tramo empieza justo al acabar otro, iOS no hace caso del valor
-         * con el que empieza y va deslizándolo desde el anterior durante todo el tramo (medido en 52439141952). Cada salto se hace en [STEP], ya dentro del tramo nuevo.
+         * El volumen de una pista entera, contado desde el principio del resultado, sin saltos: donde un tramo empieza justo al acabar otro, iOS puede no hacer caso del valor
+         * con el que empieza e ir deslizándolo desde el anterior durante todo el tramo (medido en 52439141952; con solo dos tramos no pasa, 52462704818). Cada salto se hace en [STEP], ya dentro del tramo nuevo.
          */
         fun joined(l: List<Pair<Long, List<Ramp>>>): List<Ramp> { val out = mutableListOf<Ramp>()
             for ((start, ramps) in l) for (r in ramps) { val was = out.lastOrNull(); val at = start + r.at
