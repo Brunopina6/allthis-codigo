@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import com.allthis.core.designsystem.component.WordText
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -119,8 +120,6 @@ fun HomeScreen(
     val (next, nextNow) = rememberNextDay(data, HomeSections.HERO in sections)
 
     val list = rememberLazyListState()
-    val homeScroll = LocalHomeScroll.current
-    androidx.compose.runtime.SideEffect { homeScroll.list = list }
 
     Column(Modifier.fillMaxSize()) {
     LazyColumn(
@@ -191,11 +190,13 @@ fun HomeScreen(
         }
         HomeSections.STATS -> item(key = "stats") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Stat(pending.size.toString(), "Tareas", AllThisIcons.Reminders, AllThisColors.LavenderContainer, AllThisColors.Lavender, Modifier.weight(1f).testTag("ir-tareas")) { go(Screen.Tasks) }
-                    Stat(data.notes.size.toString(), "Notas", AllThisIcons.Notes, AllThisColors.YellowContainer, AllThisColors.Yellow, Modifier.weight(1f).testTag("ir-notas")) { go(Screen.Notes) }
-                    Stat(Format.moneyShort(balance), "Este mes", AllThisIcons.Finances, AllThisColors.SageContainer, AllThisColors.Sage, Modifier.weight(1f).testTag("ir-finanzas")) { go(Screen.Finance) }
+                val stats = @Composable { m: Modifier ->
+                    Stat(pending.size.toString(), "Tareas", AllThisIcons.Reminders, AllThisColors.LavenderContainer, AllThisColors.Lavender, m.testTag("ir-tareas")) { go(Screen.Tasks) }
+                    Stat(data.notes.size.toString(), "Notas", AllThisIcons.Notes, AllThisColors.YellowContainer, AllThisColors.Yellow, m.testTag("ir-notas")) { go(Screen.Notes) }
+                    Stat(Format.moneyShort(balance), "Este mes", AllThisIcons.Finances, AllThisColors.SageContainer, AllThisColors.Sage, m.testTag("ir-finanzas")) { go(Screen.Finance) }
                 }
+                // Con letra grande, una debajo de otra: las tres juntas cortaban el saldo.
+                if (largeFont()) stats(Modifier.fillMaxWidth()) else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { stats(Modifier.weight(1f)) }
                 // «Tus finanzas» de Android: gasto neto del mes, cómo vas, el presupuesto más gastado y lo que está por revisar.
                 // Con remember: la previsión detecta los recibos recorriendo todos los movimientos.
                 val financeHidden = "finance.main" in lockedNodes
@@ -205,7 +206,7 @@ fun HomeScreen(
         HomeSections.TODAY -> item(key = "today") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HomeSectionTitle("Hoy", "Ver todo", "Ver todas las tareas") { go(Screen.Tasks) }
-                AllThisCard(Modifier.fillMaxWidth().animateContentSize().testTag("inicio-hoy"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+                AllThisCard(Modifier.fillMaxWidth().testTag("inicio-hoy"), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) { Column(Modifier.animateContentSize()) { // Dentro: por fuera recortaría la sombra.
                     val agenda = HomeLogic.agenda(data.tasks, todayIso)
                     // Tareas con casilla y, debajo, los recordatorios con campana (como `TodayCard` de Android).
                     val rows = agenda.taskRows.take(4)
@@ -226,24 +227,25 @@ fun HomeScreen(
                         if (agenda.rows.size > rows.size + bells.size) Text("y ${agenda.rows.size - rows.size - bells.size} más", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkMuted, modifier = Modifier.weight(1f))
                         SubtleButton("Añadir", { go(Screen.TaskEdit(null)) }, Modifier.testTag("hoy-anadir"), icon = AllThisIcons.Add)
                     }
-                }
+                } }
             }
         }
         HomeSections.NOTES -> if (pinned.isNotEmpty()) item(key = "notes") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HomeSectionTitle("Notas", "Ver todas", "Ver todas las notas") { go(Screen.Notes) }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val large = largeFont()
+                val notes = @Composable { m: Modifier ->
                     pinned.forEach { n ->
-                        AllThisCard(Modifier.weight(1f).height(108.dp), onClick = { go(Screen.NoteEdit(n.id)) }, contentPadding = PaddingValues(14.dp)) {
+                        AllThisCard(m, onClick = { go(Screen.NoteEdit(n.id)) }, contentPadding = PaddingValues(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (n.pinned) Icon(AllThisIcons.Pin, null, tint = AllThisColors.Sage, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-                                Text(n.title.ifBlank { "Sin título" }, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(n.title.ifBlank { "Sin título" }, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink, maxLines = if (large) 4 else 2, overflow = TextOverflow.Ellipsis)
                             }
                             Text(n.body, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
-                    if (pinned.size == 1) Spacer(Modifier.weight(1f))
                 }
+                if (large) notes(Modifier.fillMaxWidth().heightIn(min = 108.dp)) else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { notes(Modifier.weight(1f).height(108.dp)); if (pinned.size == 1) Spacer(Modifier.weight(1f)) }
             }
         }
         HomeSections.SPACES -> item(key = "spaces") {
@@ -391,6 +393,11 @@ internal fun rememberAvatar(path: String): androidx.compose.ui.graphics.ImageBit
 
 @Composable
 private fun RoundButton(icon: ImageVector, label: String, filled: Boolean, onClick: () -> Unit, tag: String? = null) {
+    // En relieve, también el principal va en relieve, con el icono en el color de acento.
+    val sunk = LocalFinish.current == Finish.RELIEF; val piece = if (filled && !sunk) null else finishPiece(22.dp, 4.dp, 1.15f)
+    if (piece != null) return Box(Modifier.size(44.dp).then(piece).pressable(onClick = onClick).then(if (tag != null) Modifier.testTag(tag) else Modifier), contentAlignment = Alignment.Center) {
+        Icon(icon, label, tint = if (filled) AllThisColors.Sage else AllThisColors.Ink, modifier = Modifier.size(24.dp))
+    }
     val bg = if (filled) Modifier.background(Brush.verticalGradient(listOf(AllThisColors.AccentTop, AllThisColors.Sage)))
         else Modifier.background(AllThisColors.Surface).border(1.dp, AllThisColors.Outline, CircleShape)
     Box(Modifier.size(44.dp).clip(CircleShape).then(bg).pressable(onClick = onClick).then(if (tag != null) Modifier.testTag(tag) else Modifier), contentAlignment = Alignment.Center) {
@@ -413,7 +420,7 @@ private fun Greeting(name: String, summary: String) {
         Text(theme.tagline ?: Format.longDate(Format.today()), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
             color = if (AllThisColors.isDark) AllThisColors.InkSoft else AllThisColors.Ink.copy(alpha = 0.82f))
         // Resumen del día en una frase (el saludo del Inicio de Android).
-        Text(summary, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        Text(summary, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, maxLines = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 6 else 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 2.dp).testTag("resumen-dia"))
     }
 }
@@ -468,7 +475,7 @@ private fun heroLook(): HeroLook {
     val theme = ThemeState.current
     // Temas de cristal: el cristal claro u oscuro de siempre; el borde irisado y las facetas van encima ([glassPillOverlay]).
     val glass = LocalGlass.current
-    val look = if (glass != null) (if (theme.isDark) PillLook.DARK_GLASS else PillLook.GLASS) else when (theme.layout) {
+    val look = if (LocalFinish.current == Finish.RELIEF) PillLook.GLASS else if (glass != null) (if (theme.isDark) PillLook.DARK_GLASS else PillLook.GLASS) else when (theme.layout) {
         HomeLayout.EMERALD -> PillLook.EMERALD_GOLD
         HomeLayout.AMETHYST -> PillLook.DARK_GLASS
         HomeLayout.NEON -> PillLook.NEON
@@ -505,20 +512,11 @@ private fun HeroPill(progress: Float, h: HeroLook, modifier: Modifier, onClick: 
 /** Cápsula de líquido de Android: se llena con lo que llevas hecho hoy (cuando no hay nada destacado como «Lo más importante»). */
 @Composable
 private fun TodayPill(left: Int, done: Int, onClick: () -> Unit) {
-    val h = heroLook()
     val total = left + done
     val progress = if (total == 0) 1f else done.toFloat() / total
-    HeroPill(progress, h, Modifier.testTag("inicio-hoy-capsula"), onClick) {
-        Row(Modifier.fillMaxWidth().padding(start = 30.dp, end = 30.dp, top = 26.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(AllThisIcons.Today, null, tint = h.iconTint, modifier = Modifier.size(36.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(if (left == 0) "Todo al día" else "Para hoy", style = TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold), color = h.titleColor)
-                Text(if (done > 0) "$done hecha${if (done == 1) "" else "s"} hoy" else "Toca para ver tus tareas", style = TextStyle(fontSize = 14.sp), color = h.textColor.copy(alpha = h.softAlpha))
-            }
-            Text(left.toString(), style = TextStyle(fontSize = 44.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp), color = h.textColor)
-        }
-    }
+    val detail = if (done > 0) "$done hecha${if (done == 1) "" else "s"} hoy" else "Toca para ver tus tareas"
+    PillContent(AllThisIcons.Today, "", if (left == 0) "Todo al día" else "Para hoy", detail, left.toString(), "", progress, false, onClick, "inicio-hoy-capsula",
+        compact = if (left == 0) detail else "$left por hacer · $detail")
 }
 
 /** Una sola cosa ese día: la cápsula entera, con lo que falta, la fecha y el progreso del último año. */
@@ -539,22 +537,26 @@ private fun ImportantPill(i: HomeLogic.Important, lava: Boolean = false, onClick
     PillContent(if (i.isTask) AllThisIcons.Reminders else EventIcons.byKey(i.icon), "Lo más importante", i.title, "${i.remaining} · ${i.whenText}", big, caption, i.progress, lava, onClick)
 }
 
+@Composable
+private fun largeFont() = androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT
+
 /** Alto de siempre de la cápsula grande (más con letra grande). */
 @Composable
 private fun heroHeight() = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= LARGE_FONT) 190.dp else 150.dp
 
 /**
- * Parte de la cápsula, desde arriba, que queda seca con ese progreso, contando la ola ([com.allthis.core.designsystem.capsule.LiquidPill]).
- * Los textos se quedan en ella para que el líquido no los cruce.
+ * Parte de la cápsula, desde arriba, que queda seca con ese progreso, contando lo más alto de la ola ([com.allthis.core.designsystem.capsule.LiquidPill]
+ * y [LavaPill]). Los textos se quedan en ella, y a [HERO_GAP], para que el líquido ni los cruce ni los roce.
  */
-internal fun heroDry(progress: Float): Float = 1f - (0.17f + 0.26f * progress.coerceIn(0f, 1f)) - 0.05f
+internal fun heroDry(progress: Float): Float = 1f - (0.17f + 0.26f * progress.coerceIn(0f, 1f)) - 0.045f
+internal val HERO_GAP = 3.dp
 
 /**
  * Los textos se miden antes: si el nombre no cabe en dos líneas al lado del número (o con letra grande, en una), el número se va y lo
- * que falta pasa a la línea pequeña; así el nombre usa todo el ancho a su tamaño. El alto crece lo justo para que el líquido no cruce el texto.
+ * que falta pasa a la línea pequeña ([compact], si no vale la de siempre); así el nombre usa todo el ancho a su tamaño. El alto crece lo justo para que el líquido no cruce el texto.
  */
 @Composable
-private fun PillContent(icon: ImageVector, label: String, title: String, detail: String, big: String, caption: String, progress: Float, lava: Boolean, onClick: () -> Unit) {
+private fun PillContent(icon: ImageVector, label: String, title: String, detail: String, big: String, caption: String, progress: Float, lava: Boolean, onClick: () -> Unit, tag: String = "inicio-importante", compact: String? = null) {
     val h = heroLook()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val large = density.fontScale >= LARGE_FONT
@@ -563,7 +565,7 @@ private fun PillContent(icon: ImageVector, label: String, title: String, detail:
     val labelStyle = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp)
     val titleStyle = TextStyle(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
     val detailStyle = TextStyle(fontSize = 14.sp, lineHeight = 18.sp)
-    val bigStyle = TextStyle(fontSize = (if (big.length > 3) 34.sp else 44.sp) * number, lineHeight = 46.sp * number, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
+    val bigStyle = TextStyle(fontSize = (if (big.length > 3) 34.sp else 44.sp) * number, lineHeight = 40.sp * number, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
     val captionStyle = TextStyle(fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
     // «Hoy» en grande y otra vez en el detalle: se deja una sola vez, con la hora si la hay.
     val parts = detail.split(" · ")
@@ -576,30 +578,48 @@ private fun PillContent(icon: ImageVector, label: String, title: String, detail:
         val besidePx = fullPx - with(density) { 10.dp.roundToPx() } - maxOf(wide(big, bigStyle), if (caption.isEmpty()) 0 else wide(caption, captionStyle))
         val roomy = besidePx > 0 && title.split(' ').all { wide(it, titleStyle) <= besidePx } &&
             measurer.measure(title, titleStyle, constraints = androidx.compose.ui.unit.Constraints(maxWidth = besidePx)).lineCount <= (if (large) 1 else 2)
-        val small = if (roomy) label else label.substringBefore(" · ") + " · " + detail
-        val textPx = if (roomy) besidePx else fullPx
-        val need = tall(small, labelStyle, textPx, 2) + tall(title, titleStyle, textPx, if (roomy) 2 else 3) + (if (roomy) tall(rest, detailStyle, textPx, 2) else 0)
-        val needDp = with(density) { need.toDp() }
-        // Antes de crecer, cede hasta 4 dp del margen de arriba: con un nombre corto la cápsula mide lo de siempre.
-        val top = (heroHeight() * heroDry(progress) - needDp).coerceIn(HERO_TOP - 4.dp, HERO_TOP)
-        val height = ((needDp + top) / heroDry(progress)).coerceAtLeast(heroHeight())
-        HeroPill(progress, h, Modifier.testTag("inicio-importante").semantics(mergeDescendants = true) { role = Role.Button }, onClick, lava, height) {
-            Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = top), verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, tint = h.iconTint, modifier = Modifier.size(36.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(small, style = labelStyle, color = h.textColor.copy(alpha = h.softAlpha), maxLines = 2, overflow = TextOverflow.Ellipsis,
+        val small = if (roomy) label else compact ?: (label.substringBefore(" · ") + " · " + detail)
+        // Con letra grande y sin sitio para el número, el icono va arriba y lo escrito debajo, centrado: más ancho, y lejos de la curva de la cápsula.
+        val stacked = large && !roomy
+        val textPx = if (roomy) besidePx else if (stacked) with(density) { (maxWidth - 48.dp).roundToPx() }.coerceAtLeast(1) else fullPx
+        val rows = if (large) 6 else 2
+        val under = tall(title, titleStyle, textPx, if (roomy) 2 else if (large) 6 else 3) + (if (roomy) tall(rest, detailStyle, textPx, rows) else 0)
+        // Lo más alto de las tres columnas: los textos, el número con «días» o el icono.
+        // Una línea sola mide lo que pida la letra, bastante más que la cifra: el número lleva su hueco fijo.
+        val figure = with(density) { bigStyle.lineHeight.toDp() }
+        val count = if (roomy) with(density) { figure.roundToPx() } + tall(caption, captionStyle, fullPx, 1) else 0
+        val highest = if (label.isEmpty()) HERO_TOP + 6.dp else HERO_TOP
+        val texts = with(density) { maxOf(tall(small, labelStyle, textPx, rows) + under, count).toDp() }
+        val needDp = if (stacked) texts + 44.dp else maxOf(texts, 36.dp)
+        // Antes de crecer, cede hasta 6 dp del margen de arriba: con un nombre corto la cápsula mide lo de siempre.
+        val top = (heroHeight() * heroDry(progress) - HERO_GAP - needDp).coerceIn(HERO_TOP - 6.dp, highest)
+        val height = ((needDp + top + HERO_GAP) / heroDry(progress)).coerceAtLeast(heroHeight())
+        HeroPill(progress, h, Modifier.testTag(tag).semantics(mergeDescendants = true) { role = Role.Button }, onClick, lava, height) {
+            val words = @Composable { modifier: Modifier ->
+                val align = if (stacked) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start
+                val line = if (stacked) Modifier.fillMaxWidth() else Modifier
+                Column(modifier, horizontalAlignment = if (stacked) Alignment.CenterHorizontally else Alignment.Start) {
+                    if (small.isNotEmpty()) Text(small, style = labelStyle, textAlign = align, color = h.textColor.copy(alpha = h.softAlpha), maxLines = rows, overflow = TextOverflow.Ellipsis,
                         // Sin el número, VoiceOver sigue diciendo el porcentaje.
-                        modifier = Modifier.testTag("importante-etiqueta").then(if (roomy) Modifier else Modifier.semantics { contentDescription = "$label · $detail" }))
-                    Text(title, style = titleStyle, color = h.titleColor, maxLines = if (roomy) 2 else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("importante-titulo"))
-                    if (roomy && rest.isNotEmpty()) Text(rest, style = detailStyle, color = h.textColor.copy(alpha = h.softAlpha), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = line.testTag("importante-etiqueta").then(if (roomy || compact != null) Modifier else Modifier.semantics { contentDescription = "$label · $detail" }))
+                    Text(title, style = titleStyle, textAlign = align, color = h.titleColor, maxLines = if (roomy) 2 else if (large) 6 else 3, overflow = TextOverflow.Ellipsis, modifier = line.testTag("importante-titulo"))
+                    if (roomy && rest.isNotEmpty()) Text(rest, style = detailStyle, color = h.textColor.copy(alpha = h.softAlpha), maxLines = rows, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("importante-detalle"))
                 }
+            }
+            if (stacked) Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = top), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, null, tint = h.iconTint, modifier = Modifier.size(36.dp))
+                Spacer(Modifier.height(8.dp))
+                words(Modifier.fillMaxWidth())
+            } else Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = top), verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, null, tint = h.iconTint, modifier = Modifier.size(36.dp))
+                Spacer(Modifier.width(14.dp))
+                words(Modifier.weight(1f))
                 if (roomy) {
                     Spacer(Modifier.width(10.dp))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(big, style = bigStyle, color = h.textColor, maxLines = 1, softWrap = false, modifier = Modifier.testTag("importante-dias"))
-                        if (caption.isNotEmpty()) Text(caption, style = captionStyle, color = h.textColor.copy(alpha = h.softAlpha), maxLines = 1, softWrap = false)
+                        Text(big, style = bigStyle, color = h.textColor, maxLines = 1, softWrap = false, modifier = Modifier.height(figure).wrapContentHeight(unbounded = true).testTag("importante-dias"))
+                        if (caption.isNotEmpty()) Text(caption, style = captionStyle, color = h.textColor.copy(alpha = h.softAlpha), maxLines = 1, softWrap = false, modifier = Modifier.testTag("importante-unidad"))
                     }
                 }
             }
@@ -696,11 +716,17 @@ private fun Stat(value: String, label: String, icon: ImageVector, container: Col
     val decor = glass?.let { cardDecorOf(it, tint, 22.dp) } ?: com.allthis.core.designsystem.component.LocalCardDecor.current
     androidx.compose.runtime.CompositionLocalProvider(com.allthis.core.designsystem.component.LocalCardDecor provides decor) {
     AllThisCard(modifier, onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp)) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(container), contentAlignment = Alignment.Center) {
+        val badge = @Composable { Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(container), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        } }
+        // La cantidad se achica lo justo para verse entera, con su «€».
+        val words = @Composable { m: Modifier ->
+            androidx.compose.foundation.text.BasicText(value, m.heightIn(min = with(androidx.compose.ui.platform.LocalDensity.current) { 29.sp.toDp() }).testTag("ficha-valor"), TextStyle(fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp, color = AllThisColors.Ink), maxLines = 1, softWrap = false,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(11.sp, 21.sp, 0.5.sp))
+            Text(label, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 1)
         }
-        Text(value, style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp), color = AllThisColors.Ink, maxLines = 1, modifier = Modifier.padding(top = 10.dp))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, maxLines = 1)
+        if (largeFont()) Row(verticalAlignment = Alignment.CenterVertically) { badge(); Column(Modifier.weight(1f).padding(start = 12.dp)) { words(Modifier) } }
+        else { badge(); words(Modifier.padding(top = 10.dp)) }
     }
     }
 }
@@ -757,7 +783,7 @@ private fun ReminderLine(t: TaskItem, todayIso: String, onClick: () -> Unit) {
 private fun SpaceTile(id: String, name: String, ready: Boolean, pinned: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val st = nodeStyle(id)
     Column(
-        modifier.heightIn(min = 104.dp).clip(RoundedCornerShape(22.dp)).background(st.container).pressable(onClick = onClick).padding(12.dp),
+        modifier.heightIn(min = 104.dp).then(finishPiece(22.dp, 5.dp, 0.55f, st.container.copy(alpha = 0.85f)) ?: Modifier.clip(RoundedCornerShape(22.dp)).background(st.container)).pressable(onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.Top) {

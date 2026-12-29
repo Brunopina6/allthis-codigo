@@ -94,6 +94,8 @@ data class CardDecor(
     val shape: Shape,
     val borderWidth: Dp = 1.dp,
     val shadow: Dp = 0.dp,
+    /** El acabado entero, en vez de la sombra, el relleno y el borde (Inicio del iPhone, 29-dic). */
+    val piece: Modifier? = null,
 )
 
 val LocalCardDecor = androidx.compose.runtime.staticCompositionLocalOf<CardDecor?> { null }
@@ -109,10 +111,10 @@ fun AllThisCard(
     if (decor != null && !LocalInsideCard.current) {
         Column(
             modifier
-                .then(if (decor.shadow > 0.dp) Modifier.softShadow(decor.shadow, decor.shape) else Modifier)
-                .clip(decor.shape)
-                .background(decor.fill)
-                .border(decor.borderWidth, decor.border, decor.shape)
+                .then(decor.piece ?: (if (decor.shadow > 0.dp) Modifier.softShadow(decor.shadow, decor.shape) else Modifier)
+                    .clip(decor.shape)
+                    .background(decor.fill)
+                    .border(decor.borderWidth, decor.border, decor.shape))
                 .then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier)
                 .padding(contentPadding),
         ) {
@@ -177,7 +179,7 @@ fun Pill(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) Icon(icon, null, tint = content, modifier = Modifier.size(16.dp))
-        Text(text, style = MaterialTheme.typography.labelMedium, color = content, maxLines = maxLines)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = content, maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

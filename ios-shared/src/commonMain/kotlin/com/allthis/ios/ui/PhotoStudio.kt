@@ -62,11 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -78,7 +74,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -202,7 +197,7 @@ internal enum class LayerAdd(val label: String, val icon: ImageVector, val kind:
 internal fun PhotoTopBar(p: PhotoProject, ask: ExportRequest, onAsk: (ExportRequest) -> Unit, exporting: Boolean, close: () -> Unit, onName: () -> Unit, export: () -> Unit) = UpTo(1.35f) {
     BoxWithConstraints(Modifier.fillMaxWidth()) { val narrow = maxWidth < 380.dp
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(44.dp).studioRound().pressable(onClick = close).semantics { contentDescription = "Cerrar el editor"; role = Role.Button }.testTag("editor-volver"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.Close, null, tint = AllThisColors.Ink, modifier = Modifier.size(24.dp)) }
+            Box(Modifier.size(44.dp).studioKey().pressable(onClick = close).semantics { contentDescription = "Cerrar el editor"; role = Role.Button }.testTag("editor-volver"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.Close, null, tint = AllThisColors.Ink, modifier = Modifier.size(24.dp)) }
             // Donde no cabe con holgura, el nombre se cambia desde la lista de proyectos.
             if (narrow || LocalDensity.current.fontScale > 1.2f) Spacer(Modifier.weight(1f)) else Box(Modifier.weight(1f)) { val shape = RoundedCornerShape(12.dp)
                 Row(Modifier.heightIn(min = 44.dp).clip(shape).background(AllThisColors.Surface).border(1.dp, AllThisColors.Outline, shape).pressable(onClick = onName).semantics(mergeDescendants = true) { contentDescription = "Proyecto ${p.name}. Cambiar el nombre"; role = Role.Button }.padding(horizontal = 12.dp).testTag("editor-nombre"), verticalAlignment = Alignment.CenterVertically) {
@@ -252,7 +247,7 @@ internal fun LayerStrip(desk: LayerDesk, images: (String) -> androidx.compose.ui
         }
         Box(Modifier.padding(start = 6.dp, end = 12.dp)) {
             val full = desk.full
-            Row(Modifier.heightIn(min = 48.dp).allEditSoft(RoundedCornerShape(12.dp), 4.dp).pressable(!full) { open = true }.semantics(mergeDescendants = true) { contentDescription = "Añadir una capa"; role = Role.Button; if (full) stateDescription = "No caben más" }.padding(horizontal = 10.dp).testTag("editor-anadir"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.heightIn(min = 48.dp).studioKey(radius = 12.dp).pressable(!full) { open = true }.semantics(mergeDescendants = true) { contentDescription = "Añadir una capa"; role = Role.Button; if (full) stateDescription = "No caben más" }.padding(horizontal = 10.dp).testTag("editor-anadir"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(AllThisIcons.Add, null, tint = AllThisColors.SageDeep, modifier = Modifier.size(22.dp)); UpTo(1.35f) { Text("Añadir", style = MaterialTheme.typography.labelLarge, color = AllThisColors.Ink, maxLines = 1) }
             }
             DropdownMenu(open, { open = false }) { layerAdds(desk).forEach { (a, can) -> DropdownMenuItem({ Text(a.label) }, { open = false; onAdd(a) }, Modifier.testTag("editor-anadir-${a.name.lowercase()}"), enabled = can, leadingIcon = { Icon(a.icon, null) }) } }
@@ -288,19 +283,11 @@ internal enum class PhotoSection(val label: String, val icon: ImageVector) {
 /** Qué abre cada herramienta. [background]: null donde el sistema no sabe separar el fondo. */
 internal class PhotoToolActions(val go: (String) -> Unit, val shape: (tilt: Boolean) -> Unit, val effects: (EffectSection) -> Unit, val background: (() -> Unit)?, val add: (LayerAdd) -> Unit)
 
-/** Redondo, con un degradado suave hacia el acento. */
-@Composable
-private fun Modifier.studioRound(): Modifier { val c = AllThisColors
-    return clip(CircleShape).background(Brush.verticalGradient(listOf(AllEditLook.mix(c.Surface, Color.White, 0.05f), AllEditLook.mix(c.Surface, c.Sage, 0.14f)))).border(1.dp, AllEditLook.mix(c.Outline, c.Sage, 0.22f), CircleShape) }
-
-/** La bandeja de abajo: esquinas suaves, canto fino con el acento y una luz tenue. No tapa la foto. [slide]: se ha arrastrado, hacia abajo si es verdadero. */
+/** Lo de abajo, sobre el mismo carbón. No tapa la foto. [slide]: se ha arrastrado, hacia abajo si es verdadero. */
 @Composable
 internal fun PhotoTray(modifier: Modifier = Modifier, slide: ((Boolean) -> Unit)?, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    val c = AllThisColors; val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp); val glow = c.Sage.copy(alpha = 0.10f)
-    Column(modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(c.Surface, c.Background)))
-        .drawBehind { drawRect(Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)), Offset(size.width / 2, size.height), size.width * 0.5f)) }
-        .border(1.dp, Brush.verticalGradient(listOf(AllEditLook.mix(c.Outline, c.Sage, 0.45f), c.Outline.copy(alpha = 0f))), shape)) {
-        if (slide != null) Box(Modifier.fillMaxWidth().slides(slide).padding(top = 8.dp, bottom = 6.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).clip(CircleShape).background(c.OutlineStrong)) }
+    Column(modifier.fillMaxWidth()) {
+        if (slide != null) Box(Modifier.fillMaxWidth().slides(slide).padding(top = 8.dp, bottom = 6.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(38.dp, 4.dp).clip(CircleShape).background(AllThisColors.OutlineStrong)) }
         content()
     }
 }
@@ -314,34 +301,21 @@ internal fun Modifier.slides(on: (Boolean) -> Unit): Modifier {
 
 /** Las cinco secciones. Tocar la que ya está elegida esconde o enseña sus herramientas ([shut]). */
 @Composable
-internal fun PhotoNav(section: PhotoSection, shut: Boolean, onSection: (PhotoSection) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) { val most = if (maxWidth < 380.dp) 1.05f else 1.3f; val line = AllThisColors.Outline
-    Row(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(horizontal = 6.dp)) {
+internal fun PhotoNav(section: PhotoSection, shut: Boolean, onSection: (PhotoSection) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth()) { val most = if (maxWidth < 380.dp) 1.05f else 1.3f
+    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().studioTray().padding(4.dp)) {
         PhotoSection.entries.forEach { s -> val on = s == section
-            Column(Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(Radii.md)).pressable(role = Role.Tab) { onSection(s) }.semantics(mergeDescendants = true) { selected = on; if (on && shut) stateDescription = "Herramientas escondidas" }.padding(top = 8.dp, bottom = 5.dp).testTag("editor-seccion-${s.name.lowercase()}"),
+            Column(Modifier.weight(1f).heightIn(min = 56.dp).then(if (on) Modifier.studioKey(true, 16.dp) else Modifier.clip(RoundedCornerShape(16.dp))).pressable(role = Role.Tab) { onSection(s) }.semantics(mergeDescendants = true) { selected = on; if (on && shut) stateDescription = "Herramientas escondidas" }.padding(top = 8.dp, bottom = 8.dp).testTag("editor-seccion-${s.name.lowercase()}"),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Icon(s.icon, null, tint = if (on) AllThisColors.Sage else AllThisColors.InkSoft, modifier = Modifier.size(23.dp))
+                Icon(s.icon, null, tint = if (on) AllThisColors.Ink else AllThisColors.InkSoft, modifier = Modifier.size(23.dp))
                 UpTo(most) { Text(s.label, style = MaterialTheme.typography.labelSmall, color = if (on) AllThisColors.Ink else AllThisColors.InkSoft, maxLines = 1, softWrap = false) }
-                Box(Modifier.size(22.dp, 3.dp).clip(CircleShape).background(if (on) AllThisColors.Sage else Color.Transparent))
             }
         }
     }
 }
 
-/** Una herramienta de la bandeja: icono en su círculo y el nombre siempre debajo. */
-@Composable
-private fun RoundTool(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, says: String = label, on: Boolean? = null, onClick: () -> Unit) {
-    val tint = if (on == true) AllThisColors.SageDeep else if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.6f)
-    Column(Modifier.widthIn(min = 76.dp, max = 116.dp).clip(RoundedCornerShape(Radii.md)).pressable(enabled, onClick = onClick)
-        .semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button; if (on != null) selected = on; if (!enabled) stateDescription = "No disponible" }.padding(horizontal = 4.dp, vertical = 4.dp).testTag(tag),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(54.dp).studioRound().then(if (on == true) Modifier.border(2.dp, AllThisColors.Sage, CircleShape) else Modifier), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp)) }
-        UpTo(1.5f) { Text(label, style = MaterialTheme.typography.labelSmall, color = tint, textAlign = TextAlign.Center, maxLines = 2) }
-    }
-}
-
 /** Elegir varias capas a mano. */
 @Composable
-private fun Several(desk: LayerDesk, n: Int) = RoundTool(AllThisIcons.Tasks, "Varias", "editor-elegir-varias", desk.view.several || n > 1, "Elegir varias capas", desk.view.several, desk::several)
+private fun Several(desk: LayerDesk, n: Int) = StudioTool(AllThisIcons.Tasks, "Varias", "editor-elegir-varias", desk.view.several || n > 1, "Elegir varias capas", desk.view.several, desk::several)
 
 /** Las herramientas de la sección o, con una capa elegida, las suyas. */
 @Composable
@@ -352,37 +326,37 @@ internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolAc
         key(if (desk.view.several) "elegir" else if (l.isEmpty()) section else if (i != null) "${i.kind}${i.art != null}" else "varios") { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).testTag("editor-herramientas"), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)) {
             if (l.isEmpty() && desk.view.several) Several(desk, p.items.size) else if (l.isEmpty()) when (section) {
                 PhotoSection.LOOK -> {
-                    RoundTool(Icons.Outlined.FilterVintage, "Filtros", "editor-grupo-filtros") { act.effects(EffectSection.FILTERS) }
-                    RoundTool(Icons.Outlined.AutoAwesome, "Efectos", "editor-grupo-efectos", says = "Luces, texturas y viñeta") { act.effects(EffectSection.OVERLAY) }
-                    RoundTool(Icons.Outlined.FilterFrames, "Marcos", "editor-grupo-marcos") { act.effects(EffectSection.FRAME) }
+                    StudioTool(Icons.Outlined.FilterVintage, "Filtros", "editor-grupo-filtros") { act.effects(EffectSection.FILTERS) }
+                    StudioTool(Icons.Outlined.AutoAwesome, "Efectos", "editor-grupo-efectos", says = "Luces, texturas y viñeta") { act.effects(EffectSection.OVERLAY) }
+                    StudioTool(Icons.Outlined.FilterFrames, "Marcos", "editor-grupo-marcos") { act.effects(EffectSection.FRAME) }
                 }
                 PhotoSection.RETOUCH -> {
-                    act.background?.let { RoundTool(Icons.Outlined.Wallpaper, "Fondo", "editor-grupo-fondo", says = "Quitar, desenfocar o cambiar el fondo", onClick = it) }
-                    RoundTool(AllThisIcons.MyLocation, "Zonas", "editor-grupo-zonas", says = "Ajustar solo una parte") { go("zonas") }
-                    RoundTool(Icons.Outlined.Details, "Detalle", "editor-grupo-detalle", says = "Nitidez y ruido") { act.effects(EffectSection.DETAIL) }
+                    act.background?.let { StudioTool(Icons.Outlined.Wallpaper, "Fondo", "editor-grupo-fondo", says = "Quitar, desenfocar o cambiar el fondo", onClick = it) }
+                    StudioTool(AllThisIcons.MyLocation, "Zonas", "editor-grupo-zonas", says = "Ajustar solo una parte") { go("zonas") }
+                    StudioTool(Icons.Outlined.Details, "Detalle", "editor-grupo-detalle", says = "Nitidez y ruido") { act.effects(EffectSection.DETAIL) }
                 }
                 PhotoSection.ADJUST -> {
-                    RoundTool(Icons.Outlined.Crop, "Recortar", "editor-grupo-editar", says = "Recortar, girar y enderezar") { act.shape(false) }
-                    RoundTool(AllThisIcons.Tune, "Luz y color", "editor-grupo-color") { go("color") }
-                    RoundTool(Icons.Outlined.Transform, "Perspectiva", "editor-grupo-perspectiva") { act.shape(true) }
+                    StudioTool(Icons.Outlined.Crop, "Recortar", "editor-grupo-editar", says = "Recortar, girar y enderezar") { act.shape(false) }
+                    StudioTool(AllThisIcons.Tune, "Luz y color", "editor-grupo-color") { go("color") }
+                    StudioTool(Icons.Outlined.Transform, "Perspectiva", "editor-grupo-perspectiva") { act.shape(true) }
                 }
-                PhotoSection.ELEMENTS -> layerAdds(desk).forEach { (a, can) -> RoundTool(a.icon, a.label, "editor-grupo-${a.tag}", can, "Añadir ${a.label.lowercase()}") { act.add(a) } }
+                PhotoSection.ELEMENTS -> layerAdds(desk).forEach { (a, can) -> StudioTool(a.icon, a.label, "editor-grupo-${a.tag}", can, "Añadir ${a.label.lowercase()}") { act.add(a) } }
                 PhotoSection.LAYERS -> {
-                    RoundTool(Icons.Outlined.Layers, "Ordenar", "editor-grupo-capas", p.items.isNotEmpty(), "Ordenar y fijar las capas") { go("capas") }
+                    StudioTool(Icons.Outlined.Layers, "Ordenar", "editor-grupo-capas", p.items.isNotEmpty(), "Ordenar y fijar las capas") { go("capas") }
                     Several(desk, p.items.size)
                 }
             } else {
                 val free = l.none { it.locked }
                 // La primera: mientras se eligen, no cambia de sitio al sumar otra.
                 if (desk.view.several) Several(desk, p.items.size)
-                if (i != null && free) i.tools().forEach { t -> RoundTool(iconOf(t, i), t.named(i), "diseno-h-${t.name.lowercase()}") { desk.view.tool = t; go("capa") } }
-                if (i == null) RoundTool(AllThisIcons.Tune, "Cambiar juntos", "editor-varios", free) { go("varios") }
-                RoundTool(AllThisIcons.Duplicate, "Duplicar", "diseno-duplicar", p.items.size + l.size <= PhotoLayers.LIMIT, onClick = desk::duplicate)
-                RoundTool(Icons.Outlined.Layers, "Orden", "editor-grupo-capas", says = "Ordenar y fijar las capas") { go("capas") }
-                RoundTool(if (free) AllThisIcons.Lock else AllThisIcons.LockOpen, if (free) "Fijar" else "Soltar", "diseno-bloquear") { desk.lock() }
+                if (i != null && free) i.tools().forEach { t -> StudioTool(iconOf(t, i), t.named(i), "diseno-h-${t.name.lowercase()}") { desk.view.tool = t; go("capa") } }
+                if (i == null) StudioTool(AllThisIcons.Tune, "Cambiar juntos", "editor-varios", free) { go("varios") }
+                StudioTool(AllThisIcons.Duplicate, "Duplicar", "diseno-duplicar", p.items.size + l.size <= PhotoLayers.LIMIT, onClick = desk::duplicate)
+                StudioTool(Icons.Outlined.Layers, "Orden", "editor-grupo-capas", says = "Ordenar y fijar las capas") { go("capas") }
+                StudioTool(if (free) AllThisIcons.Lock else AllThisIcons.LockOpen, if (free) "Fijar" else "Soltar", "diseno-bloquear") { desk.lock() }
                 if (!desk.view.several) Several(desk, p.items.size)
-                RoundTool(AllThisIcons.Delete, "Quitar", "diseno-quitar", free, onClick = desk::remove)
-                if (i != null && i.group != 0) p.withGroup(i.id).size.let { n -> if (n > 1) RoundTool(Icons.Outlined.Layers, "Elegir las $n", "diseno-grupo-entero", says = "Elegir el grupo de $n") { desk.pick(i.id, whole = true) } }
+                StudioTool(AllThisIcons.Delete, "Quitar", "diseno-quitar", free, onClick = desk::remove)
+                if (i != null && i.group != 0) p.withGroup(i.id).size.let { n -> if (n > 1) StudioTool(Icons.Outlined.Layers, "Elegir las $n", "diseno-grupo-entero", says = "Elegir el grupo de $n") { desk.pick(i.id, whole = true) } }
             }
         } }
     }

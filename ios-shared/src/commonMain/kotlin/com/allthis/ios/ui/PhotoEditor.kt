@@ -321,7 +321,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                 if (closer()) PhotoCloseUp(loaded, edit, before, spot, Modifier.matchParentSize(), sheet.takeIf { edit.layers != null }, seen)
                 when {
                     closer() -> Unit
-                    img != null -> Box(Modifier.padding(8.dp).aspectRatio(img.width.toFloat() / img.height, matchHeightConstraintsFirst = false)
+                    img != null -> Box(Modifier.padding(8.dp).aspectRatio(img.width.toFloat() / img.height, matchHeightConstraintsFirst = false).studioAura()
                         .cropGestures(cropping && shape == ShapeTool.CROP, { dx, dy, zoom ->
                             val now = live ?: project.history.current
                             change(PhotoGeometry.moved(loaded.width, loaded.height, now, dx, dy).let { it.copy(zoom = it.zoom * zoom).clamped() })

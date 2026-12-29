@@ -50,7 +50,7 @@ import com.allthis.core.designsystem.theme.ThemeState
 import com.allthis.feature.dashboard.nodeStyle
 import com.allthis.ios.data.Store
 import com.allthis.ios.ui.collectOnUi
-import com.allthis.ios.ui.homeGlow
+import com.allthis.ios.ui.clearBackground
 import com.allthis.ios.ui.glassBackground
 import com.allthis.ios.data.tickReminders
 import com.allthis.ios.data.toggleHabitDay
@@ -596,8 +596,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     val unlockedNodes by com.allthis.ios.data.NodeLock.unlocked.collectAsState()
     val lockedNodes = remember(data.lockedNodes, unlockedNodes) { com.allthis.ios.data.NodeLock.locked(data, unlockedNodes, Biometrics.kind() != null) }
     val visible = remember(data, lockedNodes) { com.allthis.ios.data.NodeLock.mask(data, lockedNodes) }
-    // Los editores de foto y de vídeo de AllEdit trabajan sobre carbón (28-dic); con su sección cerrada, o la app bloqueada, se ve el tema de siempre.
-    val studio = !locked && stack.lastOrNull().let { it is Screen.VideoProject || it is Screen.PhotoProject } && com.allthis.ios.data.OwnNodes.ALLEDIT !in lockedNodes
+    // AllEdit, con su inicio, va sobre carbón (29-dic); con su sección cerrada, o la app bloqueada, se ve el tema de siempre.
+    val studio = !locked && stack.lastOrNull()?.let { com.allthis.ios.data.OwnNodes.ALLEDIT in screenNodes(it) } == true && com.allthis.ios.data.OwnNodes.ALLEDIT !in lockedNodes
     val chosenTheme = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
     ThemeState.current = if (studio) remember(chosenTheme) { com.allthis.ios.ui.StudioTheme.of(chosenTheme) } else chosenTheme
     ApplySystemBars(ThemeState.current.isDark)
@@ -706,17 +706,16 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // Temas de cristal (17-dic): el fondo, las tarjetas, la cápsula y la barra los leen. El logo no depende del tema.
     val glass = if (studio) null else com.allthis.ios.ui.GlassThemes.spec(data.themeKey)
-    val homeScroll = remember { com.allthis.ios.ui.HomeScroll() }
+    val finish = if (studio) com.allthis.ios.ui.Finish.PLAIN else com.allthis.ios.ui.FinishThemes.of(chosenTheme)
     val bottom = remember { com.allthis.ios.ui.BottomNotice() }
     val cardDecor = remember(glass) { glass?.let { com.allthis.ios.ui.cardDecorOf(it) } }
     androidx.compose.runtime.CompositionLocalProvider(
         LocalBackOverrides provides overrides,
         com.allthis.ios.ui.LocalGlass provides glass,
-        com.allthis.ios.ui.LocalHomeScroll provides homeScroll,
+        com.allthis.ios.ui.LocalFinish provides finish,
         com.allthis.ios.ui.LocalBottomNotice provides bottom,
-        com.allthis.core.designsystem.component.LocalCardDecor provides cardDecor,
         com.allthis.ios.ui.LocalLogo provides com.allthis.ios.data.AppLogo.normalized(data.logo),
-    ) { AllThisTheme(visualPrefs = visual) {
+    ) { AllThisTheme(visualPrefs = visual) { androidx.compose.runtime.CompositionLocalProvider(com.allthis.core.designsystem.component.LocalCardDecor provides (cardDecor ?: com.allthis.ios.ui.finishCards())) {
         val theme = ThemeState.current
         val layout = theme.layout
         // Barra de pestañas del tema (plan 3.6): en la raíz de cada pestaña, fuera de las pantallas para que no se mueva al cambiar.
@@ -724,8 +723,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         val showBar = stack.isNotEmpty() && barOn(stack.last())
         Box(
             Modifier.fillMaxSize()
-                .then(glass?.let { Modifier.glassBackground(it) } ?: Modifier.background(Brush.verticalGradient(listOf(theme.background, theme.backgroundAlt))))
-                .homeGlow(layout, !locked && stack.lastOrNull() == Screen.Home, visual.animationsEnabled, homeScroll, com.allthis.ios.ui.safeArea())
+                .then(glass?.let { Modifier.glassBackground(it) } ?: if (finish == com.allthis.ios.ui.Finish.CLEAR) Modifier.clearBackground(theme) else Modifier.background(Brush.verticalGradient(listOf(theme.background, theme.backgroundAlt))))
                 // Tocar fuera de un campo cierra el teclado (el numérico de iPhone no tiene tecla para cerrarlo).
                 .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }
                 // Deslizar desde el borde izquierdo para volver (también si iOS no entrega su propio gesto).
@@ -1030,7 +1028,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                 }
             }
         }
-    } }
+    } } }
 }
 
 @Composable

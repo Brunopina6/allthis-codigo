@@ -1,6 +1,9 @@
 # Changelog
 
 ## Sin publicar
+- Aspecto: Esmeralda pasa a cristal menta y hay un tema más, «Perla naranja», con relieve suave. Los demás conservan sus colores y su cápsula, ahora con tarjetas de cristal (sin comprobar aún en un iPhone).
+- AllEdit: carbón con cristal y verde en todo, también en su inicio, con cualquier tema.
+- Inicio: el líquido de la cápsula ya no roza el texto, y con letra grande se leen enteros los nombres, el resumen del día, las notas y el saldo.
 - Vídeo: los vídeos de encima se pueden mezclar con lo de debajo de ocho maneras y llevar marco y esquinas redondas (sin comprobar aún en un iPhone).
 - Vídeo: otros vídeos encima del vídeo, hasta dos a la vez, cada uno con su sitio, tamaño, giro, opacidad, velocidad, sonido y color (sin comprobar aún en un iPhone).
 - Vídeo: fotos y logos encima, con su marco y su tiempo (sin comprobar aún en un iPhone).

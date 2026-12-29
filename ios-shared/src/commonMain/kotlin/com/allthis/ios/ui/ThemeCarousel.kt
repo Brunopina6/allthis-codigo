@@ -109,7 +109,7 @@ internal fun ThemeCarousel(currentKey: String, onApply: (String) -> Unit) {
 }
 
 private fun themeKind(t: AppTheme): String =
-    (if (GlassThemes.isGlass(t.key)) "Cristal" else "Clásico de AllThis") + if (t.isDark) " · oscuro" else " · claro"
+    (if (GlassThemes.isGlass(t.key)) "Cristal" else if (FinishThemes.of(t) == Finish.RELIEF) "Relieve" else "Clásico de AllThis") + if (t.isDark) " · oscuro" else " · claro"
 
 @Composable
 private fun ArrowButton(left: Boolean, enabled: Boolean, onClick: () -> Unit) {
@@ -148,7 +148,7 @@ private fun ThemePreview(t: AppTheme, inUse: Boolean, modifier: Modifier = Modif
     val shape = RoundedCornerShape(28.dp)
     Box(
         modifier.fillMaxSize().clip(shape)
-            .then(if (spec != null) Modifier.glassBackground(spec) else Modifier.background(Brush.verticalGradient(listOf(t.background, t.backgroundAlt))))
+            .then(if (spec != null) Modifier.glassBackground(spec) else if (FinishThemes.of(t) == Finish.CLEAR) Modifier.clearBackground(t) else Modifier.background(Brush.verticalGradient(listOf(t.background, t.backgroundAlt))))
             .border(if (inUse) 2.5.dp else 1.dp, if (inUse) t.accent else t.outlineStrong, shape)
             .semantics(mergeDescendants = true) { contentDescription = "Vista previa del tema ${t.name}" },
     ) {
@@ -195,8 +195,6 @@ private fun MiniCard(t: AppTheme, spec: GlassSpec?, modifier: Modifier, tint: Co
     }
     val decor = spec?.let { cardDecorOf(it, tint, 10.dp) }
     Box(
-        modifier.clip(shape)
-            .then(if (decor != null) Modifier.background(decor.fill).border(1.dp, decor.border, shape)
-                else Modifier.background(tint?.copy(alpha = 0.18f) ?: t.surface).border(1.dp, t.outline, shape)),
+        if (decor != null) modifier.clip(shape).background(decor.fill).border(1.dp, decor.border, shape) else modifier.miniPiece(t, shape, tint),
     ) { content() }
 }

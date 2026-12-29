@@ -208,6 +208,7 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
         }
         if (chosen && now in s.edit.clips.indices) {
             val (a, b) = s.span(now); val bar = 12.dp.toPx(); val line = 3.dp.toPx()
+            for (e in 1..6) drawRoundRect(c.Sage.copy(alpha = 0.05f), Offset(a - bar * 0.7f - e * 3, top - line - e * 3), Size(b - a + bar * 1.4f + e * 6, row + 2 * line + e * 6), CornerRadius(12f + e * 3), style = androidx.compose.ui.graphics.drawscope.Stroke(6f))
             drawRect(c.Sage, Offset(a, top - line), Size(b - a, line)); drawRect(c.Sage, Offset(a, top + row), Size(b - a, line))
             for (left in listOf(true, false)) {
                 // Por fuera del trozo si es estrecho, para no taparlo.

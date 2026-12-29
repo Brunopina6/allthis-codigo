@@ -52,7 +52,9 @@ class TemasCristalTest {
     @Test fun temasDeSiempreIntactosYOchoNuevos() {
         assertEquals(listOf("sage", "terracotta", "emerald", "amethyst", "blue", "neon", "classic"), AppThemes.all.map { it.key })
         assertEquals(8, GlassThemes.all.size)
-        assertEquals(15, IosThemes.all.size)
+        // Los 15 de antes, en su orden, y el que se añadió el 29-dic.
+        assertEquals((GlassThemes.all + AppThemes.all).map { it.key to it.name }, IosThemes.all.filter { it.key != "pearl-orange" }.map { it.key to it.name })
+        assertEquals(16, IosThemes.all.size)
         assertEquals(IosThemes.all.size, IosThemes.all.map { it.key }.toSet().size, "claves repetidas")
         assertEquals(IosThemes.all.size, IosThemes.all.map { it.name }.toSet().size, "nombres repetidos")
         GlassThemes.all.forEach { assertNotNull(GlassThemes.spec(it.key), it.key) }

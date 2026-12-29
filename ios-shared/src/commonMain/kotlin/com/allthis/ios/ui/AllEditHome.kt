@@ -162,10 +162,10 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     val whole = if (lists.value.size < StudioKind.entries.size) null else Studio.merge(lists.value.values).filter { it.id !in hidden }
     val words = TextNorm.normalize(query.orEmpty().trim()); val shown = whole.orEmpty().filter { (only == null || it.kind == only) && (words.isEmpty() || TextNorm.normalize(it.name ?: "").contains(words)) }
 
-    LazyColumn(Modifier.fillMaxSize().allEditLight().testTag("alledit-inicio"), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().studioBackground(AllThisColors.Sage).testTag("alledit-inicio"), contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "arriba") { TopRow(query != null, !whole.isNullOrEmpty(), busy, onBack, { query = if (query == null) "" else null }, { photo(files = true) }, { video(files = true) }) }
         item(key = "crear") { Starts(big, busy, { video() }, { photo() }, { creating = true }) { go(Screen.DesignTemplates) } }
-        if (busy || news.isNotEmpty()) item(key = "avisos") { Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).allEditSoft().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (busy || news.isNotEmpty()) item(key = "avisos") { Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).studioKey(radius = 18.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (busy) Say(if (videos.busy) (if (videos.id == null) bringing(videos) else "Se están trayendo archivos a un proyecto.") else if (photos.receiving) "Trayendo la foto…" else "Abriendo la foto…", "alledit-trayendo")
             if (photos.receiving || videos.receiving > 0 && videos.id == null) SubtleButton("Cancelar", { StudioStart.choose(null); if (photos.receiving) PhotoPicker.cancel() else VideoPicker.cancel() }, Modifier.heightIn(min = 48.dp).testTag("alledit-cancelar"))
             news.forEach { Say(it, "alledit-aviso") }
@@ -236,16 +236,16 @@ private fun Starts(big: Boolean, busy: Boolean, video: () -> Unit, photo: () -> 
 
 @Composable
 private fun Main(label: String, icon: ImageVector, second: Boolean, busy: Boolean, tag: String, modifier: Modifier, onClick: () -> Unit) = Column(
-    modifier.pressable(!busy, onClick = onClick).allEditAccent(second).padding(8.dp).semantics { if (busy) stateDescription = "Espera a que termine de llegar lo anterior" }.testTag(tag), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-) { val on = AllThisColors.OnAccent; val (_, tone) = AllEditLook.accent(second)
-    Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(on.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = tone, modifier = Modifier.size(25.dp)) }
+    modifier.pressable(!busy, onClick = onClick).then(if (second) Modifier.studioKey(radius = 18.dp) else Modifier.studioMain(18.dp)).padding(8.dp).semantics { if (busy) stateDescription = "Espera a que termine de llegar lo anterior" }.testTag(tag), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+) { val on = AllThisColors.Ink
+    Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(on.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (second) AllThisColors.Sage else on, modifier = Modifier.size(25.dp)) }
     Spacer(Modifier.height(8.dp)); Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = on, textAlign = TextAlign.Center)
 }
 
 /** [stacked]: si no cabe al lado, el icono encima, para que el nombre quepa entero. */
 @Composable
 private fun Second(label: String, icon: ImageVector, stacked: Boolean, tag: String, modifier: Modifier, onClick: () -> Unit) {
-    val m = modifier.pressable(onClick = onClick).allEditSoft().testTag(tag); val text: @Composable () -> Unit = { com.allthis.core.designsystem.component.FitText(label, MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), AllThisColors.Ink, oneLine = stacked) }
+    val m = modifier.pressable(onClick = onClick).studioKey(radius = 18.dp).testTag(tag); val text: @Composable () -> Unit = { com.allthis.core.designsystem.component.FitText(label, MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), AllThisColors.Ink, oneLine = stacked) }
     if (stacked) Column(m.padding(horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) { AllEditIcon(icon, 21.dp); text() }
     else Row(m.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { AllEditIcon(icon, 24.dp); text() }
 }
@@ -255,7 +255,7 @@ private fun Tools(l: List<Shortcut>, columns: Int, busy: Boolean) = Column(Modif
     l.chunked(columns).forEach { r -> Row(Modifier.fillMaxWidth()) {
         r.forEach { s -> val on = !(busy && s.needsRoom)
             Column(Modifier.weight(1f).pressable(on, onClick = s.run).padding(vertical = 6.dp, horizontal = 2.dp).testTag(s.tag), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(54.dp).allEditSoft(AllEditLook.tile, 5.dp), contentAlignment = Alignment.Center) { AllEditIcon(s.icon, 27.dp) }
+                Box(Modifier.size(54.dp).studioKey(), contentAlignment = Alignment.Center) { AllEditIcon(s.icon, 27.dp) }
                 Text(s.label, style = MaterialTheme.typography.labelMedium, color = if (on) AllThisColors.Ink else AllThisColors.InkMuted, textAlign = TextAlign.Center, maxLines = 2)
             } }
         repeat(columns - r.size) { Spacer(Modifier.weight(1f)) }
@@ -284,7 +284,7 @@ private fun ProjectRow(i: StudioItem, copying: Boolean, open: () -> Unit, rename
     var menu by remember(i.id) { mutableStateOf(false) }; val name = i.name ?: "Proyecto sin abrir"; val good = i.name != null && i.problem == null
     val under = i.problem ?: listOfNotNull(i.kind.label, i.detail, Studio.date(i.changed, Store.now())).joinToString(" · ")
     Row(Modifier.fillMaxWidth().pressable(onClick = open).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).testTag("alledit-proyecto-${i.id}"), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(64.dp).allEditSoft(RoundedCornerShape(12.dp), 4.dp), contentAlignment = Alignment.Center) { Thumb(i, good) }
+        Box(Modifier.size(64.dp).studioKey(), contentAlignment = Alignment.Center) { Thumb(i, good) }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(if (copying) "Duplicando…" else under, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(top = 2.dp))

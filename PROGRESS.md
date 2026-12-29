@@ -1,5 +1,14 @@
 # Progreso
 
+## 29-dic-2026 · Acabado aprobado por Bruno (hecho en el PC, sin ver en iOS)
+- Inicio en cristal menta (tema Esmeralda, solo en el iPhone; Android no cambia), tema nuevo «Perla naranja» y AllEdit entero en carbón con cristal, incluidos su inicio, diseño y plantillas. Son 16 temas: los 15 de antes, en su orden y con sus colores, y el nuevo. Sin parallax.
+- En los demás temas que no son de cristal, tarjetas y barra pasan a cristal sobre una luz de su propio color. En los oscuros se bajó esa luz: con la primera versión el texto suave perdía contraste.
+- Cápsula: se mide todo lo escrito, también el número con «días», y queda a 3 puntos de lo más alto de la ola. Con un nombre corto mide lo de siempre, 150. Con letra grande y sin sitio para el número, el icono va arriba y el texto debajo, entero.
+- Letra al 200 %: enteros los nombres de «Seguir donde lo dejaste», el resumen del día, las notas y el saldo (a 320 perdía el «€» incluso al 100 %).
+- Pruebas en Windows: `AcabadoTest` 6 (contraste, líquido, nombres, carbón solo en AllEdit y capturas) y las de Inicio, AllEdit, foto, vídeo y diseño de alrededor. Capturas revisadas a 320 y 430, al 100 y 200 %, y con los 16 temas. Kotlin compila para iPhone y simulador.
+- Cambiaron cuatro pruebas que fijaban el aspecto anterior: el número de temas, el carbón solo dentro de los editores, el fondo sin nada de verde junto a la foto y el color de los accesos de AllEdit. La foto y el vídeo siguen sin teñirse.
+- **Pendiente:** batería entera, y verlo en el iPhone 13 Pro Max, sobre todo si las sombras y el relieve van fluidos.
+
 ## 29-dic-2026 · Batería entera sobre `151a25f`, antes de probar lo puesto encima del vídeo en el iPhone simulado
 - 264 clases descubiertas y ejecutadas; 3.617 pruebas: 3.612 bien, 0 mal y 5 omitidas.
 - Omitidas: `redReal` (usa internet), `archivosReales` (no hay archivos reales) y tres que solo hacen capturas (`capturas`, `capturasDePlantilla` y `capturasDeLetraYVarias`).

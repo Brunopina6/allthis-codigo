@@ -1,7 +1,6 @@
 package com.allthis.ios.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
@@ -60,7 +59,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -102,14 +100,14 @@ import com.allthis.ios.data.VideoStrip
 import com.allthis.ios.data.VideoTime
 import com.allthis.ios.data.VideoWeight
 
-/** El fondo carbón de los editores de foto y de vídeo (28-dic, aprobado por Bruno solo para ellos): neutro, para no engañar con los colores. El acento sale del tema elegido. */
+/** AllEdit entero, sobre carbón y con acentos verdes, sea cual sea el tema (elegido por Bruno el 29-dic). El fondo es casi neutro, para no engañar con los colores de lo que se edita. */
 internal object StudioTheme {
-    private val surface = Color(0xFF242424)
+    private val surface = Color(0xFF24282A); private val ground = Color(0xFF131517); private val green = Color(0xFF2FCB86)
     fun of(t: AppTheme): AppTheme {
-        val a = bright(t.accent); fun over(f: Float) = AllEditLook.mix(Color(0xFF161616), a, f)
+        val a = bright(green); fun over(f: Float) = AllEditLook.mix(ground, a, f)
         return t.copy(
-            isDark = true, background = Color(0xFF161616), backgroundAlt = Color(0xFF161616), surface = surface, surfaceSubtle = Color(0xFF1D1D1D),
-            outline = Color(0xFF383838), outlineStrong = Color(0xFF555555), accent = a, accentDark = AllEditLook.mix(a, Color.White, 0.2f), accentDeep = AllEditLook.mix(a, Color.White, 0.55f),
+            isDark = true, background = ground, backgroundAlt = ground, surface = surface, surfaceSubtle = Color(0xFF181B1D),
+            outline = Color(0xFF363B3E), outlineStrong = Color(0xFF565D61), accent = a, accentDark = AllEditLook.mix(a, Color.White, 0.2f), accentDeep = AllEditLook.mix(a, Color.White, 0.55f),
             accentLight = over(0.34f), accentContainer = over(0.24f), accentTop = AllEditLook.mix(a, Color.White, 0.2f), onAccent = Color(0xFF101010),
             ink = Color(0xFFF3F3F3), inkSoft = Color(0xFFC6C6C6), inkMuted = Color(0xFF9C9C9C), heading = Color(0xFFF3F3F3), pastels = AppThemes.Amethyst.pastels, danger = Color(0xFFF28B8B),
             highlight = a, shadow = Color.Black, liquidGlow = a,
@@ -154,14 +152,10 @@ internal fun VideoTopBar(desk: VideoDesk, ask: VideoRequest, onAsk: (VideoReques
 
 /** Exportar, siempre a la vista arriba a la derecha. */
 @Composable
-internal fun ExportButton(on: Boolean, export: () -> Unit) {
-        val a = AllThisColors.Sage; val low = StudioTheme.button(a); val shape = RoundedCornerShape(12.dp)
-        Box(
-            Modifier.heightIn(min = 44.dp).shadow(8.dp, shape, ambientColor = low, spotColor = low).clip(shape).background(Brush.verticalGradient(listOf(low, AllEditLook.mix(low, Color.Black, 0.14f))))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent)), shape).pressable(onClick = export).semantics { role = Role.Button; selected = on }.padding(horizontal = 16.dp).testTag("editor-grupo-exportar"),
-            contentAlignment = Alignment.Center,
-        ) { Text("Exportar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1) }
-}
+internal fun ExportButton(on: Boolean, export: () -> Unit) =
+    Box(Modifier.heightIn(min = 44.dp).studioMain().pressable(onClick = export).semantics { role = Role.Button; selected = on }.padding(horizontal = 16.dp).testTag("editor-grupo-exportar"), contentAlignment = Alignment.Center) {
+        Text("Exportar", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+    }
 
 /** La medida y la calidad con las que saldrá el archivo, de verdad. */
 @Composable
@@ -183,25 +177,40 @@ private fun Quality(desk: VideoDesk, ask: VideoRequest, onAsk: (VideoRequest) ->
 
 /** La medida real del archivo que saldrá; al tocarla se cambia. */
 @Composable
-internal fun SizeButton(text: String, says: String, tag: String, onClick: () -> Unit) { val shape = RoundedCornerShape(12.dp)
-    Row(Modifier.heightIn(min = 44.dp).clip(shape).background(Brush.verticalGradient(listOf(AllEditLook.mix(AllThisColors.Surface, Color.White, 0.07f), AllThisColors.Surface))).border(1.dp, AllThisColors.Outline, shape).pressable(onClick = onClick)
+internal fun SizeButton(text: String, says: String, tag: String, onClick: () -> Unit) {
+    Row(Modifier.heightIn(min = 44.dp).studioKey().pressable(onClick = onClick)
         .semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button }.padding(start = 14.dp, end = 8.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1); Icon(Icons.Outlined.KeyboardArrowDown, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp)) }
 }
 
-/** La fila de abajo. Con [back], el botón para volver a todas, siempre en el mismo sitio aunque la fila se deslice. */
+/** Una herramienta en su tecla de cristal, con el nombre siempre debajo. [on]: si se puede elegir, si lo está. */
+@Composable
+internal fun StudioTool(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, says: String = label, on: Boolean? = null, onClick: () -> Unit) {
+    val tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.7f)
+    Column(Modifier.widthIn(min = 78.dp, max = 120.dp).heightIn(min = 62.dp).studioKey(on == true).pressable(enabled, onClick = onClick)
+        .semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button; if (on != null) selected = on; if (!enabled) stateDescription = "No disponible" }.padding(8.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp)); UpTo(1.5f) { Text(label, style = MaterialTheme.typography.labelSmall, color = tint, textAlign = TextAlign.Center, maxLines = 2) }
+    }
+}
+
+/** Las herramientas de esta fila van cada una en su tecla ([StudioTool]). */
+private val LocalToolKeys = androidx.compose.runtime.compositionLocalOf { false }
+
+/** La fila de abajo: todas, en una bandeja; las de algo elegido, en teclas. Con [back], el botón para volver a todas, siempre en el mismo sitio aunque la fila se deslice. */
 @Composable
 internal fun ToolRow(at: Any, back: (() -> Unit)?, tools: @Composable () -> Unit) {
-    val line = AllThisColors.Outline
-    Row(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (back != null) Box(Modifier.padding(start = 6.dp).size(44.dp, 52.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).pressable(onClick = back).semantics { contentDescription = "Volver a todas las herramientas"; role = Role.Button }.testTag("editor-atras"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.ChevronLeft, null, tint = AllThisColors.Ink) }
-        key(at) { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp).testTag("editor-herramientas")) { tools() } }
+    val keys = back != null
+    Row(if (keys) Modifier.fillMaxWidth().padding(vertical = 5.dp) else Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().studioTray(), verticalAlignment = Alignment.CenterVertically) {
+        if (back != null) Box(Modifier.padding(start = 6.dp).size(44.dp, 60.dp).studioKey(true).pressable(onClick = back).semantics { contentDescription = "Volver a todas las herramientas"; role = Role.Button }.testTag("editor-atras"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.ChevronLeft, null, tint = AllThisColors.Ink) }
+        key(at) { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp).testTag("editor-herramientas"), horizontalArrangement = Arrangement.spacedBy(if (keys) 7.dp else 0.dp)) { CompositionLocalProvider(LocalToolKeys provides keys) { tools() } } }
     }
 }
 
 /** Herramienta de la fila de abajo, con su nombre siempre a la vista. */
 @Composable
 internal fun RowTool(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, says: String = label, onClick: () -> Unit) {
+    if (LocalToolKeys.current) return StudioTool(icon, label, tag, enabled, says, onClick = onClick)
     val tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.6f)
     Column(
         Modifier.widthIn(min = 68.dp, max = 116.dp).heightIn(min = 58.dp).clip(RoundedCornerShape(Radii.md)).pressable(enabled, onClick = onClick)

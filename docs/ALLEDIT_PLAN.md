@@ -94,7 +94,7 @@ Nada de esto usará nube, cuentas ni pagos, ni mandará fotos fuera del iPhone.
 
 La **distribución** está fijada por Bruno (28-dic, capturas 2, 5, 6 y 7), con los colores del tema de AllThis. El **aspecto** está aprobado, con
 tres imágenes suyas (privadas, fuera del repositorio), para el **inicio** (luz suave del tema, dos accesos con degradado, tarjetas claras) y
-para los **editores de vídeo y de foto** (fondo carbón neutro, solo ahí; en foto, bandeja con botones redondos y secciones abajo).
+para los **editores de vídeo y de foto** (fondo carbón neutro, entonces solo ahí; en foto, bandeja con botones redondos y secciones abajo).
 
 **De dónde sale cada cosa.** Lo que hay en AllThis se ha leído en el código. De CapCut solo se sabe lo que enseñan las siete capturas y
 tres artículos suyos (leídos el 28-dic): no se ha recorrido su app. Esos artículos nombran pocos menús del móvil, y lo que cuentan de
@@ -198,7 +198,7 @@ volver regresa a todas las herramientas. Sin elegirlo, sus bordes no recortan.
 ### 2.5 Letra grande y accesibilidad
 
 Los nombres no desaparecen: las filas se deslizan y la opción elegida se coloca sola a la vista. «Añadir», en las capas, queda fuera de lo que se
-desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es así en vídeo, foto y diseño. El fondo carbón es solo de los editores de foto y vídeo; en lo demás, los temas de siempre; VoiceOver, notch y teclado.
+desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es así en vídeo, foto y diseño. Desde el 29-dic el carbón es de todo AllEdit, con su inicio, y el acento es verde con cualquier tema; fuera de AllEdit, los temas de siempre; VoiceOver, notch y teclado.
 
 ## 3. Orden
 

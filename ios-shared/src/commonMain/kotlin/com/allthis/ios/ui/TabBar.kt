@@ -54,10 +54,12 @@ internal fun tabBarHeight(layout: HomeLayout): Dp =
 internal fun ThemedTabBar(layout: HomeLayout, current: String?, onTab: (String) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val tabs = HomeLogic.tabs(layout)
     val glass = LocalGlass.current
-    val filled = glass == null && (layout == HomeLayout.TERRACOTTA || layout == HomeLayout.EMERALD)
+    val piece = if (layout == HomeLayout.SAGE || layout == HomeLayout.CLASSIC) null else finishPiece(32.dp, 7.dp, 1.15f); val sunk = LocalFinish.current == Finish.RELIEF
+    val filled = piece == null && glass == null && (layout == HomeLayout.TERRACOTTA || layout == HomeLayout.EMERALD)
     val flat = layout == HomeLayout.SAGE || layout == HomeLayout.CLASSIC
     val shape = RoundedCornerShape(30.dp)
     val bar = if (flat) Modifier.fillMaxWidth().background(AllThisColors.Surface)
+        else if (piece != null) Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().then(piece)
         else Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().clip(shape).then(
             if (glass != null) Modifier.background(Brush.verticalGradient(listOf(AllThisColors.Surface.copy(alpha = 0.9f), AllThisColors.Surface.copy(alpha = 0.82f))))
                 .border(1.2.dp, Brush.linearGradient(glass.rim), shape)
@@ -69,7 +71,7 @@ internal fun ThemedTabBar(layout: HomeLayout, current: String?, onTab: (String) 
             tabs.forEach { key ->
                 if (key == HomeLogic.TAB_ADD) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Box(
-                        Modifier.size(50.dp).clip(CircleShape).background(Brush.verticalGradient(listOf(AllThisColors.AccentTop, AllThisColors.Sage)))
+                        Modifier.size(50.dp).then(if (piece != null) Modifier.outerShadow(25.dp, AllThisColors.Sage.copy(alpha = 0.26f), 9.dp, 3.dp) else Modifier).clip(CircleShape).background(Brush.verticalGradient(listOf(AllThisColors.AccentTop, AllThisColors.Sage)))
                             .then(if (filled) Modifier.border(2.dp, AllThisColors.OnAccent.copy(alpha = 0.8f), CircleShape) else Modifier)
                             .pressable(onClick = onAdd).testTag("barra-anadir").clearAndSetSemantics { contentDescription = "Añadir"; role = Role.Button },
                         contentAlignment = Alignment.Center,
@@ -83,7 +85,7 @@ internal fun ThemedTabBar(layout: HomeLayout, current: String?, onTab: (String) 
                     }
                     Column(
                         Modifier.weight(1f).fillMaxSize().padding(vertical = 6.dp).clip(RoundedCornerShape(18.dp))
-                            .then(if (isSelected && !flat) Modifier.background(if (filled) Color.Black.copy(alpha = 0.14f) else AllThisColors.SageContainer) else Modifier)
+                            .then(if (isSelected && sunk) Modifier.relief(RoundedCornerShape(18.dp), 5.dp, sunk = true) else if (isSelected && !flat) Modifier.background(if (filled) Color.Black.copy(alpha = 0.14f) else AllThisColors.SageContainer) else Modifier)
                             .pressable(role = Role.Tab) { onTab(key) }.testTag("pestana-$key")
                             // Solo la etiqueta accesible (sin texto suelto): así no se confunde con las tarjetas que se llaman igual.
                             .clearAndSetSemantics { contentDescription = HomeLogic.tabLabel(key); selected = isSelected },

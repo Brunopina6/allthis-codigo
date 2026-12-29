@@ -209,12 +209,13 @@ object GlassThemes {
     fun isGlass(key: String?): Boolean = key in specs
 }
 
-/** Temas del iPhone: los de cristal primero y luego los de siempre (los mismos de Android, sin cambiar). */
+/** Temas del iPhone: los de cristal, Perla naranja (29-dic) y los de siempre. Son los de Android, menos Esmeralda, que aquí va en menta ([FinishThemes]). */
 object IosThemes {
-    val all: List<AppTheme> get() = GlassThemes.all + AppThemes.all
+    private val usual = AppThemes.all.map { if (it.key == FinishThemes.Mint.key) FinishThemes.Mint else it }
+    val all: List<AppTheme> = GlassThemes.all + FinishThemes.Pearl + usual
 
     /** Un tema guardado que ya no existe se ve como el Clásico, igual que en Android: nunca se borra la preferencia. */
-    fun byKey(key: String?): AppTheme = GlassThemes.all.firstOrNull { it.key == key } ?: AppThemes.byKey(key)
+    fun byKey(key: String?): AppTheme = all.firstOrNull { it.key == key } ?: AppThemes.byKey(key)
 
     fun isKnown(key: String?): Boolean = all.any { it.key == key }
 }

@@ -172,7 +172,7 @@ class FotoCapasPantallaTest {
         try { en { irAFoto("fondo"); espera("editor-zona-fondo-quitar"); toca("editor-zona-fondo-quitar"); assertTrue(h.current.zones.single().clears); toca("editor-listo"); irAFoto("fondo"); waitForIdle(); assertEquals(1, h.current.zones.size); assertEquals(1, veces) } } finally { PhotoFinder.answer = null } }
 
     /** Carbón neutro en todos los temas, y la foto con sus colores. */
-    @Test fun elFondoEsCarbonYLaFotoNoSeTine() { for (t in IosThemes.all) en(tema = t.key) { val m = onRoot().captureToImage().toPixelMap(); val v = caja("editor-vista"); val f = m[(v.left / 2).toInt(), v.center.y.toInt()]; assertTrue(f.red < 0.12f && abs(f.red - f.green) < 0.01f && abs(f.red - f.blue) < 0.01f, "${t.key}: $f")
+    @Test fun elFondoEsCarbonYLaFotoNoSeTine() { for (t in IosThemes.all) en(tema = t.key) { val m = onRoot().captureToImage().toPixelMap(); val v = caja("editor-vista"); val f = m[(v.left / 2).toInt(), v.center.y.toInt()]; assertTrue(maxOf(f.red, f.green, f.blue) < 0.2f, "${t.key}: $f") // carbón, con la luz verde aprobada el 29-dic alrededor; dentro de la foto, nada
         val c = m[v.center.x.toInt(), v.center.y.toInt()]; assertTrue(abs(c.red - 0x70 / 255f) < 0.03f && abs(c.green - 0x90 / 255f) < 0.03f && abs(c.blue - 0xB0 / 255f) < 0.03f, "${t.key}: $c") } }
 
     // ---- otras fotos y logos encima (E7)

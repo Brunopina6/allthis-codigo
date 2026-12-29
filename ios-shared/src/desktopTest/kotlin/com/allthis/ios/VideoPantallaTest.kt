@@ -289,10 +289,10 @@ class VideoPantallaTest {
         irAlGrupo("exportar"); assertTrue(texto("editor-medidas").startsWith("1280 × 720"), texto("editor-medidas"))
     }
 
-    /** El carbón es solo del editor de vídeo: al salir vuelve el tema elegido, y el acento sale siempre de él y se lee. */
+    /** El carbón es de todo AllEdit: la lista y el editor llevan el mismo (al salir de AllEdit vuelve el tema elegido: AcabadoTest). El fondo es casi neutro y lo escrito se lee. */
     @Test fun elCarbonEsSoloDeAqui() { val t = com.allthis.core.designsystem.theme.ThemeState
-        en(Screen.VideoEditor, tema = "blue") { val era = t.current; assertTrue(!era.isDark); espera("video-proyecto-${p.id}"); toca("video-proyecto-${p.id}"); espera("video-linea"); assertTrue(t.current.isDark); assertEquals(t.current.background.red, t.current.background.blue, "neutro"); onNodeWithTag("editor-volver").performClick(); waitForIdle(); assertEquals(era, t.current) }
-        val l = com.allthis.ios.ui.AllEditLook; for (x in IosThemes.all) { val e = com.allthis.ios.ui.StudioTheme.of(x); assertEquals(e.surface.red, e.surface.green); for ((a, b) in listOf(e.accent to e.surface, e.accentDark to e.surface, e.accentDeep to e.accentContainer, e.onAccent to e.accent, e.ink to e.surface, e.inkSoft to e.surface, e.inkMuted to e.surface, androidx.compose.ui.graphics.Color.White to com.allthis.ios.ui.StudioTheme.button(e.accent))) assertTrue(l.contrast(a, b) >= 4.5, "${x.key}: ${l.contrast(a, b)}") }
+        en(Screen.VideoEditor, tema = "blue") { val era = t.current; assertTrue(era.isDark && !IosThemes.byKey("blue").isDark); espera("video-proyecto-${p.id}"); toca("video-proyecto-${p.id}"); espera("video-linea"); assertTrue(t.current.isDark); assertEquals(t.current.background.red, t.current.background.blue, 0.02f, "neutro"); onNodeWithTag("editor-volver").performClick(); waitForIdle(); assertEquals(era, t.current) }
+        val l = com.allthis.ios.ui.AllEditLook; for (x in IosThemes.all) { val e = com.allthis.ios.ui.StudioTheme.of(x); assertEquals(e.surface.red, e.surface.green, 0.02f); assertEquals(e.surface.red, e.surface.blue, 0.03f); for ((a, b) in listOf(e.accent to e.surface, e.accentDark to e.surface, e.accentDeep to e.accentContainer, e.onAccent to e.accent, e.ink to e.surface, e.inkSoft to e.surface, e.inkMuted to e.surface, androidx.compose.ui.graphics.Color.White to com.allthis.ios.ui.StudioTheme.button(e.accent))) assertTrue(l.contrast(a, b) >= 4.5, "${x.key}: ${l.contrast(a, b)}") }
     }
 
     @Test fun cabeYSeCaptura() { org.junit.Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null); val mal = mutableListOf<String>()

@@ -1,6 +1,5 @@
 package com.allthis.ios.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -239,7 +238,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
             val low = tab == "color" && high < 560.dp
             val tracks: @Composable () -> Unit = {
                 var clear by remember { mutableStateOf(0f) }; val apart = large || low
-                Column(Modifier.fillMaxWidth().background(AllThisColors.SurfaceSubtle)) {
+                Column(Modifier.fillMaxWidth()) {
                     if (line && apart || curve) VideoClock(desk, Modifier.padding(start = 16.dp, top = 2.dp))
                     if (line) Box {
                         VideoTimeline(desk, band, tall = if (low) VIDEO_ROW_LOW else VIDEO_ROW, chosen = place.clip, clear = if (apart) 0f else clear) { if (tab.isEmpty() || tab == "formato") to(VideoPlace(VideoRow.CLIP)) }
@@ -300,7 +299,7 @@ internal fun bringing(s: VideoShelf.State) = if (s.receiving > 0) (if (s.receivi
 private fun VideoView(desk: VideoDesk, framing: Boolean, modifier: Modifier, over: @Composable (margin: androidx.compose.ui.unit.Dp, Modifier) -> Unit) = Box(modifier, contentAlignment = Alignment.Center) {
     val p = desk.plan
     if (p == null) Text("Aquí no queda ningún vídeo. Añade otro, o deshaz.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp).testTag("video-sin-nada"))
-    else { Box(Modifier.padding(8.dp).aspectRatio(p.width.toFloat() / p.height).semantics(mergeDescendants = true) { contentDescription = "Vista previa del vídeo" }) { VideoSurface(desk.player, Modifier.fillMaxSize())
+    else { Box(Modifier.padding(8.dp).aspectRatio(p.width.toFloat() / p.height).studioAura().semantics(mergeDescendants = true) { contentDescription = "Vista previa del vídeo" }) { VideoSurface(desk.player, Modifier.fillMaxSize())
         // Los dedos van encima: el vídeo de iOS no los recibe.
         Box(Modifier.fillMaxSize().testTag("video-marco").cropGestures(framing && desk.clip != null, { dx, dy, zoom -> desk.tune { c -> VideoFrames.drag(c, desk.project.source(c.file), p, dx, dy, zoom) } }, desk::settle))
     }

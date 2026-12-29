@@ -126,9 +126,10 @@ class AllEditPantallaTest {
         try { runSkikoComposeUiTest(Size(390f, 844f)) { val store = Store().apply { update { it.copy(animationsOn = false, lockedNodes = listOf(OwnNodes.ALLEDIT)) } }; setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.AllEdit) } }; waitForIdle(); assertTrue(!hay("alledit-inicio")); assertEquals(0, onAllNodesWithText("Privada", substring = true).fetchSemanticsNodes().size) } } finally { Biometrics.succeed = true }
     }
 
-    /** Lo escrito en los accesos se lee en todos los temas. */
-    @Test fun losAccesosSeLeenEnTodosLosTemas() { val antes = ThemeState.current
-        try { for (t in IosThemes.all) { ThemeState.current = t; for (s in listOf(false, true)) AllEditLook.accent(s).toList().forEach { c -> assertTrue(AllEditLook.contrast(c, AllThisColors.OnAccent) >= AllEditLook.LEAST, "${t.key} $s ${AllEditLook.contrast(c, AllThisColors.OnAccent)}") } } } finally { ThemeState.current = antes } }
+    /** Lo escrito en los accesos se lee en todos los temas: blanco sobre el verde del principal y sobre las teclas. */
+    @Test fun losAccesosSeLeenEnTodosLosTemas() { for (t in IosThemes.all) { val e = com.allthis.ios.ui.StudioTheme.of(t); val key = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.115f)
+        assertTrue(AllEditLook.contrast(com.allthis.ios.ui.StudioTheme.button(e.accent), androidx.compose.ui.graphics.Color.White) >= AllEditLook.LEAST, t.key)
+        for (c in listOf(AllEditLook.mix(e.background, key.copy(alpha = 1f), key.alpha), AllEditLook.mix(e.background, e.accent, 0.38f))) assertTrue(AllEditLook.contrast(c, e.ink) >= AllEditLook.LEAST, "${t.key} ${AllEditLook.contrast(c, e.ink)}") } }
 
     @Test fun capturas() {
         for ((w, h) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) en(w, h, l, px = 2f) { espera("alledit-video"); foto("vacio_${w}_letra${(l * 100).toInt()}") }

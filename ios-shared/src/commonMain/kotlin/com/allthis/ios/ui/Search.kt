@@ -122,10 +122,12 @@ internal fun RecentRow(shown: List<Recent.Shown>, data: AppData, go: (Screen) ->
             Text("Seguir donde lo dejaste", style = MaterialTheme.typography.titleSmall, color = AllThisColors.InkMuted, modifier = Modifier.weight(1f))
             SubtleButton("Borrar", onClear, Modifier.testTag("seguir-borrar"))
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val gap = if (LocalFinish.current == Finish.RELIEF) 11.dp else 7.dp; val piece = finishPiece(18.dp, 3.dp, 1.2f); val large = androidx.compose.ui.platform.LocalDensity.current.fontScale >= com.allthis.core.designsystem.component.LARGE_FONT
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
             shown.forEach { s ->
                 val target = recentScreen(s, data)
-                Pill(s.label, Modifier.clickable(enabled = target != null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir") { target?.let(go) }.testTag("seguir-${s.ref.kind}-${s.ref.id}"), icon = AllThisIcons.History)
+                Pill(s.label, (piece ?: Modifier).clickable(enabled = target != null, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Abrir") { target?.let(go) }.testTag("seguir-${s.ref.kind}-${s.ref.id}"), container = if (piece != null) androidx.compose.ui.graphics.Color.Transparent else AllThisColors.SurfaceSubtle,
+                    content = if (piece != null) AllThisColors.Ink else AllThisColors.InkSoft, icon = AllThisIcons.History, maxLines = if (large) 4 else 2)
             }
         }
     }
