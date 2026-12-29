@@ -1,5 +1,9 @@
 # Progreso
 
+## 29-dic-2026 · Batería entera con el arreglo del sonido, antes de repetirlo en el iPhone simulado
+- Sobre el commit `10d4e41`: 257 clases y 3.513 pruebas descubiertas; 3.508 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`,
+  que necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas).
+
 ## 29-dic-2026 · Vídeo con varios trozos en el iPhone simulado: dos fallos reales de sonido y su arreglo (sin repetir aún en iOS)
 - Ejecución [52423345514](https://github.com/Brunopina6/allthis-codigo/actions/runs/52423345514) sobre `00f38d2`, iOS 26.5: **fallida**. `VideoCutsTests`: 261 bien y 20 mal, sin saltarse ningún apartado.
   Las otras seis pruebas, bien (giro y tono, foto con capas, bloqueo de hojas, vídeo en pantalla).
@@ -47,6 +51,14 @@
 - Antes se endureció la prueba común: «otra foto detrás» usa una foto distinta y pasa por dos tiras, en las grandes se mira el texto y la memoria se mide solo al exportar.
 - En cola, detrás de AllEdit: para CyberLab, estudiar ideas defensivas de Decepticon (diagnóstico, informes claros y seguimiento de correcciones) comparándolas con lo que
   ya hay. No se instala ni se integra, y cualquier código exigiría revisar antes versión, dependencias y licencia.
+- En cola, pedido por Bruno (29-dic): Device Tools/TV más visual. Dice que le funciona en su uso real; eso no valida todas las funciones del TV. Botones claros, cruceta y panel táctil; accesos con icono
+  y etiqueta a aplicaciones, archivos, enviar/instalar, capturas y herramientas; estado de conexión siempre a la vista; con los temas de AllThis. Se conservan emparejamiento, permisos, confirmaciones y funciones.
+  Primero, una propuesta con datos ficticios. Han llegado cinco referencias aprobadas (solo en local, no se suben):
+  - Entrada: Fire TV, Google TV o Android TV con sus pasos, «Buscar mi TV» destacado, IP a mano y estados de búsqueda. Conectado: nombre, cambiar de equipo y conexión siempre a la vista; secciones Estado, Mando y Herramientas.
+  - Mando: cruceta circular con OK, o panel táctil; Volver, Inicio, Menú, volumen, reproducción, teclado y aplicaciones. Micrófono, solo si hay una función real comprobada.
+  - Herramientas en tarjetas, sin perder ninguna de las actuales. Estado con memoria y almacenamiento medidos y su hora, sin puntuación de «salud» inventada, y sin cerrar ni limpiar nada al entrar.
+  - Sin Pro, compras ni funciones ficticias. Las confirmaciones siguen atadas a la conexión; reiniciar la clave ADB va aparte. Capturas de propuesta en un tema claro y otro oscuro, a 320/430 y con letra grande, antes de extenderlo.
+  - Bruno pide fidelidad a las cinco fotos: misma distribución, proporciones y organización, con la cruceta en relieve y las tarjetas; textos en español y acentos del tema. Las capturas, comparables con ellas, al cerrar el audio de AllEdit.
 - También en cola, propuestos por Bruno (29-dic) y sin instalar ni descargar nada; lo que son lo ha mirado Codex en sus README:
   - `Ray-lea/Argus`: ideas para un historial de recursos en los diagnósticos. Es para Windows y AGPL-3.0: no se copia código.
   - `kalil0321/reverse-api-engineer`: solo si aparece una fuente pública o autorizada concreta sin API oficial. Sin saltar accesos ni usar sesiones personales. No resuelve BAT ni las tiendas.
