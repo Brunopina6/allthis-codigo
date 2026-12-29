@@ -78,6 +78,7 @@ import com.allthis.ios.data.soundOf
 import com.allthis.ios.data.stick
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -93,7 +94,9 @@ private val EDGE = 30.dp
 internal fun VideoDesk.nameOf(m: VideoSound) = if (edit.sounds.size < 2) "Audio" else "Audio ${edit.sounds.indexOfFirst { it.id == m.id } + 1}"
 internal fun VideoDesk.fileOf(m: VideoSound) = project.audio(m.file)?.name.orEmpty().ifEmpty { "Audio" }
 /** Cuándo suena, para leerlo ([say] en voz alta). */
-private fun VideoDesk.whenOf(m: VideoSound, say: (Long) -> String): String { val total = edit.duration; return if (m.start >= total) "empieza en ${say(m.start)}, cuando el vídeo ya ha acabado: no se oye" else "suena de ${say(m.start)} a ${say(m.shown(total))}" }
+private fun VideoDesk.whenOf(m: VideoSound, say: (Long) -> String): String { val total = edit.duration; return if (m.start >= total) "empieza en ${say(m.start)}, cuando el vídeo ya ha acabado: no se oye" else "suena de ${say(m.start)} a ${say(m.shown(total))}" + if (m.loops) ", repitiéndose" else "" }
+/** Qué se repite y hasta cuándo. */
+internal fun VideoDesk.lapsOf(m: VideoSound) = "se repite cada ${VideoTime.text(m.to - m.from)}" + (if (m.start > 0) " desde ${VideoTime.text(m.start)}" else "") + if (m.end >= edit.duration) " hasta el final del vídeo." else " hasta ${VideoTime.text(m.end)}."
 
 /**
  * Las filas de los sonidos. Cerradas ([open] falso) son una sola, y tocarla lleva a Audio. Abiertas, los que suenan a la vez van en filas distintas, sin pasar de
@@ -145,7 +148,7 @@ internal fun VideoSoundTracks(desk: VideoDesk, view: TimelineView, open: Boolean
                             if (mine && !desk.moving || desk.picked != m.id) return@drag false
                             val moved = ((p.position.x - x) / k().toDouble()).toLong(); val total = desk.edit.duration
                             fun fit(t: Long, long: Long) = desk.edit.stick(m.id, t, long, mark, near).let { s -> if (s != t) s else (t.toDouble() / desk.frame).roundToLong() * desk.frame }
-                            if (side == null) desk.moveSound(fit(m.start + moved, m.shown(total) - m.start)) else { val t = fit((if (side) m.start else m.shown(total)) + moved, 0)
+                            if (side == null) desk.moveSound(fit(m.start + moved, if (m.end > total) 0 else m.end - m.start)) else { val t = fit((if (side) m.start else m.shown(total)) + moved, 0)
                                 // Lo que se sale del vídeo no se ve: hacia fuera no hay nada que cortar.
                                 desk.trimSound(side, if (!side && m.end > total && t >= total) m.end else t) }
                             mine = true; true
@@ -159,10 +162,12 @@ internal fun VideoSoundTracks(desk: VideoDesk, view: TimelineView, open: Boolean
                             val at = Offset(a, top); val box = Size(max(1f, b - a), end - top)
                             drawRoundRect(if (quiet) c.Surface else AllEditLook.mix(c.SurfaceSubtle, c.Sage, if (on) 0.5f else 0.34f), at, box, r)
                             if (quiet || rows > 1) drawRoundRect(if (quiet) c.InkMuted else c.SurfaceSubtle, at, box, r, style = Stroke(1.dp.toPx()))
+                            // Dónde vuelve a empezar, sin tachar el nombre. Muy juntas no se distinguen.
+                            if (m.loops && !quiet && (m.to - m.from) * k() > 6.dp.toPx()) { val lap = (m.to - m.from) * k(); var x = a + lap - m.skip * k(); while (x < min(b, size.width)) { if (x > 0) { val tall = (end - top) * 0.24f; drawLine(c.Sage, Offset(x, top), Offset(x, top + tall), 2.dp.toPx()); drawLine(c.Sage, Offset(x, end - tall), Offset(x, end), 2.dp.toPx()) }; x += lap } }
                             if (open || rows == 1) {
                                 // El nombre, detrás de la marca si cabe: que no lo parta.
                                 val right = minOf(b, size.width); val from = max(a, half).takeIf { right - it > 90.dp.toPx() }?.plus(8.dp.toPx()) ?: (max(a, if (rows == 1) note else 0f) + if (on) 14.dp.toPx() else 8.dp.toPx()); val room = (right - from).toInt()
-                                val name = desk.fileOf(m).let { if (desk.edit.sounds.size > 1) "${desk.edit.sounds.indexOf(m) + 1} · $it" else it }
+                                val name = desk.fileOf(m).let { if (m.loops) "$it · se repite" else it }.let { if (desk.edit.sounds.size > 1) "${desk.edit.sounds.indexOf(m) + 1} · $it" else it }
                                 if (room > 24.dp.toPx()) { val t = measure.measure(name, text, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = room), density = fixed); clipRect(from, top, from + room, end) { drawText(t, topLeft = Offset(from, (top + end - t.size.height) / 2)) } }
                             }
                             if (on) {
@@ -227,6 +232,14 @@ internal fun SoundPlacePanel(desk: VideoDesk) {
     EditorSlider("Empieza en", m.start.toFloat().coerceAtMost(latest), 0f..latest, VideoTime.text(m.start), 0f, "sitio-empieza", { desk.moveSound(snap(it)) }, desk::settle, reset = "Al principio", resetLabel = "Que empiece con el vídeo", step = f.toFloat())
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SubtleButton("Traer a la marca", { desk.moveSound(desk.at); desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Que empiece donde va el vídeo" }.testTag("sitio-marca"), icon = Icons.Outlined.FirstPage, enabled = m.start != desk.at)
+    }
+    if (m.loops) {
+        val stop = m.shown(total); val lap = VideoSound.LAP; val first = (m.start + VideoClip.LEAST).coerceAtMost(total - 1)
+        if (m.start < total) EditorSlider("Deja de sonar en", stop.toFloat().coerceIn(first.toFloat(), total.toFloat()), first.toFloat()..total.toFloat(), VideoTime.text(stop), total.toFloat(), "sitio-hasta", { desk.trimSound(false, if (it >= total.toFloat()) total else snap(it)) }, desk::settle, reset = "Al final", resetLabel = "Que se repita hasta el final del vídeo", step = f.toFloat())
+        val far = (m.to - lap).coerceAtLeast(1).toFloat(); val near = (m.from + lap).coerceAtMost(long - 1).toFloat()
+        EditorSlider("Principio de lo que se repite", m.from.toFloat().coerceIn(0f, far), 0f..far, VideoTime.text(m.from), 0f, "sitio-vuelta-principio", { desk.lapSound(true, snap(it)) }, desk::settle, reset = null, step = f.toFloat())
+        EditorSlider("Final de lo que se repite", m.to.toFloat().coerceIn(near, long.toFloat()), near..long.toFloat(), VideoTime.text(m.to), long.toFloat(), "sitio-vuelta-final", { desk.lapSound(false, if (it >= long.toFloat()) long else snap(it)) }, desk::settle, reset = "Todo", resetLabel = "Hasta el final del audio", step = f.toFloat())
+        return Aside("${desk.nameOf(m)}: ${desk.lapsOf(m)}", "sitio-cuando")
     }
     // Lo que se quita del principio lo deja callado: lo demás sigue sonando cuando sonaba.
     val low = max(0, m.from - m.start).toFloat(); val top = max(low + 1, (m.to - VideoClip.LEAST).toFloat())

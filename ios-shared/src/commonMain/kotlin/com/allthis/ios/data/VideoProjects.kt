@@ -20,8 +20,8 @@ data class VideoProject(
     val edit: VideoEdit get() = history.current
     fun source(file: String) = sources.firstOrNull { it.file == file }
     fun audio(file: String) = audios.firstOrNull { it.file == file }
-    /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar, o la pondría toda desde el principio. */
-    val needs: Int get() = if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
+    /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar, o la pondría toda desde el principio o una sola vez. */
+    val needs: Int get() = if (history.states.any { e -> e.sounds.any { it.loops } }) 4 else if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
 }
 
 /** [cut]: al leerlo se ha quitado algún trozo que no se entendía, o no queda ningún paso con vídeos. */
@@ -37,7 +37,7 @@ object VideoProjects {
     /** Vídeos distintos en un proyecto. */
     const val SOURCES = 50
     /** Lo más nuevo que se entiende. */
-    private const val VERSION = 3
+    private const val VERSION = 4
     /** Un proyecto del que se ha quitado algo al leerlo se conserva también como estaba, con este principio y su fecha. */
     private const val BEFORE = "antes-"
     /** Lo primero que se lee: el resto de un proyecto más nuevo puede no entenderse. */

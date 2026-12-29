@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Vídeo: repetir un audio hasta el final del vídeo o hasta donde quieras (sin comprobar aún en un iPhone).
 - Vídeo: hasta 12 audios a la vez, cada uno en su sitio. Se mueven, recortan, dividen, duplican y cambian de volumen por separado, con el dedo o con botones (sin comprobar aún en un iPhone).
 - Vídeo: al exportar, los trozos a otra velocidad ya no pueden quedarse sin sonido, y el volumen cambia justo en el corte, sin deslizarse de un trozo al siguiente (arreglo pendiente de comprobar en iOS).
 - Mapas: el círculo de «Punto elegido» y las líneas vuelven a llevar su propio color (sin comprobar aún en un iPhone).

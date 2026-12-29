@@ -63,7 +63,8 @@ internal class VideoFicticio : VideoFake {
         fun estan(plan: VideoPlan, dir: String) {
             for (p in plan.parts) check(File(dir, p.file).exists())
             for (h in plan.heard) { check(File(dir, h.file).exists()); val dura = File(dir, h.file).readText().removePrefix("audio;").toLong()
-                check(h.from >= 0 && h.to <= dura && h.to - h.from == h.length && h.length > 0 && h.start >= 0 && h.start + h.length <= plan.duration) { "$h" }
+                check(h.from >= 0 && h.to <= dura && h.to > h.from && h.length > 0 && h.start >= 0 && h.start + h.length <= plan.duration) { "$h" }
+                var u = h.start; for (l in h.laps) { check(l.at == u && l.from >= h.from && l.from + l.length <= h.to && l.length > 0) { "$h" }; u += l.length }; check(h.start + h.length - u in 0 until S / 1000) { "$h" }
                 var t = 0L; for (r in h.ramps) { check(r.at == t && r.length > 0 && r.a in 0f..1f && r.b in 0f..1f) { "$h" }; t += r.length }; check(t == h.length) { "$h" } }
         }
         fun audio(seg: Double, nombre: String = "Mi canción.mp3") = File(AppDisk.temp(), "compartir-video-${n++}/$nombre").also { it.parentFile.mkdirs(); it.writeText("audio;${(seg * S).toLong()}") }.path.replace('\\', '/')

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.FirstPage
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.LastPage
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Speed
@@ -245,6 +246,7 @@ internal fun VideoTools(desk: VideoDesk, row: VideoRow, canAdd: Boolean, act: Vi
                     RowTool(AllThisIcons.Tune, "Volumen y fundidos", "editor-grupo-musica", true, "Volumen y fundidos: $name") { act.sound(true) }
                     RowTool(Icons.Outlined.Straighten, "Mover y recortar", "editor-grupo-sitio", true, "Mover y recortar: $name") { act.go(VideoPlace(row, "sitio")) }
                     RowTool(Icons.Outlined.ContentCut, "Dividir", "audio-dividir", desk.canSplitSound, "Dividir aquí: $name") { desk.splitSound() }
+                    RowTool(Icons.Outlined.Repeat, if (m.loops) "No repetir" else "Repetir", "audio-repetir", desk.canLoopSound, if (m.loops) "Que suene una sola vez: $name" else "Repetir hasta el final del vídeo: $name") { desk.loopSound(!m.loops) }
                     RowTool(AllThisIcons.Duplicate, "Duplicar", "audio-duplicar", desk.canDuplicateSound, "Duplicar detrás: $name") { desk.duplicateSound() }
                     RowTool(Icons.Outlined.MusicNote, "Cambiar", "musica-cambiar", canAdd, "Cambiar por otro archivo: $name") { act.music(true) }
                     RowTool(AllThisIcons.Delete, "Quitar", "musica-quitar", true, "Quitar: $name") { desk.removeSound() }

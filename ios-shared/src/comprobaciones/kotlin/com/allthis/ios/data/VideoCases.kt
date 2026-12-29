@@ -228,6 +228,19 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         val hz = List(VideoSound.MOST) { 2100 + 500 * it }; val crowd = plan(hz.foldIndexed(base) { i, q, h -> q.sound(lab.wav("grupo-$i.wav", h, 4), 0.2f) }); both("todos los que caben, a la vez", crowd) { n, k, by -> heard(n, crowd, k, by); val z = k.sound ?: return@both; val v = hz.map { z.level(it, 1.5.t()) }; tell(v.all { near(it, -13.98, 1.0) } && z.peak < 0.95, "$n: ${v.map { it.db() }}, sin saturarse (${(z.peak * 100).roundToInt()} %)") }
     }
 
+    /** Un tono con un cuarto de segundo callado delante: se oye dónde vuelve a empezar. */
+    private fun repeated() {
+        val y = lab.wav("vuelta.wav", 2100, 1, 0.25); val base = VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, mute, 0.0, 1.0), clip(3, c, 0.0, 1.0)))
+        fun check(n: String, k: CaseTake, by: Int, turns: List<Pair<Double, Boolean>>, on: List<Double>, off: List<Double>) { val z = k.sound ?: return tell(false, "$n: no tiene sonido")
+            val l = turns.map { (t, up) -> z.edge(2100, t.t(), up, -6.02)?.minus(t.t())?.ms() }; tell(l.all { it != null && abs(it) <= by }, "$n: cada vuelta entra y acaba a $l ms de su sitio")
+            val v = on.map { z.level(2100, it.t()) }; val w = off.map { z.level(2100, it.t(), 0.05) }; tell(v.all { near(it, -6.02, 1.0) } && w.all { it < -40 }, "$n: suena a ${v.map { it.db() }} y calla a ${w.map { it.db() }}") }
+        val p = plan(base.sound(y, 0.5f).loopSound(1, true)); both("repetido", p) { n, k, by -> seen(n, p, k); heard(n, p, k, by); check(n, k, by, listOf(0.25 to true, 1.0 to false, 1.25 to true, 2.0 to false, 2.25 to true), listOf(0.6, 1.6, 2.6), listOf(0.1, 1.1, 2.1)) }
+        // Dividido a media vuelta y acabado antes que el vídeo.
+        val q = plan(base.sound(y, 0.5f, s / 2).loopSound(1, true).splitSound(1, 1.2.t())!!.trimSound(2, false, 2.9.t(), y.duration)); both("repetido y dividido", q) { n, k, by -> check(n, k, by, listOf(0.75 to true, 1.5 to false, 1.75 to true, 2.5 to false, 2.75 to true), listOf(1.0, 1.35, 2.1), listOf(0.6, 1.6, 2.6, 2.95)); val z = k.sound ?: return@both; val u = (-2..2).map { z.level(2100, (1.2 + it / 100.0).t(), 0.02) }; tell(u.all { near(it, -6.02, 3.0) }, "$n: sin hueco donde se dividió: ${u.map { it.db() }}") }
+        // Un tono entero que casa consigo mismo: entre vuelta y vuelta no puede callarse.
+        val r = plan(base.sound(lab.wav("llena.wav", 2100, 1), 0.5f).loopSound(1, true)); both("repetido sin silencios", r) { n, k, _ -> val z = k.sound ?: return@both tell(false, "$n: no tiene sonido"); for (t in 1..2) { val u = (-2..2).map { z.level(2100, (t + it / 100.0).t(), 0.02) }; tell(u.all { near(it, -6.02, 3.0) }, "$n: sin hueco al volver a empezar en $t s: ${u.map { it.db() }}") } }
+    }
+
     private fun color() {
         val e = VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, b, 0.0, 1.0), clip(3, c, 0.0, 1.0))); val bare = plan(e); val some = plan(e.dress(1) { it.copy(color = PhotoEdit(exposure = 0.3f)) })
         val shots = lab.preview(listOf(bare, some, bare)) + lab.export(bare) + lab.export(some); val (x, y, z) = shots
@@ -238,7 +251,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. */
     fun run(): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "color" to ::color)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "color" to ::color)
         for ((name, f) in steps) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

@@ -42,6 +42,8 @@ import com.allthis.ios.data.VideoSpot
 import com.allthis.ios.data.duplicateSound
 import com.allthis.ios.data.hear
 import com.allthis.ios.data.lanes
+import com.allthis.ios.data.lapSound
+import com.allthis.ios.data.loopSound
 import com.allthis.ios.data.placeSound
 import com.allthis.ios.data.sound
 import com.allthis.ios.data.splitSound
@@ -126,6 +128,33 @@ class VideoSonidosTest {
         assertEquals(5 * S, va(5 * S + S / 10)); assertEquals(6 * S, va(6 * S - S / 10), "por el final, con el del vídeo"); assertEquals(7 * S, va(7 * S + S / 10), "con la marca"); assertEquals(3 * S - S / 3, va(3 * S - S / 3, 0), "lejos, no"); assertEquals(0L, va(S / 10))
     }
 
+    /** Repetir: hasta el final del vídeo, dure lo que dure, o hasta donde se diga. */
+    @Test fun repetir() {
+        val l = e.loopSound(2, true); assertEquals(e, l.loopSound(2, false)); assertEquals(l, l.loopSound(2, true)); val h = plan(l).heard[1]
+        assertEquals(3 * S to 7 * S, h.start to h.length); assertEquals(listOf(Triple(3 * S, 0L, 4 * S), Triple(7 * S, 0L, 3 * S)), h.laps.map { Triple(it.at, it.from, it.length) }); assertEquals(5 * S, plan(l.split(5 * S) { S / 30 }!!.remove(1)).duration); assertEquals(2 * S, plan(l.trim(0, 0, 5 * S, a)).heard[1].length, "sigue al vídeo")
+        // Dividido a media vuelta, la derecha sigue por donde iba y hasta el final.
+        val d = l.splitSound(2, 5 * S)!!; assertEquals(listOf(5 * S to 2 * S, 7 * S to 0L), plan(d).heard[2].laps.map { it.at to it.from }); assertEquals(VideoSound.ENDLESS, d.sounds[2].rep); assertNull(d.duplicateSound(3)); assertEquals(5 * S, d.duplicateSound(2)!!.sounds.last { it.id == 4 }.start)
+        // Por la derecha, hasta donde se diga; por la izquierda, lo que queda suena cuando sonaba.
+        val c = l.trimSound(2, false, 8 * S, n.duration); assertEquals(5 * S, plan(c).heard[1].length); assertEquals(l, c.trimSound(2, false, 10 * S, n.duration)); val z = c.trimSound(2, true, 4 * S, n.duration); assertEquals(listOf(4 * S to S, 7 * S to 0L), plan(z).heard[1].laps.map { it.at to it.from }); assertEquals(8 * S, z.sounds[1].end); assertEquals(c, z.trimSound(2, true, 3 * S, n.duration))
+        // Lo que se repite.
+        val v = l.lapSound(2, true, S, n.duration).lapSound(2, false, 2 * S, n.duration); assertEquals(7, plan(v).heard[1].laps.size); assertEquals(VideoSound.LAP, v.lapSound(2, true, 9 * S, n.duration).sounds[1].let { it.to - it.from }); assertEquals(v.sounds[1].start, l.sounds[1].start)
+        // Demasiado corto no se repite, y al cambiarlo por otro sí sigue repitiéndose.
+        assertTrue(!e.trimSound(2, false, 3 * S + S / 2, n.duration).loopSound(2, true).sounds[1].loops); assertEquals(3, plan(l.swapSound(2, VideoAudio("audio-9.wav", 3 * S))).heard[1].laps.size); assertTrue(!l.swapSound(2, VideoAudio("audio-9.wav", S / 2)).sounds[1].loops)
+        assertEquals(1, e.loopSound(1, true).lanes()[2]); assertEquals(10 * S, l.sounds[1].shown(10 * S))
+    }
+
+    /** Repetido, cortado y recortado al azar: cada momento suena igual que antes de cortar. */
+    @Test fun repetidoSuenaIgual() {
+        val r = Random(5); val dir = kotlin.io.path.createTempDirectory("allthis-ios-video-4d").toFile(); File(dir, a.file).writeText("x"); File(dir, n.file).writeText("audio;${n.duration}"); var cortes = 0
+        fun suena(l: List<VideoPlan.Heard>, t: Long): Long? = l.firstNotNullOfOrNull { h -> h.laps.firstOrNull { t in it.at..<it.at + it.length }?.let { it.from + t - it.at } }
+        repeat(2000) {
+            var x = VideoEdit().add(a).trim(0, 0, r.nextLong(S, 10 * S), a).sound(n, 1f, r.nextLong(0, 9 * S)).trimSound(1, false, r.nextLong(0, 10 * S), n.duration).loopSound(1, true).hear(1) { it.copy(fadeIn = r.nextLong(0, 5 * S), fadeOut = r.nextLong(0, 5 * S)) }; if (!x.sounds[0].loops) return@repeat; val antes = plan(x).heard
+            repeat(3) { val i = x.sounds.random(r); x = x.splitSound(i.id, r.nextLong(0, 10 * S))?.also { cortes++ } ?: x }; VideoFicticio.estan(plan(x), dir.path); repeat(20) { val t = r.nextLong(0, x.duration); val y = suena(antes, t); val z = suena(plan(x).heard, t); assertTrue(y == z || y == null || z == null && plan(x).heard.any { t in it.start..<it.start + it.length }, "$t: $y y $z en $x") }
+            val i = x.sounds.random(r); VideoFicticio.estan(plan(x.trimSound(i.id, r.nextBoolean(), r.nextLong(-S, 12 * S), n.duration)), dir.path)
+        }
+        assertTrue(cortes > 400, "$cortes")
+    }
+
     /** Una versión que no sabe de varios sonidos los perdería al guardar: no puede abrirlo. Con una sola música desde el principio se guarda como siempre. */
     @Test fun seGuardaYSeAbre() {
         fun trae(x: VideoProject, seg: Double, to: VideoSpot) = VideoProjects.score(x, VideoProjects.takeSound(p.id, audio(seg)).first!!, to)!!.also { VideoProjects.save(it).getOrThrow() }
@@ -133,6 +162,8 @@ class VideoSonidosTest {
         var dos = trae(uno, 4.0, VideoSpot(3 * S)); assertTrue("\"version\":3" in json()); assertEquals(0.5f, dos.edit.sounds[1].volume); dos = dos.copy(history = dos.history.push(dos.edit.hear(2) { it.copy(fadeIn = 2 * S) }.splitSound(2, 4 * S)!!)); VideoProjects.save(dos).getOrThrow()
         VideoProjects.open(p.id).first.let { assertNull(it.problem); assertTrue(!it.cut); assertEquals(dos.history, it.project!!.history); assertEquals(dos.edit, VideoProjects.tidy(it.project!!).edit) }
         val c = VideoProjects.duplicate(dos, 5000).getOrThrow(); assertEquals(dos.edit, VideoProjects.load(c.id).project!!.edit); VideoProjects.delete(c.id)
+        // Repetido, una versión anterior lo haría sonar una sola vez.
+        val rep = dos.copy(history = dos.history.push(dos.edit.loopSound(2, true))); VideoProjects.save(rep).getOrThrow(); assertTrue("\"version\":4" in json()); assertEquals(rep.edit, VideoProjects.load(p.id).project!!.edit)
         // Un sitio imposible no cierra nada.
         val raro = dos.copy(history = dos.history.push(dos.edit.copy(sounds = dos.edit.sounds.map { it.copy(start = Long.MAX_VALUE) }))); assertTrue(VideoPlan.of(raro.edit.sane(raro.sources, raro.audios), raro.sources)!!.heard.isEmpty())
         var x = dos.copy(history = dos.history.push(p.edit)); repeat(VideoSound.MOST) { x = x.copy(history = x.history.push(x.edit.sound(dos.audios[0], 1f))) }; assertNull(VideoProjects.score(x, n)); assertNotNull(VideoProjects.score(x, n, VideoSpot(swap = 1)))
@@ -175,6 +206,12 @@ class VideoSonidosTest {
         toca("sitio-marca"); assertEquals(9 * S, sonidos[1].start); lleva("sitio-marca").assertIsNotEnabled(); pon("sitio-empieza", 2 * S); assertEquals(2 * S, sonidos[1].start); assertEquals(9 * S, f.t.planes.last().second, "la marca no se mueve")
         pon("sitio-principio", S); assertEquals(3 * S to S, sonidos[1].let { it.start to it.from }); pon("sitio-final", 3 * S); assertEquals(3 * S, sonidos[1].to); assertEquals("Audio 2: suena de 0:03,0 a 0:05,0.", texto("sitio-cuando")); toca("sitio-empieza-mas"); assertEquals(3 * S + 8_000, sonidos[1].start); toca("sitio-empieza-quitar"); assertEquals(0L, sonidos[1].start)
         toca("sitio-final-quitar"); assertEquals(4 * S, sonidos[1].to)
+    } }
+
+    @Test fun repetirConLosBotones() { dos(); en {
+        irAlGrupo("audio"); toca("video-audio-2"); val antes = g.history.states.size; toca("audio-repetir"); assertTrue(sonidos[1].loops); assertEquals(antes + 1, g.history.states.size); assertEquals(13 * S, f.t.planes.last().first.heard[1].length); assertEquals("Audio 2: Timbre, suena de 3 segundos a 16 segundos, repitiéndose", dice("video-audio-2"))
+        pon("sitio-hasta", 9 * S); assertEquals(9 * S, sonidos[1].end); assertEquals("Audio 2: se repite cada 0:04,0 desde 0:03,0 hasta 0:09,0.", texto("sitio-cuando")); pon("sitio-vuelta-final", 2 * S); assertEquals(2 * S, sonidos[1].to); assertEquals(9 * S, sonidos[1].end); toca("sitio-hasta-quitar"); assertEquals(VideoSound.ENDLESS, sonidos[1].rep)
+        toca("musica-volumen-mas".let { "editor-listo" }); toca("audio-repetir"); assertTrue(!sonidos[1].loops); toca("editor-deshacer"); assertTrue(sonidos[1].loops)
     } }
 
     /** Con el dedo: tocar elige, mantener mueve, los bordes recortan y arrastrar sin más mueve el vídeo. */
@@ -242,8 +279,9 @@ class VideoSonidosTest {
         fun SkikoComposeUiTest.mira(n: String, t: String) { val r = onRoot().fetchSemanticsNode().size; val c = lleva(t).fetchSemanticsNode().boundsInRoot; if (c.left < 0 || c.right > r.width + 1 || c.bottom > r.height + 1 || c.height < 44 * 2 - 1 || c.width < 44 * 2 - 1) mal += "$n $t $c" }
         for ((w, alto) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) en(w, alto, l, 2f) { val n = "video_sonidos_${w}_letra${(l * 100).toInt()}"; foto("${n}_cerrada"); irAlGrupo("audio"); onNodeWithTag("video-audio-2").performSemanticsAction(SemanticsActions.OnClick) { it() }; waitForIdle(); foto(n)
             val v = onNodeWithTag("video-marco", useUnmergedTree = true).fetchSemanticsNode().size; if (v.height < 60 * 2) mal += "$n: la imagen mide ${v.height / 2}"
-            for (t in listOf("editor-grupo-musica", "editor-grupo-sitio", "audio-dividir", "audio-duplicar", "musica-cambiar", "musica-quitar", "video-anadir-musica")) mira(n, t)
-            toca("editor-grupo-sitio"); foto("${n}_sitio"); onNodeWithTag("video-audio-2").fetchSemanticsNode().boundsInRoot.let { if (it.height < 80) mal += "$n: no se ve la fila del elegido: $it" }; for (t in listOf("sitio-empieza-mas", "sitio-marca", "sitio-principio-mas", "sitio-final-menos")) mira(n, t) }
+            for (t in listOf("editor-grupo-musica", "editor-grupo-sitio", "audio-dividir", "audio-repetir", "audio-duplicar", "musica-cambiar", "musica-quitar", "video-anadir-musica")) mira(n, t)
+            toca("editor-grupo-sitio"); foto("${n}_sitio"); onNodeWithTag("video-audio-2").fetchSemanticsNode().boundsInRoot.let { if (it.height < 80) mal += "$n: no se ve la fila del elegido: $it" }; for (t in listOf("sitio-empieza-mas", "sitio-marca", "sitio-principio-mas", "sitio-final-menos")) mira(n, t)
+            toca("editor-listo"); lleva("audio-repetir"); toca("audio-repetir"); pon("video-linea", 6 * S); foto("${n}_repite"); toca("editor-grupo-sitio"); foto("${n}_repite_sitio"); for (t in listOf("sitio-hasta-menos", "sitio-vuelta-principio-mas", "sitio-vuelta-final-menos")) mira(n, t); lleva("sitio-cuando"); foto("${n}_repite_fin"); toca("editor-deshacer") }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
     }
 }

@@ -1,5 +1,13 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo 4d, primera parte: repetir la música (hecho en el PC, sin oír en iOS)
+- Audio → «Repetir»: el audio vuelve a empezar hasta el final del vídeo, aunque el vídeo cambie después de duración, o hasta donde se diga. Se elige qué parte se repite. Se mueve, se recorta y se divide a media vuelta,
+  y se deshace como lo demás. En su fila se ve dónde empieza cada vuelta. Una sola subida y una sola bajada para todo.
+- Un proyecto con algo repetido pasa a la versión 4: una versión anterior dice que no puede abrirlo y no lo toca. Los demás se guardan como antes.
+- Límites: lo que se repite dura al menos un segundo; entre vuelta y vuelta no hay fundido, así que si la canción no casa consigo misma se nota el salto.
+- Pruebas en Windows: `VideoSonidosTest` 22 y `CasosDeVideoTest` 3 (con dos defectos nuevos provocados, que se notan), bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- **Pendiente:** el caso «repetido» en el iPhone simulado y oírlo en el iPhone 13 Pro Max. Falta la segunda parte de 4d: cambiar un archivo que falta.
+
 ## 29-dic-2026 · El volumen por trozos y varios sonidos a la vez, bien en el iPhone simulado
 - Ejecución [52462704818](https://github.com/Brunopina6/allthis-codigo/actions/runs/52462704818) sobre `d3bf6ae` (código de `8edc0bb`), iOS 26.5: **las seis pruebas pasan**. `VideoCutsTests`: 384 bien, 0 mal y
   6 «SIN PROBAR» (el sonido de la vista previa a otra velocidad, que solo se puede oír en un iPhone).

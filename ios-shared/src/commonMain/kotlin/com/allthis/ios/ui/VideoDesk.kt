@@ -22,6 +22,8 @@ import com.allthis.ios.data.VideoTime
 import com.allthis.ios.data.duplicateSound
 import com.allthis.ios.data.hear
 import com.allthis.ios.data.hush
+import com.allthis.ios.data.lapSound
+import com.allthis.ios.data.loopSound
 import com.allthis.ios.data.placeSound
 import com.allthis.ios.data.soundOf
 import com.allthis.ios.data.splitSound
@@ -177,6 +179,10 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     val canSplitSound by derivedStateOf { !busy && picked?.let { project.edit.splitSound(it, at) } != null }
     /** Se queda elegido el de la derecha. */
     fun splitSound() = another { e, id -> e.splitSound(id, at) }
+    /** Una vuelta más corta no se deja repetir. */
+    val canLoopSound by derivedStateOf { sound?.let { it.loops || it.to - it.from >= VideoSound.LAP } == true }
+    fun loopSound(on: Boolean) = another { e, id -> e.loopSound(id, on) }
+    fun lapSound(left: Boolean, t: Long) { hearing(true) { e, id -> e.soundOf(id)?.let { m -> project.audio(m.file) }?.let { e.lapSound(id, left, t, it.duration) } ?: e } }
     val canDuplicateSound by derivedStateOf { !busy && picked?.let { project.edit.duplicateSound(it) } != null }
     fun duplicateSound() = another { e, id -> e.duplicateSound(id) }
     private fun another(f: (VideoEdit, Int) -> VideoEdit?) { settle(); val was = project.edit; val e = picked?.let { f(was, it) } ?: return; val ids = was.sounds.map { it.id }; change(e, at); picked = e.sounds.firstOrNull { it.id !in ids }?.id ?: picked }

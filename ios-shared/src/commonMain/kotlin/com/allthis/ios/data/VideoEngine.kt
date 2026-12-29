@@ -10,8 +10,13 @@ import kotlin.math.roundToInt
  * fotograma. Lo que un trozo no llena se queda en negro.
  */
 data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts: List<Part>, /** Lo que suena además de los trozos. */ val heard: List<Heard> = emptyList()) {
-    /** De [from] a [to] del archivo, desde [start] y durante [length]. [ramps]: su volumen, en tramos seguidos que lo cubren entero. */
-    data class Heard(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val ramps: List<Ramp>)
+    /** De [from] a [to] del archivo, desde [start] y durante [length]; si es más, vuelve a empezar, y la primera vuelta entra [skip] más adentro. [ramps]: su volumen, en tramos seguidos que lo cubren entero. */
+    data class Heard(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val ramps: List<Ramp>, val skip: Long = 0) {
+        /** Cada vuelta. Menos de una milésima no se pone: no se oye, y puede no llegar a unas muestras. */
+        val laps: List<Lap> get() { val out = mutableListOf<Lap>(); var t = 0L; var p = from + skip; if (to <= from) return out; while (t < length) { val n = min(to - p, length - t); if (n >= VideoTime.SECOND / 1000 || n == length) out += Lap(start + t, p, n); t += n; p = from }; return out }
+    }
+    /** [length] del archivo desde [from], en el momento [at] del resultado. */
+    data class Lap(val at: Long, val from: Long, val length: Long)
     /** Contando desde que empieza a sonar: durante [length] desde [at], el volumen va de [a] a [b], entre 0 y 1. */
     data class Ramp(val at: Long, val length: Long, val a: Float, val b: Float)
     /**

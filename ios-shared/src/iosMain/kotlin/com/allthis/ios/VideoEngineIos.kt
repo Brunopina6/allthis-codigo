@@ -169,7 +169,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
             val added = plan.heard.map { h ->
                 val s = asset("$dir/${h.file}").first(AVMediaTypeAudio) ?: return null; val track = movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid) ?: return null
                 val zero = s.timeRange.useContents { CMTimeMake(start.value, start.timescale) }.let(::ticks)
-                if (!track.insertTimeRange(CMTimeRangeMake(time(zero + h.from), time(h.to - h.from)), ofTrack = s, atTime = time(h.start), error = null)) return null
+                for (l in h.laps) if (!track.insertTimeRange(CMTimeRangeMake(time(zero + l.from), time(l.length)), ofTrack = s, atTime = time(l.at), error = null)) return null
                 track
             }
             return Built(movie, spots, sound, heard, added)
