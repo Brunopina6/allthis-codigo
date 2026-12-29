@@ -1,5 +1,15 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo en el iPhone simulado, segunda vuelta: lo acelerado ya suena; el volumen por trozos, todavía no
+- Ejecución [52439141952](https://github.com/Brunopina6/allthis-codigo/actions/runs/52439141952) sobre `9462fbd` (código de `10d4e41`), iOS 26.5: **fallida**. `VideoCutsTests`: 325 bien y 13 mal, sin contar lo
+  que el propio caso marca «SIN PROBAR» (el sonido de la vista previa a otra velocidad). Las otras cinco pruebas de vídeo, foto y bloqueo de hojas, bien.
+- **Arreglado y comprobado en el simulador:** un trozo acelerado o lento conserva su sonido y su tono al exportar.
+- **Sigue mal, segundo intento:** el volumen distinto en cada trozo. Causa: si un tramo de volumen empieza justo donde acaba otro, iOS no hace caso de su valor inicial y se desliza desde el anterior. El motor
+  de mentira del PC ahora hace lo mismo y da los mismos números que iOS (−2,5, −12 y −6 dB).
+- Arreglo nuevo: cada salto se hace en 5 ms y ningún tramo empieza con un valor distinto del que acaba (`VideoPlan.joined`). Vale también para los audios añadidos. **Pendiente** de repetir en el simulador; si el volumen
+  volviera a fallar sería la tercera vez y habría que parar y replantearlo.
+- Memoria al exportar fotos en esa ejecución: 12 MP, hasta 281 MB; 49 MP, hasta 800 MB. Es del simulador, no de un iPhone.
+
 ## 29-dic-2026 · Vídeo 4c: varios sonidos a la vez (hecho en el PC, sin oír en iOS)
 - Hasta 12 audios, cada uno en su sitio: se añaden en la marca, se mueven, se recortan por los dos lados, se dividen, se duplican, se cambian y se quitan, con el dedo o con botones. Los que suenan
   a la vez van en filas distintas. Cada uno tiene su volumen, su subida y su bajada. La vista previa y el archivo usan la misma mezcla.

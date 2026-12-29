@@ -21,7 +21,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
     data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null) {
         /** Va a otra velocidad. */
         val sped: Boolean get() = to - from != length
-        /** Su volumen, en tramos seguidos que lo cubren entero. No basta con decir cuánto vale en cada corte: iOS iría deslizándolo de uno a otro. */
+        /** Su volumen, en tramos seguidos que lo cubren entero. No basta con decir cuánto vale en cada corte: iOS iría deslizándolo de uno a otro. Entre un trozo y el siguiente, [joined]. */
         val ramps: List<Ramp> get() = Swell(fadeIn, fadeOut, length, slope).ramps(volume)
     }
     /** Sin el color, para comparar. */
@@ -35,6 +35,19 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
         const val SIDE = 3840
         /** Y lado menor. */
         const val SHORT = 2160
+        /** Lo que tarda el volumen en saltar de un valor a otro: no se oye como un cambio lento ni hace un chasquido. */
+        const val STEP = VideoTime.SECOND / 200
+        /**
+         * El volumen de una pista entera, contado desde el principio del resultado, sin saltos: donde un tramo empieza justo al acabar otro, iOS no hace caso del valor
+         * con el que empieza y va deslizándolo desde el anterior durante todo el tramo (medido en 52439141952). Cada salto se hace en [STEP], ya dentro del tramo nuevo.
+         */
+        fun joined(l: List<Pair<Long, List<Ramp>>>): List<Ramp> { val out = mutableListOf<Ramp>()
+            for ((start, ramps) in l) for (r in ramps) { val was = out.lastOrNull(); val at = start + r.at
+                if (was == null || was.at + was.length != at || was.b == r.a) out += r.copy(at = at)
+                else if (r.length <= 2 * STEP) out += Ramp(at, r.length, was.b, r.b)
+                else { val v = r.a + (r.b - r.a) * (STEP / r.length.toFloat()); out += Ramp(at, STEP, was.b, v); out += Ramp(at + STEP, r.length - STEP, v, r.b) } }
+            return out
+        }
         /** El tamaño es el del primer trozo, o con [VideoEdit.shape] el que da esa forma sin agrandar; [like] lo fija, y [exact] pide ese lado corto justo, agrandando si hace falta. Los fotogramas, los del que más tenga, hasta 60 por segundo. Null si no hay nada, o si con [exact] el largo no cabe. */
         fun of(e: VideoEdit, sources: List<VideoSource>, side: Int = SIDE, like: VideoPlan? = null, exact: Int? = null): VideoPlan? {
             val by = sources.associateBy { it.file }; val l = e.clips.mapNotNull { c -> by[c.file]?.let { c to it } }; val first = l.firstOrNull()?.second ?: return null

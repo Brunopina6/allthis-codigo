@@ -122,14 +122,14 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
         val l = plan.parts.filterIndexed { i, _ -> i in heard }
         if (l.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
         val all = plan.heard.zip(added) { h, t -> AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t).apply {
-            level(h.start, h.ramps)
+            level(listOf(h.start to h.ramps))
         } }.toMutableList()
-        if (sound != null) { val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(sound); all += q; for (p in l) q.level(p.start, p.ramps) }
+        if (sound != null) { val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(sound); all += q; q.level(l.map { it.start to it.ramps }) }
         return AVMutableAudioMix.audioMix().apply { setInputParameters(all) }
     }
 
-    /** También lo que no cambia va como un tramo: con setVolume(_:at:) solo, iOS desliza el volumen de un punto al siguiente (medido en 52423345514). */
-    private fun AVMutableAudioMixInputParameters.level(start: Long, l: List<VideoPlan.Ramp>) { for (r in l) setVolumeRampFromStartVolume(r.a, toEndVolume = r.b, timeRange = CMTimeRangeMake(time(start + r.at), time(r.length))) }
+    /** También lo que no cambia va como un tramo: con setVolume(_:at:) solo, iOS desliza el volumen de un punto al siguiente (medido en 52423345514). Y sin saltos entre tramos: [VideoPlan.joined]. */
+    private fun AVMutableAudioMixInputParameters.level(l: List<Pair<Long, List<VideoPlan.Ramp>>>) { for (r in VideoPlan.joined(l)) setVolumeRampFromStartVolume(r.a, toEndVolume = r.b, timeRange = CMTimeRangeMake(time(r.at), time(r.length))) }
 
     /** El sonido de un trozo: de [from] a [to] de su pista, desde [put] y durante [long] en el resultado. */
     class Cut(val asset: AVURLAsset, val track: AVAssetTrack, val from: Long, val to: Long, val put: Long, val long: Long)

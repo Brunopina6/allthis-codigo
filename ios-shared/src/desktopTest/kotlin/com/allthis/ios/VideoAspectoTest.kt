@@ -123,6 +123,18 @@ class VideoAspectoTest {
         fun need(x: VideoPlan) = VideoSizes.room(x, VideoWeight.NORMAL, true) - 2 * (VideoSizes.bytes(x, VideoWeight.NORMAL, true) * 5 / 4)
         assertTrue(need(p) >= 50_000_000 + 15 * 192_000L, "el sonido que se prepara aparte también ocupa"); assertTrue(need(VideoPlan.of(dos, listOf(a, b))!!) <= 50_000_001)
     }
+    /** iOS no hace caso del valor con el que empieza un tramo pegado a otro: no puede quedar ningún salto, y lo que cambia tiene que ser imperceptible. */
+    @Test fun elVolumenNoTieneSaltos() {
+        val r = kotlin.random.Random(5); fun List<VideoPlan.Ramp>.en(t: Long) = last { it.at <= t }.let { it.a + (it.b - it.a) * ((t - it.at) / it.length.toFloat()) }
+        repeat(600) {
+            var e = VideoEdit().add(a).add(b); repeat(r.nextInt(0, 4)) { e = e.split(r.nextLong(0, e.duration)) { S / 30 } ?: e }; for (i in e.clips.indices) e = e.dress(i) { it.copy(volume = listOf(0f, 1f, r.nextFloat()).random(r), fadeIn = r.nextLong(0, 3 * S), fadeOut = r.nextLong(0, 3 * S)) }
+            val p = VideoPlan.of(e, listOf(a, b))!!; val raw = p.parts.flatMap { q -> q.ramps.map { it.copy(at = q.start + it.at) } }; val l = VideoPlan.joined(p.parts.map { it.start to it.ramps })
+            assertEquals(0L, l.first().at); assertEquals(p.duration, l.last().let { it.at + it.length }); l.zipWithNext { x, y -> assertEquals(x.at + x.length, y.at); assertEquals(x.b, y.a, "$l") }; assertTrue(l.all { it.length > 0 && it.a in 0f..1f && it.b in 0f..1f })
+            repeat(30) { val t = r.nextLong(0, p.duration); if (raw.none { t - it.at in 0..2 * VideoPlan.STEP }) assertEquals(raw.en(t), l.en(t), 0.002f) }
+        }
+        // Con un hueco en medio, el que viene empieza con lo suyo.
+        assertEquals(listOf(VideoPlan.Ramp(0, S, 1f, 1f), VideoPlan.Ramp(2 * S, S, 0.5f, 0.5f)), VideoPlan.joined(listOf(0L to listOf(VideoPlan.Ramp(0, S, 1f, 1f)), 2 * S to listOf(VideoPlan.Ramp(0, S, 0.5f, 0.5f)))))
+    }
     @Test fun dividirSuenaIgual() {
         fun suena(e: VideoEdit, t: Long) = e.at(t)!!.let { (i, into) -> e.clips[i].let { it.volume * it.level(into) } }
         fun igual(antes: VideoEdit, luego: VideoEdit) { assertEquals(antes.duration, luego.duration); for (n in 0 until 100) { val t = antes.duration * n / 100 + 7; assertEquals(suena(antes, t), suena(luego, t), 0.001f, "en $t: ${luego.clips}") } }

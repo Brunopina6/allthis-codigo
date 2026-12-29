@@ -187,7 +187,9 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     private fun volume() {
         val e = VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, b, 0.0, 1.0), clip(3, c, 0.0, 1.0), clip(4, a, 1.0, 2.0))); val full = plan(e); val some = plan(e.dress(1) { it.copy(volume = 0.5f) }.dress(2) { it.copy(volume = 0f) })
         tell(full.sameCuts(some), "volumen: cambiarlo no obliga a preparar el vídeo otra vez"); val (x, y, z) = lab.preview(listOf(full, some, full)); heard("volumen entero, vista previa", full, x, 20); heard("volumen por trozos, vista previa", some, y, 20); heard("volumen entero otra vez, vista previa", full, z, 20)
-        heard("volumen por trozos, exportado", some, lab.export(some), 30)
+        val out = lab.export(some); heard("volumen por trozos, exportado", some, out, 30)
+        // Igual de fuerte de punta a punta: que no vaya deslizándose.
+        for ((n, k) in listOf("vista previa" to y, "exportado" to out)) k.sound?.let { h -> val l = listOf(Triple(800, 1.05, 0.5), Triple(800, 1.95, 0.5), Triple(500, 3.05, 1.0), Triple(500, 3.9, 1.0)).map { (hz, t, v) -> h.level(hz, t.t(), 0.04) to 20 * log10(v) }; tell(l.all { near(it.first, it.second, 1.0) }, "volumen por trozos, $n: igual al empezar que al acabar cada trozo: ${l.map { it.first.db() }}") }
     }
 
     private fun ramps() {
