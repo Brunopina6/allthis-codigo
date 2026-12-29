@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -149,7 +148,7 @@ class FormulariosTest {
         val out = File(System.getProperty("allthis.capturas.dir") ?: "build/capturas-rediseno").apply { mkdirs() }
         for (c in casos) for ((ancho, letra) in listOf(320 to 1.5f, 430 to 1f)) {
             val s = Store().also { st -> st.update { it.copy(themeKey = "sage", animationsOn = false) } }
-            val scene = ImageComposeScene(ancho * 2, 1200, Density(2f, letra)) { CompositionLocalProvider(LocalTestSafeArea provides WindowInsets(0, 40, 0, 0)) { AllThisIosApp(s, c.screen) } }
+            val scene = Escena(ancho * 2, 1200, Density(2f, letra)) { CompositionLocalProvider(LocalTestSafeArea provides WindowInsets(0, 40, 0, 0)) { AllThisIosApp(s, c.screen) } }
             var t = 0L; repeat(8) { scene.render(t); t += 16_000_000 }
             val f = File(out, "formulario-${c.nombre}_$ancho-${(letra * 100).toInt()}.png")
             f.writeBytes(scene.render(t).encodeToData(EncodedImageFormat.PNG)!!.bytes); scene.close()

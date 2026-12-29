@@ -1,7 +1,6 @@
 package com.allthis.ios
 
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
@@ -38,7 +37,7 @@ class CapturasDisenoTest {
     @OptIn(ExperimentalComposeUiApi::class)
     private fun captura(nombre: String, tema: String, w: Int, h: Int, letra: Float, pantalla: Screen, toques: List<Offset> = emptyList()) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
-        val scene = ImageComposeScene(w * 2, h * 2, Density(2f, letra)) { AllThisIosApp(store, pantalla) }
+        val scene = Escena(w * 2, h * 2, Density(2f, letra)) { AllThisIosApp(store, pantalla) }
         var t = 0L
         fun corre(ms: Int) { repeat(ms / 50) { t += 50_000_000; scene.render(t).close(); Thread.sleep(20) } }
         corre(900)
@@ -53,7 +52,7 @@ class CapturasDisenoTest {
         val pages = com.allthis.ios.data.DesignTemplates.get("propuesta")!!.pages(); val antes = com.allthis.core.designsystem.theme.ThemeState.current
         fun una(nombre: String, tema: String, w: Int, h: Int, letra: Float) {
             com.allthis.core.designsystem.theme.ThemeState.current = IosThemes.byKey(tema)
-            val scene = ImageComposeScene(w * 2, h * 2, Density(2f, letra)) { com.allthis.core.designsystem.theme.AllThisTheme { com.allthis.ios.ui.CarryDialog(id, pages, 0, 1, false, {}) { _, _ -> } } }
+            val scene = Escena(w * 2, h * 2, Density(2f, letra)) { com.allthis.core.designsystem.theme.AllThisTheme { com.allthis.ios.ui.CarryDialog(id, pages, 0, 1, false, {}) { _, _ -> } } }
             repeat(20) { scene.render(it * 50_000_000L).close(); Thread.sleep(20) }; File(out, "$nombre.png").writeBytes(scene.render(1_100_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes); scene.close()
         }
         try { for ((w, h) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) una("llevar_${w}_letra${(l * 100).toInt()}", "sage", w, h, l); IosThemes.all.forEach { una("llevar_tema_${it.key}", it.key, 390, 600, 1f) } } finally { com.allthis.core.designsystem.theme.ThemeState.current = antes }
@@ -90,7 +89,7 @@ class CapturasDisenoTest {
     /** Entrega D3: el catálogo entero, una plantilla en todos sus colores y la pantalla. */
     @Test fun plantillas() {
         lateinit var m: androidx.compose.ui.text.TextMeasurer
-        val s = ImageComposeScene(10, 10, Density(1f)) { m = androidx.compose.ui.text.rememberTextMeasurer() }; s.render().close()
+        val s = Escena(10, 10, Density(1f)) { m = androidx.compose.ui.text.rememberTextMeasurer() }; s.render().close()
         fun hoja(p: com.allthis.ios.data.DesignPage, f: String) { val h = 700; val b = com.allthis.ios.ui.DesignDraw.fitted(p, m); val w = h * p.width / p.height
             val out2 = androidx.compose.ui.graphics.ImageBitmap(w, h); val c = androidx.compose.ui.graphics.Canvas(out2)
             androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr, c, androidx.compose.ui.geometry.Size(w.toFloat(), h.toFloat())) { with(com.allthis.ios.ui.DesignDraw) { page(b, { null }, m, androidx.compose.ui.graphics.Color.Gray) } }
@@ -116,7 +115,7 @@ class CapturasDisenoTest {
     /** Entrega D4: el panel de páginas, la vista previa de una plantilla de varias y exportarlas. */
     @Test fun paginas() {
         lateinit var m: androidx.compose.ui.text.TextMeasurer
-        val s = ImageComposeScene(10, 10, Density(1f)) { m = androidx.compose.ui.text.rememberTextMeasurer() }; s.render().close()
+        val s = Escena(10, 10, Density(1f)) { m = androidx.compose.ui.text.rememberTextMeasurer() }; s.render().close()
         val p = DesignProjects.create("Propuesta de ejemplo", com.allthis.ios.data.DesignTemplates.get("propuesta")!!.pages().map { com.allthis.ios.ui.DesignDraw.fitted(it, m) }).getOrThrow(); s.close()
         val i = DesignProjects.create("Informe de ejemplo", com.allthis.ios.data.DesignTemplates.get("informe")!!.pages()).getOrThrow()
         listOf(320 to 568, 430 to 932).forEach { (w, h) -> listOf(1f, 1.3f, 2f).forEach { l ->
@@ -170,7 +169,7 @@ class CapturasDisenoTest {
         val antes = com.allthis.core.designsystem.theme.ThemeState.current
         fun una(nombre: String, tema: String, w: Int, h: Int, letra: Float, k: com.allthis.ios.data.ArtKind?) {
             com.allthis.core.designsystem.theme.ThemeState.current = IosThemes.byKey(tema)
-            val scene = ImageComposeScene(w * 2, h * 2, Density(2f, letra)) { com.allthis.core.designsystem.theme.AllThisTheme { androidx.compose.material3.Surface(color = com.allthis.core.designsystem.theme.AllThisColors.Background) { com.allthis.ios.ui.DesignArtScreen("Elementos", k, {}, {}) {} } } }
+            val scene = Escena(w * 2, h * 2, Density(2f, letra)) { com.allthis.core.designsystem.theme.AllThisTheme { androidx.compose.material3.Surface(color = com.allthis.core.designsystem.theme.AllThisColors.Background) { com.allthis.ios.ui.DesignArtScreen("Elementos", k, {}, {}) {} } } }
             repeat(20) { scene.render(it * 50_000_000L).close(); Thread.sleep(20) }; File(out, "$nombre.png").writeBytes(scene.render(1_100_000_000L).encodeToData(EncodedImageFormat.PNG)!!.bytes); scene.close()
         }
         try {

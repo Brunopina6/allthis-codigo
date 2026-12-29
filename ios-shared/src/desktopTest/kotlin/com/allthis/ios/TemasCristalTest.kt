@@ -1,6 +1,5 @@
 package com.allthis.ios
 
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -192,7 +191,7 @@ class TemasCristalTest {
             store.addMovement(9100, false, "Comida", "Ejemplo", today.toString())
             preparar(store, t, logo)
             // iPhone 13 Pro Max: 428 x 926 puntos, 3x.
-            val scene = ImageComposeScene(1284, 2778, Density(3f)) { AllThisIosApp(store, Screen.Home) }
+            val scene = Escena(1284, 2778, Density(3f)) { AllThisIosApp(store, Screen.Home) }
             val file = File(out, "${t.key}_logo$logo.png")
             file.writeBytes(scene.render().encodeToData(EncodedImageFormat.PNG)!!.bytes)
             scene.close()
@@ -221,7 +220,7 @@ class TemasCristalTest {
                         ),
                     )
                 }
-                val scene = ImageComposeScene(widthPt * 3, 2400, Density(3f, font)) { AllThisIosApp(store, Screen.Home) }
+                val scene = Escena(widthPt * 3, 2400, Density(3f, font)) { AllThisIosApp(store, Screen.Home) }
                 val file = File(out, "${t.key}$suffix.png")
                 file.writeBytes(scene.render().encodeToData(EncodedImageFormat.PNG)!!.bytes)
                 scene.close()

@@ -7,7 +7,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
@@ -165,7 +164,7 @@ class CabeceraTest {
         for (tema in listOf("neon", "amethyst", "blue")) for (ancho in listOf(320, 390, 430)) {
             val s = conDatos(tema); s.update { it.copy(animationsOn = false) }
             val top = 59
-            val scene = ImageComposeScene(ancho * 2, 1688, Density(2f, 1f)) {
+            val scene = Escena(ancho * 2, 1688, Density(2f, 1f)) {
                 CompositionLocalProvider(LocalTestSafeArea provides WindowInsets(0, top * 2, 0, 68)) { AllThisIosApp(s, Screen.Home) }
             }
             var t = 0L; repeat(10) { scene.render(t); t += 16_000_000 }
@@ -193,7 +192,7 @@ class CabeceraTest {
             val s = conDatos(tema, if (tema == "glass-perla") 2 else 1)
             val alto = if (ancho == 320) 568 else 844
             val top = if (ancho == 320) 20 else 59
-            val scene = ImageComposeScene(ancho * 2, alto * 2, Density(2f, letra)) {
+            val scene = Escena(ancho * 2, alto * 2, Density(2f, letra)) {
                 CompositionLocalProvider(LocalTestSafeArea provides WindowInsets(0, top * 2, 0, if (ancho == 320) 0 else 68)) { AllThisIosApp(s, Screen.Home) }
             }
             var t = 0L; repeat(10) { scene.render(t); t += 16_000_000 }

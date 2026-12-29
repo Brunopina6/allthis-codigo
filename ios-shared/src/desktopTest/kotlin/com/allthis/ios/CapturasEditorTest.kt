@@ -1,7 +1,6 @@
 package com.allthis.ios
 
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
@@ -49,7 +48,7 @@ class CapturasEditorTest {
     @OptIn(ExperimentalComposeUiApi::class)
     private fun captura(nombre: String, tema: String, w: Int, h: Int, letra: Float, pantalla: Screen, grupo: Int? = null) {
         val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }
-        val scene = ImageComposeScene(w * 2, h * 2, Density(2f, letra)) { AllThisIosApp(store, pantalla) }
+        val scene = Escena(w * 2, h * 2, Density(2f, letra)) { AllThisIosApp(store, pantalla) }
         var t = 0L
         fun corre(ms: Int) { repeat(ms / 50) { t += 50_000_000; scene.render(t).close(); Thread.sleep(25) } }
         corre(1000)

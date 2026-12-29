@@ -1,6 +1,5 @@
 package com.allthis.ios
 
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -62,7 +61,7 @@ class IosAppTest {
     /** Icono de la app de iPhone: el mismo de Android (calendario con marca, salvia) a 1024 px, sin transparencia. */
     @Test fun icono() {
         val out = File("build/ios-capturas").apply { mkdirs() }
-        val scene = ImageComposeScene(1024, 1024, Density(1f)) {
+        val scene = Escena(1024, 1024, Density(1f)) {
             androidx.compose.foundation.layout.Box(
                 androidx.compose.ui.Modifier.size(1024.dp).background(Brush.linearGradient(listOf(Color(0xFFFBFAF6), Color(0xFFE9F2E7)))),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
@@ -84,7 +83,7 @@ class IosAppTest {
             store.addMovement(180000, true, "Nómina", "", Format.today().toString())
             // iPhone 13 Pro Max: 428 x 926 puntos, 3x
             mapOf("inicio" to Screen.Home, "notas" to Screen.Notes, "tareas" to Screen.Tasks, "nota" to Screen.NoteEdit(null), "finanzas" to Screen.Finance, "agenda" to Screen.Area("area.agenda"), "ajustes" to Screen.Settings).forEach { (name, screen) ->
-                val scene = ImageComposeScene(1284, 2778, Density(3f)) { AllThisIosApp(store, screen) }
+                val scene = Escena(1284, 2778, Density(3f)) { AllThisIosApp(store, screen) }
                 File(out, "${name}_$theme.png").writeBytes(scene.render().encodeToData(EncodedImageFormat.PNG)!!.bytes)
                 scene.close()
             }

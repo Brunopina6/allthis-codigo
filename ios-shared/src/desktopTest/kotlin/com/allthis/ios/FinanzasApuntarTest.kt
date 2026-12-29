@@ -1,6 +1,5 @@
 package com.allthis.ios
 
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -136,7 +135,7 @@ class FinanzasApuntarTest {
             System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-cap").toFile().path)
             val s = conMovimientos(30, tema)
             val alto = if (ancho == 320) 568 else 932
-            val scene = ImageComposeScene(ancho * 2, alto * 2, Density(2f, letra)) { AllThisIosApp(s, Screen.Finance) }
+            val scene = Escena(ancho * 2, alto * 2, Density(2f, letra)) { AllThisIosApp(s, Screen.Finance) }
             fun foto(n: String) {
                 var t = 0L; repeat(20) { scene.render(t); t += 16_000_000 }
                 val f = File(out, "finanzas-apuntar-${n}_${tema}_$ancho-${(letra * 100).toInt()}.png")

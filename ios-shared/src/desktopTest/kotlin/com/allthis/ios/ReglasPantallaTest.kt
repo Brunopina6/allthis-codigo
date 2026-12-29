@@ -1,7 +1,6 @@
 package com.allthis.ios
 
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsEnabled
@@ -250,7 +249,7 @@ class ReglasPantallaTest {
         val run = store.data.value.ruleRuns.first().id; store.undoRun(run)
         fun foto(nombre: String, tema: String, w: Int, letra: Float, s: Screen, alto: Int = 1700) {
             store.update { it.copy(themeKey = tema, animationsOn = false) }
-            val scene = ImageComposeScene(w * 2, alto * 2, Density(2f, letra)) { AllThisIosApp(store, s) }
+            val scene = Escena(w * 2, alto * 2, Density(2f, letra)) { AllThisIosApp(store, s) }
             var t = 0L; repeat(20) { t += 50_000_000; scene.render(t).close(); Thread.sleep(20) }
             File(dir!!).mkdirs(); File(dir, "$nombre.png").writeBytes(scene.render(t + 50_000_000).encodeToData(EncodedImageFormat.PNG)!!.bytes); scene.close()
         }

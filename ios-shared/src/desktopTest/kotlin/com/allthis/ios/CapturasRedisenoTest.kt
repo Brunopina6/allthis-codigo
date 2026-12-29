@@ -1,6 +1,5 @@
 package com.allthis.ios
 
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -72,7 +71,7 @@ class CapturasRedisenoTest {
                     val store = conDatos(tema)
                     // Alto de un iPhone de esa anchura (SE: 568; Pro Max: 932), a 2x para no gastar memoria.
                     val alto = if (ancho == 320) 568 else 932
-                    val scene = ImageComposeScene(ancho * 2, alto * 2, Density(2f, letra)) { AllThisIosApp(store, pantalla) }
+                    val scene = Escena(ancho * 2, alto * 2, Density(2f, letra)) { AllThisIosApp(store, pantalla) }
                     val file = File(out, "${nombre}_${tema}_$sufijo.png")
                     file.writeBytes(scene.render().encodeToData(EncodedImageFormat.PNG)!!.bytes)
                     scene.close()

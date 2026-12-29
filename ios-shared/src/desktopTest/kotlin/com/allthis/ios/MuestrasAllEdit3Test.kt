@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -87,7 +86,7 @@ class MuestrasAllEdit3Test {
     @OptIn(ExperimentalComposeUiApi::class)
     private fun saca(nombre: String, tema: String, w: Int, h: Int, letra: Float, contenido: @Composable () -> Unit) {
         val antes = ThemeState.current; ThemeState.current = IosThemes.byKey(tema); val glass = GlassThemes.spec(tema); val isla = h > 700
-        try { val s = ImageComposeScene(w * 2, h * 2, Density(2f, letra)) { CompositionLocalProvider(LocalGlass provides glass, LocalCardDecor provides glass?.let { cardDecorOf(it) }) { AllThisTheme {
+        try { val s = Escena(w * 2, h * 2, Density(2f, letra)) { CompositionLocalProvider(LocalGlass provides glass, LocalCardDecor provides glass?.let { cardDecorOf(it) }) { AllThisTheme {
                 Box(Modifier.fillMaxSize().then(if (glass != null) Modifier.glassBackground(glass) else Modifier.background(Brush.verticalGradient(listOf(AllThisColors.Background, AllThisColors.BackgroundAlt))))) {
                     Box(Modifier.fillMaxSize().padding(top = if (isla) 54.dp else 20.dp)) { contenido() }
                     if (isla) { Box(Modifier.align(Alignment.TopCenter).padding(top = 11.dp).size(122.dp, 36.dp).clip(CircleShape).background(Color.Black)); Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(140.dp, 5.dp).clip(CircleShape).background(AllThisColors.Ink)) }
