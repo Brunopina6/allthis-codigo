@@ -1,5 +1,11 @@
 # Progreso
 
+## 29-dic-2026 · Batería entera antes de la tercera validación del volumen en el iPhone simulado
+- Sobre el commit `8edc0bb`: 259 clases y 3.535 pruebas descubiertas; 3.530 bien, 0 mal y 5 omitidas (`BuscadorArchivosTest.redReal` y `RecorridosTest.archivosReales`,
+  que necesitan red o archivos reales, y tres de `FotoCapasPantallaTest` que solo hacen capturas).
+- La anterior, sobre `5f93e49`, dio un fallo: `CapturasDisenoTest.miEstilo`, «Index 2, size 2». Repetida sola no volvió a salir. Causa probable, por la traza y el código: la escena de capturas del PC deja que una lista leída
+  en segundo plano cambie a mitad de un dibujo; en el iPhone esos cambios van en el hilo principal. Las diez pruebas que usaban esa escena sola van ahora en un solo hilo (`Escena`, con su prueba). La app no cambia.
+
 ## 29-dic-2026 · Vídeo en el iPhone simulado, segunda vuelta: lo acelerado ya suena; el volumen por trozos, todavía no
 - Ejecución [52439141952](https://github.com/Brunopina6/allthis-codigo/actions/runs/52439141952) sobre `9462fbd` (código de `10d4e41`), iOS 26.5: **fallida**. `VideoCutsTests`: 325 bien y 13 mal, sin contar lo
   que el propio caso marca «SIN PROBAR» (el sonido de la vista previa a otra velocidad). Las otras cinco pruebas de vídeo, foto y bloqueo de hojas, bien.
