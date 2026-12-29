@@ -1,5 +1,14 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo 4e, primera parte: grabar la voz (hecho en el PC, sin probar con un micrófono de verdad)
+- Audio → «Grabar voz»: se habla viendo el vídeo, desde la marca, y la voz queda en su fila donde se dijo. Se escucha, se repite la toma, se quita, y se mueve, recorta y exporta como cualquier otro audio.
+- Para que encaje, se mira a la vez por dónde van la grabadora y el vídeo, y se quita lo que sobra del principio, contando lo que iOS dice que tarda el micrófono. Si el vídeo se para a medias, se avisa.
+- Sin auriculares, el vídeo va callado mientras se graba; con ellos, también Bluetooth, se oye. El permiso se pide al pulsar «Grabar».
+- Lo grabado se guarda si acaba el vídeo, si se sale, si la app pasa a segundo plano o si una llamada lo corta. Si el proyecto no se deja guardar, la voz se conserva mientras no se cierre AllThis, para reintentarlo.
+- Límites: sin cuenta atrás; si iOS cierra la app a mitad de la grabación, esa toma se pierde. La grabadora de notas de voz funciona como antes.
+- Pruebas en Windows, con una grabadora de mentira: `VideoVozTest` 6, las de vídeo (117) y `TodasLasPantallasTest` 3, bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- **Pendiente en el iPhone 13 Pro Max:** oír si la voz encaja con la imagen, con altavoz y con auriculares, y una llamada en medio. Falta la segunda parte de 4e: bajar la música al hablar.
+
 ## 29-dic-2026 · Vídeo 4d, segunda parte: un archivo que falta (hecho en el PC)
 - Antes, si faltaba la copia de un vídeo o de un audio, el proyecto no se podía abrir. Ahora se abre una pantalla que dice cuál falta y dónde se usa, y deja elegir otro en su lugar o quitarlo del montaje.
 - El nuevo va a los mismos sitios, también en los pasos de deshacer, con su recorte, velocidad, volumen y color. Si es más corto, lo que no llega se acorta y se avisa.

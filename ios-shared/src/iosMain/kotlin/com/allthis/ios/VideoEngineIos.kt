@@ -453,7 +453,10 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
         item.setVideoComposition(b.look(plan, own)); item.setAudioMix(b.mix(plan))
     }
 
-    override fun play() { start = loading; if (loading) return; AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null); playing = true; player.play() }
+    /** Mientras se graba, la sesión de audio es de la grabadora: cambiarla la cortaría. */
+    private var voice = false
+    override fun record(on: Boolean, quiet: Boolean) { voice = on; player.muted = on && quiet }
+    override fun play() { start = loading; if (loading) return; if (!voice) AVAudioSession.sharedInstance().setCategory(AVAudioSessionCategoryPlayback, error = null); playing = true; player.play() }
     override fun pause() { start = false; playing = false; player.pause() }
 
     /** Uno cada vez: mientras va a un sitio, solo se recuerda el último pedido (consejo de Apple, QA1820). */

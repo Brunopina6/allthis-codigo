@@ -9,7 +9,13 @@ import platform.AVFAudio.AVAudioQualityHigh
 import platform.AVFAudio.AVAudioRecorder
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayAndRecord
+import platform.AVFAudio.AVAudioSessionCategoryOptionAllowBluetoothA2DP
 import platform.AVFAudio.AVAudioSessionCategoryOptionDefaultToSpeaker
+import platform.AVFAudio.AVAudioSessionPortBuiltInReceiver
+import platform.AVFAudio.AVAudioSessionPortBuiltInSpeaker
+import platform.AVFAudio.AVAudioSessionPortDescription
+import platform.AVFAudio.currentRoute
+import platform.AVFAudio.inputLatency
 import platform.AVFAudio.AVEncoderAudioQualityKey
 import platform.AVFAudio.AVFormatIDKey
 import platform.AVFAudio.AVNumberOfChannelsKey
@@ -110,9 +116,9 @@ actual object Device {
         AVAudioSession.sharedInstance().requestRecordPermission { ok -> main { onResult(ok) } }
     }
 
-    actual fun startRecording(path: String): Boolean {
+    actual fun startRecording(path: String, listening: Boolean): Boolean {
         val s = AVAudioSession.sharedInstance()
-        s.setCategory(AVAudioSessionCategoryPlayAndRecord, withOptions = AVAudioSessionCategoryOptionDefaultToSpeaker, error = null)
+        s.setCategory(AVAudioSessionCategoryPlayAndRecord, withOptions = AVAudioSessionCategoryOptionDefaultToSpeaker or (if (listening) AVAudioSessionCategoryOptionAllowBluetoothA2DP else 0uL), error = null)
         s.setActive(true, error = null)
         val settings = mapOf<Any?, Any>(
             AVFormatIDKey to NSNumber(unsignedInt = kAudioFormatMPEG4AAC), AVSampleRateKey to NSNumber(double = 44100.0),
@@ -135,6 +141,10 @@ actual object Device {
     }
 
     actual fun isRecording(): Boolean = recorder?.isRecording() == true
+
+    actual fun recordingTime(): Double? { val r = recorder ?: return null; return if (r.isRecording()) r.currentTime + AVAudioSession.sharedInstance().inputLatency else null }
+
+    actual fun headphones(): Boolean = AVAudioSession.sharedInstance().currentRoute.outputs.let { l -> l.isNotEmpty() && l.none { val p = (it as? AVAudioSessionPortDescription)?.portType; p == null || p == AVAudioSessionPortBuiltInSpeaker || p == AVAudioSessionPortBuiltInReceiver } }
 
     actual fun recordingLevel(): Float {
         val r = recorder ?: return 0f

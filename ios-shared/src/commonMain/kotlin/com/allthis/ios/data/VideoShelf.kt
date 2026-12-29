@@ -19,8 +19,11 @@ internal object VideoShelf {
     /** [receiving]: cuántos está entregando Fotos. [saving]: ya han llegado y se están mirando y guardando. [id]: el proyecto al que van, o null si es uno nuevo. [note]: algo que decir en el proyecto de esa clave. */
     data class State(
         val receiving: Int = 0, val saving: Boolean = false, val id: String? = null, val deleting: Set<String> = emptySet(), val created: String? = null,
-        val message: String? = null, val note: Pair<String, String>? = null, val changes: Int = 0, val copying: Set<String> = emptySet(), /** Se está arreglando [id]: hasta que acabe no se borra, porque al guardarlo volvería. */ val mending: Boolean = false,
+        val message: String? = null, val note: Pair<String, String>? = null, val changes: Int = 0, val copying: Set<String> = emptySet(), /** Se está arreglando [id]: hasta que acabe no se borra, porque al guardarlo volvería. */ val mending: Boolean = false, val kept: Kept? = null,
     ) { val busy: Boolean get() = receiving > 0 || saving }
+
+    /** Una voz recién grabada que no se ha podido poner en su proyecto: no se borra, para volver a intentarlo. */
+    data class Kept(val id: String, val path: String, val to: VideoSpot)
 
     /** De una vez: más tardan demasiado y no se ven venir. */
     const val AT_ONCE = 20
@@ -73,15 +76,24 @@ internal object VideoShelf {
         if (to.swap == null && p.edit.sounds.size >= VideoSound.MOST) return tell(id, FULL)
         VideoPicker.pickSound { path, err -> if (path == null) tell(id, err) else keepMusic(id, path, to, ui) }
     }
-    private fun keepMusic(id: String, path: String, to: VideoSpot, ui: CoroutineContext) {
+    /** Una voz recién grabada en [path], para [id]. Lo que no se pueda guardar ahora se conserva. [say]: algo más que decir. */
+    fun keepVoice(id: String, path: String, to: VideoSpot, ui: CoroutineContext, say: String? = null) = keepMusic(id, path, to, ui, say)
+    fun keepAgain(ui: CoroutineContext) { val k = _state.value.kept ?: return; if (!_state.value.busy) keepMusic(k.id, k.path, k.to, ui) }
+    /** Quien graba ya no la quiere. */
+    fun dropKept() { val k = _state.value.kept ?: return; _state.update { it.copy(kept = null, note = null) }; work.launch { PhotoExport.discard(k.path) } }
+
+    private fun keepMusic(id: String, path: String, to: VideoSpot, ui: CoroutineContext, say: String? = null) {
         _state.update { it.copy(saving = true, id = id) }
         work.launch(ui) {
+            var bad = false
             val note = try {
                 val (a, no) = withContext(Dispatchers.Default) { VideoProjects.takeSound(id, path) }
-                if (a == null) no else putMusic(id, a, to)?.also { withContext(Dispatchers.Default) { VideoProjects.discard(id, a) } }
-            } catch (_: Exception) { "No se ha podido traer el audio." }
-            withContext(Dispatchers.Default) { PhotoExport.discard(path) }
-            _state.update { it.copy(saving = false, changes = it.changes + 1) }; tell(id, note)
+                // Un audio elegido sigue en Archivos; una voz solo está aquí: vuelve a donde se grabó.
+                if (a == null) { bad = true; no } else putMusic(id, a, to)?.also { bad = true; withContext(Dispatchers.Default) { if (!to.voice || !VideoProjects.giveBack(id, a, path)) VideoProjects.discard(id, a) } }
+            } catch (_: Exception) { bad = true; "No se ha podido traer el audio." }
+            val left = bad && to.voice && withContext(Dispatchers.Default) { AppDisk.exists(path) }
+            if (!left) withContext(Dispatchers.Default) { PhotoExport.discard(path) }
+            _state.update { it.copy(saving = false, changes = it.changes + 1, kept = if (left) Kept(id, path, to) else if (it.kept?.path == path) null else it.kept) }; tell(id, listOfNotNull(say, note).joinToString(" ").ifEmpty { null })
         }
     }
     private fun putMusic(id: String, a: VideoAudio, to: VideoSpot): String? {

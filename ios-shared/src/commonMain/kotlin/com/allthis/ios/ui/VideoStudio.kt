@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.FirstPage
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.LastPage
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.SkipNext
@@ -127,8 +128,8 @@ internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String
     /** Lo que se toca es el trozo que se ve: se marca y se recorta por los bordes. */
     val clip: Boolean get() = row == VideoRow.CLIP || tab == "color"
     companion object {
-        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio" -> VideoPlace(VideoRow.AUDIO); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "color" -> part.label; else -> "Exportar" }
+        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "color" -> part.label; else -> "Exportar" }
     }
 }
 
@@ -252,6 +253,7 @@ internal fun VideoTools(desk: VideoDesk, row: VideoRow, canAdd: Boolean, act: Vi
                     RowTool(AllThisIcons.Delete, "Quitar", "musica-quitar", true, "Quitar: $name") { desk.removeSound() }
                 }
                 RowTool(AllThisIcons.Add, if (desk.edit.sounds.isEmpty()) "Añadir audio" else "Añadir otro", "video-anadir-musica", has && canAdd, if (desk.edit.sounds.isEmpty()) "Añadir audio" else "Añadir otro audio desde la marca") { act.music(false) }
+                RowTool(Icons.Outlined.Mic, "Grabar voz", "editor-grupo-voz", has && canAdd, "Grabar tu voz desde la marca") { act.go(VideoPlace(row, "voz")) }
                 RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Sonido del trozo", "editor-grupo-sonido", has) { act.sound(false) }
             }
         }

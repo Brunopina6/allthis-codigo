@@ -45,7 +45,12 @@ object FileKind { const val VOICE = "voz"; const val SCAN = "escaneo"; const val
 /** Funciones del teléfono que trabajan con archivos (micrófono, cámara de documentos, PDF, fotos). */
 expect object Device {
     fun requestMic(onResult: (Boolean) -> Unit)
-    fun startRecording(path: String): Boolean
+    /** Con [listening], los auriculares Bluetooth siguen sonando mientras se graba con el micrófono del iPhone. */
+    fun startRecording(path: String, listening: Boolean = false): Boolean
+    /** Qué segundo de la grabación es lo que se dice ahora, contando lo que tarda en entrar por el micrófono; null si no se graba. */
+    fun recordingTime(): Double?
+    /** ¿Se oye por unos auriculares u otro altavoz que no es el del iPhone? */
+    fun headphones(): Boolean
     /** Para la grabación; devuelve los segundos grabados o null si falló. */
     fun stopRecording(): Double?
     /** ¿Sigue grabando de verdad? Una llamada u otra app puede cortar la grabación sin que nadie la pare aquí. */

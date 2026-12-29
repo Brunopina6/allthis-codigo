@@ -73,7 +73,9 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     val clip: VideoClip? get() = edit.clips.getOrNull(current)
     fun source(c: VideoClip): VideoSource? = project.source(c.file)
 
-    val player = videoPlayer({ t -> if (playing) at = t.coerceIn(0, project.edit.duration) }, { playing = false; if (project.edit.duration - at < VideoTime.SECOND / 4) at = last }, { playing = false; viewError = it })
+    val player = videoPlayer({ t -> if (playing) { at = t.coerceIn(0, project.edit.duration); tick?.invoke(t) } }, { playing = false; if (project.edit.duration - at < VideoTime.SECOND / 4) at = last }, { playing = false; viewError = it })
+    /** Quien necesita saber por dónde va justo cuando el reproductor lo dice: la voz que se graba. */
+    var tick: ((Long) -> Unit)? = null
     init { show() }
 
     fun compare(on: Boolean) { if (on == bare) return; settle(); bare = on; plan?.let(::dress) }

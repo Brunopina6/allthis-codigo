@@ -106,8 +106,10 @@ object VideoProjects {
     fun score(p: VideoProject, a: VideoAudio, to: VideoSpot = VideoSpot(), now: Long = Store.now()): VideoProject? {
         val old = p.edit.soundOf(to.swap); if (old == null && p.edit.sounds.size >= VideoSound.MOST) return null
         val loud = p.edit.sounds.any { it.volume > 0f } || p.edit.clips.any { it.volume > 0f && p.source(it.file)?.sound == true }
-        return p.copy(audios = p.audios + a, history = p.history.push(if (old != null) p.edit.swapSound(old.id, a) else p.edit.sound(a, if (loud) VideoSound.BEHIND else 1f, to.at)), updatedAt = now)
+        return p.copy(audios = p.audios + a, history = p.history.push(if (old != null) p.edit.swapSound(old.id, a) else p.edit.sound(a, if (loud && !to.voice) VideoSound.BEHIND else 1f, to.at, to.lead, to.voice)), updatedAt = now)
     }
+    /** Saca [a] de la carpeta de [id] y lo deja en [path]. */
+    fun giveBack(id: String, a: VideoAudio, path: String): Boolean = safeId(id) && safeSound(a.file) && AppDisk.move(dir(id) + "/" + a.file, path)
     fun discard(id: String, a: VideoAudio) { if (safeId(id) && safeSound(a.file)) AppDisk.delete(dir(id) + "/" + a.file) }
 
     /** Los que al final no se han usado. */

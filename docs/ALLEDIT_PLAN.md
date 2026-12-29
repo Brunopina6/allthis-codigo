@@ -42,7 +42,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Editar: dividir, recortar, ordenar, duplicar, velocidad | IPA; varios trozos, bien en simulador (52462704818) | Vídeo real en iPhone |
 | 5 | Silenciar trozo, volumen, fundidos | Bien en simulador (52462704818); la IPA 0.21.0 aún lleva los fallos | Próxima IPA y oírlo en iPhone |
 | 5 | Audio: música | A medias: varios sonidos, moverlos, recortarlos y dividirlos (4c; bien en simulador, no en la IPA); repetirlos (4d, en el PC) | Oírlo en iPhone |
-| 5 | Audio: grabar voz | Pendiente (4e), después de 4c | Voz en su sitio, con el retardo medido en iPhone |
+| 5 | Audio: grabar voz | Hecho en el PC (4e), sin probar con un micrófono de verdad | Voz en su sitio, con el retardo medido en iPhone |
 | 5 | Texto y títulos animados | Depende de las capas de vídeo (4f) | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Pendiente (4f, 4g) | Mover, escalar y tiempo propio; máximo de capas medido |
 | 6 | Pegatinas y efectos en vídeo | Dependen de 4f | Usan el catálogo de AllThis |
@@ -149,7 +149,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Menú | Se abre en | Disponible hoy | Reutilizable de Diseño | Pendiente o condicionado | Deshacer | Cómo se comprueba |
 |---|---|---|---|---|---|---|
 | Editar | Fila de abajo, o tocando un trozo | Dividir, empezar y acabar aquí, principio y final por fotogramas, mover, duplicar, quitar; velocidad ×0,25–×4; volumen; encuadre (entero o llenar, ampliar 100–400 %, posición, girar, espejo) | — | Curvas de velocidad, marcha atrás, congelar, recorte libre | Sí | Duración y orden de lo exportado, con varios trozos y sonido |
-| Audio | Fila de abajo, o su pista | Hasta 12 audios desde Archivos: mover, recortar, dividir, duplicar, volumen, subida y bajada (0–5 s), repetir, cambiar, quitar. Sonido de cada trozo | — | Forma de onda (V1); voz grabada (4e). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
+| Audio | Fila de abajo, o su pista | Hasta 12 audios desde Archivos: mover, recortar, dividir, duplicar, volumen, subida y bajada (0–5 s), repetir, cambiar, quitar. Sonido de cada trozo | — | Forma de onda (V1); bajar la música al hablar (4e). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
 | Texto | Fila de abajo, o su pista | Nada | Letra, tamaño, color, contorno, sombra, alineación, textos con diseño | Capas de vídeo con tiempo propio (4f); animaciones después | Sí, al hacerlo | El fotograma exportado coincide con la vista previa |
 | Efectos | Fila de abajo | Nada en vídeo (en foto, 17 luces y texturas, 10 marcos, grano, viñeta) | — | Necesita 4f y medir velocidad en iPhone | Sí, al hacerlo | Lo mismo, y tiempo de exportación |
 | Superposición | Fila de abajo | Nada | Tamaño, giro, posición, opacidad | Segunda pista de vídeo o foto (4f, 4g) | Sí, al hacerlo | Máximo de capas medido en iPhone |
@@ -234,6 +234,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo: varios sonidos (4c) | No | Sí | Sí: montaje y archivo, hasta 12 a la vez (52462704818); los gestos con el dedo, no | No |
 | Vídeo: repetir un audio (4d) | No | Sí | No: el caso está escrito, sin ejecutar | No |
 | Vídeo: cambiar o quitar un archivo que falta (4d) | No | Sí | No | No |
+| Vídeo: grabar la voz (4e) | No | Sí | No | No: hay que medir si encaja con la imagen |
 | Vídeo: aspecto nuevo, Exportar arriba, fila de música, pantalla completa | No | Sí | No | No |
 | Foto: recorte, color, filtros, efectos, zonas, fondo, RAW, lotes | Sí | Sí | En parte, dentro de la prueba de capas | No |
 | Foto: capas, otra foto, logos, letras propias, plantillas | No | Sí | Sí (52408403960) | No |
@@ -244,7 +245,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Editor | Falta | Qué se reutiliza | Entrega |
 |---|---|---|---|
-| Vídeo | Grabar voz; bajar la música cuando se habla | La grabadora de AllThis; tramos de volumen | **4e: la siguiente** |
+| Vídeo | Bajar la música cuando se habla | Tramos de volumen | **4e, segunda parte: la siguiente** |
 | Vídeo | Foto encima; **texto, pegatinas y formas con su tiempo** | El dibujo y el catálogo de Diseño | 4f |
 | Vídeo | Vídeo encima, con varias pistas a la vista; modos de fusión | Pintor propio y encuadre | 4g |
 | Vídeo | Transiciones variadas con duración | Pintor propio | 4h |

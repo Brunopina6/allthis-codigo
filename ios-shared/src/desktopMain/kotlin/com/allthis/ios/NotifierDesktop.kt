@@ -167,7 +167,11 @@ actual object Device {
     var slowPhotos: ((() -> Unit) -> Unit)? = null
     private fun soon(slow: ((() -> Unit) -> Unit)?, f: () -> Unit) { if (slow != null) slow(f) else f() }
     actual fun requestMic(onResult: (Boolean) -> Unit) = soon(slowMic) { onResult(micAllowed) }
-    actual fun startRecording(path: String): Boolean { recording = true; created += path; return true }
+    actual fun startRecording(path: String, listening: Boolean): Boolean { if (!canRecord) return false; recording = true; created += path; recordTo?.invoke(path); return true }
+    /** Pruebas: si se deja grabar, qué se escribe, por qué segundo va y si hay auriculares. */
+    var canRecord = true; var recordTo: ((String) -> Unit)? = null; var recordAt: Double? = null; var headset = false
+    actual fun recordingTime(): Double? = recordAt.takeIf { recording }
+    actual fun headphones(): Boolean = headset
     actual fun stopRecording(): Double? { recording = false; return recordSeconds }
     /** Pruebas: iOS corta la grabación (una llamada). */
     var interrupted = false

@@ -12,8 +12,8 @@ import kotlin.math.roundToLong
 @Serializable
 data class VideoAudio(val file: String, val duration: Long, val name: String = "")
 
-/** A dónde va el audio que se está eligiendo: a [at], o en el sitio del sonido [swap]; si ya no está, también a [at]. */
-data class VideoSpot(val at: Long = 0, val swap: Int? = null)
+/** A dónde va el audio que se está eligiendo: a [at], o en el sitio del sonido [swap]; si ya no está, también a [at]. [lead]: lo que se quita del principio. [voice]: se ha grabado aquí, hablando. */
+data class VideoSpot(val at: Long = 0, val swap: Int? = null, val lead: Long = 0, val voice: Boolean = false)
 
 /** La subida y la bajada de algo que suena durante [long]: nunca se pisan. [slope]: entre qué partes del volumen van. */
 internal class Swell(fadeIn: Long, fadeOut: Long, val long: Long, slope: VideoSlope?) {
@@ -41,6 +41,7 @@ data class VideoSound(
     // No se escriben si no hacen falta: un proyecto con una sola música desde el principio se guarda como siempre.
     @EncodeDefault(EncodeDefault.Mode.NEVER) val start: Long = 0, @EncodeDefault(EncodeDefault.Mode.NEVER) val slope: VideoSlope? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val rep: Long = 0, @EncodeDefault(EncodeDefault.Mode.NEVER) val skip: Long = 0,
+    /** Es una voz grabada. */ @EncodeDefault(EncodeDefault.Mode.NEVER) val voice: Boolean = false,
 ) {
     fun clamped() = copy(volume = if (volume.isNaN()) 1f else volume.coerceIn(0f, 1f), fadeIn = fadeIn.coerceIn(0, VideoClip.FADE), fadeOut = fadeOut.coerceIn(0, VideoClip.FADE), start = start.coerceIn(0, FAR), slope = slope?.clamped()).let { if (rep <= 0 || to - from < LAP) it.copy(rep = 0, skip = 0) else it.copy(rep = rep.coerceIn(VideoClip.LEAST, ENDLESS), skip = skip.coerceIn(0, to - from - 1)) }
     /** Lo mismo, con otro archivo. */
@@ -88,10 +89,10 @@ data class VideoSound(
 private val VideoEdit.latest get() = max(0, duration - VideoClip.LEAST)
 private fun VideoEdit.nextSound() = (sounds.maxOfOrNull { it.id } ?: 0) + 1
 fun VideoEdit.soundOf(id: Int?): VideoSound? = sounds.firstOrNull { it.id == id }
-/** Añade [a] entero, al volumen [level], desde [at]. Igual que estaba si no caben más. */
-fun VideoEdit.sound(a: VideoAudio, level: Float, at: Long = 0): VideoEdit = if (sounds.size >= VideoSound.MOST) this else copy(sounds = sounds + VideoSound(nextSound(), a.file, 0, a.duration, level, start = at.coerceIn(0, latest)))
+/** Añade [a], al volumen [level], desde [at] y sin sus primeros [lead]. Igual que estaba si no caben más. */
+fun VideoEdit.sound(a: VideoAudio, level: Float, at: Long = 0, lead: Long = 0, voice: Boolean = false): VideoEdit = if (sounds.size >= VideoSound.MOST) this else copy(sounds = sounds + VideoSound(nextSound(), a.file, lead.coerceIn(0, max(0, a.duration - VideoClip.LEAST)), a.duration, level, start = at.coerceIn(0, latest), voice = voice))
 /** Otro audio en el sitio de [id], entero, con su volumen, su subida y su bajada. */
-fun VideoEdit.swapSound(id: Int, a: VideoAudio) = hear(id) { it.copy(file = a.file, from = 0, to = a.duration, slope = null, skip = 0) }
+fun VideoEdit.swapSound(id: Int, a: VideoAudio) = hear(id) { it.copy(file = a.file, from = 0, to = a.duration, slope = null, skip = 0, voice = false) }
 /** Repetirlo hasta el final del vídeo, o que suene una sola vez: la vuelta con la que empieza, sin alargarse más de lo que sonaba. */
 fun VideoEdit.loopSound(id: Int, on: Boolean) = hear(id) { m -> if (m.loops == on) m else if (on) m.copy(rep = VideoSound.ENDLESS, skip = 0) else { val f = if (m.to - m.from - m.skip >= VideoClip.LEAST) m.from + m.skip else m.from; m.copy(from = f, to = min(m.to, f + m.rep), rep = 0, skip = 0) } }
 /** El principio ([left]) o el final de lo que se repite, en [t] del archivo, que dura [long]. No cambia ni dónde empieza ni hasta cuándo suena. */

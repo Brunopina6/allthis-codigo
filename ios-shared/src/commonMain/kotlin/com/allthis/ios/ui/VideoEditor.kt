@@ -108,28 +108,29 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     var askLeave by remember(id) { mutableStateOf(false) }
     var color by rememberField(ColorView(), false, id); var part by rememberField(VideoColorPart.FILTERS, false, id); val looks = remember(id) { LooksUi() }
     val ui = LocalUiContext.current; val main = mainContext()
-    val shelf by VideoShelf.state.collectOnUi()
+    val shelf by VideoShelf.state.collectOnUi(); val voice = remember(id) { VideoVoice(desk, main) }
     val exports by PhotoExporter.states.collectOnUi(); val export = exports[id]
 
     fun leave() {
+        voice.finish()
         desk.pause(); desk.settle()
         // Si no se pudo guardar, se intenta otra vez y, si sigue sin poderse, se pregunta antes de salir.
         if (desk.saveError != null) desk.retrySave()
         if (desk.saveError != null) askLeave = true else onBack()
     }
     /** A otro sitio del editor: lo que estaba a medias se guarda y se vuelve a ver como queda. */
-    fun to(p: VideoPlace) { desk.settle(); desk.compare(false); place = p }
-    fun add(files: Boolean, end: Boolean) { desk.pause(); desk.settle(); last = end; VideoShelf.pick(desk.project, files, main) }
-    fun music(swap: Boolean) { desk.pause(); desk.settle(); VideoShelf.pickMusic(desk.project, if (swap) VideoSpot(desk.sound?.start ?: 0, desk.picked) else desk.spot, main) }
+    fun to(p: VideoPlace) { voice.finish(); desk.settle(); desk.compare(false); place = p }
+    fun add(files: Boolean, end: Boolean) { voice.finish(); desk.pause(); desk.settle(); last = end; VideoShelf.pick(desk.project, files, main) }
+    fun music(swap: Boolean) { voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickMusic(desk.project, if (swap) VideoSpot(desk.sound?.start ?: 0, desk.picked) else desk.spot, main) }
     fun export() { desk.pause(); to(VideoPlace(place.row, "exportar")) }
     // El gesto de volver va paso a paso: pantalla completa, panel, fila de herramientas y, por último, salir.
     OverrideBack { if (full) full = false else if (tab.isNotEmpty()) to(place.copy(tab = "")) else if (place.row != VideoRow.ALL) to(VideoPlace()) else leave() }
     DisposableEffect(id) {
         val arrive: (List<VideoSource>) -> Int = { desk.bring(it, last) }
-        VideoShelf.attach(id, arrive) { a, spot -> desk.bringSound(a, spot).also { if (it == null && place.tab.isEmpty()) place = VideoPlace(VideoRow.AUDIO, "sonido") } }
-        val stop = Biometrics.onBackground { desk.pause(); desk.settle() }
+        VideoShelf.attach(id, arrive) { a, spot -> desk.bringSound(a, spot).also { if (it == null && !spot.voice && place.tab.isEmpty()) place = VideoPlace(VideoRow.AUDIO, "sonido") } }
+        val stop = Biometrics.onBackground { voice.finish(); desk.pause(); desk.settle() }
         onDispose {
-            VideoShelf.detach(id, arrive); stop(); VideoShelf.heard(id)
+            voice.finish(); VideoShelf.detach(id, arrive); stop(); VideoShelf.heard(id)
             desk.settle()
             // La pantalla también se cierra sola (bloqueo de la app, un enlace): lo que no quepa en el disco se guarda para volver.
             if (desk.saveError != null) desk.retrySave()
@@ -153,6 +154,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "velocidad" -> SpeedPanel(desk)
                     "sonido" -> SoundPanel(desk, !shelf.busy, ::music)
                     "sitio" -> SoundPlacePanel(desk)
+                    "voz" -> VoicePanel(desk, voice, shelf)
                     "encuadre" -> FramePanel(desk)
                     "formato" -> ShapePanel(desk)
                     "color" -> VideoColorPanel(desk, part, { part = it }, color, { color = it }, looks, room)
@@ -181,7 +183,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                         if (!apart) VideoClock(desk, Modifier.padding(start = 16.dp).onSizeChanged { clear = it.width.toFloat() + 40f })
                         if (!low && tab.isEmpty()) VideoAddLast(!shelf.busy, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 12.dp)) { add(it, true) }
                     }
-                    if (line && (tab.isEmpty() || (tab == "sonido" || tab == "sitio") && desk.sound != null && (!wide || high > 420.dp)))
+                    if (line && (tab.isEmpty() || tab == "voz" && (!wide || high > 420.dp) || (tab == "sonido" || tab == "sitio") && desk.sound != null && (!wide || high > 420.dp)))
                         VideoSoundTracks(desk, band, place.row == VideoRow.AUDIO || tab.isNotEmpty(), SOUND_ROW * (if (tab.isNotEmpty() || wide) 1 else if (high < 560.dp) 2 else 3), !shelf.busy, { to(VideoPlace(VideoRow.AUDIO)) }) { music(false) }
                 }
             }

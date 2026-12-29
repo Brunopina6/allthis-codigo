@@ -126,6 +126,8 @@ internal interface VideoPlayer {
     fun pause()
     /** Va al fotograma exacto. Si se piden muchos seguidos, el último siempre llega. */
     fun seek(t: Long)
+    /** Se está grabando la voz a la vez, o ya no. Con [quiet], sin sonido: por el altavoz se colaría en el micrófono. */
+    fun record(on: Boolean, quiet: Boolean)
     fun release()
 }
 

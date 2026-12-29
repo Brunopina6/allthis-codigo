@@ -23,6 +23,9 @@ internal class VideoFicticio : VideoFake {
         override fun play() { suena = true }
         override fun pause() { suena = false }
         override fun seek(t: Long) { check(t in 0 until planes.last().first.duration) { "$t" }; sitios += t }
+        /** Mientras se graba, si va sin sonido; null si no se graba. */
+        var callado: Boolean? = null
+        override fun record(on: Boolean, quiet: Boolean) { check(!suena) { "se avisa antes de reproducir y después de parar" }; callado = quiet.takeIf { on } }
         override fun release() { suena = false; soltado = true }
     }
     val tocadores = java.util.concurrent.CopyOnWriteArrayList<Tocador>(); val pedidas = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>(); val exportados = java.util.concurrent.CopyOnWriteArrayList<VideoPlan>()
