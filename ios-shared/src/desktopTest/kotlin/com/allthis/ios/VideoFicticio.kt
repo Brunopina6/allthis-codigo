@@ -43,6 +43,9 @@ internal class VideoFicticio : VideoFake {
         return VideoSource(path.substringAfterLast('/'), l[0].toInt(), l[1].toInt(), l[2].toLong(), l[3].toFloat(), l[4].toBoolean()) to null
     }
     override fun sound(path: String): Pair<Long?, String?> { alLeer(); return File(path).readText().removePrefix("audio;").toLongOrNull()?.let { it to null } ?: (null to "Este iPhone no puede leer ese audio.") }
+    /** Dónde se habla en cualquier audio, en segundos; null si no se puede leer. */
+    var habla: List<ClosedFloatingPointRange<Double>>? = listOf(1.0..3.0)
+    override fun levels(path: String, step: Long): List<Float>? = habla?.let { h -> (0 until sound(path).first!! / step).map { i -> val t = (i + 0.5) * step / S; if (h.any { t in it }) -20f else -70f } }
     override fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) {
         val s = info(path).first!!; val tono = File(path).readText().split(';').getOrNull(5)?.toFloatOrNull() ?: 0.55f
         if (times.size == 1) muestras.incrementAndGet() else lados += side

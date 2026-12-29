@@ -87,7 +87,7 @@ internal object VideoShelf {
         work.launch(ui) {
             var bad = false
             val note = try {
-                val (a, no) = withContext(Dispatchers.Default) { VideoProjects.takeSound(id, path) }
+                val (a, no) = withContext(Dispatchers.Default) { VideoProjects.takeSound(id, path, voice = to.voice) }
                 // Un audio elegido sigue en Archivos; una voz solo está aquí: vuelve a donde se grabó.
                 if (a == null) { bad = true; no } else putMusic(id, a, to)?.also { bad = true; withContext(Dispatchers.Default) { if (!to.voice || !VideoProjects.giveBack(id, a, path)) VideoProjects.discard(id, a) } }
             } catch (_: Exception) { bad = true; "No se ha podido traer el audio." }

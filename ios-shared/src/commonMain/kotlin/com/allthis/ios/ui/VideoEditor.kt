@@ -344,6 +344,7 @@ private fun MusicPanel(desk: VideoDesk, m: com.allthis.ios.data.VideoSound, canA
     Volume(m.volume, "musica-volumen", { v -> desk.tuneSound { it.copy(volume = v) } }, desk::settle, short = true)
     Fade(true, m.fadeIn, "musica-entrada", m.volume > 0f, { t -> desk.tuneSound { it.copy(fadeIn = t) } }, desk::settle)
     Fade(false, m.fadeOut, "musica-salida", m.volume > 0f, { t -> desk.tuneSound { it.copy(fadeOut = t) } }, desk::settle)
+    VoiceMark(desk, m)
     if (long > 0 && m.volume > 0f && m.fadeIn + m.fadeOut > long) Aside("Suena ${VideoTime.text(long)}: la subida y la bajada se acortan para caber.", "musica-justo")
     if (m.loops && long > 0) Aside("${desk.fileOf(m)} · ${desk.lapsOf(m)}", "musica-dura")
     else Aside(desk.fileOf(m) + " · " + if (long == 0L) "empieza en ${VideoTime.text(m.start)}, cuando el vídeo ya ha acabado: no se oye." else (if (m.start > 0) "empieza en ${VideoTime.text(m.start)}, " else "") + if (m.end > total) "dura ${VideoTime.text(m.to - m.from)} y se corta donde acaba el vídeo." else if (m.end < total) "acaba en ${VideoTime.text(m.end)}, antes que el vídeo." else if (m.start > 0) "y acaba con el vídeo." else "suena todo el vídeo.", "musica-dura")

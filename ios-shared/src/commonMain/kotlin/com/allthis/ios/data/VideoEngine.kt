@@ -23,11 +23,11 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
      * De [from] a [to] del archivo, desde [start] y durante [length] en el resultado. [x], [y], [w] y [h]: dónde va, en píxeles y contando desde
      * arriba, ya girado [turns] cuartos a la derecha y, con [flip], en espejo; lo que caiga fuera no se ve. [fadeIn] y [fadeOut] son del sonido y nunca se pisan.
      */
-    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null) {
+    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null, /** Lo que se baja al hablar: [Ducking.line]. */ val low: List<Pair<Long, Float>> = emptyList()) {
         /** Va a otra velocidad. */
         val sped: Boolean get() = to - from != length
         /** Su volumen, en tramos seguidos que lo cubren entero. No basta con decir cuánto vale en cada corte: iOS iría deslizándolo de uno a otro. Entre un trozo y el siguiente, [joined]. */
-        val ramps: List<Ramp> get() = Swell(fadeIn, fadeOut, length, slope).ramps(volume)
+        val ramps: List<Ramp> get() = Ducking.under(start, Swell(fadeIn, fadeOut, length, slope).ramps(volume), low)
     }
     /** Sin el color, para comparar. */
     fun bare() = copy(parts = parts.map { it.copy(color = null) })
@@ -54,7 +54,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
             return out
         }
         /** El tamaño es el del primer trozo, o con [VideoEdit.shape] el que da esa forma sin agrandar; [like] lo fija, y [exact] pide ese lado corto justo, agrandando si hace falta. Los fotogramas, los del que más tenga, hasta 60 por segundo. Null si no hay nada, o si con [exact] el largo no cabe. */
-        fun of(e: VideoEdit, sources: List<VideoSource>, side: Int = SIDE, like: VideoPlan? = null, exact: Int? = null): VideoPlan? {
+        fun of(e: VideoEdit, sources: List<VideoSource>, side: Int = SIDE, like: VideoPlan? = null, exact: Int? = null, audios: List<VideoAudio> = emptyList()): VideoPlan? {
             val by = sources.associateBy { it.file }; val l = e.clips.mapNotNull { c -> by[c.file]?.let { c to it } }; val first = l.firstOrNull()?.second ?: return null
             val c0 = l.first().first; val odd = c0.turns % 2 == 1; val fw0 = if (odd) first.height else first.width; val fh0 = if (odd) first.width else first.height
             // La forma pedida conserva el lado corto: 1920 × 1080 en 9:16 son 1080 × 1920.
@@ -65,15 +65,15 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
             if (exact != null && max(bw, bh) * k > SIDE + 4) return null
             // HEVC y H.264 guardan el color de dos en dos píxeles: medidas pares.
             fun even(v: Double) = max(2, (v * k / 2).roundToInt() * 2).let { if (exact != null) min(it, SIDE) else it }
-            val w = like?.width ?: even(bw); val h = like?.height ?: even(bh); val starts = e.copy(clips = l.map { it.first }).starts
+            val w = like?.width ?: even(bw); val h = like?.height ?: even(bh); val starts = e.copy(clips = l.map { it.first }).starts; val long = l.sumOf { it.first.length }; val low = e.duck?.let { Ducking.line(Ducking.spoken(e.sounds, audios, long), it) } ?: emptyList()
             return VideoPlan(w, h, l.minOf { it.second.frame }.coerceAtLeast(VideoTime.SECOND / 60), l.mapIndexed { i, (c, s) ->
                 val side1 = if (c.turns % 2 == 1) s.height else s.width; val side2 = if (c.turns % 2 == 1) s.width else s.height; val zx = w / side1.toFloat(); val zy = h / side2.toFloat()
                 val z = (if (c.fill) max(zx, zy) else min(zx, zy)) * c.zoom; val pw = side1 * z; val ph = side2 * z
                 // Un par de píxeles de diferencia por redondear no dejan una raya negra; agrandados, son más.
                 val near = if (exact != null) 2.5f * max(1f, (w / bw).toFloat()) else 2.5f
                 val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val (up, down) = c.fades
-                Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color)
-            }, l.sumOf { it.first.length }.let { long -> e.sounds.mapNotNull { it.heard(long) } })
+                Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color, low)
+            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } })
         }
     }
 }
@@ -110,6 +110,8 @@ internal expect object VideoEngine {
     fun info(path: String): Pair<VideoSource?, String?>
     /** Lo que dura el audio de [path], o por qué no se puede usar. */
     fun sound(path: String): Pair<Long?, String?>
+    /** Lo fuerte que suena el audio de [path] en cada [step], en dB sobre lo máximo; null si no se puede leer. */
+    fun levels(path: String, step: Long): List<Float>?
     /** Los fotogramas de [path] en [times], en JPEG y con ese lado mayor, según van saliendo. [go]: falso cuando ya no hacen falta. */
     fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit)
     /** Escribe [plan] en [out]; [dir] es la carpeta de los archivos y [bits], los que se piden por segundo para la imagen, de media. Null si ha ido bien, o el motivo. [progress], de 0 a 1. */

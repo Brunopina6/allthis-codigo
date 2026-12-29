@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Vídeo: la música y el sonido del vídeo pueden bajar solos mientras hablas (sin comprobar aún en un iPhone).
 - Vídeo: graba tu voz mientras ves el vídeo y queda en su sitio (sin comprobar aún en un iPhone).
 - Vídeo: si a un proyecto le falta un vídeo o un audio, se puede elegir otro en su lugar o quitarlo, en vez de no poder abrirlo (sin comprobar aún en un iPhone).
 - Vídeo: repetir un audio hasta el final del vídeo o hasta donde quieras (sin comprobar aún en un iPhone).

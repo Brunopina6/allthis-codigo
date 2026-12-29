@@ -19,6 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,13 +38,18 @@ import com.allthis.ios.data.Device
 import com.allthis.ios.data.PhotoExport
 import com.allthis.ios.data.SharedTemp
 import com.allthis.ios.data.Store
+import com.allthis.ios.data.VideoProjects
 import com.allthis.ios.data.VideoShelf
 import com.allthis.ios.data.VideoSound
 import com.allthis.ios.data.VideoSpot
 import com.allthis.ios.data.VideoTime
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Grabar la voz mientras se ve el vídeo. La grabadora empieza un poco antes que la imagen: por dónde va cada una se mira a la vez, y lo que sobra
@@ -130,4 +137,24 @@ internal fun VoicePanel(desk: VideoDesk, voice: VideoVoice, shelf: VideoShelf.St
             Text("Habla mientras ves el vídeo: tu voz queda donde la digas. Sin auriculares, el vídeo va sin sonido.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft)
         }
     }
+    if (took != null && kept == null) DuckSlider(desk)
+}
+
+/** A cuánto se queda lo demás (la música y el sonido de los vídeos) mientras se habla. */
+@Composable
+internal fun DuckSlider(desk: VideoDesk) { val v = desk.edit.duck ?: 1f
+    EditorSlider("Lo demás, al hablar", v, 0f..1f, if (v >= 1f) "Igual" else if (v == 0f) "Sin sonido" else "${(v * 100).roundToInt()} %", 1f, "voz-bajar", { desk.duckTo((it * 100).roundToInt() / 100f) }, desk::settle, reset = "Igual", resetLabel = "Que lo demás no baje al hablar", step = 0.05f)
+}
+
+/** Decir que un audio traído es una voz: entonces se mira dónde se habla y lo demás puede bajar. */
+@Composable
+internal fun VoiceMark(desk: VideoDesk, m: VideoSound) {
+    val talk = desk.project.audio(m.file)?.talk; val scope = rememberCoroutineScope(); var busy by remember(m.id) { mutableStateOf(false) }; var no by remember(m.id) { mutableStateOf(false) }
+    SubtleButton(if (busy) "Escuchándolo…" else if (m.voice) "No es una voz" else "Es una voz", {
+        if (m.voice) desk.voiced(m.id, false, talk.orEmpty()) else if (talk != null) desk.voiced(m.id, true, talk)
+        else { busy = true; no = false; scope.launch { val l = withContext(Dispatchers.Default) { VideoProjects.talk(desk.id, m.file) }; busy = false; if (l == null) no = true else desk.voiced(m.id, true, l) } }
+    }, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("voz-marcar"), icon = Icons.Outlined.Mic, enabled = !busy)
+    if (no) Aside("No se puede leer este audio para saber dónde se habla.", "voz-no-leida")
+    if (m.voice) { DuckSlider(desk); if (talk.orEmpty().isEmpty()) Aside("En este audio no se oye a nadie hablar, así que lo demás no baja.", "voz-callada") }
+    else if (desk.edit.duck != null && desk.edit.sounds.any { it.voice }) Aside("Baja al ${((desk.edit.duck ?: 1f) * 100).roundToInt()} % mientras se habla.", "voz-baja")
 }

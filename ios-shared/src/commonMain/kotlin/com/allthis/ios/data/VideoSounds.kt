@@ -8,9 +8,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
 
-/** Un audio traído al proyecto: una copia exacta. [name], cómo se llamaba. */
+/** Un audio traído al proyecto: una copia exacta. [name], cómo se llamaba. [talk]: dónde se habla; null si no se ha mirado. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class VideoAudio(val file: String, val duration: Long, val name: String = "")
+data class VideoAudio(val file: String, val duration: Long, val name: String = "", @EncodeDefault(EncodeDefault.Mode.NEVER) val talk: List<VideoTalk>? = null)
 
 /** A dónde va el audio que se está eligiendo: a [at], o en el sitio del sonido [swap]; si ya no está, también a [at]. [lead]: lo que se quita del principio. [voice]: se ha grabado aquí, hablando. */
 data class VideoSpot(val at: Long = 0, val swap: Int? = null, val lead: Long = 0, val voice: Boolean = false)

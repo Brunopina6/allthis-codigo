@@ -1,5 +1,13 @@
 # Progreso
 
+## 29-dic-2026 · Vídeo 4e, segunda parte: bajar la música al hablar (hecho en el PC, sin oír en iOS)
+- «Lo demás, al hablar»: la música y el sonido de los vídeos bajan al tanto por ciento elegido mientras se habla, y vuelven a subir. Baja un quinto de segundo antes de la primera palabra y sube en medio segundo; respirar no la hace subir.
+- Dónde se habla sale de medir la grabación: lo que destaca de su propio ruido de fondo. No distingue una voz de otro sonido fuerte. Un audio traído también vale: «Es una voz».
+- Se oye al momento, sin preparar otra vez el vídeo, y la vista previa y el archivo usan las mismas cuentas. Un proyecto que lo use pasa a la versión 5: una versión anterior dice que no puede abrirlo y no lo toca.
+- Límite: no se mira si se habla dentro de los propios vídeos, solo en los audios de voz.
+- Pruebas en Windows: `VideoVozTest` 10, `CasosDeVideoTest` 3 con el caso nuevo «bajar al hablar», y las de vídeo de alrededor, bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
+- **Pendiente:** el caso en el iPhone simulado, y oírlo en el iPhone 13 Pro Max.
+
 ## 29-dic-2026 · Vídeo 4e, primera parte: grabar la voz (hecho en el PC, sin probar con un micrófono de verdad)
 - Audio → «Grabar voz»: se habla viendo el vídeo, desde la marca, y la voz queda en su fila donde se dijo. Se escucha, se repite la toma, se quita, y se mueve, recorta y exporta como cualquier otro audio.
 - Para que encaje, se mira a la vez por dónde van la grabadora y el vídeo, y se quita lo que sobra del principio, contando lo que iOS dice que tarda el micrófono. Si el vídeo se para a medias, se avisa.
@@ -7,7 +15,7 @@
 - Lo grabado se guarda si acaba el vídeo, si se sale, si la app pasa a segundo plano o si una llamada lo corta. Si el proyecto no se deja guardar, la voz se conserva mientras no se cierre AllThis, para reintentarlo.
 - Límites: sin cuenta atrás; si iOS cierra la app a mitad de la grabación, esa toma se pierde. La grabadora de notas de voz funciona como antes.
 - Pruebas en Windows, con una grabadora de mentira: `VideoVozTest` 6, las de vídeo (117) y `TodasLasPantallasTest` 3, bien. Capturas a 320 y 430 y con letra al 200 %. Compila para iPhone y simulador.
-- **Pendiente en el iPhone 13 Pro Max:** oír si la voz encaja con la imagen, con altavoz y con auriculares, y una llamada en medio. Falta la segunda parte de 4e: bajar la música al hablar.
+- **Pendiente en el iPhone 13 Pro Max:** oír si la voz encaja con la imagen, con altavoz y con auriculares, y una llamada en medio.
 
 ## 29-dic-2026 · Vídeo 4d, segunda parte: un archivo que falta (hecho en el PC)
 - Antes, si faltaba la copia de un vídeo o de un audio, el proyecto no se podía abrir. Ahora se abre una pantalla que dice cuál falta y dónde se usa, y deja elegir otro en su lugar o quitarlo del montaje.

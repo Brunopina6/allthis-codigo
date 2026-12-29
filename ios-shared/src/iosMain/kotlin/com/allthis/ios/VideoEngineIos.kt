@@ -35,7 +35,10 @@ import kotlin.concurrent.Volatile
 import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.autoreleasepool
+import kotlinx.cinterop.get
 import kotlinx.cinterop.useContents
+import platform.AVFAudio.AVAudioFile
+import platform.AVFAudio.AVAudioPCMBuffer
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFoundation.*
@@ -68,6 +71,7 @@ import platform.darwin.dispatch_get_global_queue
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_time
 import platform.posix.usleep
+import kotlin.math.log10
 import kotlin.math.roundToInt
 
 private const val SCALE = VideoTime.SECOND.toInt()
@@ -120,7 +124,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
     /** Null si todo suena tal cual. */
     fun mix(plan: VideoPlan): AVMutableAudioMix? {
         val l = plan.parts.filterIndexed { i, _ -> i in heard }
-        if (l.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
+        if (l.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L && it.low.isEmpty() } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
         val all = plan.heard.zip(added) { h, t -> AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t).apply {
             level(listOf(h.start to h.ramps))
         } }.toMutableList()
@@ -275,6 +279,18 @@ internal actual object VideoEngine {
         val a = asset(path); if (a.hasProtectedContent()) return@autoreleasepool null to "Ese audio está protegido y no se puede usar."
         val s = a.first(AVMediaTypeAudio); if (s == null || !a.isPlayable() || !a.isComposable()) return@autoreleasepool null to "Este iPhone no puede leer ese audio."
         val long = s.timeRange.useContents { CMTimeMake(duration.value, duration.timescale) }; if (!known(long)) null to "No se sabe cuánto dura ese audio." else ticks(long) to null
+    }
+
+    actual fun levels(path: String, step: Long): List<Float>? = autoreleasepool {
+        val f = runCatching { AVAudioFile(forReading = NSURL.fileURLWithPath(path), error = null) }.getOrNull() ?: return@autoreleasepool null
+        val form = f.processingFormat; val n = (form.sampleRate * step / VideoTime.SECOND).roundToInt().coerceAtLeast(1); val ch = form.channelCount.toInt(); if (ch < 1) return@autoreleasepool null
+        val b = AVAudioPCMBuffer(pCMFormat = form, frameCapacity = n.toUInt()); val out = mutableListOf<Float>()
+        while (f.framePosition < f.length) {
+            if (!f.readIntoBuffer(b, frameCount = n.toUInt(), error = null)) break; val got = b.frameLength.toInt(); if (got == 0) break; val data = b.floatChannelData ?: return@autoreleasepool null
+            var sum = 0.0; for (c in 0 until ch) { val p = data[c] ?: continue; for (i in 0 until got) { val v = p[i * b.stride.toInt()].toDouble(); sum += v * v } }
+            out += (10 * log10((sum / (got.toDouble() * ch)).coerceAtLeast(1e-10))).toFloat()
+        }
+        out.ifEmpty { null }
     }
 
     actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) = autoreleasepool {

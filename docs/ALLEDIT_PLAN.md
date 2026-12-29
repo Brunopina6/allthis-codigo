@@ -149,7 +149,7 @@ En la app no saldrá ningún botón marcado con ○ hasta que su función guarde
 | Menú | Se abre en | Disponible hoy | Reutilizable de Diseño | Pendiente o condicionado | Deshacer | Cómo se comprueba |
 |---|---|---|---|---|---|---|
 | Editar | Fila de abajo, o tocando un trozo | Dividir, empezar y acabar aquí, principio y final por fotogramas, mover, duplicar, quitar; velocidad ×0,25–×4; volumen; encuadre (entero o llenar, ampliar 100–400 %, posición, girar, espejo) | — | Curvas de velocidad, marcha atrás, congelar, recorte libre | Sí | Duración y orden de lo exportado, con varios trozos y sonido |
-| Audio | Fila de abajo, o su pista | Hasta 12 audios desde Archivos: mover, recortar, dividir, duplicar, volumen, subida y bajada (0–5 s), repetir, cambiar, quitar. Sonido de cada trozo | — | Forma de onda (V1); bajar la música al hablar (4e). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
+| Audio | Fila de abajo, o su pista | Hasta 12 audios desde Archivos: mover, recortar, dividir, duplicar, volumen, subida y bajada (0–5 s), repetir, cambiar, quitar. Sonido de cada trozo | — | Forma de onda (V1). Sin catálogo de canciones | Sí | Niveles y tiempos medidos en el archivo |
 | Texto | Fila de abajo, o su pista | Nada | Letra, tamaño, color, contorno, sombra, alineación, textos con diseño | Capas de vídeo con tiempo propio (4f); animaciones después | Sí, al hacerlo | El fotograma exportado coincide con la vista previa |
 | Efectos | Fila de abajo | Nada en vídeo (en foto, 17 luces y texturas, 10 marcos, grano, viñeta) | — | Necesita 4f y medir velocidad en iPhone | Sí, al hacerlo | Lo mismo, y tiempo de exportación |
 | Superposición | Fila de abajo | Nada | Tamaño, giro, posición, opacidad | Segunda pista de vídeo o foto (4f, 4g) | Sí, al hacerlo | Máximo de capas medido en iPhone |
@@ -235,6 +235,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo: repetir un audio (4d) | No | Sí | No: el caso está escrito, sin ejecutar | No |
 | Vídeo: cambiar o quitar un archivo que falta (4d) | No | Sí | No | No |
 | Vídeo: grabar la voz (4e) | No | Sí | No | No: hay que medir si encaja con la imagen |
+| Vídeo: bajar la música al hablar (4e) | No | Sí | No: el caso está escrito, sin ejecutar | No |
 | Vídeo: aspecto nuevo, Exportar arriba, fila de música, pantalla completa | No | Sí | No | No |
 | Foto: recorte, color, filtros, efectos, zonas, fondo, RAW, lotes | Sí | Sí | En parte, dentro de la prueba de capas | No |
 | Foto: capas, otra foto, logos, letras propias, plantillas | No | Sí | Sí (52408403960) | No |
@@ -245,8 +246,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Editor | Falta | Qué se reutiliza | Entrega |
 |---|---|---|---|
-| Vídeo | Bajar la música cuando se habla | Tramos de volumen | **4e, segunda parte: la siguiente** |
-| Vídeo | Foto encima; **texto, pegatinas y formas con su tiempo** | El dibujo y el catálogo de Diseño | 4f |
+| Vídeo | Foto encima; **texto, pegatinas y formas con su tiempo** | El dibujo y el catálogo de Diseño | **4f: la siguiente** |
 | Vídeo | Vídeo encima, con varias pistas a la vista; modos de fusión | Pintor propio y encuadre | 4g |
 | Vídeo | Transiciones variadas con duración | Pintor propio | 4h |
 | Vídeo | Croma | Tablas de color, cuando guarden la transparencia | 4i |
@@ -311,9 +311,9 @@ Aparte y sin botones. Cada una necesita su evaluación de licencia, compatibilid
   desplaza sola la línea de tiempo; sin catálogo de canciones.
 - **Prueba:** cuentas y pantallas en el PC, a 320 y 430 y con letra al 200 %; varios tonos medidos en el simulador. En el iPhone, pendiente.
 
-Hecho en el PC después: 4d (repetir, y cambiar un archivo que falta).
+Hecho en el PC después: 4d (repetir, y cambiar un archivo que falta) y 4e (grabar voz, y bajar lo demás al hablar).
 
-Después: 4e, 4f, 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
+Después: 4f, 4g, 4s, 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
 
 Referencia para títulos y transiciones: [cinetic](https://github.com/Leonxlnx/cinetic), propuesta por Bruno. Es una guía para crear piezas con código en un ordenador, no un motor
 de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin usar su música ni sus recursos.

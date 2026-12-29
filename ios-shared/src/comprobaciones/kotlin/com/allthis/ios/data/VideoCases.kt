@@ -65,6 +65,8 @@ interface VideoLab {
     fun film(f: CaseFilm): VideoSource
     /** Un tono que empieza en el segundo [from] de su archivo. */
     fun wav(file: String, hz: Int, seconds: Int, from: Double = 0.0): VideoAudio
+    /** Lo fuerte que suena, medido por el motor: [VideoEngine.levels]. */
+    fun levels(a: VideoAudio): List<Float>?
     /** El archivo de [f] tal cual, sin pasar por el montaje. */
     fun source(f: CaseFilm): CaseTake
     /** La vista previa de los primeros y, sin volver a cargar, la de cada uno de los demás, que tienen los mismos cortes. */
@@ -241,6 +243,18 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         val r = plan(base.sound(lab.wav("llena.wav", 2100, 1), 0.5f).loopSound(1, true)); both("repetido sin silencios", r) { n, k, _ -> val z = k.sound ?: return@both tell(false, "$n: no tiene sonido"); for (t in 1..2) { val u = (-2..2).map { z.level(2100, (t + it / 100.0).t(), 0.02) }; tell(u.all { near(it, -6.02, 3.0) }, "$n: sin hueco al volver a empezar en $t s: ${u.map { it.db() }}") } }
     }
 
+    /** La voz es un tono que empieza en el segundo 1 de su archivo: ahí baja lo demás, y después vuelve. */
+    private fun ducked() {
+        val raw = lab.wav("voz.wav", 3100, 2, 1.0); val db = lab.levels(raw); if (db == null) return tell(false, "bajar al hablar: no se puede medir la voz"); val talk = Ducking.talk(db); val voice = raw.copy(talk = talk)
+        tell(talk.size == 1 && abs((talk[0].from - s).ms()) <= 60 && abs((talk[0].to - 2 * s).ms()) <= 60, "bajar al hablar: se oye la voz de ${talk.map { "${it.from.ms()} a ${it.to.ms()}" }} ms (tiene que ser de 1000 a 2000)")
+        val base = VideoEdit(listOf(clip(1, a, 0.0, 1.5), clip(2, b, 0.0, 1.5))).sound(lab.wav("fondo.wav", song, 6), 0.5f).sound(voice, 0.8f, voice = true).copy(duck = 0.25f); val p = VideoPlan.of(base, made.values.toList(), audios = listOf(voice))!!; val whole = VideoPlan.of(base.copy(duck = null), made.values.toList(), audios = listOf(voice))!!
+        tell(p.sameCuts(whole), "bajar al hablar: ponerlo no obliga a preparar el vídeo otra vez")
+        fun check(n: String, q: VideoPlan, k: CaseTake, low: Double) { seen(n, q, k); val z = k.sound ?: return tell(false, "$n: no tiene sonido"); val db = { v: Double -> 20 * log10(v) }
+            val at = listOf(Triple(song, 0.5, 0.5), Triple(song, 1.25, 0.5 * low), Triple(song, 1.75, 0.5 * low), Triple(song, 2.8, 0.5), Triple(500, 0.5, 1.0), Triple(500, 1.25, low), Triple(800, 1.75, low), Triple(800, 2.8, 1.0), Triple(3100, 1.5, 0.8)); val v = at.map { (hz, t, _) -> z.level(hz, t.t()) }
+            tell(v.zip(at).all { (o, w) -> near(o, db(w.third), 1.0) }, "$n: ${v.map { it.db() }} (tiene que ser ${at.map { db(it.third).db() }})"); tell(z.peak < 0.95, "$n: no se satura (${(z.peak * 100).roundToInt()} %)") }
+        val (x, y) = lab.preview(listOf(whole, p)); check("sin bajar al hablar, vista previa", whole, x, 1.0); check("bajar al hablar, vista previa", p, y, 0.25); check("bajar al hablar, exportado", p, lab.export(p), 0.25)
+    }
+
     private fun color() {
         val e = VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, b, 0.0, 1.0), clip(3, c, 0.0, 1.0))); val bare = plan(e); val some = plan(e.dress(1) { it.copy(color = PhotoEdit(exposure = 0.3f)) })
         val shots = lab.preview(listOf(bare, some, bare)) + lab.export(bare) + lab.export(some); val (x, y, z) = shots
@@ -251,7 +265,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. */
     fun run(): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "color" to ::color)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color)
         for ((name, f) in steps) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

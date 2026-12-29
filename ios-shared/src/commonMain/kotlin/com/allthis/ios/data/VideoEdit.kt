@@ -113,6 +113,8 @@ data class VideoEdit(
     val clips: List<VideoClip> = emptyList(), /** «9:16»; null, la del primer trozo. */ val shape: String? = null,
     /** Lo que suena además de los trozos. No se escribe si no hay: un proyecto sin ello se guarda como siempre. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val sounds: List<VideoSound> = emptyList(),
+    /** A qué parte de su volumen baja todo lo demás mientras se habla; null, no baja. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val duck: Float? = null,
 ) {
     val duration: Long get() = clips.sumOf { it.length }
     fun index(id: Int?) = clips.indexOfFirst { it.id == id }
@@ -172,7 +174,7 @@ data class VideoEdit(
     fun sane(sources: List<VideoSource>, audios: List<VideoAudio> = emptyList()): VideoEdit {
         val seen = mutableSetOf<Int>(); var next = fresh(); val ids = mutableSetOf<Int>()
         val heard = sounds.take(VideoSound.MOST).mapNotNull { m -> val a = audios.firstOrNull { it.file == m.file } ?: return@mapNotNull null; val to = m.to.coerceIn(0, a.duration); m.copy(from = m.from.coerceIn(0, to), to = to).clamped().takeIf { it.to > it.from && ids.add(it.id) } }
-        return copy(sounds = heard, shape = shape?.takeIf { it in SHAPES }, clips = clips.take(LIMIT).mapNotNull { c ->
+        return copy(sounds = heard, duck = duck?.takeIf { it in 0f..1f && it < 1f }, shape = shape?.takeIf { it in SHAPES }, clips = clips.take(LIMIT).mapNotNull { c ->
             val s = sources.firstOrNull { it.file == c.file } ?: return@mapNotNull null
             val v = if (c.speed.isNaN()) 1f else c.speed.coerceIn(VideoClip.SLOWEST, VideoClip.FASTEST); val to = c.to.coerceIn(0, s.duration); val from = c.from.coerceIn(0, to)
             val id = if (c.id > 0 && seen.add(c.id)) c.id else { while (!seen.add(next)) next++; next }

@@ -18,6 +18,7 @@ import com.allthis.ios.data.VideoSound
 import com.allthis.ios.data.VideoShelf
 import com.allthis.ios.data.VideoSource
 import com.allthis.ios.data.VideoSpot
+import com.allthis.ios.data.VideoTalk
 import com.allthis.ios.data.VideoTime
 import com.allthis.ios.data.duplicateSound
 import com.allthis.ios.data.hear
@@ -63,7 +64,8 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     var bare by mutableStateOf(false); private set
     val id = first.id
     val edit: VideoEdit get() = live ?: project.edit
-    val plan by derivedStateOf { VideoPlan.of(project.edit, project.sources, VIEW) }
+    val plan by derivedStateOf { planOf(project.edit) }
+    private fun planOf(e: VideoEdit) = VideoPlan.of(e, project.sources, VIEW, audios = project.audios)
     val frame: Long get() = plan?.frame ?: 8_000
     private val last: Long get() = max(0, project.edit.duration - frame)
     /** Más allá no hay fotograma. */
@@ -165,10 +167,14 @@ internal class VideoDesk(first: VideoProject, error: String?) {
         if (trim != null || hold != null || ear != null) settle(); val i = grip ?: here?.first ?: return; bare = false; val was = live ?: project.edit; val e = was.dress(i, f); grip = i
         // El color, tal cual hasta soltar: recortado en cada paso, un tinte que pasa por cero perdería su tono.
         live = was.clips.getOrNull(i)?.let(f)?.color.let { c -> e.copy(clips = e.clips.mapIndexed { n, x -> if (n == i) x.copy(color = c) else x }) }
-        VideoPlan.of(e, project.sources, VIEW)?.let(::dress)
+        planOf(e)?.let(::dress)
     }
+    /** A cuánto baja lo demás mientras se habla, con el dedo puesto; al soltar, [settle]. */
+    fun duckTo(v: Float) { if (trim != null || hold != null || grip != null || ear != null) settle(); bare = false; val e = (live ?: project.edit).copy(duck = v.takeIf { it < 1f }); live = e; planOf(e)?.let(::dress) }
+    /** [id] es una voz, o ya no; [talk], dónde se habla en su archivo. */
+    fun voiced(id: Int, on: Boolean, talk: List<VideoTalk>) { settle(); val m = project.edit.soundOf(id) ?: return; project = project.copy(audios = project.audios.map { if (it.file == m.file) it.copy(talk = talk) else it }); change(project.edit.hear(id) { it.copy(voice = on) }, at) }
     /** Lo mismo que [tune], con el sonido elegido. */
-    fun tuneSound(f: (VideoSound) -> VideoSound) { val e = hearing(false) { e, id -> e.hear(id, f) } ?: return; VideoPlan.of(e, project.sources, VIEW)?.let(::dress) }
+    fun tuneSound(f: (VideoSound) -> VideoSound) { val e = hearing(false) { e, id -> e.hear(id, f) } ?: return; planOf(e)?.let(::dress) }
     /** Cuándo empieza y qué parte suena, con el dedo puesto: al soltar se prepara otra vez el vídeo, y la marca no se mueve. */
     fun moveSound(t: Long) { hearing(true) { e, id -> e.placeSound(id, t) } }
     fun trimSound(left: Boolean, t: Long) { hearing(true) { e, id -> e.soundOf(id)?.let { m -> project.audio(m.file) }?.let { e.trimSound(id, left, t, it.duration) } ?: e } }

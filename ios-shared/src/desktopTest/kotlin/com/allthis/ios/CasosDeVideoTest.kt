@@ -26,6 +26,7 @@ class CasosDeVideoTest {
     private class Ideal(val flaw: Flaw) : VideoLab {
         private val s = VideoTime.SECOND.toDouble(); private val films = mutableMapOf<String, CaseFilm>(); private val songs = mutableMapOf<String, Pair<Int, Double>>()
         override fun film(f: CaseFilm): VideoSource { films[f.file] = f; return VideoSource(f.file, CaseFrame.W, CaseFrame.H, f.seconds * VideoTime.SECOND, 30f, f.hz != null) }
+        override fun levels(a: VideoAudio) = (0 until a.duration / (VideoTime.SECOND / 20)).map { if ((it + 0.5) / 20 >= songs.getValue(a.file).second) -17f else -100f }
         override fun wav(file: String, hz: Int, seconds: Int, from: Double): VideoAudio { songs[file] = hz to from; return VideoAudio(file, seconds * VideoTime.SECOND) }
         private fun picture(at: Long, corners: String, n: Int, plus: Int = 0): CaseFrame { val px = CaseFrame.paint(corners, n); return CaseFrame.of(at) { x, y -> val i = ((y * CaseFrame.H).toInt() * CaseFrame.W + (x * CaseFrame.W).toInt()) * 4; (2 downTo 0).map { minOf(255, (px[i + it].toInt() and 255) + plus) } } }
         override fun source(f: CaseFilm) = CaseTake(f.seconds * VideoTime.SECOND, (0 until f.seconds * 30).map { picture(it * VideoTime.SECOND / 30, f.corners, it) }, sound(f.seconds.toDouble()) { t, side -> if (t in f.from..f.to && (side == 0 || !f.left)) wave(f.hz!!, t) else 0.0 })

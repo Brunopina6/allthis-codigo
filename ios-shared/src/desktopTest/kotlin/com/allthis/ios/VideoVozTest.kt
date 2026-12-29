@@ -20,6 +20,14 @@ import com.allthis.ios.VideoFicticio.Companion.S
 import com.allthis.ios.VideoFicticio.Companion.archivo
 import com.allthis.ios.VideoFicticio.Companion.audio
 import com.allthis.ios.data.Device
+import com.allthis.ios.data.Ducking
+import com.allthis.ios.data.VideoAudio
+import com.allthis.ios.data.VideoEdit
+import com.allthis.ios.data.VideoPlan
+import com.allthis.ios.data.VideoTalk
+import com.allthis.ios.data.hear
+import com.allthis.ios.data.loopSound
+import com.allthis.ios.data.sound
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.VideoEngine
 import com.allthis.ios.data.VideoPicker
@@ -104,11 +112,42 @@ class VideoVozTest {
         assertEquals(q.history, g.history); assertEquals(m, sonidos[0]); assertEquals(1f to S / 2, sonidos[1].let { it.volume to it.from }); assertTrue("\"voice\"" !in File(VideoProjects.dir(p.id), "proyecto.json").readText().substringBefore("\"voice\":true"))
     }
 
+    // --- Bajar lo demás al hablar ---
+    @Test fun dondeSeHabla() { val q = -70f; val h = -20f; fun l(vararg p: Pair<Int, Float>) = p.flatMap { (n, v) -> List(n) { v } }
+        val e = Ducking.STEP
+        assertEquals(listOf(VideoTalk(20 * e, 60 * e)), Ducking.talk(l(20 to q, 40 to h, 40 to q))); assertEquals(1, Ducking.talk(l(20 to q, 20 to h, 10 to q, 20 to h, 20 to q)).size, "respirar no es callarse"); assertEquals(2, Ducking.talk(l(20 to q, 20 to h, 20 to q, 20 to h, 20 to q)).size)
+        assertTrue(Ducking.talk(l(100 to q)).isEmpty()); assertTrue(Ducking.talk(emptyList()).isEmpty()); assertEquals(listOf(VideoTalk(0, 100 * e)), Ducking.talk(l(50 to -20f, 50 to -24f)), "sin silencios, todo es voz"); assertTrue(Ducking.talk(l(60 to q, 1 to h, 39 to q)).isEmpty(), "un golpe no es hablar")
+        // Con ruido de fondo alto, lo que destaca.
+        assertEquals(listOf(VideoTalk(30 * e, 60 * e)), Ducking.talk(l(30 to -40f, 30 to -15f, 40 to -40f))) }
+
+    /** Al azar: los tramos cubren lo mismo, sin saltos nuevos y nunca más fuerte que sin bajar. */
+    @Test fun losTramosCubrenLoMismo() { val r = kotlin.random.Random(5); repeat(400) {
+        val m = VideoAudio("audio-1.mp3", 30 * S); var t = 0L; val talk = List(r.nextInt(0, 5)) { val a = t + r.nextLong(0, 3 * S); t = a + r.nextLong(S / 10, 3 * S); VideoTalk(a, t).also { t += S } }.filter { it.to <= 30 * S }; val v = VideoAudio("audio-2.m4a", 30 * S, talk = talk); val s = com.allthis.ios.data.VideoSource("video-a.mov", 1920, 1080, 60 * S, 30f); val low = listOf(0f, 0.3f, 0.7f).random(r)
+        var e = VideoEdit().add(s).sound(m, 0.8f, r.nextLong(0, 9 * S)).hear(1) { it.copy(fadeIn = r.nextLong(0, 5 * S), fadeOut = r.nextLong(0, 5 * S)) }.sound(v, 1f, r.nextLong(0, 20 * S), lead = r.nextLong(0, 5 * S), voice = true); e = e.split(r.nextLong(S, 50 * S)) { S / 30 } ?: e; if (r.nextBoolean()) e = e.loopSound(1, true)
+        fun p(x: VideoEdit) = VideoPlan.of(x, listOf(s), audios = listOf(m, v))!!
+        val a = p(e); val b = p(e.copy(duck = low)); fun en(l: List<VideoPlan.Ramp>, at: Long) = l.last { it.at <= at }.let { it.a + (it.b - it.a) * ((at - it.at) / it.length.toFloat()) }
+        val said = Ducking.spoken(e.sounds, listOf(m, v), a.duration)
+        for ((x, y, start) in a.parts.indices.map { Triple(a.parts[it].ramps, b.parts[it].ramps, a.parts[it].start) } + listOf(Triple(a.heard[0].ramps, b.heard[0].ramps, a.heard[0].start))) { var u = 0L; for (q in y) { assertEquals(u, q.at); assertTrue(q.length > 0 && q.a in 0f..1f && q.b in 0f..1f); u += q.length }; assertEquals(x.sumOf { it.length }, u)
+            repeat(20) { val at = r.nextLong(0, u); val here = said.any { start + at in it.from until it.to }; val far = said.none { start + at in it.from - Ducking.DOWN..it.to + Ducking.UP }; val w = en(x, at); val z = en(y, at); assertTrue(z <= w + 0.02f, "$z de $w"); if (here) assertTrue(abs(z - w * low) < 0.02f, "$z de ${w * low}") else if (far) assertTrue(abs(z - w) < 0.02f, "$z de $w") } }
+        assertEquals(a.heard[1].ramps, b.heard[1].ramps, "la voz no se baja a sí misma") } }
+
+    /** La música baja donde se habla, se ve y se exporta igual, y se guarda; una versión anterior no lo abre. */
+    @Test fun bajaLaMusicaAlHablar() { p = VideoProjects.score(p, VideoProjects.takeSound(p.id, audio(60.0, "Canción.mp3")).first!!)!!; VideoProjects.save(p).getOrThrow(); en {
+        voz(); toca("voz-grabar"); pasa(S, 1.0); toca("voz-parar"); guardada(); assertEquals(listOf(VideoTalk(S, 3 * S)), g.audios[1].talk); val pasos = g.history.states.size; val planes = f.t.planes.size
+        onNodeWithTag("voz-bajar").let { n -> runCatching { n.performScrollTo() }; n.performSemanticsAction(SemanticsActions.SetProgress) { it(0.3f) } }; waitForIdle(); assertEquals(0.3f, g.edit.duck); assertEquals(pasos + 1, g.history.states.size); assertEquals(planes, f.t.planes.size, "se oye al momento, sin preparar nada")
+        val l = f.t.aspectos.last(); fun v(r: List<VideoPlan.Ramp>, t: Long) = r.last { it.at <= t }.let { it.a + (it.b - it.a) * ((t - it.at) / it.length.toFloat()) }
+        val m = l.heard[0]; assertEquals(listOf(1f, 0.3f, 1f), listOf(S / 2, 2 * S, 5 * S).map { v(m.ramps, it) / m.ramps[0].a }); assertEquals(0.3f, v(l.parts[0].ramps, 2 * S)); assertEquals(1f, v(l.heard[1].ramps, 2 * S))
+        assertTrue("\"version\":5" in File(VideoProjects.dir(p.id), "proyecto.json").readText()); toca("voz-bajar-quitar"); assertNull(g.edit.duck) } }
+
+    /** Un audio traído también puede ser la voz. */
+    @Test fun unAudioTraidoEsLaVoz() { p = VideoProjects.score(p, VideoProjects.takeSound(p.id, audio(8.0, "Nota.m4a")).first!!)!!; VideoProjects.save(p).getOrThrow(); assertNull(g.audios[0].talk); en {
+        toca("editor-grupo-audio"); toca("editor-grupo-musica"); f.habla = null; toca("voz-marcar"); waitUntil(timeoutMillis = 10_000) { hay("voz-no-leida") }; assertTrue(!sonidos[0].voice); f.habla = emptyList(); toca("voz-marcar"); waitUntil(timeoutMillis = 10_000) { hay("voz-callada") }; assertTrue(sonidos[0].voice && hay("voz-bajar")); toca("voz-marcar"); assertTrue(!sonidos[0].voice && !hay("voz-bajar")) } }
+
     @Test fun cabeYSeCaptura() { val mal = mutableListOf<String>()
         for ((w, alto) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) { val n = "video_voz_${w}_letra${(l * 100).toInt()}"; en(w, alto, l, 2f) {
             fun foto(t: String) { waitForIdle(); if (System.getenv("SIN_CAPTURAS") == null) File(out, "${n}_$t.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
             fun mira(vararg ts: String) { for (t in ts) { val c = onNodeWithTag(t).performScrollTo().fetchSemanticsNode().boundsInRoot; if (c.left < 0 || c.right > w * 2 + 1 || c.height < 87) mal += "$n $t $c" } }
-            voz(); mira("voz-grabar"); foto("antes"); toca("voz-grabar"); pasa(2 * S, 2.0); waitForIdle(); mira("voz-parar"); foto("grabando"); toca("voz-parar"); guardada(); mira("voz-grabar", "voz-escuchar", "voz-otra", "voz-quitar"); onNodeWithTag("voz-grabar").performScrollTo(); foto("hecha"); toca("voz-quitar") } }
+            voz(); mira("voz-grabar"); foto("antes"); toca("voz-grabar"); pasa(2 * S, 2.0); waitForIdle(); mira("voz-parar"); foto("grabando"); toca("voz-parar"); guardada(); mira("voz-grabar", "voz-escuchar", "voz-otra", "voz-quitar", "voz-bajar"); onNodeWithTag("voz-grabar").performScrollTo(); foto("hecha"); toca("voz-quitar") } }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
     }
 }

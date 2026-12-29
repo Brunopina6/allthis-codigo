@@ -55,6 +55,7 @@ object VideoCutsCheck {
     private class Phone(val say: (String) -> Unit) : VideoLab {
         private var n = 0
 
+        override fun levels(a: VideoAudio) = VideoEngine.levels("$dir/${a.file}", Ducking.STEP)
         override fun wav(file: String, hz: Int, seconds: Int, from: Double): VideoAudio { tone(file, hz, seconds, 48_000, 2, from = from); val (long, no) = VideoEngine.sound("$dir/$file"); return VideoAudio(file, long ?: error("$file: $no")) }
 
         /** Imagen en H.264 y, si suena, el tono sin comprimir: así el archivo de prueba no añade retrasos suyos. */
