@@ -17,12 +17,13 @@ final class PaintInstruction: NSObject, AVVideoCompositionInstructionProtocol, @
     let timeRange: CMTimeRange
     let requiredSourceTrackIDs: [NSValue]?
     let enablePostProcessing = false
-    /// Lo mismo durante todo el trozo.
-    let containsTweening = false
+    /// Cierto en una transición: la imagen cambia aunque los vídeos no se muevan.
+    let containsTweening: Bool
     let passthroughTrackID: CMPersistentTrackID = kCMPersistentTrackID_Invalid
 
     init(job: VideoJob) {
         self.job = job
+        containsTweening = job.moves
         timeRange = CMTimeRange(start: CMTime(value: job.start, timescale: job.scale), duration: CMTime(value: job.length, timescale: job.scale))
         requiredSourceTrackIDs = job.tracks.map { NSNumber(value: $0.int32Value) }
         super.init()

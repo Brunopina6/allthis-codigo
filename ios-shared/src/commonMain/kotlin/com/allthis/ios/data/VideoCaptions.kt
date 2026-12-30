@@ -52,12 +52,15 @@ data class VideoCaptions(val lines: List<VideoCaption>, val style: CaptionStyle 
 /** Uno que se ve, de [from] a [to] del resultado. */
 data class ShownCaption(val id: Int, val from: Long, val to: Long, val text: String)
 
-/** Los que se ven, en orden y sin pisarse: cada uno acaba, como tarde, donde empieza el siguiente. */
+/** Los que se ven, en orden y sin pisarse: cada uno acaba, como tarde, donde empieza el siguiente. Si coinciden por una transición, se reparten el rato: ninguno se pierde. */
 internal fun VideoEdit.captionTimes(): List<ShownCaption> { val l = captions?.lines ?: return emptyList(); val spots = clips.indices.associateBy { clips[it].id }; val all = duration
     val seen = l.mapNotNull { x -> val i = spots[x.clip] ?: return@mapNotNull null; val c = clips[i]; if (x.at >= c.to) return@mapNotNull null
         // Con el principio recortado se ve lo que quede de él.
-        val a = start(i) + ((x.at - c.from) / c.speed.toDouble()).roundToLong(); val from = max(a, start(i)); val to = min(a + x.length, all); if (to - from < SLACK) null else ShownCaption(x.id, from, to, x.text) }.sortedBy { it.from }
-    return seen.mapIndexedNotNull { n, s -> val next = seen.getOrNull(n + 1)?.from; if (next == null || next >= s.to) s else s.copy(to = next).takeIf { it.to - it.from >= SLACK } } }
+        val a = start(i) + ((x.at - c.from) / c.speed.toDouble()).roundToLong(); val from = max(a, start(i)); val to = min(a + x.length, all); if (to - from < SLACK) null else i to ShownCaption(x.id, from, to, x.text) }.sortedWith(compareBy({ it.second.from }, { it.first })).toMutableList()
+    for (n in 0 until seen.lastIndex) { val (i, s) = seen[n]; val (j, z) = seen[n + 1]; if (i == j || z.from >= s.to) continue
+        // Solo lo que dura la transición, y sin pasar del que venga después.
+        val both = max(i, j).let { start(it) + laps[it] }; val end = min(min(min(s.to, z.to), both), seen.getOrNull(n + 2)?.second?.from ?: all); if (end <= z.from) continue; val half = (z.from + end) / 2; seen[n] = i to s.copy(to = half); seen[n + 1] = j to z.copy(from = half) }
+    return seen.mapIndexedNotNull { n, (_, s) -> val next = seen.getOrNull(n + 1)?.second?.from; if (next == null || next >= s.to) s else s.copy(to = next).takeIf { it.to - it.from >= SLACK } } }
 
 /** El número del subtítulo [id] entre las capas del vídeo ([VideoPlan.over]). */
 internal fun captionLayer(id: Int) = 1_000_000_000 + id

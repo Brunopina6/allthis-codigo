@@ -215,6 +215,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "sitio" -> SoundPlacePanel(desk)
                     "voz" -> VoicePanel(desk, voice, shelf)
                     "encuadre" -> FramePanel(desk)
+                    "transicion" -> PassPanel(desk)
                     "formato" -> ShapePanel(desk)
                     "tiempo" -> LayerTimePanel(desk, layers)
                     "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE
@@ -248,7 +249,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 Column(Modifier.fillMaxWidth()) {
                     if (line && apart || curve || list) VideoClock(desk, Modifier.padding(start = 16.dp, top = 2.dp))
                     if (line) Box {
-                        VideoTimeline(desk, band, tall = if (low) VIDEO_ROW_LOW else VIDEO_ROW, chosen = place.clip, clear = if (apart) 0f else clear) { if (tab.isEmpty() || tab == "formato") to(VideoPlace(VideoRow.CLIP)) }
+                        VideoTimeline(desk, band, tall = if (low) VIDEO_ROW_LOW else VIDEO_ROW, chosen = place.clip, clear = if (apart) 0f else clear, onCut = if (com.allthis.ios.data.VideoEngine.paints && (tab.isEmpty() || tab == "transicion")) ({ i -> voice.finish(); desk.join(i); to(VideoPlace(if (place.row == VideoRow.CLIP) VideoRow.CLIP else VideoRow.ALL, "transicion")) }) else null) { if (tab.isEmpty() || tab == "formato") to(VideoPlace(VideoRow.CLIP)) }
                         if (!apart) VideoClock(desk, Modifier.padding(start = 16.dp).onSizeChanged { clear = it.width.toFloat() + 40f })
                         if (!low && tab.isEmpty()) VideoAddLast(free, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 12.dp)) { add(it, true) }
                     }

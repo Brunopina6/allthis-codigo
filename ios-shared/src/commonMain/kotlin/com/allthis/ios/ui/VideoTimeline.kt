@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -78,6 +79,8 @@ internal val VIDEO_ROW_LOW = 28.dp
 private val GRIP = 22.dp
 /** Arrastrar desde aquí es el gesto de volver: no puede, además, mover ni recortar. */
 private val EDGE = 30.dp
+/** El botón de cada corte. */
+private val SEAM = 24.dp
 /** Puntos por segundo. */
 private val ZOOM = 2f..480f
 
@@ -87,11 +90,13 @@ internal class TimelineView { var zoom by mutableStateOf(48f); val thumbs = Vide
 
 /**
  * [chosen]: el trozo que se ve está elegido, así que se marca y se recorta por los bordes. [clear]: lo que ocupa el tiempo escrito a la izquierda de la regla.
+ * [onCut]: se ha tocado el corte por el que entra un trozo; sin él, los cortes no llevan botón.
  * La línea de tiempo: los trozos, uno detrás de otro, corren bajo una marca fija en el centro. Arrastrar mueve; pellizcar amplía; tocar
  * lleva ahí; y los dos bordes del trozo que se ve lo recortan.
  */
 @Composable
-internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifier = Modifier, tall: androidx.compose.ui.unit.Dp = VIDEO_ROW, chosen: Boolean = true, clear: Float = 0f, onClip: () -> Unit = {}) {
+internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifier = Modifier, tall: androidx.compose.ui.unit.Dp = VIDEO_ROW, chosen: Boolean = true, clear: Float = 0f, onCut: ((Int) -> Unit)? = null, onClip: () -> Unit = {}) {
+    val joined by androidx.compose.runtime.rememberUpdatedState(onCut)
     val picked by androidx.compose.runtime.rememberUpdatedState(chosen); val tapped by androidx.compose.runtime.rememberUpdatedState(onClip)
     val density = LocalDensity.current; val scope = rememberCoroutineScope(); val ui = LocalUiContext.current
     var width by remember { mutableStateOf(0) }
@@ -169,6 +174,7 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
                         desk.trim != null -> desk.settle()
                         // Pararla con el dedo es solo pararla.
                         !moved && flying -> desk.rest()
+                        !moved && !was && joined != null && !picked && start.y >= RULER.toPx() && s.seams(SEAM.toPx() * 2).any { abs(it.second - start.x) <= SEAM.toPx() } -> joined?.invoke(s.seams(SEAM.toPx() * 2).minBy { abs(it.second - start.x) }.first)
                         !moved -> if (!was && s.edit.clips.isNotEmpty()) { val t = s.time(start.x); desk.seek(t.coerceIn(0, max(0, s.edit.duration - 1))); desk.rest(); if (start.y >= RULER.toPx() && t in 0..<s.edit.duration) tapped() }
                         pinch || side != null -> desk.rest()
                         else -> {
@@ -206,6 +212,11 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
             }
             if (i != now || !chosen) drawRoundRect(c.Outline, box.topLeft, box.size, round, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
         }
+        // Donde se ven dos trozos a la vez, los dos cruzados.
+        s.edit.laps.forEachIndexed { i, lap -> if (lap > 0) { val a = s.x(s.edit.start(i)); val b = s.x(s.edit.start(i) + lap); if (b > 0 && a < w) { drawRect(Color.Black.copy(alpha = 0.45f), Offset(a, top), Size(b - a, row)); drawLine(c.Sage, Offset(a, top), Offset(b, top + row), 1.5.dp.toPx()); drawLine(c.Sage, Offset(a, top + row), Offset(b, top), 1.5.dp.toPx()) } } }
+        if (onCut != null && !chosen) for ((i, x) in s.seams(SEAM.toPx() * 2)) { val d = SEAM.toPx() / 2; if (x < -d || x > w + d) continue; val on = s.edit.laps[i] > 0; val y = top + row / 2; val ink = if (on) Color(0xFF101010) else Color.White
+            drawRoundRect(if (on) c.Sage else Color(0xE6202426), Offset(x - d, y - d), Size(2 * d, 2 * d), CornerRadius(6.dp.toPx())); drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(x - d, y - d), Size(2 * d, 2 * d), CornerRadius(6.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            for (k in listOf(-1, 1)) drawPath(Path().apply { moveTo(x + k * d * 0.6f, y - d * 0.5f); lineTo(x, y); lineTo(x + k * d * 0.6f, y + d * 0.5f); close() }, ink) }
         if (chosen && now in s.edit.clips.indices) {
             val (a, b) = s.span(now); val bar = 12.dp.toPx(); val line = 3.dp.toPx()
             for (e in 1..6) drawRoundRect(c.Sage.copy(alpha = 0.05f), Offset(a - bar * 0.7f - e * 3, top - line - e * 3), Size(b - a + bar * 1.4f + e * 6, row + 2 * line + e * 6), CornerRadius(12f + e * 3), style = androidx.compose.ui.graphics.drawscope.Stroke(6f))

@@ -121,7 +121,7 @@ class VideoMusicaTest {
         assertTrue("\"version\":1" in json() && "sounds" !in json() && "audios" !in json()); val q = conMusica(); assertTrue("\"version\":2" in json())
         VideoProjects.save(q.copy(history = q.history.push(q.edit.hush(1)))).getOrThrow(); assertTrue("\"version\":2" in json(), "se puede deshacer")
         VideoProjects.save(p.copy(history = VideoHistory(listOf(p.edit)))).getOrThrow(); assertTrue("\"version\":1" in json() && "audios" !in json())
-        assertTrue("más nueva" in json().replace("\"version\":1", "\"version\":9").let { File(dir, "proyecto.json").writeText(it); VideoProjects.load(p.id).problem!! })
+        assertTrue("más nueva" in json().replace("\"version\":1", "\"version\":99").let { File(dir, "proyecto.json").writeText(it); VideoProjects.load(p.id).problem!! })
     }
 
     @Test fun laMusicaNoSePierdeNiSobra() {

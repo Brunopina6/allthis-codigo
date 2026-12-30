@@ -13,6 +13,9 @@ data class VideoStrip(val edit: VideoEdit, val at: Long, val width: Float, val k
     /** De dónde a dónde va el trozo [i]. */
     fun span(i: Int): Pair<Float, Float> { val s = edit.start(i); return x(s) to x(s + edit.clips[i].length) }
 
+    /** Dónde va el botón de cada corte: el trozo que entra y el centro de lo que comparten. Sin sitio para [room] píxeles a cada lado, no lleva. */
+    fun seams(room: Float): List<Pair<Int, Float>> = (1..edit.clips.lastIndex).filter { i -> listOf(i - 1, i).all { edit.alone(it) * k >= if (it == 0 || it == edit.clips.lastIndex) room else room * 1.5f } }.map { it to x(edit.start(it) + edit.laps[it] / 2) }
+
     /** Las casillas entre [from] y [to] píxeles, cada una con el tiempo de su miniatura. [cell]: lo ancho que es cada una en ese archivo. */
     fun cells(from: Float, to: Float, cell: (String) -> Float): List<Cell> {
         val out = mutableListOf<Cell>()

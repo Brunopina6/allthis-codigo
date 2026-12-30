@@ -46,7 +46,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Texto y títulos animados | Texto quieto hecho en el PC (4f); animado, bloque 5 | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Foto (4f) y vídeo (4g), hechas en el PC | Mover, escalar y tiempo propio; máximo de capas medido |
 | 6 | Pegatinas y efectos en vídeo | Pegatinas hechas en el PC (4f); efectos, pendientes | Usan el catálogo de AllThis |
-| — | Transiciones | Pendiente (4h) | Solapan y acortan el total, que se enseña |
+| — | Transiciones | 15 hechas en el PC (4h); simulador e iPhone, pendientes | Solapan y acortan el total, que se enseña |
 | 6 | Filtros y Ajustar | IPA; el giro se arregló y se probó en simulador | Vídeo vertical real, con y sin color, en iPhone |
 | 7 | Formato (relación de aspecto) | IPA | Lo exportado tiene la medida elegida |
 | 7 | Fondo de color o desenfocado | Pendiente (E10) | Se ve igual al exportar |
@@ -248,7 +248,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 
 | Editor | Falta | Qué se reutiliza | Entrega |
 |---|---|---|---|
-| Vídeo | Transiciones variadas con duración | Pintor propio | 4h |
+| Vídeo | Transiciones: probarlas en el simulador y en el iPhone; más tipos | Pintor propio | 4h, hechas en el PC |
 | Vídeo | Croma | Tablas de color, cuando guarden la transparencia | 4i |
 | Vídeo | Separar el sonido, sacar el audio de otro vídeo, puntos de volumen, ecualizador | Tramos de volumen | 4j |
 | Vídeo | Fotogramas clave con aceleración, títulos animados, curvas de velocidad | Encuadre, curvas y textos de Diseño | Bloque 5 |
@@ -275,8 +275,9 @@ No sustituye a ninguna herramienta de arriba: cientos de pegatinas no son una tr
 
 | Contenido | Hoy | Falta | Entrega |
 |---|---|---|---|
-| Plantillas | 54, todas de diseño fijo | De vídeo, animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
-| Transiciones y animaciones de texto | 0 | Un grupo corto y distinto entre sí | 4h y bloque 5 |
+| Plantillas | 54, todas de diseño fijo | Más postales, invitaciones y carteles; **logos editables**, que hoy no hay; de vídeo, animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
+| Transiciones | 15, y algunas con varias direcciones | Verlas en el iPhone | 4h |
+| Animaciones de texto y capas | 0 | Un grupo corto y distinto entre sí | Bloque 5 |
 | Efectos en vídeo | 27 filtros | Llevar las 17 luces y texturas, el grano y la viñeta | Tras 4f, midiendo la velocidad |
 | Música y efectos de sonido | 0 | Solo propios o con licencia comprobada | Investigar |
 | Fotos y vídeos de archivo | 0 | Lo mismo; pesan mucho dentro de la app | Investigar |
@@ -315,7 +316,12 @@ Hecho en el PC después: 4d (repetir, y cambiar un archivo que falta), 4e (graba
 
 Hecho en el PC también: 4g, el motor y la pantalla (vídeos encima del vídeo), con su mezcla y su marco. Falta verlo en el simulador y en el iPhone.
 
-Después: 4s (la siguiente), 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entran F1, F2, F3 y F4, para que foto y diseño no se queden parados.
+**Orden desde el 30-dic, pedido por Bruno.** Amplía lo que ya había; no son bloques nuevos:
+1. Cerrar los subtítulos (4s) en el simulador: hecho (52733052012).
+2. Vídeo: transiciones (4h) y efectos (apartado 4.2); después, animaciones de textos y capas (bloque 5), croma (4i) y 4j.
+3. Diseño y foto: plantillas y herramientas para postales, invitaciones, carteles y logos editables (F4), con lo que necesiten de F1, F2 y F3. Se reutilizan capas, textos, formas y catálogo.
+
+Recursos propios o con licencia compatible, sin servicios de pago. Cada entrega tiene que funcionar al guardar, deshacer y exportar, con capturas y límites. AllEdit no se da por equivalente a CapCut o Canva ni por terminado.
 
 #### Diseño de 4g: vídeo encima del vídeo (hecho en el PC; simulador e iPhone, pendientes)
 
@@ -341,9 +347,21 @@ de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin 
    Si su imagen queda recortada se esconden y vuelven al alargarla. Al acelerar duran menos. Uno no pisa a otro. Hasta 1.000 por vídeo; proyecto en versión 8.
 3. **Hecho en el PC (30-dic), dibujo** (`CaptionInk`): con las letras de Diseño, encima de todo. La vista y el archivo usan el mismo dibujo; el motor de iOS no cambia, pero falta verlo allí.
 4. **Hecho en el PC (30-dic), pantalla** (`VideoCaptionPanels`): fila «Subtítulos» con su pista; escribir volviendo a oír el trozo y pasando al siguiente; lista para corregir, dividir, juntar y quitar; cómo se ven; abrir SRT o WebVTT y sacar SRT, VTT o TXT.
-5. **Pruebas:** tiempos, guardado y pantalla, hechas en el PC. El archivo exportado, en el simulador: caso «subtítulos» escrito, sin ejecutar allí. iPhone, pendiente.
+5. **Pruebas:** tiempos, guardado y pantalla, hechas en el PC. El archivo exportado, en el simulador: caso «subtítulos», bien (52733052012). iPhone, pendiente.
 
 Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en español y con tiempos.
+
+### 4h · Transiciones (hechas en el PC el 30-dic; simulador e iPhone, pendientes)
+
+- **Recorrido:** botón en cada corte, o Editar → «Transición» → elegir con una muestra dibujada → hacia dónde → cuánto dura → «Igual en todos» → deshacer → exportar.
+- **Quince:** Disolver, Por negro, Destello, Desenfoque, Cubrir, Empujar, Barrido, Cortina, Puertas, Persianas, Círculo, Acercar, Girar, Píxeles e Interferencia. Dibujo propio.
+- **Tiempo:** los dos trozos se ven a la vez, así que el vídeo se acorta. La pantalla dice cuánto queda. De 0,2 a 3 segundos; si un trozo es corto, la transición se acorta sola.
+- **Sonido:** el de un trozo baja mientras sube el del otro.
+- **Guardado:** un proyecto con transiciones pasa a la versión 9; una AllThis anterior no lo abre y no lo toca. Sin ellas se guarda igual que antes.
+- **Dividir:** no deja partir un trozo tan cerca de una transición que esta ya no quepa entera; «Empezar aquí» y «Acabar aquí» sí.
+- **Subtítulos que coinciden en la transición:** se reparten ese rato; ninguno se pierde.
+- **Límites:** al pasar un trozo al primer puesto pierde su transición, porque no entra detrás de nadie; deshacer la devuelve. Solo entre los trozos de abajo, no en los vídeos de encima. La música y la voz se quedan en su minuto. Con dos vídeos encima se leen cuatro a la vez: sin medir en un iPhone.
+- **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «transiciones»: compara lo que sale con lo que debería salir en cada tipo, y mide el cruce del sonido.
 
 ### Referencias propuestas por Bruno el 29-dic, solo para evaluar
 

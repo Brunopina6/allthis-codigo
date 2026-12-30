@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.FirstPage
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.JoinInner
 import androidx.compose.material.icons.outlined.LastPage
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MusicNote
@@ -133,7 +134,7 @@ internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String
     val clip: Boolean get() = row == VideoRow.CLIP || tab == "color" && row != VideoRow.TOP
     companion object {
         fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "logos" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); "subtitulos", "lista", "cuando", "letra", "archivo" -> VideoPlace(VideoRow.TALK); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "tiempo", "cuando" -> "Cuándo se ve"; "lista" -> "Subtítulos"; "letra" -> "Cómo se ven"; "archivo" -> "Abrir o sacar"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "color" -> part.label; else -> "Exportar" }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "transicion" -> "Transición"; "formato" -> "Formato"; "tiempo", "cuando" -> "Cuándo se ve"; "lista" -> "Subtítulos"; "letra" -> "Cómo se ven"; "archivo" -> "Abrir o sacar"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "color" -> part.label; else -> "Exportar" }
     }
 }
 
@@ -245,12 +246,13 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                 RowTool(Icons.Outlined.AspectRatio, "Formato", "editor-grupo-formato", has) { act.go(VideoPlace(VideoRow.ALL, "formato")) }
             }
             VideoRow.CLIP -> {
-                RowTool(Icons.Outlined.ContentCut, "Dividir", "video-dividir", desk.canSplit, "Dividir aquí") { desk.split() }
-                RowTool(Icons.Outlined.FirstPage, "Empezar aquí", "video-empezar", desk.canSplit, "Quitar del trozo lo de antes") { desk.cutAway(true) }
-                RowTool(Icons.Outlined.LastPage, "Acabar aquí", "video-acabar", desk.canSplit, "Quitar del trozo lo de después") { desk.cutAway(false) }
+                RowTool(Icons.Outlined.ContentCut, "Dividir", "video-dividir", desk.canSplit, if (desk.canCut && !desk.canSplit) "Dividir aquí. La transición de al lado no cabría" else "Dividir aquí") { desk.split() }
+                RowTool(Icons.Outlined.FirstPage, "Empezar aquí", "video-empezar", desk.canCut, "Quitar del trozo lo de antes") { desk.cutAway(true) }
+                RowTool(Icons.Outlined.LastPage, "Acabar aquí", "video-acabar", desk.canCut, "Quitar del trozo lo de después") { desk.cutAway(false) }
                 RowTool(Icons.Outlined.Straighten, "Recortar", "editor-grupo-recortar", has, "Recortar por fotogramas") { act.go(VideoPlace(row, "recortar")) }
                 RowTool(Icons.Outlined.Speed, "Velocidad", "editor-grupo-velocidad", has) { act.go(VideoPlace(row, "velocidad")) }
                 RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Volumen", "editor-grupo-sonido", has) { act.sound(false) }
+                if (VideoEngine.paints) RowTool(Icons.Outlined.JoinInner, "Transición", "editor-grupo-transicion", n > 1, "Transición entre dos trozos") { desk.join(); act.go(VideoPlace(row, "transicion")) }
                 RowTool(Icons.Outlined.Crop, "Encuadre", "editor-grupo-encuadre", has) { act.go(VideoPlace(row, "encuadre")) }
                 RowTool(AllThisIcons.Duplicate, "Duplicar", "video-duplicar", has && n < VideoEdit.LIMIT, "Duplicar el trozo") { desk.duplicate() }
                 RowTool(AllThisIcons.Delete, "Quitar", "video-quitar", has, "Quitar el trozo") { desk.remove() }

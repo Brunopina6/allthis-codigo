@@ -53,7 +53,7 @@ fun VideoEdit.sheet(plan: VideoPlan): DesignPage = layers?.let { PhotoLayers.rec
 internal val VideoEdit.lastSpot get() = max(0, duration - VideoClip.LEAST)
 /** El fotograma que se ve en [t]. Justo en un corte que cae entre dos, el primero del trozo que empieza, no el último del que acaba. */
 fun VideoEdit.shownAt(t: Long, frame: Long): Long { val f = t / frame * frame; val i = at(t.coerceIn(0, lastSpot))?.first ?: return f; val a = start(i)
-    return if (f >= a) f else ((a + frame - 1) / frame * frame).coerceAtMost(max(a, a + clips[i].length - 1)) }
+    return if (f >= a) f else ((a + frame - 1) / frame * frame).coerceAtMost(max(a, a + alone(i) - 1)) }
 /** Qué trozo se ve en [t] y por qué momento de su archivo va. */
 internal fun VideoEdit.hook(t: Long): Pair<Int, Long>? = at(t.coerceIn(0, lastSpot))?.let { (i, into) -> clips[i].id to clips[i].let { c -> c.source(into).coerceIn(c.from, max(c.from, c.to - 1)) } }
 
@@ -123,19 +123,21 @@ internal fun VideoEdit.framed(from: Long, to: Long, frame: Long): Pair<Long, Lon
 }
 internal const val SLACK = 8L
 
-/** Un tramo del trozo [part] en el que se ven siempre las mismas capas, de atrás hacia delante, y los mismos vídeos encima: [tops], sus puestos en [VideoPlan.tops]. */
-data class VideoShot(val part: Int, val start: Long, val length: Long, val ids: List<Int>, val tops: List<Int> = emptyList())
+/** Un tramo del trozo [part] en el que se ven siempre las mismas capas, de atrás hacia delante, y los mismos vídeos encima: [tops], sus puestos en [VideoPlan.tops]. [cross]: a la vez está saliendo el trozo anterior. */
+data class VideoShot(val part: Int, val start: Long, val length: Long, val ids: List<Int>, val tops: List<Int> = emptyList(), val cross: Boolean = false)
 
 /** Los trozos, partidos donde aparece o desaparece una capa o un vídeo de encima. Seguidos y sin huecos; ninguno se queda sin un fotograma por culpa de ellos. */
 val VideoPlan.shots: List<VideoShot> get() = shots(true)
 /** [drawn]: con las capas; en la vista previa las dibuja la pantalla y no cuentan. */
 fun VideoPlan.shots(drawn: Boolean): List<VideoShot> { val over = if (drawn) over else emptyList(); return parts.flatMapIndexed { n, p ->
-    val end = p.start + p.length; fun first(t: Long) = (t + frame - 1) / frame
-    val cuts = (over.flatMap { listOf(it.start, it.start + it.length) } + tops.flatMap { listOf(it.part.start, it.part.start + it.part.length) }).filter { it > p.start && it < end && first(it) > first(p.start) && first(it) < first(end) }.distinct().sorted()
-    val edges = listOf(p.start) + cuts + end
-    edges.zipWithNext { a, b -> val seen = first(a) * frame; VideoShot(n, a, b - a, over.filter { seen >= it.start && seen < it.start + it.length }.map { it.id }, tops.indices.filter { val q = tops[it].part; seen >= q.start && seen < q.start + q.length }) }
+    // Con transición, primero el rato en que se ven los dos y después el que se ve solo este.
+    val open = p.start + (p.pass?.length ?: 0); val close = parts.getOrNull(n + 1)?.start ?: (p.start + p.length); (if (open > p.start) slices(n, p.start, open, true, over) else emptyList()) + slices(n, open, close, false, over) } }
+private fun VideoPlan.slices(n: Int, from: Long, end: Long, cross: Boolean, over: List<VideoPlan.Over>): List<VideoShot> { fun first(t: Long) = (t + frame - 1) / frame
+    val cuts = (over.flatMap { listOf(it.start, it.start + it.length) } + tops.flatMap { listOf(it.part.start, it.part.start + it.part.length) }).filter { it > from && it < end && first(it) > first(from) && first(it) < first(end) }.distinct().sorted()
+    val edges = listOf(from) + cuts + end
+    return edges.zipWithNext { a, b -> val seen = first(a) * frame; VideoShot(n, a, b - a, over.filter { seen >= it.start && seen < it.start + it.length }.map { it.id }, tops.indices.filter { val q = tops[it].part; seen >= q.start && seen < q.start + q.length }, cross) }
         .fold(mutableListOf<VideoShot>()) { out, s -> val was = out.lastOrNull(); if (was != null && was.ids == s.ids && was.tops == s.tops) out[out.lastIndex] = was.copy(length = was.length + s.length) else out += s; out }
-} }
+}
 
 /**
  * Las capas y los vídeos de encima, en su sitio después de cambiar los trozos que había en [was]. La que iba con un trozo quitado se va con él; al dividir, va con el lado donde está su imagen;

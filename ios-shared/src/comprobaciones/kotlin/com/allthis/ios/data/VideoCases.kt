@@ -31,26 +31,29 @@ class CaseSound(val rate: Int, val ch: Int, val px: ShortArray) {
 }
 
 /** Un fotograma visto: su hora, las cuatro esquinas, el número que lleva dibujado y la luz del fondo. */
-class CaseFrame(val at: Long, val corners: String, val number: Int, val light: Int) {
+class CaseFrame(val at: Long, val corners: String, val number: Int, val light: Int, /** El color de [COLS] × [ROWS] puntos repartidos, por filas. */ val dots: List<Int> = emptyList()) {
     val black get() = corners == "kkkk" && light < 30
     companion object {
-        const val W = 320; const val H = 240; const val BITS = 8
+        const val W = 320; const val H = 240; const val BITS = 8; const val COLS = 8; const val ROWS = 6
         private val palette = mapOf('R' to listOf(200, 40, 40), 'G' to listOf(40, 160, 40), 'B' to listOf(40, 40, 200), 'Y' to listOf(200, 200, 40), 'g' to listOf(110, 110, 110), 'k' to listOf(0, 0, 0), 'w' to listOf(250, 250, 250))
         /** Azul, verde, rojo y opacidad de cada píxel: fondo gris, [corners] y, en medio, el número [n] en ocho cuadros blancos o negros. */
         fun paint(corners: String, n: Int): ByteArray {
             val out = ByteArray(W * H * 4)
             for (y in 0 until H) for (x in 0 until W) {
-                val fx = (x + 0.5) / W; val fy = (y + 0.5) / H; val row = if (fy < 0.3) 0 else if (fy > 0.7) 2 else -1; val col = if (fx < 0.3) 0 else if (fx > 0.7) 1 else -1
-                val c = if (row >= 0 && col >= 0) corners[row + col] else if (fy in 0.42..0.58 && fx in 0.1..0.9) (if ((n shr ((fx - 0.1) * 10).toInt().coerceIn(0, BITS - 1)) and 1 == 1) 'w' else 'k') else 'g'
-                val (r, g, b) = palette.getValue(c); val i = (y * W + x) * 4; out[i] = b.toByte(); out[i + 1] = g.toByte(); out[i + 2] = r.toByte(); out[i + 3] = -1
+                val c = color(corners, n, (x + 0.5) / W, (y + 0.5) / H); val (r, g, b) = c; val i = (y * W + x) * 4; out[i] = b.toByte(); out[i + 1] = g.toByte(); out[i + 2] = r.toByte(); out[i + 3] = -1
             }
             return out
         }
+        /** Rojo, verde y azul de esa imagen en un punto, en partes del ancho y del alto. */
+        fun color(corners: String, n: Int, fx: Double, fy: Double): List<Int> { val row = if (fy < 0.3) 0 else if (fy > 0.7) 2 else -1; val col = if (fx < 0.3) 0 else if (fx > 0.7) 1 else -1
+            return palette.getValue(if (row >= 0 && col >= 0) corners[row + col] else if (fy in 0.42..0.58 && fx in 0.1..0.9) (if ((n shr ((fx - 0.1) * 10).toInt().coerceIn(0, BITS - 1)) and 1 == 1) 'w' else 'k') else 'g') }
+        /** Dónde se mira cada punto de [dots]. */
+        fun spot(i: Int) = (i % COLS + 0.5) / COLS to (i / COLS + 0.5) / ROWS
         /** [pick]: rojo, verde y azul de un punto, en partes del ancho y del alto. */
         fun of(at: Long, pick: (Double, Double) -> List<Int>): CaseFrame {
             fun mark(x: Double, y: Double): Char { val c = pick(x, y); return palette.minBy { (_, p) -> p.zip(c).sumOf { (a, b) -> (a - b) * (a - b) } }.key }
             val n = (0 until BITS).sumOf { b -> if (pick(0.15 + b * 0.1, 0.5).sum() > 384) 1 shl b else 0 }
-            return CaseFrame(at, "${mark(0.12, 0.12)}${mark(0.88, 0.12)}${mark(0.12, 0.88)}${mark(0.88, 0.88)}", n, pick(0.5, 0.8).sum() / 3)
+            return CaseFrame(at, "${mark(0.12, 0.12)}${mark(0.88, 0.12)}${mark(0.12, 0.88)}${mark(0.88, 0.88)}", n, pick(0.5, 0.8).sum() / 3, List(COLS * ROWS) { i -> val (x, y) = spot(i); val (r, g, b) = pick(x, y); (r shl 16) or (g shl 8) or b })
         }
     }
 }
@@ -312,6 +315,31 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         heard("subtítulos", p, out, 30)
     }
 
+    /** Las transiciones: mientras dura cada una, los dos trozos a la vez como dice su descripción; fuera, cada fotograma en su sitio; y el sonido, cruzándose. */
+    private fun crossing() {
+        fun chain(l: List<VideoPass>): VideoPlan { val e = VideoEdit((0..l.size).map { i -> val f = if (i % 2 == 0) a else b; val at = i % 5 / 10.0; clip(i + 1, f, at, at + 1.2) }); return plan(l.foldIndexed(e) { i, x, v -> x.passed(i + 1, v) }) }
+        val half = s / 2; val first = PassKind.entries.map { VideoPass(it, half) }; val rest = PassKind.entries.flatMap { k -> k.ways.drop(1).map { VideoPass(k, half, it) } }
+        for ((name, l) in listOf("transiciones" to first, "transiciones, hacia los demás lados" to rest)) { val p = chain(l); both(name, p) { n, k, _ ->
+            val want = (p.duration.toDouble() / p.frame).roundToInt(); tell(k.frames.size in want - 1..want + 1 && abs(k.duration - p.duration) <= p.frame, "$n: ${k.frames.size} fotogramas de $want y ${k.duration.ms()} ms de ${p.duration.ms()}")
+            val wrong = k.frames.filter { f -> val q = p.parts.last { it.start <= f.at + 1 }; f.at + 1 >= q.start + (q.pass?.length ?: 0) && (f.corners != all.getValue(q.file).corners || f.number != ((q.from + f.at - q.start + 1) / p.frame).toInt()) }
+            tell(wrong.isEmpty(), "$n: entre una y otra, cada fotograma en su sitio" + if (wrong.isEmpty()) "" else " (${wrong.size} mal: ${wrong.take(3).map { "${it.at.ms()} ms ${it.corners} ${it.number}" }})")
+            p.parts.zipWithNext { q, r -> val v = r.pass ?: return@zipWithNext; val seen = k.frames.filter { it.at + 1 >= r.start && it.at + 1 < r.start + v.length }; val aspect = p.width / p.height.toFloat()
+                fun of(x: VideoPlan.Part, at: Long): (Float, Float) -> Int { val num = ((x.from + at - x.start + 1) / p.frame).toInt(); return { u, w -> CaseFrame.color(all.getValue(x.file).corners, num, u.toDouble(), w.toDouble()).let { (c, d, e) -> (c shl 16) or (d shl 8) or e } } }
+                fun close(c: Int, w: Int) = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((w shr it) and 255)) <= 45 }
+                // Solo cuentan los puntos que no serían así con uno de los dos trozos a secas: el fondo, igual en los dos, no dice nada.
+                val hit = IntArray(2); val told = IntArray(2); for (f in seen) { val left = of(q, f.at); val right = of(r, f.at); val k2 = PassPaint(v.step(((f.at - r.start + p.frame / 2) / v.length.toDouble()).toFloat(), aspect), aspect, left, right)
+                    f.dots.forEachIndexed { i, c -> val (x, y) = CaseFrame.spot(i).let { (x, y) -> x.toFloat() to y.toFloat() }; val w = k2.at(x, y); val ok = close(c, w); listOf(left, right).forEachIndexed { m, o -> if (!close(o(x, y), w)) { told[m]++; if (ok) hit[m]++ } } } }
+                // En los bordes que se mueven y en lo desenfocado no puede coincidir todo.
+                val least = if (v.kind in listOf(PassKind.BLUR, PassKind.WHIP, PassKind.SPIN, PassKind.PIXELS, PassKind.GLITCH)) 60 else 80; val part = List(2) { hit[it] * 100 / told[it].coerceAtLeast(1) }
+                tell(seen.size in 14..16 && told.all { it >= 20 } && part.all { it >= least }, "$n: ${v.kind.label}${if (v.kind.ways.isEmpty()) "" else ", " + v.way.label.lowercase()}: en ${seen.size} fotogramas, coincide el ${part[0]} % de los ${told[0]} puntos que ya no son del primero y el ${part[1]} % de los ${told[1]} que aún no son del segundo") }
+            val x = k.sound ?: return@both tell(false, "$n: no tiene sonido"); val mid = p.parts.drop(1).map { it.start + half / 2 }; val pairs = mid.map { x.level(500, it, 0.06) to x.level(800, it, 0.06) }; tell(pairs.all { (y, z) -> near(y, -6.02, 1.5) && near(z, -6.02, 1.5) }, "$n: a mitad de cada una suenan los dos a medias (de ${pairs.minOf { minOf(it.first, it.second) }.db()} a ${pairs.maxOf { maxOf(it.first, it.second) }.db()})")
+            val solo = p.parts.mapIndexed { i, q -> val t = q.start + (q.pass?.length ?: 0) + s / 10; val own = all.getValue(q.file).hz!!; x.level(own, t, 0.08) to x.level(if (own == 500) 800 else 500, t, 0.08) }; tell(solo.all { near(it.first, 0.0, 1.0) && it.second < -30 }, "$n: y entre una y otra, solo el suyo (${solo.minOf { it.first }.db()} como poco; el otro, ${solo.maxOf { it.second }.db()})") } }
+        // Con uno acelerado, sin sonido uno, y un vídeo encima justo en la transición.
+        val e = VideoEdit(listOf(clip(1, a, 0.0, 1.5), clip(2, b, 0.0, 2.0), clip(3, mute, 0.0, 1.0)), tops = listOf(VideoTop(clip(1, c, 0.0, 1.0).copy(volume = 0f), 1, s, 0.26f, 0.26f, 0.4f))).speed(1, 2f).passed(1, VideoPass(PassKind.DISSOLVE, half)).passed(2, VideoPass(PassKind.PUSH, s / 4)); val p = plan(e); val k = lab.export(p); val n = "transiciones con velocidad y un vídeo encima, exportado"
+        tell(abs(k.duration - p.duration) <= p.frame && p.duration == 2 * s + 3 * s / 4, "$n: ${k.duration.ms()} ms de ${p.duration.ms()}"); tell(k.frames.filter { it.at + 1 in s + s / 10..2 * s - s / 10 }.let { l -> l.isNotEmpty() && l.all { it.corners[0] == 'R' && it.corners[1] != 'G' || it.at < s + half } }, "$n: el de encima se ve también durante la transición")
+        val x = k.sound; val l = listOf(x?.level(500, s / 2), x?.level(800, 1.65.t()), x?.level(500, 2 * s), x?.level(800, 2.5.t())).map { it ?: 99.0 }; tell(near(l[0], 0.0, 1.0) && near(l[1], 0.0, 3.0) && l[2] < -40 && l[3] < -40, "$n: cada uno suena en su rato: ${l.map { it.db() }}")
+    }
+
     /** Una foto encima: la que lo tapa todo se ve entera, del derecho y con sus grises, justo mientras le toca; la pequeña, en su sitio, sin tocar lo demás. */
     private fun pictured() {
         val w = CaseFrame.W; val h = CaseFrame.H; val base = PhotoLayers.page(w, h); lab.photo("fondo-1-1.png", CasePng.of(w, h, CaseFrame.paint("YBGR", 77)))
@@ -373,7 +401,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "transiciones" to ::crossing)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

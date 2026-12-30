@@ -24,7 +24,7 @@ data class VideoTop(
 ) {
     val id: Int get() = clip.id
     internal val span get() = VideoSpan(clip.id, on, at, clip.length)
-    fun clamped() = copy(clip = clip.clamped().copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f), x = x.ok(0f, 1f, 0.5f), y = y.ok(0f, 1f, 0.5f), size = size.ok(SMALL, BIG, FIRST), angle = if (angle.isNaN() || angle.isInfinite()) 0f else (angle + 180f).mod(360f) - 180f, alpha = alpha.ok(0f, 1f, 1f), border = border.ok(0f, THICK, 0f), corner = corner.ok(0f, 1f, 0f))
+    fun clamped() = copy(clip = clip.clamped().copy(pass = null, fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f), x = x.ok(0f, 1f, 0.5f), y = y.ok(0f, 1f, 0.5f), size = size.ok(SMALL, BIG, FIRST), angle = if (angle.isNaN() || angle.isInfinite()) 0f else (angle + 180f).mod(360f) - 180f, alpha = alpha.ok(0f, 1f, 1f), border = border.ok(0f, THICK, 0f), corner = corner.ok(0f, 1f, 0f))
     /** Como recién puesto, sin tocar su marco ni cómo se mezcla. */
     fun fresh() = copy(x = 0.5f, y = 0.5f, size = FIRST, angle = 0f, alpha = 1f)
     private fun Float.ok(a: Float, b: Float, d: Float) = if (isNaN()) d else coerceIn(a, b)

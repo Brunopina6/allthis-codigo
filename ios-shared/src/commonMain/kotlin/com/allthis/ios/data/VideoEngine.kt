@@ -30,12 +30,14 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
      * De [from] a [to] del archivo, desde [start] y durante [length] en el resultado. [x], [y], [w] y [h]: dónde va, en píxeles y contando desde
      * arriba, ya girado [turns] cuartos a la derecha y, con [flip], en espejo; lo que caiga fuera no se ve. [fadeIn] y [fadeOut] son del sonido y nunca se pisan.
      */
-    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null, /** Lo que se baja al hablar: [Ducking.line]. */ val low: List<Pair<Long, Float>> = emptyList()) {
+    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null, /** Lo que se baja al hablar: [Ducking.line]. */ val low: List<Pair<Long, Float>> = emptyList(), /** Cómo entra mientras el anterior sale; su duración es la de verdad. */ val pass: VideoPass? = null) {
         /** Va a otra velocidad. */
         val sped: Boolean get() = to - from != length
         /** Su volumen, en tramos seguidos que lo cubren entero. No basta con decir cuánto vale en cada corte: iOS iría deslizándolo de uno a otro. Entre un trozo y el siguiente, [joined]. */
         val ramps: List<Ramp> get() = Ducking.under(start, Swell(fadeIn, fadeOut, length, slope).ramps(volume), low)
     }
+    /** Hay dos trozos de abajo que se ven a la vez. */
+    val crossed: Boolean get() = parts.any { it.pass != null }
     /** Sin el color, para comparar. */
     fun bare() = copy(parts = parts.map { it.copy(color = null) }, tops = tops.map { it.copy(part = it.part.copy(color = null)) })
     /** Los mismos trozos a la misma hora: solo cambia cómo se ven o se oyen, y no hay que preparar nada de nuevo. */
@@ -73,16 +75,18 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
             if (exact != null && max(bw, bh) * k > SIDE + 4) return null
             // HEVC y H.264 guardan el color de dos en dos píxeles: medidas pares.
             fun even(v: Double) = max(2, (v * k / 2).roundToInt() * 2).let { if (exact != null) min(it, SIDE) else it }
-            val w = like?.width ?: even(bw); val h = like?.height ?: even(bh); val starts = e.copy(clips = l.map { it.first }).starts; val long = l.sumOf { it.first.length }; val low = e.duck?.let { Ducking.line(Ducking.spoken(e.sounds, audios, long), it) } ?: emptyList()
+            val w = like?.width ?: even(bw); val h = like?.height ?: even(bh); val kept = e.copy(clips = l.map { it.first }); val starts = kept.starts; val laps = kept.laps; val long = kept.duration; val low = e.duck?.let { Ducking.line(Ducking.spoken(e.sounds, audios, long), it) } ?: emptyList()
             val frame = l.minOf { it.second.frame }.coerceAtLeast(VideoTime.SECOND / 60)
             return VideoPlan(w, h, frame, l.mapIndexed { i, (c, s) ->
                 val side1 = if (c.turns % 2 == 1) s.height else s.width; val side2 = if (c.turns % 2 == 1) s.width else s.height; val zx = w / side1.toFloat(); val zy = h / side2.toFloat()
                 val z = (if (c.fill) max(zx, zy) else min(zx, zy)) * c.zoom; val pw = side1 * z; val ph = side2 * z
                 // Un par de píxeles de diferencia por redondear no dejan una raya negra; agrandados, son más.
                 val near = if (exact != null) 2.5f * max(1f, (w / bw).toFloat()) else 2.5f
-                val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val (up, down) = c.fades
-                Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color, low)
-            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, e.copy(clips = l.map { it.first }).let { x -> x.over(frame) + x.captionOver(frame) }, e.copy(clips = l.map { it.first }).above(by, w, h, frame, low))
+                val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val into = laps[i]; val out = laps.getOrNull(i + 1) ?: 0
+                // En una transición el sonido de uno baja mientras sube el del otro, enteros los dos.
+                val slope = c.slope?.let { s -> (if (into > 0) s.copy(a = 0f, b = 1f) else s).let { if (out > 0) it.copy(c = 1f, d = 0f) else it }.plain() }; val sound = Swell(max(c.fadeIn, into), max(c.fadeOut, out), c.length, slope)
+                Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, sound.up, sound.down, slope, c.color, low, if (into > 0) c.pass?.copy(length = into) else null)
+            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, kept.over(frame) + kept.captionOver(frame), kept.above(by, w, h, frame, low))
         }
     }
 }

@@ -1,5 +1,20 @@
 # Progreso
 
+## 30-dic-2026 · Vídeo: transiciones (4h) (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** botón en cada corte, o Editar → «Transición». Quince, con muestra, dirección y duración; «Ver», «Igual en todos», deshacer y exportar. Los dos trozos coinciden, así que el vídeo se acorta y se dice cuánto queda. El sonido se cruza.
+- **Guardado:** versión 9 solo si hay alguna transición.
+- **Pruebas en el PC:** `TransicionesTest`, 17 bien, y las de vídeo y subtítulos afectadas. Capturas a 320 y 430, con letra al 100 y al 200 %.
+- **Caso «transiciones» para el simulador:** compara la imagen con la que debería salir en las quince y mide el sonido. Con un motor de mentira nota si falta la transición en cada una de las quince, si va al revés o si el sonido no se cruza.
+- **Revisión independiente:** diez avisos leyendo el código. Corregidos nueve: la marca saltaba a otro trozo al moverlo; dividir junto a una transición cambiaba la duración sin decirlo; un subtítulo podía desaparecer; no se podía tocar un trozo corto; «Ver» podía no pararse tras deshacer; el blanco del Destello salía gris, según la documentación de Apple; las miniaturas se hacían en el hilo de la pantalla; el trozo se corría bajo el dedo al recortarlo; y la vista sin el pintor propio. Los tres primeros y el del trozo corto tienen prueba; los demás, no.
+- **Se queda así:** un trozo que pasa a ser el primero pierde su transición.
+- **iOS:** compila para iPhone y simulador, sin ejecutar allí. iPhone 13 Pro Max, pendiente. Cuántos vídeos lee a la vez con dos encima (serían cuatro), sin medir.
+
+## 30-dic-2026 · Subtítulos en el iPhone simulado: bien
+- Ejecución [52733052012](https://github.com/Brunopina6/allthis-codigo/actions/runs/52733052012) sobre `decefbc`, coste cero. Sin IPA ni versión publicada.
+- 783 comprobaciones bien, 0 fallos y las 6 «SIN PROBAR» de siempre (el sonido de la vista previa a otra velocidad).
+- Caso «subtítulos», en el archivo exportado: se ven en 45 de 45 fotogramas de su rato y nada fuera; imagen y sonido de cada trozo, en su sitio.
+- Memoria al exportar fotos en el simulador: hasta 325 MB con 12 MP y 801 MB con 49 MP. No sirve como medida de un iPhone. iPhone 13 Pro Max, pendiente.
+
 ## 30-dic-2026 · Batería entera sobre `51cadfe`, con los subtítulos, antes del iPhone simulado
 - 269 clases descubiertas y ejecutadas; 3.665 pruebas: 3.660 bien, 0 mal, 5 omitidas.
 - Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.

@@ -59,6 +59,7 @@ data class VideoSlope(val a: Float = 0f, val b: Float = 1f, val c: Float = 1f, v
 }
 
 /** Un trozo de [file], de [from] a [to] en el tiempo de ese archivo. [id] no cambia al moverlo ni al recortarlo. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class VideoClip(
     val id: Int, val file: String, val from: Long, val to: Long, val speed: Float = 1f,
@@ -72,6 +73,8 @@ data class VideoClip(
     val turns: Int = 0, val flip: Boolean = false,
     /** Color y filtro, con las mismas cuentas que en una foto ([PhotoEdit.paint]). */
     @Serializable(with = VideoColor::class) val color: PhotoEdit? = null,
+    /** Cómo entra detrás del anterior; null, un corte seco. El primero no lleva. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val pass: VideoPass? = null,
 ) {
     /** Lo que dura en el resultado. */
     val length: Long get() = if (speed == 1f) to - from else ((to - from) / speed.toDouble()).roundToLong()
@@ -85,7 +88,7 @@ data class VideoClip(
     fun level(t: Long): Float = swell.level(t)
     /** Los dos lados de cortar en [cut], en el tiempo del archivo: suenan igual que antes de cortar. */
     fun halves(cut: Long, id: Int): Pair<VideoClip, VideoClip> {
-        val a = copy(to = cut); val b = copy(id = id, from = cut); val t = a.length; val (up, down, s) = swell.before(t); val (up2, down2, s2) = swell.after(t)
+        val a = copy(to = cut); val b = copy(id = id, from = cut, pass = null); val t = a.length; val (up, down, s) = swell.before(t); val (up2, down2, s2) = swell.after(t)
         return a.copy(fadeIn = up, fadeOut = down, slope = s) to b.copy(fadeIn = up2, fadeOut = min(down2, b.length), slope = s2)
     }
 
@@ -96,7 +99,7 @@ data class VideoClip(
     val framed: Boolean get() = fill || zoom != 1f || cx != 0.5f || cy != 0.5f || turns != 0 || flip
     fun unframed() = copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f, turns = 0, flip = false)
     /** Nada fuera de lo posible, salvo la velocidad, que depende de lo que dure. */
-    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.clamped(), zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4), color = color?.paint())
+    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.clamped(), zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4), color = color?.paint(), pass = pass?.clamped())
     private fun Float.ok(a: Float, b: Float, d: Float) = if (isNaN()) d else coerceIn(a, b)
 
     companion object {
@@ -124,29 +127,37 @@ data class VideoEdit(
 ) {
     /** Los subtítulos que se ven y cuándo. */
     val shownCaptions: List<ShownCaption> by lazy { captionTimes() }
-    val duration: Long get() = clips.sumOf { it.length }
+    /** Cuánto se ve cada trozo a la vez que el de antes. */
+    val laps: List<Long> by lazy { lapsOf(clips) }
+    val duration: Long get() = if (clips.isEmpty()) 0 else starts.last() + clips.last().length
     fun index(id: Int?) = clips.indexOfFirst { it.id == id }
     /** Cuándo empieza cada trozo. Todo lo demás (lo que se ve, la línea de tiempo) sale de aquí. */
-    val starts: List<Long> by lazy { var t = 0L; clips.map { c -> t.also { t += c.length } } }
+    val starts: List<Long> by lazy { var t = 0L; clips.mapIndexed { i, c -> (t - laps[i]).also { t = it + c.length } } }
     fun start(i: Int): Long = starts.getOrNull(i) ?: if (i < 0) 0 else duration
-    /** Qué trozo se ve en [t] y cuánto lleva; justo en un corte, el que empieza. Al final del todo, el último. */
+    /** Lo que dura el trozo [i] hasta que empieza a entrar el siguiente. */
+    fun alone(i: Int): Long = start(i + 1) - start(i)
+    /** Qué trozo se ve en [t] y cuánto lleva; justo en un corte y durante una transición, el que empieza. Al final del todo, el último. */
     fun at(t: Long): Pair<Int, Long>? {
         if (clips.isEmpty()) return null
-        var left = max(0, t); clips.forEachIndexed { i, c -> if (left < c.length) return i to left; left -= c.length }
-        return clips.lastIndex to clips.last().length
+        val s = max(0, t); if (s >= duration) return clips.lastIndex to clips.last().length
+        return starts.indexOfLast { it <= s }.let { it to s - starts[it] }
     }
     private fun fresh() = (clips.maxOfOrNull { it.id } ?: 0) + 1
     /** [n] tiene otro principio ([start]) u otro final. */
     private fun recut(i: Int, start: Boolean, n: VideoClip) = set(i, if (n == clips[i]) n else n.copy(slope = n.slope?.redone(start)).clamped())
     private fun set(i: Int, vararg c: VideoClip) = with(clips.take(i) + c + clips.drop(i + 1))
     /** Con otros trozos, y las capas cada una con el suyo. */
-    private fun with(l: List<VideoClip>) = copy(clips = l).hooked(clips)
+    private fun with(l: List<VideoClip>) = copy(clips = headed(l)).hooked(clips)
+    /** El primero no entra detrás de nadie. */
+    private fun headed(l: List<VideoClip>) = if (l.firstOrNull()?.pass == null) l else listOf(l[0].copy(pass = null)) + l.drop(1)
 
     /** Detrás de [after], o al final. */
     fun add(s: VideoSource, after: Int = clips.lastIndex): VideoEdit = if (clips.size >= LIMIT || s.duration < VideoClip.LEAST) this else { val c = VideoClip(fresh(), s.file, 0, s.duration); val i = after.coerceIn(-1, clips.lastIndex) + 1; copy(clips = clips.take(i) + c + clips.drop(i)) }
 
-    /** Parte en dos lo que se ve en [t], en el principio de ese fotograma. Null si uno de los dos quedaría demasiado corto o no caben más. */
-    fun split(t: Long, frame: (String) -> Long): VideoEdit? {
+    /** Parte en dos lo que se ve en [t], en el principio de ese fotograma. Null si uno de los dos quedaría demasiado corto o no caben más, o si una transición de al lado ya no cabría entera: el vídeo cambiaría de duración sin decirlo. */
+    fun split(t: Long, frame: (String) -> Long): VideoEdit? = halved(t, frame)?.takeIf { val i = at(t)!!.first; it.laps == laps.take(i + 1) + 0L + laps.drop(i + 1) }
+    /** Lo mismo, sin mirar las transiciones. */
+    internal fun halved(t: Long, frame: (String) -> Long): VideoEdit? {
         val (i, into) = at(t) ?: return null; val c = clips[i]; if (clips.size >= LIMIT) return null
         val f = frame(c.file); val cut = c.source(into) / f * f; if (cut <= c.from || cut >= c.to) return null; val (a, b) = c.halves(cut, fresh())
         return if (min(a.length, b.length) < VideoClip.LEAST) null else set(i, a, b)
@@ -160,9 +171,9 @@ data class VideoEdit(
     }
     private fun snap(t: Long, s: VideoSource) = (t.toDouble() / s.frame).roundToLong() * s.frame
 
-    fun move(i: Int, to: Int): VideoEdit = if (i !in clips.indices || to !in clips.indices || i == to) this else copy(clips = clips.toMutableList().also { it.add(to, it.removeAt(i)) })
+    fun move(i: Int, to: Int): VideoEdit = if (i !in clips.indices || to !in clips.indices || i == to) this else copy(clips = headed(clips.toMutableList().also { it.add(to, it.removeAt(i)) }))
     fun remove(i: Int): VideoEdit = if (i !in clips.indices) this else with(clips.filterIndexed { n, _ -> n != i })
-    fun duplicate(i: Int): VideoEdit = if (i !in clips.indices || clips.size >= LIMIT) this else set(i, clips[i], clips[i].copy(id = fresh()))
+    fun duplicate(i: Int): VideoEdit = if (i !in clips.indices || clips.size >= LIMIT) this else set(i, clips[i], clips[i].copy(id = fresh(), pass = null))
     fun speed(i: Int, v: Float): VideoEdit { val c = clips.getOrNull(i) ?: return this; if (v.isNaN()) return this; val top = min(VideoClip.FASTEST, ((c.to - c.from) / VideoClip.LEAST.toDouble()).toFloat()); val n = c.copy(speed = v.coerceIn(min(VideoClip.SLOWEST, top), max(VideoClip.SLOWEST, top))); return set(i, if (n == c) c else n.copy(slope = null)) }
     /** La velocidad de [i], en todos; cada uno, hasta donde puede. */
     fun speedAll(i: Int): VideoEdit { val v = clips.getOrNull(i)?.speed ?: return this; return clips.indices.fold(this) { e, n -> e.speed(n, v) } }
@@ -190,11 +201,11 @@ data class VideoEdit(
         fun fixed(c: VideoClip): VideoClip? { val s = sources.firstOrNull { it.file == c.file } ?: return null
             val v = if (c.speed.isNaN()) 1f else c.speed.coerceIn(VideoClip.SLOWEST, VideoClip.FASTEST); val to = c.to.coerceIn(0, s.duration); return c.copy(from = c.from.coerceIn(0, to), to = to, speed = v).clamped().takeIf { it.length > 0 } }
         val high = mutableSetOf<Int>(); val above = tops.take(VideoTop.MOST).mapNotNull { t -> fixed(t.clip)?.takeIf { it.id > 0 && high.add(it.id) }?.let { t.copy(clip = it).clamped() } }
-        return copy(tops = above, sounds = heard, duck = duck?.takeIf { it in 0f..1f && it < 1f }, shape = shape?.takeIf { it in SHAPES }, clips = clips.take(LIMIT).mapNotNull { c ->
+        return copy(tops = above, sounds = heard, duck = duck?.takeIf { it in 0f..1f && it < 1f }, shape = shape?.takeIf { it in SHAPES }, clips = headed(clips.take(LIMIT).mapNotNull { c ->
             if (sources.none { it.file == c.file }) return@mapNotNull null
             val id = if (c.id > 0 && seen.add(c.id)) c.id else { while (!seen.add(next)) next++; next }
             fixed(c.copy(id = id))
-        }, layers = layers?.let { VideoLayers.clean(it.page, it.spans) }, captions = captions?.let { VideoCaptions.clean(it.lines, it.style) }).hooked(clips)
+        }), layers = layers?.let { VideoLayers.clean(it.page, it.spans) }, captions = captions?.let { VideoCaptions.clean(it.lines, it.style) }).hooked(clips)
     }
 
     companion object { const val LIMIT = 200; val SHAPES = listOf("9:16", "4:5", "1:1", "16:9", "3:4", "2:3") }
