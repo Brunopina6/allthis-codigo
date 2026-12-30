@@ -68,6 +68,7 @@ object VideoCutsCheck {
     private class Phone(val say: (String) -> Unit) : VideoLab {
         private var n = 0
 
+        override fun lift(l: VideoLift): Pair<VideoAudio, Long> { val file = "sacado-${n++}.m4a"; val (lead, no) = VideoEngine.lift("$dir/${l.file}", l.from, l.to, l.long, "$dir/$file") { true }; if (lead == null) error("$file: $no"); val (long, bad) = VideoEngine.sound("$dir/$file"); return VideoAudio(file, long ?: error("$file: $bad")) to lead }
         override fun levels(a: VideoAudio) = VideoEngine.levels("$dir/${a.file}", Ducking.STEP)
         override fun wav(file: String, hz: Int, seconds: Int, from: Double): VideoAudio { tone(file, hz, seconds, 48_000, 2, from = from); val (long, no) = VideoEngine.sound("$dir/$file"); return VideoAudio(file, long ?: error("$file: $no")) }
 

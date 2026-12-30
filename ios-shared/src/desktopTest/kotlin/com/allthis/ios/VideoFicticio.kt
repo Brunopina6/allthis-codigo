@@ -44,6 +44,15 @@ internal class VideoFicticio : VideoFake {
         return VideoSource(path.substringAfterLast('/'), l[0].toInt(), l[1].toInt(), l[2].toLong(), l[3].toFloat(), l[4].toBoolean()) to null
     }
     override fun sound(path: String): Pair<Long?, String?> { alLeer(); return File(path).readText().removePrefix("audio;").toLongOrNull()?.let { it to null } ?: (null to "Este iPhone no puede leer ese audio.") }
+    /** Lo sacado: de qué archivo, de dónde a dónde y cuánto dura. */
+    val sacados = java.util.concurrent.CopyOnWriteArrayList<List<Any>>()
+    /** Cuánto más tarde que la imagen empieza el sonido de todos los vídeos; y lo que tarda en sacarse, o por qué falla. */
+    var retraso = 0L; @Volatile var alSacar: (() -> Unit)? = null; var noSaca: String? = null
+    override fun lift(path: String, from: Long, to: Long, long: Long, out: String, go: () -> Boolean): Pair<Long?, String?> {
+        val s = info(path).first!!; check(s.sound && from >= 0 && to <= s.duration && to > from) { "$from–$to de ${s.duration}" }; sacados += listOf(s.file, from, to, long); val f = File(out).apply { parentFile.mkdirs(); writeText("a medias") }
+        alSacar?.invoke(); if (!go()) return null to null; noSaca?.let { return null to it }
+        val lead = ((retraso - from).coerceAtLeast(0) * (long.toDouble() / (to - from))).toLong(); if (lead >= long) return null to "En esa parte el vídeo no tiene sonido."; f.writeText("audio;${long - lead}"); return lead to null
+    }
     /** Dónde se habla en cualquier audio, en segundos; null si no se puede leer. */
     var habla: List<ClosedFloatingPointRange<Double>>? = listOf(1.0..3.0)
     override fun levels(path: String, step: Long): List<Float>? = habla?.let { h -> (0 until sound(path).first!! / step).map { i -> val t = (i + 0.5) * step / S; if (h.any { t in it }) -20f else -70f } }

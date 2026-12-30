@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -19,7 +20,7 @@ internal object VideoShelf {
     /** [receiving]: cuántos está entregando Fotos. [saving]: ya han llegado y se están mirando y guardando. [id]: el proyecto al que van, o null si es uno nuevo. [note]: algo que decir en el proyecto de esa clave. */
     data class State(
         val receiving: Int = 0, val saving: Boolean = false, val id: String? = null, val deleting: Set<String> = emptySet(), val created: String? = null,
-        val message: String? = null, val note: Pair<String, String>? = null, val changes: Int = 0, val copying: Set<String> = emptySet(), /** Se está arreglando [id]: hasta que acabe no se borra, porque al guardarlo volvería. */ val mending: Boolean = false, val kept: List<Kept> = emptyList(),
+        val message: String? = null, val note: Pair<String, String>? = null, val changes: Int = 0, val copying: Set<String> = emptySet(), /** Se está arreglando [id]: hasta que acabe no se borra, porque al guardarlo volvería. */ val mending: Boolean = false, /** Se está sacando el sonido de un vídeo de [id]. */ val lifting: Boolean = false, val kept: List<Kept> = emptyList(),
     ) { val busy: Boolean get() = receiving > 0 || saving }
 
     /** Una voz recién grabada que no se ha podido poner en su proyecto: no se borra, para volver a intentarlo. */
@@ -33,12 +34,12 @@ internal object VideoShelf {
     /** Editores abiertos: ponen ellos lo que llega, para no pisar lo que se esté montando, y dicen cuántos caben; negativo si no se deja guardar. */
     private val editors = mutableMapOf<String, (List<VideoSource>) -> Int>()
     /** Lo mismo con un audio: null si se ha puesto o, si no, por qué. */
-    private val ears = mutableMapOf<String, (VideoAudio, VideoSpot) -> String?>()
+    private val ears = mutableMapOf<String, suspend (VideoAudio, VideoSpot) -> String?>()
 
     /** Lo mismo con un vídeo que va encima, desde ese momento. */
     private val roofs = mutableMapOf<String, suspend (VideoSource, Long) -> String?>()
 
-    fun attach(id: String, place: (List<VideoSource>) -> Int, above: suspend (VideoSource, Long) -> String?, music: (VideoAudio, VideoSpot) -> String?) { editors[id] = place; ears[id] = music; roofs[id] = above }
+    fun attach(id: String, place: (List<VideoSource>) -> Int, above: suspend (VideoSource, Long) -> String?, music: suspend (VideoAudio, VideoSpot) -> String?) { editors[id] = place; ears[id] = music; roofs[id] = above }
     fun detach(id: String, place: (List<VideoSource>) -> Int) { if (editors[id] === place) { editors.remove(id); ears.remove(id); roofs.remove(id) } }
     fun say(message: String?) = _state.update { it.copy(message = message) }
     fun changed() = _state.update { it.copy(changes = it.changes + 1) }
@@ -103,6 +104,9 @@ internal object VideoShelf {
     }
 
     const val FULL = "No caben más audios: ${VideoSound.MOST} por vídeo."
+    const val MOVED = "Ese trozo ha cambiado mientras se separaba su sonido, y se ha dejado como estaba. Vuelve a intentarlo."
+    /** Por qué no se ha puesto un audio en [e]. */
+    internal fun refused(e: VideoEdit, a: VideoAudio, to: VideoSpot) = when (to.lift?.let { e.refuses(it, a) }) { LiftNo.MOVED -> MOVED; LiftNo.SILENT -> "En esa parte el vídeo no tiene sonido."; else -> FULL }
     const val STUCK = "No se ha podido añadir el audio: el proyecto no se puede guardar ahora."
     /** Un audio de Archivos para [p]; el sitio se decide al pedirlo, no al llegar. */
     fun pickMusic(p: VideoProject, to: VideoSpot, ui: CoroutineContext) {
@@ -111,16 +115,46 @@ internal object VideoShelf {
         if (to.swap == null && p.edit.sounds.size >= VideoSound.MOST) return tell(id, FULL)
         VideoPicker.pickSound { path, err -> if (path == null) tell(id, err) else keepMusic(id, path, to, ui) }
     }
+    /** El sonido de otro vídeo, de Fotos o de Archivos ([files]), sin el vídeo. */
+    fun pickVideoSound(p: VideoProject, files: Boolean, to: VideoSpot, ui: CoroutineContext) {
+        if (_state.value.busy) return
+        _state.update { it.copy(message = null, note = null, created = null) }; val id = p.id
+        if (p.edit.sounds.size >= VideoSound.MOST) return tell(id, FULL)
+        val got = { l: List<String>, err: String? -> if (l.size > 1) work.launch { l.drop(1).forEach(PhotoExport::discard) }; _state.update { it.copy(receiving = 0) }; l.firstOrNull()?.let { keepLift(id, it, null, "Sonido de otro vídeo", to, it, ui) } ?: tell(id, err) }
+        if (files) VideoPicker.pickFile(got) else VideoPicker.pick(1, { n -> _state.update { it.copy(receiving = n, id = id) } }, got)
+    }
+    /** El sonido de un trozo de [p] pasa a ser un audio aparte. */
+    fun separate(p: VideoProject, l: VideoLift, ui: CoroutineContext) {
+        if (_state.value.busy) return
+        _state.update { it.copy(message = null, note = null, created = null) }
+        if (p.edit.sounds.size >= VideoSound.MOST) tell(p.id, FULL) else keepLift(p.id, VideoProjects.dir(p.id) + "/" + l.file, l, "Sonido del vídeo", VideoSpot(), null, ui)
+    }
+    @Volatile private var stopped = false
+    /** Deja de sacar el sonido: todo queda como estaba. */
+    fun stopLift() { stopped = true }
+    /** Saca el sonido de [path] y lo pone como cualquier otro audio. [drop]: la copia del vídeo elegido, que ya no hace falta. */
+    private fun keepLift(id: String, path: String, cut: VideoLift?, name: String, to: VideoSpot, drop: String?, ui: CoroutineContext) {
+        stopped = false; _state.update { it.copy(saving = true, lifting = true, id = id) }; val rest = ExtraTime.begin()
+        work.launch(ui) {
+            val (out, l, no) = try { withContext(Dispatchers.Default) { VideoProjects.lift(path, cut, name) { !stopped && id !in _state.value.deleting && VideoProjects.here(id) } } } catch (_: Exception) { Triple(null, null, "No se ha podido sacar el sonido de ese vídeo.") }
+            if (drop != null) withContext(Dispatchers.Default) { PhotoExport.discard(drop) }
+            // Cancelado justo al acabar: tampoco se pone.
+            val late = stopped; _state.update { it.copy(lifting = false, saving = out != null && !late) }
+            if (out != null && !late) return@launch keepMusic(id, out, if (cut != null) to.copy(lift = l) else to, ui, rest = rest)
+            if (out != null) withContext(Dispatchers.Default) { PhotoExport.discard(out) }
+            tell(id, if (late) null else no); ExtraTime.end(rest)
+        }
+    }
     /** Una voz recién grabada en [path], para [id]. Lo que no se pueda guardar ahora se conserva. [say]: algo más que decir. */
     fun keepVoice(id: String, path: String, to: VideoSpot, ui: CoroutineContext, say: String? = null) = keepMusic(id, path, to, ui, say)
     fun keepAgain(id: String, ui: CoroutineContext) { val k = _state.value.kept.firstOrNull { it.id == id } ?: return; if (!_state.value.busy) keepMusic(k.id, k.path, k.to, ui) }
     /** Quien graba ya no la quiere. */
     fun dropKept(id: String) { val k = _state.value.kept.firstOrNull { it.id == id } ?: return; _state.update { it.copy(kept = it.kept - k, note = null) }; work.launch { PhotoExport.discard(k.path) } }
 
-    private fun keepMusic(id: String, path: String, to: VideoSpot, ui: CoroutineContext, say: String? = null) {
+    private fun keepMusic(id: String, path: String, to: VideoSpot, ui: CoroutineContext, say: String? = null, rest: Long? = null) {
         _state.update { it.copy(saving = true, id = id) }
         // Si se sale de AllThis justo ahora, un rato para acabar de guardarla.
-        val rest = if (to.voice) ExtraTime.begin() else 0
+        val extra = rest ?: if (to.voice) ExtraTime.begin() else null
         work.launch(ui) {
             var bad = false; var left = path
             val note = try {
@@ -130,14 +164,15 @@ internal object VideoShelf {
             } catch (_: Exception) { bad = true; "No se ha podido traer el audio." }
             val keep = bad && to.voice && withContext(Dispatchers.Default) { AppDisk.exists(left) }
             if (!keep) withContext(Dispatchers.Default) { PhotoExport.discard(path) }
-            _state.update { it.copy(saving = false, changes = it.changes + 1, kept = it.kept.filter { k -> k.path != path } + if (keep) listOf(Kept(id, left, to)) else emptyList()) }; tell(id, listOfNotNull(say, note).joinToString(" ").ifEmpty { null }); if (to.voice) ExtraTime.end(rest)
+            _state.update { it.copy(saving = false, changes = it.changes + 1, kept = it.kept.filter { k -> k.path != path } + if (keep) listOf(Kept(id, left, to)) else emptyList()) }; tell(id, listOfNotNull(say, note).joinToString(" ").ifEmpty { null }); if (extra != null) ExtraTime.end(extra)
         }
     }
-    private fun putMusic(id: String, a: VideoAudio, to: VideoSpot): String? {
+    private suspend fun putMusic(id: String, a: VideoAudio, to: VideoSpot): String? {
         if (id in _state.value.deleting) return STUCK
-        ears[id]?.let { return it(a, to) }
+        while (true) { val said = (ears[id] ?: break)(a, to); if (said != CLOSED) return said }
+        if (id in _state.value.deleting) return STUCK
         val p = VideoProjects.open(id).first.takeIf { it.problem == null }?.project ?: return STUCK
-        return if (VideoProjects.save(VideoProjects.score(p, a, to) ?: return FULL).isSuccess) null else STUCK
+        return if (VideoProjects.save(VideoProjects.score(p, a, to) ?: return refused(p.edit, a, to)).isSuccess) null else STUCK
     }
 
     private fun tell(id: String?, text: String?) = _state.update { if (id == null) it.copy(message = text) else it.copy(note = text?.let { t -> id to t }) }

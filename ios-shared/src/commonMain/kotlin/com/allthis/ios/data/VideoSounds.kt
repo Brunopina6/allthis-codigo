@@ -13,8 +13,8 @@ import kotlin.math.roundToLong
 @Serializable
 data class VideoAudio(val file: String, val duration: Long, val name: String = "", @EncodeDefault(EncodeDefault.Mode.NEVER) val talk: List<VideoTalk>? = null)
 
-/** A dónde va el audio que se está eligiendo: a [at], o en el sitio del sonido [swap]; si ya no está, también a [at]. [lead]: lo que se quita del principio. [voice]: se ha grabado aquí, hablando. */
-data class VideoSpot(val at: Long = 0, val swap: Int? = null, val lead: Long = 0, val voice: Boolean = false)
+/** A dónde va el audio que se está eligiendo: a [at], o en el sitio del sonido [swap]; si ya no está, también a [at]. [lead]: lo que se quita del principio. [voice]: se ha grabado aquí, hablando. [lift]: se ha separado de un trozo, y va donde sonaba. */
+data class VideoSpot(val at: Long = 0, val swap: Int? = null, val lead: Long = 0, val voice: Boolean = false, val lift: VideoLift? = null)
 
 /** La subida y la bajada de algo que suena durante [long]: nunca se pisan. [slope]: entre qué partes del volumen van. */
 internal class Swell(fadeIn: Long, fadeOut: Long, val long: Long, slope: VideoSlope?) {
@@ -88,7 +88,7 @@ data class VideoSound(
 // --- Lo que se hace con los sonidos de un montaje ---
 
 private val VideoEdit.latest get() = max(0, duration - VideoClip.LEAST)
-private fun VideoEdit.nextSound() = (sounds.maxOfOrNull { it.id } ?: 0) + 1
+internal fun VideoEdit.nextSound() = (sounds.maxOfOrNull { it.id } ?: 0) + 1
 fun VideoEdit.soundOf(id: Int?): VideoSound? = sounds.firstOrNull { it.id == id }
 /** Añade [a], al volumen [level], desde [at] y sin sus primeros [lead]. Igual que estaba si no caben más. */
 fun VideoEdit.sound(a: VideoAudio, level: Float, at: Long = 0, lead: Long = 0, voice: Boolean = false): VideoEdit = if (sounds.size >= VideoSound.MOST) this else copy(sounds = sounds + VideoSound(nextSound(), a.file, lead.coerceIn(0, max(0, a.duration - VideoClip.LEAST)), a.duration, level, start = at.coerceIn(0, latest), voice = voice))

@@ -91,6 +91,8 @@ interface VideoLab {
     fun film(f: CaseFilm): VideoSource
     /** Un tono que empieza en el segundo [from] de su archivo. */
     fun wav(file: String, hz: Int, seconds: Int, from: Double = 0.0): VideoAudio
+    /** El sonido que dice [l], sacado a un audio aparte por el mismo código que en la app, y cuánto más tarde empieza. */
+    fun lift(l: VideoLift): Pair<VideoAudio, Long>
     /** Lo fuerte que suena, medido por el motor: [VideoEngine.levels]. */
     fun levels(a: VideoAudio): List<Float>?
     /** El archivo de [f] tal cual, sin pasar por el montaje. */
@@ -485,9 +487,30 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
                 if (o.border > 0f) tell(edge > 100 && white * 100 >= edge * 95, "quitar un color, $how: $what: el marco sigue entero ($white de $edge puntos)") } }
     }
 
+    /** Separado de su trozo, cada sonido se oye igual que antes y a la misma hora: recortado, con el sonido que entra tarde y a otra velocidad. Y el de otro vídeo, entero y por su lado. */
+    private fun lifted() {
+        val was = VideoEdit(listOf(clip(1, a, 0.5, 1.5).copy(volume = 0.5f), clip(2, late, 0.0, 2.0), clip(3, c, 0.0, 1.0))).speed(2, 2f); var e = was
+        for (i in 1..3) { val l = e.liftOf(i, false, made.values.toList())!!; val (au, lead) = lab.lift(l); e = e.apart(l.copy(lead = lead), au, made.values.toList()) ?: return tell(false, "sonido separado: no se puede poner el del trozo $i (dura ${au.duration.ms()} ms y empieza a ${lead.ms()})") }
+        tell(e.clips.all { it.volume == 0f } && e.sounds.size == 3, "sonido separado: los trozos se quedan callados"); val p = plan(e)
+        both("sonido separado", p) { n, k, by -> seen(n, p, k); val x = k.sound ?: return@both tell(false, "$n: no tiene sonido")
+            val l = listOf(x.level(500, s / 2), x.level(800, 2 * s), x.level(1300, 3.25.t())); tell(near(l[0], -6.02, 1.0) && near(l[1], 0.0, 1.0) && near(l[2], 0.0, 3.0), "$n: suenan a ${l.map { it.db() }} (tiene que ser [-6.0 dB, 0.0 dB, 0.0 dB])")
+            val off = listOf(x.level(800, 1.25.t()), x.level(800, 2.75.t()), x.level(500, 2 * s), x.level(1300, 2 * s)); tell(off.all { it < -40 }, "$n: y nada fuera de su sitio: ${off.map { it.db() }}")
+            val at = listOf(x.edge(500, s, false, -6.02)?.minus(s), x.edge(800, 1.5.t(), true)?.minus(1.5.t()), x.edge(800, 2.5.t(), false)?.minus(2.5.t()), x.edge(1300, 3 * s, true)?.minus(3 * s)).map { it?.ms() }; tell(at.take(3).all { it != null && abs(it) <= by } && at[3].let { it != null && abs(it) <= 50 }, "$n: empiezan y acaban a $at ms de lo suyo") }
+        // Movido, suena en otro sitio y el vídeo sigue igual.
+        val m = plan(e.placeSound(1, 1.25.t())); both("sonido separado y movido", m) { n, k, by -> seen(n, m, k); val x = k.sound; val at = x?.edge(500, 1.25.t(), true, -6.02)?.minus(1.25.t())?.ms(); tell(at != null && abs(at) <= by && x.level(500, s / 2) < -40, "$n: empieza a $at ms de su sitio nuevo") }
+        // Con subida, bajada, transición y un vídeo encima: momento a momento, lo mismo que sin separar. El segundo entra medio segundo tarde y acaba medio antes, con las dos rampas a medias.
+        val mixed = VideoEdit(listOf(clip(1, a, 0.0, 2.0).copy(fadeIn = s), clip(2, late, 0.0, 2.0).copy(fadeIn = s, fadeOut = s), clip(3, a, 0.0, 2.0))).passed(2, VideoPass(PassKind.DISSOLVE, s)).let { it.copy(tops = listOf(VideoTop(clip(1, c, 0.0, 1.0).copy(fadeOut = s / 2), 2, 0))) }; var o = mixed
+        for ((i, top) in listOf(1 to false, 2 to false, 3 to false, 1 to true)) { val l = o.liftOf(i, top, made.values.toList())!!; val (au, lead) = lab.lift(l); o = o.apart(l.copy(lead = lead), au, made.values.toList()) ?: return tell(false, "sonido separado con fundidos: no se puede poner el $i") }
+        val before = plan(mixed); val after = plan(o); val (u, v) = lab.export(before).sound to lab.export(after).sound; if (u == null || v == null) return tell(false, "sonido separado con fundidos: no tiene sonido")
+        for (hz in tones) { val l = (2..48).map { (it / 10.0).t() }.filter { it < before.duration - s / 10 }.map { t -> Triple(t.ms(), u.level(hz, t, 0.05), v.level(hz, t, 0.05)) }; val wrong = l.filter { (_, x, y) -> maxOf(x, y) > -20 && !near(x, y, 1.5) }; val on = l.count { it.second > -20 }
+            tell(wrong.isEmpty() && on >= 5, "sonido separado con fundidos: $hz Hz suena igual que sin separar en $on momentos" + if (wrong.isEmpty()) "" else " (mal: ${wrong.take(4).map { (t, x, y) -> "$t ms, ${x.db()} y ${y.db()}" }})") }
+        for (f in listOf(left, mono)) { clip(9, f, 0.0, 2.0); val (au, lead) = lab.lift(VideoLift(f.file, 0, 2 * s)); tell(lead == 0L && abs(au.duration - 2 * s) <= s / 20, "sonido de otro vídeo: ${f.file} dura ${au.duration.ms()} ms"); val q = plan(VideoEdit(listOf(clip(1, mute, 0.0, 2.0))).sound(au, 1f)); val hz = f.hz!!; val raw = lab.source(f).sound
+            both("sonido de otro vídeo", q) { n, k, _ -> val x = k.sound ?: return@both tell(false, "$n: no tiene sonido"); val l = (0..1).map { x.level(hz, s, side = it) }; val w = (0..1).map { raw?.level(hz, s, side = it) ?: 99.0 }; tell(l.zip(w).all { (y, z) -> near(y, z, 1.0) || y < -40 && z < -40 }, "$n: ${f.file} suena por cada lado a ${l.map { it.db() }}, como en su vídeo (${w.map { it.db() }})") } }
+    }
+
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "quitar un color" to ::keyed, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "quitar un color" to ::keyed, "sonido separado" to ::lifted, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

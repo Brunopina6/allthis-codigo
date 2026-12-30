@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.Flare
 import androidx.compose.material.icons.outlined.FirstPage
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.JoinInner
 import androidx.compose.material.icons.outlined.LastPage
 import androidx.compose.material.icons.outlined.Mic
@@ -226,7 +227,7 @@ internal fun RowTool(icon: ImageVector, label: String, tag: String, enabled: Boo
     }
 }
 
-internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: (swap: Boolean) -> Unit, val layer: (LayerAdd) -> Unit, val above: (files: Boolean) -> Unit, val write: (Saying) -> Unit)
+internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: (swap: Boolean) -> Unit, val layer: (LayerAdd) -> Unit, val above: (files: Boolean) -> Unit, val write: (Saying) -> Unit, val borrow: (files: Boolean) -> Unit, val apart: (top: Boolean) -> Unit)
 
 /** La fila de herramientas. [canAdd]: no se está trayendo nada. Solo sale lo que ya funciona. */
 @Composable
@@ -255,6 +256,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                 RowTool(Icons.Outlined.Straighten, "Recortar", "editor-grupo-recortar", has, "Recortar por fotogramas") { act.go(VideoPlace(row, "recortar")) }
                 RowTool(Icons.Outlined.Speed, "Velocidad", "editor-grupo-velocidad", has) { act.go(VideoPlace(row, "velocidad")) }
                 RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Volumen", "editor-grupo-sonido", has) { act.sound(false) }
+                ApartTool(desk, false, canAdd, "Separar sonido del trozo", act.apart)
                 if (VideoEngine.paints) RowTool(Icons.Outlined.JoinInner, "Transición", "editor-grupo-transicion", n > 1, "Transición entre dos trozos") { desk.join(); act.go(VideoPlace(row, "transicion")) }
                 if (VideoEngine.paints) RowTool(Icons.Outlined.Flare, "Efectos", "editor-grupo-efecto-trozo", has, "Efectos del trozo") { act.go(VideoPlace(row, "efecto")) }
                 RowTool(Icons.Outlined.Crop, "Encuadre", "editor-grupo-encuadre", has) { act.go(VideoPlace(row, "encuadre")) }
@@ -278,10 +280,12 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                     RowTool(AllThisIcons.Delete, "Quitar", "musica-quitar", true, "Quitar: $name") { desk.removeSound() }
                 }
                 RowTool(AllThisIcons.Add, if (desk.edit.sounds.isEmpty()) "Añadir audio" else "Añadir otro", "video-anadir-musica", has && canAdd, if (desk.edit.sounds.isEmpty()) "Añadir audio" else "Añadir otro audio desde la marca") { act.music(false) }
+                RowTool(AllThisIcons.Video, "Sonido de un vídeo", "audio-de-video", has && canAdd, "Añadir el sonido de un vídeo de Fotos, sin el vídeo") { act.borrow(false) }
+                RowTool(AllThisIcons.Files, "De un vídeo de Archivos", "audio-de-video-archivos", has && canAdd, "Añadir el sonido de un vídeo de Archivos, sin el vídeo") { act.borrow(true) }
                 RowTool(Icons.Outlined.Mic, "Grabar voz", "editor-grupo-voz", has && canAdd, "Grabar tu voz desde la marca") { act.go(VideoPlace(row, "voz")) }
                 RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Sonido del trozo", "editor-grupo-sonido", has) { act.sound(false) }
             }
-            VideoRow.TOP -> TopTools(desk, canAdd, { act.go(VideoPlace(row, it)) }, act.color, act.above)
+            VideoRow.TOP -> TopTools(desk, canAdd, { act.go(VideoPlace(row, it)) }, act.color, act.above) { act.apart(true) }
             VideoRow.TALK -> CaptionTools(desk, { act.go(VideoPlace(row, it)) }, act.write)
             VideoRow.LAYER -> {
                 val free = chosen.none { it.locked }; val one = chosen.singleOrNull(); val v = layers.view
@@ -303,6 +307,11 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
         }
     }
 }
+
+/** Su sonido pasa a la fila de los audios, y el vídeo se queda callado. */
+@Composable
+internal fun ApartTool(desk: VideoDesk, top: Boolean, canAdd: Boolean, says: String, apart: (top: Boolean) -> Unit) =
+    RowTool(Icons.Outlined.GraphicEq, "Separar sonido", if (top) "encima-separar" else "video-separar", canAdd && desk.liftOf(top) != null, says) { apart(top) }
 
 /** Encima del panel abierto: qué es y cómo se cierra. Lo hecho ya está guardado. */
 @Composable

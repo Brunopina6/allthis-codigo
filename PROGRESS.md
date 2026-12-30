@@ -1,5 +1,17 @@
 # Progreso
 
+## 31-dic-2026 · Vídeo: separar el sonido y usar el de otro vídeo (4j, primera parte) (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** «Editar» → «Separar sonido», o lo mismo en un vídeo de encima; y «Audio» → «Sonido de un vídeo». Se puede cancelar y seguir montando mientras tanto. Se guarda, se deshace y se exporta.
+- **Guardado:** sin cambios en el formato; sigue en la versión 13 como mucho.
+- **Pruebas en el PC:** `SepararSonidoTest`, 10 bien; `SepararSonidoPantallaTest`, 7 bien, con capturas a 320 y 430 y letra al 100 y al 200 %.
+- **Caso «sonido separado» para el simulador:** recortado, entrando tarde, al doble de velocidad, movido, con fundidos, transición y vídeo encima, y el sonido de otro vídeo en mono y por un solo lado.
+- **Revisión independiente:** nueve avisos leyendo el código, los nueve atendidos. Dos cambiaban lo que se oye: alargar un trozo acelerado mientras se separaba perdía sonido sin decirlo, y los fundidos se corrían si el sonido entraba tarde o acababa antes que la imagen.
+- **Límites:** el sonido separado no sigue al trozo; tiempo y memoria, sin medir. iPhone 13 Pro Max, pendiente.
+
+## 31-dic-2026 · Croma en el iPhone simulado: la ejecución no llegó a empezar
+- Ejecución [52857435960](https://github.com/Brunopina6/allthis-codigo/actions/runs/52857435960) sobre `3b72e46`, coste cero: en rojo antes del simulador. El compilador se quedó sin memoria en Ubuntu, con un límite de 2 GB. No es un fallo de la app, pero el croma sigue sin comprobarse en iOS.
+- El límite sube a 5 GB solo en ese paso. Se repite con el bloque del sonido.
+
 ## 30-dic-2026 · Batería entera sobre `c2c9c72`, con el croma, antes del iPhone simulado
 - 275 clases descubiertas y ejecutadas; 3.742 pruebas: 3.737 bien, 0 mal, 5 omitidas.
 - Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.

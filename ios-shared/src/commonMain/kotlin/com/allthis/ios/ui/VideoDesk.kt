@@ -41,6 +41,8 @@ import com.allthis.ios.data.endOf
 import com.allthis.ios.data.hear
 import com.allthis.ios.data.hush
 import com.allthis.ios.data.lapSound
+import com.allthis.ios.data.VideoLift
+import com.allthis.ios.data.liftOf
 import com.allthis.ios.data.loopSound
 import com.allthis.ios.data.OverPlace
 import com.allthis.ios.data.ZonePhoto
@@ -418,11 +420,13 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     private fun timed(id: Int, f: VideoEdit.() -> VideoEdit) { if (live != null && brush != id) settle(); pause(); val e = (live ?: project.edit).f(); brush = id; live = e }
     /** La marca, dentro de lo que dura [id], para poder verla. */
     fun reveal(id: Int) { settle(); if (id !in visible) project.edit.over(frame).firstOrNull { it.id == id }?.let { seek(it.start) } }
+    /** Lo que hay que sacar para separar el sonido del trozo de la marca, o del vídeo de encima elegido si [top]; null si no suena. */
+    fun liftOf(top: Boolean): VideoLift? = (if (top) this.top?.id else clip?.id)?.let { edit.liftOf(it, top, project.sources) }
     /** El primero suena desde el principio, como música de fondo; los demás, desde la marca. */
     val spot: VideoSpot get() = VideoSpot(if (project.edit.sounds.isEmpty()) 0 else at)
     /** Null si se ha puesto; si no, por qué, y todo queda como estaba. */
     fun bringSound(a: VideoAudio, to: VideoSpot): String? {
-        settle(); val next = VideoProjects.score(project, a, to) ?: return VideoShelf.FULL; if (VideoProjects.save(next).isFailure) return VideoShelf.STUCK
+        settle(); val next = VideoProjects.score(project, a, to) ?: return VideoShelf.refused(project.edit, a, to); if (VideoProjects.save(next).isFailure) return VideoShelf.STUCK
         project = project.copy(audios = next.audios); put(next.history, at); picked = next.edit.sounds.firstOrNull { it.file == a.file }?.id; return null
     }
     /** Lo de este trozo, en todos. */

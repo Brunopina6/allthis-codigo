@@ -85,8 +85,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
                 // Un par de píxeles de diferencia por redondear no dejan una raya negra; agrandados, son más.
                 val near = if (exact != null) 2.5f * max(1f, (w / bw).toFloat()) else 2.5f
                 val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val into = laps[i]; val out = laps.getOrNull(i + 1) ?: 0
-                // En una transición el sonido de uno baja mientras sube el del otro, enteros los dos.
-                val slope = c.slope?.let { s -> (if (into > 0) s.copy(a = 0f, b = 1f) else s).let { if (out > 0) it.copy(c = 1f, d = 0f) else it }.plain() }; val sound = Swell(max(c.fadeIn, into), max(c.fadeOut, out), c.length, slope)
+                val (sound, slope) = c.swell(into, out)
                 Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, sound.up, sound.down, slope, c.color, low, if (into > 0) c.pass?.copy(length = into) else null, c.fx)
             }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, kept.over(frame, kept.layers?.let { PhotoLayers.recast(it.page, w, h) }) + kept.captionOver(frame), kept.above(by, w, h, frame, low))
         }
@@ -125,6 +124,8 @@ internal expect object VideoEngine {
     fun info(path: String): Pair<VideoSource?, String?>
     /** Lo que dura el audio de [path], o por qué no se puede usar. */
     fun sound(path: String): Pair<Long?, String?>
+    /** Saca a [out], en M4A, lo que suena en el vídeo [path] de [from] a [to], para que dure [long]: cuánto después de [from] empieza, ya a esa velocidad, o por qué no se puede. */
+    fun lift(path: String, from: Long, to: Long, long: Long, out: String, go: () -> Boolean): Pair<Long?, String?>
     /** Lo fuerte que suena el audio de [path] en cada [step], en dB sobre lo máximo; null si no se puede leer. */
     fun levels(path: String, step: Long): List<Float>?
     /** Los fotogramas de [path] en [times], en JPEG y con ese lado mayor, según van saliendo. [go]: falso cuando ya no hacen falta. */

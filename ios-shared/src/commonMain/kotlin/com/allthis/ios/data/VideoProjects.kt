@@ -99,19 +99,33 @@ object VideoProjects {
     fun takeSound(id: String, path: String, now: Long = Store.now()): Pair<VideoAudio?, String?> {
         if (!safeId(id)) return null to "Proyecto no válido"
         val ext = AudioFormats.ofFile(path) ?: return null to AudioFormats.NOT_AUDIO
+        // Borrado mientras tanto: traerlo volvería a crear su carpeta.
+        if (!here(id)) return null to "Este proyecto ya no está."
         val (long, no) = try { VideoEngine.sound(path) } catch (_: Exception) { null to "No se puede leer ese audio." }
         if (long == null) return null to no
         if (long < VideoClip.LEAST) return null to "Es demasiado corto."
         val file = "audio-$now-${(1000..9999).random()}.$ext"
         return if (AppDisk.move(path, dir(id) + "/" + file)) VideoAudio(file, long, Designs.cut(nameOf(path).substringBeforeLast('.').trim(), 60)) to null else null to "No hay sitio para copiarlo."
     }
+    /** Lo que se deja libre siempre. */
+    private const val SPARE = 20L * 1024 * 1024
+    /** Saca el sonido del vídeo [path] a un audio temporal llamado [name], sin tocar el vídeo. Con [cut], solo eso; si no, entero. Tarda. El archivo y lo que se ha sacado, o por qué no. */
+    fun lift(path: String, cut: VideoLift?, name: String, now: Long = Store.now(), go: () -> Boolean = { true }): Triple<String?, VideoLift?, String?> {
+        val l = cut ?: VideoEngine.info(path).let { (s, no) -> if (s == null) return Triple(null, null, no) else if (!s.sound) return Triple(null, null, "Ese vídeo no tiene sonido.") else VideoLift(s.file, 0, s.duration) }
+        AppDisk.space()?.let { s -> if ((s.important ?: s.free) < l.bytes + SPARE) return Triple(null, null, "No queda espacio en el iPhone para el sonido.") }
+        val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "sonido-$now-${(1000..9999).random()}/$name.m4a"
+        val (lead, no) = try { VideoEngine.lift(path, l.from, l.to, l.long, out, go) } catch (_: Exception) { null to "No se ha podido sacar el sonido de ese vídeo." }
+        if (lead == null || !go()) { PhotoExport.discard(out); return Triple(null, null, no.takeIf { go() }) }
+        return Triple(out, l.copy(lead = lead), null)
+    }
     /** Dónde se habla en el audio [file] de [id]; null si no se puede leer. Tarda: fuera del hilo de la interfaz. */
     fun talk(id: String, file: String): List<VideoTalk>? = if (!safeId(id) || !safeSound(file)) null else try { VideoEngine.levels(dir(id) + "/" + file, Ducking.STEP)?.let(Ducking::talk) } catch (_: Exception) { null }
     /** [p] sabiendo dónde se habla en todas sus voces, si hace falta para bajar lo demás. Tarda. */
     fun listened(p: VideoProject): VideoProject { if (p.edit.duck == null) return p; val l = p.edit.sounds.filter { it.voice }.map { it.file }.toSet(); return p.copy(audios = p.audios.map { if (it.file in l && it.talk == null) it.copy(talk = talk(p.id, it.file)) else it }) }
-    /** Pone [a], ya en su carpeta, donde dice [to]. Null si no caben más. */
+    /** Pone [a], ya en su carpeta, donde dice [to]. Null si no caben más, o si el trozo del que se ha separado ha cambiado. */
     fun score(p: VideoProject, a: VideoAudio, to: VideoSpot = VideoSpot(), now: Long = Store.now()): VideoProject? {
         val old = p.edit.soundOf(to.swap); if (old == null && p.edit.sounds.size >= VideoSound.MOST) return null
+        to.lift?.let { l -> return p.copy(audios = p.audios + a, history = p.history.push(p.edit.apart(l, a, p.sources) ?: return null), updatedAt = now) }
         val loud = p.edit.sounds.any { it.volume > 0f } || (p.edit.clips + p.edit.tops.map { it.clip }).any { it.volume > 0f && p.source(it.file)?.sound == true }
         return p.copy(audios = p.audios + a, history = p.history.push(if (old != null) { if (to.voice) p.edit.retake(old.id, a, to.lead) else p.edit.swapSound(old.id, a) } else p.edit.sound(a, if (loud && !to.voice) VideoSound.BEHIND else 1f, to.at, to.lead, to.voice)), updatedAt = now)
     }
@@ -121,7 +135,7 @@ object VideoProjects {
 
     /** [id] es de un proyecto de vídeo. */
     internal fun mine(id: String) = id.startsWith("v") && safeId(id)
-    private fun here(id: String) = safeId(id) && AppDisk.exists(dir(id) + "/" + FILE)
+    internal fun here(id: String) = safeId(id) && AppDisk.exists(dir(id) + "/" + FILE)
     /** Trae la foto [path] a la carpeta de [id] para ponerla encima, sin tocar el proyecto. */
     internal fun bringPhoto(id: String, path: String): Result<ZonePhoto> = if (!here(id)) no("Este proyecto ya no está.") else PhotoProjects.bringTo(dir(id), path, DesignProjects.MAX_ALPHA_PIXELS)
     /** Una copia propia del logo [l] de «Mi estilo». */

@@ -91,7 +91,7 @@ internal object TopFrames {
 }
 
 @Composable
-internal fun TopTools(desk: VideoDesk, canAdd: Boolean, go: (tab: String) -> Unit, color: (VideoColorPart) -> Unit, add: (files: Boolean) -> Unit) {
+internal fun TopTools(desk: VideoDesk, canAdd: Boolean, go: (tab: String) -> Unit, color: (VideoColorPart) -> Unit, add: (files: Boolean) -> Unit, apart: () -> Unit) {
     val t = desk.top; val n = desk.edit.tops.size
     if (t != null) { val name = desk.nameOf(t); val i = desk.edit.tops.indexOfFirst { it.id == t.id }
         RowTool(Icons.Outlined.Schedule, "Cuándo se ve", "encima-tiempo", says = "Cuándo se ve y qué parte: $name") { go("tiempo") }
@@ -102,6 +102,7 @@ internal fun TopTools(desk: VideoDesk, canAdd: Boolean, go: (tab: String) -> Uni
         RowTool(Icons.Outlined.ContentCut, "Dividir", "encima-dividir", desk.canSplitTop, "Dividir aquí: $name") { desk.splitTop() }
         RowTool(Icons.Outlined.Speed, "Velocidad", "encima-velocidad", says = "Velocidad: $name") { go("velocidad") }
         RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Volumen", "encima-sonido", says = "Volumen: $name") { go("sonido") }
+        ApartTool(desk, true, canAdd, "Separar sonido: $name") { apart() }
         RowTool(Icons.Outlined.FilterVintage, "Filtros", "encima-filtros", says = "Filtros: $name") { color(VideoColorPart.FILTERS) }
         RowTool(AllThisIcons.Tune, "Ajustar", "encima-ajustar", says = "Ajustar el color: $name") { color(VideoColorPart.COLOR) }
         if (n > 1) { RowTool(Icons.Outlined.FlipToFront, "Traer delante", "encima-delante", i < n - 1, "Traer delante de otro: $name") { desk.liftTop(true) }

@@ -146,6 +146,10 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     fun toLayer() { desk.raise(null); desk.speak(null); place = VideoPlace(VideoRow.LAYER) }
     fun add(files: Boolean, end: Boolean) { voice.finish(); desk.pause(); desk.settle(); last = end; VideoShelf.pick(desk.project, files, main) }
     fun music(swap: Boolean) { voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickMusic(desk.project, if (swap) VideoSpot(desk.sound?.start ?: 0, desk.picked) else desk.spot, main) }
+    /** El sonido de otro vídeo. */
+    fun borrow(files: Boolean) { voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickVideoSound(desk.project, files, desk.spot, main) }
+    /** El sonido del trozo, o del vídeo de encima elegido, a su propia pista. */
+    fun apart(top: Boolean) { voice.finish(); desk.pause(); desk.settle(); VideoShelf.separate(desk.project, desk.liftOf(top) ?: return, main) }
     fun export() { desk.pause(); to(VideoPlace(place.row, "exportar")) }
     // El gesto de volver va paso a paso: pantalla completa, panel, fila de herramientas y, por último, salir.
     OverrideBack { if (full) full = false else if (tab.isNotEmpty()) to(place.copy(tab = "")) else if (place.row == VideoRow.LAYER && (layerView.selected.isNotEmpty() || layerView.several)) layers.drop() else if (place.row == VideoRow.TALK && desk.caption != null) desk.speak(null) else if (place.row != VideoRow.ALL) to(VideoPlace()) else leave() }
@@ -155,7 +159,8 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
         // Con el dedo puesto se espera, y con un panel abierto o escribiendo no se cambia lo elegido.
         val above: suspend (VideoSource, Long) -> String? = { s, t -> while (here && desk.busy) delay(50)
             if (!here) VideoShelf.CLOSED else desk.bringTop(s, t).also { if (it == null && !voice.on && place.tab.isEmpty() && saying == null && layerView.writing == null && layerView.choosing == null && !layerView.texting) { layers.drop(); desk.raiseNew(); place = VideoPlace(VideoRow.TOP); if (!desk.playing) desk.raised?.let(desk::revealTop) } } }
-        VideoShelf.attach(id, arrive, above) { a, spot -> desk.bringSound(a, spot).also { if (it == null && !spot.voice && place.tab.isEmpty() && saying == null) { desk.raise(null); place = VideoPlace(VideoRow.AUDIO, "sonido") } } }
+        VideoShelf.attach(id, arrive, above) { a, spot -> while (here && desk.busy) delay(50)
+            if (!here) VideoShelf.CLOSED else desk.bringSound(a, spot).also { if (it == null && !spot.voice && !voice.on && place.tab.isEmpty() && saying == null && layerView.writing == null && layerView.choosing == null && !layerView.texting) { layers.drop(); desk.raise(null); place = VideoPlace(VideoRow.AUDIO, if (spot.lift != null) "" else "sonido") } } }
         // La foto elegida para poner encima, llegue cuando llegue; con el dedo puesto, se espera.
         val photo: suspend (ZonePhoto, () -> PhotoPlace) -> Boolean? = { f, where ->
             while (here && desk.busy) delay(50)
@@ -237,7 +242,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        val tools: @Composable () -> Unit = { VideoTools(desk, layers, place.row, free, VideoToolActions(::to, { part = it; to(VideoPlace(if (place.row == VideoRow.TOP) VideoRow.TOP else VideoRow.ALL, "color")) }, { m -> if (!m) desk.pick(null); to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music, { a -> voice.finish(); desk.pause(); desk.settle(); a.start(layerView); if (a == LayerAdd.PHOTO) PhotoBacks.pick(id, over(), main) else if (a == LayerAdd.LOGO) { layers.drop(); to(VideoPlace(VideoRow.LAYER, "logos")) } }, { files -> voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickAbove(desk.project, files, desk.spotted, main) }, { saying = it })) }
+        val tools: @Composable () -> Unit = { VideoTools(desk, layers, place.row, free, VideoToolActions(::to, { part = it; to(VideoPlace(if (place.row == VideoRow.TOP) VideoRow.TOP else VideoRow.ALL, "color")) }, { m -> if (!m) desk.pick(null); to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music, { a -> voice.finish(); desk.pause(); desk.settle(); a.start(layerView); if (a == LayerAdd.PHOTO) PhotoBacks.pick(id, over(), main) else if (a == LayerAdd.LOGO) { layers.drop(); to(VideoPlace(VideoRow.LAYER, "logos")) } }, { files -> voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickAbove(desk.project, files, desk.spotted, main) }, { saying = it }, ::borrow, ::apart)) }
         LooksDialogs(looks)
         // La curva se maneja con el dedo y tiene que verse entera: mientras tanto, sin línea de tiempo.
         val curve = tab == "color" && part == VideoColorPart.COLOR && color.section == ColorSection.CURVES; val list = tab == "lista"; val line = tab != "exportar" && !curve && !list
@@ -299,12 +304,12 @@ internal fun BringingRow(s: VideoShelf.State, id: String) {
     val text = if (mine) bringing(s) else note ?: if (s.busy) "Se están trayendo archivos a otro proyecto. Espera a que termine para añadir más." else return
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.bodySmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("video-trayendo"))
-        if (mine && s.receiving > 0) SubtleButton("Cancelar", { VideoPicker.cancel() }, Modifier.testTag("video-cancelar"))
+        if (mine && (s.receiving > 0 || s.lifting)) SubtleButton("Cancelar", { if (s.lifting) VideoShelf.stopLift() else VideoPicker.cancel() }, Modifier.testTag("video-cancelar"))
         else if (!mine && note != null) SubtleButton("Cerrar", { VideoShelf.heard(id) }, Modifier.semantics { contentDescription = "Cerrar el aviso" }.testTag("video-aviso-cerrar"))
     }
 }
 
-internal fun bringing(s: VideoShelf.State) = if (s.receiving > 0) (if (s.receiving == 1) "Trayendo el vídeo…" else "Trayendo ${s.receiving} vídeos…") + " Los que estén en iCloud tardan más." else "Preparando lo que ha llegado…"
+internal fun bringing(s: VideoShelf.State) = if (s.receiving > 0) (if (s.receiving == 1) "Trayendo el vídeo…" else "Trayendo ${s.receiving} vídeos…") + " Los que estén en iCloud tardan más." else if (s.lifting) "Sacando el sonido del vídeo…" else "Preparando lo que ha llegado…"
 
 @Composable
 private fun VideoView(desk: VideoDesk, framing: Boolean, modifier: Modifier, over: @Composable (margin: androidx.compose.ui.unit.Dp, Modifier) -> Unit) = Box(modifier, contentAlignment = Alignment.Center) {

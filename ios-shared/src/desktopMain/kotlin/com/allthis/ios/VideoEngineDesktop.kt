@@ -4,6 +4,7 @@ package com.allthis.ios.data
 internal interface VideoFake {
     fun info(path: String): Pair<VideoSource?, String?>
     fun sound(path: String): Pair<Long?, String?>
+    fun lift(path: String, from: Long, to: Long, long: Long, out: String, go: () -> Boolean): Pair<Long?, String?>
     fun levels(path: String, step: Long): List<Float>?
     fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit)
     fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String?
@@ -18,6 +19,7 @@ internal actual object VideoEngine {
     actual val paints: Boolean get() = painter
     actual fun info(path: String): Pair<VideoSource?, String?> = fake?.info(path) ?: (null to NO)
     actual fun sound(path: String): Pair<Long?, String?> = fake?.sound(path) ?: (null to NO)
+    actual fun lift(path: String, from: Long, to: Long, long: Long, out: String, go: () -> Boolean): Pair<Long?, String?> = fake?.lift(path, from, to, long, out, go) ?: (null to NO)
     actual fun levels(path: String, step: Long): List<Float>? = fake?.levels(path, step)
     actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) { fake?.frames(path, times, side, go, each) }
     actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String? = fake?.let { return it.export(plan, dir, out, bits, draw, go, progress) } ?: NO

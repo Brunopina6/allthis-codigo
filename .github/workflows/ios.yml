@@ -50,7 +50,10 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Pruebas de agenda y compra
-        run: ./gradlew --no-daemon -Pallthis.iosOnly=true :ios-shared:desktopTest --tests com.allthis.ios.OrganizerTest
+        run: |
+          # Con 2 GB, el compilador se quedó sin memoria al compilar todo desde cero (52857435960). Esta máquina tiene 16.
+          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx5g/' gradle.properties
+          ./gradlew --no-daemon -Pallthis.iosOnly=true :ios-shared:desktopTest --tests com.allthis.ios.OrganizerTest
 
   ipa:
     needs: pruebas

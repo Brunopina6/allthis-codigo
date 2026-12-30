@@ -269,12 +269,17 @@ private fun picture(plan: VideoPlan, bits: Int): Map<Any?, Any?> = mapOf(
     AVVideoCompressionPropertiesKey to mapOf<Any?, Any?>(AVVideoAverageBitRateKey to bits, AVVideoExpectedSourceFrameRateKey to (VideoTime.SECOND.toDouble() / plan.frame).roundToInt()),
 )
 
+/** El error, con los que lleva dentro. */
+private fun chain(e: NSError?) = generateSequence(e) { it.userInfo[NSUnderlyingErrorKey] as? NSError }.take(5).toList()
+/** No queda sitio. */
+private fun full(e: NSError?) = chain(e).any { it.domain == AVFoundationErrorDomain && it.code == AVErrorDiskFull || it.code == NSFileWriteOutOfSpaceError && it.domain == platform.Foundation.NSCocoaErrorDomain || it.domain == NSPOSIXErrorDomain && it.code == ENOSPC.toLong() }
+
 /** Por qué ha fallado. [left]: se ha salido de AllThis mientras tanto. */
 private fun why(e: NSError?, left: Boolean): String {
-    val all = generateSequence(e) { it.userInfo[NSUnderlyingErrorKey] as? NSError }.take(5).toList()
+    val all = chain(e)
     fun av(vararg c: Long) = all.any { it.domain == AVFoundationErrorDomain && it.code in c }
     return when {
-        av(AVErrorDiskFull) || all.any { it.code == NSFileWriteOutOfSpaceError && it.domain == platform.Foundation.NSCocoaErrorDomain || it.domain == NSPOSIXErrorDomain && it.code == ENOSPC.toLong() } -> "No queda espacio en el iPhone para el vídeo."
+        full(e) -> "No queda espacio en el iPhone para el vídeo."
         av(AVErrorOutOfMemory) -> "No hay memoria suficiente para ese tamaño. Prueba con uno menor."
         av(AVErrorEncoderNotFound, AVErrorEncoderTemporarilyUnavailable, AVErrorUnsupportedOutputSettings) -> "Este iPhone no puede crear ahora un vídeo de ese tamaño. Prueba con uno menor."
         av(AVErrorDecodeFailed, AVErrorDecoderNotFound, AVErrorDecoderTemporarilyUnavailable) -> "El iPhone no ha podido leer uno de los vídeos."
@@ -304,6 +309,41 @@ internal actual object VideoEngine {
         val a = asset(path); if (a.hasProtectedContent()) return@autoreleasepool null to "Ese audio está protegido y no se puede usar."
         val s = a.first(AVMediaTypeAudio); if (s == null || !a.isPlayable() || !a.isComposable()) return@autoreleasepool null to "Este iPhone no puede leer ese audio."
         val long = s.timeRange.useContents { CMTimeMake(duration.value, duration.timescale) }; if (!known(long)) null to "No se sabe cuánto dura ese audio." else ticks(long) to null
+    }
+
+    private const val UNLIFTED = "No se ha podido sacar el sonido de ese vídeo."
+    /** Igual que al exportar, pero solo el sonido: leer lo ya compuesto y escribirlo en AAC. Empieza siempre en el primer instante que suena, sin silencio delante. */
+    actual fun lift(path: String, from: Long, to: Long, long: Long, out: String, go: () -> Boolean): Pair<Long?, String?> = autoreleasepool {
+        val a = asset(path); if (a.hasProtectedContent()) return@autoreleasepool null to "Ese vídeo está protegido y no se puede usar."
+        val c = Built.cut(a, VideoPlan.Part(path.substringAfterLast('/'), 0, long, from, to, 0f, 0f, 1f, 1f, 1f)) ?: return@autoreleasepool null to "En esa parte el vídeo no tiene sonido."
+        val fm = NSFileManager.defaultManager; fm.createDirectoryAtPath(out.substringBeforeLast('/'), withIntermediateDirectories = true, attributes = null, error = null); fm.removeItemAtPath(out, error = null)
+        val wav = "$out.wav"; val lanes = mutableListOf<Lane>(); var made: AVAssetWriter? = null
+        try {
+            val sped = c.to - c.from != c.long
+            if (sped && !VideoStretch.make(a, c.track, c.from, c.to, c.long, wav, go) { }) return@autoreleasepool null to UNLIFTED
+            val own = if (sped) asset(wav).first(AVMediaTypeAudio) ?: return@autoreleasepool null to UNLIFTED else c.track
+            val movie = AVMutableComposition.composition(); val track = movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid)
+            if (track == null || !track.insertTimeRange(CMTimeRangeMake(time(if (sped) 0 else c.from), time(c.long)), ofTrack = own, atTime = time(0), error = null)) return@autoreleasepool null to UNLIFTED
+            val writer = AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(out), fileType = AVFileTypeAppleM4A, error = null) ?: return@autoreleasepool null to UNLIFTED; made = writer
+            fun no(e: NSError?) = null to if (full(e)) "No queda espacio en el iPhone para el sonido." else UNLIFTED
+            if (!writer.canApplyOutputSettings(tone(), forMediaType = AVMediaTypeAudio)) return@autoreleasepool null to UNLIFTED
+            val (lane, _) = Lane.of(writer, movie, AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(listOf(track), audioSettings = raw()), AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeAudio, outputSettings = tone()), c.long)
+            if (lane == null) return@autoreleasepool null to UNLIFTED; lanes += lane
+            if (!writer.startWriting()) return@autoreleasepool no(writer.error)
+            writer.startSessionAtSourceTime(time(0)); if (!lane.reader.startReading()) return@autoreleasepool no(lane.reader.error)
+            var idle = 0
+            while (lane.open) {
+                if (!go()) return@autoreleasepool null to null
+                when (lane.step()) { Step.MOVED -> idle = 0; Step.WAIT -> { if (++idle > STUCK) return@autoreleasepool null to UNLIFTED; usleep(5_000u) }; Step.READ -> return@autoreleasepool no(lane.reader.error); Step.WRITE -> return@autoreleasepool no(writer.error) }
+            }
+            if (writer.status != AVAssetWriterStatusWriting) return@autoreleasepool no(writer.error)
+            writer.endSessionAtSourceTime(time(c.long)); val done = Flag(); writer.finishWritingWithCompletionHandler { done.on = true }
+            while (!done.on) { if (!go()) return@autoreleasepool null to null; usleep(20_000u) }
+            if (writer.status != AVAssetWriterStatusCompleted) no(writer.error) else c.put to null
+        } finally {
+            lanes.forEach { if (it.reader.status == AVAssetReaderStatusReading) it.reader.cancelReading() }
+            made?.let { if (it.status == AVAssetWriterStatusWriting) it.cancelWriting() }; fm.removeItemAtPath(wav, error = null)
+        }
     }
 
     actual fun levels(path: String, step: Long): List<Float>? = autoreleasepool {
