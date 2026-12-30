@@ -29,7 +29,15 @@ import com.allthis.ios.data.VideoDraw
 import com.allthis.ios.data.VideoInk
 import com.allthis.ios.data.VideoTone
 import com.allthis.ios.data.captionLayer
+import com.allthis.ios.data.MovePart
+import com.allthis.ios.data.VideoPiece
+import com.allthis.ios.data.VideoStamp
+import com.allthis.ios.data.reach
 import kotlinx.coroutines.yield
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** Las capas de una foto para exportarla, con el mismo dibujo que el estudio de diseño. Sin uno de sus dibujos o de sus fotos no se exporta. */
@@ -56,9 +64,11 @@ internal class LayerInk(private val fonts: FontFamily.Resolver, private val budg
 
 /** Las capas de un vídeo para exportarlo, con el mismo dibujo que se ve en el editor. */
 internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk {
-    override suspend fun ready(id: String, p: DesignPage, w: Int, h: Int, together: List<List<Int>>, said: CaptionSheet?): Pair<VideoDraw?, String?> {
-        LayerInk.artless(p, "El vídeo")?.let { return null to it }
-        val texts = DesignExport.texts(p, fonts).toMutableMap(); val lines = mutableMapOf<Int, List<DesignItem>>()
+    override suspend fun ready(id: String, p: DesignPage, w: Int, h: Int, together: List<List<Int>>, said: CaptionSheet?, loose: List<Set<Int>>): Pair<VideoDraw?, String?> {
+        LayerInk.artless(p, "El vídeo")?.let { return null to it }; val folder = id
+        val texts = DesignExport.texts(p, fonts).toMutableMap(); val ruler = TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, cacheSize = 0)
+        // Las letras alternas de los textos que se mueven, por si van letra a letra. Aquí, porque se miden en el hilo de la interfaz.
+        val halves = p.items.filter { i -> i.id in texts && loose.any { i.id in it } }.mapNotNull { i -> (1..2).mapNotNull { TextCuts.half(i, texts.getValue(i.id), it, ruler) }.takeIf { it.size == 2 }?.let { i.id to it } }.toMap(); val lines = mutableMapOf<Int, List<DesignItem>>()
         if (said != null) { val m = TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, cacheSize = 0)
             // Se miden en el hilo de la interfaz: de pocos en pocos, para que con muchos no se quede parada.
             said.shown.forEachIndexed { n, s -> if (n % 10 == 9) yield(); val id = captionLayer(s.id); val l = CaptionInk.items(id, s.text, said.style, p, m); lines[id] = l; texts += DesignExport.texts(p.copy(items = l), fonts) } }
@@ -67,8 +77,19 @@ internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk 
         fun needs(ids: List<Int>, w: Int, h: Int): Pair<Map<DesignImage, Int>, Double> { val q = p.copy(items = p.items.filter { it.id in ids }); val sides = DesignImages.sides(q, PhotoLayers.place(p, w, h).k)
             val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }; return sides to if (pixels > IMAGE_BUDGET) sqrt(IMAGE_BUDGET / pixels) else 1.0 }
         val least = together.map { l -> l.filter { it !in lines } }.distinct().minOfOrNull { needs(it, w, h).second } ?: 1.0
-        val odd = listOfNotNull(LayerInk.fontless(p), if (least < 0.95) "Donde coinciden varias fotos encima, salen al ${(least * 100).toInt()} % de su detalle para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }
-        return { ids: List<Int>, w: Int, h: Int ->
+        // Cada una que se mueve va en su dibujo, entero aunque se salga: si las de un tramo y el siguiente, que se guardan a la vez, no caben juntas, se dibujan más pequeñas y se agrandan al ponerlas.
+        val f = PhotoLayers.place(p, w, h); fun extent(i: DesignItem): Pair<Float, Float> { val far = 2 * i.reach; return i.copy(w = i.w + far, h = i.h + far).halfBounds() }
+        val small = mutableMapOf<Int, Float>(); for (l in if (loose.size < 2) loose else loose.zipWithNext { a, b -> a + b }) { val on = p.items.filter { it.id in l }; val all = on.sumOf { i -> extent(i).let { (a, b) -> 4.0 * a * b * f.k * f.k * (if (i.id in halves) 2 else 1) } }; val s = if (all > MOVING_BUDGET) sqrt(MOVING_BUDGET / all).toFloat() else 1f; for (i in on) small[i.id] = min(small[i.id] ?: 1f, s) }
+        val odd = listOfNotNull(LayerInk.fontless(p), if (small.values.any { it < 0.95f }) "Donde se mueven a la vez varias cosas grandes, lo hacen con menos detalle para que quepan en la memoria." else null, if (least < 0.95) "Donde coinciden varias fotos encima, salen al ${(least * 100).toInt()} % de su detalle para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }
+        /** La capa [id] sola. Null si no se puede leer su foto. */
+        fun piece(id: Int, w: Int, h: Int, by: MovePart?): VideoPiece? { val i = p.item(id) ?: return null; val s = small[id] ?: 1f; val fw = (w * s).roundToInt().coerceAtLeast(1); val fh = (h * s).roundToInt().coerceAtLeast(1); val at = PhotoLayers.place(p, fw, fh)
+            val (a, b) = extent(i); val x0 = floor(at.left + (i.x - a) * at.k).toInt() - 1; val y0 = floor(at.top + (i.y - b) * at.k).toInt() - 1; val x1 = ceil(at.left + (i.x + a) * at.k).toInt() + 1; val y1 = ceil(at.top + (i.y + b) * at.k).toInt() + 1
+            val area = InkArea(fw, fh, x0, y0, x1 - x0, y1 - y0); val images = mutableMapOf<String, ImageBitmap>(); val q = p.copy(items = listOf(i))
+            try { val (sides, fit) = needs(listOf(id), fw, fh); if (sides.any { (f, n) -> DesignImages.load(folder, f, (n * fit).toInt().coerceAtLeast(1), "-video")?.also { images[f.file] = it } == null }) return null
+                val k = at.k / s; val two = halves[id]; val cuts = texts[id]?.let { TextCuts.of(i, it, by, two != null) }.orEmpty(); val each = if (two != null && cuts.any { it.half > 0 }) two.map { texts + (id to it) } else listOf(texts)
+                return VideoPiece(each.map { t -> VideoTone.stamp(InkRows(q, area, t, images::get), area.w, area.h).let { VideoStamp(it.x + x0, it.y + y0, it.w, it.h, it.px) } }, 1 / s, (at.left + i.x * at.k) / s, (at.top + i.y * at.k) / s, i.rotation, cuts.map { it.times(k) }, (i.w / 2 + i.reach) * k, (i.h / 2 + i.reach) * k)
+            } finally { images.values.forEach { it.release() } } }
+        return VideoDraw(::piece) { ids: List<Int>, w: Int, h: Int ->
             // Solo las de este tramo, y se sueltan al acabar el dibujo: el vídeo también ocupa.
             val (sides, fit) = needs(ids, w, h); val images = mutableMapOf<String, ImageBitmap>()
             try { if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1), "-video")?.let { images[f.file] = it } != null }) VideoTone.stamp(InkRows(p.copy(items = p.items.filter { it.id in ids } + ids.flatMap { lines[it].orEmpty() }), InkArea(w, h), texts, images::get), w, h) else null }
@@ -76,7 +97,7 @@ internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk 
         } to odd
     }
     /** Píxeles de fotos abiertas a la vez, menos que en una foto. */
-    private companion object { const val IMAGE_BUDGET = 12_000_000L }
+    private companion object { const val IMAGE_BUDGET = 12_000_000L; /** Píxeles de las capas que se mueven a la vez: tres imágenes 4K enteras. */ const val MOVING_BUDGET = 25_000_000.0 }
 }
 
 /** La miniatura de una foto con sus capas encima. El archivo guardado lleva solo la foto; un dibujo o una foto que aquí no estén se dejan fuera de la miniatura. [clear]: con sus partes transparentes, que la miniatura guardada lleva en blanco. */

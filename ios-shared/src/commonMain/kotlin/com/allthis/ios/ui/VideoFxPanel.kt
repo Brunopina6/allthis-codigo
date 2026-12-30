@@ -70,18 +70,29 @@ internal object FxArt {
     fun of(k: FxKind): ImageBitmap? { val ui = LocalUiContext.current; LaunchedEffect(k) { if (k !in done) { val x = withContext(Dispatchers.Default) { PassArt.bitmap(pixels(VideoFx(k, 1f), moment(k)), W, H) }; withContext(ui) { done[k] = x } } }; return done[k] }
 }
 
+/** Reproduce un rato para ver lo que se está eligiendo y vuelve a donde estaba la marca. */
+internal class Taste(private val desk: VideoDesk) {
+    /** Hasta dónde se reproduce y a dónde se vuelve; null si no, o si la puso en marcha otro mando. */
+    var watching by mutableStateOf<Pair<Long, Long>?>(null)
+    fun play(from: () -> Pair<Long, Long>?) { val back = watching?.second; watching = null; if (!desk.playing) watching = from()?.let { it.first to (back ?: it.second) } }
+    fun stop() { val back = watching?.second; watching = null; if (back != null) desk.seek(back) else desk.pause() }
+    /** Si estaba en marcha por esto, se para. */
+    fun rest() { if (watching != null) stop() }
+}
+@Composable
+internal fun rememberTaste(desk: VideoDesk): Taste { val t = remember(desk) { Taste(desk) }; val ui = LocalUiContext.current; val w = t.watching
+    LaunchedEffect(w) { if (w != null) withContext(ui) { snapshotFlow { !desk.playing || desk.at >= w.first }.first { it }; if (t.watching == w) { t.watching = null; if (desk.playing) desk.seek(w.second) } } }
+    DisposableEffect(desk) { onDispose { if (t.watching != null) desk.pause() } }; return t }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FxPanel(desk: VideoDesk) {
     val c = desk.clip ?: return Aside("Añade un vídeo para ponerle un efecto."); val x = c.fx ?: VideoFx(); val k = x.kind
-    var sort by remember(desk) { mutableStateOf(k?.sort ?: FxSort.LIGHT) }; // Hasta dónde se reproduce para ver el efecto y a dónde se vuelve; null si no, o si la puso en marcha otro mando.
-    var watching by remember(desk) { mutableStateOf<Pair<Long, Long>?>(null) }; val ui = LocalUiContext.current
-    LaunchedEffect(watching) { val w = watching; if (w != null) withContext(ui) { snapshotFlow { !desk.playing || desk.at >= w.first }.first { it }; if (watching == w) { watching = null; if (desk.playing) desk.seek(w.second) } } }
-    DisposableEffect(desk) { onDispose { if (watching != null) desk.pause() } }
+    var sort by remember(desk) { mutableStateOf(k?.sort ?: FxSort.LIGHT) }; val taste = rememberTaste(desk)
     fun set(f: (VideoFx) -> VideoFx) = desk.tune { it.copy(fx = f(it.fx ?: VideoFx())) }
-    fun watch(on: Boolean) { val back = watching?.second; watching = null; if (!on) { if (back != null) desk.seek(back) else desk.pause() } else if (!desk.playing) watching = desk.watchClip()?.let { it.first to (back ?: it.second) } }
+    fun watch(on: Boolean) = if (on) taste.play { desk.watchClip() } else taste.stop()
     // Los que se mueven, parados no se entienden: al elegir uno, el vídeo sigue.
-    fun choose(n: FxKind?) { if (watching != null) watch(false); set { it.with(n) }; desk.settle(); if (n?.moves == true) watch(true) }
+    fun choose(n: FxKind?) { taste.rest(); set { it.with(n) }; desk.settle(); if (n?.moves == true) watch(true) }
     ToolChips(FxSort.entries, sort, { it.label }, { "efectos-${it.name.lowercase()}" }, { sort = it })
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).testTag("efectos"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FxTile(null, k == null) { choose(null) }

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Crop
@@ -134,8 +135,8 @@ internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String
     /** Lo que se toca es el trozo que se ve: se marca y se recorta por los bordes. */
     val clip: Boolean get() = row == VideoRow.CLIP || tab == "color" && row != VideoRow.TOP
     companion object {
-        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "logos" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); "subtitulos", "lista", "cuando", "letra", "archivo" -> VideoPlace(VideoRow.TALK); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "transicion" -> "Transición"; "efecto" -> "Efectos"; "formato" -> "Formato"; "tiempo", "cuando" -> "Cuándo se ve"; "lista" -> "Subtítulos"; "letra" -> "Cómo se ven"; "archivo" -> "Abrir o sacar"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "color" -> part.label; else -> "Exportar" }
+        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "animacion", "logos" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); "subtitulos", "lista", "cuando", "letra", "archivo" -> VideoPlace(VideoRow.TALK); else -> VideoPlace(VideoRow.ALL, key) }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "transicion" -> "Transición"; "efecto" -> "Efectos"; "formato" -> "Formato"; "tiempo", "cuando" -> "Cuándo se ve"; "animacion" -> "Animación"; "lista" -> "Subtítulos"; "letra" -> "Cómo se ven"; "archivo" -> "Abrir o sacar"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "color" -> part.label; else -> "Exportar" }
     }
 }
 
@@ -288,6 +289,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                     if (one != null && free) RowTool(iconOf(ItemTool.CONTENT, one), ItemTool.CONTENT.named(one), "diseno-h-content") { v.tool = ItemTool.CONTENT; act.go(VideoPlace(row, "capa")) }
                     // De una en una, o de un conjunto: con varias sueltas no se sabría a cuál cambia.
                     if (desk.unit(layers)?.ids?.containsAll(layers.view.selected) == true) RowTool(Icons.Outlined.Schedule, "Cuándo se ve", "capa-tiempo") { act.go(VideoPlace(row, "tiempo")) }
+                    if (desk.unit(layers)?.ids?.containsAll(layers.view.selected) == true) RowTool(Icons.Outlined.Animation, "Animación", "capa-animacion") { act.go(VideoPlace(row, "animacion")) }
                     if (one != null && free) one.tools().filter { it != ItemTool.CONTENT }.forEach { t -> RowTool(iconOf(t, one), t.named(one), "diseno-h-${t.name.lowercase()}") { v.tool = t; act.go(VideoPlace(row, "capa")) } }
                     if (one == null) RowTool(AllThisIcons.Tune, "Cambiar juntos", "editor-varios", free) { act.go(VideoPlace(row, "varios")) }
                     RowTool(AllThisIcons.Duplicate, "Duplicar", "diseno-duplicar", layers.page().items.size + chosen.size <= layers.most) { layers.duplicate() }

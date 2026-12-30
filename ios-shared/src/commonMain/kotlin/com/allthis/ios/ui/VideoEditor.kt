@@ -121,7 +121,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     var askLeave by remember(id) { mutableStateOf(false) }
     var color by rememberField(ColorView(), false, id); var part by rememberField(VideoColorPart.FILTERS, false, id); val looks = remember(id) { LooksUi() }
     val ui = LocalUiContext.current; val main = mainContext()
-    val layerView = rememberField(LayerView(), false, id).value; val measurer = rememberTextMeasurer(); val fonts = LocalFontFamilyResolver.current
+    val layerView = rememberField(LayerView(), false, id).value; val measurer = rememberTextMeasurer(cacheSize = 32); val fonts = LocalFontFamilyResolver.current
     val layers = remember(id, layerView, measurer) { LayerDesk(layerView, measurer, { desk.sheet }, { desk.sketch }, desk::ink, desk::settle, VideoLayers.LIMIT, "un vídeo", desk::twin) }
     // Tras deshacer puede que lo elegido ya no exista.
     LaunchedEffect(desk.project.history) { withContext(ui) { layers.tidy() } }
@@ -219,6 +219,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "efecto" -> FxPanel(desk)
                     "formato" -> ShapePanel(desk)
                     "tiempo" -> LayerTimePanel(desk, layers)
+                    "animacion" -> LayerMotionPanel(desk, layers)
                     "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, layers.base().item(item.id) ?: item, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = adding,
                             onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }) }
@@ -289,7 +290,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
 }
 
 /** Donde se toca lo que va encima. En los demás paneles se ve, pero el dedo es de otra cosa. */
-private val OVER_TABS = setOf("", "capa", "varios", "capas", "tamano")
+private val OVER_TABS = setOf("", "capa", "varios", "capas", "tamano", "animacion")
 
 /** Los vídeos que se están trayendo a este proyecto, o qué ha pasado con ellos. */
 @Composable

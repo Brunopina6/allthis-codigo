@@ -71,16 +71,21 @@ internal class VideoPasses {
     fun get(e: PhotoEdit): ColorPass { lock.lock(); try { return made[e] } finally { lock.unlock() } }
 }
 
-/** Los dibujos de las capas en un montaje de [width] × [height]. Uno a pantalla completa en 4K son 33 MB: se guardan solo los dos últimos, el de ahora y el siguiente. */
+/** Los dibujos de las capas en un montaje de [width] × [height]. Uno a pantalla completa en 4K son 33 MB: se guardan solo los [most] últimos, los de ahora y los siguientes. */
 @OptIn(ExperimentalForeignApi::class)
-internal class VideoStamps(private val draw: VideoDraw, private val width: Int, private val height: Int) {
+internal class VideoStamps(private val draw: VideoDraw, private val width: Int, private val height: Int, most: Int = 2) {
     /** [image]: null si no hay nada que poner. */
-    class Made(val image: CIImage?)
+    class Made(val image: CIImage?, val piece: VideoPiece? = null, /** Con [piece], cada uno de sus dibujos. */ val sheets: List<CIImage?> = emptyList())
+    private data class Key(val ids: List<Int>, val moving: Boolean, val by: MovePart?)
     private val lock = NSLock()
-    private val made = VideoReserve<List<Int>, Made>(2) { ids -> val s = draw(ids, width, height) ?: throw IllegalStateException("capas"); Made(if (s.px.isEmpty()) null else image(s)) }
+    private val made = VideoReserve<Key, Made>(maxOf(2, most)) { k -> if (!k.moving) { val s = draw(k.ids, width, height) ?: throw IllegalStateException("capas"); Made(if (s.px.isEmpty()) null else image(s, height)) }
+        // Agrandada ya a su medida, con su sitio contado desde abajo a la izquierda, como lo demás.
+        else { val p = draw.loose(k.ids[0], width, height, k.by) ?: throw IllegalStateException("capas"); val high = (height / p.scale).roundToInt(); val sheets = p.stamps.map { z -> if (z.px.isEmpty()) null else image(z, high).let { if (p.scale == 1f) it else it.imageByApplyingTransform(CGAffineTransformMakeScale(width / (width / p.scale).roundToInt().toDouble(), height / high.toDouble())) } }; Made(sheets.firstNotNullOfOrNull { it },
+            // Los puntos ya no hacen falta: solo dónde va y sus trozos.
+            VideoPiece(emptyList(), p.scale, p.x, p.y, p.angle, p.cuts, p.halfW, p.halfH), sheets) } }
     /** Null si no se ha podido dibujar. */
-    fun get(ids: List<Int>): Made? { lock.lock(); try { return made[ids] } catch (_: Throwable) { return null } finally { lock.unlock() } }
-    private fun image(s: VideoStamp): CIImage {
+    fun get(ids: List<Int>, moving: Boolean = false, by: MovePart? = null): Made? { lock.lock(); try { return made[Key(ids, moving, by)] } catch (_: Throwable) { return null } finally { lock.unlock() } }
+    private fun image(s: VideoStamp, height: Int): CIImage {
         // La copia de Kotlin ya no hace falta en cuanto la tiene iOS; la de iOS, cuando deje de estar entre las dos últimas.
         VideoTrash.add(s.px.size * 2L)
         val data = s.px.usePinned { NSData.dataWithBytes(it.addressOf(0), s.px.size.toULong()) }
@@ -116,14 +121,15 @@ internal class VideoBase(val track: Int, val part: VideoPlan.Part, val put: CVal
 
 /**
  * Pintar un trozo: su imagen, colocada con [put] (la misma matriz que usa el compositor de Apple, contando desde arriba), con su color y
- * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: los colores que harán falta después. [leaving]: durante una transición, el trozo que sale. [tops]: los vídeos que van encima, de atrás hacia delante; por debajo de las capas. [ids]: las capas que van encima durante todo este tramo, que puede ser solo una parte del trozo; [nextIds], las del siguiente. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
+ * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: los colores que harán falta después. [leaving]: durante una transición, el trozo que sale. [tops]: los vídeos que van encima, de atrás hacia delante; por debajo de las capas. [ids]: las capas que van encima durante todo este tramo, que puede ser solo una parte del trozo. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
  */
 @OptIn(ExperimentalForeignApi::class)
-class VideoJob internal constructor(private val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: List<PhotoEdit>, private val passes: VideoPasses, private val shot: VideoShot, private val nextIds: List<Int>, private val stamps: VideoStamps?, private val tops: List<VideoTopJob>, private val leaving: VideoBase? = null, /** Lo que dura un fotograma. */ private val frame: Long = 0, private val films: VideoFilms = VideoFilms(), /** El trozo que viene después, para tener listas sus hojas. */ private val after: VideoPlan.Part? = null) {
+class VideoJob internal constructor(private val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: List<PhotoEdit>, private val passes: VideoPasses, private val shot: VideoShot, private val stamps: VideoStamps?, private val tops: List<VideoTopJob>, private val leaving: VideoBase? = null, /** Lo que dura un fotograma. */ private val frame: Long = 0, private val films: VideoFilms = VideoFilms(), /** El trozo que viene después, para tener listas sus hojas. */ private val after: VideoPlan.Part? = null, /** Las animaciones de las capas de este tramo y del siguiente, por su número. */ private val acts: Map<Int, VideoPlan.Over> = emptyMap(), nextShot: VideoShot? = null) {
+    private val runs = shot.runs; private val nextRuns = nextShot?.runs.orEmpty(); private val nextStart = nextShot?.start ?: 0
     /** Las pistas que hacen falta: AVFoundation no entrega las demás. */
     val tracks: List<Int> get() = (tops.map { it.track } + listOfNotNull(leaving?.track) + track).distinct()
     /** La imagen se mueve aunque los vídeos estén quietos: iOS no puede ahorrarse ningún fotograma. */
-    val moves: Boolean get() = leaving != null || part.fx?.moves == true
+    val moves: Boolean get() = leaving != null || part.fx?.moves == true || shot.lively
     /** Cuándo empieza y cuánto dura, en 1/[scale] de segundo. */
     val start: Long get() = shot.start
     val length: Long get() = shot.length
@@ -145,8 +151,9 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         val base = if (leaving == null || pass == null) mine else crossed(floor(leaving, leaving.part.color).fx(leaving.part).imageByCroppingToRect(frame), mine.imageByCroppingToRect(frame), pass.step(((ticks(r.compositionTime) - part.start + this@VideoJob.frame / 2) / pass.length.toDouble()).toFloat(), (w / h).toFloat()), w, h)
         val img = tops.fold(base) { under, t -> r.sourceFrameByTrackID(t.track)?.let { above(t, image(it), w / width, h / height) }?.let { mixed(it, under, t.top.mix) } ?: under }
         // Encima de todo y sin el color del trozo: un texto sale como se ha elegido.
-        val top = if (stamps == null || shot.ids.isEmpty()) null else stamps.get(shot.ids) ?: run { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
-        val whole = top?.image?.let { val s = if (w == width.toDouble() && h == height.toDouble()) it else it.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height)); s.imageByCompositingOverImage(img) } ?: img
+        val now = ticks(r.compositionTime); var whole = img
+        if (stamps != null) for (q in runs) { val step = if (q.moving) acts[q.ids[0]]?.step(now, this@VideoJob.frame) else null; val made = stamps.get(q.ids, q.moving, step?.by) ?: run { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
+            val p = made.piece; for (top in made.image?.let { if (p == null || step == null) listOf(it) else moved(made.sheets, p, step, acts.getValue(q.ids[0]).move!!) }.orEmpty()) whole = (if (w == width.toDouble() && h == height.toDouble()) top else top.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height))).imageByCompositingOverImage(whole) }
         // CIRenderDestination (iOS 11) dice si ha podido dibujar; «render» a secas no, y se daría por bueno un fotograma estropeado.
         // «flipped»: la primera fila de la memoria es la de arriba, como en cualquier fotograma. Con false es la de abajo (CIRenderDestination.h) y
         // el vídeo sale del revés: pasó en la 0.18.0 (21). VideoCheck.kt lo comprueba con vídeos de verdad en el iPhone simulado.
@@ -155,7 +162,7 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         if (drawn) r.finishWithComposedVideoFrame(to) else r.finishWithError(failed(3))
         CVPixelBufferRelease(to); VideoTrash.add(VideoWaste.frame(w.toLong(), h.toLong(), sources))
         // Ya entregado este fotograma, se prepara lo del trozo siguiente: si no, el primero suyo llegaría tarde.
-        next.forEach { passes.get(it) }; if (nextIds.isNotEmpty()) stamps?.get(nextIds)
+        next.forEach { passes.get(it) }; if (stamps != null) for (q in nextRuns) stamps.get(q.ids, q.moving, if (q.moving) acts[q.ids[0]]?.step(nextStart, this@VideoJob.frame)?.by else null)
         after?.fx?.step(after.start, (w / h).toFloat())?.films?.forEach { films.get(it, w.toInt(), h.toInt()) }
     }
 
@@ -173,7 +180,7 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
                 (if (portrait) from.at(0.0, k * n) else from.at(k * n, 0.0)).imageByCroppingToRect(if (portrait) CGRectMake(0.0, lo, w, hi - lo) else CGRectMake(lo, 0.0, hi - lo, h)) }.reduce { a, b -> b.imageByCompositingOverImage(a) } }
         if (s.moved) { val z = s.zoom.toDouble(); val m = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-w / 2, -h / 2), CGAffineTransformMakeScale(z, z)), CGAffineTransformMakeRotation(-s.angle * PI / 180))
             img = img.imageByClampingToExtent().imageByApplyingTransform(CGAffineTransformConcat(m, CGAffineTransformMakeTranslation(w / 2 + s.dx * w, h / 2 - s.dy * h))).imageByCroppingToRect(frame) }
-        if (s.dots * w >= 2) img = img.imageByClampingToExtent().with("CIPixellate", "inputCenter" to CIVector.vectorWithX(w / 2, Y = h / 2), "inputScale" to s.dots * w).imageByCroppingToRect(frame)
+        if (s.dots * w >= 2) img = tiles(img, s.dots * w, w, h)
         if (s.split != 0f) { val from = img.imageByClampingToExtent(); val none = CIVector.vectorWithX(0.0, Y = 0.0, Z = 0.0, W = 0.0)
             // Cada color por su lado; lo mayor de los tres vuelve a juntarlos, porque en cada uno los otros dos son 0.
             fun only(n: Int) = from.with("CIColorMatrix", *listOf("inputRVector", "inputGVector", "inputBVector").filterIndexed { i, _ -> i != n }.map { it to none }.toTypedArray()).at(((1 - n) * s.split * w).roundToInt().toDouble(), 0.0).imageByCroppingToRect(frame)
@@ -191,6 +198,8 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
             img = films.grit.imageBySamplingNearest().imageByApplyingTransform(CGAffineTransformMakeScale(z, z)).at(-x * z, -y * z).imageByCroppingToRect(frame).scaled(k, 0.5 - k / 2).blend("CIOverlayBlendMode", img) }
         return img
     }
+    /** Cuadros de [d] píxeles, con uno centrado en la imagen, como en la pantalla. CIPixellate pone en «inputCenter» la esquina de cuatro (visto en el iPhone simulado, 52752996704): por eso va medio cuadro corrido. */
+    private fun tiles(img: CIImage, d: Double, w: Double, h: Double) = img.imageByClampingToExtent().imageByApplyingFilter("CIPixellate", withInputParameters = mapOf("inputCenter" to CIVector.vectorWithX(w / 2 + d / 2, Y = h / 2 + d / 2), "inputScale" to d)).imageByCroppingToRect(CGRectMake(0.0, 0.0, w, h))
     /** La franja de [lo] a [hi], contando desde abajo, corrida. */
     private fun strip(img: CIImage, q: FxSlip, w: Double, lo: Double, hi: Double) = img.imageByClampingToExtent().imageByApplyingTransform(CGAffineTransformMakeTranslation((q.by * w).roundToInt().toDouble(), 0.0)).imageByCroppingToRect(CGRectMake(0.0, lo, w, hi - lo))
     /** La hoja [q], agrandada y en su sitio, tapando toda la imagen. */
@@ -213,7 +222,7 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         val back = CIImage.imageWithColor(CIColor.blackColor).imageByCroppingToRect(frame)
         val under = s.under?.let { side(if (s.fresh) old else new, it, w, h) }?.imageByCompositingOverImage(back) ?: back
         var img = (s.over?.let { side(if (s.fresh) new else old, it, w, h) }?.imageByCompositingOverImage(under) ?: under).imageByCroppingToRect(frame)
-        if (s.dots * w >= 2) img = img.whole("CIPixellate", mapOf("inputCenter" to CIVector.vectorWithX(w / 2, Y = h / 2), "inputScale" to s.dots * w))
+        if (s.dots * w >= 2) img = tiles(img, s.dots * w, w, h)
         if (s.blur * w >= 0.5) img = img.whole("CIGaussianBlur", mapOf("inputRadius" to s.blur * w))
         if (s.smear * w >= 0.5) img = img.whole("CIMotionBlur", mapOf("inputRadius" to s.smear * w, "inputAngle" to if (s.way.x != 0) 0.0 else PI / 2))
         if (s.veil <= 0f) return img
@@ -254,6 +263,22 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         val cut = img.imageByApplyingFilter("CISourceInCompositing", withInputParameters = mapOf<Any?, Any?>("inputBackgroundImage" to hole)); if (b <= 0) return cut
         fun part(n: Int) = ((t.ink shr n) and 255) / 255.0
         return round(box, 0.0, c, CIColor.colorWithRed(part(16), green = part(8), blue = part(0)))?.let(cut::imageByCompositingOverImage) ?: cut }
+
+    /** La capa de los dibujos [sheets], ya en su sitio, como dice [step]: cada trozo aparte, de atrás hacia delante. Lo mismo que hace la pantalla (LayerMotion.kt), con Core Image, que cuenta desde abajo. */
+    private fun moved(sheets: List<CIImage?>, p: VideoPiece, step: LayerStep, move: LayerMove): List<CIImage> {
+        val at = minOf(width / move.w.toDouble(), height / move.h.toDouble()); val px = (width - move.w * at) / 2 + (move.box.left + move.box.right) / 2 * at; val py = height - (height - move.h * at) / 2 - (move.box.top + move.box.bottom) / 2 * at
+        val cx = p.x.toDouble(); val cy = height - p.y.toDouble(); val turn = -p.angle * PI / 180
+        fun about(x: Double, y: Double, q: LayerPose, k: Double) = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-x, -y), CGAffineTransformMakeScale(q.sx.toDouble(), q.sy.toDouble())), CGAffineTransformMakeRotation(-q.angle * PI / 180)), CGAffineTransformMakeTranslation(x + q.dx * k, y - q.dy * k))
+        fun spun(by: Double) = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-cx, -cy), CGAffineTransformMakeRotation(by)), CGAffineTransformMakeTranslation(cx, cy))
+        val straight = if (p.angle == 0f) sheets else sheets.map { it?.imageByApplyingTransform(spun(-turn)) }; val whole = about(px, py, step.whole, at)
+        return step.bits(p.cuts, p.halfW, p.halfH).mapNotNull { b -> val c = b.cut; val n = VideoPiece.sheet(c); val img = sheets[n] ?: return@mapNotNull null
+            // Sin trozos no hace falta enderezarla para cortarla: se dibuja una sola vez.
+            val own = if (c == null) about(cx, cy, b.pose, 1.0).let { if (p.angle == 0f || b.pose == LayerPose.REST) it else CGAffineTransformConcat(CGAffineTransformConcat(spun(-turn), it), spun(turn)) } else about(cx + c.x, cy - c.y, b.pose, 1.0).let { if (p.angle == 0f) it else CGAffineTransformConcat(it, spun(turn)) }
+            // A píxeles enteros: cada trozo acaba justo donde empieza el siguiente.
+            val from = if (c == null) img else { val x0 = (cx + c.left).roundToInt(); val x1 = (cx + c.right).roundToInt(); val y0 = (cy - c.bottom).roundToInt(); val y1 = (cy - c.top).roundToInt(); straight[n]!!.imageByCroppingToRect(CGRectMake(x0.toDouble(), y0.toDouble(), (x1 - x0).toDouble(), (y1 - y0).toDouble())) }
+            val put = from.imageByApplyingTransform(CGAffineTransformConcat(own, whole)); val a = (step.whole.alpha * b.pose.alpha).coerceIn(0f, 1f)
+            if (a >= 0.999f) put else put.imageByApplyingFilter("CIColorMatrix", withInputParameters = mapOf<Any?, Any?>("inputAVector" to CIVector.vectorWithX(0.0, Y = 0.0, Z = 0.0, W = a.toDouble()))) }
+    }
 
     /** Un vídeo de encima, con su color, su marco y su opacidad. */
     private fun above(t: VideoTopJob, src: CIImage, kx: Double, ky: Double): CIImage {

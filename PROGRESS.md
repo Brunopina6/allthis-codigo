@@ -1,5 +1,19 @@
 # Progreso
 
+## 30-dic-2026 · Vídeo: animaciones de textos y capas (5a) (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** capa → «Animación» → Entrada, Continua o Salida → duración o ritmo → «Ver» → «Igual en todo». Dieciséis para entrar y salir y siete continuas. Se guarda, se deshace y se exporta.
+- **Guardado:** versión 11 solo si hay alguna animación.
+- **Pruebas en el PC:** `AnimacionesTest`, 16 bien. Las 65 clases de vídeo, foto, diseño y AllEdit, bien; una se repitió tras ajustar una exigencia de la propia prueba. Capturas a 320 y 430, con letra al 100 y al 200 %, y una lámina con todas en seis momentos.
+- **Caso «animaciones» para el simulador:** compara el archivo con lo que dibuja la pantalla. Con un motor de mentira nota si faltan, si giran al revés o si se pierde media parte de las letras.
+- **Revisión independiente:** cinco avisos leyendo el código, los cinco corregidos. El serio: con «Cortina» y «Ola» juntas, el archivo salía con la mitad de las letras. Los otros: al cambiar el formato, lo que entra de lado aparecía a media imagen; la vista previa repetía trabajo por cada letra; agrupar podía borrar la animación; y el tope de memoria no contaba el tramo siguiente. El de la vista previa y el de la memoria no están medidos en un iPhone.
+- **iOS:** compila para iPhone y simulador, sin ejecutar allí. El código de Swift no se compila en Windows. iPhone 13 Pro Max, pendiente.
+
+## 30-dic-2026 · Transiciones en el iPhone simulado: 14 bien y una mal, corregida
+- Ejecución [52752996704](https://github.com/Brunopina6/allthis-codigo/actions/runs/52752996704) sobre `bb05144`, coste cero. Acaba en rojo. Sin IPA ni versión publicada.
+- **«Píxeles», mal:** los cuadros salían corridos media casilla respecto a la pantalla (coincidía el 47 %). Repetido en el PC con ese desplazamiento da justo el 47 %. Corregido, también en el efecto «Mosaico», y con prueba fija. Falta verlo en el simulador.
+- **Las otras catorce,** en todas sus direcciones, y el cruce del sonido: bien en vista previa y en archivo.
+- **Sin acabar:** se quedó sin tiempo midiendo memoria. 4K solo: 932 MB en el simulador. 4K con dos vídeos encima, sin medir esta vez. El tiempo ya está ampliado.
+
 ## 30-dic-2026 · Vídeo: 23 efectos, grano y bordes oscuros (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido:** «Efectos» → elegir → intensidad, ritmo, otra disposición → «Igual en todos». Al elegir uno que se mueve, se reproduce su trozo y se para solo. Se guarda, se deshace y se exporta.
 - **Guardado:** versión 10 solo si hay algún efecto.

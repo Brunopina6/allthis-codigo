@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.Designs
+import com.allthis.ios.data.PhotoLayers
+import com.allthis.ios.data.boxOf
 import com.allthis.ios.data.VideoClip
 import com.allthis.ios.data.VideoSpan
 import com.allthis.ios.data.VideoTime
@@ -77,7 +79,9 @@ internal fun VideoOver(desk: VideoDesk, layers: LayerDesk, images: (String) -> I
     val all = layers.page(); val on = desk.visible; val frames = if (touch) TopFrames.items(desk, all) else emptyList(); if (on.isEmpty() && frames.isEmpty()) return
     val page = remember(all, on, frames) { all.copy(items = frames + all.items.filter { it.id in on }) }; val v = layers.view; val up = desk.top?.id?.let(TopFrames::of)?.takeIf { n -> frames.any { it.id == n } }
     fun raise(id: Int) { layers.drop(); desk.raise(id); onPick(true) }
-    if (!touch) return DesignOver(page, images, margin, measurer, modifier.testTag("video-capas-dibujo"))
+    // Parado, lo elegido se ve quieto y entero: a medio entrar no se podría tocar.
+    val poses: LayerPoses = { i -> if (!desk.playing && i.id in v.selected && touch) null else desk.stepOf(i.id)?.let { s -> if (all.item(i.id) == null) null else all.boxOf(i.id).let { b -> Triple(s, (b.left + b.right) / 2, (b.top + b.bottom) / 2) } } }
+    if (!touch) return DesignOver(page, images, margin, measurer, modifier.testTag("video-capas-dibujo"), poses)
     DesignCanvas(page, if (up != null) setOf(up) else v.selected.filter { it in on }.toSet(), v.guides, images, measurer, margin,
         onTap = { hit ->
             val again = hit != null && hit.id in v.selected; val top = TopFrames.idOf(hit?.id)
@@ -95,7 +99,7 @@ internal fun VideoOver(desk: VideoDesk, layers: LayerDesk, images: (String) -> I
         // Lo que ahora no se ve sigue en su sitio.
         onLive = { p, ids, g -> val top = TopFrames.idOf(ids.singleOrNull()); if (top != null) { if (!v.several) { desk.pause(); if (desk.raised != top) raise(top); val i = p.item(ids.first()); if (i != null) desk.tuneTop { TopFrames.moved(desk, it, i, all) }; v.guides = g } } else if (!desk.playing) { if (up != null) desk.raise(null); val new = p.items.associateBy { it.id }; if (ids != v.selected) { v.selected = if (v.several) v.selected + ids else ids; onPick(false) }; layers.put(all.copy(items = layers.page().items.map { new[it.id] ?: it }), ids); v.guides = g } },
         onDone = { if (desk.top != null) { v.guides = null to null; desk.settle() } else layers.done() },
-        modifier.semantics { contentDescription = "Encima del vídeo ahora: ${page.items.size}. Debajo se elige cada cosa." }.testTag("video-capas-lienzo"), slots = false, over = true)
+        modifier.semantics { contentDescription = "Encima del vídeo ahora: ${page.items.size}. Debajo se elige cada cosa." }.testTag("video-capas-lienzo"), slots = false, over = true, poses = poses)
 }
 
 /** Cuándo se ve: lo mismo que mover y recortar su barra con el dedo, por fotogramas y sin necesitar puntería. */

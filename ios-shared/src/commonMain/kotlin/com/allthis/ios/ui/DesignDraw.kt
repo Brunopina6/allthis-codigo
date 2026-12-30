@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -74,8 +76,9 @@ internal object DesignDraw {
     /** El mismo texto, solo su contorno: se reconoce por el número en negativo. */
     fun rim(i: DesignItem) = i.copy(id = -maxOf(1, i.id), color = i.edgeColor, color2 = null)
 
-    fun layout(i: DesignItem, m: TextMeasurer): TextLayoutResult = m.measure(
-        i.text.ifEmpty { " " },
+    /** [hidden]: los signos que ocupan su sitio pero no se ven. */
+    fun layout(i: DesignItem, m: TextMeasurer, hidden: List<IntRange> = emptyList()): TextLayoutResult = m.measure(
+        AnnotatedString(i.text.ifEmpty { " " }, hidden.map { AnnotatedString.Range(SpanStyle(color = Color.Transparent), it.first, it.last + 1) }),
         // La opacidad va ya en el color: cambiarla al dibujar obligaría a medir otra vez, y al exportar eso sería en otro hilo.
         // Con contorno, la opacidad se pone al conjunto: si no, se vería el contorno a través de la letra.
         TextStyle(color = Color(i.color).let { if (i.edge > 0) it else it.copy(alpha = it.alpha * i.opacity) }, drawStyle = if (i.id < 0) Stroke(2 * i.edge * i.fontSize, join = StrokeJoin.Round) else null, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = DesignFonts.family(i),
@@ -118,17 +121,19 @@ internal object DesignDraw {
     }
 
     /** Pinta [p] ocupando [size]. [hole]: en la pantalla, color del hueco de una imagen que aún no está (al exportar no puede faltar ninguna). */
-    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color? = null, slots: Boolean = hole != null) = page(p, images, hole, slots) { layout(it, m) }
+    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color? = null, slots: Boolean = hole != null, poses: LayerPoses? = null) { val made = HashMap<Pair<Int, Int>, TextLayoutResult?>()
+        // Una vez por texto en cada fotograma, no una por letra.
+        page(p, images, hole, slots, poses, { i, n -> val k = i.id to n; if (k in made) made[k] else TextCuts.half(i, layout(i, m), n, m).also { made[k] = it } }) { layout(it, m) } }
 
     /** [slots]: enseñar los huecos que esperan una foto. En el archivo exportado no salen. */
-    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, hole: Color?, slots: Boolean, texts: (DesignItem) -> TextLayoutResult) {
+    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, hole: Color?, slots: Boolean, /** Las que se están moviendo. */ poses: LayerPoses? = null, /** Sus medias hojas; null, si no se sabe hacerlas. */ halves: ((DesignItem, Int) -> TextLayoutResult?)? = null, texts: (DesignItem) -> TextLayoutResult) {
         // Cada sentido con su escala: al 50 %, una medida impar se redondea y con una sola escala sobraría o faltaría una franja.
         val k = size.width / p.width
         withTransform({ clipRect(0f, 0f, size.width, size.height); scale(k, size.height / p.height, Offset.Zero) }) {
             val all = Size(p.width.toFloat(), p.height.toFloat())
             p.background?.let { drawRect(brush(it, p.background2, p.gradient, all), Offset.Zero, all) }
             p.back?.let { with(MotifPaint) { motif(it, all.width, all.height) } }
-            p.items.forEach { if (it.empty) { if (slots) slot(it) } else item(it, images, texts, k, hole) }
+            p.items.forEach { if (it.empty) { if (slots) slot(it) } else { val at = poses?.invoke(it); if (at == null) item(it, images, texts, k, hole) else moved(it, at.first, at.second, at.third, { texts(it) }, halves != null) { n -> item(it, images, if (n == 0) texts else { x -> halves?.invoke(x, n) ?: texts(x) }, k, hole) } } }
         }
     }
 
@@ -276,7 +281,7 @@ internal object DesignDraw {
     fun bitmap(p: DesignPage, w: Int, h: Int, opaque: Boolean, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult): ImageBitmap {
         val out = ImageBitmap(w, h); val canvas = Canvas(out); val size = Size(w.toFloat(), h.toFloat())
         if (opaque) canvas.drawRect(Rect(Offset.Zero, size), Paint().apply { color = Color.White })
-        CanvasDrawScope().draw(plain, LayoutDirection.Ltr, canvas, size) { page(p, images, null, false, texts) }
+        CanvasDrawScope().draw(plain, LayoutDirection.Ltr, canvas, size) { page(p, images, null, false, null, null, texts) }
         return out
     }
 }

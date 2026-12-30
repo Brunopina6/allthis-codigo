@@ -21,7 +21,7 @@ data class VideoProject(
     fun source(file: String) = sources.firstOrNull { it.file == file }
     fun audio(file: String) = audios.firstOrNull { it.file == file }
     /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar, o la pondría toda desde el principio o una sola vez, o no la bajaría al hablar, o quitaría lo que va encima. */
-    val needs: Int get() = if (history.states.any { e -> e.clips.any { it.fx != null } }) 10 else if (history.states.any { e -> e.clips.any { it.pass != null } }) 9 else if (history.states.any { it.captions != null }) 8 else if (history.states.any { it.tops.isNotEmpty() }) 7 else if (history.states.any { it.layers != null }) 6 else if (history.states.any { it.duck != null }) 5 else if (history.states.any { e -> e.sounds.any { it.loops } }) 4 else if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
+    val needs: Int get() = if (history.states.any { e -> e.layers?.spans.orEmpty().any { it.motion != null } }) 11 else if (history.states.any { e -> e.clips.any { it.fx != null } }) 10 else if (history.states.any { e -> e.clips.any { it.pass != null } }) 9 else if (history.states.any { it.captions != null }) 8 else if (history.states.any { it.tops.isNotEmpty() }) 7 else if (history.states.any { it.layers != null }) 6 else if (history.states.any { it.duck != null }) 5 else if (history.states.any { e -> e.sounds.any { it.loops } }) 4 else if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
 }
 
 /** [cut]: al leerlo se ha quitado algún trozo que no se entendía, o no queda ningún paso con vídeos. */
@@ -37,7 +37,7 @@ object VideoProjects {
     /** Vídeos distintos en un proyecto. */
     const val SOURCES = 50
     /** Lo más nuevo que se entiende. */
-    private const val VERSION = 10
+    private const val VERSION = 11
     /** Un proyecto del que se ha quitado algo al leerlo se conserva también como estaba, con este principio y su fecha. */
     private const val BEFORE = "antes-"
     /** Lo primero que se lee: el resto de un proyecto más nuevo puede no entenderse. */
@@ -256,7 +256,7 @@ internal object VideoExport {
     suspend fun one(p: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit, ink: VideoInk? = null): ExportResult {
         return turn.withLock {
             // Antes de cambiar de hilo: las letras se miden en el de la interfaz.
-            val (draw, no) = if (p.edit.layers == null && p.edit.captions == null) null to null else VideoPlan.of(p.edit, p.sources, exact = r.size.short)?.let { ink?.ready(p.id, p.edit.sheet(it), it.width, it.height, it.shots.map { s -> s.ids }.distinct(), p.edit.captionSheet) } ?: (null to null)
+            val (draw, no) = if (p.edit.layers == null && p.edit.captions == null) null to null else VideoPlan.of(p.edit, p.sources, exact = r.size.short)?.let { ink?.ready(p.id, p.edit.sheet(it), it.width, it.height, it.shots.map { s -> s.ids }.distinct(), p.edit.captionSheet, it.shots.map { s -> s.moving }) } ?: (null to null)
             withContext(Dispatchers.Default) { render(p, r, cancelled, say, draw = draw, why = no) }
         }
     }

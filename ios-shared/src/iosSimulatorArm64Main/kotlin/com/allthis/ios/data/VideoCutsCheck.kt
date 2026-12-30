@@ -105,7 +105,7 @@ object VideoCutsCheck {
         override val hearsSpeed get() = false
         override fun source(f: CaseFilm) = read(asset(f.file), null, null, null)
 
-        override fun exportOver(plan: VideoPlan, page: DesignPage, said: CaptionSheet?): CaseTake { val (draw, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", page, plan.width, plan.height, plan.shots.map { it.ids }.distinct(), said) }; return out(plan, draw ?: error("no se dibuja: $no")) }
+        override fun exportOver(plan: VideoPlan, page: DesignPage, said: CaptionSheet?): CaseTake { val (draw, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", page, plan.width, plan.height, plan.shots.map { it.ids }.distinct(), said, plan.shots.map { it.moving }) }; return out(plan, draw ?: error("no se dibuja: $no")) }
         override fun photo(name: String, png: ByteArray) { val to = PhotoProjects.dir("prueba"); NSFileManager.defaultManager.createDirectoryAtPath(to, withIntermediateDirectories = true, attributes = null, error = null); check(AppDisk.writeBytes("$to/$name", png)) { "no se puede escribir $name" } }
         /** Solo datos: lo que ocupa exportar en 4K, sin nada encima y con dos vídeos 4K, una foto y una forma a la vez. Es la memoria del simulador: orienta, no dice si cabe en un iPhone. */
         fun heavy() = autoreleasepool {

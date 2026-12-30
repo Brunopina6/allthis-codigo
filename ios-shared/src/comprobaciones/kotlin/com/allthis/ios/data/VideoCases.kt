@@ -357,6 +357,25 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     }
 
     /** Una foto encima: la que lo tapa todo se ve entera, del derecho y con sus grises, justo mientras le toca; la pequeña, en su sitio, sin tocar lo demás. */
+    /** Todas las animaciones, una detrás de otra, sobre algo quieto y debajo de algo quieto. Lo exportado tiene que ser lo que dibuja la pantalla, y no lo mismo parado. */
+    private fun animated() {
+        val each = s * 4 / 5; val ways = MotionKind.entries.map { VideoMotion(it, s * 2 / 5, it, s * 2 / 5) } + LoopKind.entries.map { VideoMotion(loop = it, pace = 1.5f) } +
+            // Sin contorno, las letras van en dos medias hojas; y la cortina, con la ola detrás.
+            listOf(VideoMotion(MotionKind.TUMBLE, s * 2 / 5, MotionKind.TUMBLE, s * 2 / 5), VideoMotion(loop = LoopKind.WAVE, pace = 1.5f), VideoMotion(MotionKind.WIPE, s * 2 / 5, MotionKind.WIPE, s * 2 / 5, LoopKind.WAVE)); val plain = ways.size - 3; val base = PhotoLayers.page(CaseFrame.W, CaseFrame.H); val w = base.width.toFloat(); val h = base.height.toFloat()
+        val back = DesignItem(1, DesignKind.SHAPE, w * 0.5f, h * 0.9f, w, h * 0.2f, color = 0xFF206080); val front = DesignItem(2, DesignKind.SHAPE, w * 0.5f, h * 0.1f, w, h * 0.2f, color = 0xFFFFFFFF, opacity = 0.5f)
+        // Letras muy gordas, para que caigan puntos dentro; las formas, giradas también.
+        fun item(i: Int): DesignItem { val turn = listOf(0f, 14f, -9f)[i % 3]; return if (i % 4 == 1 && i < plain && ways[i].let { it.enter?.part == null && it.loop?.part == null }) DesignItem(i + 3, DesignKind.SHAPE, w / 2, h / 2, w * 0.6f, h * 0.5f, rotation = turn, color = 0xFFE04020, shape = DesignShape.ROUND)
+            else CaseInk.fitted(DesignItem(i + 3, DesignKind.TEXT, w / 2, h / 2, w * 0.95f, 100f, rotation = turn, color = 0xFF2030D0, edge = if (i < plain) 0.1f else 0f, edgeColor = 0xFF2030D0, text = "MM MM\nMM MM", fontSize = h * 0.29f, bold = true)) }
+        var e = VideoEdit((0..(ways.size * each / (2 * s)).toInt()).map { clip(it + 1, a, 0.0, 2.0) }).paged(base.copy(items = listOf(back)), 0).wholeLayer(1); var items = listOf(back)
+        ways.forEachIndexed { i, m -> items = items + item(i); e = e.paged(base.copy(items = items), i * each).trimLayer(i + 3, false, (i + 1) * each).animateLayer(i + 3) { m } }
+        e = e.paged(base.copy(items = items + front), 0).wholeLayer(2); val p = plan(e); val page = e.layers!!.page; val k = lab.exportOver(p, page); val ink = CaseInk(page, p); val n = "animaciones, exportado"
+        val want = (p.duration.toDouble() / p.frame).roundToInt(); tell(k.frames.size in want - 1..want + 1, "$n: ${k.frames.size} fotogramas de $want"); fun close(c: Int, v: Int) = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((v shr it) and 255)) <= 45 }
+        ways.forEachIndexed { i, m -> var every = 0; var good = 0; var told = 0; var hit = 0; val seen = k.frames.filter { it.at + 1 >= i * each && it.at + 1 < (i + 1) * each }
+            for (f in seen) { val t = (f.at + p.frame / 2) / p.frame * p.frame; val q = p.parts.last { it.start <= t }; val num = ((q.from + t - q.start) / p.frame).toInt(); val under = f.dots.indices.map { d -> val (x, y) = CaseFrame.spot(d); CaseFrame.color(a.corners, num, x, y).let { (r, g, b) -> (r shl 16) or (g shl 8) or b } }
+                val live = ink.dots(t, under); val still = ink.dots(t, under, true); f.dots.forEachIndexed { d, c -> val ok = close(c, live[d]); every++; if (ok) good++; if (!close(live[d], still[d])) { told++; if (ok) hit++ } } }
+            val part = good * 100 / every.coerceAtLeast(1); val mine = hit * 100 / told.coerceAtLeast(1); val small = m.loop != null && m.loop != LoopKind.SPIN && m.loop != LoopKind.BLINK
+            tell(seen.size in 23..25 && part >= 92 && (if (small) told < 10 || mine >= 60 else told >= 40 && mine >= 75), "$n: ${listOfNotNull(m.enter?.label, m.loop?.label).joinToString(" y ")}${if (i < plain) "" else " sin contorno"}: en ${seen.size} fotogramas, coincide el $part % de los puntos y el $mine % de los $told que cambia moverse") }
+    }
     /** Cada trozo con su efecto y, entre uno y otro, una transición: en ella los dos siguen con el suyo. El montaje es el que queda después de guardarlo y volver a abrirlo. */
     private fun dressed() {
         val fx = listOf(VideoFx(FxKind.MIRROR), VideoFx(FxKind.LEAK, 1f), VideoFx(FxKind.TRIO, vignette = 1f), VideoFx(FxKind.SCAN, 1f), VideoFx(FxKind.FOG, 1f), VideoFx(FxKind.CANVAS, 1f), VideoFx(FxKind.DREAM, 1f))
@@ -434,7 +453,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

@@ -16,7 +16,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
      */
     data class Top(val id: Int, val part: Part, val angle: Float, val alpha: Float, val mix: TopMix = TopMix.NORMAL, val border: Float = 0f, val ink: Long = 0xFFFFFFFF, val corner: Float = 0f)
     /** La capa [id] se ve desde [start] y durante [length]. */
-    data class Over(val id: Int, val start: Long, val length: Long)
+    data class Over(val id: Int, val start: Long, val length: Long, /** Cómo se mueve; null, quieta. */ val move: LayerMove? = null)
     /** De [from] a [to] del archivo, desde [start] y durante [length]; si es más, vuelve a empezar, y la primera vuelta entra [skip] más adentro. [ramps]: su volumen, en tramos seguidos que lo cubren entero. */
     data class Heard(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val ramps: List<Ramp>, val skip: Long = 0) {
         /** Cada vuelta. Menos de una milésima no se pone: no se oye, y puede no llegar a unas muestras. */
@@ -88,7 +88,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
                 // En una transición el sonido de uno baja mientras sube el del otro, enteros los dos.
                 val slope = c.slope?.let { s -> (if (into > 0) s.copy(a = 0f, b = 1f) else s).let { if (out > 0) it.copy(c = 1f, d = 0f) else it }.plain() }; val sound = Swell(max(c.fadeIn, into), max(c.fadeOut, out), c.length, slope)
                 Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, sound.up, sound.down, slope, c.color, low, if (into > 0) c.pass?.copy(length = into) else null, c.fx)
-            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, kept.over(frame) + kept.captionOver(frame), kept.above(by, w, h, frame, low))
+            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, kept.over(frame, kept.layers?.let { PhotoLayers.recast(it.page, w, h) }) + kept.captionOver(frame), kept.above(by, w, h, frame, low))
         }
     }
 }

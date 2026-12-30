@@ -44,6 +44,13 @@ import com.allthis.ios.data.loopSound
 import com.allthis.ios.data.OverPlace
 import com.allthis.ios.data.ZonePhoto
 import com.allthis.ios.data.over
+import com.allthis.ios.data.LayerStep
+import com.allthis.ios.data.MotionPart
+import com.allthis.ios.data.VideoMotion
+import com.allthis.ios.data.animateLayer
+import com.allthis.ios.data.motionAll
+import com.allthis.ios.data.moves
+import com.allthis.ios.data.step
 import com.allthis.ios.data.ShownCaption
 import com.allthis.ios.data.CaptionStyle
 import com.allthis.ios.data.SubtitleCue
@@ -339,7 +346,16 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     val sheet: DesignPage get() = plan?.let { project.edit.sheet(it) } ?: PhotoLayers.page(16, 9)
     val sketch: DesignPage? get() = if (brush == 0) plan?.let { edit.sheet(it) } else null
     /** Las que se ven ahora. Al recortar un trozo se ve su archivo entero, sin nada encima. */
-    val visible by derivedStateOf { if (trim != null) emptySet() else { val t = edit.shownAt(shown.coerceAtMost(last), frame); edit.over(frame).filter { t >= it.start && t < it.start + it.length }.map { it.id }.toSet() } }
+    val visible by derivedStateOf { if (trim != null) emptySet() else { val t = edit.shownAt(shown.coerceAtMost(last), frame); overs.filter { t >= it.start && t < it.start + it.length }.map { it.id }.toSet() } }
+    private val overs by derivedStateOf { edit.over(frame, plan?.let(edit::sheet) ?: edit.layers?.page) }
+    /** Cómo está ahora la capa [id], si se mueve; en los mismos fotogramas que en el archivo. */
+    fun stepOf(id: Int): LayerStep? = overs.firstOrNull { it.id == id }?.takeIf { it.move != null }?.let { o -> val t = edit.shownAt(shown.coerceAtMost(last), frame); if (o.moves(t, frame)) o.step(t, frame) else null }
+    fun animate(id: Int, f: (VideoMotion) -> VideoMotion) = timed(id) { animateLayer(id, f) }
+    fun animateAll(id: Int) { settle(); change(project.edit.motionAll(id), at) }
+    /** Reproduce la entrada de la capa [id], un rato de lo que hace o su salida. Hasta cuándo, y dónde estaba la marca; null si no cabe. */
+    fun watchLayer(id: Int, part: MotionPart): Pair<Long, Long>? { settle(); val o = project.edit.over(frame).firstOrNull { it.id == id } ?: return null; val m = o.move?.motion ?: return null; val back = at; val s = VideoTime.SECOND; val (a, b) = m.times(o.length); val over = o.start + o.length
+        val (from, to) = when (part) { MotionPart.ENTER -> o.start - s / 5 to min(over, o.start + a + s * 2 / 5); MotionPart.LOOP -> o.start + a to min(over - b, o.start + a + 3 * s); MotionPart.LEAVE -> max(o.start, over - b - s * 2 / 5) to over + s / 5 }
+        val end = min(to, last - 2 * frame); if (end - from < 2 * frame) return null; seek(snap(from.coerceAtLeast(0))); toggle(); return end to back }
     /** Cuándo se dibuja cada subtítulo; solo cambia si cambia el montaje. */
     private val sayings by derivedStateOf { edit.captionOver(frame) }
     /** El subtítulo que se ve ahora, en los mismos fotogramas que en el archivo. */

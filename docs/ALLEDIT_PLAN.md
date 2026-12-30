@@ -43,7 +43,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Silenciar trozo, volumen, fundidos | Bien en simulador (52462704818); la IPA 0.21.0 aún lleva los fallos | Próxima IPA y oírlo en iPhone |
 | 5 | Audio: música | A medias: varios sonidos, moverlos, recortarlos y dividirlos (4c; bien en simulador, no en la IPA); repetirlos (4d, en el PC) | Oírlo en iPhone |
 | 5 | Audio: grabar voz | Hecho en el PC (4e), sin probar con un micrófono de verdad | Voz en su sitio, con el retardo medido en iPhone |
-| 5 | Texto y títulos animados | Texto quieto hecho en el PC (4f); animado, bloque 5 | Lo exportado coincide con la vista previa |
+| 5 | Texto y títulos animados | Hecho en el PC, quieto (4f) y animado (5a); simulador e iPhone, pendientes | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Foto (4f) y vídeo (4g), hechas en el PC | Mover, escalar y tiempo propio; máximo de capas medido |
 | 6 | Pegatinas y efectos en vídeo | Pegatinas (4f) y 23 efectos, hechos en el PC; efectos en simulador e iPhone, pendientes | Usan el catálogo de AllThis |
 | — | Transiciones | 15 hechas en el PC (4h); simulador e iPhone, pendientes | Solapan y acortan el total, que se enseña |
@@ -277,7 +277,7 @@ No sustituye a ninguna herramienta de arriba: cientos de pegatinas no son una tr
 |---|---|---|---|
 | Plantillas | 54, todas de diseño fijo | Más postales, invitaciones y carteles; **logos editables**, que hoy no hay; de vídeo, animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
 | Transiciones | 15, y algunas con varias direcciones | Verlas en el iPhone | 4h |
-| Animaciones de texto y capas | 0 | Un grupo corto y distinto entre sí | Bloque 5 |
+| Animaciones de texto y capas | 16 de entrada y salida y 7 continuas (en el PC) | Verlas en el iPhone; fotogramas clave; animar subtítulos | Bloque 5 |
 | Efectos en vídeo | 27 filtros y 23 efectos, con grano y bordes oscuros (en el PC) | Medir la velocidad en el iPhone; puntos de cómic; ponerlos en los vídeos de encima | Tras las transiciones |
 | Música y efectos de sonido | 0 | Solo propios o con licencia comprobada | Investigar |
 | Fotos y vídeos de archivo | 0 | Lo mismo; pesan mucho dentro de la app | Investigar |
@@ -371,6 +371,17 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Parpadeos:** ninguno pasa de tres por segundo en toda la imagen ni en un cuarto de ella, tampoco con todo al máximo. Hay prueba de ello en el PC.
 - **Límites:** uno por trozo y durante todo el trozo; para un momento, se divide antes. Los vídeos de encima no llevan. Sin medir cuánto cuestan en un iPhone.
 - **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «efectos», que compara lo que sale con lo que debería salir en cada uno.
+
+### Animaciones de textos y capas (bloque 5a, hechas en el PC el 30-dic; simulador e iPhone, pendientes)
+
+- **Recorrido:** tocar un texto, pegatina, forma o foto de encima → «Animación» → Entrada, Continua o Salida → elegir con una muestra → duración o ritmo → «Ver» → «Igual en todo» → deshacer → exportar.
+- **Dieciséis para entrar y salir:** Aparecer, Subir, Bajar, Desde la izquierda, Desde la derecha, Crecer, Encoger, Rebote, Giro, Voltear, Cortina, Máquina de escribir, Palabra a palabra, Letra a letra, Letras que caen y Línea a línea.
+- **Siete continuas:** Latido, Balanceo, Flotar, Girar, Temblor, Parpadeo y Ola.
+- **Letra a letra:** las letras alternas se dibujan en dos hojas, para que ninguna lleve un trozo de la de al lado.
+- **Guardado:** un proyecto con animaciones pasa a la versión 11; una AllThis anterior no lo abre y no lo toca.
+- **Conjuntos:** un grupo se mueve a la vez. Al agrupar se conserva la animación que hubiera.
+- **Límites:** ni en subtítulos ni en vídeos de encima. Aún sin fotogramas clave ni curvas propias (bloque 5b). Un texto de más de 80 letras va por palabras o por líneas. Con sombra, desenfoque o contorno, letra a letra puede verse un trozo de la letra vecina mientras se mueve. Si se mueven a la vez varias cosas muy grandes, pierden detalle y se avisa. Sin medir cuánto cuestan en un iPhone.
+- **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «animaciones»: compara el archivo con lo que dibuja la pantalla.
 
 ### Referencias propuestas por Bruno el 29-dic, solo para evaluar
 
