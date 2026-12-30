@@ -150,7 +150,7 @@ class FxMap private constructor(private val d: PhotoFx, private val fullW: Int, 
     }
 
     /** Efecto ya pintado sobre una hoja más pequeña, que se estira con suavidad: rojo, verde, azul y cuánto tapa. */
-    internal class Sheet(val w: Int, val h: Int) {
+    class Sheet internal constructor(val w: Int, val h: Int, /** Lo que se sale por un lado entra por el otro. */ internal val wrap: Boolean = false) {
         val px = FloatArray(w * h * 4)
         /** Largo del lado mayor, para medir en partes de la foto. */
         val side = max(w, h).toFloat()
@@ -163,14 +163,25 @@ class FxMap private constructor(private val d: PhotoFx, private val fullW: Int, 
                 for (i in 0..3) out[x * 4 + i] = (px[a + i] * (1 - tx) + px[b + i] * tx) * (1 - ty) + (px[c + i] * (1 - tx) + px[e + i] * tx) * ty
             }
         }
-        /** Suma [color] por lo que diga [f] (con la distancia al centro, en partes del lado mayor) dentro de un cuadro de lado 2·[reach]. */
-        inline fun light(x: Float, y: Float, reach: Float, r: Float, g: Float, b: Float, f: (Float, Float) -> Float) = near(x, y, reach) { at, dx, dy -> val v = f(dx, dy); if (v > 0) { px[at] += r * v; px[at + 1] += g * v; px[at + 2] += b * v } }
-        /** Tapa con un color, con el borde suave. */
-        inline fun cover(x: Float, y: Float, reach: Float, r: Float, g: Float, b: Float, f: (Float, Float) -> Float) = near(x, y, reach) { at, dx, dy ->
-            val v = f(dx, dy).coerceIn(0f, 1f); if (v > 0) { val was = px[at + 3]; val a = v + was * (1 - v); px[at] = (r * v + px[at] * was * (1 - v)) / a; px[at + 1] = (g * v + px[at + 1] * was * (1 - v)) / a; px[at + 2] = (b * v + px[at + 2] * was * (1 - v)) / a; px[at + 3] = a } }
-        inline fun near(x: Float, y: Float, reach: Float, f: (Int, Float, Float) -> Unit) {
-            for (j in max(0, ((y - reach) * side).toInt())..min(h - 1, ((y + reach) * side).toInt() + 1)) for (i in max(0, ((x - reach) * side).toInt())..min(w - 1, ((x + reach) * side).toInt() + 1)) f((j * w + i) * 4, (i + 0.5f) / side - x, (j + 0.5f) / side - y)
+        /** Lo que hay en [u], [v] (en partes de la hoja): fuera, lo del otro lado o, sin [round], lo del borde. [cover]: donde no tapa no hay color, y no cuenta. */
+        internal fun at(u: Float, v: Float, round: Boolean, cover: Boolean, out: FloatArray) {
+            val x = u * w - 0.5f; val y = v * h - 0.5f; val i = kotlin.math.floor(x).toInt(); val j = kotlin.math.floor(y).toInt(); val tx = x - i; val ty = y - j
+            fun spot(p: Int, q: Int) = ((if (round) q.mod(h) else q.coerceIn(0, h - 1)) * w + if (round) p.mod(w) else p.coerceIn(0, w - 1)) * 4
+            val a = spot(i, j); val b = spot(i + 1, j); val c = spot(i, j + 1); val e = spot(i + 1, j + 1)
+            if (cover) { val l = intArrayOf(a, b, c, e); val k = floatArrayOf((1 - tx) * (1 - ty), tx * (1 - ty), (1 - tx) * ty, tx * ty); out.fill(0f); for (m in 0..3) { val q = k[m] * px[l[m] + 3]; out[3] += q; for (n in 0..2) out[n] += px[l[m] + n] * q }; if (out[3] > 0f) for (n in 0..2) out[n] /= out[3]; return }
+            for (n in 0..3) out[n] = (px[a + n] * (1 - tx) + px[b + n] * tx) * (1 - ty) + (px[c + n] * (1 - tx) + px[e + n] * tx) * ty
         }
+        /** Suma [color] por lo que diga [f] (con la distancia al centro, en partes del lado mayor) dentro de un cuadro de lado 2·[reach]. */
+        internal inline fun light(x: Float, y: Float, reach: Float, r: Float, g: Float, b: Float, f: (Float, Float) -> Float) = near(x, y, reach) { at, dx, dy -> val v = f(dx, dy); if (v > 0) { px[at] += r * v; px[at + 1] += g * v; px[at + 2] += b * v } }
+        /** Tapa con un color, con el borde suave. */
+        internal inline fun cover(x: Float, y: Float, reach: Float, r: Float, g: Float, b: Float, f: (Float, Float) -> Float) = near(x, y, reach) { at, dx, dy ->
+            val v = f(dx, dy).coerceIn(0f, 1f); if (v > 0) { val was = px[at + 3]; val a = v + was * (1 - v); px[at] = (r * v + px[at] * was * (1 - v)) / a; px[at + 1] = (g * v + px[at + 1] * was * (1 - v)) / a; px[at + 2] = (b * v + px[at + 2] * was * (1 - v)) / a; px[at + 3] = a } }
+        internal inline fun near(x: Float, y: Float, reach: Float, f: (Int, Float, Float) -> Unit) { val r = span(y, reach, h); val c = span(x, reach, w)
+            for (j in r) { val row = j.mod(h) * w; for (i in c) f((row + i.mod(w)) * 4, (i + 0.5f) / side - x, (j + 0.5f) / side - y) }
+        }
+        /** Las filas o columnas a menos de [reach]; dando la vuelta, ninguna dos veces. */
+        internal fun span(at: Float, reach: Float, n: Int): IntRange { val a = ((at - reach) * side).toInt(); val b = ((at + reach) * side).toInt() + 1
+            return if (!wrap) max(0, a)..min(n - 1, b) else if (b - a + 1 < n) a..b else (at * side - n / 2f + 0.5f).toInt().let { it..<it + n } }
     }
 
     companion object {
@@ -210,6 +221,14 @@ class FxMap private constructor(private val d: PhotoFx, private val fullW: Int, 
             return Sheet(w, h).also { paint(it, o, seed); last = Made(key, it) }
         }
 
+        /** La hoja para un vídeo de [fullW] × [fullH]: las que se repiten, sin que se note la unión; las que son solo manchas, más pequeñas. */
+        fun film(o: PhotoOverlay, seed: Int, fullW: Int, fullH: Int): Sheet { val most = if (o == PhotoOverlay.FOG || o == PhotoOverlay.LEAK || o == PhotoOverlay.PINK || o == PhotoOverlay.PRISM) SIDE / 2 else SIDE; val k = min(1f, most / max(fullW, fullH).toFloat())
+            return Sheet(max(1, (fullW * k + 0.5f).toInt()), max(1, (fullH * k + 0.5f).toInt()), o in FxFilm.WRAPS).also { paint(it, o, seed) } }
+        /** Lo que se inclina la lluvia de [seed]: lo primero que se echa a suertes al pintarla. */
+        internal fun lean(seed: Int) = Dice(seed * 31 + PhotoOverlay.RAIN.ordinal).of(0.12f, 0.3f)
+        /** Un grano del cuadro que se repite, de −1 a 1. */
+        fun grit(x: Int, y: Int): Float = tile[(y and (TILE - 1)) * TILE + (x and (TILE - 1))]
+
         private fun gauss(d2: Float, s: Float) = exp(-d2 / (2 * s * s))
 
         private fun paint(s: Sheet, o: PhotoOverlay, seed: Int) {
@@ -246,8 +265,8 @@ class FxMap private constructor(private val d: PhotoFx, private val fullW: Int, 
                     s.light(r.of(0f, w), r.of(0f, h), len, 0.85f, 0.92f, 1f) { dx, dy -> val q = (dx + dy * lean) / n; val t = abs(dy) / len; if (t >= 1) 0f else k * gauss(q * q, thin) * (1 - t) } } }
                 PhotoOverlay.CONFETTI -> many(190) { val size = r.of(0.007f, 0.019f); val a = r.of(0f, 6.28f); val co = cos(a); val si = sin(a); val thin = r.of(0.3f, 0.75f); val round = r.next() < 0.25f
                     val (p, q, c) = listOf(Triple(0.96f, 0.26f, 0.35f), Triple(1f, 0.8f, 0.15f), Triple(0.15f, 0.65f, 0.95f), Triple(0.3f, 0.78f, 0.4f), Triple(0.65f, 0.35f, 0.9f), Triple(1f, 0.5f, 0.75f))[(r.next() * 5.99f).toInt()]; val shade = r.of(0.8f, 1f)
-                    // Hay más arriba, como si cayera.
-                    s.cover(r.of(0f, w), r.next().let { it * (0.35f + 0.65f * r.next()) } * h, size * 1.5f, p * shade, q * shade, c * shade) { dx, dy -> val u = dx * co + dy * si; val v = -dx * si + dy * co; val out = if (round) sqrt(u * u + v * v) - size * 0.6f else max(abs(u) - size, abs(v) - size * thin); 0.5f - out / px } }
+                    // Hay más arriba, como si cayera; en un vídeo, que ya cae de verdad, igual en todas partes.
+                    s.cover(r.of(0f, w), r.next().let { it * (0.35f + 0.65f * r.next()).let { k -> if (s.wrap) 1f else k } } * h, size * 1.5f, p * shade, q * shade, c * shade) { dx, dy -> val u = dx * co + dy * si; val v = -dx * si + dy * co; val out = if (round) sqrt(u * u + v * v) - size * 0.6f else max(abs(u) - size, abs(v) - size * thin); 0.5f - out / px } }
                 PhotoOverlay.HEARTS -> many(60) { val size = r.of(0.012f, 0.045f); val a = r.of(-0.5f, 0.5f); val co = cos(a); val si = sin(a); val (p, q, c) = listOf(Triple(0.94f, 0.2f, 0.36f), Triple(1f, 0.5f, 0.65f), Triple(1f, 0.75f, 0.82f))[(r.next() * 2.99f).toInt()]; val k = r.of(0.65f, 0.95f)
                     s.cover(r.of(0f, w), r.of(0f, h), size * 1.5f, p, q, c) { dx, dy -> val u = (dx * co + dy * si) / size * 1.15f; val v = -(-dx * si + dy * co) / size * 1.15f + 0.15f; val m = u * u + v * v - 1; val f = m * m * m - u * u * v * v * v
                         // El borde, de un píxel: la función dividida por lo deprisa que cambia ahí.

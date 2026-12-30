@@ -36,6 +36,8 @@ import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSLock
 import platform.Foundation.NSNull
+import platform.Foundation.NSValue
+import platform.UIKit.valueWithCGAffineTransform
 import platform.Foundation.dataWithBytes
 import kotlin.math.PI
 import kotlin.native.runtime.GC
@@ -87,6 +89,23 @@ internal class VideoStamps(private val draw: VideoDraw, private val width: Int, 
     }
 }
 
+/** Las hojas de los efectos de un montaje, ya como imágenes. Pintar una tarda, y mide hasta 1024 de lado: se guardan las últimas. */
+@OptIn(ExperimentalForeignApi::class)
+class VideoFilms internal constructor() {
+    private data class Key(val sheet: PhotoOverlay, val seed: Int, val w: Int, val h: Int)
+    private val lock = NSLock()
+    private val made = VideoReserve<Key, CIImage>(8) { k -> val s = FxMap.film(k.sheet, k.seed, k.w, k.h); val cover = FxFilm(k.sheet, 0, 0f, 0f, 1f, false, 1f).way == FxWay.COVER; VideoTrash.add(s.px.size * 5L)
+        plain(s.w, s.h) { i, n -> if (n == 3) (if (cover) s.px[i * 4 + 3] else 1f) else s.px[i * 4 + 2 - n].coerceIn(0f, 1f) * (if (cover) s.px[i * 4 + 3] else 1f) } }
+    internal fun get(f: FxFilm, w: Int, h: Int): CIImage { lock.lock(); try { return made[Key(f.sheet, f.seed, w, h)] } finally { lock.unlock() } }
+    /** El grano: un cuadro que se repite sin fin. 0,5 es no hacer nada. */
+    internal val grit: CIImage by lazy { val n = FxStep.TILE; plain(n, n) { i, c -> if (c == 3) 1f else 0.5f + 0.5f * FxMap.grit(i % n, i / n) }.imageByApplyingFilter("CIAffineTile", withInputParameters = mapOf<Any?, Any?>("inputTransform" to NSValue.valueWithCGAffineTransform(CGAffineTransformMakeScale(1.0, 1.0)))) }
+    companion object {
+        /** Una imagen de [w] × [h]; [at] da cada valor, de 0 a 1: azul, verde, rojo y cuánto tapa, con el color ya multiplicado. Sin espacio de color, como los fotogramas. */
+        internal fun plain(w: Int, h: Int, at: (Int, Int) -> Float): CIImage { val b = ByteArray(w * h * 4) { (at(it / 4, it % 4).coerceIn(0f, 1f) * 255 + 0.5f).toInt().toByte() }
+            return CIImage.imageWithBitmapData(b.usePinned { NSData.dataWithBytes(it.addressOf(0), b.size.toULong()) }, bytesPerRow = (w * 4).toULong(), size = CGSizeMake(w.toDouble(), h.toDouble()), format = kCIFormatBGRA8, colorSpace = null) }
+    }
+}
+
 /** Un vídeo de encima dentro de un tramo: su pista y cómo se pone derecho y en su sitio, sin girar. */
 @OptIn(ExperimentalForeignApi::class)
 internal class VideoTopJob(val track: Int, val top: VideoPlan.Top, val put: CValue<CGAffineTransform>, val wide: Double, val tall: Double)
@@ -100,11 +119,11 @@ internal class VideoBase(val track: Int, val part: VideoPlan.Part, val put: CVal
  * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: los colores que harán falta después. [leaving]: durante una transición, el trozo que sale. [tops]: los vídeos que van encima, de atrás hacia delante; por debajo de las capas. [ids]: las capas que van encima durante todo este tramo, que puede ser solo una parte del trozo; [nextIds], las del siguiente. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
  */
 @OptIn(ExperimentalForeignApi::class)
-class VideoJob internal constructor(private val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: List<PhotoEdit>, private val passes: VideoPasses, private val shot: VideoShot, private val nextIds: List<Int>, private val stamps: VideoStamps?, private val tops: List<VideoTopJob>, private val leaving: VideoBase? = null, /** Lo que dura un fotograma. */ private val frame: Long = 0) {
+class VideoJob internal constructor(private val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: List<PhotoEdit>, private val passes: VideoPasses, private val shot: VideoShot, private val nextIds: List<Int>, private val stamps: VideoStamps?, private val tops: List<VideoTopJob>, private val leaving: VideoBase? = null, /** Lo que dura un fotograma. */ private val frame: Long = 0, private val films: VideoFilms = VideoFilms(), /** El trozo que viene después, para tener listas sus hojas. */ private val after: VideoPlan.Part? = null) {
     /** Las pistas que hacen falta: AVFoundation no entrega las demás. */
     val tracks: List<Int> get() = (tops.map { it.track } + listOfNotNull(leaving?.track) + track).distinct()
     /** La imagen se mueve aunque los vídeos estén quietos: iOS no puede ahorrarse ningún fotograma. */
-    val moves: Boolean get() = leaving != null
+    val moves: Boolean get() = leaving != null || part.fx?.moves == true
     /** Cuándo empieza y cuánto dura, en 1/[scale] de segundo. */
     val start: Long get() = shot.start
     val length: Long get() = shot.length
@@ -120,9 +139,10 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         var sources = 0L; fun image(b: CVImageBufferRef): CIImage { sources += CVPixelBufferGetWidth(b).toLong() * CVPixelBufferGetHeight(b).toLong(); return CIImage.imageWithCVPixelBuffer(b, options = raw) }
         // Sin fotograma, negro: lo mismo que hace el compositor de Apple.
         fun floor(b: VideoBase, dye: PhotoEdit?) = r.sourceFrameByTrackID(b.track)?.let { placed(image(it), b.part, b.put, b.wide, b.tall, 0f, w / width, h / height) }?.let { dye?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
-        val mine = floor(VideoBase(track, part, put, wide, tall), color); val pass = part.pass
+        fun CIImage.fx(p: VideoPlan.Part) = p.fx?.let { effected(imageByCroppingToRect(frame), it.step(ticks(r.compositionTime), (w / h).toFloat()), w, h) } ?: this
+        val mine = floor(VideoBase(track, part, put, wide, tall), color).fx(part); val pass = part.pass
         // La mitad de un fotograma más: la primera imagen ya no es solo la que sale, ni la última solo la que entra.
-        val base = if (leaving == null || pass == null) mine else crossed(floor(leaving, leaving.part.color).imageByCroppingToRect(frame), mine.imageByCroppingToRect(frame), pass.step(((ticks(r.compositionTime) - part.start + this@VideoJob.frame / 2) / pass.length.toDouble()).toFloat(), (w / h).toFloat()), w, h)
+        val base = if (leaving == null || pass == null) mine else crossed(floor(leaving, leaving.part.color).fx(leaving.part).imageByCroppingToRect(frame), mine.imageByCroppingToRect(frame), pass.step(((ticks(r.compositionTime) - part.start + this@VideoJob.frame / 2) / pass.length.toDouble()).toFloat(), (w / h).toFloat()), w, h)
         val img = tops.fold(base) { under, t -> r.sourceFrameByTrackID(t.track)?.let { above(t, image(it), w / width, h / height) }?.let { mixed(it, under, t.top.mix) } ?: under }
         // Encima de todo y sin el color del trozo: un texto sale como se ha elegido.
         val top = if (stamps == null || shot.ids.isEmpty()) null else stamps.get(shot.ids) ?: run { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
@@ -136,6 +156,55 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         CVPixelBufferRelease(to); VideoTrash.add(VideoWaste.frame(w.toLong(), h.toLong(), sources))
         // Ya entregado este fotograma, se prepara lo del trozo siguiente: si no, el primero suyo llegaría tarde.
         next.forEach { passes.get(it) }; if (nextIds.isNotEmpty()) stamps?.get(nextIds)
+        after?.fx?.step(after.start, (w / h).toFloat())?.films?.forEach { films.get(it, w.toInt(), h.toInt()) }
+    }
+
+    /** [src], que ocupa justo la imagen de [w] × [h], con el efecto [s]. Lo mismo que [FxPaint], con Core Image. */
+    private fun effected(src: CIImage, s: FxStep, w: Double, h: Double): CIImage {
+        val frame = CGRectMake(0.0, 0.0, w, h); var img = src; val portrait = w < h
+        fun CIImage.at(x: Double, y: Double) = imageByApplyingTransform(CGAffineTransformMakeTranslation(x, y))
+        fun CIImage.with(name: String, vararg how: Pair<Any?, Any?>) = imageByApplyingFilter(name, withInputParameters = mapOf(*how))
+        /** Cada color, multiplicado por [k] y con [plus] de más; [a], lo que tapa. */
+        fun CIImage.scaled(k: Double, plus: Double = 0.0, a: Double = 1.0) = with("CIColorMatrix", "inputRVector" to CIVector.vectorWithX(k, Y = 0.0, Z = 0.0, W = 0.0), "inputGVector" to CIVector.vectorWithX(0.0, Y = k, Z = 0.0, W = 0.0), "inputBVector" to CIVector.vectorWithX(0.0, Y = 0.0, Z = k, W = 0.0), "inputAVector" to CIVector.vectorWithX(0.0, Y = 0.0, Z = 0.0, W = a), "inputBiasVector" to CIVector.vectorWithX(plus, Y = plus, Z = plus, W = 0.0))
+        fun CIImage.blend(name: String, under: CIImage) = with(name, "inputBackgroundImage" to under).imageByCroppingToRect(frame)
+        if (s.mirror) img = img.imageByCroppingToRect(CGRectMake(0.0, 0.0, kotlin.math.ceil(w / 2), h)).imageByApplyingTransform(CGAffineTransformMake(-1.0, 0.0, 0.0, 1.0, w, 0.0)).imageByCroppingToRect(CGRectMake(kotlin.math.ceil(w / 2), 0.0, w, h)).imageByCompositingOverImage(img).imageByCroppingToRect(frame)
+        if (s.trio) { val from = img.imageByClampingToExtent(); val n = ((if (portrait) h else w) / 3).roundToInt().toDouble()
+            img = listOf(-1, 0, 1).map { k -> val lo = if (k < 0) 0.0 else if (k == 0) n else 2 * n; val end = if (portrait) h else w; val hi = if (k < 0) n else if (k == 0) 2 * n else end
+                (if (portrait) from.at(0.0, k * n) else from.at(k * n, 0.0)).imageByCroppingToRect(if (portrait) CGRectMake(0.0, lo, w, hi - lo) else CGRectMake(lo, 0.0, hi - lo, h)) }.reduce { a, b -> b.imageByCompositingOverImage(a) } }
+        if (s.moved) { val z = s.zoom.toDouble(); val m = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-w / 2, -h / 2), CGAffineTransformMakeScale(z, z)), CGAffineTransformMakeRotation(-s.angle * PI / 180))
+            img = img.imageByClampingToExtent().imageByApplyingTransform(CGAffineTransformConcat(m, CGAffineTransformMakeTranslation(w / 2 + s.dx * w, h / 2 - s.dy * h))).imageByCroppingToRect(frame) }
+        if (s.dots * w >= 2) img = img.imageByClampingToExtent().with("CIPixellate", "inputCenter" to CIVector.vectorWithX(w / 2, Y = h / 2), "inputScale" to s.dots * w).imageByCroppingToRect(frame)
+        if (s.split != 0f) { val from = img.imageByClampingToExtent(); val none = CIVector.vectorWithX(0.0, Y = 0.0, Z = 0.0, W = 0.0)
+            // Cada color por su lado; lo mayor de los tres vuelve a juntarlos, porque en cada uno los otros dos son 0.
+            fun only(n: Int) = from.with("CIColorMatrix", *listOf("inputRVector", "inputGVector", "inputBVector").filterIndexed { i, _ -> i != n }.map { it to none }.toTypedArray()).at(((1 - n) * s.split * w).roundToInt().toDouble(), 0.0).imageByCroppingToRect(frame)
+            img = only(0).blend("CIMaximumCompositing", only(1)).blend("CIMaximumCompositing", only(2)) }
+        val whole = img; for (q in s.slips) { val lo = (h - q.b * h).roundToInt().toDouble(); val hi = (h - q.t * h).roundToInt().toDouble(); if (hi > lo) img = strip(whole, q, w, lo, hi).imageByCompositingOverImage(img) }
+        if (s.glow > 0f) img = img.imageByClampingToExtent().with("CIGaussianBlur", "inputRadius" to FxStep.GLOW * w).imageByCroppingToRect(frame).scaled(s.glow.toDouble()).blend("CIScreenBlendMode", img)
+        // Todas las hojas se piden desde el primer fotograma, aunque alguna aún no se vea: pintarla a mitad pararía la imagen.
+        for (q in s.films) { val sheet = film(q, w, h); val a = q.alpha.toDouble(); if (q.alpha <= 0.004f) continue
+            img = when (q.way) { FxWay.LIGHT -> sheet.scaled(a).blend("CIScreenBlendMode", img); FxWay.DARK -> sheet.scaled(a, 1 - a).blend("CIMultiplyBlendMode", img); FxWay.COVER -> sheet.scaled(1.0, 0.0, a).imageByCompositingOverImage(img) } }
+        if (s.rows) { val n = h.toInt(); val long = maxOf(w, h).toInt(); val row = VideoFilms.plain(1, n) { y, c -> if (c == 3) 1f else s.row(y, n, long) }; img = row.imageByClampingToExtent().imageByCroppingToRect(frame).blend("CIMultiplyBlendMode", img) }
+        if (s.flash > 0f) img = CIImage.imageWithColor(CIColor.colorWithRed(1.0, green = 1.0, blue = 1.0, alpha = s.flash.toDouble())).imageByCroppingToRect(frame).imageByCompositingOverImage(img)
+        if (s.vignette > 0f) { val half = kotlin.math.sqrt(w * w + h * h) / 2; val dark = 1.0 - s.vignette * FxStep.DEEP
+            CIFilter.filterWithName("CIRadialGradient", withInputParameters = mapOf<Any?, Any?>("inputCenter" to CIVector.vectorWithX(w / 2, Y = h / 2), "inputRadius0" to half * FxStep.INNER, "inputRadius1" to half * FxStep.OUTER, "inputColor0" to CIColor.whiteColor, "inputColor1" to CIColor.colorWithRed(dark, green = dark, blue = dark)))?.outputImage?.let { img = it.imageByCroppingToRect(frame).blend("CIMultiplyBlendMode", img) } }
+        if (s.grain > 0f) { val (x, y) = FxStep.shift(s.turn); val z = FxStep.cell(maxOf(w, h).toInt()).toDouble(); val k = 2.0 * s.grain * FxStep.GRAIN
+            img = films.grit.imageBySamplingNearest().imageByApplyingTransform(CGAffineTransformMakeScale(z, z)).at(-x * z, -y * z).imageByCroppingToRect(frame).scaled(k, 0.5 - k / 2).blend("CIOverlayBlendMode", img) }
+        return img
+    }
+    /** La franja de [lo] a [hi], contando desde abajo, corrida. */
+    private fun strip(img: CIImage, q: FxSlip, w: Double, lo: Double, hi: Double) = img.imageByClampingToExtent().imageByApplyingTransform(CGAffineTransformMakeTranslation((q.by * w).roundToInt().toDouble(), 0.0)).imageByCroppingToRect(CGRectMake(0.0, lo, w, hi - lo))
+    /** La hoja [q], agrandada y en su sitio, tapando toda la imagen. */
+    private fun film(q: FxFilm, w: Double, h: Double): CIImage {
+        val frame = CGRectMake(0.0, 0.0, w, h); val raw = films.get(q, w.toInt(), h.toInt()); val sw = raw.extent.useContents { size.width }; val sh = raw.extent.useContents { size.height }; val big = w * q.scale; val tall = h * q.scale
+        val whole = (if (q.flip) raw.imageByApplyingTransform(CGAffineTransformMake(-1.0, 0.0, 0.0, 1.0, sw, 0.0)) else raw).imageByClampingToExtent().imageByApplyingTransform(CGAffineTransformMakeScale(big / sw, tall / sh))
+        fun left(dx: Double) = (((dx - 0.5) * q.scale + 0.5) * w).roundToInt().toDouble()
+        fun top(dy: Double) = (((dy - 0.5) * q.scale + 0.5) * h).roundToInt().toDouble()
+        fun put(dx: Double, dy: Double, cut: Boolean): CIImage? { val x = left(dx); val y = h - top(dy) - tall
+            // Al repetirla, cada copia acaba justo donde empieza la siguiente: con un hueco o pisándose se vería una raya.
+            val x1 = left(dx + 1); val lo = h - top(dy + 1); val hi = h - top(dy); if (cut && (x >= w || x1 <= 0 || lo >= h || hi <= 0)) return null
+            return whole.imageByApplyingTransform(CGAffineTransformMakeTranslation(x, y)).let { if (cut) it.imageByCroppingToRect(CGRectMake(x, lo, x1 - x, hi - lo)) else it }.imageByCroppingToRect(frame) }
+        if (!q.wraps) return put(q.dx.toDouble(), q.dy.toDouble(), false)!!
+        val dx = q.dx.toDouble().mod(1.0); val dy = q.dy.toDouble().mod(1.0); return listOf(-1.0 to -1.0, 0.0 to -1.0, -1.0 to 0.0, 0.0 to 0.0).mapNotNull { (a, b) -> put(dx + a, dy + b, true) }.reduce { a, b -> b.imageByCompositingOverImage(a) }
     }
 
     /** Los dos trozos a la vez, como dice [s]. [old] y [new] ocupan justo la imagen, de [w] × [h]. Lo mismo que [PassPaint], con Core Image. */

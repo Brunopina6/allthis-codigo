@@ -216,6 +216,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "voz" -> VoicePanel(desk, voice, shelf)
                     "encuadre" -> FramePanel(desk)
                     "transicion" -> PassPanel(desk)
+                    "efecto" -> FxPanel(desk)
                     "formato" -> ShapePanel(desk)
                     "tiempo" -> LayerTimePanel(desk, layers)
                     "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE

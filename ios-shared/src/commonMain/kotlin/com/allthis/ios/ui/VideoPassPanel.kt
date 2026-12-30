@@ -69,8 +69,9 @@ internal object PassArt {
     private fun blend(a: Int, b: Int, k: Float): Int { val t = k.coerceIn(0f, 1f); fun c(s: Int) = (((a shr s) and 255) + (((b shr s) and 255) - ((a shr s) and 255)) * t).roundToInt()
         return (c(16) shl 16) or (c(8) shl 8) or c(0) }
     fun pixels(p: VideoPass, at: Float, w: Int = W, h: Int = H): IntArray { val k = PassPaint(p.step(at, w / h.toFloat()), w / h.toFloat(), ::old, ::new); return IntArray(w * h) { i -> k.at((i % w + 0.5f) / w, (i / w + 0.5f) / h) } }
-    fun image(p: VideoPass, at: Float = MIDDLE): ImageBitmap { val px = pixels(p, at); val out = ImageBitmap(W, H); val c = androidx.compose.ui.graphics.Canvas(out); val ink = Paint().apply { isAntiAlias = false }
-        for (y in 0 until H) { var x = 0; while (x < W) { val v = px[y * W + x]; var e = x + 1; while (e < W && px[y * W + e] == v) e++; ink.color = Color(0xFF000000.toInt() or v); c.drawRect(Rect(x.toFloat(), y.toFloat(), e.toFloat(), y + 1f), ink); x = e } }
+    fun image(p: VideoPass, at: Float = MIDDLE): ImageBitmap = bitmap(pixels(p, at), W, H)
+    fun bitmap(px: IntArray, w: Int, h: Int): ImageBitmap { val out = ImageBitmap(w, h); val c = androidx.compose.ui.graphics.Canvas(out); val ink = Paint().apply { isAntiAlias = false }
+        for (y in 0 until h) { var x = 0; while (x < w) { val v = px[y * w + x]; var e = x + 1; while (e < w && px[y * w + e] == v) e++; ink.color = Color(0xFF000000.toInt() or v); c.drawRect(Rect(x.toFloat(), y.toFloat(), e.toFloat(), y + 1f), ink); x = e } }
         return out }
     /** Las ya hechas: se guardan mientras AllThis esté abierta, y se hacen fuera del hilo de la pantalla. */
     private val done = mutableStateMapOf<Pair<PassKind, com.allthis.ios.data.PassWay>, ImageBitmap>()

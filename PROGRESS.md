@@ -1,5 +1,13 @@
 # Progreso
 
+## 30-dic-2026 · Vídeo: 23 efectos, grano y bordes oscuros (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** «Efectos» → elegir → intensidad, ritmo, otra disposición → «Igual en todos». Al elegir uno que se mueve, se reproduce su trozo y se para solo. Se guarda, se deshace y se exporta.
+- **Guardado:** versión 10 solo si hay algún efecto.
+- **Pruebas en el PC:** `EfectosVideoTest`, 12 bien; las de vídeo, transiciones y efectos de foto, también. Capturas a 320 y 430, con letra al 100 y al 200 %, y una lámina con todos en cuatro momentos.
+- **Caso «efectos» para el simulador:** compara la imagen con la que debería salir en los 23. Con un motor de mentira nota si faltan los doce más visibles; los de puntos finos (nieve, lluvia, destellos) cambian pocos puntos y ahí la prueba es más floja.
+- **Revisión independiente:** ocho fallos leyendo el código y varias dudas. Corregidos los ocho. El más serio: «Película vieja» hacía parpadear toda la imagen más de tres veces por segundo, lo que puede hacer daño a personas con epilepsia fotosensible. Ahora hay una prueba que mide el parpadeo de todos los que se mueven. También: al probar efectos al final del vídeo, la reproducción volvía al primer trozo y el cambio siguiente caía en él.
+- **iOS:** compila para iPhone y simulador, sin ejecutar allí. iPhone 13 Pro Max, pendiente, también cuánto cuesta cada efecto.
+
 ## 30-dic-2026 · Batería entera sobre `b58f254`, con las transiciones, antes del iPhone simulado
 - 270 clases descubiertas y ejecutadas; 3.683 pruebas: 3.678 bien, 0 mal, 5 omitidas.
 - Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.

@@ -106,12 +106,12 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
         setRenderSize(CGSizeMake(plan.width.toDouble(), plan.height.toDouble())); setFrameDuration(time(plan.frame))
         // Con color o con capas, el compositor propio; sin nada, el de Apple.
         val stamps = draw?.takeIf { plan.over.isNotEmpty() }?.let { VideoStamps(it, plan.width, plan.height) }
-        val painter = VideoPainterBridge.impl?.takeIf { own || stamps != null || plan.crossed || plan.tops.isNotEmpty() || plan.parts.any { p -> p.color != null } }
+        val painter = VideoPainterBridge.impl?.takeIf { own || stamps != null || plan.dressed }
         if (painter != null) {
             // Sin capas, un tramo por trozo.
             val shots = plan.shots(stamps != null); val high = plan.tops.zip(above) { t, s -> VideoTopJob(s.track.trackID, t, place(t.part, s), s.wide, s.tall) }
             setInstructions(shots.mapIndexed { n, t -> val p = plan.parts[t.part]; val s = spots[t.part]; val then = shots.getOrNull(n + 1)
-                painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color, (if (t.cross) emptyList() else listOfNotNull(plan.parts.getOrNull(t.part + 1)?.color)) + then?.tops.orEmpty().mapNotNull { plan.tops[it].part.color }, passes, t, then?.ids.orEmpty(), stamps, t.tops.map { high[it] }, if (t.cross) { val q = plan.parts[t.part - 1]; val z = spots[t.part - 1]; VideoBase(z.track.trackID, q, place(q, z), z.wide, z.tall) } else null, plan.frame)) }); painter.install(this)
+                painter.instruction(VideoJob(s.track.trackID, p, plan.width, plan.height, place(p, s), s.wide, s.tall, p.color, (if (t.cross) emptyList() else listOfNotNull(plan.parts.getOrNull(t.part + 1)?.color)) + then?.tops.orEmpty().mapNotNull { plan.tops[it].part.color }, passes, t, then?.ids.orEmpty(), stamps, t.tops.map { high[it] }, if (t.cross) { val q = plan.parts[t.part - 1]; val z = spots[t.part - 1]; VideoBase(z.track.trackID, q, place(q, z), z.wide, z.tall) } else null, plan.frame, films, if (t.cross) null else plan.parts.getOrNull(t.part + 1))) }); painter.install(this)
         // Sin compositor propio no hay transiciones: corte seco, sin que dos tramos coincidan. Exportar así se niega antes.
         } else setInstructions(plan.parts.mapIndexed { n, p -> val s = spots[n]
             val at = time(p.start); val layer = AVMutableVideoCompositionLayerInstruction.videoCompositionLayerInstructionWithAssetTrack(s.track).apply { setTransform(place(p, s), atTime = at) }
@@ -122,6 +122,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
     }
 
     private val passes = VideoPasses()
+    private val films = VideoFilms()
 
     /** Derecho, girado, en espejo, a su tamaño y a su sitio, en ese orden. */
     private fun place(p: VideoPlan.Part, s: Spot): CValue<CGAffineTransform> {
@@ -334,7 +335,7 @@ internal actual object VideoEngine {
     actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         // Antes que sacarlo sin su color, no se exporta.
         val over = plan.over.isNotEmpty(); if (over && draw == null) return@autoreleasepool VideoInk.NONE
-        val painted = over || plan.crossed || plan.tops.isNotEmpty() || plan.parts.any { it.color != null }; if (!paints && painted) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo ni nada encima."
+        val painted = over || plan.dressed; if (!paints && painted) return@autoreleasepool "En este iPhone no se puede poner el color al vídeo ni nada encima."
         val aside = mutableMapOf<Int, String>()
         val left = Flag(); val owner = Any(); val center = NSNotificationCenter.defaultCenter; val watch = center.addObserverForName(UIApplicationDidEnterBackgroundNotification, `object` = null, queue = null) { left.on = true }
         // Con la pantalla apagada iOS corta la exportación, también mientras se prepara el sonido.
@@ -463,7 +464,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
         val b = built ?: return; val resume = playing || start; val at = wanted ?: goal ?: player.currentTime().takeIf { known(it) }?.let(::ticks) ?: 0
         // Lo pendiente del montaje anterior ya no cuenta.
         val me = ++token; redone++; pause(); seeking = false; goal = null; wanted = at; trouble = said(e) ?: "sin motivo"
-        if (worn?.let { w -> !w.crossed && w.tops.isEmpty() && w.parts.none { it.color != null } } == true) own = !own
+        if (worn?.let { w -> !w.dressed } == true) own = !own
         val wait = retry.next(); TechLog.event("video", if (wait == null) "vista-no-lista" else "vista-otra-vez", trouble.orEmpty())
         if (wait == null) { loading = false; return onError("No se puede ver el montaje ahora.") }
         loading = true; start = resume; later(wait, b, me)

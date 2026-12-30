@@ -340,6 +340,22 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         val x = k.sound; val l = listOf(x?.level(500, s / 2), x?.level(800, 1.65.t()), x?.level(500, 2 * s), x?.level(800, 2.5.t())).map { it ?: 99.0 }; tell(near(l[0], 0.0, 1.0) && near(l[1], 0.0, 3.0) && l[2] < -40 && l[3] < -40, "$n: cada uno suena en su rato: ${l.map { it.db() }}")
     }
 
+    /** Los efectos: uno por trozo, y lo que sale tiene que ser lo que dice su descripción en ese momento. */
+    private fun effects() { val kinds = FxKind.entries; val e = VideoEdit(kinds.mapIndexed { i, k -> val at = i % 5 / 5.0; clip(i + 1, a, at, at + 0.4).copy(fx = VideoFx(k, 1f, /* Para que en su rato caiga uno. */ pace = if (k == FxKind.FLASH) 0.95f else 1f)) } + listOf(VideoFx(vignette = 1f), VideoFx(grain = 1f), null).mapIndexed { i, x -> clip(kinds.size + i + 1, a, 0.0, 0.4).copy(fx = x) }); val p = plan(e)
+        val names = kinds.map { it.label } + listOf("Bordes oscuros", "Grano", "Sin efecto")
+        both("efectos", p) { n, k, _ -> val want = (p.duration.toDouble() / p.frame).roundToInt(); tell(k.frames.size in want - 1..want + 1, "$n: ${k.frames.size} fotogramas de $want"); val sheets = mutableMapOf<Pair<PhotoOverlay, Int>, FxMap.Sheet>()
+            fun close(c: Int, w: Int) = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((w shr it) and 255)) <= 45 }
+            p.parts.forEachIndexed { i, q -> val seen = k.frames.filter { it.at + 1 >= q.start && it.at + 1 < q.start + q.length }; var all = 0; var good = 0; var told = 0; var hit = 0; val greys = mutableListOf<Int>()
+                for (f in seen) { val num = ((q.from + f.at - q.start + 1) / p.frame).toInt(); val img: (Float, Float) -> Int = { u, w -> CaseFrame.color(a.corners, num, u.toDouble(), w.toDouble()).let { (c, d, b) -> (c shl 16) or (d shl 8) or b } }
+                    val x = FxPaint((q.fx ?: VideoFx()).copy(grain = 0f).step(f.at, p.width / p.height.toFloat()), p.width, p.height, { o, s -> sheets.getOrPut(o to s) { FxMap.film(o, s, p.width, p.height) } }, img)
+                    f.dots.forEachIndexed { d, c -> val (u, v) = CaseFrame.spot(d).let { (u, v) -> u.toFloat() to v.toFloat() }; val w = x.at(u, v); val plain = img(u, v); val ok = close(c, w); all++; if (ok) good++; if (!close(plain, w)) { told++; if (ok) hit++ }; if (CaseFrame.color(a.corners, 0, u.toDouble(), v.toDouble()) == CaseFrame.color(a.corners, 0, 0.5, 0.35)) greys += (c shr 8) and 255 } }
+                val mean = greys.average(); val spread = kotlin.math.sqrt(greys.sumOf { (it - mean) * (it - mean) } / greys.size.coerceAtLeast(1))
+                // Los bordes que se mueven, los puntos finos y lo desenfocado no coinciden todos.
+                val part = good * 100 / all.coerceAtLeast(1); val mine = hit * 100 / told.coerceAtLeast(1)
+                tell(seen.size in 11..13 && part >= 85 && (told < 24 || mine >= 65), "$n: ${names[i]}: en ${seen.size} fotogramas, coincide el $part % de los puntos" + if (told < 24) "; cambia pocos ($told)" else ", y el $mine % de los $told que cambia")
+                if (names[i] == "Grano") tell(spread > 4, "$n: el grano se ve (el gris varía ${(spread * 10).roundToInt() / 10.0})"); if (i == p.parts.lastIndex) tell(spread < 3, "$n: sin efecto, el gris es liso (varía ${(spread * 10).roundToInt() / 10.0})") } }
+    }
+
     /** Una foto encima: la que lo tapa todo se ve entera, del derecho y con sus grises, justo mientras le toca; la pequeña, en su sitio, sin tocar lo demás. */
     private fun pictured() {
         val w = CaseFrame.W; val h = CaseFrame.H; val base = PhotoLayers.page(w, h); lab.photo("fondo-1-1.png", CasePng.of(w, h, CaseFrame.paint("YBGR", 77)))
@@ -401,7 +417,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "transiciones" to ::crossing)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "transiciones" to ::crossing, "efectos" to ::effects)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

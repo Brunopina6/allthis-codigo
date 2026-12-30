@@ -45,7 +45,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Audio: grabar voz | Hecho en el PC (4e), sin probar con un micrófono de verdad | Voz en su sitio, con el retardo medido en iPhone |
 | 5 | Texto y títulos animados | Texto quieto hecho en el PC (4f); animado, bloque 5 | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Foto (4f) y vídeo (4g), hechas en el PC | Mover, escalar y tiempo propio; máximo de capas medido |
-| 6 | Pegatinas y efectos en vídeo | Pegatinas hechas en el PC (4f); efectos, pendientes | Usan el catálogo de AllThis |
+| 6 | Pegatinas y efectos en vídeo | Pegatinas (4f) y 23 efectos, hechos en el PC; efectos en simulador e iPhone, pendientes | Usan el catálogo de AllThis |
 | — | Transiciones | 15 hechas en el PC (4h); simulador e iPhone, pendientes | Solapan y acortan el total, que se enseña |
 | 6 | Filtros y Ajustar | IPA; el giro se arregló y se probó en simulador | Vídeo vertical real, con y sin color, en iPhone |
 | 7 | Formato (relación de aspecto) | IPA | Lo exportado tiene la medida elegida |
@@ -278,7 +278,7 @@ No sustituye a ninguna herramienta de arriba: cientos de pegatinas no son una tr
 | Plantillas | 54, todas de diseño fijo | Más postales, invitaciones y carteles; **logos editables**, que hoy no hay; de vídeo, animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
 | Transiciones | 15, y algunas con varias direcciones | Verlas en el iPhone | 4h |
 | Animaciones de texto y capas | 0 | Un grupo corto y distinto entre sí | Bloque 5 |
-| Efectos en vídeo | 27 filtros | Llevar las 17 luces y texturas, el grano y la viñeta | Tras 4f, midiendo la velocidad |
+| Efectos en vídeo | 27 filtros y 23 efectos, con grano y bordes oscuros (en el PC) | Medir la velocidad en el iPhone; puntos de cómic; ponerlos en los vídeos de encima | Tras las transiciones |
 | Música y efectos de sonido | 0 | Solo propios o con licencia comprobada | Investigar |
 | Fotos y vídeos de archivo | 0 | Lo mismo; pesan mucho dentro de la app | Investigar |
 | Pegatinas, iconos, ilustraciones, formas | 282, 188, 32 y 38 | Todas son fijas; animadas, tras el bloque 5 | Sin prisa |
@@ -362,6 +362,15 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Subtítulos que coinciden en la transición:** se reparten ese rato; ninguno se pierde.
 - **Límites:** el trozo que pasa al primer puesto guarda su transición sin usarla, y vuelve a aplicarse al moverlo. Solo entre los trozos de abajo, no en los vídeos de encima. La música y la voz se quedan en su minuto. Con dos vídeos encima se leen cuatro a la vez: sin medir en un iPhone.
 - **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «transiciones»: compara lo que sale con lo que debería salir en cada tipo, y mide el cruce del sonido.
+
+### Efectos de vídeo (hechos en el PC el 30-dic; simulador e iPhone, pendientes)
+
+- **Recorrido:** «Efectos» → grupo → elegir con una muestra → se reproduce el trozo → intensidad, ritmo, otra disposición, grano y bordes oscuros → «Igual en todos» → deshacer → exportar.
+- **Veintitrés:** luces (cálida, rosada, sol, prisma, desenfocadas, destellos, sueño), niebla, nieve, lluvia, confeti, corazones, película vieja, papel, lienzo, televisor, señal rota, colores separados, mosaico, temblor, latido, fogonazos, espejo y tres iguales. Las hojas de luces y texturas son las propias de las fotos; en vídeo se mueven.
+- **Guardado:** un proyecto con efectos pasa a la versión 10; una AllThis anterior no lo abre y no lo toca.
+- **Parpadeos:** ninguno pasa de tres por segundo en toda la imagen ni en un cuarto de ella, tampoco con todo al máximo. Hay prueba de ello en el PC.
+- **Límites:** uno por trozo y durante todo el trozo; para un momento, se divide antes. Los vídeos de encima no llevan. Sin medir cuánto cuestan en un iPhone.
+- **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «efectos», que compara lo que sale con lo que debería salir en cada uno.
 
 ### Referencias propuestas por Bruno el 29-dic, solo para evaluar
 

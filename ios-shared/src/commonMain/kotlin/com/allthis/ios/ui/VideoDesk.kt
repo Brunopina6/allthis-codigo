@@ -81,6 +81,7 @@ import com.allthis.ios.data.passedAll
 import com.allthis.ios.data.videoPlayer
 import com.allthis.ios.data.wholeLayer
 import kotlin.math.max
+import kotlin.math.min
 
 /** El montaje abierto: lo que se ve, por dónde va y lo que se le hace. Todo en el hilo de la interfaz. */
 @Stable
@@ -202,7 +203,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
         val c = project.edit.clips.getOrNull(i) ?: return; val s = source(c) ?: return
         if (trim == null) {
             pause(); bare = false; trim = Trim(i, left, at, c.length)
-            VideoPlan.of(VideoEdit(listOf(c.copy(from = 0, to = s.duration, speed = 1f, fadeIn = 0, fadeOut = 0))), project.sources, VIEW, like = plan)?.let { player.load(it, VideoProjects.dir(id), if (left) c.from else c.to - s.frame) }
+            VideoPlan.of(VideoEdit(listOf(c.copy(from = 0, to = s.duration, speed = 1f, fadeIn = 0, fadeOut = 0, fx = null))), project.sources, VIEW, like = plan)?.let { player.load(it, VideoProjects.dir(id), if (left) c.from else c.to - s.frame) }
         }
         val e = project.edit.trim(i, if (left) t else c.from, if (left) c.to else t, s); live = e
         e.clips[i].let { n -> player.seek((if (left) n.from else n.to - s.frame).coerceAtLeast(0)) }
@@ -294,6 +295,9 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     fun stretch(t: Long) { if (live != null && brush != SEAM) settle(); pause(); val i = joint ?: return; val c = project.edit.clips[i]; val p = c.pass ?: return; seam = c.id; brush = SEAM; live = project.edit.passed(i, p.copy(length = t)) }
     /** La reproduce desde un poco antes. Quien lo pide la para. */
     fun watchJoint() { settle(); val i = joint ?: return; seam = project.edit.clips[i].id; seek(snap(project.edit.start(i) - AROUND)); toggle() }
+    /** Reproduce el trozo que se ve, para ver su efecto: desde la marca o, si queda poco, desde algo antes. Devuelve dónde parar y a dónde volver, sin salir del trozo. */
+    fun watchClip(): Pair<Long, Long>? { settle(); val i = here?.first ?: return null; val e = project.edit; val back = at; val from = e.start(i); val end = min(from + e.alone(i), last) - 2 * frame; if (end <= from) return null
+        val s = VideoTime.SECOND; seek(snap(if (end - at >= s * 3 / 2) at else (end - 3 * s).coerceIn(from, max(from, end - frame)))); toggle(); return end to back }
     // --- Los vídeos de encima ---
     /** Los que se ven ahora, de atrás hacia delante. */
     val above: List<VideoTop> get() = if (trim != null) emptyList() else { val t = edit.shownAt(shown.coerceAtMost(last), frame); edit.tops.filter { val (a, b) = edit.framed(edit.startOf(it), edit.endOf(it), frame); t in a until b } }

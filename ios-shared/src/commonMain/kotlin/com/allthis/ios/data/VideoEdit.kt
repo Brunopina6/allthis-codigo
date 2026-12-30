@@ -75,6 +75,8 @@ data class VideoClip(
     @Serializable(with = VideoColor::class) val color: PhotoEdit? = null,
     /** Cómo entra detrás del anterior; null, un corte seco. El primero la guarda sin usarla, por si deja de serlo. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val pass: VideoPass? = null,
+    /** El efecto que lleva mientras se ve. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val fx: VideoFx? = null,
 ) {
     /** Lo que dura en el resultado. */
     val length: Long get() = if (speed == 1f) to - from else ((to - from) / speed.toDouble()).roundToLong()
@@ -99,7 +101,7 @@ data class VideoClip(
     val framed: Boolean get() = fill || zoom != 1f || cx != 0.5f || cy != 0.5f || turns != 0 || flip
     fun unframed() = copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f, turns = 0, flip = false)
     /** Nada fuera de lo posible, salvo la velocidad, que depende de lo que dure. */
-    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.clamped(), zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4), color = color?.paint(), pass = pass?.clamped())
+    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.clamped(), zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4), color = color?.paint(), pass = pass?.clamped(), fx = fx?.clamped())
     private fun Float.ok(a: Float, b: Float, d: Float) = if (isNaN()) d else coerceIn(a, b)
 
     companion object {
