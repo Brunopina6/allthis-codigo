@@ -1,5 +1,10 @@
 # Progreso
 
+## 30-dic-2026 · Batería entera sobre `b642555`, con movimiento por puntos, antes del iPhone simulado
+- 274 clases descubiertas y ejecutadas; 3.731 pruebas: 3.726 bien, 0 mal, 5 omitidas.
+- Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
+- Después de la batería solo cambia esta nota. Sin IPA ni versión publicada; iPhone 13 Pro Max, pendiente.
+
 ## 30-dic-2026 · Vídeo: movimiento por puntos en textos y capas (5b) (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido:** capa → «Animación» → «Puntos» → «Poner punto» → otro momento → arrastrar la capa o usar los mandos → «Ver». Sitio, tamaño, giro y opacidad, con cinco maneras de ir de un punto a otro. Se guarda, se deshace y se exporta.
 - **Guardado:** versión 12 solo si hay puntos.
