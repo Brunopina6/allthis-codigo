@@ -114,10 +114,14 @@ object VideoCutsCheck {
             val under = VideoEdit(listOf(whole(0))); val base = PhotoLayers.page(w, h); photo("fondo-1-1.png", CasePng.of(CaseFrame.W, CaseFrame.H, CaseFrame.paint("YBGR", 77)))
             val shape = DesignItem(1, DesignKind.SHAPE, base.width / 2f, base.height / 2f, base.width.toFloat(), base.height.toFloat(), color = 0xFF406080, opacity = 0.5f); val pic = Designs.image(base, "fondo-1-1.png", CaseFrame.W, CaseFrame.H).copy(id = 2)
             val full = under.copy(tops = listOf(VideoTop(whole(1).copy(id = 1), 1, 0, 0.3f, 0.3f), VideoTop(whole(2).copy(id = 2), 1, 0, 0.7f, 0.7f, mix = TopMix.SCREEN, border = 0.05f, corner = 0.3f))).paged(base.copy(items = listOf(shape, pic)), 0).wholeLayer(1).wholeLayer(2)
-            for ((name, e) in listOf("solo" to under, "con dos vídeos, una foto y una forma encima" to full)) {
+            // Dos trozos que se cruzan durante casi todo el vídeo, para separar lo que cuesta la transición, lo que cuestan los efectos y las dos cosas a la vez.
+            val pair = VideoEdit(listOf(whole(0), whole(1)))
+            fun VideoEdit.worn() = copy(clips = clips.mapIndexed { i, c -> c.copy(fx = if (i == 0) VideoFx(FxKind.OLD, 1f, grain = 1f, vignette = 1f) else VideoFx(FxKind.DREAM, 1f)) })
+            fun VideoEdit.crossed() = passed(1, VideoPass(PassKind.BLUR, s / 2))
+            for ((name, e) in listOf("solo" to under, "con dos vídeos, una foto y una forma encima" to full, "de dos trozos" to pair, "de dos trozos con transición" to pair.crossed(), "de dos trozos con efectos" to pair.worn(), "de dos trozos con efectos y transición" to pair.worn().crossed())) {
                 val plan = VideoPlan.of(e, l, exact = 2160)!!; val draw = e.layers?.let { x -> val (d, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", x.page) }; d ?: error("$no") }
                 val file = "$dir/grande.mp4"; val began = kotlin.time.TimeSource.Monotonic.markNow(); val (peak, from) = PhotoCheck.peak { VideoEngine.export(plan, dir, file, 40_000_000, draw, { true }) { }?.let { error("no se exporta: $it") } }; AppDisk.delete(file)
-                say("DATO vídeo de ${plan.width} por ${plan.height} $name: memoria al exportar, de ${from / 1_000_000} a ${peak / 1_000_000} MB como mucho, en ${began.elapsedNow().inWholeMilliseconds} ms") }
+                say("DATO vídeo de ${plan.width} por ${plan.height} $name: memoria al exportar, de ${from / 1_000_000} a ${peak / 1_000_000} MB como mucho, en ${began.elapsedNow().inWholeMilliseconds} ms para ${plan.duration * 1000 / s} ms de vídeo") }
         }
         /** Con la memoria agotada a mitad (de mentira), se para, se dice y no queda un archivo a medias. Con ella de sobra, el mismo vídeo sale. Devuelve cuántos fallos hay. */
         fun short(): Int {

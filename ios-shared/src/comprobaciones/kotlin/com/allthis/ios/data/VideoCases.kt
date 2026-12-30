@@ -357,6 +357,23 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     }
 
     /** Una foto encima: la que lo tapa todo se ve entera, del derecho y con sus grises, justo mientras le toca; la pequeña, en su sitio, sin tocar lo demás. */
+    /** Cada trozo con su efecto y, entre uno y otro, una transición: en ella los dos siguen con el suyo. El montaje es el que queda después de guardarlo y volver a abrirlo. */
+    private fun dressed() {
+        val fx = listOf(VideoFx(FxKind.MIRROR), VideoFx(FxKind.LEAK, 1f), VideoFx(FxKind.TRIO, vignette = 1f), VideoFx(FxKind.SCAN, 1f), VideoFx(FxKind.FOG, 1f), VideoFx(FxKind.CANVAS, 1f), VideoFx(FxKind.DREAM, 1f))
+        val ways = listOf(VideoPass(PassKind.PUSH, s / 2), VideoPass(PassKind.DISSOLVE, s / 2), VideoPass(PassKind.WIPE, s / 2, PassWay.UP), VideoPass(PassKind.CIRCLE, s / 2), VideoPass(PassKind.COVER, s / 2, PassWay.RIGHT), VideoPass(PassKind.BLACK, s / 2))
+        val made = ways.foldIndexed(VideoEdit(fx.mapIndexed { i, x -> val at = i % 5 / 10.0; clip(i + 1, if (i % 2 == 0) a else b, at, at + 1.2).copy(fx = x) })) { i, x, v -> x.passed(i + 1, v) }
+        val e = kotlinx.serialization.json.Json.run { decodeFromString(VideoEdit.serializer(), encodeToString(VideoEdit.serializer(), made)) }; val p = plan(e); tell(e == made && p == plan(made) && p.parts.all { it.fx != null } && p.parts.drop(1).all { it.pass?.length == s / 2 }, "efecto y transición: guardado y vuelto a abrir, el montaje es el mismo")
+        val sheets = mutableMapOf<Pair<PhotoOverlay, Int>, FxMap.Sheet>(); val aspect = p.width / p.height.toFloat(); fun close(c: Int, w: Int) = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((w shr it) and 255)) <= 45 }
+        fun raw(q: VideoPlan.Part, at: Long): (Float, Float) -> Int { val num = ((q.from + at - q.start + 1) / p.frame).toInt(); return { u, w -> CaseFrame.color(all.getValue(q.file).corners, num, u.toDouble(), w.toDouble()).let { (c, d, x) -> (c shl 16) or (d shl 8) or x } } }
+        fun worn(q: VideoPlan.Part, at: Long): (Float, Float) -> Int = FxPaint(q.fx!!.step(at, aspect), p.width, p.height, { o, n -> sheets.getOrPut(o to n) { FxMap.film(o, n, p.width, p.height) } }, raw(q, at))::at
+        both("efecto y transición", p) { n, k, _ -> val want = (p.duration.toDouble() / p.frame).roundToInt(); tell(k.frames.size in want - 1..want + 1 && abs(k.duration - p.duration) <= p.frame, "$n: ${k.frames.size} fotogramas de $want y ${k.duration.ms()} ms de ${p.duration.ms()}")
+            p.parts.zipWithNext { q, r -> val v = r.pass!!; val seen = k.frames.filter { it.at + 1 >= r.start && it.at + 1 < r.start + v.length }; var good = 0; var every = 0; var hit = 0; var told = 0
+                fun mix(f: CaseFrame, of: (VideoPlan.Part, Long) -> (Float, Float) -> Int) = PassPaint(v.step(((f.at - r.start + p.frame / 2) / v.length.toDouble()).toFloat(), aspect), aspect, of(q, f.at), of(r, f.at))
+                // Los que serían distintos sin los efectos dicen si siguen puestos durante la transición.
+                for (f in seen) { val x = mix(f, ::worn); val bare = mix(f, ::raw); f.dots.forEachIndexed { i, c -> val (u, w) = CaseFrame.spot(i).let { (u, w) -> u.toFloat() to w.toFloat() }; val y = x.at(u, w); val ok = close(c, y); every++; if (ok) good++; if (!close(bare.at(u, w), y)) { told++; if (ok) hit++ } } }
+                val part = good * 100 / every.coerceAtLeast(1); val mine = hit * 100 / told.coerceAtLeast(1)
+                tell(seen.size in 14..16 && part >= 80 && told >= 20 && mine >= 65, "$n: de ${q.fx!!.kind!!.label} a ${r.fx!!.kind!!.label}, ${v.kind.label.lowercase()}: en ${seen.size} fotogramas, coincide el $part % de los puntos y el $mine % de los $told que cambian los efectos") } }
+    }
     private fun pictured() {
         val w = CaseFrame.W; val h = CaseFrame.H; val base = PhotoLayers.page(w, h); lab.photo("fondo-1-1.png", CasePng.of(w, h, CaseFrame.paint("YBGR", 77)))
         fun put(id: Int, x: Float, y: Float, size: Float) = Designs.image(base, "fondo-1-1.png", w, h).copy(id = id, x = base.width * x, y = base.height * y, w = base.width * size, h = base.height * size)
@@ -417,7 +434,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "transiciones" to ::crossing, "efectos" to ::effects)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }
