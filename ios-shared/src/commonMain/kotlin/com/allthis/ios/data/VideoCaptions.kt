@@ -36,11 +36,12 @@ data class CaptionStyle(
 data class VideoCaptions(val lines: List<VideoCaption>, val style: CaptionStyle = CaptionStyle()) {
     companion object {
         const val MOST = Subtitles.MOST
+        private const val HIGHEST = 400_000_000
         /** Lo que dura uno recién escrito. */
         const val FIRST = 2 * VideoTime.SECOND
         /** Solo los que se entienden; null si no queda ninguno: entonces no se escribe. */
         internal fun clean(l: List<VideoCaption>, style: CaptionStyle): VideoCaptions? { val seen = mutableSetOf<Int>()
-            return l.mapNotNull { c -> val t = Subtitles.tidy(c.text); if (t.isEmpty() || c.id <= 0 || !seen.add(c.id)) null else c.copy(text = Designs.cut(t, Subtitles.LONGEST), at = max(0, c.at), length = c.length.coerceIn(VideoClip.LEAST, VideoSpan.ENDLESS)) }
+            return l.mapNotNull { c -> val t = Subtitles.tidy(c.text); if (t.isEmpty() || c.id !in 1..HIGHEST || !seen.add(c.id)) null else c.copy(text = Designs.cut(t, Subtitles.LONGEST), at = max(0, c.at), length = c.length.coerceIn(VideoClip.LEAST, VideoSpan.ENDLESS)) }
                 .take(MOST).takeIf { it.isNotEmpty() }?.let { VideoCaptions(it, style.clamped()) } }
     }
 }
@@ -54,6 +55,15 @@ internal fun VideoEdit.captionTimes(): List<ShownCaption> { val l = captions?.li
         // Con el principio recortado se ve lo que quede de él.
         val a = start(i) + ((x.at - c.from) / c.speed.toDouble()).roundToLong(); val from = max(a, start(i)); val to = min(a + x.length, all); if (to - from < SLACK) null else ShownCaption(x.id, from, to, x.text) }.sortedBy { it.from }
     return seen.mapIndexedNotNull { n, s -> val next = seen.getOrNull(n + 1)?.from; if (next == null || next >= s.to) s else s.copy(to = next).takeIf { it.to - it.from >= SLACK } } }
+
+/** El número del subtítulo [id] entre las capas del vídeo ([VideoPlan.over]). */
+internal fun captionLayer(id: Int) = 1_000_000_000 + id
+/** Para quien los dibuja: los que se ven y cómo. */
+class CaptionSheet(val shown: List<ShownCaption>, val style: CaptionStyle)
+val VideoEdit.captionSheet: CaptionSheet? get() = captions?.let { CaptionSheet(shownCaptions, it.style) }
+/** Cuándo se dibuja cada uno, llevado a los fotogramas. Ninguno se junta con el siguiente. */
+internal fun VideoEdit.captionOver(frame: Long): List<VideoPlan.Over> { val l = shownCaptions.map { framed(it.from, it.to, frame) }
+    return shownCaptions.mapIndexedNotNull { n, s -> val a = l[n].first; val b = min(l[n].second, l.getOrNull(n + 1)?.first ?: Long.MAX_VALUE); if (b <= a) null else VideoPlan.Over(captionLayer(s.id), a, b - a) } }
 
 /** El que se ve en [t]. */
 fun VideoEdit.captionAt(t: Long): ShownCaption? = shownCaptions.let { l -> val i = l.binarySearch { if (it.to <= t) -1 else if (it.from > t) 1 else 0 }; l.getOrNull(i) }

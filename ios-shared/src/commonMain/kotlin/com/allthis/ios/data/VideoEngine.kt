@@ -82,7 +82,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
                 val near = if (exact != null) 2.5f * max(1f, (w / bw).toFloat()) else 2.5f
                 val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val (up, down) = c.fades
                 Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, up, down, c.slope, c.color, low)
-            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, e.copy(clips = l.map { it.first }).over(frame), e.copy(clips = l.map { it.first }).above(by, w, h, frame, low))
+            }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, e.copy(clips = l.map { it.first }).let { x -> x.over(frame) + x.captionOver(frame) }, e.copy(clips = l.map { it.first }).above(by, w, h, frame, low))
         }
     }
 }

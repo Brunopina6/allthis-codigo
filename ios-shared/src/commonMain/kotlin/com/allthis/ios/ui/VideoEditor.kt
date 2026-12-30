@@ -201,6 +201,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
         } }
         val view: @Composable (Modifier) -> Unit = { m -> VideoView(desk, tab == "encuadre" && !full, m) { margin, over ->
             VideoOver(desk, layers, pictures.bitmaps::get, measurer, margin, !full && tab in OVER_TABS, over) { video -> if (video) { if (place.row != VideoRow.TOP) to(VideoPlace(VideoRow.TOP)) } else if (place.row != VideoRow.LAYER || tab.isNotEmpty() && layerView.selected.isEmpty()) to(VideoPlace(VideoRow.LAYER)) }
+            VideoCaptionLine(desk, measurer, margin, over)
         } }
         val panel: @Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit = { m, room ->
             Column(m.verticalScroll(key(tab) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

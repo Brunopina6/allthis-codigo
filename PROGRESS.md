@@ -1,5 +1,11 @@
 # Progreso
 
+## 30-dic-2026 · Subtítulos, paso 3: se ven y salen en el vídeo (solo en el PC; aún sin pantalla)
+- Con fondo, con borde o sin nada; arriba, en medio o abajo. Van encima de todo lo demás y uno muy largo se encoge hasta caber.
+- La vista previa y el archivo usan el mismo dibujo. Si no se pueden dibujar, la exportación falla y lo dice: nunca sale un vídeo sin ellos.
+- `SubtitulosDibujoTest` 7 bien, en horizontal, vertical y cuadrado; preparar 1.000 tarda 0,4 s en este PC (una medida). El motor de la prueba es de mentira: el archivo real falta por ver en iOS.
+- Sin compilar aún para iPhone y sin batería.
+
 ## 30-dic-2026 · Subtítulos, paso 2: en el montaje y en el proyecto (solo en el PC; aún sin pantalla)
 - Poner, corregir, mover, recortar, dividir, juntar y quitar, sin que uno pise a otro. Siguen a su imagen al cortar, mover, dividir o acelerar el vídeo.
 - Un proyecto con subtítulos pasa a la versión 8: una AllThis anterior no lo abre y no lo toca. Sin subtítulos se guarda igual que antes.

@@ -173,7 +173,7 @@ class VideoStamp(val x: Int, val y: Int, val w: Int, val h: Int, val px: ByteArr
 /** Dibuja juntas, de atrás hacia delante, las capas que se le piden, en un vídeo de esas medidas. Null si no puede: entonces no se exporta. */
 typealias VideoDraw = (ids: List<Int>, w: Int, h: Int) -> VideoStamp?
 /** Quien dibuja las capas: la pantalla, con el mismo código con el que se ven. [ready] mide las letras, en el hilo de la interfaz, o dice por qué no puede. */
-interface VideoInk { /** Con quien dibuja puede venir lo que no ha salido igual. */ suspend fun ready(id: String, p: DesignPage, /** Lo que medirá el vídeo. */ w: Int = p.width, h: Int = p.height, /** Qué capas se ven juntas en cada tramo. */ together: List<List<Int>> = listOf(p.items.map { it.id })): Pair<VideoDraw?, String?>
+interface VideoInk { /** Con quien dibuja puede venir lo que no ha salido igual. */ suspend fun ready(id: String, p: DesignPage, /** Lo que medirá el vídeo. */ w: Int = p.width, h: Int = p.height, /** Qué capas se ven juntas en cada tramo. */ together: List<List<Int>> = listOf(p.items.map { it.id }), /** Los subtítulos, encima de todo. */ said: CaptionSheet? = null): Pair<VideoDraw?, String?>
     companion object { internal const val NONE = "Este vídeo lleva textos o dibujos encima y no se han podido preparar." }
 }
 

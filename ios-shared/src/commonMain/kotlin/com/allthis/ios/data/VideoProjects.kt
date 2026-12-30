@@ -256,7 +256,7 @@ internal object VideoExport {
     suspend fun one(p: VideoProject, r: VideoRequest, cancelled: () -> Boolean, say: (String) -> Unit, ink: VideoInk? = null): ExportResult {
         return turn.withLock {
             // Antes de cambiar de hilo: las letras se miden en el de la interfaz.
-            val (draw, no) = if (p.edit.layers == null) null to null else VideoPlan.of(p.edit, p.sources, exact = r.size.short)?.let { ink?.ready(p.id, p.edit.sheet(it), it.width, it.height, it.shots.map { s -> s.ids }.distinct()) } ?: (null to null)
+            val (draw, no) = if (p.edit.layers == null && p.edit.captions == null) null to null else VideoPlan.of(p.edit, p.sources, exact = r.size.short)?.let { ink?.ready(p.id, p.edit.sheet(it), it.width, it.height, it.shots.map { s -> s.ids }.distinct(), p.edit.captionSheet) } ?: (null to null)
             withContext(Dispatchers.Default) { render(p, r, cancelled, say, draw = draw, why = no) }
         }
     }

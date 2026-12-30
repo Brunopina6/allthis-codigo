@@ -44,6 +44,9 @@ import com.allthis.ios.data.loopSound
 import com.allthis.ios.data.OverPlace
 import com.allthis.ios.data.ZonePhoto
 import com.allthis.ios.data.over
+import com.allthis.ios.data.ShownCaption
+import com.allthis.ios.data.captionLayer
+import com.allthis.ios.data.captionOver
 import com.allthis.ios.data.paged
 import com.allthis.ios.data.placeLayer
 import com.allthis.ios.data.placeSound
@@ -295,6 +298,10 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     val sketch: DesignPage? get() = if (brush == 0) plan?.let { edit.sheet(it) } else null
     /** Las que se ven ahora. Al recortar un trozo se ve su archivo entero, sin nada encima. */
     val visible by derivedStateOf { if (trim != null) emptySet() else { val t = edit.shownAt(shown.coerceAtMost(last), frame); edit.over(frame).filter { t >= it.start && t < it.start + it.length }.map { it.id }.toSet() } }
+    /** Cuándo se dibuja cada subtítulo; solo cambia si cambia el montaje. */
+    private val sayings by derivedStateOf { edit.captionOver(frame) }
+    /** El subtítulo que se ve ahora, en los mismos fotogramas que en el archivo. */
+    val said: ShownCaption? by derivedStateOf { if (trim != null || sayings.isEmpty()) null else { val t = edit.shownAt(shown.coerceAtMost(last), frame); sayings.lastOrNull { it.start <= t }?.takeIf { t < it.start + it.length }?.let { o -> edit.shownCaptions.firstOrNull { captionLayer(it.id) == o.id } } } }
     /** Las que se ven ahora o dentro de poco: sus fotos tienen que estar abiertas antes de que aparezcan, y las demás ocuparían para nada. */
     val soon by derivedStateOf { val t = shown; edit.over(frame).filter { it.start < t + 10 * VideoTime.SECOND && it.start + it.length > t - 2 * VideoTime.SECOND }.map { it.id }.toSet() }
     /** El fotograma de la marca, que es donde aparece lo que se pone encima. */
