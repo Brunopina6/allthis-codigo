@@ -1,5 +1,14 @@
 # Progreso
 
+## 30-dic-2026 · Efectos y animaciones en el iPhone simulado: casi todo bien, en rojo
+- Ejecución [52791275812](https://github.com/Brunopina6/allthis-codigo/actions/runs/52791275812) sobre `ca1fc0c`, coste cero. Sin IPA ni versión publicada.
+- **Bien:** «Píxeles» corregido (97 %), las demás transiciones, efecto con transición, animaciones y 21 de los 23 efectos.
+- **«Mosaico» y «Colores separados», mal por la prueba:** miraba justo en el filo del dibujo. Contando en el PC píxeles enteros, como iOS, sale lo mismo (0 % de 72 y 50 % de 48). Ahora mira el centro del píxel y «Mosaico» va con una fuerza que no cae en el filo. Mismos umbrales; la app no cambia. Falta repetirlo en el simulador.
+- **Abierto:** «música más baja», vista previa: 89 fotogramas de 90 y uno corrido (1.533 ms). Bien en las dos ejecuciones anteriores; causa desconocida.
+- **Sin probar:** el sonido de la vista previa a otra velocidad, seis casos.
+- **Memoria máxima al exportar 4K en el simulador:** un vídeo, 934 MB; dos trozos, 1.114; con efectos, 1.537; con transición, 1.604; con dos vídeos, una foto y una forma encima, 1.636. Entre 122 y 182 s para 1 a 2 s de vídeo en los tres últimos. No dice cómo irá en el iPhone 13 Pro Max, pendiente.
+- **En el PC, tras el arreglo:** `CasosDeVideoTest` 4, `EfectosVideoTest` 12, `TransicionesTest` 18 y `AnimacionesTest` 16, bien. Compila para iPhone y simulador. Batería entera, sin repetir.
+
 ## 30-dic-2026 · Batería entera sobre `f53a063`, con efectos y animaciones, antes del iPhone simulado
 - 272 clases descubiertas y ejecutadas; 3.711 pruebas: 3.706 bien, 0 mal, 5 omitidas.
 - Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
