@@ -360,6 +360,8 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     /** Todas las animaciones, una detrás de otra, sobre algo quieto y debajo de algo quieto. Lo exportado tiene que ser lo que dibuja la pantalla, y no lo mismo parado. */
     private fun animated() {
         val each = s * 4 / 5; val ways = MotionKind.entries.map { VideoMotion(it, s * 2 / 5, it, s * 2 / 5) } + LoopKind.entries.map { VideoMotion(loop = it, pace = 1.5f) } +
+            // Por puntos: corrida, ampliada, girada y a medio ver, con cada manera de ir de uno a otro.
+            KeyPace.entries.map { VideoMotion(keys = listOf(VideoKey(0, -0.3f, 0.1f, 0.5f, -40f, pace = it), VideoKey(s * 2 / 5, 0.1f, -0.1f, 1.6f, 25f, 0.8f, it), VideoKey(s * 7 / 10, 0.25f, 0.2f, 0.8f, 90f))) } +
             // Sin contorno, las letras van en dos medias hojas; y la cortina, con la ola detrás.
             listOf(VideoMotion(MotionKind.TUMBLE, s * 2 / 5, MotionKind.TUMBLE, s * 2 / 5), VideoMotion(loop = LoopKind.WAVE, pace = 1.5f), VideoMotion(MotionKind.WIPE, s * 2 / 5, MotionKind.WIPE, s * 2 / 5, LoopKind.WAVE)); val plain = ways.size - 3; val base = PhotoLayers.page(CaseFrame.W, CaseFrame.H); val w = base.width.toFloat(); val h = base.height.toFloat()
         val back = DesignItem(1, DesignKind.SHAPE, w * 0.5f, h * 0.9f, w, h * 0.2f, color = 0xFF206080); val front = DesignItem(2, DesignKind.SHAPE, w * 0.5f, h * 0.1f, w, h * 0.2f, color = 0xFFFFFFFF, opacity = 0.5f)
@@ -374,7 +376,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
             for (f in seen) { val t = (f.at + p.frame / 2) / p.frame * p.frame; val q = p.parts.last { it.start <= t }; val num = ((q.from + t - q.start) / p.frame).toInt(); val under = f.dots.indices.map { d -> val (x, y) = CaseFrame.spot(d); CaseFrame.color(a.corners, num, x, y).let { (r, g, b) -> (r shl 16) or (g shl 8) or b } }
                 val live = ink.dots(t, under); val still = ink.dots(t, under, true); f.dots.forEachIndexed { d, c -> val ok = close(c, live[d]); every++; if (ok) good++; if (!close(live[d], still[d])) { told++; if (ok) hit++ } } }
             val part = good * 100 / every.coerceAtLeast(1); val mine = hit * 100 / told.coerceAtLeast(1); val small = m.loop != null && m.loop != LoopKind.SPIN && m.loop != LoopKind.BLINK
-            tell(seen.size in 23..25 && part >= 92 && (if (small) told < 10 || mine >= 60 else told >= 40 && mine >= 75), "$n: ${listOfNotNull(m.enter?.label, m.loop?.label).joinToString(" y ")}${if (i < plain) "" else " sin contorno"}: en ${seen.size} fotogramas, coincide el $part % de los puntos y el $mine % de los $told que cambia moverse") }
+            tell(seen.size in 23..25 && part >= 92 && (if (small) told < 10 || mine >= 60 else told >= 40 && mine >= 75), "$n: ${listOfNotNull(m.enter?.label, m.loop?.label, m.keys.firstOrNull()?.let { "Puntos, " + it.pace.label.lowercase() }).joinToString(" y ")}${if (i < plain) "" else " sin contorno"}: en ${seen.size} fotogramas, coincide el $part % de los puntos y el $mine % de los $told que cambia moverse") }
     }
     /** Cada trozo con su efecto y, entre uno y otro, una transición: en ella los dos siguen con el suyo. El montaje es el que queda después de guardarlo y volver a abrirlo. */
     private fun dressed() {

@@ -97,8 +97,10 @@ internal fun DesignCanvas(
     onTap: (DesignItem?) -> Unit, onLive: (DesignPage, Set<Int>, Pair<Float?, Float?>) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, slots: Boolean = true, onTouch: (Boolean) -> Unit = {},
     /** Va encima de una foto: sin cuadros ni borde propios. */
     over: Boolean = false, poses: LayerPoses? = null,
+    /** Dónde se coge cada cosa, si no es donde dice [p] porque [poses] la mueve. [onLive] cuenta desde aquí. */
+    grab: DesignPage = p,
 ) {
-    val page by rememberUpdatedState(p); val now by rememberUpdatedState(selected)
+    val page by rememberUpdatedState(grab); val now by rememberUpdatedState(selected)
     val tap by rememberUpdatedState(onTap); val live by rememberUpdatedState(onLive); val done by rememberUpdatedState(onDone); val touch by rememberUpdatedState(onTouch)
     val hole = AllThisColors.Outline; val accent = AllThisColors.SageDark; val edge = AllThisColors.Outline
     Canvas(modifier.pointerInput(Unit) {

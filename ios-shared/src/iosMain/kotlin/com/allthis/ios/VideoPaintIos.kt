@@ -40,6 +40,7 @@ import platform.Foundation.NSValue
 import platform.UIKit.valueWithCGAffineTransform
 import platform.Foundation.dataWithBytes
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.native.runtime.GC
 import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.math.roundToInt
@@ -75,14 +76,14 @@ internal class VideoPasses {
 @OptIn(ExperimentalForeignApi::class)
 internal class VideoStamps(private val draw: VideoDraw, private val width: Int, private val height: Int, most: Int = 2) {
     /** [image]: null si no hay nada que poner. */
-    class Made(val image: CIImage?, val piece: VideoPiece? = null, /** Con [piece], cada uno de sus dibujos. */ val sheets: List<CIImage?> = emptyList())
+    class Made(val image: CIImage?, val piece: VideoPiece? = null, /** Con [piece], cada uno de sus dibujos, a la medida del vídeo. */ val sheets: List<CIImage?> = emptyList(), /** Los mismos, tal como se dibujaron, y lo que los lleva a esa medida. */ val raw: List<CIImage?> = sheets, val grow: CValue<CGAffineTransform> = CGAffineTransformMakeScale(1.0, 1.0))
     private data class Key(val ids: List<Int>, val moving: Boolean, val by: MovePart?)
     private val lock = NSLock()
     private val made = VideoReserve<Key, Made>(maxOf(2, most)) { k -> if (!k.moving) { val s = draw(k.ids, width, height) ?: throw IllegalStateException("capas"); Made(if (s.px.isEmpty()) null else image(s, height)) }
         // Agrandada ya a su medida, con su sitio contado desde abajo a la izquierda, como lo demás.
-        else { val p = draw.loose(k.ids[0], width, height, k.by) ?: throw IllegalStateException("capas"); val high = (height / p.scale).roundToInt(); val sheets = p.stamps.map { z -> if (z.px.isEmpty()) null else image(z, high).let { if (p.scale == 1f) it else it.imageByApplyingTransform(CGAffineTransformMakeScale(width / (width / p.scale).roundToInt().toDouble(), height / high.toDouble())) } }; Made(sheets.firstNotNullOfOrNull { it },
+        else { val p = draw.loose(k.ids[0], width, height, k.by) ?: throw IllegalStateException("capas"); val high = (height / p.scale).roundToInt(); val grow = CGAffineTransformMakeScale(width / (width / p.scale).roundToInt().toDouble(), height / high.toDouble()); val raw = p.stamps.map { z -> if (z.px.isEmpty()) null else image(z, high) }; val sheets = if (p.scale == 1f) raw else raw.map { it?.imageByApplyingTransform(grow) }; Made(sheets.firstNotNullOfOrNull { it },
             // Los puntos ya no hacen falta: solo dónde va y sus trozos.
-            VideoPiece(emptyList(), p.scale, p.x, p.y, p.angle, p.cuts, p.halfW, p.halfH), sheets) } }
+            VideoPiece(emptyList(), p.scale, p.x, p.y, p.angle, p.cuts, p.halfW, p.halfH), sheets, raw, grow) } }
     /** Null si no se ha podido dibujar. */
     fun get(ids: List<Int>, moving: Boolean = false, by: MovePart? = null): Made? { lock.lock(); try { return made[Key(ids, moving, by)] } catch (_: Throwable) { return null } finally { lock.unlock() } }
     private fun image(s: VideoStamp, height: Int): CIImage {
@@ -153,7 +154,7 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         // Encima de todo y sin el color del trozo: un texto sale como se ha elegido.
         val now = ticks(r.compositionTime); var whole = img
         if (stamps != null) for (q in runs) { val step = if (q.moving) acts[q.ids[0]]?.step(now, this@VideoJob.frame) else null; val made = stamps.get(q.ids, q.moving, step?.by) ?: run { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
-            val p = made.piece; for (top in made.image?.let { if (p == null || step == null) listOf(it) else moved(made.sheets, p, step, acts.getValue(q.ids[0]).move!!) }.orEmpty()) whole = (if (w == width.toDouble() && h == height.toDouble()) top else top.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height))).imageByCompositingOverImage(whole) }
+            val p = made.piece; for (top in made.image?.let { if (p == null || step == null) listOf(it) else moved(made, p, step, acts.getValue(q.ids[0]).move!!) }.orEmpty()) whole = (if (w == width.toDouble() && h == height.toDouble()) top else top.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height))).imageByCompositingOverImage(whole) }
         // CIRenderDestination (iOS 11) dice si ha podido dibujar; «render» a secas no, y se daría por bueno un fotograma estropeado.
         // «flipped»: la primera fila de la memoria es la de arriba, como en cualquier fotograma. Con false es la de abajo (CIRenderDestination.h) y
         // el vídeo sale del revés: pasó en la 0.18.0 (21). VideoCheck.kt lo comprueba con vídeos de verdad en el iPhone simulado.
@@ -265,7 +266,11 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         return round(box, 0.0, c, CIColor.colorWithRed(part(16), green = part(8), blue = part(0)))?.let(cut::imageByCompositingOverImage) ?: cut }
 
     /** La capa de los dibujos [sheets], ya en su sitio, como dice [step]: cada trozo aparte, de atrás hacia delante. Lo mismo que hace la pantalla (LayerMotion.kt), con Core Image, que cuenta desde abajo. */
-    private fun moved(sheets: List<CIImage?>, p: VideoPiece, step: LayerStep, move: LayerMove): List<CIImage> {
+    private fun moved(made: VideoStamps.Made, p: VideoPiece, step: LayerStep, move: LayerMove): List<CIImage> {
+        // Dibujada más grande, por si se amplía, y puesta ahora a mucho menos: con la reducción buena, que sin ella salen dientes.
+        fun small(q: LayerPose) = minOf(abs(q.sx), abs(q.sy))
+        val big = small(step.whole); val fine = p.scale < 0.9f && big <= 1f
+        val sheets = if (fine) made.raw.map { it?.imageByApplyingTransform(made.grow, highQualityDownsample = true) } else made.sheets
         val at = minOf(width / move.w.toDouble(), height / move.h.toDouble()); val px = (width - move.w * at) / 2 + (move.box.left + move.box.right) / 2 * at; val py = height - (height - move.h * at) / 2 - (move.box.top + move.box.bottom) / 2 * at
         val cx = p.x.toDouble(); val cy = height - p.y.toDouble(); val turn = -p.angle * PI / 180
         fun about(x: Double, y: Double, q: LayerPose, k: Double) = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-x, -y), CGAffineTransformMakeScale(q.sx.toDouble(), q.sy.toDouble())), CGAffineTransformMakeRotation(-q.angle * PI / 180)), CGAffineTransformMakeTranslation(x + q.dx * k, y - q.dy * k))
@@ -276,7 +281,9 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
             val own = if (c == null) about(cx, cy, b.pose, 1.0).let { if (p.angle == 0f || b.pose == LayerPose.REST) it else CGAffineTransformConcat(CGAffineTransformConcat(spun(-turn), it), spun(turn)) } else about(cx + c.x, cy - c.y, b.pose, 1.0).let { if (p.angle == 0f) it else CGAffineTransformConcat(it, spun(turn)) }
             // A píxeles enteros: cada trozo acaba justo donde empieza el siguiente.
             val from = if (c == null) img else { val x0 = (cx + c.left).roundToInt(); val x1 = (cx + c.right).roundToInt(); val y0 = (cy - c.bottom).roundToInt(); val y1 = (cy - c.top).roundToInt(); straight[n]!!.imageByCroppingToRect(CGRectMake(x0.toDouble(), y0.toDouble(), (x1 - x0).toDouble(), (y1 - y0).toDouble())) }
-            val put = from.imageByApplyingTransform(CGAffineTransformConcat(own, whole)); val a = (step.whole.alpha * b.pose.alpha).coerceIn(0f, 1f)
+            val all = CGAffineTransformConcat(own, whole); val by = big * small(b.pose)
+            // Entera, de una vez: reducirla y volverla a ampliar perdería el detalle.
+            val put = if (c == null && p.scale * by < 0.9f) made.raw[n]!!.imageByApplyingTransform(CGAffineTransformConcat(made.grow, all), highQualityDownsample = true) else if (by < 0.9f) from.imageByApplyingTransform(all, highQualityDownsample = true) else from.imageByApplyingTransform(all); val a = (step.whole.alpha * b.pose.alpha).coerceIn(0f, 1f)
             if (a >= 0.999f) put else put.imageByApplyingFilter("CIColorMatrix", withInputParameters = mapOf<Any?, Any?>("inputAVector" to CIVector.vectorWithX(0.0, Y = 0.0, Z = 0.0, W = a.toDouble()))) }
     }
 

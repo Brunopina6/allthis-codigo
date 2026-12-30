@@ -5,6 +5,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.PhotoLayers
@@ -46,6 +47,13 @@ import com.allthis.ios.data.ZonePhoto
 import com.allthis.ios.data.over
 import com.allthis.ios.data.LayerStep
 import com.allthis.ios.data.MotionPart
+import com.allthis.ios.data.VideoKey
+import com.allthis.ios.data.keyAt
+import com.allthis.ios.data.keyFrom
+import com.allthis.ios.data.keyOn
+import com.allthis.ios.data.keySpot
+import com.allthis.ios.data.keyed
+import com.allthis.ios.data.unkeyed
 import com.allthis.ios.data.VideoMotion
 import com.allthis.ios.data.animateLayer
 import com.allthis.ios.data.motionAll
@@ -351,10 +359,23 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     /** Cómo está ahora la capa [id], si se mueve; en los mismos fotogramas que en el archivo. */
     fun stepOf(id: Int): LayerStep? = overs.firstOrNull { it.id == id }?.takeIf { it.move != null }?.let { o -> val t = edit.shownAt(shown.coerceAtMost(last), frame); if (o.moves(t, frame)) o.step(t, frame) else null }
     fun animate(id: Int, f: (VideoMotion) -> VideoMotion) = timed(id) { animateLayer(id, f) }
+    /** De qué conjunto se están poniendo los puntos: parado, se ve donde está en la marca, y al moverlo con el dedo queda un punto ahí. */
+    var posing by mutableStateOf<Int?>(null)
+    /** Cómo está [id] en la marca según sus puntos; [VideoKey.at], desde que aparece. Null si ahora no se ve. */
+    fun keyNow(id: Int): VideoKey? { val o = overs.firstOrNull { it.id == id } ?: return null; val t = edit.shownAt(shown.coerceAtMost(last), frame) - o.start; if (t < 0 || t >= o.length) return null; val keys = o.move?.motion?.keys.orEmpty(); return (keys.keyOn(t, frame) ?: keys.keyAt(t) ?: VideoKey(t)).copy(at = t) }
+    /** Los puntos de [id] que caen en algún fotograma en el que se ve. */
+    fun keysSeen(id: Int): List<VideoKey> { val o = overs.firstOrNull { it.id == id } ?: return emptyList(); return o.move?.motion?.keys.orEmpty().filter { keySpot(it.at, frame) in 0 until o.length } }
+    /** Lleva la marca al fotograma del punto [k] de [id]. */
+    fun toKey(id: Int, k: VideoKey) { settle(); val o = overs.firstOrNull { it.id == id } ?: return; seek(o.start + keySpot(k.at, frame)) }
+    /** Pone o cambia el punto de la marca, con el dedo puesto; al soltar, [settle]. */
+    fun place(id: Int, f: (VideoKey) -> VideoKey) { pause(); val was = keyNow(id) ?: return; animate(id) { it.keyed(f(was).copy(at = was.at), frame) } }
+    fun unplace(id: Int) { settle(); val t = keyNow(id)?.at ?: return; animate(id) { it.unkeyed(t, frame) }; settle() }
+    /** El objeto [now], que en la imagen estaba en su punto, se ha llevado a otro sitio. */
+    fun drag(id: Int, ids: Set<Int>, now: DesignItem, page: DesignPage) = place(id) { page.keyFrom(ids, now, it) ?: it }
     fun animateAll(id: Int) { settle(); change(project.edit.motionAll(id), at) }
     /** Reproduce la entrada de la capa [id], un rato de lo que hace o su salida. Hasta cuándo, y dónde estaba la marca; null si no cabe. */
     fun watchLayer(id: Int, part: MotionPart): Pair<Long, Long>? { settle(); val o = project.edit.over(frame).firstOrNull { it.id == id } ?: return null; val m = o.move?.motion ?: return null; val back = at; val s = VideoTime.SECOND; val (a, b) = m.times(o.length); val over = o.start + o.length
-        val (from, to) = when (part) { MotionPart.ENTER -> o.start - s / 5 to min(over, o.start + a + s * 2 / 5); MotionPart.LOOP -> o.start + a to min(over - b, o.start + a + 3 * s); MotionPart.LEAVE -> max(o.start, over - b - s * 2 / 5) to over + s / 5 }
+        val (from, to) = when (part) { MotionPart.ENTER -> o.start - s / 5 to min(over, o.start + a + s * 2 / 5); MotionPart.LOOP -> o.start + a to min(over - b, o.start + a + 3 * s); MotionPart.LEAVE -> max(o.start, over - b - s * 2 / 5) to over + s / 5; MotionPart.KEYS -> (o.start + max(0, (m.keys.firstOrNull() ?: return null).at) - s / 5).coerceAtMost(over) to min(over, o.start + m.keys.last().at + s * 2 / 5) }
         val end = min(to, last - 2 * frame); if (end - from < 2 * frame) return null; seek(snap(from.coerceAtLeast(0))); toggle(); return end to back }
     /** Cuándo se dibuja cada subtítulo; solo cambia si cambia el montaje. */
     private val sayings by derivedStateOf { edit.captionOver(frame) }

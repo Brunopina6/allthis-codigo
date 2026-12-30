@@ -64,7 +64,7 @@ internal class LayerInk(private val fonts: FontFamily.Resolver, private val budg
 
 /** Las capas de un vídeo para exportarlo, con el mismo dibujo que se ve en el editor. */
 internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk {
-    override suspend fun ready(id: String, p: DesignPage, w: Int, h: Int, together: List<List<Int>>, said: CaptionSheet?, loose: List<Set<Int>>): Pair<VideoDraw?, String?> {
+    override suspend fun ready(id: String, p: DesignPage, w: Int, h: Int, together: List<List<Int>>, said: CaptionSheet?, loose: List<Set<Int>>, zoom: Map<Int, Float>): Pair<VideoDraw?, String?> {
         LayerInk.artless(p, "El vídeo")?.let { return null to it }; val folder = id
         val texts = DesignExport.texts(p, fonts).toMutableMap(); val ruler = TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, cacheSize = 0)
         // Las letras alternas de los textos que se mueven, por si van letra a letra. Aquí, porque se miden en el hilo de la interfaz.
@@ -77,10 +77,10 @@ internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk 
         fun needs(ids: List<Int>, w: Int, h: Int): Pair<Map<DesignImage, Int>, Double> { val q = p.copy(items = p.items.filter { it.id in ids }); val sides = DesignImages.sides(q, PhotoLayers.place(p, w, h).k)
             val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }; return sides to if (pixels > IMAGE_BUDGET) sqrt(IMAGE_BUDGET / pixels) else 1.0 }
         val least = together.map { l -> l.filter { it !in lines } }.distinct().minOfOrNull { needs(it, w, h).second } ?: 1.0
-        // Cada una que se mueve va en su dibujo, entero aunque se salga: si las de un tramo y el siguiente, que se guardan a la vez, no caben juntas, se dibujan más pequeñas y se agrandan al ponerlas.
+        // Cada una que se mueve va en su dibujo, entero aunque se salga y a la medida más grande que alcance: si las de un tramo y el siguiente, que se guardan a la vez, no caben juntas, se dibujan más pequeñas y se agrandan al ponerlas.
         val f = PhotoLayers.place(p, w, h); fun extent(i: DesignItem): Pair<Float, Float> { val far = 2 * i.reach; return i.copy(w = i.w + far, h = i.h + far).halfBounds() }
-        val small = mutableMapOf<Int, Float>(); for (l in if (loose.size < 2) loose else loose.zipWithNext { a, b -> a + b }) { val on = p.items.filter { it.id in l }; val all = on.sumOf { i -> extent(i).let { (a, b) -> 4.0 * a * b * f.k * f.k * (if (i.id in halves) 2 else 1) } }; val s = if (all > MOVING_BUDGET) sqrt(MOVING_BUDGET / all).toFloat() else 1f; for (i in on) small[i.id] = min(small[i.id] ?: 1f, s) }
-        val odd = listOfNotNull(LayerInk.fontless(p), if (small.values.any { it < 0.95f }) "Donde se mueven a la vez varias cosas grandes, lo hacen con menos detalle para que quepan en la memoria." else null, if (least < 0.95) "Donde coinciden varias fotos encima, salen al ${(least * 100).toInt()} % de su detalle para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }
+        val small = mutableMapOf<Int, Float>(); for (l in if (loose.size < 2) loose else loose.zipWithNext { a, b -> a + b }) { val on = p.items.filter { it.id in l }; val all = on.sumOf { i -> extent(i).let { (a, b) -> val z = zoom[i.id] ?: 1f; 4.0 * a * b * f.k * f.k * z * z * (if (i.id in halves) 2 else 1) } }; val s = if (all > MOVING_BUDGET) sqrt(MOVING_BUDGET / all).toFloat() else 1f; for (i in on) small[i.id] = min(small[i.id] ?: Float.MAX_VALUE, s * (zoom[i.id] ?: 1f)) }
+        val odd = listOfNotNull(LayerInk.fontless(p), if (small.any { (n, s) -> s < 0.95f * (zoom[n] ?: 1f) }) "Donde se mueven a la vez varias cosas grandes, lo hacen con menos detalle para que quepan en la memoria." else null, if (least < 0.95) "Donde coinciden varias fotos encima, salen al ${(least * 100).toInt()} % de su detalle para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }
         /** La capa [id] sola. Null si no se puede leer su foto. */
         fun piece(id: Int, w: Int, h: Int, by: MovePart?): VideoPiece? { val i = p.item(id) ?: return null; val s = small[id] ?: 1f; val fw = (w * s).roundToInt().coerceAtLeast(1); val fh = (h * s).roundToInt().coerceAtLeast(1); val at = PhotoLayers.place(p, fw, fh)
             val (a, b) = extent(i); val x0 = floor(at.left + (i.x - a) * at.k).toInt() - 1; val y0 = floor(at.top + (i.y - b) * at.k).toInt() - 1; val x1 = ceil(at.left + (i.x + a) * at.k).toInt() + 1; val y1 = ceil(at.top + (i.y + b) * at.k).toInt() + 1

@@ -43,7 +43,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Silenciar trozo, volumen, fundidos | Bien en simulador (52462704818); la IPA 0.21.0 aún lleva los fallos | Próxima IPA y oírlo en iPhone |
 | 5 | Audio: música | A medias: varios sonidos, moverlos, recortarlos y dividirlos (4c; bien en simulador, no en la IPA); repetirlos (4d, en el PC) | Oírlo en iPhone |
 | 5 | Audio: grabar voz | Hecho en el PC (4e), sin probar con un micrófono de verdad | Voz en su sitio, con el retardo medido en iPhone |
-| 5 | Texto y títulos animados | Hecho en el PC, quieto (4f) y animado (5a); simulador e iPhone, pendientes | Lo exportado coincide con la vista previa |
+| 5 | Texto y títulos animados | Hecho en el PC, quieto (4f), animado (5a) y por puntos (5b); lo animado, bien en simulador; los puntos allí y todo en iPhone, pendientes | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Foto (4f) y vídeo (4g), hechas en el PC | Mover, escalar y tiempo propio; máximo de capas medido |
 | 6 | Pegatinas y efectos en vídeo | Pegatinas (4f) y 23 efectos, hechos en el PC; efectos en simulador e iPhone, pendientes | Usan el catálogo de AllThis |
 | — | Transiciones | 15 hechas en el PC (4h); simulador e iPhone, pendientes | Solapan y acortan el total, que se enseña |
@@ -53,7 +53,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 6 | Subtítulos automáticos editables | Investigar (Speech en el propio iPhone) | Español sin red, tiempos medidos, siempre editables; a mano si no se puede |
 | 5 | Portada | Pendiente (E11) | Fotograma exacto con su color y encuadre |
 | 1, 2 | Montaje automático | Depende de fotos como trozo y transiciones | Reglas propias; deja un proyecto normal y editable |
-| — | Croma, fotogramas clave | Pendiente (4i, bloque 5) | Según el plan general |
+| — | Croma y fotogramas clave | Croma, pendiente (4i). Fotogramas clave, hechos en el PC para textos y capas (5b); en el vídeo no | Según el plan general |
 
 ### Editor de foto (facilidad de CapCut + lienzo de Canva)
 
@@ -277,7 +277,7 @@ No sustituye a ninguna herramienta de arriba: cientos de pegatinas no son una tr
 |---|---|---|---|
 | Plantillas | 54, todas de diseño fijo | Más postales, invitaciones y carteles; **logos editables**, que hoy no hay; de vídeo, animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
 | Transiciones | 15, y algunas con varias direcciones | Verlas en el iPhone | 4h |
-| Animaciones de texto y capas | 16 de entrada y salida y 7 continuas (en el PC) | Verlas en el iPhone; fotogramas clave; animar subtítulos | Bloque 5 |
+| Animaciones de texto y capas | 16 de entrada y salida, 7 continuas y movimiento por puntos (en el PC) | Verlas en el iPhone; puntos en el propio vídeo; animar subtítulos | Bloque 5 |
 | Efectos en vídeo | 27 filtros y 23 efectos, con grano y bordes oscuros (en el PC) | Medir la velocidad en el iPhone; puntos de cómic; ponerlos en los vídeos de encima | Tras las transiciones |
 | Música y efectos de sonido | 0 | Solo propios o con licencia comprobada | Investigar |
 | Fotos y vídeos de archivo | 0 | Lo mismo; pesan mucho dentro de la app | Investigar |
@@ -380,8 +380,18 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Letra a letra:** las letras alternas se dibujan en dos hojas, para que ninguna lleve un trozo de la de al lado.
 - **Guardado:** un proyecto con animaciones pasa a la versión 11; una AllThis anterior no lo abre y no lo toca.
 - **Conjuntos:** un grupo se mueve a la vez. Al agrupar se conserva la animación que hubiera.
-- **Límites:** ni en subtítulos ni en vídeos de encima. Aún sin fotogramas clave ni curvas propias (bloque 5b). Un texto de más de 80 letras va por palabras o por líneas. Con sombra, desenfoque o contorno, letra a letra puede verse un trozo de la letra vecina mientras se mueve. Si se mueven a la vez varias cosas muy grandes, pierden detalle y se avisa. Sin medir cuánto cuestan en un iPhone.
+- **Límites:** ni en subtítulos ni en vídeos de encima. Los fotogramas clave van aparte (5b). Un texto de más de 80 letras va por palabras o por líneas. Con sombra, desenfoque o contorno, letra a letra puede verse un trozo de la letra vecina mientras se mueve. Si se mueven a la vez varias cosas muy grandes, pierden detalle y se avisa. Sin medir cuánto cuestan en un iPhone.
 - **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «animaciones»: compara el archivo con lo que dibuja la pantalla.
+
+### Puntos: fotogramas clave en textos y capas (bloque 5b, hecho en el PC el 30-dic; simulador e iPhone, pendientes)
+
+- **Recorrido:** tocar un texto, pegatina, forma o foto de encima → «Animación» → «Puntos» → parar el vídeo en un momento → «Poner punto» → ir a otro → arrastrar la capa o usar los controles → «Ver» → deshacer → exportar.
+- **En cada punto:** sitio, tamaño, giro y opacidad. Mover la capa donde no hay punto crea uno, y la capa de partida no cambia. También fuera de «Puntos»: una capa que ya los lleva se coge donde se ve, y al arrastrarla queda un punto ahí.
+- **De un punto a otro:** Suave, Constante, Frena al llegar, Acelera o De golpe.
+- **Con lo demás:** se suma a la entrada, la salida y la continua. Al recortar, dividir, juntar en un conjunto o pasar a «Todo el vídeo», el camino sigue en la misma imagen.
+- **Guardado:** un proyecto con puntos pasa a la versión 12; una AllThis anterior no lo abre y no lo toca.
+- **Límites:** ni en subtítulos, ni en vídeos de encima, ni en los trozos del vídeo. Hasta 40 puntos por capa. Sin curvas dibujadas a mano. Lo ampliado se dibuja al triple como mucho; de ahí en adelante pierde detalle. Con varias cosas sueltas elegidas a la vez se mueven enteras, sin crear puntos. Al juntar capas, el conjunto lleva un solo camino: el de la primera que tenga. Sin medir cuánto cuesta en un iPhone.
+- **Prueba:** cuentas, guardado y pantalla en el PC (`PuntosClaveTest`). En el simulador irá en el caso «animaciones», con un camino por cada ritmo.
 
 ### Referencias propuestas por Bruno el 29-dic, solo para evaluar
 

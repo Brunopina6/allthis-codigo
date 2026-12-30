@@ -53,6 +53,15 @@ import com.allthis.ios.data.LayerCut
 import com.allthis.ios.data.LayerPose
 import com.allthis.ios.data.LoopKind
 import com.allthis.ios.data.MotionPart
+import com.allthis.ios.data.KeyPace
+import com.allthis.ios.data.VideoKey
+import com.allthis.ios.data.VideoUnit
+import com.allthis.ios.data.keyOn
+import com.allthis.ios.data.keyed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.runtime.DisposableEffect
 import com.allthis.ios.data.MotionKind
 import com.allthis.ios.data.VideoMotion
 import com.allthis.ios.data.VideoTime
@@ -70,11 +79,13 @@ import kotlin.math.roundToLong
 internal fun LayerMotionPanel(desk: VideoDesk, layers: LayerDesk) {
     val u = desk.unit(layers) ?: return Aside("Elige algo de lo que va encima para animarlo.", "capa-sin-elegir")
     val m = u.span.motion ?: VideoMotion(); val page = layers.page(); val words = page.items.any { it.id in u.ids && it.kind == DesignKind.TEXT && it.text.isNotBlank() }
-    var part by remember(desk) { mutableStateOf(if (m.enter == null && m.loop != null) MotionPart.LOOP else if (m.enter == null && m.leave != null) MotionPart.LEAVE else MotionPart.ENTER) }; val taste = rememberTaste(desk)
+    var part by remember(desk) { mutableStateOf(if (m.enter == null && m.leave == null && m.loop == null && m.keys.isNotEmpty()) MotionPart.KEYS else if (m.enter == null && m.loop != null) MotionPart.LOOP else if (m.enter == null && m.leave != null) MotionPart.LEAVE else MotionPart.ENTER) }; val taste = rememberTaste(desk)
     fun set(f: (VideoMotion) -> VideoMotion) { taste.rest(); desk.animate(u.id, f) }
     fun see() = taste.play { desk.watchLayer(u.id, part) }
     fun choose(f: (VideoMotion) -> VideoMotion, watch: Boolean) { set(f); desk.settle(); if (watch) see() }
     ToolChips(MotionPart.entries, part, { it.label }, { "animacion-${it.name.lowercase()}" }, { taste.rest(); part = it })
+    val keys = part == MotionPart.KEYS; DisposableEffect(desk, u.id, keys) { desk.posing = if (keys) u.id else null; onDispose { desk.posing = null } }
+    if (keys) return KeyPanel(desk, u, m, taste, ::see)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).testTag("animaciones"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (part == MotionPart.LOOP) { MotionTile("Ninguna", "ninguna", m.loop == null, null) { choose({ it.copy(loop = null) }, false) }
             LoopKind.entries.filter { words || it.part == null }.forEach { k -> MotionTile(k.label, k.name.lowercase(), m.loop == k, VideoMotion(loop = k)) { choose({ it.copy(loop = k) }, true) } }
@@ -83,12 +94,13 @@ internal fun LayerMotionPanel(desk: VideoDesk, layers: LayerDesk) {
             MotionKind.entries.filter { words || it.part == null }.forEach { k -> MotionTile(if (out) k.out else k.label, k.name.lowercase(), now == k, if (out) VideoMotion(leave = k) else VideoMotion(enter = k)) { choose({ if (out) it.leaving(k) else it.entering(k) }, true) } } }
     }
     val long = desk.edit.endOf(u.span) - desk.edit.startOf(u.span); val (a, b) = m.times(long); fun tenth(v: Float) = (v / VideoTime.SECOND * 10).roundToInt() * (VideoTime.SECOND / 10)
-    val now = when (part) { MotionPart.ENTER -> m.enter != null; MotionPart.LOOP -> m.loop != null; MotionPart.LEAVE -> m.leave != null }
+    val now = when (part) { MotionPart.ENTER -> m.enter != null; MotionPart.LOOP -> m.loop != null; MotionPart.LEAVE -> m.leave != null; MotionPart.KEYS -> false }
     val span = VideoMotion.LEAST.toFloat()..VideoMotion.MOST.toFloat()
     if (now) when (part) {
         MotionPart.ENTER -> EditorSlider("Lo que tarda en entrar", m.enterLong.toFloat(), span, VideoTime.text(m.enterLong), VideoMotion.usual(m.enter).toFloat(), "animacion-tarda", { v -> set { it.copy(enterLong = tenth(v)) } }, desk::settle, reset = "Normal", resetLabel = "Lo que tarda, normal")
         MotionPart.LEAVE -> EditorSlider("Lo que tarda en irse", m.leaveLong.toFloat(), span, VideoTime.text(m.leaveLong), VideoMotion.usual(m.leave).toFloat(), "animacion-tarda", { v -> set { it.copy(leaveLong = tenth(v)) } }, desk::settle, reset = "Normal", resetLabel = "Lo que tarda, normal")
         MotionPart.LOOP -> EditorSlider("Ritmo", m.pace, VideoMotion.SLOW..VideoMotion.FAST, times(m.pace), 1f, "animacion-ritmo", { v -> set { it.copy(pace = (v * 20).roundToInt() / 20f) } }, desk::settle, reset = "Normal", resetLabel = "Ritmo normal")
+        MotionPart.KEYS -> {}
     }
     if (part != MotionPart.LOOP && now && (a < m.enterLong && m.enter != null || b < m.leaveLong && m.leave != null)) Aside("Se ve poco tiempo: la entrada dura ${VideoTime.text(a)} y la salida, ${VideoTime.text(b)}.", "animacion-justa")
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -96,6 +108,35 @@ internal fun LayerMotionPanel(desk: VideoDesk, layers: LayerDesk) {
         if (desk.edit.units.size > 1) SubtleButton("Igual en todo", { taste.rest(); desk.animateAll(u.id) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "La misma animación en todo lo que va encima" }.testTag("animacion-todas"), enabled = desk.edit.motionAll(u.id) != desk.edit)
     }
     Aside("Parado, lo que eliges se ve quieto y entero para poder cambiarlo. En marcha y en el vídeo exportado, se anima." + if (part == MotionPart.LOOP && m.loop == LoopKind.BLINK) " El parpadeo nunca pasa de tres por segundo." else "", "animacion-nota")
+}
+
+/** Dónde está en cada momento: se para el vídeo, se coloca con el dedo o con estos mandos, y queda un punto. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KeyPanel(desk: VideoDesk, u: VideoUnit, m: VideoMotion, taste: Taste, see: () -> Unit) {
+    val start = desk.edit.startOf(u.span); val now = desk.keyNow(u.id); val own = now?.let { m.keys.keyOn(it.at, desk.frame) }; val inside = desk.keysSeen(u.id); val full = m.keys.size >= VideoKey.MOST && own == null
+    fun set(f: (VideoKey) -> VideoKey) { taste.rest(); desk.place(u.id, f) }
+    fun go(k: VideoKey) { taste.rest(); desk.toKey(u.id, k) }
+    if (inside.isNotEmpty()) ToolChips(inside, own, { VideoTime.text(start + it.at) }, { "punto-${inside.indexOf(it) + 1}" }, ::go)
+    if (inside.size < m.keys.size) Aside(if (m.keys.size - inside.size == 1) "Hay un punto fuera de lo que se ve; sigue contando para el camino." else "Hay ${m.keys.size - inside.size} puntos fuera de lo que se ve; siguen contando para el camino.", "puntos-fuera")
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (own == null) SubtleButton("Poner punto", { set { it }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Poner un punto donde va el vídeo" }.testTag("punto-poner"), icon = Icons.Outlined.Add, enabled = now != null && !full)
+        else SubtleButton("Quitar punto", { taste.rest(); desk.unplace(u.id) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Quitar el punto donde va el vídeo" }.testTag("punto-quitar"), icon = Icons.Outlined.Remove)
+        if (inside.size > 1 || desk.playing) SubtleButton(if (desk.playing) "Parar" else "Ver", { if (desk.playing) taste.stop() else see() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (desk.playing) "Parar" else "Ver cómo se mueve" }.testTag("animacion-ver"), icon = if (desk.playing) AllThisIcons.Pause else AllThisIcons.Play)
+        if (m.keys.size > 1) SubtleButton("Quitar todos", { taste.rest(); desk.animate(u.id) { it.copy(keys = emptyList()) }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Quitar todos los puntos" }.testTag("puntos-quitar"))
+    }
+    if (now == null) return Aside("Aquí no se ve. Lleva el vídeo a un momento en que se vea.", "punto-no")
+    if (full) return Aside("Ya hay ${VideoKey.MOST} puntos, que son los que caben. Toca uno para cambiarlo.", "punto-lleno")
+    Aside(if (m.keys.isEmpty()) "Pon un punto aquí. Lleva el vídeo a otro momento, coloca esto con el dedo donde quieras y quedará otro: irá solo del uno al otro." else if (own == null) "Entre puntos. Si lo mueves, queda otro punto aquí." else "En este punto. Muévelo, amplíalo o gíralo con el dedo o aquí abajo.", "punto-nota")
+    fun cent(v: Float) = v.roundToInt() / 100f
+    EditorSlider("Tamaño", now.size * 100, VideoKey.SMALL * 100..VideoKey.BIG * 100, "${(now.size * 100).roundToInt()} %", 100f, "punto-tamano", { v -> set { it.copy(size = cent(v)) } }, desk::settle, reset = "Normal", resetLabel = "Tamaño normal", step = 5f)
+    EditorSlider("Giro", now.angle, -VideoKey.TURN..VideoKey.TURN, "${now.angle.roundToInt()}°", 0f, "punto-giro", { v -> set { it.copy(angle = v.roundToInt().toFloat()) } }, desk::settle, step = 5f)
+    EditorSlider("Opacidad", now.alpha * 100, 0f..100f, "${(now.alpha * 100).roundToInt()} %", 100f, "punto-opacidad", { v -> set { it.copy(alpha = cent(v)) } }, desk::settle, reset = "Entera", resetLabel = "Opacidad entera", step = 5f)
+    EditorSlider("A los lados", now.x * 100, -VideoKey.FAR * 100..VideoKey.FAR * 100, "${(now.x * 100).roundToInt()} %", 0f, "punto-x", { v -> set { it.copy(x = cent(v)) } }, desk::settle, reset = "En su sitio", resetLabel = "A los lados, en su sitio", step = 1f)
+    EditorSlider("Arriba y abajo", now.y * 100, -VideoKey.FAR * 100..VideoKey.FAR * 100, "${(now.y * 100).roundToInt()} %", 0f, "punto-y", { v -> set { it.copy(y = cent(v)) } }, desk::settle, reset = "En su sitio", resetLabel = "Arriba y abajo, en su sitio", step = 1f)
+    val from = own ?: m.keys.lastOrNull { it.at <= now.at }
+    if (from != null && from != m.keys.last()) { Text("Hasta el siguiente punto", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp))
+        ToolChips(KeyPace.entries, from.pace, { it.label }, { "punto-${it.name.lowercase()}" }, { p -> taste.rest(); desk.animate(u.id) { it.keyed(from.copy(pace = p), desk.frame) }; desk.settle() }) }
 }
 
 /** Una animación, con lo que hace de verdad en tres momentos: los primeros, más claros. */

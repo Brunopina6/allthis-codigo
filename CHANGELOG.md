@@ -4,6 +4,8 @@
 - Vídeo: subtítulos. Se escriben, corrigen, mueven, dividen y juntan, y se elige cómo se ven. Se pueden abrir de un archivo SRT o WebVTT y sacar en SRT, VTT o TXT. No se crean solos (sin comprobar aún en un iPhone).
 - Vídeo: 23 efectos que se mueven (luces, nieve, lluvia, confeti, película vieja, señal rota, temblor, espejo y más), con intensidad y ritmo, y además grano y bordes oscuros (sin comprobar aún en un iPhone).
 - Vídeo: los textos y todo lo que va encima se pueden animar: 16 maneras de entrar y salir, también letra a letra, y 7 movimientos continuos (sin comprobar aún en un iPhone).
+- Vídeo: movimiento por puntos en textos y en lo que va encima. Se dice dónde está, cómo de grande, girado y visible en cada momento, y va solo de uno a otro (sin comprobar aún en un iPhone).
+- Botones y pestañas: al tocar una pestaña ya no puede quedarse sin su fondo de elegida (visto en el PC; sin comprobar en un iPhone).
 - Vídeo: 15 transiciones entre trozos, con su duración y su dirección. El sonido también pasa de un trozo al otro, y se ve cuánto queda el vídeo, porque se acorta (sin comprobar aún en un iPhone).
 
 ## iPhone 0.22.0 (25) · 30-dic-2026 · versión de prueba, sin publicar

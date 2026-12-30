@@ -1,5 +1,14 @@
 # Progreso
 
+## 30-dic-2026 · Vídeo: movimiento por puntos en textos y capas (5b) (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** capa → «Animación» → «Puntos» → «Poner punto» → otro momento → arrastrar la capa o usar los mandos → «Ver». Sitio, tamaño, giro y opacidad, con cinco maneras de ir de un punto a otro. Se guarda, se deshace y se exporta.
+- **Guardado:** versión 12 solo si hay puntos.
+- **Pruebas en el PC:** `PuntosClaveTest`, 18 bien. Las 65 clases de vídeo, foto, diseño y AllEdit, bien. Quitando a propósito los arreglos del arrastre, del conjunto y de coger la capa donde se ve, fallan sus tres pruebas.
+- **Revisión independiente:** ocho avisos leyendo el código, los ocho corregidos. El serio: al arrastrar solo contaba el primer movimiento del dedo. Los otros: puntos a los que su botón no llegaba; «Todo el vídeo» y juntar capas movían o perdían el camino; parte de un conjunto se dibujaba movida dos veces; el tamaño al colocar no era el del archivo; y un archivo estropeado podía romper la cuenta. El de los dientes al reducir una capa muy ampliada solo se ve en iOS: cambiado, sin comprobar.
+- **Aparte:** una capa movida por sus puntos se veía en un sitio y se tocaba en otro. Ahora se coge donde se ve.
+- **Pestañas:** al tocar una con el dedo podía quedarse sin su fondo de elegida. Corregido en `pressable`, que usan los botones de toda la app; prueba fija `PestanaTocadaTest`. No se sabe si pasaba en un iPhone.
+- **iOS:** compila para iPhone y simulador, sin ejecutar allí. Batería entera, simulador e iPhone 13 Pro Max, pendientes.
+
 ## 30-dic-2026 · Efectos y animaciones en el iPhone simulado: casi todo bien, en rojo
 - Ejecución [52791275812](https://github.com/Brunopina6/allthis-codigo/actions/runs/52791275812) sobre `ca1fc0c`, coste cero. Sin IPA ni versión publicada.
 - **Bien:** «Píxeles» corregido (97 %), las demás transiciones, efecto con transición, animaciones y 21 de los 23 efectos.

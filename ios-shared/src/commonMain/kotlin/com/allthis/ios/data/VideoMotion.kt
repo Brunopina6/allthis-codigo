@@ -1,9 +1,12 @@
 package com.allthis.ios.data
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -23,10 +26,11 @@ enum class MotionKind(val label: String, val out: String = label, val part: Move
 enum class LoopKind(val label: String, val part: MovePart? = null) { PULSE("Latido"), SWING("Balanceo"), FLOAT("Flotar"), SPIN("Girar"), SHAKE("Temblor"), BLINK("Parpadeo"), WAVE("Ola", MovePart.LETTER) }
 
 /** La animación de una capa: cómo entra, qué hace y cómo se va. [pace]: el ritmo de lo que hace; 1, el normal. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class VideoMotion(val enter: MotionKind? = null, val enterLong: Long = SHORT, val leave: MotionKind? = null, val leaveLong: Long = SHORT, val loop: LoopKind? = null, val pace: Float = 1f) {
+data class VideoMotion(val enter: MotionKind? = null, val enterLong: Long = SHORT, val leave: MotionKind? = null, val leaveLong: Long = SHORT, val loop: LoopKind? = null, val pace: Float = 1f, /** Por dónde pasa ([VideoKey]), en orden. */ @EncodeDefault(EncodeDefault.Mode.NEVER) val keys: List<VideoKey> = emptyList()) {
     /** Lo que no se usa no cuenta. Null si no hace nada. */
-    fun clamped(): VideoMotion? = if (enter == null && leave == null && loop == null) null else VideoMotion(enter, if (enter == null) SHORT else enterLong.coerceIn(LEAST, MOST), leave, if (leave == null) SHORT else leaveLong.coerceIn(LEAST, MOST), loop, if (loop == null || pace.isNaN()) 1f else pace.coerceIn(SLOW, FAST))
+    fun clamped(): VideoMotion? = if (enter == null && leave == null && loop == null && keys.isEmpty()) null else VideoMotion(enter, if (enter == null) SHORT else enterLong.coerceIn(LEAST, MOST), leave, if (leave == null) SHORT else leaveLong.coerceIn(LEAST, MOST), loop, if (loop == null || pace.isNaN()) 1f else pace.coerceIn(SLOW, FAST), keys.tidyKeys())
     fun entering(k: MotionKind?) = if (k == enter) this else copy(enter = k, enterLong = usual(k))
     fun leaving(k: MotionKind?) = if (k == leave) this else copy(leave = k, leaveLong = usual(k))
 
@@ -34,16 +38,18 @@ data class VideoMotion(val enter: MotionKind? = null, val enterLong: Long = SHOR
     fun times(length: Long): Pair<Long, Long> { val a = if (enter == null) 0 else enterLong; val b = if (leave == null) 0 else leaveLong; if (a + b <= length) return a to b
         val x = (length * (a / (a + b).toDouble())).roundToLong(); return x to length - x }
     /** Dónde deja de entrar y dónde empieza a irse, contando desde que aparece: entre medias, si no hace nada, está quieta. */
-    fun edges(length: Long, frame: Long): List<Long> { val (a, b) = times(length); return listOfNotNull((a - frame / 2).takeIf { enter != null }, (length - b - frame / 2 + 1).takeIf { leave != null }) }
+    fun edges(length: Long, frame: Long): List<Long> { val (a, b) = times(length); return listOfNotNull((a - frame / 2).takeIf { enter != null }, (length - b - frame / 2 + 1).takeIf { leave != null }) + if (keys.isEmpty()) emptyList() else listOf(keys.first().at + 1, keys.last().at) }
     /** En el fotograma [t] está moviéndose. */
-    fun moves(t: Long, length: Long, frame: Long): Boolean { val (a, b) = times(length); return loop != null || enter != null && t + frame / 2 < a || leave != null && t + frame / 2 > length - b }
+    fun moves(t: Long, length: Long, frame: Long): Boolean { val (a, b) = times(length); return loop != null || keys.moves(t) || enter != null && t + frame / 2 < a || leave != null && t + frame / 2 > length - b }
 
     /** Cómo está en el fotograma [t], contando desde que aparece. [box]: lo que ocupa ella, o el conjunto que va con ella, en una página de [w] × [h]. */
     fun step(t: Long, length: Long, frame: Long, box: DesignBox, w: Int, h: Int): LayerStep { val (a, b) = times(length); val at = t + frame / 2
         // De 0, sin entrar, a 1, en su sitio; al irse, al revés.
         val inside = if (enter != null && at < a) (at / a.toFloat()).coerceIn(0f, 1f) else null; val away = if (leave != null && at > length - b) ((length - at) / b.toFloat()).coerceIn(0f, 1f) else null
         val k = if (away != null) leave!! else if (inside != null) enter!! else null; val p = away ?: inside ?: 1f; val out = away != null; val real = t / VideoTime.SECOND.toDouble() * pace
-        val whole = (k?.let { whole(it, p, out, box, w, h) } ?: LayerPose.REST).with(loop?.let { going(it, real, min(w, h).toFloat()) } ?: LayerPose.REST)
+        // Lo que entra desde fuera cuenta con dónde lo dejan sus puntos y lo grande que es ahí.
+        val key = keys.keyAt(t)?.takeIf { !it.rests }?.pose(w, h); val where = if (key == null) box else { val r = key.angle * PI / 180; val c = abs(cos(r)).toFloat(); val s = abs(sin(r)).toFloat(); val hw = (box.w * c + box.h * s) / 2 * key.sx; val hh = (box.w * s + box.h * c) / 2 * key.sy; DesignBox(box.x + key.dx - hw, box.y + key.dy - hh, box.x + key.dx + hw, box.y + key.dy + hh) }
+        val whole = (k?.let { whole(it, p, out, where, w, h) } ?: LayerPose.REST).with(loop?.let { going(it, real, min(w, h).toFloat()) } ?: LayerPose.REST).with(key ?: LayerPose.REST)
         if (k?.part != null) return LayerStep(whole, k.part) { n, m, high, wide -> part(k, p, out, n, m, high, wide) }
         // Con la cortina a medias se corta el conjunto entero, no sus letras; la ola aún no ha empezado.
         if (loop?.part == null || k == MotionKind.WIPE) return LayerStep(whole)
@@ -119,7 +125,7 @@ class LayerCut(val left: Float, val top: Float, val right: Float, val bottom: Fl
 class LayerBit(val cut: LayerCut?, val pose: LayerPose)
 
 /** Qué se está eligiendo de una animación. */
-enum class MotionPart(val label: String) { ENTER("Entrada"), LOOP("Continua"), LEAVE("Salida") }
+enum class MotionPart(val label: String) { ENTER("Entrada"), LOOP("Continua"), LEAVE("Salida"), KEYS("Puntos") }
 
 /** Un momento de una animación: [whole], toda la capa, sobre el centro del conjunto; con [by], además cada trozo por su cuenta. */
 class LayerStep(val whole: LayerPose, val by: MovePart? = null, private val part: (n: Int, of: Int, high: Float, wide: Float) -> LayerPose = { _, _, _, _ -> LayerPose.REST }) {
@@ -153,8 +159,8 @@ internal fun DesignPage.boxOf(id: Int): DesignBox { val i = item(id)!!; val l = 
 
 /** La animación de la capa [id], que es la de todo su conjunto. */
 fun VideoEdit.motionOf(id: Int?): VideoMotion? = unitOf(id)?.span?.motion
-/** Las demás capas llevan la misma animación que [id]. */
-fun VideoEdit.motionAll(id: Int): VideoEdit { val l = layers ?: return this; val m = motionOf(id); return copy(layers = l.copy(spans = l.spans.map { it.copy(motion = m) })) }
+/** Las demás capas llevan la misma animación que [id]. Los puntos no: cada una sigue por su camino. */
+fun VideoEdit.motionAll(id: Int): VideoEdit { val l = layers ?: return this; val m = motionOf(id); return copy(layers = l.copy(spans = l.spans.map { it.copy(motion = (m ?: VideoMotion()).copy(keys = it.motion?.keys.orEmpty()).clamped()) })) }
 
 /** Hasta dónde se sale el dibujo de su caja, por el contorno, el desenfoque, la sombra y las letras, que se salen un poco. */
 internal val DesignItem.reach: Float get() {

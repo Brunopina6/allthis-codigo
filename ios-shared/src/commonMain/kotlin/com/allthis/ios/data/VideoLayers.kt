@@ -39,8 +39,8 @@ data class VideoLayers(@Serializable(with = PhotoLayers::class) val page: Design
         /** Solo lo que se puede dibujar y tiene su tiempo; null si no queda nada: entonces no se escribe. */
         internal fun clean(page: DesignPage, spans: List<VideoSpan>): VideoLayers? {
             val by = spans.associateBy { it.item }; val p = PhotoLayers.clean(page.copy(items = page.items.filter { it.id in by }.distinctBy { it.id }.take(LIMIT))) ?: return null
-            // Un conjunto va siempre a la vez: el tiempo de la de más atrás. La animación, también; si esa no lleva, la primera que haya: al agrupar no se pierde.
-            val lead = p.items.filter { it.group != 0 }.groupBy { it.group }.mapValues { (_, l) -> by.getValue(l[0].id).let { s -> if (s.motion != null) s else s.copy(motion = l.firstNotNullOfOrNull { by.getValue(it.id).motion }) } }
+            // Un conjunto va siempre a la vez: el tiempo de la de más atrás. La animación, también; si esa no lleva, la primera que haya: al agrupar no se pierde. Y lo mismo con los puntos.
+            val lead = p.items.filter { it.group != 0 }.groupBy { it.group }.mapValues { (_, l) -> val all = l.map { by.getValue(it.id).motion }; val keys = all.firstOrNull { it?.keys?.isNotEmpty() == true }?.keys.orEmpty(); by.getValue(l[0].id).copy(motion = all.firstNotNullOfOrNull { it }?.let { if (it.keys.isEmpty()) it.copy(keys = keys) else it }) }
             return VideoLayers(p, p.items.map { i -> (lead[i.group] ?: by.getValue(i.id)).let { it.copy(item = i.id, length = it.length.coerceIn(VideoClip.LEAST, VideoSpan.ENDLESS), motion = it.motion?.clamped()) } })
         }
     }
@@ -66,7 +66,10 @@ fun VideoEdit.endOf(s: VideoSpan): Long = min(startOf(s) + s.length, duration)
 /** Las capas pasan a ser las de [p]. Las que ya estaban conservan su tiempo; las nuevas se ven desde [at]. */
 fun VideoEdit.paged(p: DesignPage, at: Long): VideoEdit {
     val was = layers?.spans.orEmpty().associateBy { it.item }; val h = hook(at)
-    return copy(layers = VideoLayers.clean(p, p.items.mapNotNull { i -> was[i.id] ?: h?.let { (c, t) -> VideoSpan(i.id, c, t, VideoSpan.FIRST) } }))
+    val spans = p.items.mapNotNull { i -> was[i.id] ?: h?.let { (c, t) -> VideoSpan(i.id, c, t, VideoSpan.FIRST) } }
+    // En un conjunto manda el tiempo de la de más atrás: los puntos de las que empezaban en otro momento siguen en su imagen.
+    val by = spans.associateBy { it.item }; val lead = p.items.filter { it.group != 0 && it.id in by }.groupBy { it.group }.mapValues { (_, l) -> startOf(by.getValue(l[0].id)) }; val group = p.items.associate { it.id to it.group }
+    return copy(layers = VideoLayers.clean(p, spans.map { s -> val a = lead[group[s.item]]; if (a == null || s.motion == null) s else s.copy(motion = s.motion.later(a - startOf(s))) }))
 }
 /** Una foto como capa de un vídeo: en el marco de [spot], si sigue ahí, o en uno nuevo que se ve desde [at], donde iba el vídeo al pedirla. */
 data class OverPlace(val spot: DesignSpot, val at: Long) : PhotoPlace {
@@ -101,14 +104,14 @@ private fun VideoSpan.from(h: Pair<Int, Long>?) = if (h == null) this else copy(
 fun VideoEdit.placeLayer(id: Int, t: Long) = spanned(id) { s -> if (startOf(s) == t) s else s.from(hook(t)) }
 /** Lleva a [t] el principio ([left]) o el final; el otro lado no se mueve. */
 fun VideoEdit.trimLayer(id: Int, left: Boolean, t: Long) = spanned(id) { s ->
-    if (left) { val end = endOf(s); val a = t.coerceIn(0, max(0, end - VideoClip.LEAST)); if (a == startOf(s)) s else s.copy(length = if (s.length == VideoSpan.ENDLESS) s.length else end - a).from(hook(a)) }
+    if (left) { val end = endOf(s); val a = t.coerceIn(0, max(0, end - VideoClip.LEAST)); if (a == startOf(s)) s else s.copy(length = if (s.length == VideoSpan.ENDLESS) s.length else end - a, motion = s.motion?.later(a - startOf(s))).from(hook(a)) }
     // Llevado hasta el final del vídeo, se queda pegado a él aunque luego cambie.
     else s.copy(length = if (t >= duration) VideoSpan.ENDLESS else (t - startOf(s)).coerceAtLeast(VideoClip.LEAST))
 }
 /** Cambia la animación de [id] y de lo que va con ella. */
 fun VideoEdit.animateLayer(id: Int, f: (VideoMotion) -> VideoMotion) = spanned(id) { it.copy(motion = f(it.motion ?: VideoMotion()).clamped()) }
 /** Que se vea durante todo el vídeo. */
-fun VideoEdit.wholeLayer(id: Int) = spanned(id) { it.copy(length = VideoSpan.ENDLESS).from(hook(0)) }
+fun VideoEdit.wholeLayer(id: Int) = spanned(id) { it.copy(length = VideoSpan.ENDLESS, motion = it.motion?.later(-startOf(it))).from(hook(0)) }
 
 /** Qué se ve encima, y cuándo. [page]: con la forma del vídeo ([sheet]), para que lo que entra desde fuera lo haga desde su borde. [frame]: empiezan y acaban justo en un fotograma, el mismo en la vista y en el archivo. */
 internal fun VideoEdit.over(frame: Long, page: DesignPage? = layers?.page): List<VideoPlan.Over> {
@@ -180,7 +183,7 @@ class VideoDraw(private val piece: (id: Int, w: Int, h: Int, by: MovePart?) -> V
     fun loose(id: Int, w: Int, h: Int, by: MovePart?) = piece(id, w, h, by)
 }
 /** Quien dibuja las capas: la pantalla, con el mismo código con el que se ven. [ready] mide las letras, en el hilo de la interfaz, o dice por qué no puede. */
-interface VideoInk { /** Con quien dibuja puede venir lo que no ha salido igual. */ suspend fun ready(id: String, p: DesignPage, /** Lo que medirá el vídeo. */ w: Int = p.width, h: Int = p.height, /** Qué capas se ven juntas en cada tramo. */ together: List<List<Int>> = listOf(p.items.map { it.id }), /** Los subtítulos, encima de todo. */ said: CaptionSheet? = null, /** Cuáles se mueven a la vez en cada tramo. */ loose: List<Set<Int>> = emptyList()): Pair<VideoDraw?, String?>
+interface VideoInk { /** Con quien dibuja puede venir lo que no ha salido igual. */ suspend fun ready(id: String, p: DesignPage, /** Lo que medirá el vídeo. */ w: Int = p.width, h: Int = p.height, /** Qué capas se ven juntas en cada tramo. */ together: List<List<Int>> = listOf(p.items.map { it.id }), /** Los subtítulos, encima de todo. */ said: CaptionSheet? = null, /** Cuáles se mueven a la vez en cada tramo. */ loose: List<Set<Int>> = emptyList(), /** Cuánto llega a ampliarse cada una al moverse ([swollen]). */ zoom: Map<Int, Float> = emptyMap()): Pair<VideoDraw?, String?>
     companion object { internal const val NONE = "Este vídeo lleva textos o dibujos encima y no se han podido preparar." }
 }
 
