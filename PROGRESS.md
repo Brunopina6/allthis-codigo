@@ -1,5 +1,11 @@
 # Progreso
 
+## 30-dic-2026 · Batería entera sobre `f53a063`, con efectos y animaciones, antes del iPhone simulado
+- 272 clases descubiertas y ejecutadas; 3.711 pruebas: 3.706 bien, 0 mal, 5 omitidas.
+- Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
+- Después de la batería solo cambian esta nota y el plan de Device Tools. Sin IPA ni versión publicada; iPhone 13 Pro Max, pendiente.
+- **Device Tools:** auditoría y plan en `docs/herramientas/device-tools-cobertura.md`. La pantalla nueva es solo una muestra: no se aplica hasta que Bruno la apruebe.
+
 ## 30-dic-2026 · Vídeo: animaciones de textos y capas (5a) (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido:** capa → «Animación» → Entrada, Continua o Salida → duración o ritmo → «Ver» → «Igual en todo». Dieciséis para entrar y salir y siete continuas. Se guarda, se deshace y se exporta.
 - **Guardado:** versión 11 solo si hay alguna animación.

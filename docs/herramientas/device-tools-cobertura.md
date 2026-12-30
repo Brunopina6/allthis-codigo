@@ -63,6 +63,29 @@ probada en un televisor real**, así que ninguna cuenta todavía como igual a at
 | 1.6.0 | Guardar en Fotos, copiar captura, filtros, salvapantallas y dormir, gestos | Sí |
 | 1.7.0–1.7.1 | Pantalla en directo | Sí, sin probar en aparatos reales |
 
+## Rediseño pedido por Bruno (30-dic): Estado, Mando y Herramientas
+
+Siete fotos de referencia, solo en local. Sustituyen la propuesta del 29-dic. Misma distribución, con textos en español, fondo degradado azul/naranja y claro u oscuro según el tema.
+Bruno confirma que Device Tools funciona con su TV; eso no valida cada función.
+
+| De las fotos | Hoy | Falta |
+|---|---|---|
+| Cruceta circular, teclas, volumen, multimedia, teclado | Las órdenes, sí | La pantalla nueva. Volumen: ruleta horizontal de marcas, una pulsación por marca, con − y + a los lados y Silenciar. No enseña nivel, porque el del TV no se conoce |
+| Touchpad | Sí, navega por foco | La pantalla nueva |
+| Ratón con cursor real (pedido aparte) | Sí, con scrcpy y `/dev/uhid` | Ponerlo junto a la cruceta y el touchpad |
+| Micrófono | No en el TV; el dictado del iPhone existe en el buscador | Dictar y enviar el texto al campo abierto. No envía la voz al asistente del TV |
+| Aplicación abierta y milisegundos | No | Leer la aplicación y medir la respuesta del TV |
+| Memoria y almacenamiento | Totales, medidos | Memoria por aplicación |
+| «42/100» | No | Nada: en su sitio va la memoria libre medida. Sin notas inventadas |
+| Detener una aplicación | Sí, con confirmación | Ponerlo en Estado |
+| Captura, grabar, enviar, instalar, desinstalar | Sí | Las tarjetas |
+| Internet desde el móvil | No | La ayuda. La búsqueda solo mira la Wi-Fi (`en0`): hay que mirar también la red que crea el iPhone, sin comprobar |
+| Varios TV, emparejar con código, ajustes, clave ADB | Sí | Ponerlos en la lista |
+| Historial | Solo cambios de aplicaciones | El resto de acciones |
+| Pro, comprar, restaurar compra | No | Nada: todo está incluido |
+
+Orden: capturas y permiso explícito de Bruno; hasta entonces no se conecta ni cambia nada en la app. Después, Mando, Estado y Herramientas. Se conservan las confirmaciones y todas las funciones actuales.
+
 ## Pantalla en directo y ratón (scrcpy)
 
 **Cómo funciona.** El iPhone abre una segunda conexión ADB con el mismo equipo y la misma clave, copia el programa en `/data/local/tmp`, lo arranca con
