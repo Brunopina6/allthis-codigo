@@ -334,6 +334,16 @@ Después: 4s (la siguiente), 4h, 4i, bloque 5 y 4j. Entre bloques de vídeo entr
 Referencia para títulos y transiciones: [cinetic](https://github.com/Leonxlnx/cinetic), propuesta por Bruno. Es una guía para crear piezas con código en un ordenador, no un motor
 de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin usar su música ni sus recursos.
 
+### 4s · Subtítulos a mano, por pasos
+
+1. **Hecho (30-dic):** leer y escribir SRT, WebVTT y TXT (`Subtitles`), con código propio y sin nada de Buzz. Cuenta lo que no entra, para decirlo.
+2. **Datos y guardado:** cada subtítulo va enganchado a la imagen, como las capas, para seguir en su sitio al cortar, mover o acelerar. Un solo estilo para todos. No gastan las 40 capas.
+3. **Motor:** se dibujan con las letras de Diseño, encima de todo, y el archivo sale igual que la vista.
+4. **Pantalla:** escribir mientras se ve el vídeo, dividir, juntar, mover y corregir en una lista; abrir un archivo y sacarlo en SRT, VTT o TXT.
+5. **Pruebas:** tiempos y guardado en el PC; vista previa y archivo exportado en el simulador; iPhone, pendiente.
+
+Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en español y con tiempos.
+
 ### Referencias propuestas por Bruno el 29-dic, solo para evaluar
 
 Nada instalado ni descargado. Antes de reutilizar algo: versión, licencia y scripts.

@@ -1,5 +1,11 @@
 # Progreso
 
+## 30-dic-2026 · Subtítulos, paso 1: archivos SRT, WebVTT y TXT (solo en el PC; aún sin pantalla)
+- `Subtitles` lee y escribe los tres formatos con código propio. Entiende archivos antiguos en Windows-1252, sin números, sin líneas vacías o con ellas dentro.
+- Los que se pisan se acortan o se juntan, y se cuenta lo que no entra tal cual: mal escritos, demasiado largos (500 letras) o más de 2.000.
+- Se pierde a propósito: colores, posición y nombre de quien habla.
+- `SubtitulosTest`: 7 bien. Sin compilar aún para iPhone y sin batería: irán con el bloque entero. No va en la IPA 0.22.0 (25).
+
 ## 30-dic-2026 · IPA 0.22.0 (25) lista para probar en el iPhone; Inicio y AllEdit, vistos en iOS simulado
 - Ejecución [52637011328](https://github.com/Brunopina6/allthis-codigo/actions/runs/52637011328) sobre `617ab09`. Hicieron falta tres intentos: en el primero la máquina de la IPA no pudo descargar un complemento de Gradle, y en los dos primeros no hubo Mac arm64 libre para el simulador. El código no cambió entre ellos.
 - **IPA:** sin firmar y sin publicar, SHA-256 `be334722c5b39112aa4a87f1462d9092457ed00ec9e0de0e956463cbe0b461a5`.
