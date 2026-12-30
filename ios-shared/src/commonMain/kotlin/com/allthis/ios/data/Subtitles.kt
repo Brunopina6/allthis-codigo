@@ -24,7 +24,7 @@ object Subtitles {
     private val PLACE = Regex("\\{\\\\[^}]*\\}")
 
     /** Null si ahí no hay ningún subtítulo. */
-    fun read(bytes: ByteArray): SubtitleFile? = read(BankFiles.decode(bytes))
+    fun read(bytes: ByteArray): SubtitleFile? = read(TextBytes.decode(bytes))
 
     fun read(text: String): SubtitleFile? {
         val lines = text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').split('\n'); val web = lines[0].startsWith("WEBVTT")
