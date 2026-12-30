@@ -130,7 +130,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     /** Se puede traer algo: ni está llegando otra cosa ni se está grabando. */
     val free = !shelf.busy && !voice.on
     /** El subtítulo que se está escribiendo. */
-    var saying by rememberField<Saying?>(null, false, id); val files = remember(id) { CaptionFiles(desk, main) }
+    var saying by rememberField<Saying?>(null, false, id); val files = rememberField(CaptionFiles(), false, id).value; AtScreenEnd(files::close)
     val exports by PhotoExporter.states.collectOnUi(); val export = exports[id]
 
     fun leave() {
@@ -148,7 +148,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     fun music(swap: Boolean) { voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickMusic(desk.project, if (swap) VideoSpot(desk.sound?.start ?: 0, desk.picked) else desk.spot, main) }
     fun export() { desk.pause(); to(VideoPlace(place.row, "exportar")) }
     // El gesto de volver va paso a paso: pantalla completa, panel, fila de herramientas y, por último, salir.
-    OverrideBack { if (full) full = false else if (tab.isNotEmpty()) to(place.copy(tab = "")) else if (place.row == VideoRow.LAYER && (layerView.selected.isNotEmpty() || layerView.several)) layers.drop() else if (place.row == VideoRow.TALK && desk.phrase != null) desk.speak(null) else if (place.row != VideoRow.ALL) to(VideoPlace()) else leave() }
+    OverrideBack { if (full) full = false else if (tab.isNotEmpty()) to(place.copy(tab = "")) else if (place.row == VideoRow.LAYER && (layerView.selected.isNotEmpty() || layerView.several)) layers.drop() else if (place.row == VideoRow.TALK && desk.caption != null) desk.speak(null) else if (place.row != VideoRow.ALL) to(VideoPlace()) else leave() }
     DisposableEffect(id) {
         val arrive: (List<VideoSource>) -> Int = { desk.bring(it, last) }
         var here = true
@@ -163,10 +163,10 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 // Grabando, viendo el vídeo o en otro panel no se quita a nadie de lo que está haciendo.
                 if (!voice.on && !desk.playing && saying == null && (place.tab.isEmpty() || place.row == VideoRow.LAYER)) { layerView.selected = setOf(n); layerView.several = false; if (place.row != VideoRow.LAYER) toLayer(); desk.reveal(n) } } != null
         }
-        PhotoBacks.attach(id, photo)
+        PhotoBacks.attach(id, photo); files.join(desk, main)
         val stop = Biometrics.onBackground { voice.finish(); desk.pause(); desk.settle() }
         onDispose {
-            voice.finish(); files.close(); VideoShelf.detach(id, arrive); PhotoBacks.detach(id, photo); here = false; stop(); VideoShelf.heard(id)
+            voice.finish(); files.leave(desk); VideoShelf.detach(id, arrive); PhotoBacks.detach(id, photo); here = false; stop(); VideoShelf.heard(id)
             desk.settle()
             // La pantalla también se cierra sola (bloqueo de la app, un enlace): lo que no quepa en el disco se guarda para volver.
             if (desk.saveError != null) desk.retrySave()
@@ -179,7 +179,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     val sheet = layers.page(); val used = listOf(sheet).usedColors(); val arts = rememberDesignArts(sheet)
     val pictures = rememberDesignPictures(id, desk.soon.let { l -> sheet.copy(items = sheet.items.filter { it.id in l }) }, sheet.width * PhotoProjects.PREVIEW_SIDE / max(sheet.width, sheet.height)); val adding = PhotoBacks.state.collectOnUi().value.adding != null
     layerView.writing?.let { w -> WritingDialog(w, { layerView.writing = it }) { layers.write(w); if (w.id == null) toLayer() } }
-    saying?.let { CaptionDialog(desk, it) { s -> saying = s } }
+    saying?.let { CaptionDialog(desk, it) { s -> saying = s } }; CaptionAsk(files)
     // Sin salir del editor: el vídeo sigue preparado donde estaba.
     layerView.choosing?.let { c ->
         val old = c.id?.let(layers.base()::item); fun done() { layerView.choosing = null; toLayer() }

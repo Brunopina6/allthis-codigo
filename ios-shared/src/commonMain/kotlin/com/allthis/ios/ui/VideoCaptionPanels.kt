@@ -136,10 +136,11 @@ internal fun CaptionTools(desk: VideoDesk, go: (String) -> Unit, write: (Saying)
 @Composable
 internal fun CaptionDialog(desk: VideoDesk, w: Saying, onChange: (Saying?) -> Unit) {
     val ui = LocalUiContext.current; var hearing by remember(w.id, w.at) { mutableStateOf(false) }
-    val l = desk.edit.shownCaptions; val mine = l.firstOrNull { it.id == w.id }; val from = mine?.from ?: w.at; val to = mine?.to ?: desk.edit.captionEnd(w.at, w.text) ?: from; val full = to == from
-    LaunchedEffect(hearing) { if (hearing) withContext(ui) { snapshotFlow { !desk.playing || desk.at >= to }.first { it }; if (desk.playing) desk.pause(); desk.seek(from); hearing = false } }
-    fun quiet() { if (desk.playing) desk.pause(); hearing = false }
-    fun done(next: Boolean) { quiet(); val id = desk.write(w.id, w.at, w.text) ?: return onChange(null); if (!next) return onChange(null)
+    val l = desk.edit.shownCaptions; val mine = l.firstOrNull { it.id == w.id }; val from = mine?.from ?: w.at; val to = mine?.to ?: desk.edit.captionEnd(w.at, w.text) ?: from
+    LaunchedEffect(hearing) { if (hearing) withContext(ui) { snapshotFlow { !desk.playing || desk.at >= to }.first { it }; if (hearing) { desk.pause(); desk.seek(from); hearing = false } } }
+    // Primero se deja de esperar: si no, al pasar al siguiente el vídeo volvería a este.
+    fun quiet() { hearing = false; if (desk.playing) desk.pause() }; var full by remember(w) { mutableStateOf(false) }
+    fun done(next: Boolean) { quiet(); val id = desk.write(w.id, w.at, w.text) ; if (id == null) { full = true; return }; if (!next) return onChange(null)
         // Corrigiendo, el siguiente que haya; escribiendo, lo que venga justo detrás.
         val all = desk.edit.shownCaptions; val i = all.indexOfFirst { it.id == id }; val end = all[i].to; val after = all.getOrNull(i + 1)?.takeIf { w.id != null || it.from - end < VideoClip.LEAST }
         if (after != null) { desk.speak(after.id); desk.revealCaption(after.id); onChange(after.saying()) } else if (desk.edit.captionEnd(end, "") != null) { desk.seek(end); onChange(Saying(null, end)) } else onChange(null) }
@@ -149,9 +150,10 @@ internal fun CaptionDialog(desk: VideoDesk, w: Saying, onChange: (Saying?) -> Un
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("De ${VideoTime.text(from)} a ${VideoTime.text(to)}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { contentDescription = "De ${VideoTime.spoken(from)} a ${VideoTime.spoken(to)}" }.testTag("subtitulo-tiempo"))
             AllThisTextField(w.text, { onChange(w.copy(text = Designs.cut(it, Subtitles.LONGEST))) }, "Lo que se dice", Modifier.testTag("subtitulo-texto"), singleLine = false, minLines = 2)
+            if (full) Text("Ahí ya no cabe otro. Copia el texto si lo quieres y cancela.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("subtitulo-no-cabe"))
             if (w.text.length >= Subtitles.LONGEST) Text("No caben más de ${Subtitles.LONGEST} letras en uno.", style = MaterialTheme.typography.bodySmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SubtleButton(if (hearing) "Parar" else "Oír este trozo", { if (hearing) quiet() else { desk.seek(from); desk.toggle(); hearing = desk.playing } }, Modifier.heightIn(min = 48.dp).testTag("subtitulo-oir"), icon = if (hearing) AllThisIcons.Pause else AllThisIcons.Play, enabled = !full)
+                SubtleButton(if (hearing) "Parar" else "Oír este trozo", { if (hearing) quiet() else { desk.seek(from); desk.toggle(); hearing = desk.playing } }, Modifier.heightIn(min = 48.dp).testTag("subtitulo-oir"), icon = if (hearing) AllThisIcons.Pause else AllThisIcons.Play, enabled = to > from && from < desk.end)
                 SubtleButton("Siguiente", { done(true) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Guardar y pasar al siguiente" }.testTag("subtitulo-siguiente"), icon = AllThisIcons.ChevronRight, enabled = w.text.isNotBlank())
             }
         } },
@@ -224,16 +226,21 @@ internal fun CaptionStylePanel(desk: VideoDesk) {
 
 /** Abrir un archivo de subtítulos y sacar los que hay. El archivo elegido no se toca: iOS da una copia, y se borra al leerla. */
 @Stable
-internal class CaptionFiles(private val desk: VideoDesk, private val main: CoroutineContext) {
+internal class CaptionFiles {
+    /** El editor abierto; null con la app bloqueada: lo que llegue entonces espera en [late]. */
+    private var desk: VideoDesk? = null; private var main: CoroutineContext? = null; private var late: SubtitleFile? = null
     var busy by mutableStateOf(false); private set
     var note by mutableStateOf<String?>(null); private set
     /** Leídos, esperando a que se diga si van en vez de los que hay. */
     var waiting by mutableStateOf<SubtitleFile?>(null); private set
     private var here = true; private val work = CoroutineScope(SupervisorJob())
-    fun close() { here = false }
+    fun join(d: VideoDesk, main: CoroutineContext) { desk = d; this.main = main; late?.let { late = null; take(it) } }
+    fun leave(d: VideoDesk) { if (desk === d) desk = null }
+    /** Se ha salido del editor de verdad. */
+    fun close() { here = false; late = null }
     fun hush() { note = null }
 
-    fun open() { if (busy) return; desk.pause(); desk.settle(); note = null
+    fun open() { val desk = desk ?: return; val main = main ?: return; if (busy) return; desk.pause(); desk.settle(); note = null
         FileIo.pickAny { paths -> fun drop(p: String) { AppDisk.delete(p) }
             paths.drop(1).forEach(::drop); val path = paths.firstOrNull() ?: return@pickAny
             if (!here || busy) return@pickAny drop(path)
@@ -241,15 +248,16 @@ internal class CaptionFiles(private val desk: VideoDesk, private val main: Corou
             work.launch(main) {
                 val (file, why) = withContext(Dispatchers.Default) { try { read(path) } catch (e: Exception) { null to UNREADABLE } finally { drop(path) } }
                 busy = false; if (!here) return@launch
-                if (file == null) note = why else if (desk.project.edit.captions == null) put(file) else waiting = file
+                if (file == null) note = why else take(file)
             } }
     }
     private fun read(path: String): Pair<SubtitleFile?, String?> { val size = AppDisk.size(path) ?: return null to UNREADABLE; if (size > HEAVY) return null to "Ese archivo es demasiado grande para ser de subtítulos."
         val b = FileIo.readBytes(path) ?: return null to UNREADABLE; return Subtitles.read(b).let { it to if (it == null) "Ahí no hay subtítulos que se entiendan. Tiene que ser un archivo SRT o WebVTT, con sus tiempos." else null } }
     fun answer(yes: Boolean) { val f = waiting ?: return; waiting = null; if (yes) put(f) }
-    private fun put(f: SubtitleFile) { val out = desk.bringCaptions(f.cues); note = told(f, out) }
+    private fun take(f: SubtitleFile) { val d = desk; if (d == null) late = f else if (d.project.edit.captions == null) put(f) else waiting = f }
+    private fun put(f: SubtitleFile) { val desk = desk ?: return; val out = desk.bringCaptions(f.cues); note = told(f, out) }
 
-    fun send(kind: String) { val l = desk.project.edit.cues; if (l.isEmpty()) return
+    fun send(kind: String) { val desk = desk ?: return; val l = desk.project.edit.cues; if (l.isEmpty()) return
         val text = when (kind) { "srt" -> Subtitles.srt(l); "vtt" -> Subtitles.vtt(l); else -> Subtitles.txt(l) }
         FileIo.shareBytes(text.encodeToByteArray(), SafeName.sanitize(desk.project.name.replace('/', '-').replace('\\', '-') + ".$kind", "Subtítulos.$kind")) }
 
@@ -273,8 +281,11 @@ internal fun CaptionFilePanel(desk: VideoDesk, files: CaptionFiles) {
     rows { for ((k, name) in listOf("srt" to "Sacar SRT", "vtt" to "Sacar VTT", "txt" to "Sacar TXT")) SubtleButton(name, { files.send(k) }, Modifier.heightIn(min = 48.dp).testTag("subtitulos-sacar-$k"), icon = AllThisIcons.Share, enabled = any) }
     Aside("SRT y VTT llevan los tiempos. TXT es solo lo que se dice.")
     if (desk.edit.captions != null) rows { SubtleButton("Quitar todos", { ask = true }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Quitar todos los subtítulos" }.testTag("subtitulos-quitar-todos"), icon = AllThisIcons.Delete) }
-    if (files.waiting != null || ask) AlertDialog({ ask = false; files.answer(false) }, title = { Text(if (ask) "¿Quitar todos?" else "¿Cambiar los subtítulos?") },
-        text = { Text(if (ask) "Se quitan todos los subtítulos de este vídeo. Con Deshacer vuelven." else "Los del archivo se ponen en vez de los que hay ahora. Con Deshacer vuelven.") },
-        confirmButton = { TextButton({ if (ask) { ask = false; desk.clearCaptions(); files.hush() } else files.answer(true) }, Modifier.testTag("subtitulos-si")) { Text(if (ask) "Quitar" else "Cambiar") } },
-        dismissButton = { TextButton({ ask = false; files.answer(false) }, Modifier.testTag("subtitulos-no")) { Text("Cancelar") } })
+    if (ask) Sure("¿Quitar todos?", "Se quitan todos los subtítulos de este vídeo. Con Deshacer vuelven.", "Quitar") { ask = false; if (it) { desk.clearCaptions(); files.hush() } }
 }
+/** Lo leído de un archivo cuando ya había otros, se esté donde se esté. */
+@Composable
+internal fun CaptionAsk(files: CaptionFiles) { if (files.waiting != null) Sure("¿Cambiar los subtítulos?", "Los del archivo se ponen en vez de los que hay ahora. Con Deshacer vuelven.", "Cambiar", files::answer) }
+@Composable
+private fun Sure(title: String, text: String, yes: String, answer: (Boolean) -> Unit) = AlertDialog({ answer(false) }, title = { Text(title) }, text = { Text(text) },
+    confirmButton = { TextButton({ answer(true) }, Modifier.testTag("subtitulos-si")) { Text(yes) } }, dismissButton = { TextButton({ answer(false) }, Modifier.testTag("subtitulos-no")) { Text("Cancelar") } })

@@ -122,17 +122,22 @@ fun VideoEdit.joinCaption(id: Int): VideoEdit? { val l = shownCaptions; val i = 
 
 /** Los de un archivo, en vez de los que hubiera. Devuelve también cuántos no caben porque empiezan cuando el vídeo ya ha acabado. */
 fun VideoEdit.withCues(l: List<SubtitleCue>): Pair<VideoEdit, Int> { val fit = l.filter { it.from < lastSpot }
-    val lines = fit.take(VideoCaptions.MOST).mapIndexedNotNull { n, q -> hook(q.from)?.let { (c, at) -> VideoCaption(n + 1, c, at, min(q.to, duration) - q.from, q.text) } }
+    // Con números nuevos: al deshacer, el elegido no puede pasar a ser otro.
+    val first = nextCaption(); val lines = fit.take(VideoCaptions.MOST).mapIndexedNotNull { n, q -> hook(q.from)?.let { (c, at) -> VideoCaption(first + n, c, at, min(q.to, duration) - q.from, q.text) } }
     return (if (lines.isEmpty()) this else lined(lines)) to l.size - lines.size }
 /** Para sacarlos en un archivo: los que se ven, con su tiempo en el resultado. */
 val VideoEdit.cues: List<SubtitleCue> get() = shownCaptions.map { SubtitleCue(it.from, it.to, it.text) }
 
+/** Lo que dura [x] al ir su trozo [k] veces más lento: solo cambia lo que cae en él; lo que pasa al siguiente dura lo mismo. */
+private fun own(x: VideoCaption, o: VideoClip?, k: Double): Long { if (k == 1.0 || o == null) return x.length; val room = (o.to - x.at) / o.speed.toDouble(); val mine = if (room <= 0) x.length.toDouble() else min(x.length.toDouble(), room); return (mine * k + (x.length - mine)).roundToLong() }
 /** Tras cambiar los trozos que había en [was]: al dividir, cada uno va con su lado; al acelerar, dura lo que dura lo que se dice; con el trozo quitado, se va. */
 internal fun VideoEdit.recaptioned(was: List<VideoClip>): VideoEdit { val c = captions ?: return this; val by = clips.associateBy { it.id }; val old = was.associateBy { it.id }
     val l = c.lines.mapNotNull { x -> val now = by[x.clip]; val o = old[x.clip]
-        val home = if (now != null && x.at in now.from until now.to) now else o?.takeIf { x.at in it.from until it.to }?.let { clips.firstOrNull { n -> n.id !in old && n.file == o.file && x.at in n.from until n.to } } ?: now ?: return@mapNotNull null
+        // El que ya no se veía por estar recortado el final va con el lado que lleva ese final.
+        val tail = if (o != null && now != null && x.at >= o.to && now.to < o.to) clips.firstOrNull { n -> n.id !in old && n.file == o.file && n.from == now.to && n.to == o.to } else null
+        val home = tail ?: if (now != null && x.at in now.from until now.to) now else o?.takeIf { x.at in it.from until it.to }?.let { clips.firstOrNull { n -> n.id !in old && n.file == o.file && x.at in n.from until n.to } } ?: now ?: return@mapNotNull null
         val k = if (o == null || o.speed == home.speed) 1.0 else o.speed / home.speed.toDouble()
-        if (home.id == x.clip && k == 1.0) x else x.copy(clip = home.id, length = (x.length * k).roundToLong()) }
+        if (home.id == x.clip && k == 1.0) x else x.copy(clip = home.id, length = own(x, o, k)) }
     return if (l == c.lines) this else lined(l) }
 
 /** Cuántos subtítulos se escriben como mucho en el archivo de un proyecto, contando los de cada paso del historial. */

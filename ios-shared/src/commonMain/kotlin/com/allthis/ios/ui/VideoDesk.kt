@@ -188,8 +188,8 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     val gone: Int? get() = taken?.takeIf { it.first == project.edit }?.second
     val canUndo: Boolean get() = project.history.canUndo || busy
     val canRedo: Boolean get() = project.history.canRedo
-    fun undo() { settle(); jam = false; put(project.history.undo(), at) }
-    fun redo() { settle(); jam = false; put(project.history.redo(), at) }
+    fun undo() { settle(); jam = false; put(project.history.undo(), at); if (caption == null) phrase = null }
+    fun redo() { settle(); jam = false; put(project.history.redo(), at); if (caption == null) phrase = null }
 
     // --- Recortar ---
     /** Mientras se recorta se ve el archivo entero, para enseñar justo el fotograma del borde, también al alargarlo. */

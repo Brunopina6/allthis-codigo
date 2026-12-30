@@ -55,7 +55,7 @@ internal val VideoEdit.lastSpot get() = max(0, duration - VideoClip.LEAST)
 fun VideoEdit.shownAt(t: Long, frame: Long): Long { val f = t / frame * frame; val i = at(t.coerceIn(0, lastSpot))?.first ?: return f; val a = start(i)
     return if (f >= a) f else ((a + frame - 1) / frame * frame).coerceAtMost(max(a, a + clips[i].length - 1)) }
 /** Qué trozo se ve en [t] y por qué momento de su archivo va. */
-internal fun VideoEdit.hook(t: Long): Pair<Int, Long>? = at(t.coerceIn(0, lastSpot))?.let { (i, into) -> clips[i].id to clips[i].source(into) }
+internal fun VideoEdit.hook(t: Long): Pair<Int, Long>? = at(t.coerceIn(0, lastSpot))?.let { (i, into) -> clips[i].id to clips[i].let { c -> c.source(into).coerceIn(c.from, max(c.from, c.to - 1)) } }
 
 /** Cuándo empieza a verse, en el resultado. Siempre se ve algo de ella: nunca se pierde al final. */
 fun VideoEdit.startOf(s: VideoSpan): Long { val i = index(s.clip); val c = clips.getOrNull(i) ?: return 0

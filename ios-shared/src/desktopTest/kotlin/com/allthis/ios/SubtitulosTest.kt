@@ -34,6 +34,8 @@ class SubtitulosTest {
     @Test fun loQueNoEntraSeCuenta() {
         val r = Subtitles.read("1\n00:00:05,000 --> 00:00:04,000\nAl revés\n\n2\n00:00:01,000 --> 00:00:02,000\n\n\n3\n00:99:00,000 --> 00:99:02,000\nMinutos\n\n4\n00:00:06 --> 00:00:07\nSin milésimas\n\n5\n00:00:08,000 --> 00:00:09,000\nBien\n")!!
         assertEquals("Bien", r.cues.last().text); assertEquals(4, r.bad)
+        // Uno mal escrito no se pega al de antes, ni al final del archivo.
+        for (fin in listOf("", "\n3\n00:00:08,000 --> 00:00:09,000\nFin\n")) { val x = Subtitles.read("1\n00:00:01,000 --> 00:00:02,000\nHola\n\n2\n00:00:06 --> 00:00:07\nAdiós\n$fin")!!; assertEquals("Hola", x.cues.first().text); assertEquals(1, x.bad) }
         val p = Subtitles.read("1\n00:00:02,000 --> 00:00:04,000\nB\n\n2\n00:00:00,000 --> 00:00:03,000\nA\n\n3\n00:00:02,000 --> 00:00:05,000\nC\n")!!
         assertEquals(listOf(c(0, 2000, "A"), c(2000, 5000, "B\nC")), p.cues); assertEquals(2, p.moved)
         val largo = Subtitles.read("1\n00:00:00,000 --> 00:00:01,000\n${"a".repeat(600)}\n")!!; assertEquals(1, largo.cut); assertTrue(largo.cues[0].text.length <= Subtitles.LONGEST)

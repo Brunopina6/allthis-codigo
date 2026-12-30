@@ -32,7 +32,7 @@ class SubtitulosPantallaTest {
     @After fun luego() { VideoEngine.fake = null; FileIo.picked = emptyList(); FileIo.slowPick = null; FileIo.sharedBytes = null }
     private val g get() = VideoProjects.load(p.id).project!!.edit
     private fun va() = g.shownCaptions.joinToString(" ") { "${it.text.replace('\n', '+')}${it.from * 10 / S}-${it.to * 10 / S}" }
-    private fun con(vararg l: Triple<Int, Int, String>) { p = p.copy(history = VideoHistory(listOf(p.edit.withCues(l.map { (a, b, t) -> SubtitleCue(a * S, b * S, t) }).first))); VideoProjects.save(p).getOrThrow() }
+    private fun con(vararg l: Triple<Int, Int, String>) { p = p.copy(history = VideoHistory(listOf(p.edit.copy(captions = null).withCues(l.map { (a, b, t) -> SubtitleCue(a * S, b * S, t) }).first))); VideoProjects.save(p).getOrThrow() }
     private fun texto(t: String, nombre: String = "subtitulos.srt") = File(AppDisk.temp(), "elegido-${System.nanoTime()}/$nombre").also { it.parentFile.mkdirs(); it.writeText(t) }
 
     private fun en(w: Int = 390, alto: Int = 844, letra: Float = 1f, px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
@@ -68,6 +68,19 @@ class SubtitulosPantallaTest {
         // Corrigiendo, el siguiente es el que venga, aunque haya un hueco.
         toca("subtitulo-siguiente"); assertEquals("Uno20-40 Dos60-80", va()); onNodeWithTag("subtitulo-texto").assert(hasText("Dos")); toca("subtitulo-oir"); toca("subtitulo-cancelar"); assertTrue(!f.t.suena)
     } }
+
+    /** Pasar al siguiente mientras suena no devuelve el vídeo al de antes; y con el último fotograma no se pone a sonar todo. */
+    @Test fun siguienteMientrasSuena() { con(Triple(2, 4, "Uno"), Triple(6, 8, "Dos")); en {
+        toca("editor-grupo-subtitulos"); toca("subtitulos-lista"); toca("subtitulo-fila-1"); toca("subtitulo-fila-corregir"); toca("subtitulo-oir"); suena(3 * S); toca("subtitulo-siguiente"); waitForIdle(); assertTrue(!f.t.suena); assertEquals(6 * S, f.t.sitios.last()); toca("subtitulo-listo"); assertEquals("Subtítulo: Dos", dice("video-subtitulo"))
+    } }
+
+    /** Un bloqueo con el selector de archivos abierto: lo elegido entra al desbloquear. */
+    @Test fun elArchivoLlegaBloqueada() { con(Triple(1, 2, "Antes")); var llega: (() -> Unit)? = null; FileIo.slowPick = { llega = it }; val a = texto("1\n00:00:01,000 --> 00:00:02,000\nUno\n"); FileIo.picked = listOf(a.path)
+        val b = Biometrics; val antes = b.available; b.available = "Face ID"; b.succeed = true
+        try { runSkikoComposeUiTest(Size(390f, 844f), Density(1f)) { val store = Store().apply { update { it.copy(animationsOn = false, lockOn = true, lockAfterSeconds = 0) } }; setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.VideoProject(p.id)) } }; waitForIdle()
+            toca("editor-grupo-subtitulos"); toca("subtitulos-archivo"); toca("subtitulos-abrir"); b.succeed = false; runOnIdle { b.background!!() }; waitForIdle(); assertTrue(hay("bloqueo"))
+            runOnIdle { llega!!() }; waitUntil(timeoutMillis = 5_000) { !a.exists() }; waitForIdle(); assertTrue(!hay("subtitulos-si")); b.succeed = true; runOnIdle { b.foreground!!() }; waitForIdle()
+            waitUntil(timeoutMillis = 5_000) { hay("subtitulos-si") }; toca("subtitulos-si"); assertEquals("Uno10-20", va()) } } finally { b.available = antes; b.succeed = true } }
 
     @Test fun laLista() { con(Triple(1, 3, "Hola amigo"), Triple(4, 6, "B"), Triple(9, 11, "C")); en {
         toca("editor-grupo-subtitulos"); toca("subtitulos-lista"); assertEquals("3 subtítulos", dice("subtitulos-cuantos")); assertEquals("Subtítulo 1 de 3, de 1 segundo a 3 segundos: Hola amigo", dice("subtitulo-fila-1").substringBefore(", 0:")); assertTrue(!hay("subtitulo-fila-quitar"))

@@ -34,6 +34,18 @@ class VideoSubtitulosTest {
         for ((t, quien) in listOf(0L to null, 10L to "A", 29L to "A", 30L to null, 40L to "B", 139L to "D", 140L to null, 900L to null)) assertEquals(quien, e.captionAt(t * S / 10)?.text, "$t")
     }
 
+    /** Lo que encontró la revisión del 30-dic. */
+    @Test fun casosRaros() {
+        // Al dividir, el que esconde el final recortado va con el lado que lleva ese final; duplicando, no se mueve.
+        val r = solo.withCues(listOf(cue(9, 10, "Z"))).first.trim(0, 0, 8 * S, a); assertEquals("", r.va()); val d = r.split(5 * S) { 8000 }!!; assertEquals("Z90-100", d.trim(1, 5 * S, 10 * S, a).va()); assertEquals(1, d.remove(0).captions!!.lines.size); assertEquals(r.clips[0].id, r.duplicate(0).captions!!.lines.single().clip)
+        // A otra velocidad solo cambia lo que cae en ese trozo: 1 s sobre A y 1 s sobre B.
+        val c = solo.withCues(listOf(cue(9, 11, "C"))).first; assertEquals("C360-410", c.speed(0, 0.25f).va()); assertEquals("C45-60", c.speed(0, 2f).va())
+        // Pegado al corte de un trozo lento, no se pierde.
+        val l = solo.speed(0, 0.25f); val fin = l.start(1); for (x in 1L..5L) assertTrue(l.addCaption(fin - x, "Aquí")!!.let { (e, id) -> e.shownCaptions.any { it.id == id } }, "$x")
+        // Los de un archivo no repiten los números de los que había.
+        val o = e.withCues(listOf(cue(1, 2, "N"))).first; assertTrue(o.captions!!.lines.none { n -> e.captions!!.lines.any { it.id == n.id } })
+    }
+
     @Test fun moverYRecortarSinPisar() {
         assertEquals("A30-40 B40-60 C90-110 D120-140", e.trimCaption(1, false, 9 * S).trimCaption(1, true, 3 * S).va()); assertEquals("A10-30 B30-60 C90-110 D120-140", e.trimCaption(2, true, 0).va())
         assertEquals("A10-30 B70-90 C90-110 D120-140", e.placeCaption(2, 15 * S).va()); assertEquals("A0-20 B40-60 C90-110 D120-140", e.placeCaption(1, -S).va()); assertEquals("A10-30 B40-60 C90-110 D140-160", e.placeCaption(4, 99 * S).va())
@@ -50,7 +62,7 @@ class VideoSubtitulosTest {
     @Test fun vanConSuImagen() {
         assertEquals("D20-40", e.remove(0).va()); assertEquals("D20-40 A70-90 B100-120 C150-160", e.move(0, 1).va())
         // Al doble de velocidad, lo dicho dura la mitad.
-        assertEquals("A5-15 B20-30 C45-55 D70-90", e.speed(0, 2f).va()); assertEquals(e.va(), e.speed(0, 2f).speed(0, 1f).va())
+        assertEquals("A5-15 B20-30 C45-60 D70-90", e.speed(0, 2f).va()); assertEquals(e.va(), e.speed(0, 2f).speed(0, 1f).va())
         // Al dividir no se nota, y cada uno va con su lado, aunque el corte caiga en medio.
         val d = e.split(5 * S) { 8000 }!!; assertEquals(e.va(), d.va()); assertEquals("C40-60 D70-90", d.remove(0).va())
         // Recortar no los borra: se esconden, y vuelven al alargar otra vez.

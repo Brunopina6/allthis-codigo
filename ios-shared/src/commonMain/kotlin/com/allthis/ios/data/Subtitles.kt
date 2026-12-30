@@ -28,11 +28,13 @@ object Subtitles {
 
     fun read(text: String): SubtitleFile? {
         val lines = text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').split('\n'); val web = lines[0].startsWith("WEBVTT")
-        val at = lines.indices.filter { TIMES.matches(lines[it]) }; var bad = lines.count { "-->" in it && it.trimStart().firstOrNull()?.isDigit() == true && !TIMES.matches(it) }; var cut = 0
-        val got = at.mapIndexedNotNull { n, i ->
-            var said = lines.subList(i + 1, at.getOrNull(n + 1) ?: lines.size)
+        val at = lines.indices.filter { TIMES.matches(lines[it]) }; 
+        // Los de tiempos que no se entienden no entran, y tampoco se pegan al de antes.
+        val odd = lines.indices.filter { "-->" in lines[it] && lines[it].trimStart().firstOrNull()?.isDigit() == true && !TIMES.matches(lines[it]) }; val stops = (at + odd).sorted(); var bad = odd.size; var cut = 0
+        val got = at.mapNotNull { i ->
+            val next = stops.firstOrNull { it > i }; var said = lines.subList(i + 1, next ?: lines.size)
             // En WebVTT una línea vacía acaba el subtítulo. En SRT algunos llevan líneas vacías dentro: lo acaba el siguiente, con su número delante.
-            if (web) said = said.takeWhile { it.isNotBlank() } else if (n < at.lastIndex && said.lastOrNull()?.let(NUMBER::matches) == true) said = said.dropLast(1)
+            if (web) said = said.takeWhile { it.isNotBlank() } else if (next != null && said.lastOrNull()?.let(NUMBER::matches) == true) said = said.dropLast(1)
             val g = TIMES.matchEntire(lines[i])!!.groupValues; val from = time(g, 1); val to = time(g, 5); val clean = plain(said.joinToString("\n"), web)
             if (from == null || to == null || to <= from || clean.isEmpty()) { bad++; null } else { if (clean.length > LONGEST) cut++; SubtitleCue(from, to, Designs.cut(clean, LONGEST)) }
         }.sortedBy { it.from }
