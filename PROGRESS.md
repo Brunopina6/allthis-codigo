@@ -1,5 +1,14 @@
 # Progreso
 
+## 30-dic-2026 · IPA 0.22.0 (25) lista para probar en el iPhone; Inicio y AllEdit, vistos en iOS simulado
+- Ejecución [52637011328](https://github.com/Brunopina6/allthis-codigo/actions/runs/52637011328) sobre `617ab09`. Hicieron falta tres intentos: en el primero la máquina de la IPA no pudo descargar un complemento de Gradle, y en los dos primeros no hubo Mac arm64 libre para el simulador. El código no cambió entre ellos.
+- **IPA:** sin firmar y sin publicar, SHA-256 `be334722c5b39112aa4a87f1462d9092457ed00ec9e0de0e956463cbe0b461a5`.
+- **iPhone simulado (iOS 26):** las 12 pruebas pasan; 770 comprobaciones bien, 0 mal y 6 «SIN PROBAR» (el sonido de la vista previa a otra velocidad, que hay que oír en un iPhone).
+- **Acabado:** Inicio en menta y en Perla naranja y AllEdit en carbón salen como en el PC, también con letra grande (un 150 %) y al volver de AllEdit. Capturas miradas una a una. La fluidez no se puede juzgar ahí.
+- **Memoria al exportar en 4K:** con dos vídeos, una foto y una forma encima baja de 2.204 a 1.653 MB (un 25 % menos), en 52 s para un vídeo de prueba muy corto. Un vídeo solo: 878 MB (antes 930), en 13 s; ahí casi todo es del motor de Apple. Es una sola medida de cada.
+- 1.653 MB sigue siendo mucho. Si en un iPhone no cabe, la exportación debería pararse y decirlo; en el simulador se ha comprobado con memoria agotada de mentira, sin archivo a medias.
+- **Pendiente en el iPhone 13 Pro Max:** todo lo anterior.
+
 ## 30-dic-2026 · Batería entera sobre `d9265df`, antes de la IPA 0.22.0 (25)
 - 265 clases descubiertas y ejecutadas; 3.628 pruebas: 3.623 bien, 0 mal, 5 omitidas.
 - Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
