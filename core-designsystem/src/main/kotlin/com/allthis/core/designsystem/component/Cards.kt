@@ -34,10 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -73,7 +73,8 @@ fun Modifier.pressable(enabled: Boolean = true, role: Role? = Role.Button, onCli
     val haptics = LocalHapticFeedback.current
     val scale by animateFloatAsState(if (pressed && prefs.animationsEnabled) 0.97f else 1f, spring(stiffness = 700f), label = "press")
     return this
-        .scale(scale)
+        // Siempre en la cadena: «scale(1f)» no pone nada, y al aparecer y desaparecer dejaba sin fondo lo que se acababa de tocar.
+        .graphicsLayer { scaleX = scale; scaleY = scale }
         .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role) {
             if (prefs.hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
