@@ -39,8 +39,9 @@ import platform.Foundation.create
 
 /** La matriz [m] y la tabla [tone] sobre una imagen, para fotos y para vídeos. Actúa sobre los valores con su curva, no en luz lineal: el contexto trabaja en sRGB (fotos) o sin gestión de color (vídeos). */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-internal class ColorPass(private val m: FloatArray, tone: ToneMap?) {
-    private val cube = tone?.table?.let { l -> l.usePinned { NSData.create(bytes = it.addressOf(0), length = (l.size * 4).convert()) } }
+internal class ColorPass(private val m: FloatArray, table: FloatArray?) {
+    constructor(m: FloatArray, tone: ToneMap?) : this(m, tone?.table)
+    private val cube = table?.let { l -> l.usePinned { NSData.create(bytes = it.addressOf(0), length = (l.size * 4).convert()) } }
 
     fun on(img: CIImage): CIImage {
         val colored = if (m.contentEquals(PhotoColor.identity)) img else {

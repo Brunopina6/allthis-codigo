@@ -19,9 +19,11 @@ import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PictureInPicture
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -94,6 +96,7 @@ internal fun TopTools(desk: VideoDesk, canAdd: Boolean, go: (tab: String) -> Uni
     if (t != null) { val name = desk.nameOf(t); val i = desk.edit.tops.indexOfFirst { it.id == t.id }
         RowTool(Icons.Outlined.Schedule, "Cuándo se ve", "encima-tiempo", says = "Cuándo se ve y qué parte: $name") { go("tiempo") }
         RowTool(iconOf(ItemTool.SIZE, DesignItem(0, DesignKind.SHAPE, 0f, 0f, 1f, 1f)), "Tamaño y sitio", "encima-tamano", says = "Tamaño, sitio y giro: $name") { go("tamano") }
+        RowTool(Icons.Outlined.Wallpaper, "Quitar color", "encima-croma", says = "Quitar el color del fondo: $name") { go("croma") }
         RowTool(Icons.Outlined.CropFree, "Marco", "encima-marco", says = "Marco y esquinas: $name") { go("marco") }
         RowTool(Icons.Outlined.Layers, "Mezcla", "encima-mezcla", says = "Cómo se mezcla con lo de debajo: $name") { go("mezcla") }
         RowTool(Icons.Outlined.ContentCut, "Dividir", "encima-dividir", desk.canSplitTop, "Dividir aquí: $name") { desk.splitTop() }
@@ -117,7 +120,7 @@ internal fun AddAbove(on: Boolean, more: Boolean, add: (files: Boolean) -> Unit)
 @Composable
 internal fun TopPanel(desk: VideoDesk, tab: String) {
     val t = desk.top ?: return Aside("Elige un vídeo de los que van encima.", "encima-sin-elegir")
-    when (tab) { "tiempo" -> TopTime(desk, t); "velocidad" -> TopSpeed(desk, t); "sonido" -> TopSound(desk, t); "marco" -> TopBorder(desk, t); "mezcla" -> TopMixing(desk, t); else -> TopPlace(desk, t) }
+    when (tab) { "tiempo" -> TopTime(desk, t); "velocidad" -> TopSpeed(desk, t); "sonido" -> TopSound(desk, t); "marco" -> TopBorder(desk, t); "mezcla" -> TopMixing(desk, t); "croma" -> key(t.id) { HolePanel(desk, t) }; else -> TopPlace(desk, t) }
     if (desk.jam) TopNote(TOO_MANY, "encima-no-cabe")
 }
 private const val TOO_MANY = "Más allá no cabe: se juntarían más de ${VideoTop.TOGETHER} vídeos encima a la vez."

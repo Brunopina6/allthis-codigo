@@ -2,7 +2,9 @@ package com.allthis.ios.data
 
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -47,6 +49,11 @@ class CaseFrame(val at: Long, val corners: String, val number: Int, val light: I
         /** Rojo, verde y azul de esa imagen en un punto, en partes del ancho y del alto. */
         fun color(corners: String, n: Int, fx: Double, fy: Double): List<Int> { val row = if (fy < 0.3) 0 else if (fy > 0.7) 2 else -1; val col = if (fx < 0.3) 0 else if (fx > 0.7) 1 else -1
             return palette.getValue(if (row >= 0 && col >= 0) corners[row + col] else if (fy in 0.42..0.58 && fx in 0.1..0.9) (if ((n shr ((fx - 0.1) * 10).toInt().coerceIn(0, BITS - 1)) and 1 == 1) 'w' else 'k') else 'g') }
+        /** Lo mismo entre píxel y píxel, mezclando los cuatro de alrededor: así sale al ampliar la imagen. */
+        fun blend(corners: String, n: Int, fx: Double, fy: Double): List<Int> { val x = fx * W - 0.5; val y = fy * H - 0.5; val i = floor(x); val j = floor(y); val s = x - i; val t = y - j
+            fun px(a: Double, b: Double) = color(corners, n, (a.coerceIn(0.0, W - 1.0) + 0.5) / W, (b.coerceIn(0.0, H - 1.0) + 0.5) / H)
+            val l = listOf(px(i, j), px(i + 1, j), px(i, j + 1), px(i + 1, j + 1))
+            return List(3) { c -> ((l[0][c] * (1 - s) + l[1][c] * s) * (1 - t) + (l[2][c] * (1 - s) + l[3][c] * s) * t).roundToInt() } }
         /** Dónde se mira cada punto de [dots]. */
         fun spot(i: Int) = (i % COLS + 0.5) / COLS to (i / COLS + 0.5) / ROWS
         /** [pick]: rojo, verde y azul de un punto, en partes del ancho y del alto. */
@@ -93,6 +100,8 @@ interface VideoLab {
     fun export(plan: VideoPlan): CaseTake
     /** El archivo con [page] encima y los subtítulos [said], dibujados por el mismo código que en la app. */
     fun exportOver(plan: VideoPlan, page: DesignPage, said: CaptionSheet? = null): CaseTake
+    /** El color de la pantalla en un punto del archivo de [f], leído como al tocar su imagen en el editor. */
+    fun picked(f: CaseFilm, t: Long, x: Float, y: Float): Long
     /** Guarda una foto donde [exportOver] busca las de su página. */
     fun photo(name: String, png: ByteArray)
     /** Falso si el sonido de la vista previa a otra velocidad no se puede leer aquí: entonces se dice, y solo se mira el del archivo. */
@@ -341,12 +350,12 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     }
 
     /** Los efectos: uno por trozo, y lo que sale tiene que ser lo que dice su descripción en ese momento. */
-    private fun effects() { val kinds = FxKind.entries; val e = VideoEdit(kinds.mapIndexed { i, k -> val at = i % 5 / 5.0; clip(i + 1, a, at, at + 0.4).copy(fx = VideoFx(k, /* Con toda la fuerza, el centro de unos cuadros cae justo en el filo del dibujo de prueba y no se sabe qué color toca (52791275812). */ if (k == FxKind.PIXELS) 0.7f else 1f, /* Para que en su rato caiga uno. */ pace = if (k == FxKind.FLASH) 0.95f else 1f)) } + listOf(VideoFx(vignette = 1f), VideoFx(grain = 1f), null).mapIndexed { i, x -> clip(kinds.size + i + 1, a, 0.0, 0.4).copy(fx = x) }); val p = plan(e)
+    private fun effects() { val kinds = FxKind.entries; val e = VideoEdit(kinds.mapIndexed { i, k -> val at = i % 5 / 5.0; clip(i + 1, a, at, at + 0.4).copy(fx = VideoFx(k, /* Con toda la fuerza, el centro de unos cuadros cae justo en el filo del dibujo de prueba y no se sabe qué color toca (52791275812). */ if (k == FxKind.PIXELS) 0.7f else 1f, /* Para que en su rato caiga uno. */ pace = if (k == FxKind.FLASH) 0.95f else /* Que lata justo al empezar su trozo, y despacio, para que se note en más fotogramas. */ if (k == FxKind.PULSE) (i * 0.4 * 1.4).let { ceil(it * VideoFx.SLOW) / it + 1e-4 }.toFloat() else 1f)) } + listOf(VideoFx(vignette = 1f), VideoFx(grain = 1f), null).mapIndexed { i, x -> clip(kinds.size + i + 1, a, 0.0, 0.4).copy(fx = x) }); val p = plan(e)
         val names = kinds.map { it.label } + listOf("Bordes oscuros", "Grano", "Sin efecto")
         both("efectos", p) { n, k, _ -> val want = (p.duration.toDouble() / p.frame).roundToInt(); tell(k.frames.size in want - 1..want + 1, "$n: ${k.frames.size} fotogramas de $want"); val sheets = mutableMapOf<Pair<PhotoOverlay, Int>, FxMap.Sheet>()
             fun close(c: Int, w: Int) = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((w shr it) and 255)) <= 45 }
             p.parts.forEachIndexed { i, q -> val seen = k.frames.filter { it.at + 1 >= q.start && it.at + 1 < q.start + q.length }; var all = 0; var good = 0; var told = 0; var hit = 0; val greys = mutableListOf<Int>()
-                for (f in seen) { val num = ((q.from + f.at - q.start + 1) / p.frame).toInt(); val img: (Float, Float) -> Int = { u, w -> CaseFrame.color(a.corners, num, u.toDouble(), w.toDouble()).let { (c, d, b) -> (c shl 16) or (d shl 8) or b } }
+                for (f in seen) { val num = ((q.from + f.at - q.start + 1) / p.frame).toInt(); /* Moverla uno o dos píxeles deja los puntos en el filo, con el color a medias (52833121970). */ val slides = q.fx?.kind.let { it == FxKind.PULSE || it == FxKind.SHAKE }; val img: (Float, Float) -> Int = { u, w -> (if (slides) CaseFrame.blend(a.corners, num, u.toDouble(), w.toDouble()) else CaseFrame.color(a.corners, num, u.toDouble(), w.toDouble())).let { (c, d, b) -> (c shl 16) or (d shl 8) or b } }
                     val x = FxPaint((q.fx ?: VideoFx()).copy(grain = 0f).step(f.at, p.width / p.height.toFloat()), p.width, p.height, { o, s -> sheets.getOrPut(o to s) { FxMap.film(o, s, p.width, p.height) } }, img)
                     /* Lo que se lee es un píxel: se compara con su centro, no con su esquina. */ f.dots.forEachIndexed { d, c -> val (u, v) = CaseFrame.spot(d).let { (u, v) -> (((u * p.width).toInt() + 0.5f) / p.width) to (((v * p.height).toInt() + 0.5f) / p.height) }; val w = x.at(u, v); val plain = img(u, v); val ok = close(c, w); all++; if (ok) good++; if (!close(plain, w)) { told++; if (ok) hit++ }; if (CaseFrame.color(a.corners, 0, u.toDouble(), v.toDouble()) == CaseFrame.color(a.corners, 0, 0.5, 0.35)) greys += (c shr 8) and 255 } }
                 val mean = greys.average(); val spread = kotlin.math.sqrt(greys.sumOf { (it - mean) * (it - mean) } / greys.size.coerceAtLeast(1))
@@ -453,9 +462,32 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
                 tell(z.frames.size in 29..31 && z.frames.all { it.corners == a.corners && abs(it.light - 110) <= 5 }, "$n, $how: sin marco, solo las esquinas") } }
     }
 
+    /** A un vídeo de encima, que lo tapa todo, se le quita el verde de una esquina: ahí se ve el de debajo, y lo demás queda igual. Derecho, girado y con marco; quitando un gris; y con un filtro a la vez. */
+    private fun keyed() {
+        fun screen(v: Int) = (0..255).first { VideoTone.table[it] >= v }.toLong()
+        fun color(l: List<Int>) = 0xFF000000 or (screen(l[0]) shl 16) or (screen(l[1]) shl 8) or screen(l[2])
+        val dull = CaseFrame.color(b.corners, 0, 0.5, 0.2); val leaf = CaseFrame.color(b.corners, 0, 0.9, 0.9); val green = VideoHole(color(leaf), 0.4f, 0.1f, 0f); val grey = VideoHole(color(dull), 0.2f, 0f)
+        // El color que se toca en su imagen es el de la pantalla: pasado a los de un vídeo, tiene que ser el que se grabó. Si iOS lo diera ya pasado, quedaría unos diez más bajo.
+        for ((n, x, y) in listOf(Triple("verde", 0.9, 0.9), Triple("gris", 0.5, 0.2))) { val l = CaseFrame.color(b.corners, 0, x, y); val c = lab.picked(b, s / 2, x.toFloat(), y.toFloat()); val got = listOf(16, 8, 0).map { VideoTone.table[((c shr it) and 255).toInt()] }; tell(got.zip(l).all { (g, w) -> abs(g - w) <= 6 }, "quitar un color, tocarlo: el $n se lee como $got, y es $l") }
+        fun one(h: VideoHole?, turn: Float = 0f, edge: Float = 0f, dye: PhotoEdit? = null) = VideoTop(clip(2, b, 0.0, 0.5).copy(volume = 0f, color = dye), 1, 0, 0.5f, 0.5f, 1f, turn, border = edge, ink = 0xFFFFFFFF, hole = h)
+        // Debajo, dos vídeos multiplicados: su gris es otro, y si no se quitara nada se notaría en todos los puntos.
+        val dyed = PhotoEdit(exposure = 0.3f); val under = clip(1, a, 0.0, 0.5); val dark = VideoTop(clip(1, c, 0.0, 0.5).copy(volume = 0f), 1, 0, 0.5f, 0.5f, 1f, mix = TopMix.MULTIPLY)
+        for ((what, o) in listOf("verde" to one(green), "verde, del revés" to one(green, 180f), "verde, con marco" to one(green, 0f, VideoTop.THICK), "gris" to one(grey), "verde y con más brillo" to one(green, dye = dyed))) { val p = plan(VideoEdit(listOf(under), tops = listOf(dark, o))); val map = HoleMap(o.hole!!, o.clip.color); val out = FloatArray(4)
+            for ((how, k) in listOf("vista previa" to lab.preview(listOf(p)).single(), "exportado" to lab.export(p))) { var every = 0; var good = 0; var open = 0; var shut = 0; var edge = 0; var white = 0
+                for (f in k.frames) { val n = ((f.at + p.frame / 2) / p.frame).toInt(); f.dots.forEachIndexed { d, c0 -> val (x, y) = CaseFrame.spot(d); val turned = o.angle != 0f; val u = if (turned) 1 - x else x; val v = if (turned) 1 - y else y; val seen = listOf(16, 8, 0).map { (c0 shr it) and 255 }
+                    // Pegado al canto del marco, no se mira: la compresión mezcla.
+                    val deep = minOf(minOf(x, 1 - x) * CaseFrame.W, minOf(y, 1 - y) * CaseFrame.H) - o.border * CaseFrame.H
+                    if (o.border > 0f && abs(deep) < 10) return@forEachIndexed; if (o.border > 0f && deep < 0) { edge++; if (seen.all { it > 225 }) white++; return@forEachIndexed }
+                    val low = CaseFrame.color(a.corners, n, x, y).zip(CaseFrame.color(c.corners, n, x, y)) { q, w -> q * w / 255 }; val top = CaseFrame.color(b.corners, n, u, v); map.at(top[0] / 255f, top[1] / 255f, top[2] / 255f, out); val want = low.mapIndexed { i, q -> (out[i] * 255 * out[3] + q * (1 - out[3])).roundToInt() }
+                    // Solo cuenta como quitado donde lo de debajo es distinto.
+                    val apart = low.indices.any { abs(low[it] - out[it] * 255) > 50 }; every++; if (seen.zip(want).all { (q, w) -> abs(q - w) <= 30 }) { good++; if (apart && out[3] < 0.05f) open++; if (out[3] > 0.95f) shut++ } } }
+                tell(k.frames.size in 14..16 && good * 100 >= every * 92 && open >= (if (o.border > 0f) 10 else 30) && shut > 30, "quitar un color, $how: $what: coincide el ${good * 100 / every.coerceAtLeast(1)} % de $every puntos, $open de lo que se quita y $shut de lo que se queda")
+                if (o.border > 0f) tell(edge > 100 && white * 100 >= edge * 95, "quitar un color, $how: $what: el marco sigue entero ($white de $edge puntos)") } }
+    }
+
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "quitar un color" to ::keyed, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

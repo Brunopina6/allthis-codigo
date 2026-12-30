@@ -84,6 +84,12 @@ Bruno confirma que Device Tools funciona con su TV; eso no valida cada función.
 | Historial | Solo cambios de aplicaciones | El resto de acciones |
 | Pro, comprar, restaurar compra | No | Nada: todo está incluido |
 
+Añadido el 30-dic por la noche, solo en las muestras:
+- **Fondo de atardecer**, además del azul/naranja: de índigo a naranja, con los tonos medidos en un cielo. Solo cambian el fondo y la letra que va encima.
+- **Al pulsar:** vibración breve al bajar el dedo; en las listas que se deslizan, al soltar. La cruceta se inclina hacia donde se aprieta y el OK se hunde; vuelven al soltar. Los demás solo se oscurecen.
+- **Ajustes:** «Respuesta háptica» y «Animaciones» de AllThis. Sin animaciones no hay movimiento, solo cambio de tono.
+- **Al conectarlo:** la app ya vibra al enviar cada tecla, y hay que dejar una sola vibración. AllThis no lee «Reducir movimiento» del iPhone: hay que añadirlo.
+
 Orden: capturas y permiso explícito de Bruno; hasta entonces no se conecta ni cambia nada en la app. Después, Mando, Estado y Herramientas. Se conservan las confirmaciones y todas las funciones actuales.
 
 ## Pantalla en directo y ratón (scrcpy)

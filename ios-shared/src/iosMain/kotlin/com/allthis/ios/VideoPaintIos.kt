@@ -68,8 +68,9 @@ internal object VideoTrash { private val waste = VideoWaste(VideoWaste.MOST)
 /** Las tablas de color de un montaje. Cada una son 4 MB, y al mover un mando se pide una nueva a cada paso: se guardan solo las últimas, las que caben en un tramo y el siguiente. */
 internal class VideoPasses {
     private val lock = NSLock()
-    private val made = VideoReserve<PhotoEdit, ColorPass>(2 * (2 + VideoTop.TOGETHER)) { ColorPass(PhotoColor.first(it), ToneMap.of(it)) }
-    fun get(e: PhotoEdit): ColorPass { lock.lock(); try { return made[e] } finally { lock.unlock() } }
+    private val made = VideoReserve<VideoDye, ColorPass>(2 * (2 + VideoTop.TOGETHER)) { d -> val c = d.color ?: PhotoEdit(); d.hole?.let { ColorPass(PhotoColor.identity, HoleMap(it, d.color).table) } ?: ColorPass(PhotoColor.first(c), ToneMap.of(c)) }
+    fun get(e: PhotoEdit): ColorPass = get(VideoDye(e))
+    fun get(e: VideoDye): ColorPass { lock.lock(); try { return made[e] } finally { lock.unlock() } }
 }
 
 /** Los dibujos de las capas en un montaje de [width] × [height]. Uno a pantalla completa en 4K son 33 MB: se guardan solo los [most] últimos, los de ahora y los siguientes. */
@@ -125,7 +126,7 @@ internal class VideoBase(val track: Int, val part: VideoPlan.Part, val put: CVal
  * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: los colores que harán falta después. [leaving]: durante una transición, el trozo que sale. [tops]: los vídeos que van encima, de atrás hacia delante; por debajo de las capas. [ids]: las capas que van encima durante todo este tramo, que puede ser solo una parte del trozo. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
  */
 @OptIn(ExperimentalForeignApi::class)
-class VideoJob internal constructor(private val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: List<PhotoEdit>, private val passes: VideoPasses, private val shot: VideoShot, private val stamps: VideoStamps?, private val tops: List<VideoTopJob>, private val leaving: VideoBase? = null, /** Lo que dura un fotograma. */ private val frame: Long = 0, private val films: VideoFilms = VideoFilms(), /** El trozo que viene después, para tener listas sus hojas. */ private val after: VideoPlan.Part? = null, /** Las animaciones de las capas de este tramo y del siguiente, por su número. */ private val acts: Map<Int, VideoPlan.Over> = emptyMap(), nextShot: VideoShot? = null) {
+class VideoJob internal constructor(private val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: List<VideoDye>, private val passes: VideoPasses, private val shot: VideoShot, private val stamps: VideoStamps?, private val tops: List<VideoTopJob>, private val leaving: VideoBase? = null, /** Lo que dura un fotograma. */ private val frame: Long = 0, private val films: VideoFilms = VideoFilms(), /** El trozo que viene después, para tener listas sus hojas. */ private val after: VideoPlan.Part? = null, /** Las animaciones de las capas de este tramo y del siguiente, por su número. */ private val acts: Map<Int, VideoPlan.Over> = emptyMap(), nextShot: VideoShot? = null) {
     private val runs = shot.runs; private val nextRuns = nextShot?.runs.orEmpty(); private val nextStart = nextShot?.start ?: 0
     /** Las pistas que hacen falta: AVFoundation no entrega las demás. */
     val tracks: List<Int> get() = (tops.map { it.track } + listOfNotNull(leaving?.track) + track).distinct()
@@ -263,7 +264,10 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
     private fun framed(img: CIImage, t: VideoPlan.Top, k: Double): CIImage { val box = img.extent; val b = t.border * k; val c = t.corner * k; val hole = round(box, b, c, CIColor.whiteColor) ?: return img
         val cut = img.imageByApplyingFilter("CISourceInCompositing", withInputParameters = mapOf<Any?, Any?>("inputBackgroundImage" to hole)); if (b <= 0) return cut
         fun part(n: Int) = ((t.ink shr n) and 255) / 255.0
-        return round(box, 0.0, c, CIColor.colorWithRed(part(16), green = part(8), blue = part(0)))?.let(cut::imageByCompositingOverImage) ?: cut }
+        val back = round(box, 0.0, c, CIColor.colorWithRed(part(16), green = part(8), blue = part(0))) ?: return cut
+        if (t.hole == null) return cut.imageByCompositingOverImage(back)
+        // Sin una parte de la imagen, el marco no puede ir entero por debajo: se vería por el hueco. Va solo alrededor, y se suman: en su borde, lo que le falta a uno lo tiene el otro.
+        return back.imageByApplyingFilter("CISourceOutCompositing", withInputParameters = mapOf<Any?, Any?>("inputBackgroundImage" to hole)).imageByApplyingFilter("CIAdditionCompositing", withInputParameters = mapOf<Any?, Any?>("inputBackgroundImage" to cut)) }
 
     /** La capa de los dibujos [sheets], ya en su sitio, como dice [step]: cada trozo aparte, de atrás hacia delante. Lo mismo que hace la pantalla (LayerMotion.kt), con Core Image, que cuenta desde abajo. */
     private fun moved(made: VideoStamps.Made, p: VideoPiece, step: LayerStep, move: LayerMove): List<CIImage> {
@@ -289,9 +293,9 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
 
     /** Un vídeo de encima, con su color, su marco y su opacidad. */
     private fun above(t: VideoTopJob, src: CIImage, kx: Double, ky: Double): CIImage {
-        // Con marco, primero derecho y con él puesto, y después se gira todo junto.
-        val bare = t.top.border <= 0f && t.top.corner <= 0f; val img = placed(src, t.top.part, t.put, t.wide, t.tall, if (bare) t.top.angle else 0f, kx, ky)
-        val dyed = (t.top.part.color?.let(passes::get)?.on(img)?.imageByCroppingToRect(img.extent) ?: img).let { if (bare) it else { val f = framed(it, t.top, minOf(kx, ky)); if (t.top.angle == 0f) f else f.imageByApplyingTransform(spin(t.top.part, t.top.angle, kx, ky), highQualityDownsample = true) } }
+        // Con marco o quitándole un color, primero derecho y con ello hecho, y después se gira todo junto.
+        val edged = t.top.border > 0f || t.top.corner > 0f; val bare = !edged && t.top.hole == null; val img = placed(src, t.top.part, t.put, t.wide, t.tall, if (bare) t.top.angle else 0f, kx, ky)
+        val dyed = (t.top.dye?.let(passes::get)?.on(img)?.imageByCroppingToRect(img.extent) ?: img).let { if (bare) it else { val f = if (edged) framed(it, t.top, minOf(kx, ky)) else it; if (t.top.angle == 0f) f else f.imageByApplyingTransform(spin(t.top.part, t.top.angle, kx, ky), highQualityDownsample = true) } }
         return if (t.top.alpha >= 1f) dyed else dyed.imageByApplyingFilter("CIColorMatrix", withInputParameters = mapOf<Any?, Any?>("inputAVector" to CIVector.vectorWithX(0.0, Y = 0.0, Z = 0.0, W = t.top.alpha.toDouble())))
     }
 

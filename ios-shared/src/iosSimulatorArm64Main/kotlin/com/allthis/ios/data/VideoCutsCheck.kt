@@ -104,6 +104,7 @@ object VideoCutsCheck {
         /** Leer entero un montaje a otra velocidad pasa por el mezclador que se adelanta (52423345514); el reproductor va a la hora del reloj y no usa ese. */
         override val hearsSpeed get() = false
         override fun source(f: CaseFilm) = read(asset(f.file), null, null, null)
+        override fun picked(f: CaseFilm, t: Long, x: Float, y: Float) = com.allthis.ios.ui.shoot("$dir/${f.file}", t) { true }.at(x, y)
 
         override fun exportOver(plan: VideoPlan, page: DesignPage, said: CaptionSheet?): CaseTake { val (draw, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", page, plan.width, plan.height, plan.shots.map { it.ids }.distinct(), said, plan.shots.map { it.moving }) }; return out(plan, draw ?: error("no se dibuja: $no")) }
         override fun photo(name: String, png: ByteArray) { val to = PhotoProjects.dir("prueba"); NSFileManager.defaultManager.createDirectoryAtPath(to, withIntermediateDirectories = true, attributes = null, error = null); check(AppDisk.writeBytes("$to/$name", png)) { "no se puede escribir $name" } }

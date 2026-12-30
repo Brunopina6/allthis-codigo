@@ -47,12 +47,15 @@ internal class VideoFicticio : VideoFake {
     /** Dónde se habla en cualquier audio, en segundos; null si no se puede leer. */
     var habla: List<ClosedFloatingPointRange<Double>>? = listOf(1.0..3.0)
     override fun levels(path: String, step: Long): List<Float>? = habla?.let { h -> (0 until sound(path).first!! / step).map { i -> val t = (i + 0.5) * step / S; if (h.any { t in it }) -20f else -70f } }
+    /** Dibuja encima de cada fotograma. */
+    var pinta: ((BufferedImage) -> Unit)? = null
     override fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) {
         val s = info(path).first!!; val tono = File(path).readText().split(';').getOrNull(5)?.toFloatOrNull() ?: 0.55f
         if (times.size == 1) muestras.incrementAndGet() else lados += side
         for (t in times) { if (!go()) return; check(t in 0 until s.duration) { "$t de ${s.duration}" }; pedidas += path.substringAfterLast('/') to t
             val k = side / maxOf(s.width, s.height).toFloat(); val im = BufferedImage((s.width * k).toInt(), (s.height * k).toInt(), BufferedImage.TYPE_INT_RGB)
             im.createGraphics().apply { color = Color.getHSBColor(tono, 0.45f, 0.45f + 0.4f * t / s.duration); fillRect(0, 0, im.width, im.height); color = Color.WHITE; font = Font("SansSerif", Font.BOLD, im.height / 4); drawString(VideoTime.text(t).dropLast(2), im.width / 8, im.height * 5 / 8); dispose() }
+            pinta?.invoke(im)
             each(t, ByteArrayOutputStream().also { ImageIO.write(im, "jpg", it) }.toByteArray()) }
     }
     /** Lo dibujado encima en la última exportación, por capas. */

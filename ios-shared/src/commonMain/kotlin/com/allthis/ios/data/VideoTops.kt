@@ -1,5 +1,7 @@
 package com.allthis.ios.data
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.max
@@ -12,6 +14,7 @@ import kotlin.math.roundToLong
  * Un vídeo encima de los demás. [clip] es un trozo como los de abajo (archivo, recorte, velocidad, sonido, color, vueltas y espejo). Empieza cuando se llega al momento [at] del
  * trozo [on], como una capa ([VideoSpan]). No alarga el vídeo: lo que se salga por el final ni se ve ni se oye.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class VideoTop(
     val clip: VideoClip, val on: Int, val at: Long,
@@ -21,10 +24,11 @@ data class VideoTop(
     val mix: TopMix = TopMix.NORMAL,
     /** Grosor del marco, en partes de su lado corto; va por dentro, así que no cambia lo que mide. */ val border: Float = 0f, val ink: Long = 0xFFFFFFFF,
     /** 0, esquinas rectas; 1, tan redondas como se puede. */ val corner: Float = 0f,
+    /** El color que se le quita (croma). */ @EncodeDefault(EncodeDefault.Mode.NEVER) val hole: VideoHole? = null,
 ) {
     val id: Int get() = clip.id
     internal val span get() = VideoSpan(clip.id, on, at, clip.length)
-    fun clamped() = copy(clip = clip.clamped().copy(pass = null, fx = null, fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f), x = x.ok(0f, 1f, 0.5f), y = y.ok(0f, 1f, 0.5f), size = size.ok(SMALL, BIG, FIRST), angle = if (angle.isNaN() || angle.isInfinite()) 0f else (angle + 180f).mod(360f) - 180f, alpha = alpha.ok(0f, 1f, 1f), border = border.ok(0f, THICK, 0f), corner = corner.ok(0f, 1f, 0f))
+    fun clamped() = copy(clip = clip.clamped().copy(pass = null, fx = null, fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f), x = x.ok(0f, 1f, 0.5f), y = y.ok(0f, 1f, 0.5f), size = size.ok(SMALL, BIG, FIRST), angle = if (angle.isNaN() || angle.isInfinite()) 0f else (angle + 180f).mod(360f) - 180f, alpha = alpha.ok(0f, 1f, 1f), border = border.ok(0f, THICK, 0f), corner = corner.ok(0f, 1f, 0f), hole = hole?.clamped())
     /** Como recién puesto, sin tocar su marco ni cómo se mezcla. */
     fun fresh() = copy(x = 0.5f, y = 0.5f, size = FIRST, angle = 0f, alpha = 1f)
     private fun Float.ok(a: Float, b: Float, d: Float) = if (isNaN()) d else coerceIn(a, b)
@@ -118,5 +122,5 @@ internal fun VideoEdit.above(sources: Map<String, VideoSource>, w: Int, h: Int, 
     // Empieza y acaba en un fotograma, como las capas, pero nunca más allá de lo que hay en el archivo: ahí no se vería nada.
     val left = ((s.duration - c.from) / c.speed.toDouble()).toLong(); val long = if (b - a <= left) b - a else left / frame * frame; if (long <= 0) return@mapNotNull null
     val (pw, ph) = t.box(s, w, h); val sound = Swell(c.fadeIn, c.fadeOut, long, c.slope)
-    VideoPlan.Top(t.id, VideoPlan.Part(c.file, a, long, c.from, min(c.source(long), s.duration), t.x * w - pw / 2, t.y * h - ph / 2, pw, ph, c.volume, c.turns, c.flip, sound.up, sound.down, c.slope, c.color, low), t.angle, t.alpha, t.mix, min(pw, ph) * t.border, t.ink, min(pw, ph) / 2 * t.corner)
+    VideoPlan.Top(t.id, VideoPlan.Part(c.file, a, long, c.from, min(c.source(long), s.duration), t.x * w - pw / 2, t.y * h - ph / 2, pw, ph, c.volume, c.turns, c.flip, sound.up, sound.down, c.slope, c.color, low), t.angle, t.alpha, t.mix, min(pw, ph) * t.border, t.ink, min(pw, ph) / 2 * t.corner, t.hole)
 }

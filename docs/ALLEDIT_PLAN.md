@@ -43,7 +43,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Silenciar trozo, volumen, fundidos | Bien en simulador (52462704818); la IPA 0.21.0 aún lleva los fallos | Próxima IPA y oírlo en iPhone |
 | 5 | Audio: música | A medias: varios sonidos, moverlos, recortarlos y dividirlos (4c; bien en simulador, no en la IPA); repetirlos (4d, en el PC) | Oírlo en iPhone |
 | 5 | Audio: grabar voz | Hecho en el PC (4e), sin probar con un micrófono de verdad | Voz en su sitio, con el retardo medido en iPhone |
-| 5 | Texto y títulos animados | Hecho en el PC, quieto (4f), animado (5a) y por puntos (5b); lo animado, bien en simulador; los puntos allí y todo en iPhone, pendientes | Lo exportado coincide con la vista previa |
+| 5 | Texto y títulos animados | Hecho en el PC, quieto (4f), animado (5a) y por puntos (5b); todo ello, bien en simulador; en iPhone, pendiente | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Foto (4f) y vídeo (4g), hechas en el PC | Mover, escalar y tiempo propio; máximo de capas medido |
 | 6 | Pegatinas y efectos en vídeo | Pegatinas (4f) y 23 efectos, hechos en el PC; efectos en simulador e iPhone, pendientes | Usan el catálogo de AllThis |
 | — | Transiciones | 15 hechas en el PC (4h); simulador e iPhone, pendientes | Solapan y acortan el total, que se enseña |
@@ -53,7 +53,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 6 | Subtítulos automáticos editables | Investigar (Speech en el propio iPhone) | Español sin red, tiempos medidos, siempre editables; a mano si no se puede |
 | 5 | Portada | Pendiente (E11) | Fotograma exacto con su color y encuadre |
 | 1, 2 | Montaje automático | Depende de fotos como trozo y transiciones | Reglas propias; deja un proyecto normal y editable |
-| — | Croma y fotogramas clave | Croma, pendiente (4i). Fotogramas clave, hechos en el PC para textos y capas (5b); en el vídeo no | Según el plan general |
+| — | Croma y fotogramas clave | Croma, hecho en el PC para vídeos de encima (4i); simulador e iPhone, pendientes. Fotogramas clave, hechos en el PC para textos y capas (5b); en el vídeo no | Según el plan general |
 
 ### Editor de foto (facilidad de CapCut + lienzo de Canva)
 
@@ -249,7 +249,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Editor | Falta | Qué se reutiliza | Entrega |
 |---|---|---|---|
 | Vídeo | Transiciones: probarlas en el simulador y en el iPhone; más tipos | Pintor propio | 4h, hechas en el PC |
-| Vídeo | Croma | Tablas de color, cuando guarden la transparencia | 4i |
+| Vídeo | Croma: probarlo en el simulador y en el iPhone; también en fotos de encima | Tabla de color con transparencia | 4i, hecho en el PC para vídeos |
 | Vídeo | Separar el sonido, sacar el audio de otro vídeo, puntos de volumen, ecualizador | Tramos de volumen | 4j |
 | Vídeo | Fotogramas clave con aceleración, títulos animados, curvas de velocidad | Encuadre, curvas y textos de Diseño | Bloque 5 |
 | Vídeo | Subtítulos a mano, con estilo y siempre editables | Texto de 4f | 4s, tras 4f |
@@ -383,7 +383,7 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Límites:** ni en subtítulos ni en vídeos de encima. Los fotogramas clave van aparte (5b). Un texto de más de 80 letras va por palabras o por líneas. Con sombra, desenfoque o contorno, letra a letra puede verse un trozo de la letra vecina mientras se mueve. Si se mueven a la vez varias cosas muy grandes, pierden detalle y se avisa. Sin medir cuánto cuestan en un iPhone.
 - **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «animaciones»: compara el archivo con lo que dibuja la pantalla.
 
-### Puntos: fotogramas clave en textos y capas (bloque 5b, hecho en el PC el 30-dic; simulador e iPhone, pendientes)
+### Puntos: fotogramas clave en textos y capas (bloque 5b, hecho en el PC y bien en simulador el 30-dic; iPhone, pendiente)
 
 - **Recorrido:** tocar un texto, pegatina, forma o foto de encima → «Animación» → «Puntos» → parar el vídeo en un momento → «Poner punto» → ir a otro → arrastrar la capa o usar los controles → «Ver» → deshacer → exportar.
 - **En cada punto:** sitio, tamaño, giro y opacidad. Mover la capa donde no hay punto crea uno, y la capa de partida no cambia. También fuera de «Puntos»: una capa que ya los lleva se coge donde se ve, y al arrastrarla queda un punto ahí.
@@ -392,6 +392,14 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Guardado:** un proyecto con puntos pasa a la versión 12; una AllThis anterior no lo abre y no lo toca.
 - **Límites:** ni en subtítulos, ni en vídeos de encima, ni en los trozos del vídeo. Hasta 40 puntos por capa. Sin curvas dibujadas a mano. Lo ampliado se dibuja al triple como mucho; de ahí en adelante pierde detalle. Con varias cosas sueltas elegidas a la vez se mueven enteras, sin crear puntos. Al juntar capas, el conjunto lleva un solo camino: el de la primera que tenga. Sin medir cuánto cuesta en un iPhone.
 - **Prueba:** cuentas, guardado y pantalla en el PC (`PuntosClaveTest`). En el simulador irá en el caso «animaciones», con un camino por cada ritmo.
+
+### 4i · Quitar un color, o croma (hecho en el PC el 30-dic; simulador e iPhone, pendientes)
+
+- **Recorrido:** «Encima» → un vídeo de encima → «Quitar color» → «Quitar el fondo», o tocar otro color en su imagen o en los botones → «Cuánto quita», «Borde suave» y «Limpiar el reflejo». «Volver a poner el color» lo deshace.
+- **Qué hace:** donde estaba ese color se ve lo de debajo. Se puede juntar con el filtro, el marco, el giro, la mezcla y la opacidad de ese vídeo.
+- **Cómo:** el color quitado y el filtro van en una sola tabla, la misma en la vista previa y al exportar. Lo blanco, lo gris y lo negro no se transparentan al quitar un color vivo.
+- **Guardado:** versión 13 solo si se quita algún color.
+- **Límites:** solo vídeos de encima, dos a la vez como mucho; ni fotos ni el vídeo principal. Es un color, no un recorte de la persona: lo que tenga ese mismo color también se va. Una pared marrón claro no se separa de la piel. Pelo fino, sombras fuertes y HDR, sin probar. Lo que cuesta en memoria y tiempo, sin medir.
 
 ### Referencias propuestas por Bruno el 29-dic, solo para evaluar
 

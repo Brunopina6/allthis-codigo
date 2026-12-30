@@ -1,5 +1,20 @@
 # Progreso
 
+## 30-dic-2026 · Vídeo: quitar un color, o croma (4i) (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** «Encima» → un vídeo de encima → «Quitar color» → «Quitar el fondo», o tocar otro color → tres mandos para afinar. Se guarda, se deshace y se exporta.
+- **Guardado:** versión 13 solo si se quita algún color.
+- **Pruebas en el PC:** `QuitarColorTest`, 11 bien. Las 65 clases de vídeo, foto, diseño y AllEdit, bien. Capturas a 320 y 430, con letra al 100 y al 200 %.
+- **Caso «quitar un color» para el simulador:** derecho, girado, con marco, un gris y con más brillo; y que el color tocado en la imagen sea el que se grabó. Con un motor de mentira nota si no se quita, si se quita de más, si falta el marco o si el color llega convertido dos veces.
+- **Revisión independiente:** ocho avisos leyendo el código, ninguno grave, los ocho atendidos. Al subir «Cuánto quita» la ropa blanca, gris o negra se transparentaba; una pared crema recién tocada se llevaba la piel; abierto mientras se reproduce, el panel no encontraba el fondo; al arrastrar la línea de tiempo se acumulaban lecturas; y dos casos de prueba pasaban sin mirar lo importante. La unión del marco en las esquinas se ha cambiado y el color tocado tiene su caso, pero las dos cosas solo se ven en iOS.
+- **Límites:** solo vídeos de encima; una pared marrón claro no se separa de la piel; memoria y tiempo, sin medir. iPhone 13 Pro Max, pendiente.
+
+## 30-dic-2026 · Movimiento por puntos en el iPhone simulado: bien; un caso en rojo, por la prueba
+- Ejecución [52833121970](https://github.com/Brunopina6/allthis-codigo/actions/runs/52833121970) sobre `530823e`, coste cero. Sin IPA ni versión publicada.
+- **Bien:** las cinco maneras de ir de un punto a otro (98 a 100 %), «Mosaico», «Colores separados» y «música más baja», que en la anterior tuvo un fotograma corrido y no se ha repetido; su causa sigue sin saberse.
+- **«Latido», mal por la prueba:** coincidía el 36 % de 30 puntos. Mueve la imagen dos píxeles como mucho, y ahí iOS mezcla los píxeles vecinos. Imitándolo en el PC salen los mismos números. Ahora la cuenta mezcla igual y el latido cae dentro de su trozo: 105 puntos, 100 % en el PC. La app no cambia. Falta repetirlo en el simulador.
+- **Sin probar:** el sonido de la vista previa a otra velocidad, seis casos.
+- **Memoria máxima al exportar 4K en el simulador:** un vídeo, 940 MB; dos trozos, 1.152; con efectos, 1.525; con transición, 1.606; efectos y transición, 1.634; con dos vídeos, una foto y una forma encima, 1.682. No dice cómo irá en el iPhone 13 Pro Max, pendiente.
+
 ## 30-dic-2026 · Batería entera sobre `b642555`, con movimiento por puntos, antes del iPhone simulado
 - 274 clases descubiertas y ejecutadas; 3.731 pruebas: 3.726 bien, 0 mal, 5 omitidas.
 - Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
