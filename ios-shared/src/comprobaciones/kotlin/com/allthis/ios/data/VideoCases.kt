@@ -88,8 +88,8 @@ interface VideoLab {
     /** La vista previa de los primeros y, sin volver a cargar, la de cada uno de los demás, que tienen los mismos cortes. */
     fun preview(plans: List<VideoPlan>): List<CaseTake>
     fun export(plan: VideoPlan): CaseTake
-    /** El archivo con [page] encima, dibujada por el mismo código que en la app. */
-    fun exportOver(plan: VideoPlan, page: DesignPage): CaseTake
+    /** El archivo con [page] encima y los subtítulos [said], dibujados por el mismo código que en la app. */
+    fun exportOver(plan: VideoPlan, page: DesignPage, said: CaptionSheet? = null): CaseTake
     /** Guarda una foto donde [exportOver] busca las de su página. */
     fun photo(name: String, png: ByteArray)
     /** Falso si el sonido de la vista previa a otra velocidad no se puede leer aquí: entonces se dice, y solo se mira el del archivo. */
@@ -300,6 +300,18 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         heard("encima", p, out, 30)
     }
 
+    /** Los subtítulos: abajo, justo mientras les toca (también a caballo de un corte y uno detrás de otro), y sin nada más encima. Su fondo claro sube la luz de abajo en medio. */
+    private fun captioned() {
+        val clips = listOf(clip(1, a, 0.0, 1.0), clip(2, b, 0.0, 1.0), clip(3, c, 0.0, 1.0)); val text = "l        l"
+        val e = VideoEdit(clips).withCues(listOf(SubtitleCue(s / 2, s + s / 2, text), SubtitleCue(s + s / 2, 2 * s, text))).first.styleCaptions(CaptionStyle(size = CaptionStyle.BIG, ink = 0xFF000000))
+        val p = plan(e); val out = lab.exportOver(p, e.sheet(p), e.captionSheet); val bare = lab.export(p.copy(over = emptyList())); seen("subtítulos", p, out)
+        val (on, off) = out.frames.zip(bare.frames).partition { it.first.at + 1 >= s / 2 && it.first.at + 1 < 2 * s }
+        tell(out.frames.size == bare.frames.size && on.size in 44..46, "subtítulos: ${out.frames.size} fotogramas, y se ven en ${on.size} de 45")
+        tell(on.isNotEmpty() && on.all { (x, y) -> x.light - y.light > 50 }, "subtítulos: su fondo se ve abajo todo su rato (la luz pasa de ${on.firstOrNull()?.second?.light} a ${on.minOfOrNull { it.first.light }} como poco)")
+        tell(off.isNotEmpty() && off.all { (x, y) -> abs(x.light - y.light) <= 6 }, "subtítulos: fuera de su rato no hay nada (hasta ${off.maxOfOrNull { (x, y) -> abs(x.light - y.light) }})")
+        heard("subtítulos", p, out, 30)
+    }
+
     /** Una foto encima: la que lo tapa todo se ve entera, del derecho y con sus grises, justo mientras le toca; la pequeña, en su sitio, sin tocar lo demás. */
     private fun pictured() {
         val w = CaseFrame.W; val h = CaseFrame.H; val base = PhotoLayers.page(w, h); lab.photo("fondo-1-1.png", CasePng.of(w, h, CaseFrame.paint("YBGR", 77)))
@@ -361,7 +373,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "vídeo encima" to ::above, "mezcla y marco" to ::mixing)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

@@ -3,6 +3,7 @@ package com.allthis.ios.data
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -39,6 +40,8 @@ data class VideoCaptions(val lines: List<VideoCaption>, val style: CaptionStyle 
         private const val HIGHEST = 400_000_000
         /** Lo que dura uno recién escrito. */
         const val FIRST = 2 * VideoTime.SECOND
+        /** Las letras que da tiempo a leer en un segundo, sin prisa. */
+        const val LETTERS = 15
         /** Solo los que se entienden; null si no queda ninguno: entonces no se escribe. */
         internal fun clean(l: List<VideoCaption>, style: CaptionStyle): VideoCaptions? { val seen = mutableSetOf<Int>()
             return l.mapNotNull { c -> val t = Subtitles.tidy(c.text); if (t.isEmpty() || c.id !in 1..HIGHEST || !seen.add(c.id)) null else c.copy(text = Designs.cut(t, Subtitles.LONGEST), at = max(0, c.at), length = c.length.coerceIn(VideoClip.LEAST, VideoSpan.ENDLESS)) }
@@ -77,10 +80,12 @@ private fun VideoEdit.nextCaption() = (captions?.lines?.maxOfOrNull { it.id } ?:
 /** El [id], de [a] a [b] del resultado. */
 private fun VideoEdit.timed(id: Int, a: Long, b: Long) = hook(a)?.let { (c, at) -> line(id) { it.copy(clip = c, at = at, length = b - a) } } ?: this
 
+/** Hasta cuándo duraría uno nuevo en [t] que diga [text]: lo que se tarda en leerlo, sin llegar al siguiente. Null si ahí no cabe otro. */
+fun VideoEdit.captionEnd(t: Long, text: String): Long? { val a = t.coerceIn(0, lastSpot); if (clips.isEmpty() || (captions?.lines?.size ?: 0) >= VideoCaptions.MOST || captionAt(a) != null) return null
+    val end = min(shownCaptions.firstOrNull { it.from > a }?.from ?: duration, a + max(VideoCaptions.FIRST, text.length * VideoTime.SECOND / VideoCaptions.LETTERS)); return end.takeIf { it - a >= VideoClip.LEAST } }
 /** Uno nuevo en [t], que acaba antes del siguiente. Devuelve también su número. Null si ya hay otro ahí, no cabe o no dice nada. */
 fun VideoEdit.addCaption(t: Long, text: String): Pair<VideoEdit, Int>? {
-    val a = t.coerceIn(0, lastSpot); val (c, at) = hook(a) ?: return null; if (Subtitles.tidy(text).isEmpty() || (captions?.lines?.size ?: 0) >= VideoCaptions.MOST || captionAt(a) != null) return null
-    val end = min(shownCaptions.firstOrNull { it.from > a }?.from ?: duration, a + VideoCaptions.FIRST); if (end - a < VideoClip.LEAST) return null
+    val a = t.coerceIn(0, lastSpot); val (c, at) = hook(a) ?: return null; if (Subtitles.tidy(text).isEmpty()) return null; val end = captionEnd(a, text) ?: return null
     val id = nextCaption(); return lined(captions?.lines.orEmpty() + VideoCaption(id, c, at, end - a, text)) to id
 }
 /** Lo que dice [id]. Vacío no se cambia: para quitarlo está [removeCaption]. */
@@ -96,6 +101,15 @@ fun VideoEdit.trimCaption(id: Int, left: Boolean, t: Long): VideoEdit { val l = 
 fun VideoEdit.placeCaption(id: Int, t: Long): VideoEdit { val l = shownCaptions; val i = shown(id) ?: return this; val s = l[i]; val long = s.to - s.from
     val low = l.getOrNull(i - 1)?.to ?: 0; val high = (l.getOrNull(i + 1)?.from ?: duration) - long; val a = t.coerceIn(low, max(low, high)); return timed(id, a, a + long) }
 
+/** Encaja en los cortes y en la marca; los de al lado ya hacen de tope. */
+fun VideoEdit.stickCaption(t: Long, long: Long, mark: Long, near: Long): Long { val points = starts + duration + mark
+    val by = points.flatMap { p -> if (long == 0L) listOf(p - t) else listOf(p - t, p - t - long) }.minBy { abs(it) }; return if (abs(by) <= near) t + by else t }
+
+/** Por dónde partir [text] sin romper una palabra, lo más cerca de [part] (de 0 a 1). Null si es una sola. */
+internal fun wordGap(text: String, part: Double): Int? = text.indices.filter { text[it].isWhitespace() }.minByOrNull { abs(it - text.length * part) }
+/** Parte [id] en dos por donde va el vídeo o, si no se está viendo, por la mitad. */
+fun VideoEdit.halveCaption(id: Int, t: Long): VideoEdit? { val s = shownCaptions.firstOrNull { it.id == id } ?: return null; val here = t > s.from && t < s.to
+    return splitCaption(id, wordGap(s.text, if (here) (t - s.from) / (s.to - s.from).toDouble() else 0.5) ?: return null, t.takeIf { here }) }
 /** Parte [id] por la letra [at]; el tiempo se reparte según lo que dice cada mitad, o por [t] si se está viendo. Null si una mitad se queda sin nada o demasiado corta. */
 fun VideoEdit.splitCaption(id: Int, at: Int, t: Long? = null): VideoEdit? { val s = shownCaptions.getOrNull(shown(id) ?: return null) ?: return null; if ((captions?.lines?.size ?: 0) >= VideoCaptions.MOST || at !in 0..s.text.length) return null
     val a = Subtitles.tidy(s.text.take(at)); val b = Subtitles.tidy(s.text.drop(at)); if (a.isEmpty() || b.isEmpty() || s.to - s.from < 2 * VideoClip.LEAST) return null

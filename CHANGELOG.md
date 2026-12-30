@@ -1,5 +1,8 @@
 # Changelog
 
+## iPhone, próxima versión · sin publicar
+- Vídeo: subtítulos. Se escriben, corrigen, mueven, dividen y juntan, y se elige cómo se ven. Se pueden abrir de un archivo SRT o WebVTT y sacar en SRT, VTT o TXT. No se crean solos (sin comprobar aún en un iPhone).
+
 ## iPhone 0.22.0 (25) · 30-dic-2026 · versión de prueba, sin publicar
 - Vídeo: exportar en grande con cosas encima suelta antes la memoria que ya no usa. Si aun así no queda, se para y lo dice, sin quitar nada del vídeo ni cambiar el tamaño elegido (sin comprobar aún en un iPhone).
 - Aspecto: Esmeralda pasa a cristal menta y hay un tema más, «Perla naranja», con relieve suave. Los demás conservan sus colores y su cápsula, ahora con tarjetas de cristal (sin comprobar aún en un iPhone).

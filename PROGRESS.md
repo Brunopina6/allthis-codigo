@@ -1,5 +1,12 @@
 # Progreso
 
+## 30-dic-2026 · Subtítulos, paso 4: la pantalla (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** AllEdit, vídeo, «Subtítulos». Escribir donde va el vídeo, volver a oír ese trozo y pasar al siguiente; mover y recortar con el dedo o con mandos; lista para corregir, dividir, juntar y quitar; tamaño, sitio, fondo, negrita y color, iguales para todos.
+- **Archivos:** abre SRT y WebVTT y dice lo que no ha entrado; si ya hay subtítulos, pregunta antes de cambiarlos. Saca SRT, VTT y TXT. El archivo elegido no se toca.
+- **Límites:** 1.000 por vídeo, uno a la vez y 500 letras cada uno. No son automáticos: hay que escribirlos o abrirlos.
+- **Pruebas en el PC:** `SubtitulosPantallaTest` 12 y, en total, 265 de vídeo y subtítulos en 19 clases, todas bien. Capturas a 320, 430 y en horizontal, y con letra al 200 %; miradas las de 320, las de 430 al 200 % y alguna de las otras.
+- **iOS:** compila para iPhone y simulador. Caso «subtítulos» añadido a la prueba del simulador, sin ejecutar allí. Sin batería todavía; iPhone 13 Pro Max, pendiente.
+
 ## 30-dic-2026 · Subtítulos, paso 3: se ven y salen en el vídeo (solo en el PC; aún sin pantalla)
 - Con fondo, con borde o sin nada; arriba, en medio o abajo. Van encima de todo lo demás y uno muy largo se encoge hasta caber.
 - La vista previa y el archivo usan el mismo dibujo. Si no se pueden dibujar, la exportación falla y lo dice: nunca sale un vídeo sin ellos.

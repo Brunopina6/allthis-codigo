@@ -45,7 +45,22 @@ import com.allthis.ios.data.OverPlace
 import com.allthis.ios.data.ZonePhoto
 import com.allthis.ios.data.over
 import com.allthis.ios.data.ShownCaption
+import com.allthis.ios.data.CaptionStyle
+import com.allthis.ios.data.SubtitleCue
+import com.allthis.ios.data.Subtitles
+import com.allthis.ios.data.VideoCaptions
+import com.allthis.ios.data.addCaption
+import com.allthis.ios.data.captionEnd
 import com.allthis.ios.data.captionLayer
+import com.allthis.ios.data.halveCaption
+import com.allthis.ios.data.joinCaption
+import com.allthis.ios.data.placeCaption
+import com.allthis.ios.data.removeCaption
+import com.allthis.ios.data.sayCaption
+import com.allthis.ios.data.styleCaptions
+import com.allthis.ios.data.trimCaption
+import com.allthis.ios.data.withCues
+import com.allthis.ios.data.wordGap
 import com.allthis.ios.data.captionOver
 import com.allthis.ios.data.paged
 import com.allthis.ios.data.placeLayer
@@ -91,7 +106,9 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     /** Lo último que se ha querido hacer juntaría demasiados a la vez, y se ha quedado como estaba. */
     var jam by mutableStateOf(false); private set
     /** Se está cambiando cuándo se ve una capa, y no otra cosa. */
-    val timing: Boolean get() = brush.let { it != null && it > 0 }
+    val timing: Boolean get() = brush.let { it != null && it > 0 && it < captionLayer(0) }
+    /** Se está cambiando cuándo se ve un subtítulo, y no otra cosa. */
+    val captioning: Boolean get() = brush.let { it != null && it > captionLayer(0) }
     /** Se está moviendo o recortando un sonido, y no otra cosa. */
     val moving: Boolean get() = ear?.second == true
     /** El sonido añadido con el que se trabaja, que puede haberse ido al deshacer; null, el trozo que se ve. */
@@ -162,7 +179,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
         playing = false; player.pause(); at = to.coerceIn(0, last); show()
     }
     private fun dress(p: VideoPlan) { player.look(worn(p)); if (!playing) player.seek(at.coerceAtMost(last)) }
-    private fun change(e: VideoEdit, to: Long, go: Boolean = false) { val was = project.edit; val n = (was.layers?.page?.items?.size ?: 0) - (e.layers?.page?.items?.size ?: 0) + was.tops.size - e.tops.size; jam = false
+    private fun change(e: VideoEdit, to: Long, go: Boolean = false) { val was = project.edit; val n = (was.layers?.page?.items?.size ?: 0) - (e.layers?.page?.items?.size ?: 0) + was.tops.size - e.tops.size + (was.captions?.lines?.size ?: 0) - (e.captions?.lines?.size ?: 0); jam = false
         if (n > 0 && e.clips.size < was.clips.size) taken = e to n
         put(project.history.push(e), to, go) }
     /** Cómo quedó al quitar un trozo que llevaba cosas encima, y cuántas eran. */
@@ -302,6 +319,27 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     private val sayings by derivedStateOf { edit.captionOver(frame) }
     /** El subtítulo que se ve ahora, en los mismos fotogramas que en el archivo. */
     val said: ShownCaption? by derivedStateOf { if (trim != null || sayings.isEmpty()) null else { val t = edit.shownAt(shown.coerceAtMost(last), frame); sayings.lastOrNull { it.start <= t }?.takeIf { t < it.start + it.length }?.let { o -> edit.shownCaptions.firstOrNull { captionLayer(it.id) == o.id } } } }
+    /** El subtítulo con el que se trabaja, que puede haberse ido al deshacer. */
+    var phrase by mutableStateOf<Int?>(null); private set
+    val caption: ShownCaption? by derivedStateOf { phrase?.let { id -> edit.shownCaptions.firstOrNull { it.id == id } } }
+    fun speak(id: Int?) { if (id == phrase) return; settle(); phrase = id }
+    /** Cabe uno nuevo donde va el vídeo. */
+    val canWrite by derivedStateOf { !busy && project.edit.captionEnd(spotted, "") != null }
+    /** Cambia lo que dice [id] o, con null, pone uno en [t]. Su número; null si ya no cabe. Queda elegido. */
+    fun write(id: Int?, t: Long, text: String): Int? { settle(); val was = project.edit; val (e, n) = if (id != null) was.sayCaption(id, text) to id else was.addCaption(t, text) ?: return null; if (e.shownCaptions.none { it.id == n }) return null; phrase = n; if (e != was) change(e, at); return n }
+    /** Cuándo se ve [id], con el dedo puesto; al soltar, [settle]. */
+    fun moveCaption(id: Int, t: Long) = timed(captionLayer(id)) { placeCaption(id, t) }
+    fun trimCaption(id: Int, left: Boolean, t: Long) = timed(captionLayer(id)) { trimCaption(id, left, t) }
+    fun styleCaptions(f: (CaptionStyle) -> CaptionStyle) = timed(captionLayer(0)) { styleCaptions(f(captions?.style ?: CaptionStyle())) }
+    val canSplitCaption: Boolean get() = caption?.let { wordGap(it.text, 0.5) != null && it.to - it.from >= 2 * VideoClip.LEAST && edit.captions!!.lines.size < VideoCaptions.MOST } == true
+    val canJoinCaption: Boolean get() = caption?.let { c -> edit.shownCaptions.let { l -> l.getOrNull(l.indexOf(c) + 1) }?.let { c.text.length + 1 + it.text.length <= Subtitles.LONGEST } } == true
+    fun splitCaption() { pause(); settle(); change(project.edit.halveCaption(phrase ?: return, at) ?: return, at) }
+    fun joinCaption() { settle(); change(project.edit.joinCaption(phrase ?: return) ?: return, at) }
+    fun removeCaption() { settle(); val n = phrase ?: return; phrase = null; change(project.edit.removeCaption(n), at) }
+    fun clearCaptions() { settle(); phrase = null; change(project.edit.copy(captions = null), at) }
+    /** Los de un archivo, en vez de los que hubiera. Cuántos no caben en el vídeo. */
+    fun bringCaptions(l: List<SubtitleCue>): Int { settle(); val (e, out) = project.edit.withCues(l); phrase = null; if (out < l.size) change(e, at); return out }
+    fun revealCaption(id: Int) { settle(); if (said?.id != id) sayings.firstOrNull { it.id == captionLayer(id) }?.let { seek(it.start) } }
     /** Las que se ven ahora o dentro de poco: sus fotos tienen que estar abiertas antes de que aparezcan, y las demás ocuparían para nada. */
     val soon by derivedStateOf { val t = shown; edit.over(frame).filter { it.start < t + 10 * VideoTime.SECOND && it.start + it.length > t - 2 * VideoTime.SECOND }.map { it.id }.toSet() }
     /** El fotograma de la marca, que es donde aparece lo que se pone encima. */
@@ -346,7 +384,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     }
 
     /** Lo guardado, sin lo que no se ha podido guardar. */
-    fun back(p: VideoProject) { trim = null; live = null; hold = null; grip = null; ear = null; lift = null; brush = null; picked = null; raised = null; project = p; saveError = null; at = 0; VideoProjects.dropUnsaved(id); show() }
+    fun back(p: VideoProject) { trim = null; live = null; hold = null; grip = null; ear = null; lift = null; brush = null; picked = null; raised = null; phrase = null; project = p; saveError = null; at = 0; VideoProjects.dropUnsaved(id); show() }
     fun release() { playing = false; player.release() }
 
     companion object { /** La vista no necesita más: se coloca todo igual que al exportar. */ const val VIEW = 1920 }

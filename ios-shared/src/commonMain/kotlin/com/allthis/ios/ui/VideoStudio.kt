@@ -38,6 +38,7 @@ import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -124,15 +125,15 @@ internal object StudioTheme {
     fun button(a: Color): Color = (0..20).map { AllEditLook.mix(a, Color.Black, it / 20f) }.first { AllEditLook.contrast(it, Color.White) >= AllEditLook.LEAST }
 }
 
-/** Qué fila de herramientas hay abajo: las de todo el vídeo, las del trozo, las del audio las de lo que va encima o las de un vídeo de encima. */
-internal enum class VideoRow { ALL, CLIP, AUDIO, LAYER, TOP }
+/** Qué fila de herramientas hay abajo: las de todo el vídeo, las del trozo, las del audio, las de lo que va encima, las de un vídeo de encima o las de los subtítulos. */
+internal enum class VideoRow { ALL, CLIP, AUDIO, LAYER, TOP, TALK }
 /** Dónde se está en el editor. [tab]: el panel abierto, o vacío. */
 internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String = "") {
     /** Lo que se toca es el trozo que se ve: se marca y se recorta por los bordes. */
     val clip: Boolean get() = row == VideoRow.CLIP || tab == "color" && row != VideoRow.TOP
     companion object {
-        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "logos" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "tiempo" -> "Cuándo se ve"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "color" -> part.label; else -> "Exportar" }
+        fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "logos" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); "subtitulos", "lista", "cuando", "letra", "archivo" -> VideoPlace(VideoRow.TALK); else -> VideoPlace(VideoRow.ALL, key) }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "formato" -> "Formato"; "tiempo", "cuando" -> "Cuándo se ve"; "lista" -> "Subtítulos"; "letra" -> "Cómo se ven"; "archivo" -> "Abrir o sacar"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "color" -> part.label; else -> "Exportar" }
     }
 }
 
@@ -222,13 +223,13 @@ internal fun RowTool(icon: ImageVector, label: String, tag: String, enabled: Boo
     }
 }
 
-internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: (swap: Boolean) -> Unit, val layer: (LayerAdd) -> Unit, val above: (files: Boolean) -> Unit)
+internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: (swap: Boolean) -> Unit, val layer: (LayerAdd) -> Unit, val above: (files: Boolean) -> Unit, val write: (Saying) -> Unit)
 
 /** La fila de herramientas. [canAdd]: no se está trayendo nada. Solo sale lo que ya funciona. */
 @Composable
 internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAdd: Boolean, act: VideoToolActions) {
     val c = desk.clip; val n = desk.edit.clips.size; val i = desk.current; val has = c != null; val m = desk.sound; val chosen = layers.page().chosen(layers.view.selected)
-    ToolRow(row to if (row == VideoRow.LAYER) chosen.isNotEmpty() else if (row == VideoRow.TOP) desk.top != null else (m != null), if (row == VideoRow.ALL) null else ({ act.go(VideoPlace()) })) {
+    ToolRow(row to if (row == VideoRow.LAYER) chosen.isNotEmpty() else if (row == VideoRow.TOP) desk.top != null else if (row == VideoRow.TALK) desk.caption != null else (m != null), if (row == VideoRow.ALL) null else ({ act.go(VideoPlace()) })) {
         when (row) {
             VideoRow.ALL -> {
                 RowTool(Icons.Outlined.ContentCut, "Editar", "editor-grupo-montaje", has, "Editar el trozo") { act.go(VideoPlace(VideoRow.CLIP)) }
@@ -237,6 +238,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                     RowTool(Icons.Outlined.TextFields, "Texto", "editor-grupo-texto", has && !layers.full, "Añadir un texto") { act.layer(LayerAdd.TEXT) }
                     RowTool(Icons.Outlined.EmojiEmotions, "Pegatinas", "editor-grupo-pegatinas", has && !layers.full, "Añadir una pegatina") { act.layer(LayerAdd.STICKERS) }
                     RowTool(Icons.Outlined.Layers, "Encima", "editor-grupo-encima", has, "Lo que va encima del vídeo") { act.go(VideoPlace(VideoRow.LAYER)) }
+                    RowTool(Icons.Outlined.Subtitles, "Subtítulos", "editor-grupo-subtitulos", has) { act.go(VideoPlace(VideoRow.TALK)) }
                     RowTool(Icons.Outlined.FilterVintage, "Filtros", "editor-grupo-color", has) { act.color(VideoColorPart.FILTERS) }
                     RowTool(AllThisIcons.Tune, "Ajustar", "editor-grupo-ajustar", has) { act.color(VideoColorPart.COLOR) }
                 }
@@ -274,6 +276,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                 RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Sonido del trozo", "editor-grupo-sonido", has) { act.sound(false) }
             }
             VideoRow.TOP -> TopTools(desk, canAdd, { act.go(VideoPlace(row, it)) }, act.color, act.above)
+            VideoRow.TALK -> CaptionTools(desk, { act.go(VideoPlace(row, it)) }, act.write)
             VideoRow.LAYER -> {
                 val free = chosen.none { it.locked }; val one = chosen.singleOrNull(); val v = layers.view
                 if (chosen.isNotEmpty()) {
