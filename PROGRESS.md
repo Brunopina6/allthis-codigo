@@ -1,5 +1,11 @@
 # Progreso
 
+## 30-dic-2026 · Subtítulos, paso 2: en el montaje y en el proyecto (solo en el PC; aún sin pantalla)
+- Poner, corregir, mover, recortar, dividir, juntar y quitar, sin que uno pise a otro. Siguen a su imagen al cortar, mover, dividir o acelerar el vídeo.
+- Un proyecto con subtítulos pasa a la versión 8: una AllThis anterior no lo abre y no lo toca. Sin subtítulos se guarda igual que antes.
+- Tope: 1.000 por vídeo (el paso 1 decía 2.000). Con muchos, el archivo guarda menos pasos de «deshacer» (con 1.000, los 10 más cercanos); el de ahora está siempre.
+- `VideoSubtitulosTest` 8 bien, y también las demás de vídeo que tocan el montaje. Sin compilar aún para iPhone y sin batería.
+
 ## 30-dic-2026 · Subtítulos, paso 1: archivos SRT, WebVTT y TXT (solo en el PC; aún sin pantalla)
 - `Subtitles` lee y escribe los tres formatos con código propio. Entiende archivos antiguos en Windows-1252, sin números, sin líneas vacías o con ellas dentro.
 - Los que se pisan se acortan o se juntan, y se cuenta lo que no entra tal cual: mal escritos, demasiado largos (500 letras) o más de 2.000.

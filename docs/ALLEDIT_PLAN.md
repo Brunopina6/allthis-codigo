@@ -337,7 +337,8 @@ de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin 
 ### 4s · Subtítulos a mano, por pasos
 
 1. **Hecho (30-dic):** leer y escribir SRT, WebVTT y TXT (`Subtitles`), con código propio y sin nada de Buzz. Cuenta lo que no entra, para decirlo.
-2. **Datos y guardado:** cada subtítulo va enganchado a la imagen, como las capas, para seguir en su sitio al cortar, mover o acelerar. Un solo estilo para todos. No gastan las 40 capas.
+2. **Hecho (30-dic), datos y guardado** (`VideoCaptions`): cada subtítulo va enganchado a la imagen, como las capas, para seguir en su sitio al cortar, mover o acelerar. Un solo estilo para todos. No gastan las 40 capas.
+   Si su imagen queda recortada se esconden y vuelven al alargarla. Al acelerar duran menos. Uno no pisa a otro. Hasta 1.000 por vídeo; proyecto en versión 8.
 3. **Motor:** se dibujan con las letras de Diseño, encima de todo, y el archivo sale igual que la vista.
 4. **Pantalla:** escribir mientras se ve el vídeo, dividir, juntar, mover y corregir en una lista; abrir un archivo y sacarlo en SRT, VTT o TXT.
 5. **Pruebas:** tiempos y guardado en el PC; vista previa y archivo exportado en el simulador; iPhone, pendiente.

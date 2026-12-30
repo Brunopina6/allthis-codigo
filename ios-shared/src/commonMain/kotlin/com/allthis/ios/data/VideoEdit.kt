@@ -119,7 +119,11 @@ data class VideoEdit(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val layers: VideoLayers? = null,
     /** Vídeos encima, de atrás hacia delante; siempre por debajo de [layers]. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val tops: List<VideoTop> = emptyList(),
+    /** Los subtítulos; se ven encima de todo. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val captions: VideoCaptions? = null,
 ) {
+    /** Los subtítulos que se ven y cuándo. */
+    val shownCaptions: List<ShownCaption> by lazy { captionTimes() }
     val duration: Long get() = clips.sumOf { it.length }
     fun index(id: Int?) = clips.indexOfFirst { it.id == id }
     /** Cuándo empieza cada trozo. Todo lo demás (lo que se ve, la línea de tiempo) sale de aquí. */
@@ -190,7 +194,7 @@ data class VideoEdit(
             if (sources.none { it.file == c.file }) return@mapNotNull null
             val id = if (c.id > 0 && seen.add(c.id)) c.id else { while (!seen.add(next)) next++; next }
             fixed(c.copy(id = id))
-        }, layers = layers?.let { VideoLayers.clean(it.page, it.spans) }).hooked(clips)
+        }, layers = layers?.let { VideoLayers.clean(it.page, it.spans) }, captions = captions?.let { VideoCaptions.clean(it.lines, it.style) }).hooked(clips)
     }
 
     companion object { const val LIMIT = 200; val SHAPES = listOf("9:16", "4:5", "1:1", "16:9", "3:4", "2:3") }

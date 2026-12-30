@@ -139,9 +139,10 @@ fun VideoPlan.shots(drawn: Boolean): List<VideoShot> { val over = if (drawn) ove
 
 /**
  * Las capas y los vídeos de encima, en su sitio después de cambiar los trozos que había en [was]. La que iba con un trozo quitado se va con él; al dividir, va con el lado donde está su imagen;
- * si su imagen se ha recortado por delante, empieza en el borde que queda; si por detrás, se ve al final del trozo, sin pasar al siguiente si cabe. Todo cambio de los trozos pasa por aquí.
+ * si su imagen se ha recortado por delante, empieza en el borde que queda; si por detrás, se ve al final del trozo, sin pasar al siguiente si cabe. Todo cambio de los trozos pasa por aquí, también para los subtítulos ([recaptioned]).
  */
-internal fun VideoEdit.hooked(was: List<VideoClip>): VideoEdit {
+internal fun VideoEdit.hooked(was: List<VideoClip>): VideoEdit = recaptioned(was).layered(was)
+private fun VideoEdit.layered(was: List<VideoClip>): VideoEdit {
     if (layers == null && tops.isEmpty()) return this; val by = clips.associateBy { it.id }; val old = was.associateBy { it.id }
     fun moved(s: VideoSpan): VideoSpan? { if (s.clip == VideoSpan.WHOLE) return s.takeIf { clips.isNotEmpty() }
         val c = by[s.clip]; if (c != null && s.at in c.from until c.to) return s

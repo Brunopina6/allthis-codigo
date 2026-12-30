@@ -21,7 +21,7 @@ data class VideoProject(
     fun source(file: String) = sources.firstOrNull { it.file == file }
     fun audio(file: String) = audios.firstOrNull { it.file == file }
     /** La versión más baja que entiende todo lo que hay, también al deshacer: una anterior perdería la música al guardar, o la pondría toda desde el principio o una sola vez, o no la bajaría al hablar, o quitaría lo que va encima. */
-    val needs: Int get() = if (history.states.any { it.tops.isNotEmpty() }) 7 else if (history.states.any { it.layers != null }) 6 else if (history.states.any { it.duck != null }) 5 else if (history.states.any { e -> e.sounds.any { it.loops } }) 4 else if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
+    val needs: Int get() = if (history.states.any { it.captions != null }) 8 else if (history.states.any { it.tops.isNotEmpty() }) 7 else if (history.states.any { it.layers != null }) 6 else if (history.states.any { it.duck != null }) 5 else if (history.states.any { e -> e.sounds.any { it.loops } }) 4 else if (history.states.any { e -> e.sounds.size > 1 || e.sounds.any { it.start > 0 || it.slope != null } }) 3 else if (history.states.any { it.sounds.isNotEmpty() }) 2 else 1
 }
 
 /** [cut]: al leerlo se ha quitado algún trozo que no se entendía, o no queda ningún paso con vídeos. */
@@ -37,7 +37,7 @@ object VideoProjects {
     /** Vídeos distintos en un proyecto. */
     const val SOURCES = 50
     /** Lo más nuevo que se entiende. */
-    private const val VERSION = 7
+    private const val VERSION = 8
     /** Un proyecto del que se ha quitado algo al leerlo se conserva también como estaba, con este principio y su fecha. */
     private const val BEFORE = "antes-"
     /** Lo primero que se lee: el resto de un proyecto más nuevo puede no entenderse. */
@@ -157,7 +157,7 @@ object VideoProjects {
         // Sin ningún vídeo en su carpeta el proyecto ya no existe: guardar volvería a crearla.
         if (if (mending) !AppDisk.exists(dir(p.id) + "/" + FILE) else p.sources.none { AppDisk.exists(dir(p.id) + "/" + it.file) }) return Result.failure(IllegalStateException("Faltan los vídeos del proyecto: no se puede guardar."))
         // Las letras propias van con el proyecto: una copia de seguridad o «Mi estilo» vacío no lo dejan sin ellas.
-        return if (DesignLetters.settle(dir(p.id), listOfNotNull(p.edit.layers?.page), p.history.pages) && AppDisk.writeText(dir(p.id) + "/" + FILE, json.encodeToString(VideoProject.serializer(), p.copy(version = p.needs)))) Result.success(Unit)
+        return if (DesignLetters.settle(dir(p.id), listOfNotNull(p.edit.layers?.page), p.history.pages) && AppDisk.writeText(dir(p.id) + "/" + FILE, json.encodeToString(VideoProject.serializer(), p.copy(history = p.history.light()).let { it.copy(version = it.needs) }))) Result.success(Unit)
         else Result.failure(IllegalStateException("No se pudo guardar (¿falta espacio?). Los cambios siguen aquí; vuelve a intentarlo."))
     }
 

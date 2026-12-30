@@ -12,7 +12,8 @@ data class SubtitleCue(val from: Long, val to: Long, val text: String)
 data class SubtitleFile(val cues: List<SubtitleCue>, val bad: Int = 0, val moved: Int = 0, val cut: Int = 0, val left: Int = 0)
 
 object Subtitles {
-    const val MOST = 2_000
+    /** En un vídeo. Más de una hora hablando sin parar. */
+    const val MOST = 1_000
     const val LONGEST = 500
     private const val MS = VideoTime.SECOND / 1000
     private const val AT = "(?:(\\d{1,3}):)?(\\d{1,2}):(\\d{2})[,.](\\d{1,3})"
@@ -50,7 +51,7 @@ object Subtitles {
         // «&amp;» lo último: «&amp;lt;» quiere decir «&lt;», no «<».
         return tidy(if (web) t.replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ").replace("&lrm;", "").replace("&rlm;", "").replace("&amp;", "&") else t) }
     /** Sin líneas vacías: dentro de un archivo cortarían el subtítulo. */
-    private fun tidy(s: String) = s.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+    internal fun tidy(s: String) = s.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
 
     fun srt(l: List<SubtitleCue>): String = said(l).mapIndexed { n, (c, t) -> "${n + 1}\r\n${stamp(c.from, ',')} --> ${stamp(c.to, ',')}\r\n${t.replace("\n", "\r\n")}\r\n\r\n" }.joinToString("")
     fun vtt(l: List<SubtitleCue>): String = "WEBVTT\n\n" + said(l).joinToString("") { (c, t) -> "${stamp(c.from, '.')} --> ${stamp(c.to, '.')}\n${t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")}\n\n" }
