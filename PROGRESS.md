@@ -1,5 +1,10 @@
 # Progreso
 
+## 30-dic-2026 · Batería entera sobre `b58f254`, con las transiciones, antes del iPhone simulado
+- 270 clases descubiertas y ejecutadas; 3.683 pruebas: 3.678 bien, 0 mal, 5 omitidas.
+- Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
+- Después de la batería solo cambia esta nota. Sin IPA ni versión publicada; iPhone 13 Pro Max, pendiente.
+
 ## 30-dic-2026 · Vídeo: transiciones (4h) (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido:** botón en cada corte, o Editar → «Transición». Quince, con muestra, dirección y duración; «Ver», «Igual en todos», deshacer y exportar. Los dos trozos coinciden, así que el vídeo se acorta y se dice cuánto queda. El sonido se cruza.
 - **Guardado:** versión 9 solo si hay alguna transición.
