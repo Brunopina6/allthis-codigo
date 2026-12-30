@@ -73,7 +73,7 @@ data class VideoClip(
     val turns: Int = 0, val flip: Boolean = false,
     /** Color y filtro, con las mismas cuentas que en una foto ([PhotoEdit.paint]). */
     @Serializable(with = VideoColor::class) val color: PhotoEdit? = null,
-    /** Cómo entra detrás del anterior; null, un corte seco. El primero no lleva. */
+    /** Cómo entra detrás del anterior; null, un corte seco. El primero la guarda sin usarla, por si deja de serlo. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val pass: VideoPass? = null,
 ) {
     /** Lo que dura en el resultado. */
@@ -147,9 +147,7 @@ data class VideoEdit(
     private fun recut(i: Int, start: Boolean, n: VideoClip) = set(i, if (n == clips[i]) n else n.copy(slope = n.slope?.redone(start)).clamped())
     private fun set(i: Int, vararg c: VideoClip) = with(clips.take(i) + c + clips.drop(i + 1))
     /** Con otros trozos, y las capas cada una con el suyo. */
-    private fun with(l: List<VideoClip>) = copy(clips = headed(l)).hooked(clips)
-    /** El primero no entra detrás de nadie. */
-    private fun headed(l: List<VideoClip>) = if (l.firstOrNull()?.pass == null) l else listOf(l[0].copy(pass = null)) + l.drop(1)
+    private fun with(l: List<VideoClip>) = copy(clips = l).hooked(clips)
 
     /** Detrás de [after], o al final. */
     fun add(s: VideoSource, after: Int = clips.lastIndex): VideoEdit = if (clips.size >= LIMIT || s.duration < VideoClip.LEAST) this else { val c = VideoClip(fresh(), s.file, 0, s.duration); val i = after.coerceIn(-1, clips.lastIndex) + 1; copy(clips = clips.take(i) + c + clips.drop(i)) }
@@ -171,7 +169,7 @@ data class VideoEdit(
     }
     private fun snap(t: Long, s: VideoSource) = (t.toDouble() / s.frame).roundToLong() * s.frame
 
-    fun move(i: Int, to: Int): VideoEdit = if (i !in clips.indices || to !in clips.indices || i == to) this else copy(clips = headed(clips.toMutableList().also { it.add(to, it.removeAt(i)) }))
+    fun move(i: Int, to: Int): VideoEdit = if (i !in clips.indices || to !in clips.indices || i == to) this else copy(clips = clips.toMutableList().also { it.add(to, it.removeAt(i)) })
     fun remove(i: Int): VideoEdit = if (i !in clips.indices) this else with(clips.filterIndexed { n, _ -> n != i })
     fun duplicate(i: Int): VideoEdit = if (i !in clips.indices || clips.size >= LIMIT) this else set(i, clips[i], clips[i].copy(id = fresh(), pass = null))
     fun speed(i: Int, v: Float): VideoEdit { val c = clips.getOrNull(i) ?: return this; if (v.isNaN()) return this; val top = min(VideoClip.FASTEST, ((c.to - c.from) / VideoClip.LEAST.toDouble()).toFloat()); val n = c.copy(speed = v.coerceIn(min(VideoClip.SLOWEST, top), max(VideoClip.SLOWEST, top))); return set(i, if (n == c) c else n.copy(slope = null)) }
@@ -201,11 +199,11 @@ data class VideoEdit(
         fun fixed(c: VideoClip): VideoClip? { val s = sources.firstOrNull { it.file == c.file } ?: return null
             val v = if (c.speed.isNaN()) 1f else c.speed.coerceIn(VideoClip.SLOWEST, VideoClip.FASTEST); val to = c.to.coerceIn(0, s.duration); return c.copy(from = c.from.coerceIn(0, to), to = to, speed = v).clamped().takeIf { it.length > 0 } }
         val high = mutableSetOf<Int>(); val above = tops.take(VideoTop.MOST).mapNotNull { t -> fixed(t.clip)?.takeIf { it.id > 0 && high.add(it.id) }?.let { t.copy(clip = it).clamped() } }
-        return copy(tops = above, sounds = heard, duck = duck?.takeIf { it in 0f..1f && it < 1f }, shape = shape?.takeIf { it in SHAPES }, clips = headed(clips.take(LIMIT).mapNotNull { c ->
+        return copy(tops = above, sounds = heard, duck = duck?.takeIf { it in 0f..1f && it < 1f }, shape = shape?.takeIf { it in SHAPES }, clips = clips.take(LIMIT).mapNotNull { c ->
             if (sources.none { it.file == c.file }) return@mapNotNull null
             val id = if (c.id > 0 && seen.add(c.id)) c.id else { while (!seen.add(next)) next++; next }
             fixed(c.copy(id = id))
-        }), layers = layers?.let { VideoLayers.clean(it.page, it.spans) }, captions = captions?.let { VideoCaptions.clean(it.lines, it.style) }).hooked(clips)
+        }, layers = layers?.let { VideoLayers.clean(it.page, it.spans) }, captions = captions?.let { VideoCaptions.clean(it.lines, it.style) }).hooked(clips)
     }
 
     companion object { const val LIMIT = 200; val SHAPES = listOf("9:16", "4:5", "1:1", "16:9", "3:4", "2:3") }

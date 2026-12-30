@@ -105,7 +105,7 @@ internal fun PassPanel(desk: VideoDesk) {
         if (n > 2) { SubtleButton("Anterior", { watching = false; desk.join(i - 1) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Ir al corte anterior" }.testTag("transicion-antes"), icon = AllThisIcons.ChevronLeft, enabled = i > 1)
             SubtleButton("Siguiente", { watching = false; desk.join(i + 1) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Ir al corte siguiente" }.testTag("transicion-despues"), icon = AllThisIcons.ChevronRight, enabled = i < n - 1) }
         if (p != null) SubtleButton(if (watching) "Parar" else "Ver", { if (watching) { watching = false; desk.pause(); desk.showJoint() } else watch() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (watching) "Parar" else "Ver la transición" }.testTag("transicion-ver"), icon = if (watching) AllThisIcons.Pause else AllThisIcons.Play)
-        if (n > 2) SubtleButton("Igual en todos", { watching = false; desk.passEverywhere(p) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (p == null) "Quitar las transiciones de todos los cortes" else "Poner la misma en todos los cortes" }.testTag("transicion-todos"), enabled = e.passedAll(p) != e)
+        if (n > 2) SubtleButton("Igual en todos", { watching = false; desk.passEverywhere(p) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (p == null) "Quitar las transiciones de todos los cortes" else "Poner la misma en todos los cortes" }.testTag("transicion-todos"), enabled = e.passedAll(p).clips.drop(1) != e.clips.drop(1))
     }
 }
 

@@ -115,6 +115,6 @@ internal fun lapsOf(clips: List<VideoClip>): List<Long> {
 /** La transición con la que entra el trozo [i]; null, un corte seco. */
 fun VideoEdit.passed(i: Int, p: VideoPass?): VideoEdit = if (i !in 1..clips.lastIndex) this else copy(clips = clips.mapIndexed { n, c -> if (n == i) c.copy(pass = p?.clamped()) else c })
 /** La misma en todos los cortes. */
-fun VideoEdit.passedAll(p: VideoPass?): VideoEdit = copy(clips = clips.mapIndexed { n, c -> if (n > 0) c.copy(pass = p?.clamped()) else c })
+fun VideoEdit.passedAll(p: VideoPass?): VideoEdit = copy(clips = clips.mapIndexed { n, c -> if (n > 0 || c.pass != null) c.copy(pass = p?.clamped()) else c })
 /** El corte más cercano a [t]: el número del trozo que entra. Null si solo hay un trozo. */
 fun VideoEdit.nearCut(t: Long): Int? = (1..clips.lastIndex).minByOrNull { abs(start(it) + laps[it] / 2 - t) }

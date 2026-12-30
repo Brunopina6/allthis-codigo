@@ -360,7 +360,7 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Guardado:** un proyecto con transiciones pasa a la versión 9; una AllThis anterior no lo abre y no lo toca. Sin ellas se guarda igual que antes.
 - **Dividir:** no deja partir un trozo tan cerca de una transición que esta ya no quepa entera; «Empezar aquí» y «Acabar aquí» sí.
 - **Subtítulos que coinciden en la transición:** se reparten ese rato; ninguno se pierde.
-- **Límites:** al pasar un trozo al primer puesto pierde su transición, porque no entra detrás de nadie; deshacer la devuelve. Solo entre los trozos de abajo, no en los vídeos de encima. La música y la voz se quedan en su minuto. Con dos vídeos encima se leen cuatro a la vez: sin medir en un iPhone.
+- **Límites:** el trozo que pasa al primer puesto guarda su transición sin usarla, y vuelve a aplicarse al moverlo. Solo entre los trozos de abajo, no en los vídeos de encima. La música y la voz se quedan en su minuto. Con dos vídeos encima se leen cuatro a la vez: sin medir en un iPhone.
 - **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «transiciones»: compara lo que sale con lo que debería salir en cada tipo, y mide el cruce del sonido.
 
 ### Referencias propuestas por Bruno el 29-dic, solo para evaluar

@@ -66,9 +66,13 @@ class TransicionesTest {
         val e = p.edit.con(1, 1.0, PassKind.PUSH).con(2, 0.5, PassKind.CIRCLE); fun VideoEdit.van() = clips.map { it.pass?.kind }
         // Al dividir, la entrada se queda en el lado de la entrada, y la salida, en el otro.
         assertEquals(listOf(null, PassKind.PUSH, null, PassKind.CIRCLE), e.split(6 * S) { S / 30 }!!.van()); assertEquals(listOf(null, PassKind.PUSH, null, PassKind.CIRCLE), e.duplicate(1).van())
-        assertEquals(listOf(null, PassKind.CIRCLE), e.remove(0).van()); assertEquals(listOf(null, null, PassKind.CIRCLE), e.move(1, 0).van()); assertEquals(listOf(null, PassKind.PUSH), e.remove(2).van())
-        // El primero no puede llevar, ni leído de un archivo.
-        assertNull(e.copy(clips = e.clips.map { it.copy(pass = VideoPass(PassKind.WIPE, 99 * S)) }).sane(p.sources).clips[0].pass); assertEquals(VideoPass.LONGEST, e.copy(clips = e.clips.map { it.copy(pass = VideoPass(PassKind.WIPE, 99 * S)) }).sane(p.sources).clips[1].pass!!.length)
+        assertEquals(0L, e.remove(0).laps[0]); assertEquals(listOf(null, PassKind.PUSH), e.remove(2).van())
+        // El primero la guarda, pero no se aplica: ni en el tiempo, ni en el plan. Al volver, todo queda como estaba.
+        val m = e.move(1, 0); assertEquals(listOf(PassKind.PUSH, null, PassKind.CIRCLE), m.van()); assertEquals(0L, m.laps[0]); assertEquals(0L, m.start(0)); assertNull(plan(m).parts[0].pass); assertEquals(e, m.move(0, 1)); assertEquals(15 * S - S / 2, m.duration)
+        assertEquals(e, e.move(2, 0).move(0, 2)); assertEquals(e, e.move(0, 2).move(2, 0)); val solo = VideoEdit(m.clips.take(1)); assertTrue(!plan(solo).crossed); assertNull(solo.nearCut(0))
+        // Quitarlas todas quita también la guardada: no reaparece al moverlo.
+        assertEquals(listOf(null, null, null), m.passedAll(null).move(0, 1).van())
+        assertEquals(0L, e.copy(clips = e.clips.map { it.copy(pass = VideoPass(PassKind.WIPE, 99 * S)) }).sane(p.sources).laps[0]); assertEquals(VideoPass.LONGEST, e.copy(clips = e.clips.map { it.copy(pass = VideoPass(PassKind.WIPE, 99 * S)) }).sane(p.sources).clips[1].pass!!.length)
         assertEquals(e, e.passed(0, VideoPass(PassKind.WIPE))); assertEquals(PassWay.LEFT, VideoPass(PassKind.DOORS, way = PassWay.DOWN).clamped().way); assertEquals(1, e.nearCut(0)); assertEquals(2, e.nearCut(9 * S)); assertNull(VideoEdit(e.clips.take(1)).nearCut(0))
     }
 
@@ -145,6 +149,13 @@ class TransicionesTest {
     /** Al mover un trozo delante de una transición, la marca se queda en él. */
     @Test fun moverConTransiciones() { p = p.copy(history = VideoHistory(listOf(p.edit.con(2, 1.0)))); VideoProjects.save(p).getOrThrow(); en {
         va(5 * S - S / 10); toca("editor-grupo-montaje"); lleva("video-mover-despues"); toca("video-mover-despues"); toca("editor-grupo-recortar"); assertEquals(listOf(2, 1, 3), g.clips.map { it.id }); assertTrue("Trozo 2 de 3" in dice("video-trozo"), dice("video-trozo")) } }
+
+    /** Con los botones: al primer puesto, guardar, abrir, de vuelta, y deshaciendo. */
+    @Test fun vaAlPrimerPuestoYVuelve() { val e = p.edit.con(1, 1.0, PassKind.PUSH); p = p.copy(history = VideoHistory(listOf(e))); VideoProjects.save(p).getOrThrow()
+        en { va(6 * S); toca("editor-grupo-montaje"); lleva("video-mover-antes"); toca("video-mover-antes"); assertEquals(listOf(2, 1, 3), g.clips.map { it.id }); assertEquals(15 * S, g.duration, "de primero no se aplica"); assertEquals(PassKind.PUSH, g.clips[0].pass!!.kind)
+            toca("video-mover-despues"); assertEquals(e, g); toca("editor-deshacer"); toca("editor-deshacer"); assertEquals(e, g); toca("editor-rehacer"); assertEquals(PassKind.PUSH, g.clips[0].pass!!.kind) }
+        // Cerrado y vuelto a abrir, sigue ahí y vuelve a aplicarse.
+        val otra = VideoProjects.load(p.id).project!!; assertEquals(PassKind.PUSH, otra.edit.clips[0].pass!!.kind); assertEquals(14 * S, otra.edit.move(0, 1).duration); assertEquals(1, otra.edit.move(0, 1).laps.count { it > 0 }) }
 
     /** Dividir no acorta una transición sin decirlo; quitar lo de antes sí se puede ahí. */
     @Test fun dividirJuntoAUnaTransicion() {
