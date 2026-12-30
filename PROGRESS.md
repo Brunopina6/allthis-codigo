@@ -1,5 +1,10 @@
 # Progreso
 
+## 30-dic-2026 · Batería entera sobre `c2c9c72`, con el croma, antes del iPhone simulado
+- 275 clases descubiertas y ejecutadas; 3.742 pruebas: 3.737 bien, 0 mal, 5 omitidas.
+- Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
+- Después de la batería solo cambia esta nota. Sin IPA ni versión publicada; iPhone 13 Pro Max, pendiente.
+
 ## 30-dic-2026 · Vídeo: quitar un color, o croma (4i) (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido:** «Encima» → un vídeo de encima → «Quitar color» → «Quitar el fondo», o tocar otro color → tres mandos para afinar. Se guarda, se deshace y se exporta.
 - **Guardado:** versión 13 solo si se quita algún color.
