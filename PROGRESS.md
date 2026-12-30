@@ -1,5 +1,10 @@
 # Progreso
 
+## 30-dic-2026 · Batería entera sobre `51cadfe`, con los subtítulos, antes del iPhone simulado
+- 269 clases descubiertas y ejecutadas; 3.665 pruebas: 3.660 bien, 0 mal, 5 omitidas.
+- Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
+- Después de la batería solo cambia esta nota. Sin IPA ni versión publicada; iPhone 13 Pro Max, pendiente.
+
 ## 30-dic-2026 · Subtítulos, paso 4: la pantalla (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido:** AllEdit, vídeo, «Subtítulos». Escribir donde va el vídeo, volver a oír ese trozo y pasar al siguiente; mover y recortar con el dedo o con mandos; lista para corregir, dividir, juntar y quitar; tamaño, sitio, fondo, negrita y color, iguales para todos.
 - **Archivos:** abre SRT y WebVTT y dice lo que no ha entrado; si ya hay subtítulos, pregunta antes de cambiarlos. Saca SRT, VTT y TXT. El archivo elegido no se toca.
@@ -7,7 +12,7 @@
 - **Pruebas en el PC:** antes de la revisión, 265 de vídeo y subtítulos en 19 clases, todas bien. Después, las afectadas otra vez, con tres pruebas más. Capturas a 320, 430 y en horizontal, y con letra al 200 %; miradas las de 320, las de 430 al 200 % y alguna de las otras.
 - **Revisión independiente:** nueve fallos encontrados leyendo el código, los nueve corregidos. Los de datos: un tiempo mal escrito en un SRT se pegaba al subtítulo de antes; uno justo antes del corte de un trozo lento se perdía; al dividir, uno escondido por un recorte se quedaba en el lado que no era; al cambiar la velocidad, duraba mal el que pasaba al trozo siguiente. Los de pantalla: pasar al siguiente mientras sonaba, un bloqueo con Archivos abierto, qué queda elegido al deshacer (dos casos) y oír uno en el último fotograma. Con pruebas nuevas para los de datos y para los dos primeros de pantalla; en los tres últimos no hay prueba propia.
 - **Primera batería, sobre `8cc32a8`:** 269 clases, 3.665 pruebas: 3.659 bien, 1 mal y 5 omitidas. La mala, `ArquitecturaTest`: los subtítulos usaban de Finanzas la lectura de textos antiguos. Ese código pasa tal cual a `TextBytes`, en la base, y lo usan los dos.
-- **iOS:** compila para iPhone y simulador. Caso «subtítulos» añadido a la prueba del simulador, sin ejecutar allí. Sin batería todavía; iPhone 13 Pro Max, pendiente.
+- **iOS:** compila para iPhone y simulador. Caso «subtítulos» añadido a la prueba del simulador, sin ejecutar allí. iPhone 13 Pro Max, pendiente.
 
 ## 30-dic-2026 · Subtítulos, paso 3: se ven y salen en el vídeo (solo en el PC; aún sin pantalla)
 - Con fondo, con borde o sin nada; arriba, en medio o abajo. Van encima de todo lo demás y uno muy largo se encoge hasta caber.
