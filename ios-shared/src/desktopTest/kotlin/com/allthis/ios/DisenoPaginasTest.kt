@@ -107,7 +107,7 @@ class DisenoPaginasTest {
         val v = DesignProjects.create("Antiguo", 300, 200, 2000).getOrThrow(); val g = File(DesignProjects.path(v.id, DesignProjects.FILE))
         g.writeText("""{"id":"${v.id}","name":"Antiguo","createdAt":2000,"updatedAt":2000,"history":{"states":[{"width":300,"height":200},{"width":300,"height":200,"background":4278190335}],"index":1},"version":3}""")
         val w = DesignProjects.load(v.id).project!!; assertEquals(2, w.history.size); assertEquals(1, w.pages.size); assertEquals(4278190335, w.page.background); assertEquals(0xFFFFFFFF, w.history.undo().current.background)
-        DesignProjects.save(w).getOrThrow(); assertTrue("\"version\":7" in g.readText()); assertFalse("steps" in g.readText())
+        DesignProjects.save(w).getOrThrow(); assertTrue("\"version\":8" in g.readText()); assertFalse("steps" in g.readText())
     }
 
     @Test fun laFotoVaASuPaginaYLaCopiaLasLlevaTodas() {
@@ -149,7 +149,7 @@ class DisenoPaginasTest {
 
     @Test fun siUnaFallaNoQuedaNada() {
         val f = fuentes(); val p0 = tres(); val img = DesignProjects.addImage(p0.id, FotoFicticia.archivo(60, 30)).getOrThrow(); val p = p0.copy(history = p0.history.photo(img, DesignSpot(null, null, 2)).first)
-        for (formato in DesignFormat.entries) {
+        for (formato in DesignFormat.entries - DesignFormat.VIDEO) {
             for (n in 0..16) { var c = 0; val r = p.exporta(DesignExportRequest(format = formato, all = true), f) { ++c > n }; if (r.error != null) assertEquals(PhotoExport.CANCELLED, r.error) else r.paths.forEach(PhotoExport::discard); assertTrue(temporales().isEmpty(), "$formato cancelada en $n") }
         }
         // El disco se llena a mitad del PDF, en cualquier trozo.

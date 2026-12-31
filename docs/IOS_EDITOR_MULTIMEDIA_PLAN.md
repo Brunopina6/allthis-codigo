@@ -205,7 +205,7 @@ medicamentos; 5) mi alquiler.
 | 4f. Encima del vídeo | **Hecho en el PC** (29-dic): `data/VideoLayers.kt`, `ui/VideoLayerTracks.kt`; pruebas, `VideoCapasTest` y `VideoFotosEncimaTest`. Compila para iPhone. Simulador: formas con su tiempo, bien (52516579242); fotos, sin probar. iPhone: sin probar. |
 | 4g. Vídeo encima | **Motor, pantalla, mezcla y marco hechos en el PC** (29-dic): `data/VideoTops.kt`, `ui/VideoAbove.kt`; pruebas, `VideoEncimaTest` y los casos «vídeo encima» y «mezcla y marco» de `VideoCases.kt`. Kotlin compila para iPhone; el cambio en Swift, sin compilar. Simulador: sin probar. iPhone: sin probar |
 | 4h–8 | Pendientes. Bruno levanta la parada antes de 4c (29-dic). El vídeo de verdad en un iPhone sigue pendiente |
-| Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 pendiente: necesita el motor de vídeo (bloques 3 a 5) |
+| Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 en marcha: páginas a MP4, hecho en el PC (31-dic) |
 
 Nada está verificado en un iPhone.
 
@@ -231,7 +231,7 @@ Lo hecho y sus pruebas están en PROGRESS, «Editor de fotos, bloque 1». Piezas
    - Letras propias (D5b): `data/DesignLetters.kt` y los dos `DesignLetters*.kt` de cada plataforma. Prueba: `DisenoLetrasTest`.
    - Otro tamaño (D6): `data/DesignAdapt.kt` y `ui/DesignAdaptScreen.kt`. Prueba: `DisenoFormatoTest`.
    - Llevar objetos a otra página: hecho (`DesignHistory.carry`, `CarryDialog`).
-   - Falta: comparar con Canva los mismos trabajos, con medidas. D7 espera al motor de vídeo.
+   - Falta: comparar con Canva los mismos trabajos, con medidas. D7 en marcha desde el 31-dic.
 3. **Bloque 2** y el resto de las dos tablas.
    - 2a, color avanzado: hecho en el PC. `data/PhotoTone.kt`, `ui/PhotoColorPanel.kt`; `EditorTonoTest`, `EditorColorPantallaTest`.
    - 2b, nitidez, ruido, viñeta y vista al 100 %: hecho en el PC. `data/PhotoDetail.kt`, `ui/PhotoDetailPanel.kt`, `ui/PhotoCloseUp.kt`;

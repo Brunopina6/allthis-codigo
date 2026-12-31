@@ -281,16 +281,28 @@ internal object VideoExport {
         if (plan == null) return no(if (VideoPlan.of(p.edit, p.sources) == null) "No hay nada que exportar. Añade un vídeo." else "Con la forma de ahora, el vídeo no cabe en ${r.size.label}. Elige otro tamaño.")
         // Nunca un archivo sin el texto o los dibujos que lleva el vídeo.
         if (plan.over.isNotEmpty() && draw == null) return no((why ?: VideoInk.NONE) + " El proyecto no ha cambiado; puedes reintentarlo.")
-        val need = VideoSizes.room(plan, r.weight, VideoSizes.sounds(plan, p.sources))
-        AppDisk.space()?.let { s -> val left = s.important ?: s.free; if (left < need) return no("No hay espacio libre suficiente: hacen falta unos ${SizeFormat.bytes(need)} y quedan ${SizeFormat.bytes(left)}. El proyecto no ha cambiado: libera espacio, o elige menos tamaño o calidad.") }
+        return write(plan, VideoProjects.dir(p.id), p.name, r.weight, VideoSizes.sounds(plan, p.sources), draw, why.takeIf { plan.over.isNotEmpty() }, "El proyecto", cancelled, say, now)
+    }
+
+    /** Un diseño como vídeo ([DesignMovie.plan]), también de uno en uno con los demás. */
+    suspend fun design(plan: VideoPlan, name: String, weight: VideoWeight, draw: VideoDraw, note: String?, cancelled: () -> Boolean, say: (String) -> Unit): ExportResult = turn.withLock { withContext(Dispatchers.Default) {
+        val err = if (cancelled()) PhotoExport.CANCELLED else try { DesignMovie.carrier { !cancelled() } } catch (_: Exception) { "No se ha podido preparar el vídeo." }
+        if (err != null) ExportResult(null, plan.width, plan.height, 0, if (err == PhotoExport.CANCELLED) err else "$err El diseño no ha cambiado; puedes reintentarlo.") else write(plan, AppDisk.caches(), name, weight, false, draw, note, "El diseño", cancelled, say)
+    } }
+
+    /** [dir]: dónde están los archivos de [plan]. [what]: lo que no cambia, para decirlo si algo falla. */
+    private fun write(plan: VideoPlan, dir: String, name: String, weight: VideoWeight, sound: Boolean, draw: VideoDraw?, note: String?, what: String, cancelled: () -> Boolean, say: (String) -> Unit, now: Long = Store.now()): ExportResult {
+        fun no(t: String) = ExportResult(null, plan.width, plan.height, 0, t)
+        val need = VideoSizes.room(plan, weight, sound)
+        AppDisk.space()?.let { s -> val left = s.important ?: s.free; if (left < need) return no("No hay espacio libre suficiente: hacen falta unos ${SizeFormat.bytes(need)} y quedan ${SizeFormat.bytes(left)}. $what no ha cambiado: libera espacio, o elige menos tamaño o calidad.") }
         if (cancelled()) return no(PhotoExport.CANCELLED)
-        val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "video-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "video" }}-$now.mp4"; var told = -1
-        val err = try { VideoEngine.export(plan, VideoProjects.dir(p.id), out, VideoSizes.bits(plan, r.weight), draw, { !cancelled() }) { f -> val n = (f * 100).toInt().coerceIn(0, 100); if (n != told) { told = n; say("Exportando el vídeo: $n %") } } } catch (_: Exception) { "No se ha podido exportar." }
+        val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "video-$now/AllThis-${name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "video" }}-$now.mp4"; var told = -1
+        val err = try { VideoEngine.export(plan, dir, out, VideoSizes.bits(plan, weight), draw, { !cancelled() }) { f -> val n = (f * 100).toInt().coerceIn(0, 100); if (n != told) { told = n; say("Exportando el vídeo: $n %") } } } catch (_: Exception) { "No se ha podido exportar." }
         if (cancelled()) { PhotoExport.discard(out); return no(PhotoExport.CANCELLED) }
-        if (err != null) { PhotoExport.discard(out); return no("$err El proyecto no ha cambiado; puedes reintentarlo.") }
+        if (err != null) { PhotoExport.discard(out); return no("$err $what no ha cambiado; puedes reintentarlo.") }
         // Lo escrito se vuelve a leer: tiene que ser un vídeo, de esas medidas y con esa duración.
         val made = try { VideoEngine.info(out).first } catch (_: Exception) { null }; val bytes = AppDisk.size(out) ?: 0
-        if (made == null || bytes <= 0 || made.width != plan.width || made.height != plan.height || kotlin.math.abs(made.duration - plan.duration) > VideoTime.SECOND / 5) { PhotoExport.discard(out); return no("El vídeo exportado no ha salido bien. El proyecto no ha cambiado; puedes reintentarlo.") }
-        return ExportResult(out, plan.width, plan.height, bytes, null, note = why.takeIf { plan.over.isNotEmpty() }, what = { "${plan.width} × ${plan.height} · ${VideoTime.text(plan.duration)} · pesa ${SizeFormat.bytes(bytes)}" })
+        if (made == null || bytes <= 0 || made.width != plan.width || made.height != plan.height || kotlin.math.abs(made.duration - plan.duration) > VideoTime.SECOND / 5) { PhotoExport.discard(out); return no("El vídeo exportado no ha salido bien. $what no ha cambiado; puedes reintentarlo.") }
+        return ExportResult(out, plan.width, plan.height, bytes, null, note = note, what = { "${plan.width} × ${plan.height} · ${VideoTime.text(plan.duration)} · pesa ${SizeFormat.bytes(bytes)}" })
     }
 }

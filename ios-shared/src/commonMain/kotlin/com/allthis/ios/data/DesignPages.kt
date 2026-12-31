@@ -98,5 +98,8 @@ internal val DesignPage.weight: Int get() = items.sumOf { it.trace?.weight ?: 0 
 /** Otra página en blanco con la medida y el fondo de esta. */
 fun DesignPage.blank() = copy(items = emptyList())
 
+/** Todas con lo que dura [from] en el vídeo. */
+fun List<DesignPage>.withTime(from: DesignPage) = map { it.copy(time = from.time) }
+
 /** El fondo de [from] en todas; lo demás de cada una no cambia. */
 fun List<DesignPage>.withBackground(from: DesignPage) = map { it.copy(background = from.background, background2 = from.background2, gradient = from.gradient, back = from.back) }

@@ -28,8 +28,8 @@ data class DesignImage(val file: String, val width: Int, val height: Int)
 object DesignProjects {
     const val DIR = "disenos"
     const val FILE = "proyecto.json"
-    /** 2 (D2): letras, degradados, separación y grupos. 3 (D3): huecos y encuadre de fotos y textos que encajan. 4 (D4): varias páginas. 5 (D5): letras propias. 6: dibujos, efectos, formas nuevas y fondos con motivo. 7: texto en curva. Los anteriores se abren igual. */
-    const val VERSION = 7
+    /** 2 (D2): letras, degradados, separación y grupos. 3 (D3): huecos y encuadre de fotos y textos que encajan. 4 (D4): varias páginas. 5 (D5): letras propias. 6: dibujos, efectos, formas nuevas y fondos con motivo. 7: texto en curva. 8: lo que dura cada página en el vídeo. Los anteriores se abren igual. */
+    const val VERSION = 8
     /** Un PNG o un WebP se abren enteros (para conservar la transparencia): 16 MP son 64 MB. Los demás formatos se abren ya reducidos. */
     const val MAX_ALPHA_PIXELS = 16_000_000L
     // Sin los valores por defecto: con 100 pasos de historial, el archivo ocupa la tercera parte. Cambiar un valor por defecto en
@@ -117,7 +117,7 @@ object DesignProjects {
             if (Designs.sizeProblem(p.width, p.height) != null || p.items.map { it.id }.let { ids -> ids.toSet().size != ids.size }) return null
             if (p.items.any { i -> i.kind == DesignKind.IMAGE && !i.empty && (!safeFile(i.file!!) || i.fileW <= 0 || i.fileH <= 0) }) return null
             if (p.items.any { it.own?.safe == false }) return null
-            p.copy(items = p.items.map(Designs::sane))
+            p.copy(items = p.items.map(Designs::sane), time = p.time?.coerceIn(DesignMovie.LEAST, DesignMovie.MOST))
         }
         return h.copy(states = pages)
     }

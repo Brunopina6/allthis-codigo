@@ -432,6 +432,8 @@ internal actual object VideoEngine {
     private const val STUCK = 12_000
 
     /** Se lee el montaje ya compuesto y se escribe con el peso pedido: AVAssetExportSession no deja elegirlo. */
+    actual fun blank(path: String, long: Long, go: () -> Boolean): String? = blankVideo(path, long, go) { e -> why(e, false) }
+
     actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String? = autoreleasepool {
         // Antes que sacarlo sin su color, no se exporta.
         val over = plan.over.isNotEmpty(); if (over && draw == null) return@autoreleasepool VideoInk.NONE
@@ -625,5 +627,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
 
     override fun release() { gone = true; player.pause(); player.removeTimeObserver(watch); ends.forEach { NSNotificationCenter.defaultCenter.removeObserver(it) }; ends = emptyList(); player.replaceCurrentItemWithPlayerItem(null); built = null }
 }
+
+internal actual fun keepAwake(who: Any, on: Boolean) = if (on) Awake.hold(who) else Awake.drop(who)
 
 internal actual fun videoPlayer(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit): VideoPlayer = VideoPlayerIos(onTime, onEnd, onError)

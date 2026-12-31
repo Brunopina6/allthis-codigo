@@ -1,5 +1,15 @@
 # Progreso
 
+## 31-dic-2026 · Diseño como vídeo: páginas a MP4 (D7, primera entrega) (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** Diseño → Páginas → «Duración en el vídeo» (de 1 a 30 s por página; 5 si no se toca) → «Ver el vídeo» → Exportar → «Vídeo», a 720p o 1080p → Guardar en Fotos o compartir. Todas las páginas o solo la que se ve.
+- **Cómo se hace:** con el motor de los demás vídeos. Debajo va un vídeo negro que crea la app una vez, y encima cada página dibujada como en la pantalla.
+- **Guardado:** los diseños pasan a la versión 8 por la duración. Los anteriores se abren igual, con 5 s por página. Se deshace, se duplica y se copia con la página.
+- **Pruebas en el PC:** 79 clases afectadas, bien. `DisenoLogosTest` falló primero porque esperaba la versión 7 y se ha repetido. `DisenoVideoTest`, 9. Capturas a 320 y 430, con letra al 100 y al 200 %. Compila para iPhone y simulador.
+- **Caso nuevo para el simulador, sin ejecutar:** cuatro páginas (una transparente, de otra forma, y una con foto), en qué fotograma cambia cada una, y una página de 30 s a 1080p con su memoria.
+- **Revisión independiente:** ningún aviso grave y dos medios, corregidos: una foto que no se lee se dice antes de empezar y con su página, y «Ver el vídeo» enseña las mismas páginas que salen.
+- **Límites:** sin sonido, con corte seco y las páginas quietas. La forma es la de la primera; las que tienen otra llevan negro alrededor. Sin 4K hasta medirlo. No es equivalente a Canva.
+- **Pendiente:** simulador, e iPhone 13 Pro Max: tiempo y memoria con fotos grandes.
+
 ## 31-dic-2026 · iPhone simulado, en verde: ecualizador, transiciones, efectos, animaciones, y Diseño y foto
 - Ejecución [52925853828](https://github.com/Brunopina6/allthis-codigo/actions/runs/52925853828) sobre `c4ef6ae`, coste cero. Las pruebas de Ubuntu, bien.
 - **1.057 comprobaciones bien, ninguna mal y 8 sin probar** (el sonido de la vista previa a otra velocidad: ahí no se puede leer, hay que oírlo en un iPhone).

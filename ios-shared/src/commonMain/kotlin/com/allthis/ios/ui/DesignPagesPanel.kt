@@ -56,7 +56,7 @@ import com.allthis.ios.data.DesignPage
 /** Las páginas del diseño: verlas, ir a una, añadir, duplicar, ordenar y quitar. Todo se deshace con el mismo botón que lo demás. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PagesPanel(id: String, pages: List<DesignPage>, here: Int, notice: String?, go: (Int) -> Unit, add: () -> Unit, duplicate: () -> Unit, move: (Int) -> Unit, remove: () -> Unit, adapt: () -> Unit) {
+internal fun PagesPanel(id: String, pages: List<DesignPage>, here: Int, notice: String?, go: (Int) -> Unit, add: () -> Unit, duplicate: () -> Unit, move: (Int) -> Unit, remove: () -> Unit, adapt: () -> Unit, /** Lo que dura en el vídeo; null si aquí no se pueden hacer. */ movie: (@Composable () -> Unit)?) {
     val full = pages.size >= DesignHistory.MAX_PAGES
     Text("Página ${here + 1} de ${pages.size}", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-pagina-actual"))
     val row = rememberLazyListState(initialFirstVisibleItemIndex = maxOf(0, here - 1))
@@ -74,6 +74,7 @@ internal fun PagesPanel(id: String, pages: List<DesignPage>, here: Int, notice: 
             SubtleButton("Quitar", remove, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Quitar esta página" }.testTag("diseno-pagina-quitar"), icon = AllThisIcons.Delete)
         }
     }
+    movie?.invoke()
     SubtleButton("Adaptar a otro tamaño", adapt, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-adaptar"), icon = AllThisIcons.Image)
     DesignHint(if (full) "Un diseño puede tener hasta ${DesignHistory.MAX_PAGES} páginas." else if (pages.size == 1) "La página nueva sale en blanco, con la misma medida y el mismo fondo." else "Toca una página para verla y cambiarla. En Exportar, el PDF las lleva todas.")
 }

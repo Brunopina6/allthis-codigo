@@ -57,11 +57,11 @@ internal class DesignFrame(p: DesignPage, area: Size, margin: Float) {
 
 /** Un diseño dibujado, sin controles (tarjetas de la lista). Ocupa lo que quepa sin deformarse. */
 @Composable
-internal fun DesignPreview(p: DesignPage, images: (String) -> ImageBitmap?, modifier: Modifier = Modifier) {
+internal fun DesignPreview(p: DesignPage, images: (String) -> ImageBitmap?, modifier: Modifier = Modifier, /** Con los huecos que esperan una foto. */ slots: Boolean = true) {
     val m = rememberTextMeasurer()
     val hole = AllThisColors.Outline
     rememberDesignArts(p)
-    Canvas(modifier) { paper(p, DesignFrame(p, size, 0f), images, m, hole) }
+    Canvas(modifier) { paper(p, DesignFrame(p, size, 0f), images, m, hole, slots) }
 }
 
 private fun DrawScope.paper(p: DesignPage, f: DesignFrame, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color, slots: Boolean = true, over: Boolean = false, poses: LayerPoses? = null) {

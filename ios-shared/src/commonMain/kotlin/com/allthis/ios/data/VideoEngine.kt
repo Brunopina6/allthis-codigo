@@ -133,9 +133,14 @@ internal expect object VideoEngine {
     fun levels(path: String, step: Long): List<Float>?
     /** Los fotogramas de [path] en [times], en JPEG y con ese lado mayor, según van saliendo. [go]: falso cuando ya no hacen falta. */
     fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit)
+    /** Escribe en [path] un vídeo negro y mudo que dura [long], para poner debajo de lo que no lleva ningún vídeo. [go]: falso para dejarlo. Null si ha ido bien, o el motivo. */
+    fun blank(path: String, long: Long, go: () -> Boolean): String?
     /** Escribe [plan] en [out]; [dir] es la carpeta de los archivos y [bits], los que se piden por segundo para la imagen, de media; [draw], quien dibuja las capas de [VideoPlan.over], si hay. Null si ha ido bien, o el motivo. [progress], de 0 a 1. */
     fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String?
 }
+
+/** La pantalla no se apaga sola mientras lo pida alguno. En el hilo de la interfaz. */
+internal expect fun keepAwake(who: Any, on: Boolean)
 
 /** La vista previa. Todo en el hilo de la interfaz. */
 internal interface VideoPlayer {

@@ -126,7 +126,7 @@ class DisenoLogosTest {
     @Test fun exportaIgualQueSeVe() {
         medidor(); val todo = hoja(DesignDraw.fitted(texto("Contorno y sombra", 300f, 80f).copy(y = 200f, edge = 0.06f, edgeColor = 0xFFFF0000, shadow = DesignShadow(), opacity = 0.8f), m), DesignDraw.fitted(texto("Degradado 🎈", -300f, 80f).copy(y = 750f, color = 0xFF00AA00, color2 = 0xFF0000FF, rotation = 12f), m)).copy(background = 0xFFFFFFFF)
         val p0 = DesignProjects.create("Curva", 1000, 1000).getOrThrow(); val p = p0.copy(history = p0.history.push(todo)); DesignProjects.save(p).getOrThrow(); val q = DesignProjects.load(p.id).project!!; assertEquals(todo, q.page); assertEquals(p0.page, q.copy(history = q.history.undo()).page)
-        assertTrue(Regex("\"version\"\\s*:\\s*7").containsMatchIn(File(DesignProjects.dir(p.id), DesignProjects.FILE).readText()))
+        assertTrue(Regex("\"version\"\\s*:\\s*8").containsMatchIn(File(DesignProjects.dir(p.id), DesignProjects.FILE).readText()))
         val r = runBlocking { DesignExport.render(q, DesignExportRequest(), q.pages.associate { it.pid to DesignExport.texts(it, letras) }) }; assertNull(r.error); val out = ImageIO.read(File(assertNotNull(r.path))); val ver = DesignDraw.bitmap(q.page, 1000, 1000, true, { null }, m).toPixelMap()
         var mal = 0; var tinta = 0; for (x in 0 until 1000 step 4) for (y in 0 until 1000 step 4) { val c = androidx.compose.ui.graphics.Color(out.getRGB(x, y)); val s = ver[x, y]; if (s.red + s.green + s.blue < 2.7f) tinta++; if (abs(c.red - s.red) + abs(c.green - s.green) + abs(c.blue - s.blue) > 0.06f) mal++ }; assertTrue(mal < 10 && tinta > 800, "$mal de $tinta")
     }

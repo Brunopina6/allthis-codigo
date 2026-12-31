@@ -7,6 +7,7 @@ internal interface VideoFake {
     fun lift(path: String, from: Long, to: Long, long: Long, out: String, go: () -> Boolean): Pair<Long?, String?>
     fun levels(path: String, step: Long): List<Float>?
     fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit)
+    fun blank(path: String, long: Long, go: () -> Boolean): String?
     fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String?
     fun player(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit): VideoPlayer
 }
@@ -22,8 +23,13 @@ internal actual object VideoEngine {
     actual fun lift(path: String, from: Long, to: Long, long: Long, out: String, go: () -> Boolean): Pair<Long?, String?> = fake?.lift(path, from, to, long, out, go) ?: (null to NO)
     actual fun levels(path: String, step: Long): List<Float>? = fake?.levels(path, step)
     actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) { fake?.frames(path, times, side, go, each) }
+    actual fun blank(path: String, long: Long, go: () -> Boolean): String? = fake.let { if (it == null) NO else it.blank(path, long, go) }
     actual fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String? = fake?.let { return it.export(plan, dir, out, bits, draw, go, progress) } ?: NO
 }
+
+internal actual fun keepAwake(who: Any, on: Boolean) { if (on) Awakened += who else Awakened -= who }
+/** Quién pide que la pantalla no se apague. */
+internal val Awakened = mutableSetOf<Any>()
 
 internal actual fun videoPlayer(onTime: (Long) -> Unit, onEnd: () -> Unit, onError: (String) -> Unit): VideoPlayer = VideoEngine.fake!!.player(onTime, onEnd, onError)
 

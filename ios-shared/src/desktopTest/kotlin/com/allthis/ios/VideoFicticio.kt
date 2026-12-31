@@ -68,6 +68,9 @@ internal class VideoFicticio : VideoFake {
             pinta?.invoke(im)
             each(t, ByteArrayOutputStream().also { ImageIO.write(im, "jpg", it) }.toByteArray()) }
     }
+    /** Cuántas veces se ha hecho el vídeo negro, y por qué falla. */
+    var negros = 0; var sinNegro: String? = null
+    override fun blank(path: String, long: Long, go: () -> Boolean): String? { negros++; File(path).apply { parentFile.mkdirs(); writeText("320;240;$long;30.0;false") }; return sinNegro }
     /** Lo dibujado encima en la última exportación, por capas. */
     val puestas = java.util.concurrent.ConcurrentHashMap<List<Int>, com.allthis.ios.data.VideoStamp>()
     override fun export(plan: VideoPlan, dir: String, out: String, bits: Int, draw: com.allthis.ios.data.VideoDraw?, go: () -> Boolean, progress: (Float) -> Unit): String? { if (dentro.incrementAndGet() > 1) juntos = true; this.bits += bits; try { puestas.clear(); for (s in plan.shots) if (s.ids.isNotEmpty()) puestas.getOrPut(s.ids) { draw!!(s.ids, plan.width, plan.height) ?: return "No se puede dibujar." }; return saca(plan, dir, out, go, progress) } finally { dentro.decrementAndGet() } }

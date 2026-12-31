@@ -11,7 +11,8 @@ final class VideoCutsTests: XCTestCase {
 
     /// Lo que se mueve, y la memoria en 4K. Aparte: todo junto casi no cabía en el tiempo de una prueba.
     func testTransicionesEfectosYAnimaciones() {
-        _ = check(2, ["control", "transiciones", "efectos", "efecto y transición", "animaciones"])
+        let lines = check(2, ["control", "transiciones", "efectos", "efecto y transición", "animaciones", "diseño"])
+        for what in ["se exporta", "las páginas cambian en", "la transparente, en blanco", "la foto se ve en la cuarta", "dura 31 s"] { XCTAssertTrue(lines.contains("OK diseño: \(what)"), "No se ha probado: \(what)") }
     }
 
     /// Abre la parte [part], espera a que acabe, guarda lo que ha dicho y comprueba que estén todos los casos [names].

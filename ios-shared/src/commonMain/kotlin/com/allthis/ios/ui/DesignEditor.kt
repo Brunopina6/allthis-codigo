@@ -55,7 +55,10 @@ import com.allthis.ios.data.bent
 import com.allthis.ios.data.DesignImage
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
+import com.allthis.ios.data.DesignMovie
 import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.lasting
+import com.allthis.ios.data.withTime
 import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.DesignProjects
 import com.allthis.ios.data.DesignShelf
@@ -141,6 +144,8 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     var choosing by rememberField<Choosing?>(null, false, id)
     /** Se está eligiendo un texto con diseño. */
     var texting by rememberField(false, false, id)
+    /** Se está viendo cómo queda de vídeo. */
+    var watching by rememberField<DesignExportRequest?>(null, false, id)
     var request by rememberField(DesignExportRequest(), false, id)
     val pages = project.history.pages; val at = here()
     val page = live ?: pages[at]
@@ -156,7 +161,9 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     /** Guarda [h] y quita los avisos de lo anterior, que ya no serían ciertos. */
     fun keep(h: DesignHistory) {
         val was = project.history.pages
-        PhotoExporter.edited(id, ((h.pages - was.toSet()) + (was - h.pages.toSet())).map { it.pid }.toSet())
+        // Lo que dura cada página solo cuenta para el vídeo.
+        fun seen(l: List<DesignPage>) = if (PhotoExporter.video) l else l.map { it.copy(time = null) }
+        val new = seen(h.pages); val old = seen(was); if (new != old) PhotoExporter.edited(id, ((new - old.toSet()) + (old - new.toSet())).map { it.pid }.toSet())
         pageNews = null; DesignShelf.say(id, null); store(project.copy(history = h, updatedAt = Store.now()))
     }
     fun commit(p: DesignPage? = live) {
@@ -283,6 +290,8 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
         val (p, new) = base().receive(l.map { DesignDraw.fitted(Designs.sane(it), measurer) })
         commit(p); selected = new; several = false; tab = "objeto"; tool = ItemTool.CONTENT; DesignShelf.say(id, "«$name» ya está en el diseño. Toca una de sus palabras para cambiarla.")
     }) { texting = false }
+    // Las mismas páginas que saldrían en el archivo.
+    watching?.let { w -> val l = DesignExport.pages(project, w).ifEmpty { pages }; return DesignMovieScreen(id, l, l.indexOfFirst { it.pid == page.pid }) { watching = null } }
     val arts = rememberDesignArts(page)
     var area by remember(id) { mutableStateOf(IntSize.Zero) }
     val margin = with(LocalDensity.current) { canvasMargin.toPx() }
@@ -376,8 +385,9 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                         id, pages, at, pageNews, ::see, add = { turn("Página nueva.") { it.insert(at, base().blank()) } }, duplicate = { turn("Página duplicada.") { it.insert(at, base()) } },
                         move = { by -> turn("Ahora es la página ${at + by + 1}.") { it.move(at, by) } }, remove = { turn("Página ${at + 1} quitada. Con Deshacer vuelve.") { it.remove(at) } },
                         adapt = { commit(); selected = emptySet(); DesignShelf.say(id, null); look(DesignShelf.Look.EDITOR) },
+                        movie = if (!DesignMovie.available) null else ({ MovieTime(page, pages, { t -> live = (live ?: base()).lasting(t) }, { commit() }, { turn("Todas las páginas duran lo mismo.") { it.push(it.pages.withTime(base()), here()) } }) { commit(); watching = DesignExportRequest(format = DesignFormat.VIDEO) } }),
                     )
-                    else -> DesignExportPanel(project, page.pid, export, exports.values.any { it is ExportState.Working }, request, { request = it }, keeping = shelf.keeping == id, kept = shelf.kept[id]?.let { (p, f) -> p == page && kit?.logos.orEmpty().any { it.file == f } } == true, keep = { commit(); val now = project; val sheet = now.pages.first { it.pid == page.pid }; val texts = DesignExport.texts(sheet, fonts); DesignShelf.keepLogo(id, sheet, main) { DesignExport.logo(now, page.pid, texts) } }) { commit(); DesignExport.start(project, it, fonts, main) }
+                    else -> DesignExportPanel(project, page.pid, export, exports.values.any { it is ExportState.Working }, request, { request = it }, keeping = shelf.keeping == id, kept = shelf.kept[id]?.let { (p, f) -> p == page && kit?.logos.orEmpty().any { it.file == f } } == true, keep = { commit(); val now = project; val sheet = now.pages.first { it.pid == page.pid }; val texts = DesignExport.texts(sheet, fonts); DesignShelf.keepLogo(id, sheet, main) { DesignExport.logo(now, page.pid, texts) } }, watch = { commit(); watching = request.copy(page = page.pid) }) { commit(); DesignExport.start(project, it, fonts, main) }
                 }
             }
         }

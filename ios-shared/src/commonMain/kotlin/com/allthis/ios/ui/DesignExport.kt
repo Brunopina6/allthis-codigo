@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.allthis.ios.data.AppDisk
 import com.allthis.ios.data.ArtShelf
+import com.allthis.ios.data.DesignMovie
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.Designs
@@ -27,11 +28,14 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-internal enum class DesignFormat(val label: String, val ext: String) { PNG("PNG", "png"), JPEG("JPEG", "jpg"), PDF("PDF", "pdf") }
+internal enum class DesignFormat(val label: String, val ext: String) { PNG("PNG", "png"), JPEG("JPEG", "jpg"), PDF("PDF", "pdf"), VIDEO("Vídeo", "mp4");
+    companion object { /** El vídeo, solo donde se puede escribir. */ val offered: List<DesignFormat> get() = entries.filter { it != VIDEO || DesignMovie.available } }
+}
 
-/** [scale] en tanto por ciento del tamaño del diseño. [all]: todas las páginas; sin elegirlo, un PDF las lleva todas y una imagen es solo una. [page]: cuál ([DesignPage.pid]), si es una; null, la primera. */
-internal data class DesignExportRequest(override val toPhotos: Boolean = true, val format: DesignFormat = DesignFormat.PNG, val scale: Int = 100, val quality: ExportQuality = ExportQuality.HIGH, val all: Boolean? = null, val page: Int? = null) : ExportAsk {
-    val whole get() = all ?: (format == DesignFormat.PDF)
+/** [scale] en tanto por ciento del tamaño del diseño. [all]: todas las páginas; sin elegirlo, un PDF y un vídeo las llevan todas y una imagen es solo una. [page]: cuál ([DesignPage.pid]), si es una; null, la primera. */
+internal data class DesignExportRequest(override val toPhotos: Boolean = true, val format: DesignFormat = DesignFormat.PNG, val scale: Int = 100, val quality: ExportQuality = ExportQuality.HIGH, val all: Boolean? = null, val page: Int? = null, /** El lado corto del vídeo. */ val short: Int = 1080) : ExportAsk {
+    val whole get() = all ?: (format == DesignFormat.PDF || format == DesignFormat.VIDEO)
+    override val video get() = format == DesignFormat.VIDEO
     override val only get() = if (whole) null else page
 }
 
@@ -76,6 +80,7 @@ internal object DesignExport {
 
     fun start(p: DesignProject, r: DesignExportRequest, fonts: FontFamily.Resolver, ui: CoroutineContext) {
         if (PhotoExporter.busy) return
+        if (r.video) return DesignMovieExport.start(p, r, fonts, ui)
         val pages = pages(p, r); val texts = pages.associate { it.pid to texts(it, fonts) }
         PhotoExporter.start(p.id, r, ui, if (pages.size > 1) manyWords else words) { cancelled, say -> render(p, r, texts, cancelled, say = say) }
     }
@@ -86,6 +91,7 @@ internal object DesignExport {
      * [texts]: los textos ya medidos de cada página, por su [DesignPage.pid].
      */
     suspend fun render(p: DesignProject, r: DesignExportRequest, texts: Map<Int, Map<Int, TextLayoutResult>>, cancelled: () -> Boolean = { false }, now: Long = Store.now(), budget: Long = IMAGE_BUDGET, say: (String) -> Unit = {}): ExportResult = PhotoRenders.one {
+        require(!r.video) { "El vídeo lo hace DesignMovieExport" }
         val pages = pages(p, r); val pdf = r.format == DesignFormat.PDF
         val (w, h) = pages.firstOrNull()?.let { size(it, r.scale) } ?: return@one ExportResult(null, 0, 0, 0, "Esa página ya no está en el diseño. Elige otra y vuelve a exportar.")
         val written = mutableListOf<String>()

@@ -78,6 +78,8 @@ internal object PhotoExporter {
     private var run: Run? = null
     /** Lo más que se pasa a Fotos desde la memoria. Las pruebas lo bajan. */
     internal var whole = PhotoProjects.MAX_READ
+    /** Lo que se está exportando es un vídeo. */
+    val video: Boolean get() = run?.request?.video == true
     /** Editores abiertos: apuntan ellos la exportación, para no pisar lo que se esté editando. */
     private val editors = mutableMapOf<String, (PhotoExportRecord) -> Unit>()
 

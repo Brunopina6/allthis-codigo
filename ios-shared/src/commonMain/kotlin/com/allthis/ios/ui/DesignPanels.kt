@@ -318,13 +318,14 @@ private fun LayerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 ) { Icon(icon, null, tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.45f), modifier = Modifier.size(20.dp).then(if (down) Modifier.rotate(180f) else Modifier)) }
 
 @Composable
-internal fun DesignExportPanel(project: DesignProject, here: Int, state: ExportState?, busy: Boolean, r: DesignExportRequest, onRequest: (DesignExportRequest) -> Unit, /** Guardar esta página como logo en «Mi estilo». */ keeping: Boolean, kept: Boolean, keep: () -> Unit, start: (DesignExportRequest) -> Unit) {
+internal fun DesignExportPanel(project: DesignProject, here: Int, state: ExportState?, busy: Boolean, r: DesignExportRequest, onRequest: (DesignExportRequest) -> Unit, /** Guardar esta página como logo en «Mi estilo». */ keeping: Boolean, kept: Boolean, keep: () -> Unit, /** Ver cómo queda de vídeo. */ watch: () -> Unit, start: (DesignExportRequest) -> Unit) {
     // «Esta página» es siempre la que se ve.
     val ask = DesignExport.fits(project, r.copy(page = here)); val out = DesignExport.pages(project, ask); val p = out.firstOrNull() ?: project.page; val (w, h) = DesignExport.size(p, ask.scale); val several = out.size > 1
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ExportStatus(state, busy) { start((it as? DesignExportRequest)?.let { l -> DesignExport.fits(project, l) } ?: ask) }
-        ToolChipsFlat(DesignFormat.entries, r.format, { it.label }, { "diseno-formato-${it.ext}" }) { onRequest(r.copy(format = it)) }
+        ToolChipsFlat(DesignFormat.offered, r.format, { it.label }, { "diseno-formato-${it.ext}" }) { onRequest(r.copy(format = it)) }
         if (project.pages.size > 1) ToolChipsFlat(listOf(true, false), r.whole, { if (it) "Las ${project.pages.size} páginas" else "Solo esta" }, { if (it) "diseno-exportar-todas" else "diseno-exportar-esta" }) { onRequest(r.copy(all = it)) }
+        if (r.video) return@Column MovieExport(out, ask, busy, onRequest, watch, start)
         // Fotos no guarda PDF: el botón no sale en vez de fallar.
         if (r.format != DesignFormat.PDF) PrimaryButton("Guardar en Fotos", { start(ask.copy(toPhotos = true)) }, Modifier.fillMaxWidth().testTag("diseno-a-fotos"), enabled = !busy, icon = AllThisIcons.Photo)
         SubtleButton("Compartir o guardar en Archivos", { start(ask.copy(toPhotos = false)) }, Modifier.fillMaxWidth().testTag("diseno-compartir"), icon = AllThisIcons.Share, enabled = !busy)
