@@ -45,15 +45,15 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Audio: grabar voz | Hecho en el PC (4e), sin probar con un micrófono de verdad | Voz en su sitio, con el retardo medido en iPhone |
 | 5 | Texto y títulos animados | Hecho en el PC, quieto (4f), animado (5a) y por puntos (5b); todo ello, bien en simulador; en iPhone, pendiente | Lo exportado coincide con la vista previa |
 | 6 | Superposición de foto o vídeo | Foto (4f) y vídeo (4g), hechas en el PC | Mover, escalar y tiempo propio; máximo de capas medido |
-| 6 | Pegatinas y efectos en vídeo | Pegatinas (4f) y 23 efectos, hechos en el PC; efectos en simulador e iPhone, pendientes | Usan el catálogo de AllThis |
-| — | Transiciones | 15 hechas en el PC (4h); simulador e iPhone, pendientes | Solapan y acortan el total, que se enseña |
+| 6 | Pegatinas y efectos en vídeo | Pegatinas (4f) y 23 efectos, hechos en el PC; efectos, bien en simulador; en iPhone, pendientes | Usan el catálogo de AllThis |
+| — | Transiciones | 15 hechas en el PC (4h) y bien en simulador; en iPhone, pendientes | Solapan y acortan el total, que se enseña |
 | 6 | Filtros y Ajustar | IPA; el giro se arregló y se probó en simulador | Vídeo vertical real, con y sin color, en iPhone |
 | 7 | Formato (relación de aspecto) | IPA | Lo exportado tiene la medida elegida |
 | 7 | Fondo de color o desenfocado | Pendiente (E10) | Se ve igual al exportar |
 | 6 | Subtítulos automáticos editables | Investigar (Speech en el propio iPhone) | Español sin red, tiempos medidos, siempre editables; a mano si no se puede |
 | 5 | Portada | Pendiente (E11) | Fotograma exacto con su color y encuadre |
 | 1, 2 | Montaje automático | Depende de fotos como trozo y transiciones | Reglas propias; deja un proyecto normal y editable |
-| — | Croma y fotogramas clave | Croma, hecho en el PC para vídeos de encima (4i); simulador e iPhone, pendientes. Fotogramas clave, hechos en el PC para textos y capas (5b); en el vídeo no | Según el plan general |
+| — | Croma y fotogramas clave | Croma, hecho en el PC para vídeos de encima (4i), y bien en simulador. Fotogramas clave, hechos en el PC para textos y capas (5b), y bien en simulador; al propio vídeo no se le pueden poner. En iPhone, todo pendiente | Según el plan general |
 
 ### Editor de foto (facilidad de CapCut + lienzo de Canva)
 
@@ -327,7 +327,7 @@ Hecho en el PC también: 4g, el motor y la pantalla (vídeos encima del vídeo),
 
 Recursos propios o con licencia compatible, sin servicios de pago. Cada entrega tiene que funcionar al guardar, deshacer y exportar, con capturas y límites. AllEdit no se da por equivalente a CapCut o Canva ni por terminado.
 
-#### Diseño de 4g: vídeo encima del vídeo (hecho en el PC; simulador e iPhone, pendientes)
+#### Diseño de 4g: vídeo encima del vídeo (hecho en el PC y bien en simulador; iPhone, pendiente)
 
 - **Recorrido:** Encima → Vídeo → elegir → colocar con el dedo → «Cuándo se ve» → Exportar. Sus herramientas: recortar, velocidad, volumen, filtros y ajustes, tamaño y giro, opacidad, marco y modo de fusión.
 - **Datos:** cada uno es un trozo como los de abajo (archivo, recorte, velocidad, volumen y color) con su sitio (centro, ancho, giro, opacidad) y su enganche a la imagen, igual que un texto. Va siempre
@@ -355,7 +355,7 @@ de iPhone. Se estudiará al llegar al bloque 5, mirando antes su licencia y sin 
 
 Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en español y con tiempos.
 
-### 4h · Transiciones (hechas en el PC el 30-dic; simulador e iPhone, pendientes)
+### 4h · Transiciones (hechas en el PC el 30-dic; bien en simulador; iPhone, pendiente)
 
 - **Recorrido:** botón en cada corte, o Editar → «Transición» → elegir con una muestra dibujada → hacia dónde → cuánto dura → «Igual en todos» → deshacer → exportar.
 - **Quince:** Disolver, Por negro, Destello, Desenfoque, Cubrir, Empujar, Barrido, Cortina, Puertas, Persianas, Círculo, Acercar, Girar, Píxeles e Interferencia. Dibujo propio.
@@ -367,7 +367,7 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Límites:** el trozo que pasa al primer puesto guarda su transición sin usarla, y vuelve a aplicarse al moverlo. Solo entre los trozos de abajo, no en los vídeos de encima. La música y la voz se quedan en su minuto. Con dos vídeos encima se leen cuatro a la vez: sin medir en un iPhone.
 - **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «transiciones»: compara lo que sale con lo que debería salir en cada tipo, y mide el cruce del sonido.
 
-### Efectos de vídeo (hechos en el PC el 30-dic; simulador e iPhone, pendientes)
+### Efectos de vídeo (hechos en el PC el 30-dic; bien en simulador; iPhone, pendiente)
 
 - **Recorrido:** «Efectos» → grupo → elegir con una muestra → se reproduce el trozo → intensidad, ritmo, otra disposición, grano y bordes oscuros → «Igual en todos» → deshacer → exportar.
 - **Veintitrés:** luces (cálida, rosada, sol, prisma, desenfocadas, destellos, sueño), niebla, nieve, lluvia, confeti, corazones, película vieja, papel, lienzo, televisor, señal rota, colores separados, mosaico, temblor, latido, fogonazos, espejo y tres iguales. Las hojas de luces y texturas son las propias de las fotos; en vídeo se mueven.
@@ -376,7 +376,7 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Límites:** uno por trozo y durante todo el trozo; para un momento, se divide antes. Los vídeos de encima no llevan. Sin medir cuánto cuestan en un iPhone.
 - **Prueba:** cuentas, guardado y pantalla en el PC. En el simulador, caso «efectos», que compara lo que sale con lo que debería salir en cada uno.
 
-### Animaciones de textos y capas (bloque 5a, hechas en el PC el 30-dic; simulador e iPhone, pendientes)
+### Animaciones de textos y capas (bloque 5a, hechas en el PC el 30-dic; bien en simulador; iPhone, pendiente)
 
 - **Recorrido:** tocar un texto, pegatina, forma o foto de encima → «Animación» → Entrada, Continua o Salida → elegir con una muestra → duración o ritmo → «Ver» → «Igual en todo» → deshacer → exportar.
 - **Dieciséis para entrar y salir:** Aparecer, Subir, Bajar, Desde la izquierda, Desde la derecha, Crecer, Encoger, Rebote, Giro, Voltear, Cortina, Máquina de escribir, Palabra a palabra, Letra a letra, Letras que caen y Línea a línea.
@@ -397,7 +397,7 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Límites:** ni en subtítulos, ni en vídeos de encima, ni en los trozos del vídeo. Hasta 40 puntos por capa. Sin curvas dibujadas a mano. Lo ampliado se dibuja al triple como mucho; de ahí en adelante pierde detalle. Con varias cosas sueltas elegidas a la vez se mueven enteras, sin crear puntos. Al juntar capas, el conjunto lleva un solo camino: el de la primera que tenga. Sin medir cuánto cuesta en un iPhone.
 - **Prueba:** cuentas, guardado y pantalla en el PC (`PuntosClaveTest`). En el simulador irá en el caso «animaciones», con un camino por cada ritmo.
 
-### 4j · Sonido (separar el sonido y puntos de volumen, hechos en el PC el 31-dic; simulador e iPhone, pendientes)
+### 4j · Sonido (separar el sonido y puntos de volumen, hechos en el PC el 31-dic; bien en simulador; iPhone, pendiente)
 - **Separar sonido:** en «Editar» o en un vídeo de encima. El sonido pasa a su propia pista, donde sonaba, con su volumen y sus fundidos, y el vídeo se queda callado. Un solo paso para deshacer.
 - **Sonido de un vídeo:** en «Audio», de Fotos o de Archivos. El vídeo no se guarda en el proyecto.
 - **Cómo:** se saca una copia en M4A; el original no se toca. A velocidad normal, con hasta un minuto más por cada lado para poder alargarlo; a otra velocidad, solo lo que suena. El formato del proyecto no cambia.
@@ -405,7 +405,7 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Puntos de volumen:** en un trozo, un vídeo de encima o un audio; hasta 40 en cada uno. No en un audio que se repite.
 - **Ecualizador:** hecho en el PC, cinco bandas y seis tonos ya hechos. Con esto 4j queda completo en el PC; falta ejecutarlo en iOS.
 
-### 4i · Quitar un color, o croma (hecho en el PC el 30-dic; simulador e iPhone, pendientes)
+### 4i · Quitar un color, o croma (hecho en el PC el 30-dic; bien en simulador; iPhone, pendiente)
 
 - **Recorrido:** «Encima» → un vídeo de encima → «Quitar color» → «Quitar el fondo», o tocar otro color en su imagen o en los botones → «Cuánto quita», «Borde suave» y «Limpiar el reflejo». «Volver a poner el color» lo deshace.
 - **Qué hace:** donde estaba ese color se ve lo de debajo. Se puede juntar con el filtro, el marco, el giro, la mezcla y la opacidad de ese vídeo.
@@ -422,19 +422,19 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 
 | Pedido | Ya está en el código | Falta |
 |---|---|---|
-| Separar persona, objeto o sujeto | **Parcial.** En la foto principal, con Vision; varios objetos por separado | En una foto puesta encima. Hoy: quitar el fondo en una foto, sacarla en PNG y ponerla en la otra |
-| Máscara con pincel | **Parcial.** Lo encontrado se corrige pintando o borrando, en la foto principal | Lo mismo en una capa |
-| Recorte libre con el dedo | No | Lazo |
-| Pelo y bordes finos | **Parcial.** Al cambiar el fondo se limpia el borde, sin mandos | Meter o sacar el borde, suavizarlo y quitar el reflejo del fondo viejo. Pelo automático: investigar |
-| Cambiar fondo | **Hecho** en la foto principal: transparente, color, desenfocado u otra foto | Cambiarlo sin mover los recortes de encima |
-| Cambiar una foto y dejar todo igual | **Hecho**: conserva marco, sitio y efectos | Que el recorte viejo no se quede en la foto nueva |
+| Separar persona, objeto o sujeto | **Hecho en el PC**, en la foto principal y en las puestas encima | Ver en el iPhone cómo recorta Vision de verdad |
+| Máscara con pincel | **Hecho en el PC**, también en las capas, con pincel fino y lupa | Alternativa al dedo para VoiceOver |
+| Recorte libre con el dedo | **Hecho en el PC**: lazo | — |
+| Pelo y bordes finos | **Parcial.** A mano: meter o sacar el borde, suavizarlo y limpiar el color del fondo viejo | Pelo automático: investigar |
+| Cambiar fondo | **Hecho en el PC**: transparente, color, desenfocado u otra foto, sin mover lo de encima | Girar, reflejar o enderezar la foto nueva |
+| Cambiar una foto y dejar todo igual | **Hecho**: conserva marco, sitio y efectos; el recorte viejo se quita y se avisa | — |
 | Varias fotos, tamaño, giro, posición | **Hecho**: hasta 100 capas, con guías y conjuntos | — |
-| Contorno, sombra, desenfoque, opacidad | **Hecho** en capas | Que sigan la silueta de un recorte: comprobarlo |
+| Contorno, sombra, desenfoque, opacidad | **Hecho** en capas, siguiendo la silueta del recorte | — |
 | Modos de fusión | **Hecho**: Normal y 7 más | — |
-| Luz y color de una capa | No; solo en la foto principal | Los mismos mandos, por capa |
+| Luz y color de una capa | **Hecho en el PC:** luz, contraste, saturación, temperatura y tinte | Altas luces, sombras y curvas por capa |
 | Igualar luz y color con el fondo | No | A mano con lo anterior; botón automático: investigar |
 | Perspectiva de una capa | No; solo en la foto principal | Mover sus cuatro esquinas |
-| Sombra en el suelo y reflejo | No; solo la sombra normal | Sombra tumbada, sombra de contacto y reflejo que se apaga |
+| Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |
 | Clonar | No | Pincel que copia de otra parte de la foto |
 | Borrar un objeto y rellenar con el entorno | No; quitar el fondo no rellena | Investigar |
 | Collages | **Parcial**: 6 plantillas | Elegir varias fotos y repartirlas, con separación y esquinas |
@@ -449,7 +449,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 |---|---|---|
 | **M1** | **Hecho en el PC (31-dic):** recortar una foto puesta encima, en Diseño, foto y vídeo: persona, objeto, sujeto o pincel; máscara siempre editable; copiarla y pegarla en otra foto, vídeo o diseño. **Falta:** el iPhone | Zonas, trazos y objetos de la foto; capas |
 | **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. **Falta:** el iPhone; girar o reflejar la foto nueva | M1 |
-| **M3** | Luz y color por capa; perspectiva; sombra en el suelo, de contacto y reflejo | Color y perspectiva de la foto; sombras |
+| **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano. **Falta:** perspectiva de cada foto; el iPhone | Color y perspectiva de la foto; sombras |
 | **M4** | Clonar con pincel | Trazos |
 | **M5** | Historial por capa; archivo con capas para llevárselo | Historial del proyecto; va junto a la entrega F3 |
 | **M6** | Collage repartido solo; guardar recortes y fondos propios; más fondos, texturas y marcos con uso real | Plantillas, huecos, «Mi estilo» |
@@ -482,6 +482,72 @@ El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un 
 
 Orden: marcas de ritmo a mano y máscaras con forma; plantillas de vídeo; reencuadre; y lo que hay que investigar, de uno en uno y midiendo.
 Las versiones de iOS salen de la documentación de Apple. Ni la calidad ni la velocidad están probadas.
+
+## 7. Repaso de los encargos de AllEdit (31-dic, pedido por Bruno)
+
+Todo lo acordado, en un solo sitio. El detalle y los límites están en el apartado que se indica; lo que no aparezca aquí no está acordado o se descartó.
+
+- **Hecho**: en el código y con pruebas en el PC. No quiere decir probado en el iPhone. **S**: además, bien en el iPhone simulado.
+- **Parcial**: existe una parte. **Pendiente**: no existe y se sabe cómo hacerlo. **Investigar**: no se sabe si saldrá bien; sin botón hasta medirlo.
+- **En el iPhone 13 Pro Max de Bruno no hay nada de esto comprobado.** Que esté aquí no promete que entre en la próxima IPA.
+
+| Encargo | Estado | Qué falta o qué límite tiene | Dónde |
+|---|---|---|---|
+| **Fotomontaje (primero)** | | | §5 |
+| Extraer persona u objeto, lazo, máscaras con pincel | Hecho | Calidad de Vision en el iPhone | M1, M2 |
+| Copiar un recorte y pegarlo en otra foto, vídeo o diseño | Hecho | Se guarda un día | M1 |
+| Tamaño, giro, posición, contornos, desenfoque, modos de fusión | Hecho | — | §5.1 |
+| Sustituir fotos y fondos sin perder la composición | Hecho | La foto nueva no se gira ni se refleja | M2 |
+| Luz y color de cada foto | Hecho | Sin altas luces, sombras ni curvas por capa | M3 |
+| Sombras y reflejos | Hecho | A mano | M3 |
+| Perspectiva de cada foto | Pendiente | Es lo siguiente | M3 |
+| Pelo y bordes finos | Parcial | A mano, sí; automático, investigar | §5.3 |
+| Igualar luz y color con el fondo | Parcial | A mano, sí; automático, investigar | §5.3 |
+| Clonar | Pendiente | — | M4 |
+| Borrar objetos y rellenar según el entorno | Investigar | Puede notarse en caras y dibujos regulares | §5.3 |
+| Historial de operaciones por capa | Parcial | Hoy se deshace el montaje entero | M5 |
+| Exportar conservando capas | Parcial | El proyecto se reabre entero en la app; falta un archivo para llevárselo. Formato de Photoshop, investigar | M5 |
+| Collages | Parcial | 6 plantillas; falta repartir varias fotos solas | M6 |
+| Fuentes y pegatinas | Hecho | — | §4.2 |
+| Biblioteca de fondos, texturas, marcos y recursos propios | Parcial | Falta guardar recortes y fondos propios | M6 |
+| Medir tiempo, memoria y fluidez en el iPhone | Pendiente | Hace falta el iPhone de Bruno | §5.3 |
+| **Vídeo profesional (después)** | | | §6 |
+| Plantillas para reels e historias | Parcial | De diseño, sí; de vídeo con huecos, no | E11 |
+| Reencuadre inteligente | Parcial | Diseño reparte los objetos; proponer el encuadre, investigar | §6 |
+| Quitar el fondo en foto | Hecho | Vision, sin ver en el iPhone | §5 |
+| Quitar el fondo en vídeo | Parcial | Quitar un color, sí (S); separar a la persona, investigar | §6 |
+| Máscaras con forma en vídeo | Pendiente | — | §6 |
+| Seguir un objeto | Investigar | Hoy, por puntos a mano | §6 |
+| Estabilizar | Investigar | Recorta los bordes | §6 |
+| Preajustes de color | Hecho | 27 filtros y «Mis ajustes» | §6 |
+| Reducir el ruido del sonido | Investigar | Hoy hay ecualizador (S) | §6 |
+| Montar al ritmo de un audio propio | Pendiente | Primero, marcas a mano; buscarlas solo, investigar. No se genera música | §6 |
+| **Vídeo, encargos del 28 al 30-dic** | | | §4 |
+| Varias pistas de sonido, repetir, voz, bajar la música al hablar | Hecho, S | Voz: falta un micrófono de verdad. Hasta 12 audios | 4c–4e |
+| Fotos, vídeos, textos y pegatinas encima | Hecho, S | Dos vídeos encima a la vez | 4f, 4g |
+| 15 transiciones y 23 efectos | Hecho, S | Efectos: uno por trozo, y no en los vídeos de encima. Velocidad sin medir | 4h, §4 |
+| Títulos y capas animados; fotogramas clave | Hecho, S | No en subtítulos, ni en vídeos de encima, ni en el propio vídeo | Bloque 5 |
+| Croma | Hecho, S | Solo vídeos de encima | 4i |
+| Separar el sonido, puntos de volumen, ecualizador | Hecho, S | Calidad y coste en el iPhone | 4j |
+| Subtítulos editables a mano, SRT y VTT | Hecho, S | — | 4s |
+| Subtítulos automáticos | Investigar | Solo dentro del iPhone, en español y con tiempos | §4.3 |
+| Foto como trozo, congelar, fondo de color o desenfocado | Pendiente | — | E10 |
+| Portada, montaje automático, papelera | Pendiente | — | E11 |
+| Marcha atrás, curvas de velocidad, forma de onda | Pendiente | — | V1 |
+| Cámara lenta suave, HDR, volumen por encima del 100 % | Investigar | — | §4.1 |
+| **Diseño y foto, encargos del 28 al 30-dic** | | | §4 |
+| Postales, invitaciones, carteles y logos editables | Hecho | Sin caso propio en el simulador. Más plantillas, por usos reales | F4 |
+| Dibujo a mano y código QR | Hecho, S | Falta la goma. QR sin leer con un móvil | F2 |
+| Texto en curva y estilo por palabra | Hecho | Sin caso propio en el simulador. Faltan listas, y letra o tamaño por palabra | F2 |
+| Diseño a vídeo con transiciones | Hecho, S | En el simulador solo se midieron Disolver, Empujar y Círculo. Falta animar objetos, seguir en el editor de vídeo, sonido, 4K y GIF | D7 |
+| Tablas y gráficos; llevar un proyecto a otro iPhone | Pendiente | — | F3 |
+| Más fuentes; guardar una plantilla propia | Pendiente | Licencia compatible | F4 |
+| Retoque de retrato | Investigar | Sin botón hasta medirlo | §4.1 |
+| SVG y PDF con texto de verdad | Investigar | — | §4.1 |
+| Tipografía animada, con ideas de `Leonxlnx/cinetic` | Pendiente | Solo como referencia; sin su música ni sus recursos | Tras D7 |
+| Mejorar, ampliar por fuera, más resolución, generar imágenes, avatar | Investigar | No se ofrecen; sin modelos autorizados | §4.3 |
+
+**Aspecto aprobado, sin cambios:** los temas, la cápsula de AllThis y sus accesos, y las etiquetas junto a los iconos. **Descartado:** parallax, compras, anuncios, nube y trabajo en grupo.
 
 ### Referencias propuestas por Bruno el 29-dic, solo para evaluar
 

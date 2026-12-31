@@ -135,6 +135,46 @@ Las aplicaciones se desactivan (`pm disable-user --user 0`), nunca se desinstala
 En cola, detrás de la validación en marcha y del fotomontaje de AllEdit. Es un plan: **nada de lo que falta está hecho**, ni promete entrar en la próxima IPA.
 «Hecho» quiere decir en el código y contra el TV simulado, no en cualquier TV.
 
+### Regla de diseño (31-dic, pedida por Bruno)
+
+**El diseño aprobado no se toca:** cruceta, touchpad, Ratón, ruleta de volumen con −, + y Silenciar, la forma de pulsar y los tres fondos. Lo nuevo va en Herramientas, en pantallas secundarias o en ajustes avanzados; el mando principal no se recarga.
+Las funciones de ahora siguen igual de a mano, y no hay botón hasta que haya función. Lo que cambie algo en un TV real necesita que Bruno lo elija y lo confirme.
+
+### Repaso de los encargos
+
+**Hecho**, **Parcial** (existe una parte), **Pendiente** (se sabe cómo) o **Investigar** (no se sabe si se puede en cada TV). Los límites de cada uno, en las tablas de abajo.
+
+| Encargo | Estado | Entrega | Dónde irá |
+|---|---|---|---|
+| Diseño aprobado, tres fondos, vibración y pulsaciones | Hecho | — | Mando |
+| Dictar un texto para el TV | Hecho | — | Mando |
+| Buscar, emparejar, equipos favoritos, una reconexión controlada | Hecho | — | Equipos |
+| Archivos: progreso | Hecho | — | Herramientas |
+| Archivos: cancelar uno solo | Parcial | T1 | Herramientas |
+| Archivos: cola y reintentar | Pendiente | T1 | Herramientas |
+| Registro de cambios | Parcial | T1 | Historial |
+| Recuperarse de un fallo | Parcial | T1, T2 | Herramientas |
+| Apps: búsqueda, versión, permisos y confirmaciones | Hecho | — | Herramientas |
+| Comprobar un APK antes de instalarlo | Parcial | T2 | Herramientas |
+| Guardar el APK antes de desinstalar o actualizar | Pendiente | T2 | Herramientas |
+| Explicar por qué no se instala o no se abre | Pendiente | T2b | Tras el fallo, y en Herramientas |
+| Historial de conexiones | Parcial | T3 | Equipos |
+| Carpetas favoritas | Pendiente | T3 | Herramientas |
+| Elegir los accesos rápidos | Parcial: ya hay aplicaciones favoritas | T3 | Ajustes de Device Tools. Tal como se aprobó hasta que alguien lo cambie; cruceta, touchpad, Ratón y ruleta no se pueden quitar |
+| Enviar enlaces | Pendiente | T3 | Herramientas |
+| Portapapeles con botones | Parcial; traer lo copiado en el TV, investigar | T3 | Herramientas |
+| Capturas con anotaciones | Parcial | T3 | Herramientas, con el editor de AllEdit |
+| Macros con confirmación | Pendiente | T4 | Pantalla propia |
+| Velocidad de animaciones | Hecho | T5 | Ajustes avanzados |
+| Tamaño de letra, densidad, resolución y frecuencia | Investigar, por modelo | T5 | Ajustes avanzados |
+| Rendimiento | Parcial; más opciones, investigar por modelo | T5 | Ajustes avanzados |
+| Aplicaciones de fábrica: desactivar con vuelta atrás | Hecho; dependencias de cada modelo, investigar | T5 | Optimizar mi TV |
+| Overclock | Investigar, solo en papel | T5 | Sin botón |
+| Salud: memoria, almacenamiento, temperatura, red y respuesta | Hecho, si el TV lo da | T6 | Estado |
+| Informe, recomendaciones y perfiles de ajustes | Pendiente | T6 | Herramientas |
+| Anuncios: ajustes de privacidad oficiales | Investigar | Después | Ajustes avanzados |
+| Abrir el asistente de voz del TV, ver su nivel de volumen, actividad en directo | No se puede | — | — |
+
 ### Qué hay y qué falta
 
 | Pedido | Ya está en el código | Falta |
@@ -151,7 +191,7 @@ En cola, detrás de la validación en marcha y del fotomontaje de AllEdit. Es un
 | Favoritos | **Hecho**: equipos y aplicaciones | Carpetas favoritas |
 | Historial de conexiones | **Parcial**: última vez de cada equipo | Lista de conexiones y cortes, solo en el iPhone y con botón de borrar |
 | Reconexión | **Hecho**: un intento tras un corte, sin repetir la orden; si cambia la IP, pregunta | — |
-| Mando personalizable | No | Elegir y ordenar los botones de la fila de accesos, por equipo, con «Volver al de siempre». La cruceta no cambia |
+| Mando personalizable | No | En ajustes: elegir y ordenar los botones de la fila de accesos, por equipo, con «Volver al de siempre». Sin tocar nada, queda como se aprobó; cruceta, touchpad, Ratón y ruleta no cambian |
 | Accesos rápidos | **Parcial**: aplicaciones favoritas en el mando | Añadir acciones y macros |
 | Enviar texto | **Hecho**, con tildes y emojis | — |
 | Enviar enlaces | No | Solo http y https; se enseña la dirección entera y se confirma. Lo abre la aplicación que tenga el TV |
@@ -174,13 +214,17 @@ En cola, detrás de la validación en marcha y del fotomontaje de AllEdit. Es un
 
 ### T2b · «¿Por qué no se instala o no se abre?» (Fire TV y TV Box propios)
 
-**El caso de Bruno: la aplicación se instala, pero queda bloqueada al abrirla**, con un aviso que ofrece «Desinstalar» o «Cancelar». **Causa sin identificar.**
-No se atribuye al fabricante ni a otra protección hasta leer el aviso completo.
+**El caso de Bruno: la aplicación se instala, pero queda bloqueada al abrirla**, con un aviso que ofrece «Desinstalar» o «Cancelar».
 
-- **Hace falta de Bruno:** el texto entero del aviso (una foto que no enseñe nada personal), modelo del equipo y versión de su sistema, y el nombre y la versión de la aplicación. También si pasa con una sola o con varias, y si antes se abría.
+**Causa, según el propio aviso (31-dic):** «App desactivada», en SK Tech. Amazon lo atribuye a contenido sin licencia. Se registra como **bloqueo de ejecución por política de contenido**. No es un problema de permisos, de espacio ni de compatibilidad. AllThis recoge lo que dice Amazon; no lo ha comprobado por su cuenta.
+
+- **Qué hará Device Tools:** decir el motivo con esas palabras y ofrecer la información y el soporte de Amazon.
+- **Qué no dirá:** que se arregla vaciando la caché o instalándola otra vez. No ofrece saltárselo, y no cambia nada en el TV.
+- **Cómo lo sabrá:** está sin comprobar si el TV deja leer por ADB ese aviso o su motivo. Si no, la persona elige «Me sale este aviso» y ve la misma explicación, sin que la app diga que lo ha detectado.
+- **Falta saber:** modelo del equipo y versión de su sistema.
 - **La app separa dos preguntas:** si está instalada y si se puede abrir. Que la primera salga bien no dice nada de la segunda.
 - **Al abrir se mirará, solo leyendo:** si está desactivada, suspendida u oculta para ese perfil; si tiene una pantalla que se pueda abrir en un TV; qué contesta el TV; qué aplicación enseña el aviso; y si se cierra sola, que es un fallo suyo y no un bloqueo. Qué deja leer cada TV está sin comprobar.
-- **El resultado** dice lo observado y, aparte, la causa si se sabe. Si no, «no identificada».
+- **El resultado** dice lo observado y, aparte, la causa si se sabe: aplicación desactivada, política de contenido, fallo suyo o «no identificada».
 
 **Al instalar:**
 
