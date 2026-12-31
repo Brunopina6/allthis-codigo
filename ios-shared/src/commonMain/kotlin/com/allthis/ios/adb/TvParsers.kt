@@ -50,6 +50,28 @@ internal object TvParsers {
         }.toMap()
     }
 
+    private val resumed = Regex("(?:mResumedActivity|topResumedActivity|mFocusedApp|ResumedActivity)\\s*[:=].*?\\s([A-Za-z][A-Za-z0-9_.]*)/")
+    /** `dumpsys activity activities`: la aplicación que se ve ahora, o null si no se sabe. */
+    fun openApp(output: String): String? = resumed.find(output)?.groupValues?.get(1)?.takeIf(PackageName::isValid)
+
+    private val pss = Regex("^\\s*([0-9][0-9.,]*)\\s*(?:K|kB):\\s+(\\S+)\\s+\\(pid\\b.*$")
+    /**
+     * `dumpsys meminfo`: KB de cada aplicación, sumando sus procesos, según el reparto de Android (PSS). null si el equipo no lo da.
+     * La lista de RSS que ponen antes los Android nuevos cuenta varias veces lo compartido: no se usa.
+     */
+    fun memoryByApp(output: String): Map<String, Long>? {
+        val out = LinkedHashMap<String, Long>(); var inside = false
+        for (l in output.lineSequence()) {
+            if (!inside) { inside = l.trim().startsWith("Total PSS by process"); continue }
+            val m = pss.find(l)
+            if (m == null) { if (l.isBlank() && out.isEmpty()) continue else break }
+            val kb = m.groupValues[1].filter { it.isDigit() }.toLongOrNull() ?: continue
+            val pkg = m.groupValues[2].substringBefore(':')
+            if ('.' in pkg && PackageName.isValid(pkg)) out[pkg] = (out[pkg] ?: 0) + kb
+        }
+        return out.takeIf { it.isNotEmpty() }
+    }
+
     /** Rutas de `pm path`: solo las de aplicaciones instaladas, nunca otra cosa que conteste el equipo. */
     fun apkPaths(output: String): List<String> = output.lineSequence().map { it.trim().removePrefix("package:") }.filter { apk.matches(it) && "/../" !in it }.toList()
     private val apk = Regex("^/(?:data/app|system|system_ext|product|vendor|odm|oem|apex)/[A-Za-z0-9_.=~+/-]+\\.apk$")

@@ -47,18 +47,18 @@ internal fun TvHead(text: String, modifier: Modifier = Modifier) =
     Text(text, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = AllThisColors.Ink, modifier = modifier)
 
 /** Entrada de Device Tools: el último conectado, los que se ven en la red, los guardados y añadir por IP. */
-internal fun LazyListScope.devicesSection(cards: androidx.compose.runtime.saveable.SaveableStateHolder, vm: DeviceToolsController, s: DevState, devices: List<TvDevice>, autoSearch: Boolean?) {
+internal fun LazyListScope.devicesSection(cards: androidx.compose.runtime.saveable.SaveableStateHolder, vm: DeviceToolsController, s: DevState, devices: List<TvDevice>, autoSearch: Boolean?, help: Boolean = false) {
     val last = devices.filter { it.lastConnected != null }.maxByOrNull { it.lastConnected ?: 0 }
     val others = devices.filter { it.id != last?.id }.sortedWith(compareBy({ !it.favorite }, { it.alias.lowercase() }))
     if (last != null) {
         item("titulo-ultimo") { TvHead("Último conectado") }
-        card(cards, "equipo-${last.id}") { DeviceCard(vm, last, s.reach(last)) }
+        card(cards, "equipo-${last.id}") { DeviceCard(vm, last, s.reach(last), s.connected && s.activeId == last.id) }
     }
     item("buscar") { SearchCard(vm, s, autoSearch, devices) }
     if (others.isNotEmpty()) item("titulo-guardados") { TvHead("Guardados") }
-    others.forEach { d -> card(cards, "equipo-${d.id}") { DeviceCard(vm, d, s.reach(d)) } }
+    others.forEach { d -> card(cards, "equipo-${d.id}") { DeviceCard(vm, d, s.reach(d), s.connected && s.activeId == d.id) } }
     card(cards, "anadir") { AddDeviceCard(vm) }
-    item("ayuda") { HelpCard(open = devices.isEmpty()) }
+    item("ayuda") { HelpCard(open = devices.isEmpty() || help) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -121,7 +121,7 @@ private fun FoundRow(vm: DeviceToolsController, f: Discovered, saved: TvDevice?)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceCard(vm: DeviceToolsController, d: TvDevice, reach: Reach) {
+private fun DeviceCard(vm: DeviceToolsController, d: TvDevice, reach: Reach, connected: Boolean) {
     var editing by rememberField(false)
     var more by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (editing) EditDeviceDialog(vm, d) { editing = false }
@@ -131,12 +131,13 @@ private fun DeviceCard(vm: DeviceToolsController, d: TvDevice, reach: Reach) {
         d.lastConnected?.let { TvNote("Conectado por última vez: ${formatMillis(it)}") }
         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val good = reach == Reach.Seen || reach == Reach.Answers
-            Pill(reach.label, container = if (good) AllThisColors.SageContainer else AllThisColors.SurfaceSubtle, content = if (good) AllThisColors.SageDeep else AllThisColors.InkSoft, modifier = Modifier.testTag("estado-${d.alias}"))
+            // Conectado, eso ya lo dice la tarjeta de arriba: «Sin comprobar» y «Conectar» aquí se contradecían.
+            if (!connected) Pill(reach.label, container = if (good) AllThisColors.SageContainer else AllThisColors.SurfaceSubtle, content = if (good) AllThisColors.SageDeep else AllThisColors.InkSoft, modifier = Modifier.testTag("estado-${d.alias}"))
             if (d.paired) Pill("Emparejado", container = AllThisColors.SageContainer, content = AllThisColors.SageDeep, modifier = Modifier.testTag("emparejado-${d.alias}"))
             else if (d.authorized) Pill("Autorizado", container = AllThisColors.SageContainer, content = AllThisColors.SageDeep)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 8.dp)) {
-            PrimaryButton("Conectar", { vm.connect(d) }, Modifier.testTag("conectar-${d.alias}"))
+            if (!connected) PrimaryButton("Conectar", { vm.connect(d) }, Modifier.testTag("conectar-${d.alias}"))
             SubtleButton("Comprobar", { vm.check(d) }, Modifier.testTag("comprobar-${d.alias}"), icon = AllThisIcons.Wifi)
             SubtleButton("Emparejar", { vm.openPair(d) }, Modifier.testTag("emparejar-${d.alias}"), icon = AllThisIcons.Key)
             SubtleButton(if (more) "Menos" else "Más", { more = !more }, Modifier.testTag("mas-${d.alias}"))

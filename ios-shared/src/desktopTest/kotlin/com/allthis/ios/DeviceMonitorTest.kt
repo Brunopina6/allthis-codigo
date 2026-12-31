@@ -127,15 +127,16 @@ class DeviceMonitorTest {
         val store = Store()
         store.update { it.copy(tvDevices = listOf(TvDevice("mon-tv", "Salón", "192.168.1.50"))) }
         rule.setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.DeviceTools) } }
+        rule.onNodeWithTag("tv-gestionar").performClick()
         scrollTo("conectar-Salón")
         rule.onNodeWithTag("conectar-Salón").performClick()
-        rule.waitUntil(15_000) { rule.onAllNodesWithTag("devtools-modelo").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("tv-equipo").fetchSemanticsNodes().isNotEmpty() }
 
         // Al abrir la pestaña mide una vez.
-        scrollTo("devtools-pestanas")
-        rule.onNodeWithText("Monitor").performClick()
+        DeviceToolsController.lastCreated!!.setTab(DevTab.Monitor)
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("devtools-monitor").fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(15_000) { DeviceToolsController.lastCreated?.state?.value?.monitor != null }
-        rule.waitUntil(5_000) { rule.onAllNodesWithTag("monitor-cpu").fetchSemanticsNodes().isNotEmpty() && textOf("monitor-cpu") != "No disponible" }
+        rule.waitUntil(5_000) { rule.onAllNodesWithTag("monitor-cpu").fetchSemanticsNodes().isNotEmpty() && textOf("monitor-cpu").endsWith("%") }
         assertEquals("25 %", textOf("monitor-cpu"))
         assertEquals("75 % usada de 1,91 GB", textOf("monitor-ram"))
         assertEquals("19,07 GB libres de 23,84 GB", textOf("monitor-disco"))
@@ -159,8 +160,7 @@ class DeviceMonitorTest {
         assertTrue(DeviceToolsController.lastCreated!!.state.value.monitorAuto)
 
         // Al cambiar de pestaña se para: no queda nada midiendo.
-        scrollTo("devtools-pestanas")
-        rule.onNodeWithText("Consola").performClick()
+        DeviceToolsController.lastCreated!!.setTab(DevTab.Console)
         rule.waitUntil(5_000) { DeviceToolsController.lastCreated?.state?.value?.monitorAuto == false }
         rule.waitUntil(5_000) { DeviceToolsController.lastCreated?.job?.isActive != true }
         val stopped = srv.cpuReads
@@ -169,7 +169,7 @@ class DeviceMonitorTest {
         assertEquals(DevTab.Console, DeviceToolsController.lastCreated!!.state.value.tab)
 
         // Solo órdenes de lectura.
-        val lectura = listOf("getprop", "cat /proc/net/dev", "cat /proc/stat", "cat /proc/meminfo", "df -k /data", "dumpsys thermalservice", "cat /sys/class/thermal/thermal_zone0/temp", "dumpsys battery", "uptime")
+        val lectura = listOf("getprop", "echo ok", "cat /proc/net/dev", "cat /proc/stat", "cat /proc/meminfo", "df -k /data", "dumpsys thermalservice", "cat /sys/class/thermal/thermal_zone0/temp", "dumpsys battery", "uptime")
         srv.commands.forEach { c -> assertTrue(lectura.any { c.startsWith(it) }, c) }
         assertEquals(0, srv.badChecksums)
     }

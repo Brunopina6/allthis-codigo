@@ -257,7 +257,7 @@ class BloqueoAsistenteTest {
     @Test fun equiposSiguen() {
         val s = con { it.copy(tvDevices = listOf(TvDevice("a", "Salón", "192.168.1.50"))) }
         en(s, Screen.DeviceTools) {
-            escribe("devtools-alias", "Dormitorio"); escribe("devtools-ip", "8.8.8.8"); toca("devtools-guardar"); assertEquals(1, hay("devtools-error-ip")); toca("mas-Salón"); toca("editar-Salón"); escribe("editar-nombre", "Salón grande"); sale()
+            toca("tv-gestionar"); escribe("devtools-alias", "Dormitorio"); escribe("devtools-ip", "8.8.8.8"); toca("devtools-guardar"); assertEquals(1, hay("devtools-error-ip")); toca("mas-Salón"); toca("editar-Salón"); escribe("editar-nombre", "Salón grande"); sale()
             assertEquals("Dormitorio", escrito("devtools-alias")); assertEquals("8.8.8.8", escrito("devtools-ip")); assertEquals(1, hay("devtools-error-ip")); assertEquals("Salón grande", escrito("editar-nombre")); toca("editar-guardar"); assertEquals("Salón grande", s.data.value.tvDevices.single().alias); assertEquals(0, hay("editar-nombre"))
             toca("editar-Salón grande"); escribe("editar-ip", "8.8.8.8"); toca("editar-guardar"); val motivo = dice("red local"); assertTrue(motivo > 1); sale(); assertEquals("8.8.8.8", escrito("editar-ip")); assertEquals(motivo, dice("red local"))
             escribe("editar-ip", "http://ana:secreta@192.168.1.9"); sale(); assertEquals("192.168.1.50:5555", escrito("editar-ip")); toca("editar-guardar")
@@ -269,7 +269,7 @@ class BloqueoAsistenteTest {
     @Test fun equipoAMediasFueraDeLaVista() {
         en(con { it.copy(tvDevices = (1..8).map { n -> TvDevice("$n", "TV $n", "192.168.1.5$n") }) }, Screen.DeviceTools, 700f) {
             fun baja(tag: String) { onNodeWithTag("devtools-lista").performScrollToNode(androidx.compose.ui.test.hasTestTag(tag)); waitForIdle() }
-            baja("devtools-alias")
+            toca("tv-gestionar"); baja("devtools-alias")
             // Sin el foco: un campo con foco no sale de la composición aunque se baje la lista.
             onNodeWithTag("devtools-alias").performSemanticsAction(SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("Dormitorio")) }; waitForIdle()
              toca("devtools-guardar"); assertEquals(1, hay("devtools-error-ip")); baja("devtools-red"); assertEquals(0, hay("devtools-error-ip")); sale(); baja("devtools-error-ip"); assertEquals("Dormitorio", escrito("devtools-alias"))

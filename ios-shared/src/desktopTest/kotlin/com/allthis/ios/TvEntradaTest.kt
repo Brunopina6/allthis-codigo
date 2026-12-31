@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -174,6 +175,9 @@ class TvEntradaTest {
         tv()
         pantalla(st)
         rule.waitUntil(10_000) { vm.state.value.discovered.size == 2 }
+        // La entrada enseña los guardados y los que se ven; para gestionarlos se abre la lista.
+        assertTrue(hay("tv-encontrado-Salón") && hay("tv-encontrado-Dormitorio") && hay("tv-encontrado-Cocina de prueba")); assertEquals(null, vm.state.value.activeId)
+        rule.onNodeWithTag("tv-gestionar").performScrollTo().performClick()
         rule.onNodeWithText("Último conectado").assertExists()
         assertTrue(rotulo("estado-Salón", "En la red"))
         scrollTo("encontrado-Cocina de prueba")
@@ -188,8 +192,8 @@ class TvEntradaTest {
 
     private fun conectado(): DeviceToolsController {
         val st = guardados(false); tv(); pantalla(st)
-        rule.onNodeWithTag("conectar-Salón").performClick()
-        rule.waitUntil(15_000) { vm.state.value.connected }
+        rule.onNodeWithTag("tv-encontrado-Salón").performClick()
+        rule.waitUntil(15_000) { vm.state.value.connected && hay("tv-equipo") }
         return vm
     }
 
@@ -220,7 +224,7 @@ class TvEntradaTest {
 
     @Test fun gestosMandanTeclas() {
         val c = conectado()
-        c.setPad(PadMode.Gestures); rule.waitUntil(10_000) { runCatching { scrollTo("panel-tactil") }.isSuccess && hay("panel-tactil") }
+        c.setPad(PadMode.Gestures); rule.waitUntil(10_000) { hay("panel-tactil") }
         val panel = rule.onNodeWithTag("panel-tactil")
         fun n(k: Int) = server!!.commands.count { it == "input keyevent $k" }
         fun vale(que: String, ok: () -> Boolean) = try { rule.waitUntil(10_000, ok) } catch (e: Throwable) {
@@ -258,7 +262,7 @@ class TvEntradaTest {
             srv.media = "package=org.videolan.vlc\nactive=true\nstate=PlaybackState {state=3, position=1}\nmetadata: size=3, description=Vídeo de prueba, null, null\n"
             srv.field = "texto de prueba"; srv.channelRows = "Row: 0 _id=3, display_number=2, display_name=Canal de prueba, type=TYPE_DVB_T\n"
             c.plus.loadNow(); c.plus.readText(); c.plus.loadChannels(); espera("extras") { c.plus.state.value.channels != null && c.job?.isActive != true }
-            c.setPad(PadMode.Keys); baja(12f); foto("mando-bajo"); baja(200f); foto("canales")
+            c.setPad(PadMode.Keys); c.setTab(DevTab.Keyboard); foto("teclado"); c.setTab(DevTab.Keys); foto("mas-teclas"); baja(200f); foto("canales")
             c.setTab(DevTab.Console); c.plus.askFreeConsole(); c.confirm(); foto("consola"); baja(200f); foto("consola-libre")
             c.setTab(DevTab.Files); c.extras.openDir("/"); espera("raíz") { c.extras.state.value.dir == "/" && c.job?.isActive != true }; baja(6f); foto("sistema"); baja(-300f)
             c.setTab(DevTab.Apps); espera("apps") { c.state.value.apps != null && c.job?.isActive != true }

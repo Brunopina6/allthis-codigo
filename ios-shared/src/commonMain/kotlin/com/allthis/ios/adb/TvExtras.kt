@@ -265,6 +265,9 @@ internal class TvExtras(private val c: DeviceToolsController, private val store:
         }
     }
 
+    /** Un icono leído al medir el estado. null: no se puede sacar. */
+    internal fun iconRead(pkg: String, icon: AppIcon?) = _state.update { it.copy(icons = it.icons + (pkg to icon)) }
+
     fun toggleFavApp(d: TvDevice, pkg: String) = store.update { data ->
         data.copy(tvDevices = data.tvDevices.map { if (it.id != d.id) it else it.copy(favApps = if (pkg in it.favApps) it.favApps - pkg else (it.favApps + pkg).takeLast(12)) })
     }

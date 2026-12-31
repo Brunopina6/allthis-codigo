@@ -599,9 +599,13 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     // AllEdit, con su inicio, va sobre carbón (29-dic); con su sección cerrada, o la app bloqueada, se ve el tema de siempre.
     fun studioOf(s: List<Screen>) = s.lastOrNull()?.let { com.allthis.ios.data.OwnNodes.ALLEDIT in screenNodes(it) } == true && com.allthis.ios.data.OwnNodes.ALLEDIT !in lockedNodes
     val studio = !locked && studioOf(stack)
+    // Device Tools (31-dic) lleva su propio fondo, que se elige en sus ajustes; el resto de la aplicación no cambia.
+    fun tvOf(s: List<Screen>) = s.lastOrNull()?.let { it == Screen.DeviceTools && screenNodes(it).none { n -> n in lockedNodes } } == true
+    val tv = !locked && tvOf(stack)
+    val tvBackdrop = com.allthis.ios.ui.TvBackdrop.of(data.tvBackdrop); com.allthis.ios.ui.TvLook.backdrop = tvBackdrop
     val chosenTheme = com.allthis.core.designsystem.theme.ThemeTints.apply(com.allthis.ios.ui.IosThemes.byKey(data.themeKey), data.themeTints)
-    ThemeState.current = if (studio) remember(chosenTheme) { com.allthis.ios.ui.StudioTheme.of(chosenTheme) } else chosenTheme
-    ApplySystemBars(ThemeState.current.isDark)
+    ThemeState.current = if (studio) remember(chosenTheme) { com.allthis.ios.ui.StudioTheme.of(chosenTheme) } else if (tv && tvBackdrop == com.allthis.ios.ui.TvBackdrop.White) remember(chosenTheme) { com.allthis.ios.ui.TvLook.paper(chosenTheme) } else chosenTheme
+    ApplySystemBars(if (tv) com.allthis.ios.ui.TvLook.darkTop else ThemeState.current.isDark)
     // Avisos: con cada cambio de datos se calcula el plan y se reprograma solo si ha cambiado algún aviso ([ReminderSync]).
     // Antes dependía de una lista de campos a mano y faltaban algunos (la fecha de la última copia, entre otros).
     val reminderSync = remember { com.allthis.ios.data.ReminderSync() }
@@ -706,8 +710,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     // Teclado abierto: la barra de pestañas se oculta (plan 3.6).
     val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // Temas de cristal (17-dic): el fondo, las tarjetas, la cápsula y la barra los leen. El logo no depende del tema.
-    val glass = if (studio) null else com.allthis.ios.ui.GlassThemes.spec(data.themeKey)
-    val finish = if (studio) com.allthis.ios.ui.Finish.PLAIN else com.allthis.ios.ui.FinishThemes.of(chosenTheme)
+    val glass = if (studio || tv) null else com.allthis.ios.ui.GlassThemes.spec(data.themeKey)
+    val finish = if (studio || tv) com.allthis.ios.ui.Finish.PLAIN else com.allthis.ios.ui.FinishThemes.of(chosenTheme)
     val bottom = remember { com.allthis.ios.ui.BottomNotice() }
     val cardDecor = remember(glass) { glass?.let { com.allthis.ios.ui.cardDecorOf(it) } }
     androidx.compose.runtime.CompositionLocalProvider(
@@ -724,7 +728,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
         val showBar = stack.isNotEmpty() && barOn(stack.last())
         Box(
             Modifier.fillMaxSize()
-                .then(glass?.let { Modifier.glassBackground(it) } ?: if (finish == com.allthis.ios.ui.Finish.CLEAR) Modifier.clearBackground(theme) else Modifier.background(Brush.verticalGradient(listOf(theme.background, theme.backgroundAlt))))
+                .then(if (tv) Modifier.background(com.allthis.ios.ui.TvLook.sky) else glass?.let { Modifier.glassBackground(it) } ?: if (finish == com.allthis.ios.ui.Finish.CLEAR) Modifier.clearBackground(theme) else Modifier.background(Brush.verticalGradient(listOf(theme.background, theme.backgroundAlt))))
                 // Tocar fuera de un campo cierra el teclado (el numérico de iPhone no tiene tecla para cerrarlo).
                 .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }
                 // Deslizar desde el borde izquierdo para volver (también si iOS no entrega su propio gesto).
@@ -763,7 +767,7 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                     // Sin animaciones: se cambia de pantalla sin deslizar.
                     if (!visual.animationsEnabled) return@AnimatedContent androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
                     // Al entrar en AllEdit o salir cambia todo el aspecto: la pantalla que se va no se queda a la vista con los colores de la otra.
-                    if (studioOf(initialState) != studioOf(targetState)) return@AnimatedContent fadeIn(tween(200)) togetherWith fadeOut(androidx.compose.animation.core.snap())
+                    if (studioOf(initialState) != studioOf(targetState) || tvOf(initialState) != tvOf(targetState)) return@AnimatedContent fadeIn(tween(200)) togetherWith fadeOut(androidx.compose.animation.core.snap())
                     // Cambio de pestaña: fundido, como Android (se deduce de las dos pilas, sin marcas aparte).
                     if (com.allthis.ios.data.TabNav.isTabSwitch(layout, initialState, targetState)) return@AnimatedContent fadeIn(tween(220)) togetherWith fadeOut(tween(160))
                     val forward = targetState.size >= initialState.size
@@ -783,7 +787,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
                 var low by remember { mutableStateOf(false) }
                 val lowLimit = with(androidx.compose.ui.platform.LocalDensity.current) { 400.dp.toPx() }
                 CompositionLocalProvider(com.allthis.core.designsystem.component.LocalLowScreen provides low) {
-                Box(Modifier.fillMaxSize().windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom))
+                // Device Tools llega hasta abajo: su barra pinta también el hueco del indicador de inicio.
+                Box(Modifier.fillMaxSize().then(if (tvOf(st)) Modifier else Modifier.windowInsetsPadding(com.allthis.ios.ui.safeArea().only(WindowInsetsSides.Bottom)))
                     .onSizeChanged { low = it.height < lowLimit }
                     .padding(bottom = if (barHere) com.allthis.ios.ui.tabBarHeight(layout) else 0.dp)) {
                     val top = st.last()

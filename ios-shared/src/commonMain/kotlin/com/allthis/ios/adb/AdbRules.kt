@@ -42,7 +42,7 @@ internal enum class TvKey(val label: String, val code: Int) {
     Num1("1", 8), Num2("2", 9), Num3("3", 10), Num4("4", 11), Num5("5", 12), Num6("6", 13), Num7("7", 14), Num8("8", 15), Num9("9", 16), Num0("0", 7),
     ChannelUp("Canal +", 166), ChannelDown("Canal −", 167), Source("Fuente", 178), Guide("Guía", 172), Info("Info", 165), Settings("Ajustes", 176), Search("Buscar", 84),
     Previous("Anterior", 88), Rewind("Retroceder", 89), Stop("Parar", 86), Forward("Avanzar", 90), Next("Siguiente", 87),
-    Enter("Intro", 66), Delete("Borrar letra", 67), Sleep("Apagar pantalla", 223), Wake("Encender pantalla", 224),
+    Enter("Intro", 66), Delete("Borrar letra", 67), Sleep("Apagar pantalla", 223), Wake("Encender pantalla", 224), Power("Encender o apagar", 26),
 }
 
 internal enum class PackageScope(val flag: String?, val label: String) {

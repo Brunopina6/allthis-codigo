@@ -57,6 +57,9 @@ class FakeAdbServer(
     /** Lecturas de /proc/stat servidas (cada una avanza los contadores). */
     @Volatile var cpuReads = 0
     /** false = el TV no tiene `thermalservice` y se usa thermal_zone0. */
+    /** `dumpsys meminfo`. null: el equipo no lo da. */
+    @Volatile var meminfo: String? = null
+    @Volatile var slowMeminfoMs = 0L
     @Volatile var thermalHal = true
     /** Salida de `dumpsys battery`; null = el equipo no la tiene (orden desconocida), como antes de añadir el Monitor. */
     @Volatile var battery: String? = null
@@ -377,8 +380,11 @@ class FakeAdbServer(
         return out
     }
 
+    /** La espera, fuera del cerrojo: en un equipo de verdad, una orden lenta no para a las de otra conexión. */
+    fun shell(cmd: String): Pair<String, Int> = answer(cmd).also { if (cmd == "dumpsys meminfo" && slowMeminfoMs > 0) Thread.sleep(slowMeminfoMs) }
+
     @Synchronized
-    fun shell(cmd: String): Pair<String, Int> {
+    private fun answer(cmd: String): Pair<String, Int> {
         beforeShell?.invoke(cmd)
         commands += cmd
         failing[cmd]?.let { return it }
@@ -480,6 +486,8 @@ class FakeAdbServer(
             a == listOf("df", "-k", "/data") -> "Filesystem     1K-blocks    Used Available Use% Mounted on\n/dev/block/dm-5  25000000 5000000  20000000  20% /data\n" to 0
             a == listOf("dumpsys", "thermalservice") -> if (thermalHal) "IsStatusOverride: false\nCurrent temperatures from HAL:\n\tTemperature{mValue=38.5, mType=3, mName=battery, mStatus=0}\n\tTemperature{mValue=52.0, mType=0, mName=CPU, mStatus=0}\n" to 0 else "Can't find service: thermalservice\n" to 0
             a == listOf("cat", "/sys/class/thermal/thermal_zone0/temp") -> "47000\n" to 0
+            a == listOf("dumpsys", "activity", "activities") -> "ACTIVITY MANAGER ACTIVITIES\n    mResumedActivity: ActivityRecord{1a2b u0 com.netflix.ninja/.MainActivity t12}\n" to 0
+            a == listOf("dumpsys", "meminfo") && meminfo != null -> meminfo!! to 0
             a == listOf("dumpsys", "battery") && battery != null -> battery!! to 0
             else -> "/system/bin/sh: ${a.firstOrNull()}: not found\n" to 127
         }

@@ -1,14 +1,11 @@
 package com.allthis.ios.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,48 +31,39 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.AllThisCard
 import com.allthis.core.designsystem.component.AllThisTextField
-import com.allthis.core.designsystem.component.ChoiceChips
 import com.allthis.core.designsystem.component.PrimaryButton
 import com.allthis.core.designsystem.component.SubtleButton
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
-import com.allthis.ios.adb.DevState
+import com.allthis.ios.LocalBackOverrides
 import com.allthis.ios.adb.DeviceToolsController
 import com.allthis.ios.adb.MirrorMode
 import com.allthis.ios.adb.PadMode
 import com.allthis.ios.adb.TextInput
-import com.allthis.ios.adb.TvDevice
 import com.allthis.ios.adb.TvKey
 import com.allthis.ios.adb.TvPlusState
+import com.allthis.ios.data.Store
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-/** El mando entero. Es el mismo en su pestaña y al abrirlo desde cualquier otra con la barra de abajo. */
-internal fun LazyListScope.remoteSection(vm: DeviceToolsController, s: DevState, device: TvDevice, p: TvPlusState) {
-    item("mando") { RemoteCard(vm, s) }
-    item("reproduciendo") { NowCard(vm, p) }
-    item("teclado") { KeyboardCard(vm, p) }
-    item("mas-teclas") { MoreKeysCard(vm, device) }
-    channelsSection(vm, p)
-}
 
 /** Tecla con símbolo: ocupa su parte de la fila y nunca menos de 48 puntos de alto. */
 @Composable
 private fun KeyCap(name: String, onClick: () -> Unit, modifier: Modifier, icon: ImageVector? = null, symbol: String = "", strong: Boolean = false) {
     Box(
         modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(if (strong) AllThisColors.SageContainer else AllThisColors.SurfaceSubtle)
-            .clickable(onClickLabel = name, role = Role.Button, onClick = onClick).semantics { contentDescription = name },
+            .tvButton(onClick = onClick).semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {
         val color = if (strong) AllThisColors.SageDeep else AllThisColors.Ink
@@ -82,63 +72,36 @@ private fun KeyCap(name: String, onClick: () -> Unit, modifier: Modifier, icon: 
     }
 }
 
+/** El hueco del mando para el dedo: touchpad o ratón, de [high] de alto. */
 @Composable
-private fun Keys(vm: DeviceToolsController, vararg keys: Triple<TvKey, ImageVector?, String>) =
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        keys.forEach { (k, icon, symbol) -> KeyCap(k.label, { vm.key(k) }, Modifier.weight(1f).testTag("tecla-${k.name}"), icon, symbol) }
-    }
-
-@Composable
-private fun RemoteCard(vm: DeviceToolsController, s: DevState) {
-    AllThisCard(Modifier.fillMaxWidth().testTag("mando")) {
-        ChoiceChips(PadMode.entries, s.pad, { it.label }, vm::setPad, Modifier.testTag("mando-modo"))
-        when (s.pad) {
-            PadMode.Keys -> Dpad(vm)
-            PadMode.Gestures -> {
-                val actions = remember(vm) {
-                    object : PadActions {
-                        override val stepDp = 56f
-                        override fun move(x: Int, y: Int) = vm.key(if (x > 0) TvKey.Right else if (x < 0) TvKey.Left else if (y > 0) TvKey.Down else TvKey.Up)
-                        override fun tap() = vm.key(TvKey.Ok)
-                        override fun longTap() = vm.extras.longPress(TvKey.Ok)
-                        override fun scroll(steps: Int) { repeat(abs(steps).coerceAtMost(3)) { vm.key(if (steps > 0) TvKey.Up else TvKey.Down) } }
-                    }
-                }
-                TouchPanel(actions, "Panel de gestos. Desliza para moverte y toca para aceptar")
-                TvNote("Desliza para moverte y toca para OK. Mantén el dedo quieto para la pulsación larga. La banda de la derecha sube y baja.", Modifier.padding(top = 8.dp))
-            }
-            PadMode.Mouse -> MousePad(vm)
+internal fun TvTouchArea(vm: DeviceToolsController, p: PadMode, high: Dp) { if (p == PadMode.Mouse) MousePad(vm, high) else {
+    val actions = remember(vm) {
+        object : PadActions {
+            override val stepDp = 56f
+            override fun move(x: Int, y: Int) = vm.key(if (x > 0) TvKey.Right else if (x < 0) TvKey.Left else if (y > 0) TvKey.Down else TvKey.Up)
+            override fun tap() = vm.key(TvKey.Ok)
+            override fun longTap() = vm.extras.longPress(TvKey.Ok)
+            override fun scroll(steps: Int) { repeat(abs(steps).coerceAtMost(3)) { vm.key(if (steps > 0) TvKey.Up else TvKey.Down) } }
         }
-        Keys(vm, Triple(TvKey.Back, AllThisIcons.Back, ""), Triple(TvKey.Home, AllThisIcons.Home, ""), Triple(TvKey.Menu, AllThisIcons.More, ""))
-        Keys(vm, Triple(TvKey.VolumeDown, null, "Vol −"), Triple(TvKey.Mute, null, "Mudo"), Triple(TvKey.VolumeUp, null, "Vol +"))
-        Keys(vm, Triple(TvKey.Previous, null, "|◀"), Triple(TvKey.Rewind, null, "«"), Triple(TvKey.PlayPause, AllThisIcons.Play, ""), Triple(TvKey.Forward, null, "»"), Triple(TvKey.Next, null, "▶|"))
     }
-}
-
-@Composable
-private fun Dpad(vm: DeviceToolsController) {
-    @Composable fun key(k: TvKey, symbol: String, strong: Boolean = false) = KeyCap(k.label, { vm.key(k) }, Modifier.size(72.dp).testTag("tecla-${k.name}"), null, symbol, strong)
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        key(TvKey.Up, "▲")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { key(TvKey.Left, "◀"); key(TvKey.Ok, "OK", strong = true); key(TvKey.Right, "▶") }
-        key(TvKey.Down, "▼")
-    }
-}
+    TouchPanel(actions, "Panel de gestos. Desliza para moverte y toca para aceptar", "Desliza para moverte, toca para elegir. Mantén el dedo quieto para la pulsación larga", high)
+} }
 
 /** Puntero de verdad en el TV, con el programa de scrcpy. Solo se envía al pulsar «Encender». */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun MousePad(vm: DeviceToolsController) {
+internal fun MousePad(vm: DeviceToolsController, high: Dp = 340.dp) {
     val m = vm.mirror
     val s by m.state.collectOnUi()
-    if (s.mode != MirrorMode.Mouse) {
-        s.error?.let { TvNote(it, Modifier.padding(top = 8.dp).testTag("raton-error"), AllThisColors.Danger) }
-        TvNote("Se copia en el TV un programa libre, scrcpy, que se borra solo. No se instala nada. Si tu TV no lo admite, usa «Gestos».", Modifier.padding(top = 8.dp))
-        PrimaryButton("Encender el ratón", { m.start(MirrorMode.Mouse) }, Modifier.padding(top = 8.dp).testTag("raton-encender"))
-    } else if (!s.live) {
-        TvNote((s.status ?: "Preparando") + "…", Modifier.padding(top = 8.dp).testTag("raton-estado"), AllThisColors.Ink)
-        SubtleButton("Cancelar", m::stop, Modifier.testTag("raton-parar"))
-    } else s.session?.let { ses ->
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(AllThisColors.Surface).padding(18.dp)
+    val ses = s.session
+    if (s.mode != MirrorMode.Mouse) Column(card) {
+        s.error?.let { TvNote(it, Modifier.padding(bottom = 8.dp).testTag("raton-error"), AllThisColors.Danger) }
+        TvNote("Mueve un puntero de verdad en el TV. Para eso se copia allí un programa libre, scrcpy, que se borra solo. No se instala nada. Si tu TV no lo admite, usa «Touchpad».")
+        TvFill("Encender el ratón", "raton-encender", Modifier.padding(top = 12.dp)) { m.start(MirrorMode.Mouse) }
+    } else if (!s.live || ses == null) Column(card) {
+        TvNote((s.status ?: "Preparando") + "…", Modifier.testTag("raton-estado"), AllThisColors.Ink)
+        TvLink("Cancelar", "raton-parar", AllThisColors.Ink, onClick = m::stop)
+    } else Column {
         val actions = remember(ses) {
             object : PadActions {
                 override val stepDp = 0f
@@ -148,17 +111,9 @@ internal fun MousePad(vm: DeviceToolsController) {
                 override fun scroll(steps: Int) = ses.mouseWheel(steps)
             }
         }
-        TouchPanel(actions, "Panel del ratón. Desliza para mover el puntero y toca para hacer clic")
-        TvNote("Desliza para mover el puntero y toca para hacer clic. La banda de la derecha, o dos dedos, suben y bajan la página.", Modifier.padding(top = 8.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KeyCap("Clic", { ses.mouseClick() }, Modifier.weight(1f).testTag("raton-clic"), symbol = "Clic", strong = true)
-            KeyCap("Clic secundario", { ses.mouseClick(secondary = true) }, Modifier.weight(1f).testTag("raton-secundario"), symbol = "Clic 2")
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SubtleButton(if (s.holding) "Soltar" else "Arrastrar", { ses.mouseHold(!s.holding) }, Modifier.testTag("raton-arrastrar"))
-            SubtleButton("Apagar el ratón", m::stop, Modifier.testTag("raton-parar"))
-        }
-        if (s.holding) TvNote("Botón apretado: desliza para arrastrar.", Modifier.testTag("raton-arrastrando"), AllThisColors.Ink)
+        TouchPanel(actions, "Panel del ratón. Desliza para mover el puntero y toca para hacer clic", if (s.holding) "Botón apretado: desliza para arrastrar" else "Desliza para mover el cursor, toca para hacer clic", (high - 106.dp).coerceAtLeast(170.dp))
+        TvMouseKeys(s.holding, { ses.mouseClick() }, { ses.mouseClick(secondary = true) }) { ses.mouseHold(!s.holding) }
+        Box(Modifier.padding(top = 7.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(AllThisColors.Surface), contentAlignment = Alignment.Center) { TvLink("Apagar el ratón", "raton-parar", AllThisColors.Ink, onClick = m::stop) }
     }
 }
 
@@ -171,16 +126,16 @@ internal interface PadActions {
     fun scroll(steps: Int)
 }
 
-/** Panel grande con su banda de desplazamiento a un lado. Lo que pasa dentro no mueve la pantalla. */
+/** Panel grande con su banda de desplazamiento a un lado. Lo que pasa dentro no mueve la pantalla ni cuenta como el gesto de volver. */
 @Composable
-private fun TouchPanel(a: PadActions, spoken: String) = Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(280.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    val shape = RoundedCornerShape(20.dp)
-    Box(Modifier.weight(1f).fillMaxHeight().clip(shape).background(AllThisColors.SageContainer).testTag("panel-tactil").semantics { contentDescription = spoken }.pointerInput(a) { pad(a) })
-    Column(
-        Modifier.width(52.dp).fillMaxHeight().clip(shape).background(AllThisColors.SurfaceSubtle).testTag("panel-banda").semantics { contentDescription = "Banda para subir y bajar" }.pointerInput(a) { strip(a) },
-        verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("▲", color = AllThisColors.InkSoft, modifier = Modifier.padding(12.dp)); Text("▼", color = AllThisColors.InkSoft, modifier = Modifier.padding(12.dp))
+private fun TouchPanel(a: PadActions, spoken: String, text: String, high: Dp) { val back = LocalBackOverrides.current
+    fun Modifier.finger(run: suspend PointerInputScope.() -> Unit) = pointerInput(a) { try { run() } finally { back.busy = false } }.pointerInput(a) { awaitEachGesture { awaitFirstDown(false, PointerEventPass.Initial); back.busy = true; try { do { val e = awaitPointerEvent(PointerEventPass.Final) } while (e.changes.any { it.pressed }) } finally { back.busy = false } } }
+    Row(Modifier.fillMaxWidth().height(high), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        TvPadFace(text, Modifier.weight(1f).fillMaxHeight().testTag("panel-tactil").semantics { contentDescription = spoken }.finger { pad(a) })
+        Column(
+            Modifier.width(46.dp).fillMaxHeight().clip(RoundedCornerShape(23.dp)).background(AllThisColors.Surface).testTag("panel-banda").semantics { contentDescription = "Banda para subir y bajar" }.finger { strip(a) },
+            verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally,
+        ) { Icon(Icons.Outlined.KeyboardArrowUp, null, tint = AllThisColors.InkSoft, modifier = Modifier.padding(top = 12.dp)); Icon(Icons.Outlined.KeyboardArrowDown, null, tint = AllThisColors.InkSoft, modifier = Modifier.padding(bottom = 12.dp)) }
     }
 }
 
@@ -246,7 +201,7 @@ private suspend fun PointerInputScope.pad(a: PadActions) = awaitEachGesture {
 }
 
 @Composable
-private fun KeyboardCard(vm: DeviceToolsController, p: TvPlusState) {
+internal fun KeyboardCard(vm: DeviceToolsController, p: TvPlusState, store: Store) {
     var text by remember { mutableStateOf("") }
     var problem by remember { mutableStateOf<String?>(null) }
     AllThisCard(Modifier.fillMaxWidth()) {
@@ -257,16 +212,18 @@ private fun KeyboardCard(vm: DeviceToolsController, p: TvPlusState) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(TvKey.Delete, TvKey.Enter).forEach { k -> SubtleButton(k.label, { vm.key(k) }, Modifier.testTag("tecla-${k.name}")) }
         }
+        DictateButton(store, "tv-dictar", { text = it.take(TextInput.max); problem = null }, { problem = it }, "Device Tools")
+        TvNote("Dictar usa el micrófono del iPhone y pone el texto aquí para que lo revises antes de enviarlo. No abre el asistente del TV. La grabación se guarda en la Grabadora.")
         PrimaryButton("Enviar al TV", { problem = vm.sendText(text); if (problem == null) text = "" }, Modifier.padding(top = 8.dp).testTag("devtools-enviar-texto"))
         CurrentText(vm, p)
     }
 }
 
-/** Barra fija al pie en las demás pestañas: lo imprescindible del mando y la puerta al mando entero. */
+/** Barra fija al pie dentro de cada herramienta: lo imprescindible del mando y la puerta al mando entero. */
 @Composable
-internal fun RemoteBar(vm: DeviceToolsController, open: Boolean) {
-    Row(Modifier.fillMaxWidth().background(AllThisColors.Surface).padding(horizontal = 12.dp, vertical = 8.dp).testTag("barra-mando"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        @Composable fun key(k: TvKey, icon: ImageVector?, symbol: String = "") = KeyCap(k.label, { vm.key(k) }, Modifier.weight(1f).testTag("barra-${k.name}"), icon, symbol)
+internal fun RemoteBar(vm: DeviceToolsController, open: Boolean, gap: Dp = 0.dp) {
+    Row(Modifier.fillMaxWidth().background(AllThisColors.Surface).padding(horizontal = 12.dp, vertical = 8.dp).padding(bottom = gap).testTag("barra-mando"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        @Composable fun key(k: TvKey, icon: ImageVector?, symbol: String = "") = KeyCap(k.label, { vm.key(k, felt = true) }, Modifier.weight(1f).testTag("barra-${k.name}"), icon, symbol)
         if (!open) {
             key(TvKey.Back, AllThisIcons.Back); key(TvKey.Home, AllThisIcons.Home); key(TvKey.PlayPause, AllThisIcons.Play)
             key(TvKey.VolumeDown, null, "−"); key(TvKey.VolumeUp, null, "+")

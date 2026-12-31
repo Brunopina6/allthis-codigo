@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -373,7 +374,7 @@ class DeviceToolsTest {
     // ---------- Pantalla ----------
 
     private fun textOf(tag: String): String =
-        rule.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text } ?: ""
+        rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text } ?: ""
 
     private fun scrollTo(tag: String) = rule.onNodeWithTag("devtools-lista").performScrollToNode(hasTestTag(tag))
 
@@ -412,6 +413,7 @@ class DeviceToolsTest {
         val store = Store()
         rule.setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.DeviceTools) } }
         assertTrue("tools.device" in IosAvailability.ready && "tools.device" !in IosAvailability.impossible)
+        rule.onNodeWithTag("tv-ayuda").performClick()
         rule.onNodeWithTag("devtools-ayuda").assertExists()
 
         // Una IP pública se rechaza; la privada se guarda.
@@ -429,7 +431,9 @@ class DeviceToolsTest {
         // Conectar: el TV pide permiso (servidor simulado que lo concede) y se leen modelo y versión.
         scrollTo("conectar-Ugoos salón")
         rule.onNodeWithTag("conectar-Ugoos salón").performClick()
-        rule.waitUntil(15_000) { rule.onAllNodesWithTag("devtools-modelo").fetchSemanticsNodes().isNotEmpty() }
+        waitIdleAdb(); rule.waitUntil(15_000) { rule.onAllNodesWithTag("tv-equipo").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("Conectado", textOf("tv-conexion"))
+        rule.onNodeWithTag("tv-equipo").performClick()
         rule.onNodeWithText("Conectado").assertExists()
         assertEquals("Ugoos SK1 · Android 11 (API 30)", textOf("devtools-modelo"))
         rule.onNodeWithTag("devtools-mas").performClick()
@@ -438,10 +442,12 @@ class DeviceToolsTest {
         assertTrue(saved.authorized); assertEquals("SK1", saved.model); assertEquals("11", saved.androidVersion)
 
         // Mando y teclado.
-        rule.onNodeWithTag("tecla-Up").performClick()
-        rule.onNodeWithTag("tecla-Ok").performClick()
+        rule.onNodeWithTag("tv-volver").performClick()
+        rule.onNodeWithTag("tv-tecla-Up").performClick()
+        rule.onNodeWithTag("tv-tecla-Ok").performClick()
         rule.waitUntil(10_000) { "input keyevent 23" in srv.commands }
         assertTrue("input keyevent 19" in srv.commands)
+        rule.onNodeWithTag("tv-teclado").performScrollTo().performClick()
         scrollTo("devtools-texto")
         rule.onNodeWithTag("devtools-texto").performTextInput("hola mundo")
         scrollTo("devtools-enviar-texto")
@@ -449,8 +455,7 @@ class DeviceToolsTest {
         rule.waitUntil(10_000) { "input text hola%smundo" in srv.commands }
 
         // Apps: lista, versión y desinstalar con confirmación.
-        scrollTo("devtools-pestanas")
-        rule.onNodeWithText("Apps").performClick()
+        abre("tv-Uninstall")
         waitTag("app-org.videolan.vlc")
         scrollTo("version-org.videolan.vlc")
         rule.onNodeWithTag("version-org.videolan.vlc").performClick()
@@ -467,16 +472,14 @@ class DeviceToolsTest {
         waitIdleAdb()
 
         // Consola: solo órdenes de la lista.
-        scrollTo("devtools-pestanas")
-        rule.onNodeWithText("Consola").performClick()
+        abre("tv-Console")
         scrollTo("diag-Uptime")
         rule.onNodeWithTag("diag-Uptime").performClick()
         waitTag("devtools-salida")
         assertTrue(textOf("devtools-salida").contains("load average"))
 
         // Optimizar: solo candidatos seleccionables, plan, confirmación y restaurar.
-        scrollTo("devtools-pestanas")
-        rule.onNodeWithText("Optimizar").performClick()
+        abre("tv-Optimize")
         waitTag("sel-com.android.egg")
         assertTrue(rule.onAllNodesWithTag("sel-com.vendor.raro").fetchSemanticsNodes().isEmpty())
         assertTrue(rule.onAllNodesWithTag("sel-com.android.systemui").fetchSemanticsNodes().isEmpty())
@@ -505,8 +508,7 @@ class DeviceToolsTest {
 
         // Captura y compartir.
         srv.png = pngDePrueba()
-        scrollTo("devtools-pestanas")
-        rule.onNodeWithText("Captura").performClick()
+        abre("tv-Capture")
         scrollTo("devtools-capturar")
         rule.onNodeWithTag("devtools-capturar").performClick()
         waitTag("devtools-compartir")
@@ -518,8 +520,7 @@ class DeviceToolsTest {
         // Archivos: enviar y APK con confirmación.
         val f = File.createTempFile("nota", ".txt").apply { writeText("hola TV") }
         val apk = File(f.parentFile, "app-prueba.apk").apply { writeBytes(byteArrayOf(0x50, 0x4B, 3, 4) + Random(3).nextBytes(9000)) }
-        scrollTo("devtools-pestanas")
-        rule.onNodeWithText("Archivos").performClick()
+        abre("tv-Files")
         FileIo.picked = listOf(f.path)
         scrollTo("devtools-enviar-archivo")
         rule.onNodeWithTag("devtools-enviar-archivo").performClick()
@@ -535,8 +536,8 @@ class DeviceToolsTest {
         assertTrue("rm -f /data/local/tmp/allthis-instalar.apk" in srv.commands)
 
         // Reiniciar pide confirmación.
-        scrollTo("devtools-reiniciar")
-        rule.onNodeWithTag("devtools-reiniciar").performClick()
+        abre("tv-Reboot")
+        assertTrue(textOf("devtools-confirmacion").contains("Reiniciar", true))
         rule.onNodeWithTag("cancelar").performClick()
         assertTrue("reboot" !in srv.commands)
 
@@ -544,6 +545,13 @@ class DeviceToolsTest {
         val permitidos = listOf("cmd package resolve-activity --brief", "cmd package query-", "pm list features", "am get-current-user", "settings get ", "ls /storage", "getprop", "input ", "pm list packages", "dumpsys package", "pm uninstall", "uptime", "pm disable-user", "pm enable", "pm install -r /data/local/tmp/allthis-instalar.apk", "rm -f /data/local/tmp/allthis-instalar.apk", "exec:screencap -p")
         srv.commands.forEach { c -> assertTrue(permitidos.any { c.startsWith(it) }, c) }
         assertEquals(0, srv.badChecksums)
+    }
+
+    /** Vuelve a la sección si hay algo abierto y abre una herramienta desde su sección, como haría la persona. */
+    private fun abre(tag: String) {
+        if (rule.onAllNodesWithTag("tv-volver").fetchSemanticsNodes().isNotEmpty()) rule.onNodeWithTag("tv-volver").performClick()
+        rule.onNodeWithTag("tv-seccion-Tools").performClick()
+        rule.onNodeWithTag(tag).performScrollTo().performClick()
     }
 
     private fun pngDePrueba(): ByteArray {

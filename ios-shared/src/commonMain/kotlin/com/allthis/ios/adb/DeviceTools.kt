@@ -15,6 +15,7 @@ import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -22,8 +23,11 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
-internal enum class DevTab(val label: String) {
-    Remote("Mando"), Apps("Apps"), Capture("Captura"), Optimize("Optimizar"), Monitor("Monitor"), Mirror("En directo"), Console("Consola"), Files("Archivos"),
+/** Dónde se está. Las tres primeras son las secciones de la barra; las demás se abren encima y vuelven a la sección. [bar]: con el mando a mano abajo. */
+internal enum class DevTab(val label: String, val section: Boolean = false, val bar: Boolean = true) {
+    Home("Estado", section = true, bar = false), Remote("Mando", section = true, bar = false), Tools("Herramientas", section = true, bar = false),
+    Apps("Apps"), Capture("Capturar"), Record("Grabar"), Optimize("Optimizar"), Monitor("Monitor"), Mirror("En directo"), Console("Consola"), Files("Archivos"),
+    Keyboard("Teclado"), Keys("Más teclas"), Devices("Equipos", bar = false), History("Historial", bar = false), Settings("Ajustes", bar = false), Hotspot("Internet desde el móvil", bar = false),
 }
 
 internal enum class LinkState(val label: String) {
@@ -84,6 +88,8 @@ internal data class DevState(
     val fingerprint: String? = null,
     val info: DeviceInfo? = null,
     val tab: DevTab = DevTab.Remote,
+    /** La sección desde la que se ha abierto [tab]: al volver, se va ahí. */
+    val from: DevTab = DevTab.Remote,
     val busy: String? = null,
     val message: String? = null,
     val confirm: Confirm? = null,
@@ -119,6 +125,9 @@ internal data class DevState(
     val compat: TvCompat? = null,
     // Monitor
     val monitor: MonitorSnapshot? = null,
+    /** Lo de cada aplicación. null: aún no se ha preguntado en esta conexión. */
+    val use: AppsUse? = null,
+    val measuring: Boolean = false,
     /** Refresco automático mientras la pestaña Monitor está abierta (nada sigue midiendo al salir). */
     val monitorAuto: Boolean = false,
     // Consola
@@ -184,17 +193,21 @@ internal class DeviceToolsController(
     private fun endSession() {
         confirmFor = null
         plus.reset()
-        _state.update { if (it.confirm?.ofDevice == false) it.copy(confirm = null) else it }
+        turns.value = 0
+        healthJob?.cancel(); healthJob = null
+        _state.update { (if (it.confirm?.ofDevice == false) it.copy(confirm = null) else it).copy(measuring = false, use = null) }
     }
 
     fun dismissConfirm() = _state.update { it.copy(confirm = null) }
     internal fun say(m: String) = _state.update { it.copy(message = m) }
 
     fun setTab(t: DevTab) {
-        _state.update { it.copy(tab = t, remoteOpen = false) }
+        _state.update { it.copy(tab = t, remoteOpen = false, from = if (t.section) t else it.from) }
         if (t != DevTab.Monitor) stopMonitorAuto()
-        if (if (mirror.state.value.mode == MirrorMode.Mouse) t != DevTab.Remote else t != DevTab.Mirror) mirror.stop()
+        if (t != DevTab.Home && t != DevTab.Monitor) stopHealth()
+        if (if (mirror.state.value.mode == MirrorMode.Mouse) t !in mouseTabs else t != DevTab.Mirror) mirror.stop()
         when (t) {
+            DevTab.Home -> if (_state.value.use == null && !_state.value.measuring) refreshHealth()
             DevTab.Apps -> if (_state.value.apps == null) loadApps()
             DevTab.Optimize -> if (_state.value.inventory == null) loadInventory()
             DevTab.Monitor -> if (_state.value.monitor == null) refreshMonitor()
@@ -365,7 +378,7 @@ internal class DeviceToolsController(
         disconnect()
         stopDiscovery()
         _state.update {
-            DevState(pad = it.pad, activeId = d.id, link = LinkState.Connecting, discovered = it.discovered, tab = if (again) it.tab else DevTab.Remote, linkMessage = if (again) "Se ha cortado. Volviendo a conectar…" else null, message = if (again) it.message else null)
+            DevState(pad = it.pad, activeId = d.id, link = LinkState.Connecting, discovered = it.discovered, tab = if (again) it.tab else DevTab.Remote, from = if (again) it.from else DevTab.Remote, linkMessage = if (again) "Se ha cortado. Volviendo a conectar…" else null, message = if (again) it.message else null)
         }
         job = scope.launch {
             var answered = false
@@ -523,12 +536,35 @@ internal class DeviceToolsController(
         say("Cancelado")
         ops.cancelChildren()
         monitorLoop = null
-        _state.update { it.copy(busy = null, monitorAuto = false) }
+        turns.value = 0
+        _state.update { it.copy(busy = null, monitorAuto = false, measuring = false) }
     }
 
     // ---------- Mando ----------
 
-    fun key(k: TvKey) { Feedback.play(store.data.value, HapticKind.LIGHT); withAdb(null) { c -> c.shell(AdbCommands.keyEvent(k)) } }
+    /** [felt]: el botón que se ha tocado ya ha vibrado. */
+    fun key(k: TvKey, felt: Boolean = false) { if (!felt) Feedback.play(store.data.value, HapticKind.LIGHT); withAdb(null) { c -> c.shell(AdbCommands.keyEvent(k)) } }
+
+    /** Pasos de volumen que aún no se han enviado: positivos suben y negativos bajan. */
+    private val turns = MutableStateFlow(0)
+
+    /**
+     * Un paso de la ruleta. El equipo tarda en atender cada orden más que el dedo en pasar marcas: la primera orden de la fila se lleva
+     * todas las que hayan llegado mientras esperaba, y subir y bajar se compensan. Así, al soltar, el volumen se para enseguida.
+     */
+    fun turn(k: TvKey) {
+        if (k != TvKey.VolumeUp && k != TvKey.VolumeDown) return key(k)
+        Feedback.play(store.data.value, HapticKind.LIGHT)
+        turns.update { it + if (k == TvKey.VolumeUp) 1 else -1 }
+        withAdb(null) { c ->
+            var n = turns.getAndUpdate { 0 }
+            while (n != 0) {
+                val some = n.coerceIn(-TvCommands.MAX_TURN, TvCommands.MAX_TURN)
+                c.shell(TvCommands.keyTimes(if (some > 0) TvKey.VolumeUp else TvKey.VolumeDown, kotlin.math.abs(some)))
+                n += turns.getAndUpdate { 0 } - some
+            }
+        }
+    }
 
     /** @return el problema del texto o null si se envió. */
     fun sendText(text: String): String? {
@@ -692,10 +728,53 @@ internal class DeviceToolsController(
     /** Mide una vez: dos lecturas de /proc/stat separadas [cpuGapMs] para el uso de CPU, RAM, /data, temperatura y batería. */
     fun refreshMonitor(quiet: Boolean = false) = withAdb(if (quiet) null else "Midiendo") { c -> measure(c) }
 
+    private var healthJob: Job? = null
+
+    /**
+     * La sección Estado: lo de [measure] y, después, lo de cada aplicación, que en un equipo lento tarda. Va por otra conexión con el
+     * mismo TV, como «En directo», para que el mando no espere nunca; se corta al irse a otra parte. Si el TV no admite la segunda,
+     * se mide solo lo rápido por la de siempre.
+     */
+    fun refreshHealth() {
+        val d = activeDevice ?: return
+        val main = client ?: return
+        stopHealth()
+        _state.update { it.copy(measuring = true) }
+        healthJob = scope.launch(ops + Dispatchers.Default) {
+            val me = coroutineContext[Job]
+            var own: AdbClient? = null
+            try {
+                own = try { dial(d) {} } catch (e: AdbUnavailableException) { null }
+                val c = own ?: return@launch withAdb(null) { a -> measure(a) }
+                measure(c)
+                suspend fun out(cmd: ShellCommand) = c.shell(cmd, TvExtras.longMs).takeIf { it.exitCode == 0 }?.output
+                val facts = TvFactsReader.read(c)
+                val shown = out(TvCommands.activities())?.let(TvParsers::openApp)
+                val memory = out(TvCommands.memoryByApp())?.let(TvParsers::memoryByApp)
+                val sizes = out(TvCommands.diskStats())?.let(TvParsers::appSizes)?.takeIf { it.isNotEmpty() }
+                if (client !== main) return@launch
+                _state.update { it.copy(use = AppsUse(memory, sizes, clock(), shown, facts), measuring = false) }
+                for (pkg in memory.orEmpty().entries.sortedByDescending { it.value }.take(3).map { it.key }) if (pkg !in extras.state.value.icons) { val icon = AppIcons.read(c, pkg); if (client === main) extras.iconRead(pkg, icon) }
+            } catch (e: AdbUnavailableException) { // Se ha cortado esa conexión: queda lo que se haya medido, y el mando sigue.
+            } finally {
+                own?.close()
+                if (healthJob === me) _state.update { it.copy(measuring = false) }
+            }
+        }
+    }
+
+    private fun stopHealth() { val j = healthJob; healthJob = null; j?.cancel(); _state.update { it.copy(measuring = false) } }
+
+    /** ¿Se ofrece detenerla? Nunca lo que el TV necesita para funcionar, ni si no se ha podido comprobar qué está usando. */
+    fun canStop(pkg: String): Boolean { val facts = _state.value.use?.facts?.takeIf { it.checked } ?: return false
+        return DebloatClassifier(catalog, facts).classify(pkg).klass.let { it != DebloatClass.Protected && it != DebloatClass.Essential && it != DebloatClass.InUse } }
+
     private suspend fun measure(c: AdbClient) {
         suspend fun out(cmd: ShellCommand): String? = try {
             c.shell(cmd).takeIf { it.exitCode == 0 }?.output
         } catch (e: CancellationException) { throw e } catch (e: AdbUnavailableException) { throw e } catch (e: Exception) { null }
+        val asked = TimeSource.Monotonic.markNow()
+        val reply = if (out(TvCommands.echo()) != null) asked.elapsedNow().inWholeMilliseconds else null
         val netA = out(TvCommands.netDev())?.let(TvParsers::net)
         val mark = kotlin.time.TimeSource.Monotonic.markNow()
         val a = out(AdbCommands.cpuStat())?.let(MonitorParsers::cpuSample)
@@ -711,7 +790,7 @@ internal class DeviceToolsController(
         val temp = MonitorParsers.temperature(out(AdbCommands.thermalService()), out(AdbCommands.thermalZone0()))
         val bat = out(AdbCommands.battery())
         val up = out(AdbCommands.uptime())?.trim()?.take(120)
-        val snap = MonitorSnapshot(cpu, mem, disk, temp, bat?.let(MonitorParsers::battery), bat != null && MonitorParsers.batteryAbsent(bat), up, clock(), net)
+        val snap = MonitorSnapshot(cpu, mem, disk, temp, bat?.let(MonitorParsers::battery), bat != null && MonitorParsers.batteryAbsent(bat), up, clock(), net, reply)
         _state.update { it.copy(monitor = snap) }
     }
 
@@ -796,6 +875,7 @@ internal class DeviceToolsController(
             is Confirm.Revoke -> revoke(c.device)
             is Confirm.ForceStop -> withAdb("Deteniendo") { a ->
                 val r = a.shell(AdbCommands.forceStop(c.pkg)); say(if (r.ok) "App detenida" else "El TV no pudo detenerla")
+                if (r.ok && _state.value.tab == DevTab.Home) refreshHealth()
             }
             is Confirm.Uninstall -> withAdb("Desinstalando") { a ->
                 if (!UserAppGuard.canUninstall(c.pkg, _state.value.userPackages)) return@withAdb say("Solo se pueden desinstalar apps de usuario")
@@ -848,6 +928,8 @@ internal class DeviceToolsController(
     companion object {
         /** Solo para diagnosticar las pruebas: el último controlador creado (no guarda datos del usuario). */
         internal var lastCreated: DeviceToolsController? = null
+        /** El ratón sigue encendido mientras se escribe o se usan más teclas: hace falta para elegir dónde escribir. */
+        private val mouseTabs = setOf(DevTab.Remote, DevTab.Keyboard, DevTab.Keys)
         const val maxTransfer = 300 * 1024 * 1024
         const val tlsTimeoutMs = 10_000
         /** Espera antes de volver a conectar solo tras un corte (las pruebas la acortan). */

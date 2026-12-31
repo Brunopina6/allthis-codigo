@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.allthis.ios.adb.AdbLanScan
 import com.allthis.ios.adb.DeviceToolsController
@@ -168,7 +169,11 @@ class TvRedLocalTest {
     @Test fun enPantallaElCandidatoNoSeDaPorConfirmado() {
         val st = Store().also { s -> s.update { it.copy(tvAutoSearch = true, animationsOn = false) } }
         rule.setContent { AllThisIosApp(st, Screen.DeviceTools) }
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("encontrado-Equipo en $tele").fetchSemanticsNodes().isNotEmpty() }
+        // También en la entrada: un puerto abierto no es un TV confirmado.
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("tv-encontrado-Equipo en $tele").fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText("sin confirmar hasta conectar", substring = true).onFirst().assertExists()
+        rule.onNodeWithTag("tv-ip").performClick()
+        rule.waitUntil(10_000) { runCatching { rule.onNodeWithTag("devtools-lista").performScrollToNode(hasTestTag("encontrado-Equipo en $tele")) }; rule.onAllNodesWithTag("encontrado-Equipo en $tele").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("devtools-lista").performScrollToNode(hasTestTag("encontrado-Equipo en $tele"))
         rule.onNodeWithTag("encontrado-Equipo en $tele", useUnmergedTree = true).assertExists()
         rule.onAllNodesWithText("puerto 5555 abierto", substring = true).onFirst().assertTextContains("sin confirmar", substring = true)
@@ -185,7 +190,8 @@ class TvRedLocalTest {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.requiredSize(ancho.dp, 740.dp).testTag("todo")) { AllThisIosApp(st, Screen.DeviceTools) }
             }
         }
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Encontrados: 1").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tv-ip").performClick()
+        rule.waitUntil(10_000) { runCatching { rule.onNodeWithTag("devtools-lista").performScrollToNode(hasTestTag("busqueda-estado")) }; rule.onAllNodesWithText("Encontrados: 1").fetchSemanticsNodes().isNotEmpty() }
         for (a in listOf(320, 430)) for (l in listOf(1f, 2f)) {
             ancho = a; letra = l; rule.waitForIdle()
             for (tag in listOf("busqueda-estado", "encontrado-Equipo en $tele")) {

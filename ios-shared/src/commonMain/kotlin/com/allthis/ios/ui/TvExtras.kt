@@ -67,6 +67,7 @@ internal fun MoreKeysCard(vm: DeviceToolsController, device: TvDevice) {
             }
         }
         Head("Más teclas")
+        keys(TvKey.Previous, TvKey.Next)
         keys(TvKey.ChannelUp, TvKey.ChannelDown, TvKey.Source, TvKey.Guide, TvKey.Info, TvKey.Search, TvKey.Settings)
         keys(TvKey.Stop, TvKey.Wake, TvKey.Sleep)
         SubtleButton("Mantener pulsado OK", { vm.extras.longPress(TvKey.Ok) }, Modifier.testTag("ok-largo"))

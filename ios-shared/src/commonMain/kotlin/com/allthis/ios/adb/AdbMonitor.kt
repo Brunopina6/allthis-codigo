@@ -27,7 +27,12 @@ internal data class MonitorSnapshot(
     val at: Long,
     /** Bytes por segundo recibidos y enviados entre las dos lecturas. */
     val net: NetSample? = null,
+    /** Milisegundos que tarda en contestar a una orden que no hace nada. */
+    val reply: Long? = null,
 )
+
+/** Lo que usa y ocupa cada aplicación, medido en [at]. [open]: la que se veía entonces. [memory] en KB. En las dos, null si el equipo no lo deja leer. [facts]: lo que el TV estaba usando para funcionar. */
+internal data class AppsUse(val memory: Map<String, Long>?, val sizes: Map<String, AppSize>?, val at: Long, val open: String? = null, val facts: TvFacts = TvFacts())
 
 internal object MonitorParsers {
     fun memInfo(output: String): MemInfo? {

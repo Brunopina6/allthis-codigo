@@ -393,6 +393,7 @@ class AdbPairingTest {
         AdbNet.redirect = { _, p -> "127.0.0.1" to (if (p == 37001) pairing.port else adb.port) }
         val store = Store()
         rule.setContent { EnHiloInterfaz { AllThisIosApp(store, Screen.DeviceTools) } }
+        rule.onNodeWithTag("tv-ayuda").performClick()
         rule.onNodeWithTag("devtools-ayuda-inalambrica").assertExists()
 
         scrollTo("devtools-ip")
@@ -420,7 +421,9 @@ class AdbPairingTest {
 
         scrollTo("conectar-Google TV")
         rule.onNodeWithTag("conectar-Google TV").performClick()
-        rule.waitUntil(15_000) { rule.onAllNodesWithTag("devtools-modelo").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("tv-equipo").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tv-equipo").performClick()
+        rule.onNodeWithTag("devtools-modelo").assertExists()
         rule.onNodeWithText("Conectado").assertExists()
         assertTrue("tls-aceptado" in adb.events)
         assertNotNull(store.data.value.tvDevices.single().lastConnected)

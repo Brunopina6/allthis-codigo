@@ -58,6 +58,9 @@ internal object TvCommands {
     private fun pkg(name: String) = PackageName.require(name)
 
     // Mando
+    /** La misma tecla varias veces con una sola orden: así la ruleta de volumen no se queda atrás. */
+    fun keyTimes(key: TvKey, times: Int): ShellCommand { require(times in 1..MAX_TURN) { "Demasiadas pulsaciones" }; return ShellCommand("keyevent", listOf("input", "keyevent") + List(times) { key.code.toString() }) }
+    const val MAX_TURN = 15
     fun longPress(key: TvKey) = cmd("keyevent-long", "input", "keyevent", "--longpress", key.code.toString())
     fun tap(x: Int, y: Int): ShellCommand {
         require(x in 0..10_000 && y in 0..10_000) { "Punto fuera de la pantalla" }
@@ -65,6 +68,11 @@ internal object TvCommands {
     }
 
     // Aplicaciones
+    /** No hace nada: sirve para medir cuánto tarda el equipo en contestar. */
+    fun echo() = cmd("echo", "echo", "ok")
+    /** Memoria de cada proceso. Solo lectura; en un equipo lento tarda unos segundos. */
+    fun memoryByApp() = cmd("meminfo", "dumpsys", "meminfo")
+    fun activities() = cmd("activities", "dumpsys", "activity", "activities")
     fun processes() = cmd("ps", "ps", "-A", "-o", "NAME")
     fun diskStats() = cmd("diskstats", "dumpsys", "diskstats")
     fun clearData(name: String) = cmd("pm-clear", "pm", "clear", pkg(name))

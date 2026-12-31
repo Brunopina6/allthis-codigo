@@ -1,5 +1,17 @@
 # Progreso
 
+## 31-dic-2026 · Device Tools: pantalla nueva con el diseño aprobado (hecho en el PC, sin ejecutar en iOS ni con un TV real)
+- **Recorrido:** elegir o buscar el TV → Estado, Mando y Herramientas. En Mando: cruceta redonda, touchpad o ratón; ruleta de volumen con −, + y Silenciar; reproducción, dictado, teclado y aplicaciones.
+- **Al pulsar:** una vibración breve por toque. La cruceta y el OK se hunden mientras el dedo sigue puesto; los demás se oscurecen. Respeta «Respuesta háptica», «Animaciones» y «Reducir movimiento».
+- **Fondo:** azul y naranja, atardecer o blanco, en los Ajustes de Device Tools. El tema de AllThis no cambia.
+- **Estado:** solo lo medido, con su hora. Va por otra conexión, para que el mando no espere; lo que el TV no deja leer se dice.
+- **Pruebas en el PC:** las 18 clases afectadas, 284 pruebas, bien; de ellas `DeviceToolsPantallaTest`, 13. Capturas de los tres fondos, con tema claro y oscuro, a 320 y 430; las pantallas principales, también con letra al 200 %. Compila para iPhone y simulador.
+- **Fallos vistos al probar, ya corregidos:** con más de un TV guardado, la entrada se cerraba al ordenarlos; al soltar vibraba otra vez y el hundimiento volvía demasiado pronto; un TV conectado salía también como «Sin comprobar»; y con letra grande se partían los nombres de los fondos.
+- **Revisión independiente:** once avisos leyendo el código, diez corregidos. El que queda viene de antes: dos órdenes enviadas en el mismo instante podrían no ir en fila.
+- **Límites:** el nivel de volumen no se puede leer; el asistente de voz del TV no se abre desde aquí; el historial solo guarda lo desactivado y activado; la búsqueda mira la Wi-Fi, no la red del punto de acceso del iPhone.
+- **Compilación:** el compilador de Kotlin se quedaba sin sitio con 2 GB; ahora tiene 3.
+- **Pendiente:** batería entera, iPhone 13 Pro Max y el TV de Bruno. Sin IPA.
+
 ## 31-dic-2026 · Batería entera sobre `9ec2123`, con el sonido, antes del iPhone simulado
 - 278 clases descubiertas y ejecutadas; 3.773 pruebas: 3.766 bien, **2 mal**, 5 omitidas.
 - **`recorridoCompleto`:** pasó del minuto que Compose da por defecto; con el equipo libre ya tarda más o menos eso. Ahora tiene cuatro minutos y las mismas comprobaciones.

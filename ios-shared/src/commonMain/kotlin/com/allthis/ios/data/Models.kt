@@ -191,6 +191,8 @@ data class AppData(
     val tvDevices: List<com.allthis.ios.adb.TvDevice> = emptyList(),
     /** Buscar televisores por Bonjour al entrar en Device Tools. null: aún no se ha preguntado. */
     val tvAutoSearch: Boolean? = null,
+    /** Fondo de Device Tools: vacío (azul y naranja), «atardecer» o «blanco». No cambia el tema de la aplicación. */
+    val tvBackdrop: String = "",
     /** Device Tools: historial de la optimización reversible de cada equipo (para poder restaurar). */
     val tvHistory: List<com.allthis.ios.adb.TvHistory> = emptyList(),
     /** Device Tools: cómo estaban los ajustes del TV antes de «Optimizar mi TV». Se quitan al restaurarlos. */

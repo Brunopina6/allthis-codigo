@@ -26,7 +26,7 @@ probada en un televisor real**, así que ninguna cuenta todavía como igual a at
 | Leer y cambiar el texto que ya hay en el TV (1.4.3) | Sí (19-dic), el campo que tiene el cursor. Antes de cambiarlo se vuelve a mirar. Las contraseñas no se leen. Con un vídeo en marcha, Android puede no dejar leer | Simulado | `leerYCambiarElTextoDelTv`, `lasContrasenasNoSeLeen` |
 | Teclado y pegar texto, con tildes, ñ y emojis | Sí (19-dic). Lo especial se pega con scrcpy por el portapapeles del TV, que se vacía después. Android 7 o posterior; una letra cada vez mientras se escribe, no | Simulado | `textoConTildesSePegaYElPortapapelesQuedaVacio`, `flujoDePantalla` |
 | Apps: abrir, cerrar, desinstalar, instalar APK | Sí, con confirmación | Simulado | `flujoDePantalla` |
-| Apps: nombre, versión, filtros (en marcha, desactivadas, del sistema), tamaños | Sí. El nombre real lo lee el programa de scrcpy; si no puede, sale el nombre interno. Sin iconos | Parcial, simulado | `aplicacionesPermisosYApk`, `appsConNombreVersionYDelSistema` |
+| Apps: nombre, versión, filtros (en marcha, desactivadas, del sistema), tamaños | Sí. El nombre real lo lee el programa de scrcpy; si no puede, sale el nombre interno. Los iconos, aparte | Parcial, simulado | `aplicacionesPermisosYApk`, `appsConNombreVersionYDelSistema` |
 | Permisos de apps | Sí, los que Android deja dar o quitar, uno a uno | Simulado | `aplicacionesPermisosYApk` |
 | Desactivar y activar apps | Sí, con historial y marcha atrás | Simulado | `aplicacionesPermisosYApk` |
 | Borrar datos de una app | Sí, solo de las instaladas por la persona | Simulado | `tocarBorrarDatosYVaciarTemporales` |
@@ -47,7 +47,7 @@ probada en un televisor real**, así que ninguna cuenta todavía como igual a at
 | Salvapantallas y dormir (1.6.0) | Sí (19-dic) | Simulado | `canalesOrdenadosSinRecomendacionesYSalvapantallas` |
 | Actividad en directo en el iPhone (1.5.0) | **No.** Necesita una extensión con su propio identificador y firma, y dentro de LiveContainer no funcionaría | Bloqueado | — |
 | Vibración al pulsar (1.1.0) | Sí, si «Respuesta háptica» está encendida en Ajustes | Simulado | `guardarCopiarYVibrar` |
-| Iconos de las aplicaciones | **No**: Android no los da por ADB sin copiar cada aplicación entera | Sin hacer | — |
+| Iconos de las aplicaciones | Sí (20-dic): se sacan de cada aplicación trayendo solo los trozos que hacen falta. Los dibujados con vectores se quedan sin imagen | Simulado | `iconoPorCapasConSuColorYLosDibujadosSeQuedanSinImagen` |
 
 ### Historial oficial de atvTools, por versiones
 
@@ -68,29 +68,28 @@ probada en un televisor real**, así que ninguna cuenta todavía como igual a at
 Siete fotos de referencia, solo en local. Sustituyen la propuesta del 29-dic. Misma distribución, con textos en español, fondo degradado azul/naranja y claro u oscuro según el tema.
 Bruno confirma que Device Tools funciona con su TV; eso no valida cada función.
 
-| De las fotos | Hoy | Falta |
+Aprobado por Bruno el 31-dic, con blanco como tercer fondo, y puesto en la app. Probado contra el TV simulado; en iPhone y en un TV real, pendiente.
+
+| De las fotos | En la app | Límite |
 |---|---|---|
-| Cruceta circular, teclas, volumen, multimedia, teclado | Las órdenes, sí | La pantalla nueva. Volumen: ruleta horizontal de marcas, una pulsación por marca, con − y + a los lados y Silenciar. No enseña nivel, porque el del TV no se conoce |
-| Touchpad | Sí, navega por foco | La pantalla nueva |
-| Ratón con cursor real (pedido aparte) | Sí, con scrcpy y `/dev/uhid` | Ponerlo junto a la cruceta y el touchpad |
-| Micrófono | No en el TV; el dictado del iPhone existe en el buscador | Dictar y enviar el texto al campo abierto. No envía la voz al asistente del TV |
-| Aplicación abierta y milisegundos | No | Leer la aplicación y medir la respuesta del TV |
-| Memoria y almacenamiento | Totales, medidos | Memoria por aplicación |
-| «42/100» | No | Nada: en su sitio va la memoria libre medida. Sin notas inventadas |
-| Detener una aplicación | Sí, con confirmación | Ponerlo en Estado |
-| Captura, grabar, enviar, instalar, desinstalar | Sí | Las tarjetas |
-| Internet desde el móvil | No | La ayuda. La búsqueda solo mira la Wi-Fi (`en0`): hay que mirar también la red que crea el iPhone, sin comprobar |
-| Varios TV, emparejar con código, ajustes, clave ADB | Sí | Ponerlos en la lista |
-| Historial | Solo cambios de aplicaciones | El resto de acciones |
-| Pro, comprar, restaurar compra | No | Nada: todo está incluido |
+| Cruceta, teclas, multimedia, teclado, encendido | Sí | Encender solo funciona si el TV sigue en la red en reposo |
+| Volumen | Ruleta de marcas, una pulsación por marca, con −, + y Silenciar. Lo que se gira deprisa se junta en una orden | No enseña nivel: el TV no lo dice |
+| Touchpad y ratón | Junto a la cruceta, con la banda lateral | El ratón necesita que el TV admita scrcpy y `/dev/uhid` |
+| Micrófono | Dicta con el iPhone y deja el texto para revisarlo y enviarlo | No abre el asistente del TV |
+| Milisegundos y aplicación abierta | Medidos al entrar en Estado o al pulsar «Volver a medir» | No se actualizan solos |
+| Memoria y almacenamiento | Libre, total y por aplicación, con la hora | Si el TV no lo deja leer, se dice |
+| «42/100» | No se ha puesto | Sin notas inventadas |
+| Detener una aplicación | En Estado, con confirmación | No se ofrece en lo que el TV necesita |
+| Captura, grabar, enviar, instalar, desinstalar | Tarjetas | Como antes |
+| Internet desde el móvil | Pasos escritos | iOS no deja encenderlo desde la app. La búsqueda solo mira la Wi-Fi: con el iPhone dando internet hay que escribir la IP |
+| Varios TV, emparejar, ajustes, clave ADB | En la lista y en «Equipos», tocando el nombre del TV | — |
+| Historial | Aplicaciones desactivadas y activadas | Falta apuntar instalar, desinstalar, archivos y permisos. La pantalla lo dice |
+| Pro, comprar, restaurar compra | No | Todo está incluido |
 
-Añadido el 30-dic por la noche, solo en las muestras:
-- **Fondo de atardecer**, además del azul/naranja: de índigo a naranja, con los tonos medidos en un cielo. Solo cambian el fondo y la letra que va encima.
-- **Al pulsar:** vibración breve al bajar el dedo; en las listas que se deslizan, al soltar. La cruceta se inclina hacia donde se aprieta y el OK se hunde; vuelven al soltar. Los demás solo se oscurecen.
-- **Ajustes:** «Respuesta háptica» y «Animaciones» de AllThis. Sin animaciones no hay movimiento, solo cambio de tono.
-- **Al conectarlo:** la app ya vibra al enviar cada tecla, y hay que dejar una sola vibración. AllThis no lee «Reducir movimiento» del iPhone: hay que añadirlo.
-
-Orden: capturas y permiso explícito de Bruno; hasta entonces no se conecta ni cambia nada en la app. Después, Mando, Estado y Herramientas. Se conservan las confirmaciones y todas las funciones actuales.
+- **Fondos:** azul y naranja, atardecer (de índigo a naranja) y blanco. Se eligen en Ajustes de Device Tools y no cambian el tema de AllThis. El blanco es blanco también con un tema oscuro.
+- **Al pulsar:** una vibración breve por toque; en las listas que se deslizan, al soltar. La cruceta se inclina hacia donde se aprieta y el OK se hunde. Los demás solo se oscurecen.
+- **Se respetan** «Respuesta háptica» y «Animaciones» de AllThis y «Reducir movimiento» del iPhone (`UIAccessibilityIsReduceMotionEnabled`, iOS 8 o posterior).
+- **Se conservan** las confirmaciones y todas las funciones anteriores: las que no están en las fotos van en Herramientas.
 
 ## Pantalla en directo y ratón (scrcpy)
 

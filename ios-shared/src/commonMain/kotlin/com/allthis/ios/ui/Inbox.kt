@@ -72,7 +72,7 @@ import androidx.compose.ui.Alignment
 
 /** Dictado para la bandeja: graba con la grabadora de AllThis y transcribe en el iPhone. El audio queda en la Grabadora. */
 @Composable
-internal fun DictateButton(store: Store, tag: String, onText: (String) -> Unit, onProblem: (String) -> Unit) {
+internal fun DictateButton(store: Store, tag: String, onText: (String) -> Unit, onProblem: (String) -> Unit, title: String = "Bandeja") {
     var path by remember { mutableStateOf<String?>(null) }
     var busy by rememberField(false)
     val shown = remember { booleanArrayOf(true) }
@@ -84,7 +84,7 @@ internal fun DictateButton(store: Store, tag: String, onText: (String) -> Unit, 
         busy = true
         if (cut) onProblem(RECORDING_CUT)
         // El audio se guarda antes de transcribirlo: si iOS corta la transcripción, sigue en la Grabadora.
-        val id = store.addFile(StoredFile("", FileKind.VOICE, "Bandeja ${Format.date(Format.today().toString())} ${Time.hhmm(Store.now())}", p, Store.now(), seconds = secs))
+        val id = store.addFile(StoredFile("", FileKind.VOICE, "$title ${Format.date(Format.today().toString())} ${Time.hhmm(Store.now())}", p, Store.now(), seconds = secs))
         Transcripts.ask(p) { text, err ->
             busy = false
             if (!text.isNullOrBlank()) { store.setFileText(id, text); onText(text.trim()) } else onProblem((err ?: "No se entendió nada.") + " La grabación está en la Grabadora.")
@@ -133,7 +133,7 @@ fun InboxCaptureCard(store: Store, go: (Screen) -> Unit) {
                     msg = if (n == 1) "Apuntado en la bandeja." else "$n asuntos apuntados en la bandeja."
                 }
             }, Modifier.testTag("bandeja-apuntar"), icon = AllThisIcons.Add)
-            DictateButton(store, "bandeja-dictar", { t -> text = com.allthis.ios.data.InboxDraft.appendDictation(text, t).take(IncomingLinks.MAX_TEXT); dictated = true; msg = "Revisa el texto dictado y pulsa «Apuntar»." }) { msg = it }
+            DictateButton(store, "bandeja-dictar", { t -> text = com.allthis.ios.data.InboxDraft.appendDictation(text, t).take(IncomingLinks.MAX_TEXT); dictated = true; msg = "Revisa el texto dictado y pulsa «Apuntar»." }, { msg = it })
             SubtleButton("Desde Atajos ›", { go(Screen.Shortcuts) }, Modifier.testTag("bandeja-atajos"), icon = AllThisIcons.Link)
         }
         msg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("bandeja-mensaje")) }
