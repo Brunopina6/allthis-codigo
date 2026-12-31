@@ -6,6 +6,7 @@
 - **Cómo se hace:** cada página va pegada a su trozo de vídeo y se cruza con él. Los vídeos normales siguen igual.
 - **Guardado:** sigue en la versión 8, que aún no ha salido en ninguna IPA. Se deshace, se duplica y se mueve con la página.
 - **Pruebas en el PC:** 80 clases afectadas, bien. `DisenoTransicionesTest`, 6: una compara la vista previa punto a punto con la descripción de cada transición. Capturas a 320 y 430, con letra al 100 y al 200 %. Compila para iPhone y simulador.
+- **Batería completa sobre `ae4d7b1`:** 284 clases y 3.864 pruebas descubiertas; 3.859 bien, 0 mal y 5 omitidas (una necesita Internet, otra archivos reales y tres solo sacan muestras).
 - **Fallo intermitente sin causa conocida:** `DisenoVideoTest.exportarDesdeLaPantalla` falló una vez al exportar un PNG (no llegó a empezar) y pasó 11 veces después. Esa parte no ha cambiado en esta entrega.
 - **Revisión independiente:** dos avisos graves, corregidos: el caso del simulador esperaba mal los fotogramas y la vista previa copiaba páginas enteras en cada fotograma. También se ha evitado volver a cargar las fotos al cambiar de página.
 - **Caso nuevo para el simulador, sin ejecutar:** Disolver, Empujar y Círculo, una de las páginas con otra forma, comparados con su descripción.
