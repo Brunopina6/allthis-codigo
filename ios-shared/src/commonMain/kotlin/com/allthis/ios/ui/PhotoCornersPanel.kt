@@ -88,7 +88,7 @@ internal fun CornersPanel(p: PhotoProject, e: PhotoEdit, ui: CornersUi, change: 
         // Las de un proyecto dañado no cuentan.
         val had = PhotoSheet.clean(e.corners).isNotEmpty()
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            SubtleButton(if (!had) "Marcar cuatro esquinas" else "Cambiar esquinas", { change(e); commit(); ui.start(e) }, Modifier.heightIn(min = 48.dp).testTag("editor-esquinas"))
+            SubtleButton(if (!had) "Marcar cuatro esquinas" else "Cambiar esquinas", { change(e); commit(); ui.start(e) }, Modifier.heightIn(min = 48.dp).testTag("editor-esquinas"), enabled = e.cover < 0)
             if (had) SubtleButton("Quitar esquinas", { change(e.unshaped()); commit() }, Modifier.heightIn(min = 48.dp).testTag("editor-esquinas-quitar"))
         }
         return
@@ -98,7 +98,7 @@ internal fun CornersPanel(p: PhotoProject, e: PhotoEdit, ui: CornersUi, change: 
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         SubtleButton("Enderezar", { change(e.unshaped().copy(corners = PhotoSheet.clean(c))); commit(); ui.stop() }, Modifier.heightIn(min = 48.dp).testTag("editor-esquinas-aplicar"))
         SubtleButton("Cancelar", { ui.stop() }, Modifier.heightIn(min = 48.dp).testTag("editor-esquinas-cancelar"))
-        if (PhotoFinder.available) SubtleButton("Buscar la hoja", { ui.note = null; ui.finding = true }, Modifier.heightIn(min = 48.dp).testTag("editor-esquinas-buscar"), enabled = !ui.finding)
+        if (PhotoFinder.available) SubtleButton("Buscar la hoja", { ui.note = null; ui.finding = true }, Modifier.heightIn(min = 48.dp).testTag("editor-esquinas-buscar"), enabled = !ui.finding && e.cover < 0)
     }
     (if (ui.finding) SEARCHING else ui.note)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = soft.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-esquinas-nota")) }
     // Lo mismo sin arrastrar, y para afinar.

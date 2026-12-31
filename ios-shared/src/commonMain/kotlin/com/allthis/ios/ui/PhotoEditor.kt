@@ -75,6 +75,7 @@ import com.allthis.ios.data.BrushMask
 import com.allthis.ios.data.ZoneKind
 import com.allthis.ios.data.PhotoZone
 import com.allthis.ios.data.BackSpot
+import com.allthis.ios.data.GroundPlace
 import com.allthis.ios.data.PhotoBacks
 import com.allthis.ios.data.PhotoTilt
 import com.allthis.ios.data.ZonePhoto
@@ -111,6 +112,7 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.roundToInt
 
 /** Con estos sitios abiertos, el dedo sobre la foto elige y mueve capas. */
+private const val SWAPPED = "No se ha añadido: lo encontrado era de tu foto, y ahora hay otra en su lugar."
 private val LAYER_TABS = setOf("", "capa", "varios", "capas", "logos")
 
 private enum class ShapeTool(val label: String) { CROP("Recortar"), TURN("Girar"), STRAIGHTEN("Enderezar"), TILT("Perspectiva") }
@@ -178,6 +180,8 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     var section by rememberField(when (start) { StudioTool.FILTERS, StudioTool.EFFECTS, StudioTool.FRAMES -> PhotoSection.LOOK; StudioTool.CUTOUT, StudioTool.ZONES, StudioTool.DETAIL -> PhotoSection.RETOUCH; StudioTool.TEXT, StudioTool.STICKERS -> PhotoSection.ELEMENTS; else -> PhotoSection.ADJUST }, false, id)
     /** Las herramientas, escondidas para ver más foto; el panel abierto, más alto. */
     var shut by rememberField(false, false, id); var tall by remember(id) { mutableStateOf(false) }; var naming by remember(id) { mutableStateOf(false) }
+    /** Se está dibujando una línea con el dedo. */
+    var pen by remember(id) { mutableStateOf(false) }
     val layerView by rememberField(LayerView().also { v -> if (start == StudioTool.TEXT) LayerAdd.TEXT.start(v) else if (start == StudioTool.STICKERS) LayerAdd.STICKERS.start(v) }, false, id)
     val measurer = rememberTextMeasurer(cacheSize = 32)
     /** Null, aún no se sabe; dentro, null si no se puede revelar. */
@@ -221,7 +225,8 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     fun background() {
         go("zonas"); val l = project.history.current.zones; fun mine(z: PhotoZone) = z.kind == ZoneKind.SUBJECT && z.area?.readable == true
         val n = l.indexOfLast { mine(it) && it.invert }.takeIf { it >= 0 } ?: l.indexOfFirst(::mine)
-        if (n >= 0) zone = n else if (l.size < PhotoZone.LIMIT) find.start(ZoneKind.SUBJECT)
+        // Lo que busca el iPhone es de la foto del proyecto: con otra puesta en su lugar, se va a esa.
+        val g = project.history.current.cover; if (g >= 0) { zone = g; brush = brush.copy(erase = false, move = true) } else if (n >= 0) zone = n else if (l.size < PhotoZone.LIMIT) find.start(ZoneKind.SUBJECT)
     }
     fun traced(s: Sketch<com.allthis.ios.data.EditHistory>) { sketch = s; PhotoExporter.edited(id); store(project.copy(history = s.made, updatedAt = Store.now())) }
     /** Dibujando, quita el último trazo y no el dibujo entero. */
@@ -258,9 +263,12 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
         var here = true
         val photo: suspend (ZonePhoto, () -> com.allthis.ios.data.PhotoPlace) -> Boolean? = { f, where ->
             // Con el dedo puesto se espera: el mando no puede pasar a mover otra zona.
-            while (here && (live != null || corners.held)) delay(50)
+            while (here && (live != null || corners.held || pen)) delay(50)
             if (!here) null else when (val at = where()) {
                 is BackSpot -> { val r = at.put(project.history.current, f); if (r != null) { change(r.first); commit(); zone = r.second; brush = brush.copy(erase = false, move = r.first.zones[r.second].acts) }; r != null }
+                is GroundPlace -> { val r = at.put(project.history.current, f); if (r != null) { change(r.first); commit(); find.stop(); zone = r.second; brush = brush.copy(erase = false, move = true)
+                    // Se abre para colocarla, salvo que mientras llegaba se esté haciendo otra cosa.
+                    if (tab.isEmpty() && layerView.selected.isEmpty() && !layerView.several) go("zonas") }; r != null }
                 is com.allthis.ios.data.LayerPlace -> { val r = at.put(project.history.current, f, loaded.width, loaded.height); if (r != null) { change(r.first); commit(); layerView.selected = setOf(r.second); layerView.several = false; layerView.tool = ItemTool.CONTENT }; r != null }
                 is com.allthis.ios.data.OverPlace -> false
             }
@@ -286,13 +294,15 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
         if (find.kind != k) return@withContext
         val e = project.history.current
         if (area == null) find.error = why ?: "No se ha encontrado nada."
+        else if (e.cover >= 0) find.error = SWAPPED
         else if (e.zones.size >= PhotoZone.LIMIT) find.error = "No se ha añadido: ya había ${PhotoZone.LIMIT} zonas."
         else { change(e.copy(zones = e.zones + PhotoZone(k, exposure = 0.5f, area = area))); commit(); zone = e.zones.size; brush = brush.copy(erase = false, move = false) }
         find.kind = null
     } }
     FindThings(loaded, edit, find, { snapshotFlow { live }.first { it == null } }, { before = false }) { area ->
         val e = project.history.current
-        if (e.zones.size >= PhotoZone.LIMIT) find.error = "No se ha añadido: ya había ${PhotoZone.LIMIT} zonas."
+        if (e.cover >= 0) find.error = SWAPPED
+        else if (e.zones.size >= PhotoZone.LIMIT) find.error = "No se ha añadido: ya había ${PhotoZone.LIMIT} zonas."
         else { change(e.copy(zones = e.zones + PhotoZone(ZoneKind.OBJECT, exposure = 0.5f, area = area))); commit(); zone = e.zones.size; brush = brush.copy(erase = false, move = false) }
     }
     FindSheet(loaded, corners)
@@ -381,7 +391,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                         slots = false, over = true,
                     ) else DesignOver(sheet, seen, 8.dp, measurer, Modifier.matchParentSize().testTag("editor-capas-dibujo"))
                 }
-                if (img != null && tab == "dibujar" && !before) PenLayer(sheet, layerView.pen, 8.dp, Modifier.matchParentSize()) { draw(it) }
+                if (img != null && tab == "dibujar" && !before) PenLayer(sheet, layerView.pen, 8.dp, Modifier.matchParentSize(), { pen = it }) { draw(it) }
                 if (before) Pill("Original", Modifier.align(Alignment.TopStart).padding(12.dp), container = AllThisColors.Surface, content = AllThisColors.Ink)
                 if (!closer()) imageError?.let { ViewError(it, Modifier.align(Alignment.BottomCenter)) { imageError = null; retry++ } }
             }
@@ -425,7 +435,9 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
         val controls: @Composable () -> Unit = { PhotoControls(before, before || !edit.isOriginal, { commit(); corners.stop(); before = !before }, if (project.history.canUndo) ({ undo() }) else null, if (project.history.canRedo || again() != null) ({ redo() }) else null) }
         val add: (LayerAdd) -> Unit = { commit(); before = false; it.start(layerView); if (it == LayerAdd.PHOTO) com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(null, null)), main) else if (it == LayerAdd.PASTE) com.allthis.ios.data.CutClip.state.value.clip?.let { c -> com.allthis.ios.data.PhotoBacks.paste(id, c, main) } else if (it == LayerAdd.LOGO) { layers.drop(); go("logos") } else if (it == LayerAdd.DRAW) { layers.drop(); go("dibujar") } }
         val title = when (where) { "editar" -> "Recortar"; "color" -> "Luz y color"; "zonas" -> "Zonas y fondo"; "efectos" -> effect.tool; "capa" -> item?.let { layerView.tool.named(it) }.orEmpty(); "varios" -> "Cambiar juntos"; "capas" -> "Capas"; "logos" -> "Tus logos"; "dibujar" -> "Dibujar"; else -> "Exportar" }
-        val act = PhotoToolActions(::go, { tilt -> go("editar"); shape = if (tilt) ShapeTool.TILT else ShapeTool.CROP }, { effect = it; go("efectos") }, if (com.allthis.ios.data.PhotoFinder.available) ::background else null, add)
+        /** Otra foto debajo de las capas: elegirla o, si ya la hay, colocarla. */
+        fun ground() { val at = project.history.current.zones.indexOfLast { it.ground }; if (at < 0 && project.history.current.zones.size >= PhotoZone.LIMIT) PhotoBacks.say(id, GroundPlace.FULL) else if (at < 0) { commit(); before = false; PhotoBacks.pick(id, GroundPlace, main) } else { go("zonas"); zone = at; brush = brush.copy(erase = false, move = true) } }
+        val act = PhotoToolActions(::go, { tilt -> go("editar"); shape = if (tilt) ShapeTool.TILT else ShapeTool.CROP }, { effect = it; go("efectos") }, if (com.allthis.ios.data.PhotoFinder.available) ::background else null, ::ground, add)
         /** La bandeja de herramientas o, en su sitio, el panel abierto. */
         val below: @Composable androidx.compose.foundation.layout.ColumnScope.(Modifier, Dp, Boolean) -> Unit = { m, room, wide ->
             if (where.isEmpty()) {
@@ -480,6 +492,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
 @Composable
 private fun ShapePanel(p: PhotoProject, e: PhotoEdit, tool: ShapeTool, onTool: (ShapeTool) -> Unit, corners: CornersUi, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
     ToolChips(ShapeTool.entries, tool, { it.label }, { "editor-${it.name.lowercase()}" }, onTool)
+    if (e.cover >= 0) Text("Has puesto otra foto en lugar de la tuya: aquí cambia el marco, pero ella no se gira ni se inclina. Se coloca en «Cambiar foto».", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-forma-otra-foto"))
     when (tool) {
         ShapeTool.CROP -> {
             ToolChips(listOf<String?>(null) + PhotoGeometry.aspects, e.aspect, { it ?: "Original" }, { "editor-proporcion-${it ?: "original"}" }, { change(e.copy(aspect = it)); commit() })

@@ -77,6 +77,10 @@ data class PhotoZone(
     val cleans: Boolean get() = replaces && kind.found
     /** Mira lo que hay alrededor de cada píxel. */
     internal val spread: Float get() = max(if (cleans) BlurGrid.EDGE else 0f, if (blurs) blur else 0f)
+    /** Otra foto en lugar de la foto entera; lo pintado recupera la de antes. */
+    val ground: Boolean get() = kind == ZoneKind.BRUSH && invert && photo != null
+    /** Lo mismo, sin nada recuperado de la de antes: la tapa del todo. */
+    val covers: Boolean get() = ground && strokes.isEmpty()
     /** Deja ver lo que haya detrás de la foto. */
     val clears: Boolean get() = fill == CLEAR
     /** Tiene algún mando puesto. */
@@ -253,7 +257,7 @@ class ZoneMap private constructor(private val zones: List<PhotoZone>, private va
         private const val STEPS = 1024
 
         fun of(e: PhotoEdit, w: Int, h: Int, a: Double, b: Double, c: Double, d: Double, tx: Double, ty: Double, p: Double = 0.0, q: Double = 0.0, r: Double = 1.0, size: Double = sqrt(abs(a * d - b * c))): ZoneMap? =
-            e.zones.filter { it.acts }.takeIf { it.isNotEmpty() }?.let { ZoneMap(it, w, h, a, b, c, d, tx, ty, p = p, q = q, r = r, size = size) }
+            e.seenZones.takeIf { it.isNotEmpty() }?.let { ZoneMap(it, w, h, a, b, c, d, tx, ty, p = p, q = q, r = r, size = size) }
 
         /** Cuánto actúa [z] en un punto de sus ejes (partes del lado mayor, desde su centro), de 0 a 1. */
         fun weight(z: PhotoZone, u: Double, v: Double): Float {
@@ -349,4 +353,4 @@ class ZoneView(private val w: Int, private val h: Int, private val e: PhotoEdit)
 }
 
 /** «Óvalo 1», «Degradado 1», «Óvalo 2»: cada clase lleva su cuenta. */
-fun zoneNames(l: List<PhotoZone>) = l.mapIndexed { i, z -> "${z.kind.label} ${l.take(i + 1).count { it.kind == z.kind }}" }
+fun zoneNames(l: List<PhotoZone>) = l.mapIndexed { i, z -> if (z.ground) l.take(i + 1).count { it.ground }.let { if (it == 1) "Otra foto" else "Otra foto $it" } else "${z.kind.label} ${l.take(i + 1).count { it.kind == z.kind && !it.ground }}" }

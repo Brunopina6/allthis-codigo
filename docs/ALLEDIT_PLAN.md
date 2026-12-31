@@ -448,7 +448,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Entrega | Contenido | Se apoya en |
 |---|---|---|
 | **M1** | **Hecho en el PC (31-dic):** recortar una foto puesta encima, en Diseño, foto y vídeo: persona, objeto, sujeto o pincel; máscara siempre editable; copiarla y pegarla en otra foto, vídeo o diseño. **Falta:** el iPhone | Zonas, trazos y objetos de la foto; capas |
-| **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa. **Falta:** cambiar foto o fondo sin perder el montaje | M1 |
+| **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. **Falta:** el iPhone; girar o reflejar la foto nueva | M1 |
 | **M3** | Luz y color por capa; perspectiva; sombra en el suelo, de contacto y reflejo | Color y perspectiva de la foto; sombras |
 | **M4** | Clonar con pincel | Trazos |
 | **M5** | Historial por capa; archivo con capas para llevárselo | Historial del proyecto; va junto a la entrega F3 |

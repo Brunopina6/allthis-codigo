@@ -65,8 +65,18 @@ fun PhotoEdit.behind(n: Int, f: PhotoZone.() -> PhotoZone): Pair<PhotoEdit, Int>
     return if (fresh) copy(zones = put(n, q)) to n else if (zones.size < PhotoZone.LIMIT) copy(zones = zones + q) to zones.size else null
 }
 
-/** Dónde va la foto que se está trayendo: en una zona ([BackSpot]), encima de una foto ([LayerPlace]) o encima de un vídeo ([OverPlace]). */
+/** Dónde va la foto que se está trayendo: en una zona ([BackSpot]), en lugar de la foto entera ([GroundPlace]), encima de una foto ([LayerPlace]) o encima de un vídeo ([OverPlace]). */
 sealed interface PhotoPlace
+
+/** En lugar de la foto entera, debajo de las capas. La del proyecto no se toca: es una zona que la tapa, y se quita como las demás. */
+data object GroundPlace : PhotoPlace {
+    val FULL get() = "Caben ${PhotoZone.LIMIT} zonas, y la foto nueva es una. Quita alguna en «Zonas»."
+    /** El resultado y el número de esa zona. Null si no cabe otra. Si ya había otra foto puesta, cambia esa y conserva sus ajustes. */
+    fun put(e: PhotoEdit, f: ZonePhoto): Pair<PhotoEdit, Int>? {
+        val at = e.zones.indexOfLast { it.ground }
+        return if (at >= 0) e.copy(zones = e.zones.mapIndexed { i, z -> if (i == at) z.showing(f) else z }) to at else if (e.zones.size >= PhotoZone.LIMIT) null else e.copy(zones = e.zones + PhotoZone(ZoneKind.BRUSH, invert = true, photo = f)) to e.zones.size
+    }
+}
 
 /** Como capa: en el marco de [spot], si sigue ahí, o en uno nuevo. */
 data class LayerPlace(val spot: DesignSpot) : PhotoPlace {
@@ -119,7 +129,7 @@ data class BackSpot(val n: Int, val zone: PhotoZone, val behind: Boolean, privat
 internal object PhotoBacks {
     /** [adding]: el proyecto que espera una foto; [receiving]: ya elegida, se está trayendo. */
     data class State(val adding: String? = null, val receiving: Boolean = false, val messages: Map<String, String> = emptyMap())
-    private fun gone(at: PhotoPlace) = if (at is LayerPlace) "Caben hasta ${PhotoLayers.LIMIT} capas en una foto. Quita alguna para añadir más." else if (at is OverPlace) "No se ha podido poner. Caben hasta ${VideoLayers.LIMIT} capas en un vídeo, y tiene que quedarle algún trozo." else "La zona donde iba la foto ha cambiado. Vuelve a elegirla."
+    private fun gone(at: PhotoPlace) = if (at is LayerPlace) "Caben hasta ${PhotoLayers.LIMIT} capas en una foto. Quita alguna para añadir más." else if (at is GroundPlace) GroundPlace.FULL else if (at is OverPlace) "No se ha podido poner. Caben hasta ${VideoLayers.LIMIT} capas en un vídeo, y tiene que quedarle algún trozo." else "La zona donde iba la foto ha cambiado. Vuelve a elegirla."
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
@@ -167,7 +177,7 @@ internal object PhotoBacks {
             var put: Boolean? = null; while (put == null) { val editor = editors[id] ?: break; put = editor(f) { target ?: spot } }
             problem = if (put == null) place(id, f, target ?: spot) else gone(spot).takeIf { put == false }
             if (problem != null) { if (VideoProjects.mine(id)) VideoProjects.dropPhoto(id, f) else PhotoProjects.dropBack(id, f) }
-            else if (spot !is BackSpot && f.file.endsWith(".tif")) problem = "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG."
+            else if (spot !is BackSpot && spot !is GroundPlace && f.file.endsWith(".tif")) problem = "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG."
         }
         _state.update { it.copy(adding = null) }; if (problem != null) say(id, problem)
     }
@@ -177,7 +187,7 @@ internal object PhotoBacks {
         if (spot is OverPlace) return VideoProjects.placePhoto(id, f, spot, gone(spot))
         val (entry, unsaved) = PhotoProjects.open(id); val p = entry.project ?: return entry.problem; if (entry.problem != null) return entry.problem
         if (unsaved != null) return unsaved
-        val e = when (spot) { is BackSpot -> spot.put(p.history.current, f)?.first; is LayerPlace -> spot.put(p.history.current, f, p.width, p.height)?.first; is OverPlace -> null } ?: return gone(spot)
+        val e = when (spot) { is BackSpot -> spot.put(p.history.current, f)?.first; is GroundPlace -> spot.put(p.history.current, f)?.first; is LayerPlace -> spot.put(p.history.current, f, p.width, p.height)?.first; is OverPlace -> null } ?: return gone(spot)
         val h = p.history.push(e)
         return PhotoProjects.save(p.copy(history = h, updatedAt = Store.now())).exceptionOrNull()?.message.also { if (it == null) { PhotoExporter.edited(id); PhotoShelf.changed() } }
     }

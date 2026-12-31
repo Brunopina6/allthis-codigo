@@ -92,7 +92,11 @@ data class PhotoEdit(
     /** Esta misma foto, con su recorte, sus zonas y sus capas, y el color, el filtro y los efectos de [l]. */
     fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones, tiltV = tiltV, tiltH = tiltH, corners = corners, raw = raw, layers = layers)
     /** Tiene partes transparentes: se enseña sobre cuadros y se exporta en PNG. */
-    val clears: Boolean get() = zones.any { it.clears && it.acts }
+    val clears: Boolean get() = seenZones.any { it.clears }
+    /** Las zonas que se notan. Con otra foto puesta en lugar de la entera, lo de antes queda tapado. */
+    val seenZones: List<PhotoZone> get() = zones.drop(cover.coerceAtLeast(0)).filter { it.acts }
+    /** Qué zona tapa la foto entera con otra: las anteriores no se notan. −1, ninguna. */
+    val cover: Int get() = zones.indexOfLast { it.covers }
     /** Solo el recorte y los giros: el «antes» de una vista ampliada enseña el mismo trozo. */
     fun onlyShape() = PhotoEdit(turns, straighten, flip, aspect, zoom, cx, cy, tiltV = tiltV, tiltH = tiltH, corners = corners)
 }
@@ -228,7 +232,7 @@ object PhotoGeometry {
         fun z(v: Double) = if (abs(v) < 1e-9) 0.0 else v
         return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, k * s * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, a, b, c, d, tx, ty), under(e, outW, outH), raw = e.raw, fx = FxMap.of(e, outW, outH))
     }
-    private fun under(e: PhotoEdit, w: Int, h: Int) = e.zones.filter { it.acts }.mapNotNull { z -> z.photo?.let { PhotoUnder(it, w, h, 0, 0, w, h) } }
+    private fun under(e: PhotoEdit, w: Int, h: Int) = e.seenZones.mapNotNull { z -> z.photo?.let { PhotoUnder(it, w, h, 0, 0, w, h) } }
 }
 
 object PhotoColor {

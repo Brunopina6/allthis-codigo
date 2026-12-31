@@ -212,6 +212,7 @@ internal fun ItemToolPanel(
     when (t) {
         ItemTool.CONTENT -> if (i.kind == DesignKind.IMAGE) {
             SubtleButton(if (adding) "Trayendo la foto…" else if (i.empty) "Elegir una foto" else "Cambiar la foto", { if (!adding) onPhoto() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-foto"), icon = AllThisIcons.Photo)
+            if (i.cut != null) Text("La foto nueva entra entera en este marco, sin el recorte. Después puedes recortarla.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("diseno-cambiar-recortada"))
             ShapeStrip(DesignShape.entries - DesignShape.LINE, i.shape, { "diseno-marco-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
             if (!i.empty) {
                 EditorSlider("Acercar", i.zoom, 1f..5f, "${(i.zoom * 100).roundToInt()} %", 1f, "diseno-foto-zoom", { n -> change { it.copy(zoom = n) } }, commit, reset = "Al 100 %", resetLabel = "Quitar el acercamiento", step = 0.05f)

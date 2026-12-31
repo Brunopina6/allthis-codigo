@@ -296,7 +296,7 @@ internal enum class PhotoSection(val label: String, val icon: ImageVector) {
 }
 
 /** Qué abre cada herramienta. [background]: null donde el sistema no sabe separar el fondo. */
-internal class PhotoToolActions(val go: (String) -> Unit, val shape: (tilt: Boolean) -> Unit, val effects: (EffectSection) -> Unit, val background: (() -> Unit)?, val add: (LayerAdd) -> Unit)
+internal class PhotoToolActions(val go: (String) -> Unit, val shape: (tilt: Boolean) -> Unit, val effects: (EffectSection) -> Unit, val background: (() -> Unit)?, val ground: () -> Unit, val add: (LayerAdd) -> Unit)
 
 /** Lo de abajo, sobre el mismo carbón. No tapa la foto. [slide]: se ha arrastrado, hacia abajo si es verdadero. */
 @Composable
@@ -347,6 +347,7 @@ internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolAc
                 }
                 PhotoSection.RETOUCH -> {
                     act.background?.let { StudioTool(Icons.Outlined.Wallpaper, "Fondo", "editor-grupo-fondo", says = "Quitar, desenfocar o cambiar el fondo", onClick = it) }
+                    StudioTool(AllThisIcons.Swap, "Cambiar foto", "editor-grupo-otra-foto", com.allthis.ios.data.PhotoBacks.state.collectOnUi().value.adding == null, "Cambiar la foto de abajo y dejar las capas", onClick = act.ground)
                     StudioTool(AllThisIcons.MyLocation, "Zonas", "editor-grupo-zonas", says = "Ajustar solo una parte") { go("zonas") }
                     StudioTool(Icons.Outlined.Details, "Detalle", "editor-grupo-detalle", says = "Nitidez y ruido") { act.effects(EffectSection.DETAIL) }
                 }
@@ -358,6 +359,7 @@ internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolAc
                 PhotoSection.ELEMENTS -> layerAdds(desk).forEach { (a, can) -> StudioTool(a.icon, a.label, "editor-grupo-${a.tag}", can, a.says) { act.add(a) } }
                 PhotoSection.LAYERS -> {
                     StudioTool(Icons.Outlined.Layers, "Ordenar", "editor-grupo-capas", p.items.isNotEmpty(), "Ordenar y fijar las capas") { go("capas") }
+                    StudioTool(AllThisIcons.Swap, "Cambiar foto", "editor-grupo-otra-foto", com.allthis.ios.data.PhotoBacks.state.collectOnUi().value.adding == null, "Cambiar la foto de abajo y dejar las capas", onClick = act.ground)
                     Several(desk, p.items.size)
                 }
             } else {

@@ -1,5 +1,12 @@
 # Progreso
 
+## 31-dic-2026 · Fotomontaje M2, tercera parte: cambiar la foto de abajo (hecho en el PC; M2 completo salvo el iPhone)
+- **Recorrido:** en una foto, «Capas» o «Retoque» → «Cambiar foto». La nueva llena el mismo marco, se coloca con el dedo o con los mandos, y los recortes, textos y demás capas se quedan donde estaban. Pintando se recupera la de antes por partes. Se deshace o se quita. En una capa recortada, «Cambiar la foto» avisa de que la nueva entra entera.
+- **Cómo se hace:** la foto original del proyecto no cambia. La nueva es una zona que la tapa, con lo que ya había: no hace falta otra versión del proyecto.
+- **Pruebas:** `CambiarFotoTest`, 13, y 82 clases afectadas de AllEdit, bien. Compila para iPhone y simulador. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Revisión independiente:** ocho avisos, corregidos. El principal: si la foto llegaba mientras se dibujaba, el trazo se perdía.
+- **Límites:** el marco sigue teniendo la forma de la primera foto. La nueva no se gira, ni se refleja, ni se endereza, y buscar personas u objetos solo funciona con la primera. Cuenta como una de las 8 zonas. En Diseño ya se podía cambiar cada foto; en vídeo, el trozo de debajo no se cambia así.
+
 ## 31-dic-2026 · Fotomontaje M2, segunda parte: lupa, pincel fino y color del borde (hecho en el PC)
 - **Recorrido:** al pintar o rodear sale una lupa redonda en la esquina donde no está el dedo. El pincel baja hasta el 0,4 % de la foto. En «Borde», «Limpiar el color» tapa el color del fondo antiguo con los colores de dentro.
 - **Cómo se hace:** la foto original no cambia. Limpiar el color es un paso que se deshace, se guarda con la máscara, y vale al exportar, en vídeo y al copiar y pegar el recorte. Los recortes de antes se abren igual.

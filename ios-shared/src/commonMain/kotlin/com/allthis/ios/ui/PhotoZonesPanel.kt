@@ -90,7 +90,7 @@ internal fun PhotoEdit.with(n: Int, z: PhotoZone) = copy(zones = zones.mapIndexe
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (Int) -> Unit, brush: BrushView, onBrush: (BrushView) -> Unit, find: FindUi, onPhoto: (BackSpot) -> Unit, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
-    val view = remember(p.id, e.onlyShape()) { ZoneView(p.width, p.height, e.onlyShape()) }; val names = zoneNames(e.zones); val n = chosen.coerceAtMost(e.zones.lastIndex); val z = e.zones.getOrNull(n); val room = e.zones.size < PhotoZone.LIMIT
+    val view = remember(p.id, e.onlyShape()) { ZoneView(p.width, p.height, e.onlyShape()) }; val names = zoneNames(e.zones); val n = chosen.coerceAtMost(e.zones.lastIndex); val z = e.zones.getOrNull(n); val room = e.zones.size < PhotoZone.LIMIT; val swapped = e.cover >= 0
     fun put(l: List<PhotoZone>, at: Int) { change(e.copy(zones = l)); commit(); onChoose(at) }
     fun set(q: PhotoZone) = change(e.with(n, q.clamped()))
     // Mientras se eligen objetos, solo eso.
@@ -103,8 +103,9 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
             val had = e.zones.firstOrNull { it.kind == k && it.area?.readable == true }?.area
             if (k == ZoneKind.OBJECT) { find.stop(); find.last = k; find.things.found?.let(find.things::begin) ?: find.start(k) }
             else if (k.found && had == null) find.start(k) else { find.stop(); put(e.zones + view.start(k).copy(area = had), e.zones.size); if (k.painted) onBrush(brush.copy(erase = false, move = false)) }
-        }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Añadir ${k.label.lowercase()}" }.testTag("editor-zona-nueva-${k.name.lowercase()}"), icon = AllThisIcons.Add, enabled = room && find.kind == null) }
+        }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Añadir ${k.label.lowercase()}" }.testTag("editor-zona-nueva-${k.name.lowercase()}"), icon = AllThisIcons.Add, enabled = room && find.kind == null && !(k.found && swapped)) }
     }
+    if (swapped) Text("Has puesto otra foto en lugar de la tuya." + (if (e.cover > 0) " Las zonas de antes quedan debajo y no se notan." else "") + (if (PhotoFinder.available) " Buscar personas u objetos solo funciona con la tuya." else ""), style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-zona-otra-foto"))
     // Con letra grande, «Cancelar» baja a otra línea en vez de partir las palabras.
     find.kind?.let { k -> FlowRow(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(Modifier.size(20.dp), color = AllThisColors.Sage, strokeWidth = 2.dp)
@@ -113,12 +114,17 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
     } }
     find.error?.let { Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp)) {
         Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-zona-buscar-error"))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { SubtleButton("Reintentar", { find.start(find.last) }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-buscar-reintentar"), enabled = room); SubtleButton("Cerrar", find::stop, Modifier.heightIn(min = 48.dp).testTag("editor-zona-buscar-cerrar")) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { SubtleButton("Reintentar", { find.start(find.last) }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-buscar-reintentar"), enabled = room && !swapped); SubtleButton("Cerrar", find::stop, Modifier.heightIn(min = 48.dp).testTag("editor-zona-buscar-cerrar")) }
     } }
     val bringing = backStatus(p.id)
     if (!room) Text("Caben ${PhotoZone.LIMIT} zonas. Quita una para poner otra.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-zona-tope"))
     if (z == null) { Text("Aclara una cara, oscurece un cielo o cambia el color solo donde quieras.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-zona-vacio")); return }
     if (e.zones.size > 1) ToolChips(e.zones.indices.toList(), n, { names[it] }, { "editor-zona-$it" }, onChoose)
+    // Tapada por la foto nueva: cambiarla no se notaría, o pondría encima la forma de lo que había en la de antes.
+    if (n < e.cover) {
+        Text("${names[n]} está debajo de la foto nueva y no se nota. Volverá a verse si quitas esa foto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("editor-zona-tapada"))
+        SubtleButton("Quitar", { put(e.zones.filterIndexed { i, _ -> i != n }, maxOf(0, n - 1)) }, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).semantics { contentDescription = "Quitar ${names[n]}" }.testTag("editor-zona-quitar"), icon = AllThisIcons.Delete); return
+    }
     val paints = z.kind.painted
     if (paints) {
         ToolChips(Pen.entries.filter { it != Pen.MOVE || z.photo != null && z.acts }, if (brush.moves(z)) Pen.MOVE else if (brush.erase) Pen.ERASE else Pen.PAINT, { it.label }, { it.tag }, { onBrush(brush.copy(erase = it == Pen.ERASE, move = it == Pen.MOVE)) })
@@ -134,6 +140,7 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
         else if (z.strokes.size >= ZoneStroke.LIMIT) { if (brush.erase || !room) "Este pincel está lleno: no caben más trazos, tampoco para borrar. Deshaz alguno o quita el pincel." else "Este pincel está lleno. Añade otro para seguir." }
         else if (z.clears && (z.kind.found || z.strokes.isNotEmpty())) "${names[n]}: " + if (!z.invert) "se quita de la foto. Pinta para quitar más, o elige Borrar para recuperarla." else if (z.kind.found) "se quita el fondo. Pinta para recuperar foto, o elige Borrar para quitar más." else "solo queda lo pintado. Pinta para recuperar más, o elige Borrar para quitarlo."
         else if (z.clears && z.invert && !brush.erase) "${names[n]}: no queda nada a la vista. Pinta lo que quieras conservar."
+        else if (z.ground) (if (brush.erase) "Borra lo pintado para que vuelva a verse la foto nueva." else "Pinta para recuperar tu foto donde quieras.")
         else if (z.photo != null && z.kind.found) "${names[n]}: " + if (z.invert) "se ve otra foto en el fondo. Pinta para recuperar la tuya, o elige Borrar para que se vea más de la otra." else "se ve otra foto en su sitio. Pinta para que se vea más, o elige Borrar para recuperar la tuya."
         else if (z.kind.found && z.changes) "${names[n]}: " + if (z.invert) "actúa en el fondo. Pinta para quitar el efecto, o elige Borrar para ponerlo." else "pinta en la foto lo que falte, o elige Borrar para quitar lo que sobre."
         else if (z.strokes.isEmpty() && !z.kind.found) { if (brush.erase) "${names[n]}: aún no hay nada que borrar. Elige Pintar." else "${names[n]}: pinta en la foto con el dedo." }
@@ -152,7 +159,7 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
         SubtleButton("Fondo de un color", { behind { copy(photo = null, fill = fill.takeUnless { clears } ?: WHITE) } }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-fondo-color"), enabled = can)
         SubtleButton("Otra foto de fondo", { onPhoto(BackSpot(e, n, behind = true)) }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-fondo-foto"), enabled = can && !bringing)
     }
-    z.photo?.let { BackPlace(it, view.ratio, bringing, { f -> set(z.copy(photo = f)) }, commit, { onPhoto(BackSpot(e, n, behind = false)) }) { set(z.copy(photo = null)); commit() } }
+    z.photo?.let { BackPlace(it, view.ratio, bringing, { f -> set(z.copy(photo = f)) }, commit, { onPhoto(BackSpot(e, n, behind = false)) }) { if (z.covers) put(e.zones.filterIndexed { i, _ -> i != n }, maxOf(0, n - 1)) else { set(z.copy(photo = null)); commit() } } }
     if (z.fill != null) Swatches(z.fill.takeUnless { z.clears }, true, emptyList(), "editor-zona-relleno", inDesign = false) { c -> set(z.copy(fill = c ?: PhotoZone.CLEAR)); commit() }
     // Con un color liso, los demás mandos no harían nada.
     // En un fondo, lo primero es desenfocarlo. El orden no depende del valor: el mando no se mueve de sitio al arrastrarlo.
@@ -160,7 +167,7 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
         EditorSlider(t.label, v, t.range, if (t.range.start == 0f) "${(v * 100).roundToInt()} %" else signed((v * 100).roundToInt()), 0f, "editor-zona-${t.name.lowercase()}", { set(t.set(z, it)) }, commit, resetLabel = "Quitar ${t.label.lowercase()} de la zona")
     }
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        SubtleButton(if (z.kind == ZoneKind.FADE) "Cambiar de lado" else if (z.invert) "Actuar dentro" else if (z.kind.found) "Actuar en el fondo" else "Actuar fuera", { set(z.copy(invert = !z.invert)); commit() }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-invertir"), icon = AllThisIcons.Swap)
+        if (!z.covers) SubtleButton(if (z.kind == ZoneKind.FADE) "Cambiar de lado" else if (z.invert) "Actuar dentro" else if (z.kind.found) "Actuar en el fondo" else "Actuar fuera", { set(z.copy(invert = !z.invert)); commit() }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-invertir"), icon = AllThisIcons.Swap)
         SubtleButton(if (z.fill == null) "Rellenar con un color" else if (z.clears) "Volver a mostrar" else "Quitar el color", { set(z.copy(photo = null, fill = if (z.fill == null) WHITE else null)); commit() }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-rellenar"))
         if (z.photo == null) SubtleButton("Poner otra foto", { onPhoto(BackSpot(e, n, behind = false)) }, Modifier.heightIn(min = 48.dp).testTag("editor-zona-foto"), enabled = !bringing)
         SubtleButton("Duplicar", { put(e.zones + view.move(z, 0.08f, 0.08f), e.zones.size) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Duplicar ${names[n]}" }.testTag("editor-zona-duplicar"), icon = AllThisIcons.Copy, enabled = room && find.kind == null)
@@ -191,7 +198,7 @@ internal fun ZonesOverlay(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: 
     DisposableEffect(p.id) { onDispose { done() } }
     Canvas(modifier.testTag("editor-zonas-dibujo").pointerInput(p.id) {
         awaitEachGesture { try {
-            val down = awaitFirstDown(requireUnconsumed = false); val zones = get().zones; if (zones.isEmpty()) return@awaitEachGesture
+            val down = awaitFirstDown(requireUnconsumed = false); val zones = get().zones; if (zones.isEmpty() || at < get().cover) return@awaitEachGesture
             if (zones.getOrNull(at)?.kind?.painted == true) {
                 // Colocar la foto puesta: un dedo la mueve y dos cambian su tamaño.
                 if (pen.moves(zones[at])) {
