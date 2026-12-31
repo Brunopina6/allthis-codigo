@@ -168,7 +168,8 @@ En cola, detrás de la validación en marcha y del fotomontaje de AllEdit. Es un
 | **T2b · «¿Por qué no se instala o no se abre?»** | Diagnóstico de aplicaciones bloqueadas al instalar o al abrir (abajo) |
 | **T3 · Control** | Enlaces, portapapeles, captura al editor, mando y accesos a elegir, carpetas favoritas, historial de conexiones |
 | **T4 · Macros** | Tras T3, con sus límites |
-| **T5 · Salud** | Ya hay memoria, almacenamiento, temperatura, red y tiempo de respuesta cuando el TV los da. Falta un informe para compartir, recomendaciones con su motivo, y perfiles de ajustes que guarden antes el valor de cada uno |
+| **T5 · Personalizar la TV** | Evaluación por modelo y, después, los ajustes que ese equipo admita (abajo). Va antes que salud |
+| **T6 · Salud** | Ya hay memoria, almacenamiento, temperatura, red y tiempo de respuesta cuando el TV los da. Falta un informe para compartir, recomendaciones con su motivo, y perfiles de ajustes que guarden antes el valor de cada uno |
 | **Evaluar** | Anuncios: solo ajustes oficiales de privacidad y opciones compatibles, por ejemplo un DNS privado elegido por la persona. No quitará todos, y puede romper aplicaciones |
 
 ### T2b · «¿Por qué no se instala o no se abre?» (Fire TV y TV Box propios)
@@ -201,6 +202,25 @@ Hoy la app enseña el texto que devuelve el TV, casi siempre un código en ingl�
 - **Límites:** no se salta el bloqueo del fabricante, no se cambia el firmware ni se apagan protecciones, y no se promete evitar bloqueos futuros. Nada se instala ni se ajusta sin que Bruno lo pulse.
 - **Registro:** hora, paquete, versión y motivo. Sin IP, número de serie, cuentas ni textos.
 - **Pruebas:** un caso por motivo contra el TV simulado. Los códigos de un Fire TV de verdad, con el de Bruno.
+
+### T5 · Personalizar y administrar la TV (evaluación por modelo)
+
+**El objetivo que marca Bruno:** cambiar cosas de su TV o TV Box, no más paneles informativos. Lo que un equipo admite solo se sabe probándolo en ese equipo: primero se lee, y no se ofrece lo que no admita.
+
+| Qué | Ya está | Por evaluar en cada modelo | Clase |
+|---|---|---|---|
+| Velocidad de animaciones | **Hecho**, con vuelta al valor original | Que el modelo la respete | Reversible |
+| Escala: tamaño de letra y densidad | No | Órdenes de Android para la densidad y la letra, y si la pantalla de inicio las aguanta | Reversible, con cuidado: puede dejar la pantalla ilegible |
+| Resolución y frecuencia | No | Solo las que el equipo anuncie | Reversible, con cuidado: puede dejarla en negro |
+| Rendimiento | **Parcial**: detener una aplicación, vaciar temporales | Límite de procesos en segundo plano y ahorro, si existen y se nota al medir | Reversible, si el valor se puede leer antes |
+| Aplicaciones de fábrica | **Hecho**: desactivar con vuelta atrás, protegiendo lo que el TV necesita o usa | Dependencias del modelo concreto; nunca en bloque | Reversible: se desactiva, no se borra |
+| Quitar del todo una de fábrica, otro sistema, permisos de administrador | No, a propósito | — | Exige root, desbloqueo o firmware propio: fuera |
+| Overclock | No | Solo estudiar si es viable y qué límites de temperatura tiene. No se promete que sea seguro ni se hará algo genérico | Exige root o firmware propio |
+
+- **En cada cambio:** se guarda antes el valor de ese momento, se enseña la orden, Bruno lo elige y lo confirma, y se comprueba después. Si no se puede leer el valor anterior, no se ofrece.
+- **Los de pantalla vuelven solos** si no se confirma «Se ve bien» en unos segundos. Hay que resolver antes qué pasa si se corta la conexión justo entonces; hasta tenerlo probado no se ofrecen.
+- **Desactivar no es borrar**, y guardar el APK no conserva los datos de la aplicación.
+- **Hace falta:** modelo y versión de Android de cada equipo de Bruno.
 
 ### Límites que no cambian
 
