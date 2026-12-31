@@ -387,7 +387,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                             }
                         },
                         onLive = { p, ids, g -> layerView.selected = if (layerView.several) layerView.selected + ids else ids; layers.put(p, ids); layerView.guides = g }, onDone = layers::done,
-                        Modifier.matchParentSize().semantics { contentDescription = "Capas sobre la foto: ${sheet.items.size}. " + (sheet.titles()[item?.id]?.let { "Elegida: $it. " } ?: "") + "Debajo se elige cada una." }.testTag("editor-capas-lienzo"),
+                        Modifier.matchParentSize().semantics { contentDescription = "Capas sobre la foto: ${sheet.items.size}. " + (sheet.titles()[item?.id]?.let { "Elegida: $it. " } ?: "") + "Debajo se elige cada una." }.testTag("editor-capas-lienzo"), lean = tab == "capa" && layerView.tool == ItemTool.TILT,
                         slots = false, over = true,
                     ) else DesignOver(sheet, seen, 8.dp, measurer, Modifier.matchParentSize().testTag("editor-capas-dibujo"))
                 }

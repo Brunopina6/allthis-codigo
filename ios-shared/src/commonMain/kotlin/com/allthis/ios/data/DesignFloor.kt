@@ -43,12 +43,13 @@ internal fun DesignItem.standing(f: ItemFloor): Standing {
     var l = 0f; var t = 0f; var r = w; var b = h
     // Un recorte lleva aire alrededor, y mucho si es pequeño: se pisa donde acaba lo recortado.
     shown?.let { s -> val (k, x, y) = crop(); val l1 = max(0f, x + s.left * fileW * k); val r1 = min(w, x + s.right * fileW * k); val t1 = max(0f, y + s.top * fileH * k); val b1 = min(h, y + s.bottom * fileH * k); if (r1 - l1 > 1f && b1 - t1 > 1f) { l = l1; r = r1; t = t1; b = b1 } }
+    lens?.let { m -> val q = listOf(l to t, r to t, r to b, l to b).map { (x, y) -> m.map(x - w / 2.0, y - h / 2.0) }; l = q.minOf { it.first }.toFloat() + w / 2; r = q.maxOf { it.first }.toFloat() + w / 2; t = q.minOf { it.second }.toFloat() + h / 2; b = q.maxOf { it.second }.toFloat() + h / 2 }
     val turn = rotation * PI / 180; val si = sin(turn).toFloat(); val co = cos(turn).toFloat(); val mx = ((l + r - w) / 2).let { if (mirror) -it else it }; val my = (t + b - h) / 2; val p = (r - l) / 2 * si; val q = (b - t) / 2 * co
     val mid = mx * si + my * co; val half = sqrt(p * p + q * q) + edge * unit; return Standing(mid + half, 2 * half, mid + half - f.lift * 2 * half)
 }
 
 /** Lo que ocupa lo que deja en el suelo, en los ejes de la página y desde su centro. Null si nada. */
-private fun DesignItem.ground(): DesignBox? { val f = floor?.takeIf { it.acts } ?: return null; val s = standing(f); val e = edge * unit; val (hx, hy) = copy(w = w + 2 * e, h = h + 2 * e).halfBounds(); val up = max(0f, s.base + hy)
+private fun DesignItem.ground(): DesignBox? { val f = floor?.takeIf { it.acts } ?: return null; val s = standing(f); val e = edge * unit + bulge; val (hx, hy) = copy(w = w + 2 * e, h = h + 2 * e).halfBounds(); val up = max(0f, s.base + hy)
     val all = buildList {
         if (f.shade > 0) { val z = 3 * min(f.blur * unit, 250f) + 2; val far = f.lean * up; val fall = f.fall * up; add(DesignBox(-hx + min(0f, far) - z, s.base + min(0f, fall) - z, hx + max(0f, far) + z, s.base + max(0f, fall) + z)) }
         if (f.mirror > 0) { val z = 3 * min(soft * unit, 250f) + 2; add(DesignBox(-hx - z, s.base - 2, hx + z, s.base + min(up + z, f.depth * s.tall) + 2)) }
@@ -64,6 +65,6 @@ internal val DesignItem.span: LayerCut get() { val a = w / 2 + reach; val b = h 
     val at = listOf(g.left to g.top, g.right to g.top, g.left to g.bottom, g.right to g.bottom).map { (x, y) -> x * c - y * s to x * s + y * c }
     return LayerCut(min(-a, at.minOf { it.first }), min(-b, at.minOf { it.second }), max(a, at.maxOf { it.first }), max(b, at.maxOf { it.second })) }
 
-/** Lo que se ve de la capa [id], con las de su conjunto: su caja, más lo que dejen en el suelo. Para que al entrar desde fuera no asome antes la sombra. */
-internal fun DesignPage.seenOf(id: Int): DesignBox { val box = boxOf(id); val i = item(id)!!; val l = (if (i.group == 0) listOf(i) else items.filter { it.group == i.group }).mapNotNull { x -> x.ground()?.let { g -> DesignBox(x.x + g.left, x.y + g.top, x.x + g.right, x.y + g.bottom) } } + box
+/** Lo que se ve de la capa [id], con las de su conjunto: su caja, más lo que dejen en el suelo y las esquinas que se salgan. Para que al entrar desde fuera no asomen antes. */
+internal fun DesignPage.seenOf(id: Int): DesignBox { val box = boxOf(id); val i = item(id)!!; val l = (if (i.group == 0) listOf(i) else items.filter { it.group == i.group }).flatMap { x -> listOfNotNull(x.ground(), x.sight.takeIf { x.tilt != null }).map { g -> DesignBox(x.x + g.left, x.y + g.top, x.x + g.right, x.y + g.bottom) } } + box
     return DesignBox(l.minOf { it.left }, l.minOf { it.top }, l.maxOf { it.right }, l.maxOf { it.bottom }) }

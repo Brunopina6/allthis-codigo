@@ -433,7 +433,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Modos de fusión | **Hecho**: Normal y 7 más | — |
 | Luz y color de una capa | **Hecho en el PC:** luz, contraste, saturación, temperatura y tinte | Altas luces, sombras y curvas por capa |
 | Igualar luz y color con el fondo | No | A mano con lo anterior; botón automático: investigar |
-| Perspectiva de una capa | No; solo en la foto principal | Mover sus cuatro esquinas |
+| Perspectiva de una capa | Hecho en el PC (M3): dos inclinaciones y cuatro esquinas | Solo en fotos, no en textos ni formas |
 | Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |
 | Clonar | No | Pincel que copia de otra parte de la foto |
 | Borrar un objeto y rellenar con el entorno | No; quitar el fondo no rellena | Investigar |
@@ -449,7 +449,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 |---|---|---|
 | **M1** | **Hecho en el PC (31-dic):** recortar una foto puesta encima, en Diseño, foto y vídeo: persona, objeto, sujeto o pincel; máscara siempre editable; copiarla y pegarla en otra foto, vídeo o diseño. **Falta:** el iPhone | Zonas, trazos y objetos de la foto; capas |
 | **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. **Falta:** el iPhone; girar o reflejar la foto nueva | M1 |
-| **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano. **Falta:** perspectiva de cada foto; el iPhone | Color y perspectiva de la foto; sombras |
+| **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano; perspectiva con mandos y esquinas. **Falta:** el simulador y el iPhone | Color y perspectiva de la foto; sombras |
 | **M4** | Clonar con pincel | Trazos |
 | **M5** | Historial por capa; archivo con capas para llevárselo | Historial del proyecto; va junto a la entrega F3 |
 | **M6** | Collage repartido solo; guardar recortes y fondos propios; más fondos, texturas y marcos con uso real | Plantillas, huecos, «Mi estilo» |
@@ -500,10 +500,10 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Sustituir fotos y fondos sin perder la composición | Hecho | La foto nueva no se gira ni se refleja | M2 |
 | Luz y color de cada foto | Hecho | Sin altas luces, sombras ni curvas por capa | M3 |
 | Sombras y reflejos | Hecho | A mano | M3 |
-| Perspectiva de cada foto | Pendiente | Es lo siguiente | M3 |
+| Perspectiva de cada foto | Hecho | A mano. Solo fotos, no textos ni formas | M3 |
 | Pelo y bordes finos | Parcial | A mano, sí; automático, investigar | §5.3 |
 | Igualar luz y color con el fondo | Parcial | A mano, sí; automático, investigar | §5.3 |
-| Clonar | Pendiente | — | M4 |
+| Clonar | Pendiente | Es lo siguiente | M4 |
 | Borrar objetos y rellenar según el entorno | Investigar | Puede notarse en caras y dibujos regulares | §5.3 |
 | Historial de operaciones por capa | Parcial | Hoy se deshace el montaje entero | M5 |
 | Exportar conservando capas | Parcial | El proyecto se reabre entero en la app; falta un archivo para llevárselo. Formato de Photoshop, investigar | M5 |

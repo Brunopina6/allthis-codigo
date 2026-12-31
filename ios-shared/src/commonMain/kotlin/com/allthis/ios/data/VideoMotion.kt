@@ -158,7 +158,9 @@ fun VideoPlan.Over.step(t: Long, frame: Long): LayerStep? = move?.step(t - start
 internal fun VideoPlan.Over.moves(t: Long, frame: Long) = move?.motion?.moves(t - start, length, frame) == true
 
 /** Lo que ocupa la capa [id], con las de su conjunto. */
-internal fun DesignPage.boxOf(id: Int): DesignBox { val i = item(id)!!; val l = if (i.group == 0) listOf(i) else items.filter { it.group == i.group }
+internal fun DesignPage.boxOf(id: Int): DesignBox { val i = item(id)!!; return framesOf(if (i.group == 0) listOf(i) else items.filter { it.group == i.group }) }
+/** Lo que ocupan los marcos de [l], sin contar la perspectiva: su centro es el eje de los puntos clave, al editar y en el archivo. */
+internal fun framesOf(l: List<DesignItem>): DesignBox {
     val h = l.map { it to it.halfBounds() }; return DesignBox(h.minOf { (x, b) -> x.x - b.first }, h.minOf { (x, b) -> x.y - b.second }, h.maxOf { (x, b) -> x.x + b.first }, h.maxOf { (x, b) -> x.y + b.second }) }
 
 /** La animación de la capa [id], que es la de todo su conjunto. */
@@ -170,7 +172,7 @@ fun VideoEdit.motionAll(id: Int): VideoEdit { val l = layers ?: return this; val
 internal val DesignItem.reach: Float get() {
     fun haze(v: Float) = 3 * v.coerceIn(0f, 250f)
     val u = unit
-    return edge * u + (if (kind == DesignKind.TEXT) fontSize else 2f + spill) + haze(soft * u) + (shadow?.takeIf { it.alpha > 0 }?.let { haze(it.blur * u) + it.distance * u } ?: 0f) }
+    return edge * u + bulge + (if (kind == DesignKind.TEXT) fontSize else 2f + spill) + haze(soft * u) + (shadow?.takeIf { it.alpha > 0 }?.let { haze(it.blur * u) + it.distance * u } ?: 0f) }
 
 /** Una capa dibujada sola, para moverla: [stamps], su dibujo entero, que puede salirse de la imagen, o las dos medias hojas de [LayerCut.half]; [scale], lo que hay que agrandarla para que mida lo suyo. [x], [y]: su centro, y [angle], su giro. [cuts], sus trozos, y [area], hasta dónde llega desde su centro y sin su giro; todo en píxeles del vídeo. */
 class VideoPiece(val stamps: List<VideoStamp>, val scale: Float, val x: Float, val y: Float, val angle: Float, val cuts: List<LayerCut>, val area: LayerCut) { companion object { /** Cuál de los dibujos toca. */ fun sheet(c: LayerCut?) = maxOf(0, (c?.half ?: 0) - 1) } }

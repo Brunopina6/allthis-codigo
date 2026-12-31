@@ -86,7 +86,7 @@ fun SignaturePad(strokes: SnapshotStateList<List<Offset>>, strokeWidth: Dp, modi
                             }
                             lineTo(s.last().x, s.last().y)
                         }
-                        drawPath(path, SignatureInk, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        roundJoins(); drawPath(path, SignatureInk, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
                 }
             }

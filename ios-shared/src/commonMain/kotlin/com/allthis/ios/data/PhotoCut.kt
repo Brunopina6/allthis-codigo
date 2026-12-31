@@ -71,9 +71,10 @@ fun DesignItem.cutTo(file: String?, b: CutBox): DesignItem {
     if (max(r - l, d - t) < LEAST) { if (r - l >= d - t) { l = ((l + r - LEAST) / 2).coerceIn(0f, 1 - LEAST); r = l + LEAST } else { t = ((t + d - LEAST) / 2).coerceIn(0f, 1 - LEAST); d = t + LEAST } }
     val bw = r - l; val bh = d - t; val nw = bw * fw; val nh = bh * fh
     if (minOf(nw, nh) < Designs.MIN_ITEM || max(nw, nh) > 20_000f) return copy(cut = file, shown = b.takeIf { file != null })
-    val dx = (ox + (l + r) / 2 * fw - w / 2).let { if (mirror) -it else it }; val dy = oy + (t + d) / 2 * fh - h / 2; val a = rotation * PI / 180; val c = cos(a).toFloat(); val n = sin(a).toFloat()
+    val new = copy(cut = file, shown = b.takeIf { file != null }, shape = DesignShape.RECT, w = nw, h = nh)
+    val (n0, px, dy) = new.reframed(this, ox + (l + r) / 2 * fw - w / 2, oy + (t + d) / 2 * fh - h / 2); val dx = if (mirror) -px else px; val a = rotation * PI / 180; val c = cos(a).toFloat(); val n = sin(a).toFloat()
     fun pan(from: Float, part: Float) = if (1 - part < 0.0001f) 0f else (2 * from / (1 - part) - 1).coerceIn(-1f, 1f)
-    return copy(cut = file, shown = b.takeIf { file != null }, shape = DesignShape.RECT, x = x + c * dx - n * dy, y = y + n * dx + c * dy, w = nw, h = nh, zoom = (1 / max(bw, bh)).coerceIn(1f, 5f), panX = pan(l, bw), panY = pan(t, bh))
+    return n0.copy(x = x + c * dx - n * dy, y = y + n * dx + c * dy, zoom = (1 / max(bw, bh)).coerceIn(1f, 5f), panX = pan(l, bw), panY = pan(t, bh))
 }
 /** Aire alrededor de lo recortado, para que un borde suave no se corte. */
 private const val AIR = 0.01f

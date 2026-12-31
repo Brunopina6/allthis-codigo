@@ -65,6 +65,8 @@ import androidx.compose.runtime.LaunchedEffect
 import com.allthis.ios.data.CutBox
 import com.allthis.ios.data.CutClip
 import com.allthis.ios.data.cutTo
+import com.allthis.ios.data.pin
+import com.allthis.ios.data.pinTo
 import com.allthis.ios.data.DesignAlign
 import com.allthis.ios.data.DesignArc
 import com.allthis.ios.data.bent
@@ -76,6 +78,7 @@ import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
 import com.allthis.ios.data.ItemLight
+import com.allthis.ios.data.ItemTilt
 import com.allthis.ios.data.TopMix
 import com.allthis.ios.data.withGroup
 import com.allthis.ios.data.ExportQuality
@@ -86,7 +89,7 @@ import kotlin.math.roundToInt
 
 // Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
 
-internal enum class ItemTool(val label: String) { CONTENT("Contenido"), CUT("Recortar"), LIGHT("Luz y color"), FONT("Letra"), WORDS("Palabras"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), EFFECTS("Efectos"), FLOOR("Suelo"), OPACITY("Opacidad"), MIX("Mezcla"), STYLE("Estilo") }
+internal enum class ItemTool(val label: String) { CONTENT("Contenido"), CUT("Recortar"), LIGHT("Luz y color"), FONT("Letra"), WORDS("Palabras"), COLOR("Color"), SIZE("Tamaño y giro"), TILT("Perspectiva"), PLACE("Posición"), EFFECTS("Efectos"), FLOOR("Suelo"), OPACITY("Opacidad"), MIX("Mezcla"), STYLE("Estilo") }
 
 @Composable
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
@@ -199,14 +202,14 @@ internal fun ItemPanel(
 }
 
 /** Las herramientas que sirven para este objeto. */
-internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX -> mixes; ItemTool.CUT, ItemTool.LIGHT, ItemTool.FLOOR -> kind == DesignKind.IMAGE && !empty; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
+internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX -> mixes; ItemTool.CUT, ItemTool.LIGHT, ItemTool.TILT, ItemTool.FLOOR -> kind == DesignKind.IMAGE && !empty; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
 internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> if (i.code != null) "Código" else if (i.trace != null) "Trazo" else if (i.art != null) "Dibujo" else "Forma" }
 
 /** Los mandos de una herramienta. */
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit,
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true,
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     val ruler = rememberTextMeasurer()
@@ -214,7 +217,7 @@ internal fun ItemToolPanel(
         ItemTool.CONTENT -> if (i.kind == DesignKind.IMAGE) {
             SubtleButton(if (adding) "Trayendo la foto…" else if (i.empty) "Elegir una foto" else "Cambiar la foto", { if (!adding) onPhoto() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-foto"), icon = AllThisIcons.Photo)
             if (i.cut != null) Text("La foto nueva entra entera en este marco, sin el recorte. Después puedes recortarla.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("diseno-cambiar-recortada"))
-            listOfNotNull("«Luz y color»".takeIf { i.light != null }, "«Suelo»".takeIf { i.floor?.acts == true }).takeIf { it.isNotEmpty() }?.let { l -> DesignHint("La foto nueva llevará los mismos cambios de ${l.joinToString(" y de ")}.", Modifier.testTag("diseno-cambiar-luz")) }
+            listOfNotNull("«Luz y color»".takeIf { i.light != null }, "«Suelo»".takeIf { i.floor?.acts == true }, "«Perspectiva»".takeIf { i.tilt != null }).takeIf { it.isNotEmpty() }?.let { l -> DesignHint("La foto nueva llevará los mismos cambios de ${l.joinToString(", ")}.", Modifier.testTag("diseno-cambiar-luz")) }
             ShapeStrip(DesignShape.entries - DesignShape.LINE, i.shape, { "diseno-marco-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
             if (!i.empty) {
                 EditorSlider("Acercar", i.zoom, 1f..5f, "${(i.zoom * 100).roundToInt()} %", 1f, "diseno-foto-zoom", { n -> change { it.copy(zoom = n) } }, commit, reset = "Al 100 %", resetLabel = "Quitar el acercamiento", step = 0.05f)
@@ -249,8 +252,10 @@ internal fun ItemToolPanel(
             SubtleButton(if (i.cut == null) "Recortar la foto" else "Corregir el recorte", onCut, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recortar"), icon = Icons.Outlined.ContentCut, enabled = /* Está llegando otra foto a este sitio. */ !adding)
             if (i.cut != null) CopyCut(i, i.cut, onCopy)
             if (i.cut != null) SubtleButton("Quitar el recorte", { set { it.cutTo(null, CutBox.ALL) } }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-quitar"), icon = AllThisIcons.Delete)
+            if (i.cut != null && i.tilt != null) DesignHint("Al quitarlo, la foto entera puede cambiar de forma para conservar la perspectiva.", Modifier.testTag("diseno-recorte-inclinada"))
         }
         ItemTool.LIGHT -> LightPanel(i, change, commit)
+        ItemTool.TILT -> TiltPanel(i, drag && !i.locked, change, commit)
         ItemTool.FONT -> FontPanel(i, saved, change, commit)
         ItemTool.WORDS -> WordsPanel(i, used, ::set)
         ItemTool.MIX -> { ToolChips(TopMix.entries, i.mix, { it.label }, { "diseno-mezcla-${it.name.lowercase()}" }, { m -> set { it.copy(mix = m) } }); DesignHint(i.mix.what, Modifier.testTag("diseno-mezcla-que")) }
@@ -309,6 +314,23 @@ private fun LightPanel(i: DesignItem, change: ((DesignItem) -> DesignItem) -> Un
     val l = i.light ?: ItemLight()
     LightTool.entries.forEach { t -> EditorSlider(t.label, t.get(l), -t.limit..t.limit, signed((t.get(l) / t.limit * 100).roundToInt()), 0f, "diseno-luz-${t.name.lowercase()}", { v -> change { it.copy(light = t.set(it.light ?: ItemLight(), v).sane()) } }, commit, step = t.limit * 0.05f) }
     SubtleButton("Quitar los cambios de luz y color", { change { it.copy(light = null) }; commit() }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-luz-quitar"), enabled = i.light != null)
+}
+
+/** Inclinar una foto o llevar cada esquina a su sitio. Con el dedo se hace en la propia foto; aquí, lo mismo sin puntería. */
+@Composable
+private fun TiltPanel(i: DesignItem, drag: Boolean, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
+    val t = i.tilt ?: ItemTilt(); val flip = if (i.mirror) -1 else 1; val max = ItemTilt.MAX; var at by remember(i.id) { mutableStateOf(0) }
+    fun way(v: Float, unit: String, less: String, more: String) = v.roundToInt().let { if (it == 0) "0$unit" else "${abs(it)}$unit " + if (it < 0) less else more }
+    DesignHint(if (drag) "Arrastra las esquinas de la foto o usa estos mandos." else if (i.locked) "Está fijada: sus esquinas no se arrastran." else "Se mueve por puntos: sus esquinas se cambian solo con estos mandos.", Modifier.testTag("diseno-inclinar-que"))
+    EditorSlider("Arriba o abajo", t.up, -max..max, way(t.up, "°", "abajo más lejos", "arriba más lejos"), 0f, "diseno-inclinar-v", { v -> change { it.copy(tilt = (it.tilt ?: ItemTilt()).copy(up = v).sane()) } }, commit, reset = null, step = 1f)
+    EditorSlider("A los lados", t.side * flip, -max..max, way(t.side * flip, "°", "izquierda más lejos", "derecha más lejos"), 0f, "diseno-inclinar-h", { v -> change { it.copy(tilt = (it.tilt ?: ItemTilt()).copy(side = v * flip).sane()) } }, commit, reset = null, step = 1f)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Arriba a la izquierda", "Arriba a la derecha", "Abajo a la derecha", "Abajo a la izquierda").forEachIndexed { n, l -> Toggle(l, n == at, "diseno-esquina-$n", radio = true) { at = n } } }
+    // Vuelta como en un espejo, la esquina que se ve a la izquierda es la de la derecha.
+    val n = if (i.mirror) at xor 1 else at; val (x, y) = i.pin(n)
+    EditorSlider("Esquina, a los lados", x * flip, -1f..1f, way(x * flip * 100, " %", "a la izquierda", "a la derecha"), 0f, "diseno-esquina-x", { v -> change { it.pinTo(n, v * flip, it.pin(n).second) } }, commit, reset = null, step = 0.01f)
+    EditorSlider("Esquina, arriba o abajo", y, -1f..1f, way(y * 100, " %", "arriba", "abajo"), 0f, "diseno-esquina-y", { v -> change { it.pinTo(n, it.pin(n).first, v) } }, commit, reset = null, step = 0.01f)
+    SubtleButton("Quitar la perspectiva", { change { it.copy(tilt = null) }; commit() }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-inclinar-quitar"), enabled = i.tilt != null)
 }
 
 /** Una de dos cosas. Con letra grande, la segunda baja a otra línea en vez de aplastarse. */

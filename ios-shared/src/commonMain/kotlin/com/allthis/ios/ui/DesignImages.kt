@@ -28,6 +28,7 @@ import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import com.allthis.ios.data.VideoProjects
 import com.allthis.ios.data.ZoneArea
+import com.allthis.ios.data.stretch
 import com.allthis.ios.data.ZonePhoto
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -36,9 +37,9 @@ import kotlin.math.roundToInt
 
 /** Las imágenes de un diseño o las capas de una foto, abiertas al tamaño que hace falta y no más. */
 internal object DesignImages {
-    /** Las de [p] y el lado mayor (contando lo que recorta el marco), en píxeles, con el que se ven si el diseño se dibuja a escala [k]. Nunca más que el original. */
+    /** Las de [p] y el lado mayor (contando lo que recorta el marco y lo que la agranda la perspectiva, hasta el triple: una esquina muy estirada no quita detalle a las demás), en píxeles, con el que se ven si el diseño se dibuja a escala [k]. Nunca más que el original. */
     fun sides(p: DesignPage, k: Float): Map<DesignImage, Int> = p.items.filter { it.file != null }.groupBy { it.image!! }
-        .mapValues { (f, l) -> ceil(l.maxOf { maxOf(it.fileW, it.fileH) * it.crop().first } * k).toInt().coerceIn(1, maxOf(f.width, f.height)) }
+        .mapValues { (f, l) -> ceil(l.maxOf { maxOf(it.fileW, it.fileH) * it.crop().first * it.stretch.second.coerceIn(1f, 3f) } * k).toInt().coerceIn(1, maxOf(f.width, f.height)) }
 
     // El nombre dice de quién es: las de un proyecto de foto o de vídeo empiezan de otra manera.
     private fun path(id: String, f: DesignImage) = if (f.file.startsWith(ZonePhoto.PREFIX)) (if (VideoProjects.mine(id)) VideoProjects.dir(id) + "/" + f.file else PhotoProjects.path(id, f.file)) else DesignProjects.path(id, f.file)

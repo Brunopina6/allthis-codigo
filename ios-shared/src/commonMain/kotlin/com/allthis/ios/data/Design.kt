@@ -105,9 +105,11 @@ data class DesignItem(
     val light: ItemLight? = null,
     /** Sombra y reflejo de la foto en el suelo que pisa. */
     val floor: ItemFloor? = null,
+    /** Perspectiva de la foto; null = de frente. */
+    val tilt: ItemTilt? = null,
 ) {
     /** Lleva algo que una versión anterior de AllThis no sabría dibujar. */
-    val fresh get() = bent || mix != TopMix.NORMAL || code != null || trace != null || runs.isNotEmpty() || cut != null || light != null || floor != null
+    val fresh get() = bent || mix != TopMix.NORMAL || code != null || trace != null || runs.isNotEmpty() || cut != null || light != null || floor != null || tilt != null
 
     /** La foto que lleva, con su recorte. */
     val image: DesignImage? get() = file?.let { DesignImage(it, fileW, fileH, cut) }
@@ -138,6 +140,8 @@ data class DesignItem(
     fun hits(px: Float, py: Float, slop: Float = 0f): Boolean { val (lx, ly) = local(px, py); DesignArc.of(this)?.let { return it.holds((if (mirror) -lx else lx).toFloat() + it.w / 2, ly.toFloat() + it.h / 2, slop) }
         // Un trazo grande tiene mucho hueco: lo que se vea a través se puede tocar.
         if (trace != null) { val k = 2 / (w / trace.w + h / trace.h); return trace.near((((if (mirror) -lx else lx) / w + 0.5) * trace.w).toFloat(), ((ly / h + 0.5) * trace.h).toFloat(), slop * k) }
+        // Inclinada, se toca donde se ve.
+        lens?.inverse()?.let { l -> val x = if (mirror) -lx else lx; if (l.w(x, ly) <= 0) return false; val (a, b) = l.map(x, ly); return abs(a) <= w / 2 + slop && abs(b) <= h / 2 + slop }
         return abs(lx) <= w / 2 + slop && abs(ly) <= h / 2 + slop }
     /** Cuánto se sale de su caja un dibujo a mano. */
     val spill get() = trace?.let { if (it.sound) it.spill * maxOf(w / it.w, h / it.h) else 0f } ?: 0f
@@ -154,7 +158,7 @@ data class DesignItem(
     fun covers(px: Float, py: Float): Boolean {
         // Un dibujo del catálogo tiene huecos y muchos colores: no cuenta como fondo de un texto.
         if (art != null || code != null || trace != null || w <= 0 || h <= 0 || !hits(px, py)) return false
-        val (lx, ly) = local(px, py); val u = if (mirror) -lx / w else lx / w; val v = ly / h
+        val (gx, gy) = local(px, py).let { (a, b) -> (if (mirror) -a else a) to b }; val (lx, ly) = lens?.inverse()?.map(gx, gy) ?: (gx to gy); val u = lx / w; val v = ly / h
         return when (shape) {
             DesignShape.RECT, DesignShape.LINE -> true
             DesignShape.ROUND -> { val r = minOf(w, h) * 0.18; val a = abs(lx) - (w / 2 - r); val b = abs(ly) - (h / 2 - r); a <= 0 || b <= 0 || a * a + b * b <= r * r }
@@ -269,7 +273,7 @@ object Designs {
         // Un código vacío o un trazo estropeado se quedan como están, sin dibujarse: cambiados por un rectángulo taparían el diseño y se perderían.
         code = i.code?.takeIf { i.kind == DesignKind.SHAPE }?.let { cut(it, DesignCode.MAX) },
         trace = i.trace?.takeIf { i.kind == DesignKind.SHAPE && i.code == null },
-        cut = i.cut?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }, shown = i.shown?.takeIf { i.cut != null && it.sound }, light = i.light?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }?.sane(), floor = i.floor?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }?.sane(),
+        cut = i.cut?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }, shown = i.shown?.takeIf { i.cut != null && it.sound }, light = i.light?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }?.sane(), floor = i.floor?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }?.sane(), tilt = i.tilt?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }?.sane(),
         runs = if (i.kind == DesignKind.TEXT) DesignWords.sane(i.runs, cut(i.text, MAX_TEXT)) else emptyList(),
     ).let { if (it.bend == 0f && i.bent) it.copy(room = 0f, roomFont = 0f) else it }
         // Un código que no es cuadrado o está del revés no se lee.
@@ -297,9 +301,9 @@ object Designs {
 
     /** Pega [i] a un lado del lienzo o lo centra; −1, 0 o 1 en cada sentido, null para dejarlo como está. */
     fun placed(p: DesignPage, i: DesignItem, across: Int? = null, down: Int? = null): DesignItem {
-        val (hw, hh) = i.halfBounds()
-        fun at(side: Int, half: Float, total: Int) = when (side) { -1 -> half; 1 -> total - half; else -> total / 2f }
-        return i.copy(x = across?.let { at(it, hw, p.width) } ?: i.x, y = down?.let { at(it, hh, p.height) } ?: i.y)
+        val b = i.sight
+        fun at(side: Int, from: Float, to: Float, total: Int) = when (side) { -1 -> -from; 1 -> total - to; else -> (total - from - to) / 2 }
+        return i.copy(x = across?.let { at(it, b.left, b.right, p.width) } ?: i.x, y = down?.let { at(it, b.top, b.bottom, p.height) } ?: i.y)
     }
 
     /** Colores con nombre (el que dice VoiceOver). */
@@ -342,8 +346,9 @@ object Designs {
      * la calcula para que sean siempre los mismos puntos bajo el dedo).
      */
     fun snap(p: DesignPage, id: Int, x: Float, y: Float, tolerance: Float): DesignSnap {
-        val (hw, hh) = p.item(id)?.halfBounds() ?: return DesignSnap(x, y)
-        return snap(p, setOf(id), x, y, hw, hh, tolerance)
+        // Lo que se ajusta es lo que se ve, que inclinado puede no estar centrado.
+        val b = p.item(id)?.sight ?: return DesignSnap(x, y); val s = snap(p, setOf(id), x + b.x, y + b.y, b.w / 2, b.h / 2, tolerance)
+        return DesignSnap(s.x - b.x, s.y - b.y, s.guideX, s.guideY)
     }
 
     /** Lo mismo para varios: [x], [y] es el centro del conjunto y [hw], [hh] la mitad de sus medidas. */
@@ -354,8 +359,8 @@ object Designs {
             for (l in lines) for (edge in floatArrayOf(0f, -half, half)) { val d = l - (at + edge); if (abs(d) <= tolerance && abs(d) < abs(move)) { move = d; line = l } }
             return if (line == null) at to null else (at + move) to line
         }
-        val (sx, gx) = best(x, hw, listOf(p.width / 2f, 0f, p.width.toFloat()) + others.flatMap { val b = it.halfBounds().first; listOf(it.x, it.x - b, it.x + b) })
-        val (sy, gy) = best(y, hh, listOf(p.height / 2f, 0f, p.height.toFloat()) + others.flatMap { val b = it.halfBounds().second; listOf(it.y, it.y - b, it.y + b) })
+        val (sx, gx) = best(x, hw, listOf(p.width / 2f, 0f, p.width.toFloat()) + others.flatMap { val b = it.sight; listOf(it.x + b.x, it.x + b.left, it.x + b.right) })
+        val (sy, gy) = best(y, hh, listOf(p.height / 2f, 0f, p.height.toFloat()) + others.flatMap { val b = it.sight; listOf(it.y + b.y, it.y + b.top, it.y + b.bottom) })
         return DesignSnap(sx, sy, gx, gy)
     }
 

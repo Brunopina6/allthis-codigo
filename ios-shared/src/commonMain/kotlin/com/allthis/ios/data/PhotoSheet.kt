@@ -23,7 +23,7 @@ object PhotoSheet {
     val start = listOf(0.12f, 0.12f, 0.88f, 0.12f, 0.88f, 0.88f, 0.12f, 0.88f)
 
     /** Del cuadrado de lado 1 a las cuatro esquinas; null si no forman un cuadrilátero sin cruces ni entrantes. */
-    private fun square(c: List<Double>): Lens? {
+    internal fun square(c: List<Double>): Lens? {
         for (i in 0..3) { fun x(j: Int) = c[(i + j) % 4 * 2]
             fun y(j: Int) = c[(i + j) % 4 * 2 + 1]
             if ((x(1) - x(0)) * (y(2) - y(1)) - (y(1) - y(0)) * (x(2) - x(1)) <= 0) return null }

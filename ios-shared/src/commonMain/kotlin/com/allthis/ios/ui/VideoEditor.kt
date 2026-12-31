@@ -96,6 +96,7 @@ import com.allthis.ios.data.usedColors
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.allthis.ios.data.soundOf
+import com.allthis.ios.data.motionOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -211,7 +212,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
             if (layerView.note == null) (if (arts.problem != null) arts.retry else pictures::retry)?.let { SubtleButton("Reintentar", it) }
         } }
         val view: @Composable (Modifier) -> Unit = { m -> VideoView(desk, tab == "encuadre" && !full, m) { margin, over ->
-            VideoOver(desk, layers, pictures.bitmaps::get, measurer, margin, !full && tab in OVER_TABS, over) { video -> if (video) { if (place.row != VideoRow.TOP) to(VideoPlace(VideoRow.TOP)) } else if (place.row != VideoRow.LAYER || tab.isNotEmpty() && layerView.selected.isEmpty()) to(VideoPlace(VideoRow.LAYER)) }
+            VideoOver(desk, layers, pictures.bitmaps::get, measurer, margin, !full && tab in OVER_TABS, over, lean = tab == "capa" && layerView.tool == ItemTool.TILT) { video -> if (video) { if (place.row != VideoRow.TOP) to(VideoPlace(VideoRow.TOP)) } else if (place.row != VideoRow.LAYER || tab.isNotEmpty() && layerView.selected.isEmpty()) to(VideoPlace(VideoRow.LAYER)) }
             VideoCaptionLine(desk, measurer, margin, over)
         } }
         val panel: @Composable (Modifier, androidx.compose.ui.unit.Dp) -> Unit = { m, room ->
@@ -232,7 +233,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "animacion" -> LayerMotionPanel(desk, layers)
                     "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools(mixes = false) } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, layers.base().item(item.id) ?: item, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = adding,
-                            onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }, onCut = { desk.pause(); desk.settle(); layerView.cutting = item.id }, onCopy = { desk.settle(); layers.base().item(item.id)?.let { i -> i.image?.let { com.allthis.ios.data.CutClip.copy(DesignImages.folder(id, it), i) } } }) }
+                            onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }, onCut = { desk.pause(); desk.settle(); layerView.cutting = item.id }, onCopy = { desk.settle(); layers.base().item(item.id)?.let { i -> i.image?.let { com.allthis.ios.data.CutClip.copy(DesignImages.folder(id, it), i) } } }, drag = desk.posing != item.id && desk.edit.motionOf(item.id)?.keys.isNullOrEmpty()) }
                     "cuando" -> CaptionTimePanel(desk)
                     "letra" -> CaptionStylePanel(desk)
                     "archivo" -> CaptionFilePanel(desk, files)

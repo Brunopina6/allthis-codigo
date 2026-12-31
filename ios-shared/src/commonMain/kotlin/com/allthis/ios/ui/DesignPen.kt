@@ -51,7 +51,7 @@ internal fun PenLayer(p: DesignPage, pen: Pen, margin: Dp, modifier: Modifier = 
         clipRect(f.left, f.top, f.left + p.width * f.k, f.top + p.height * f.k) {
             val at = now.map { f.toScreen(it.x, it.y) }
             if (at.size == 1) drawCircle(color, wide / 2, at[0], alpha = pen.kind.opacity)
-            else drawPath(Path().apply { moveTo(at[0].x, at[0].y); at.drop(1).forEach { lineTo(it.x, it.y) } }, color, pen.kind.opacity, Stroke(wide, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            else { roundJoins(); drawPath(Path().apply { moveTo(at[0].x, at[0].y); at.drop(1).forEach { lineTo(it.x, it.y) } }, color, pen.kind.opacity, Stroke(wide, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
         }
     }
 }

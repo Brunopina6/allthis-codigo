@@ -13,7 +13,7 @@ data class DesignBox(val left: Float, val top: Float, val right: Float, val bott
     val x get() = (left + right) / 2; val y get() = (top + bottom) / 2; val w get() = right - left; val h get() = bottom - top
 }
 
-private fun DesignItem.box(): DesignBox { val (hw, hh) = halfBounds(); return DesignBox(x - hw, y - hh, x + hw, y + hh) }
+private fun DesignItem.box(): DesignBox = sight.let { DesignBox(x + it.left, y + it.top, x + it.right, y + it.bottom) }
 
 fun DesignPage.chosen(ids: Set<Int>) = items.filter { it.id in ids }
 

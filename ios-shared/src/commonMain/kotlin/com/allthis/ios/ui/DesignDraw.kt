@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
@@ -66,11 +67,15 @@ import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.DesignTrace
 import com.allthis.ios.data.Designs
 import com.allthis.ios.data.ItemLight
+import com.allthis.ios.data.Lens
 import com.allthis.ios.data.TopMix
 import com.allthis.ios.data.bent
+import com.allthis.ios.data.bulge
+import com.allthis.ios.data.lens
 import com.allthis.ios.data.reach
 import com.allthis.ios.data.shadowOffset
 import com.allthis.ios.data.spread
+import com.allthis.ios.data.stretch
 import com.allthis.ios.data.unit
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
@@ -78,6 +83,12 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/**
+ * Antes de una línea con las esquinas redondas. Compose 1.9.3 cree que un pincel sin estrenar ya las hace así, y la primera saldría en punta: con
+ * una vacía en punta por medio, se lo cree cuando es verdad. Sin esto, un contorno podía verse distinto en la pantalla y en lo exportado.
+ */
+internal fun DrawScope.roundJoins() = drawPath(Path(), Color.Transparent, style = Stroke(1f, join = StrokeJoin.Miter))
 
 /**
  * Dibujo de un diseño. El lienzo de la pantalla y la exportación pasan por aquí, así que salen iguales. El texto se mide siempre en
@@ -227,11 +238,18 @@ internal object DesignDraw {
         }
     }
 
+    /** La perspectiva de una foto, desde la esquina de su marco; null si está de frente. */
+    private fun lean(i: DesignItem): Matrix? { val l = i.lens ?: return null; val x = i.w / 2.0; val y = i.h / 2.0; val m = (Lens.move(x, y) * l * Lens.move(-x, -y)).m
+        return Matrix().apply { values[Matrix.ScaleX] = m[0].toFloat(); values[Matrix.SkewX] = m[1].toFloat(); values[Matrix.TranslateX] = m[2].toFloat(); values[Matrix.SkewY] = m[3].toFloat(); values[Matrix.ScaleY] = m[4].toFloat(); values[Matrix.TranslateY] = m[5].toFloat()
+            values[Matrix.Perspective0] = m[6].toFloat(); values[Matrix.Perspective1] = m[7].toFloat(); values[Matrix.Perspective2] = m[8].toFloat() } }
+    /** Solo se inclina la foto: su contorno, la sombra y el desenfoque salen de ella ya inclinada, parejos por todos lados. */
+    private fun DrawScope.leaned(i: DesignItem, draw: DrawScope.() -> Unit) { val m = lean(i) ?: return draw(); withTransform({ transform(m) }, draw) }
+
     private fun DrawScope.layer(area: Rect, paint: Paint, draw: DrawScope.() -> Unit) { drawIntoCanvas { it.saveLayer(area, paint) }; draw(); drawIntoCanvas { it.restore() } }
 
     /** Un objeto con sus efectos: lo que deja en el suelo, la sombra debajo, y encima el contorno y él. */
     private fun DrawScope.item(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) {
-        val f = i.floor?.takeIf { it.acts } ?: return place(i) { inside(i, images, texts, k, hole) }
+        roundJoins(); val f = i.floor?.takeIf { it.acts } ?: return place(i) { inside(i, images, texts, k, hole) }
         val flat = i.copy(floor = null, mix = TopMix.NORMAL); val bare = flat.copy(shadow = null); val solid = bare.copy(opacity = 1f, soft = 0f)
         // Se mezcla todo junto, como con su sombra.
         if (i.mix != TopMix.NORMAL) drawIntoCanvas { it.saveLayer(i.spread.let { a -> Rect(i.x + a.left, i.y + a.top, i.x + a.right, i.y + a.bottom) }, Paint().apply { blendMode = blend(i.mix) }) }
@@ -242,11 +260,11 @@ internal object DesignDraw {
 
     private fun DrawScope.inside(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) {
         // Las letras se salen un poco de su caja.
-        val out = i.edge * i.unit + if (i.kind == DesignKind.TEXT) i.fontSize else 1f + i.spill; val area = Rect(-out, -out, i.w + out, i.h + out)
+        val out = i.edge * i.unit + i.bulge + if (i.kind == DesignKind.TEXT) i.fontSize else 1f + i.spill; val area = Rect(-out, -out, i.w + out, i.h + out)
         fun DrawScope.whole() {
             // En curva las letras pueden pisarse: la opacidad se pone al conjunto, para que no se noten las juntas.
-            if (i.edge <= 0 && (!i.bent || i.opacity >= 1)) { marks(i, texts); return core(i, images, texts, k, hole) }
-            fun DrawScope.both(x: DesignItem) { marks(x, texts); if (x.edge > 0) rim(x, images, texts); core(x, images, texts, k, hole) }
+            if (i.edge <= 0 && (!i.bent || i.opacity >= 1)) { marks(i, texts); return leaned(i) { core(i, images, texts, k, hole) } }
+            fun DrawScope.both(x: DesignItem) { marks(x, texts); if (x.edge > 0) rim(x, images, texts); leaned(x) { core(x, images, texts, k, hole) } }
             if (i.opacity < 1) layer(area, Paint().apply { alpha = i.opacity }) { both(i.copy(opacity = 1f)) } else both(i)
         }
         fun DrawScope.soft() = if (i.soft > 0) layer(area, blurPaint(sigma(i.soft * i.unit))) { whole() } else whole()
@@ -269,6 +287,11 @@ internal object DesignDraw {
             i.kind == DesignKind.TEXT -> words(rim(i), texts)
             a != null -> { val kx = i.w / a.w; val ky = i.h / a.h; scale(kx, ky, Offset.Zero) { parts(a).forEach { drawPath(it.path, c, style = Stroke(wide * 2 / (kx + ky), join = StrokeJoin.Round, cap = StrokeCap.Round)) } } }
             i.trace != null -> traced(i, i.trace) { drawPath(it, c, style = Stroke(i.trace.width + wide * 2 / (i.w / i.trace.w + i.h / i.trace.h), join = StrokeJoin.Round, cap = StrokeCap.Round)) }
+            // Inclinada: la línea sigue el borde que se ve.
+            i.tilt != null -> { val m = lean(i) ?: return; /* Un píxel de los que se ven, también por el lado lejano. */ val inset = maxOf(1f, minOf(i.w, i.h) * 0.004f) / i.stretch.first.coerceIn(0.2f, 1f); val line = Stroke(wide, join = StrokeJoin.Round, cap = StrokeCap.Round)
+                if (i.cut != null) i.image?.key?.let(images)?.let { b -> val (s, x, y) = i.crop(); m.translate(x, y); m.scale(s, s); val flat = silhouette(i, i.cut, b, Rect(Offset(-x / s, -y / s), Size(i.w / s, i.h / s))); val key = listOf(flat, m.values.toList())
+                    drawPath(tilted[key] ?: Path().apply { addPath(flat); fillType = PathFillType.EvenOdd; transform(m) }.also { tilted = (if (tilted.size < 12) tilted else emptyMap()) + (key to it) }, c, style = line) }
+                else clipPath(Path().apply { addPath(outline(i.shape, Size(maxOf(1f, i.w - 2 * inset), maxOf(1f, i.h - 2 * inset))), Offset(inset, inset)); transform(m) }, ClipOp.Difference) { drawPath(outline(i.shape, Size(i.w, i.h)).apply { transform(m) }, c, style = line) } }
             // Recortada: la línea sigue la silueta.
             i.cut != null -> i.image?.key?.let(images)?.let { b -> val (s, x, y) = i.crop(); withTransform({ translate(x, y); scale(s, s, Offset.Zero) }) { drawPath(silhouette(i, i.cut, b, Rect(Offset(-x / s, -y / s), Size(i.w / s, i.h / s))), c, style = Stroke(wide / s, join = StrokeJoin.Round, cap = StrokeCap.Round)) } }
             // Una foto puede tener partes transparentes: la mitad de dentro de la línea se vería a través. Queda un píxel debajo para que no haya junta.
@@ -279,13 +302,15 @@ internal object DesignDraw {
 
     /** Las últimas siluetas, en puntos de su foto. Se cambia la tabla entera, como en [ready]. */
     @Volatile private var cuts = emptyMap<String, Path>()
-    /** Y la última que se sale de su marco, ya cortada por él. */
-    @Volatile private var trimmed: Pair<Any, Path>? = null
+    /** Las últimas ya inclinadas: mientras no cambien, no se vuelven a calcular en cada fotograma. */
+    @Volatile private var tilted = emptyMap<Any, Path>()
+    /** Y las últimas que se salen de su marco, ya cortadas por él. */
+    @Volatile private var trimmed = emptyMap<Any, Path>()
     private fun silhouette(i: DesignItem, cut: String, b: ImageBitmap, frame: Rect): Path {
         val all = cuts[cut] ?: line(b, i.fileW.toFloat(), i.fileH.toFloat()).also { cuts = (if (cuts.size < 40) cuts else emptyMap()) + (cut to it) }
         if (i.shape == DesignShape.RECT) { val o = all.getBounds(); if (o.left >= frame.left - 1 && o.top >= frame.top - 1 && o.right <= frame.right + 1 && o.bottom <= frame.bottom + 1) return all }
-        val key = listOf(cut, frame, i.shape); trimmed?.let { (k, p) -> if (k == key) return p }
-        return Path.combine(PathOperation.Intersect, all, Path().apply { addPath(outline(i.shape, frame.size), frame.topLeft) }).also { trimmed = key to it }
+        val key = listOf(cut, frame, i.shape); trimmed[key]?.let { return it }
+        return Path.combine(PathOperation.Intersect, all, Path().apply { addPath(outline(i.shape, frame.size), frame.topLeft) }).also { trimmed = (if (trimmed.size < 12) trimmed else emptyMap()) + (key to it) }
     }
     /** El borde de lo que se ve de [b], a la medida de una foto de [w] × [h]. */
     private fun line(b: ImageBitmap, w: Float, h: Float): Path {
@@ -335,7 +360,9 @@ internal object DesignDraw {
             DesignKind.IMAGE -> i.image?.key?.let(images)?.let {
                 // Reducir mucho con el filtro fino deja dientes de sierra; el medio promedia.
                 val (s, x, y) = i.crop(); val w = i.fileW * s; val h = i.fileH * s
-                val q = if (w * k < it.width * 0.7f) FilterQuality.Medium else FilterQuality.High
+                // Inclinada, por el lado lejano se reduce más.
+                val far = i.stretch.first
+                val q = if (w * k * far < it.width * 0.7f) FilterQuality.Medium else FilterQuality.High
                 val light = i.light?.let(::tinted)
                 fun DrawScope.whole() = drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)), alpha = i.opacity, colorFilter = light, filterQuality = q)
                 if (i.shape == DesignShape.RECT && w - i.w < 1 && h - i.h < 1) whole() else clipPath(outline(i.shape, box)) { translate(x, y) { whole() } }
@@ -411,7 +438,7 @@ internal object DesignDraw {
     }
 
     /** Un dibujo o una forma sueltos, para elegirlos: caben enteros y centrados. */
-    fun DrawScope.sample(i: DesignItem, images: (String) -> ImageBitmap? = { null }) { val k = minOf(size.width / i.w, size.height / i.h); withTransform({ translate(size.width / 2, size.height / 2); scale(k, k, Offset.Zero) }) { item(i.copy(x = 0f, y = 0f, floor = null), images, { error("sin texto") }, k, null) } }
+    fun DrawScope.sample(i: DesignItem, images: (String) -> ImageBitmap? = { null }) { val k = minOf(size.width / i.w, size.height / i.h); withTransform({ translate(size.width / 2, size.height / 2); scale(k, k, Offset.Zero) }) { item(i.copy(x = 0f, y = 0f, floor = null, tilt = null), images, { error("sin texto") }, k, null) } }
 
     /** Un color, o el paso de uno a otro de borde a borde de [s] en la dirección [angle]. */
     fun brush(a: Long, b: Long?, angle: Float, s: Size): Brush {

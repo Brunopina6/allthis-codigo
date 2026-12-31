@@ -342,7 +342,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                     // Un dedo que empezó en otra página ya no cambia nada.
                     onLive = { p, ids, g -> if (p.pid != shown) return@DesignCanvas; if (selected != ids) { selected = ids; if (tab != "capas") tab = "objeto" }; live = fit(p, ids); guides = g },
                     onDone = { commit() },
-                    Modifier.fillMaxSize().semantics { contentDescription = (if (pages.size > 1) "Página ${at + 1} de ${pages.size}. " else "") + "Lienzo de ${page.width} por ${page.height}, con ${page.items.size} ${if (page.items.size == 1) "objeto" else "objetos"}. $what. En Capas se elige cada objeto." }.testTag("diseno-lienzo"),
+                    Modifier.fillMaxSize().semantics { contentDescription = (if (pages.size > 1) "Página ${at + 1} de ${pages.size}. " else "") + "Lienzo de ${page.width} por ${page.height}, con ${page.items.size} ${if (page.items.size == 1) "objeto" else "objetos"}. $what. En Capas se elige cada objeto." }.testTag("diseno-lienzo"), lean = tab == "objeto" && tool == ItemTool.TILT,
                     slots = tab != "exportar", onTouch = { on -> touching = on; if (!on) arrived() },
                 )
                 if (tab == "dibujar") PenLayer(page, pen, canvasMargin, Modifier.matchParentSize(), { on -> touching = on; if (!on) arrived() }) { draw(it) }

@@ -1,6 +1,7 @@
 package com.allthis.ios
 
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.toPixelMap
@@ -9,12 +10,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.allthis.ios.VideoFicticio.Companion.S
@@ -33,7 +36,10 @@ import com.allthis.ios.data.Store
 import com.allthis.ios.data.VideoEngine
 import com.allthis.ios.data.VideoExport
 import com.allthis.ios.data.VideoHistory
+import com.allthis.ios.data.VideoKey
 import com.allthis.ios.data.VideoLayers
+import com.allthis.ios.data.VideoMotion
+import com.allthis.ios.data.animateLayer
 import com.allthis.ios.data.VideoPlan
 import com.allthis.ios.data.VideoProject
 import com.allthis.ios.data.VideoProjects
@@ -86,6 +92,15 @@ class VideoFotosEncimaTest {
     private fun SkikoComposeUiTest.marca(t: Long) { onNodeWithTag("video-linea").performSemanticsAction(SemanticsActions.SetProgress) { it(t.toFloat()) }; waitForIdle() }
     private fun SkikoComposeUiTest.centro(t: String) = onNodeWithTag(t).fetchSemanticsNode().boundsInRoot.center.let { onRoot().captureToImage().toPixelMap()[it.x.toInt(), it.y.toInt()] }
     private fun SkikoComposeUiTest.pon(c: Long, tag: String = "foto") { Device.photo = lisa(c); if (!hay("editor-grupo-$tag")) toca("editor-grupo-encima"); toca("editor-grupo-$tag") }
+
+    /** Perspectiva en un vídeo: la esquina se arrastra ahí mismo. Si la foto va por puntos, el dedo no la cambia y el panel lo dice. */
+    @Test fun perspectivaConElDedo() { fun SkikoComposeUiTest.tira(): Unit { val i = capas.single(); val h = g.edit.layers!!.page; val s = onNodeWithTag("video-capas-lienzo").fetchSemanticsNode().size; val k = minOf(s.width / h.width.toFloat(), s.height / h.height.toFloat())
+            // Un poco hacia dentro de la esquina de arriba a la derecha.
+            val a = Offset(s.width / 2f + (i.x + i.w / 2 - h.width / 2f) * k - 3, s.height / 2f + (i.y - i.h / 2 - h.height / 2f) * k + 3); onNodeWithTag("video-capas-lienzo").performTouchInput { down(a); repeat(5) { moveBy(Offset(-5f, 4f)) }; up() }; waitForIdle() }
+        ver { marca(4 * S); pon(0xFFD02020); hasta { capas.size == 1 }; val a = capas.single(); toca("diseno-h-tilt"); assertTrue(onAllNodes(hasText("Arrastra las esquinas", substring = true)).fetchSemanticsNodes().isNotEmpty()); tira(); val t = capas.single().tilt; assertTrue(t != null && t.pins[2] < -0.02f && t.pins[3] > 0.02f && listOf(0, 1, 4, 5, 6, 7).all { t.pins[it] == 0f }, "$t"); assertEquals(a, capas.single().copy(tilt = null))
+            toca("editor-deshacer"); assertEquals(null, capas.single().tilt, "un paso"); toca("editor-rehacer"); assertEquals(t, capas.single().tilt) }
+        val id = capas.single().id; VideoProjects.save(g.let { q -> q.copy(history = q.history.push(q.edit.animateLayer(id) { VideoMotion(keys = listOf(VideoKey(0))) })) }).getOrThrow(); val t = capas.single().tilt
+        ver { marca(5 * S); toca("video-capa-$id"); toca("diseno-h-tilt"); assertTrue(onAllNodes(hasText("Se mueve por puntos", substring = true)).fetchSemanticsNodes().isNotEmpty()); onNodeWithTag("diseno-inclinar-v").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }; waitForIdle(); assertEquals(20f, capas.single().tilt!!.up); assertEquals(t!!.pins, capas.single().tilt!!.pins) } }
 
     @Test fun unaFotoSePoneSeCambiaYSeDeshace() = ver {
         marca(4 * S); pon(0xFFD02020); hasta { capas.size == 1 }; val a = capas.single(); assertEquals(DesignKind.IMAGE, a.kind); assertEquals(4 * S to 7 * S, va(a.id)); assertTrue(en(a.file!!).exists()); assertEquals(2, g.history.states.size, "un paso"); assertEquals(1, f.t.planes.size, "el vídeo no se prepara otra vez")

@@ -77,7 +77,7 @@ internal fun VideoLayerTracks(desk: VideoDesk, layers: LayerDesk, view: Timeline
 
 /** Lo que va encima, dibujado sobre el vídeo tal como saldrá. [touch]: además se toca, se mueve y se amplía. */
 @Composable
-internal fun VideoOver(desk: VideoDesk, layers: LayerDesk, images: (String) -> ImageBitmap?, measurer: TextMeasurer, margin: Dp, touch: Boolean, modifier: Modifier, /** Lo tocado es un vídeo ([Boolean]) o una capa. */ onPick: (Boolean) -> Unit) {
+internal fun VideoOver(desk: VideoDesk, layers: LayerDesk, images: (String) -> ImageBitmap?, measurer: TextMeasurer, margin: Dp, touch: Boolean, modifier: Modifier, /** Se está poniendo en perspectiva lo elegido. */ lean: Boolean = false, /** Lo tocado es un vídeo ([Boolean]) o una capa. */ onPick: (Boolean) -> Unit) {
     val all = layers.page(); val on = desk.visible; val frames = if (touch) TopFrames.items(desk, all) else emptyList(); if (on.isEmpty() && frames.isEmpty()) return
     val v = layers.view
     // Lo que va por puntos se coge donde está en ese momento; elegido, además se ve ahí quieto y entero. Al elegir varias cosas sueltas, no: se mueven todas a la vez, de principio a fin.
@@ -106,7 +106,9 @@ internal fun VideoOver(desk: VideoDesk, layers: LayerDesk, images: (String) -> I
         onLive = { p, ids, g -> val top = TopFrames.idOf(ids.singleOrNull()); if (top != null) { if (!v.several) { desk.pause(); if (desk.raised != top) raise(top); val i = p.item(ids.first()); if (i != null) desk.tuneTop { TopFrames.moved(desk, it, i, all) }; v.guides = g } } else if (!desk.playing && !v.several && (desk.posing != null || keyed.any { (u) -> ids.any { it in u.ids } })) { if (up != null) desk.raise(null); if (ids != v.selected) { v.selected = ids; onPick(false) }
             keyed.firstOrNull { (u) -> ids.any { it in u.ids } }?.let { (u) -> p.items.firstOrNull { it.id in ids && it.id in u.ids }?.let { desk.drag(u.id, u.ids, it, layers.base()) }; v.guides = g } } else if (!desk.playing) { if (up != null) desk.raise(null); val new = p.items.filter { it.id in ids }.associateBy { it.id }; if (ids != v.selected) { v.selected = if (v.several) v.selected + ids else ids; onPick(false) }; layers.put(all.copy(items = layers.page().items.map { new[it.id] ?: it }), ids); v.guides = g } },
         onDone = { if (desk.top != null) { v.guides = null to null; desk.settle() } else layers.done() },
-        modifier.semantics { contentDescription = "Encima del vídeo ahora: ${page.items.size}. Debajo se elige cada cosa." }.testTag("video-capas-lienzo"), slots = false, over = true, poses = poses, grab = grab)
+        modifier.semantics { contentDescription = "Encima del vídeo ahora: ${page.items.size}. Debajo se elige cada cosa." }.testTag("video-capas-lienzo"), slots = false, over = true, poses = poses, grab = grab,
+        // Lo que va por puntos se coge en el sitio de ese momento, y ahí el dedo pone un punto: sus esquinas, con los mandos.
+        lean = lean && up == null && !desk.playing && keyed.none { (u) -> v.selected.any { it in u.ids } })
 }
 
 /** Cuándo se ve: lo mismo que mover y recortar su barra con el dedo, por fotogramas y sin necesitar puntería. */

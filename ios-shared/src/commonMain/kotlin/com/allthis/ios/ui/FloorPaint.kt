@@ -36,6 +36,6 @@ internal object FloorPaint {
             // Cuanto más lejos de los pies, más clara.
             val tint = if (abs(far.x) + abs(far.y) < 1f) Brush.verticalGradient(listOf(Color.Black, Color.Black)) else Brush.linearGradient(listOf(Color.Black, Color.Black.copy(alpha = 0.3f)), foot, foot + far)
             shade(f.shade * i.opacity, f.blur * i.unit, tint) { laid(f.lean, f.fall) { clipRect(area.left, area.top, area.right, y) { solid() } } } }
-        if (f.contact > 0) { val from = i.y + s.pivot; shade(f.contact * i.opacity, s.soft, Brush.verticalGradient(listOf(Color.Black, Color.Black))) { laid(0f, -Standing.FLAT, from) { clipRect(area.left, from - tall * Standing.BAND, area.right, i.y + maxOf(i.w, i.h)) { solid() } } } }
+        if (f.contact > 0) { val from = i.y + s.pivot; shade(f.contact * i.opacity, s.soft, Brush.verticalGradient(listOf(Color.Black, Color.Black))) { laid(0f, -Standing.FLAT, from) { clipRect(area.left, from - tall * Standing.BAND, area.right, area.bottom) { solid() } } } }
     }
 }

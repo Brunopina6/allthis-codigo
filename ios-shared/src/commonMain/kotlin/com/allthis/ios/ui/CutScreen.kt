@@ -394,7 +394,7 @@ private fun CutCanvas(d: CutDesk, modifier: Modifier) = Box(modifier.padding(hor
             val l = d.ringed ?: d.loop
             if (l.size >= 4) { val p = Path().apply { for (i in 0 until l.size / 2) { val x = z.x + l[i * 2] * z.width; val y = z.y + l[i * 2 + 1] * z.height; if (i == 0) moveTo(x, y) else lineTo(x, y) } }
             val o = Offset(z.x + l[0] * z.width, z.y + l[1] * z.height); val e = Offset(z.x + l[l.size - 2] * z.width, z.y + l.last() * z.height); val dots = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
-            for ((c, t) in listOf(Color.Black.copy(alpha = 0.55f) to 4.dp.toPx(), Color.White to 2.dp.toPx())) { drawPath(p, c, style = Stroke(t, join = StrokeJoin.Round, cap = StrokeCap.Round)); drawLine(c, e, o, t, pathEffect = dots) } }
+            roundJoins(); for ((c, t) in listOf(Color.Black.copy(alpha = 0.55f) to 4.dp.toPx(), Color.White to 2.dp.toPx())) { drawPath(p, c, style = Stroke(t, join = StrokeJoin.Round, cap = StrokeCap.Round)); drawLine(c, e, o, t, pathEffect = dots) } }
             tip?.takeIf { d.tool == CutTool.BRUSH }?.let { f -> val r = d.size * max(z.width, z.height); drawCircle(Color.Black.copy(alpha = 0.45f), r, f, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, f, style = Stroke(1.5.dp.toPx())) }
         }
         photo(whole); marks(whole, finger)

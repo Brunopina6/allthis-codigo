@@ -30,9 +30,12 @@ import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.Designs
+import com.allthis.ios.data.ItemTilt
 import com.allthis.ios.data.box
 import com.allthis.ios.data.canMove
 import com.allthis.ios.data.chosen
+import com.allthis.ios.data.corners
+import com.allthis.ios.data.pulled
 import com.allthis.ios.data.transformed
 import com.allthis.ios.data.withGroup
 import com.allthis.ios.ui.DesignDraw.page
@@ -51,8 +54,12 @@ internal class DesignFrame(p: DesignPage, area: Size, margin: Float) {
     /** Punto a [dx], [dy] (en píxeles de pantalla) del centro del objeto, girado con él. */
     private fun around(i: DesignItem, dx: Float, dy: Float): Offset { val r = i.rotation * PI / 180; val c = toScreen(i.x, i.y); return Offset((c.x + dx * cos(r) - dy * sin(r)).toFloat(), (c.y + dx * sin(r) + dy * cos(r)).toFloat()) }
     /** Tiradores: el de la esquina cambia el tamaño; el de abajo gira. Van por fuera, para no tapar un objeto pequeño. */
-    fun sizeHandle(i: DesignItem, out: Float) = around(i, i.w * k / 2 + out, i.h * k / 2 + out)
-    fun turnHandle(i: DesignItem, out: Float) = around(i, 0f, i.h * k / 2 + out * 2.5f)
+    fun sizeHandle(i: DesignItem, out: Float): Offset { val c = i.corners ?: return around(i, i.w * k / 2 + out, i.h * k / 2 + out); val n = if (i.mirror) 3 else 2; return around(i, c[n * 2].toFloat() * k * (if (i.mirror) -1 else 1) + out, c[n * 2 + 1].toFloat() * k + out) }
+    fun turnHandle(i: DesignItem, out: Float) = around(i, 0f, (i.corners?.let { c -> maxOf(c[1], c[3], c[5], c[7]).toFloat() } ?: (i.h / 2)) * k + out * 2.5f)
+    /** Dónde se ven las cuatro esquinas de una foto, con su perspectiva. */
+    fun corners(i: DesignItem): List<Offset> { val c = i.corners ?: ItemTilt().corners(i.w.toDouble(), i.h.toDouble()); return (0..3).map { around(i, c[it * 2].toFloat() * k * (if (i.mirror) -1 else 1), c[it * 2 + 1].toFloat() * k) } }
+    /** Un paso [d] en la pantalla, visto en los ejes de la foto y en píxeles del diseño. */
+    fun along(i: DesignItem, d: Offset): Offset { val r = -i.rotation * PI / 180; val x = (d.x * cos(r) - d.y * sin(r)) / k; return Offset(x.toFloat() * (if (i.mirror) -1 else 1), ((d.x * sin(r) + d.y * cos(r)) / k).toFloat()) }
 }
 
 /** Un diseño dibujado, sin controles (tarjetas de la lista). Ocupa lo que quepa sin deformarse. */
@@ -85,7 +92,8 @@ internal fun DrawScope.checks() = clipRect {
 
 private val handleOut = 12.dp
 private val handleTouch = 24.dp
-private enum class Grip { MOVE, SIZE, TURN }
+private enum class Grip { MOVE, SIZE, TURN, CORNER }
+private val DesignItem.leans get() = kind == DesignKind.IMAGE && !empty
 
 /**
  * El lienzo que se toca: un toque elige; arrastrar mueve (con guías), dos dedos amplían y giran, y los tiradores hacen lo mismo con uno.
@@ -99,8 +107,10 @@ internal fun DesignCanvas(
     over: Boolean = false, poses: LayerPoses? = null,
     /** Dónde se coge cada cosa, si no es donde dice [p] porque [poses] la mueve. [onLive] cuenta desde aquí. */
     grab: DesignPage = p,
+    /** Con la foto elegida se mueven sus cuatro esquinas en vez de ampliarla o girarla con un dedo. */
+    lean: Boolean = false,
 ) {
-    val page by rememberUpdatedState(grab); val now by rememberUpdatedState(selected)
+    val page by rememberUpdatedState(grab); val now by rememberUpdatedState(selected); val pins by rememberUpdatedState(lean)
     val tap by rememberUpdatedState(onTap); val live by rememberUpdatedState(onLive); val done by rememberUpdatedState(onDone); val touch by rememberUpdatedState(onTouch)
     val hole = AllThisColors.Outline; val accent = AllThisColors.SageDark; val edge = AllThisColors.Outline
     Canvas(modifier.pointerInput(Unit) {
@@ -110,8 +120,12 @@ internal fun DesignCanvas(
             val at = f.toDesign(down); val picked = now
             val sel = start.marked(picked)?.takeIf { !it.locked }
             val inside = sel != null && start.chosen(picked).any { it.holds(at.x, at.y) }
+            // En una foto pequeña, el centro tiene que quedar libre para moverla.
+            val near = if (pins && sel != null && sel.leans) f.corners(sel).let { c -> val far = minOf(reach, (0..3).minOf { (c[it] - c[(it + 1) % 4]).getDistance() } * 0.35f).coerceAtLeast(8.dp.toPx()); c.withIndex().minBy { (down - it.value).getDistance() }.takeIf { (down - it.value).getDistance() <= (if (inside) far else reach) }?.index } else null
             val grip = when {
                 sel == null -> Grip.MOVE
+                near != null -> Grip.CORNER
+                pins && sel.leans -> Grip.MOVE
                 (down - f.sizeHandle(sel, out)).getDistance() <= reach && !(inside && minOf(sel.w, sel.h) * f.k > reach * 3) -> Grip.SIZE
                 (down - f.turnHandle(sel, out)).getDistance() <= reach && !inside -> Grip.TURN
                 else -> Grip.MOVE
@@ -141,8 +155,10 @@ internal fun DesignCanvas(
                 if (moving && t != null && !t.locked) {
                     val c = f.toScreen(t.x, t.y)
                     when {
+                        grip == Grip.CORNER && fingers == 1 -> { val d = f.along(t, pan); live(start.edit(t.id) { it.pulled(near!!, d.x, d.y) }, ids, null to null) }
                         grip == Grip.SIZE && fingers == 1 -> {
-                            val k = (last - c).getDistance() / (down - c).getDistance().coerceAtLeast(1f)
+                            val from = (down - c).getDistance() // Con una esquina metida hacia el centro, el tirador queda cerca de él: sin este mínimo, un roce la cambiaría de golpe.
+                            val k = 1 + ((last - c).getDistance() - from) / maxOf(from, kotlin.math.hypot(t.w, t.h) * f.k / 2, 1f)
                             live(if (ids.size == 1) start.edit(t.id) { Designs.scaled(it, k) } else start.transformed(ids, k, 0f, 0f, 0f), ids, null to null)
                         }
                         grip == Grip.TURN && fingers == 1 -> {
@@ -166,7 +182,7 @@ internal fun DesignCanvas(
             } while (ev.changes.any { it.pressed })
             if (moving) done()
             // Se arrastra lo ya elegido, pero un toque elige lo que está encima: si no, una foto de fondo taparía todo lo demás.
-            else if (!cut && fingers == 1 && grip == Grip.MOVE) tap(touched ?: start.chosen(picked).lastOrNull { inside && it.hits(at.x, at.y) })
+            else if (!cut && fingers == 1 && (grip == Grip.MOVE || grip == Grip.CORNER && touched != null)) tap(touched ?: start.chosen(picked).lastOrNull { inside && it.hits(at.x, at.y) })
         } finally { touch(false) } }
     }) {
         val f = DesignFrame(p, size, margin.toPx())
@@ -177,11 +193,15 @@ internal fun DesignCanvas(
         // Con varios elegidos, cada uno lleva un borde fino y el conjunto, el marco con los tiradores.
         if (selected.size > 1) p.chosen(selected).forEach { i ->
             val c = f.toScreen(i.x, i.y); val s = Size(i.w * f.k, i.h * f.k); val o = c - Offset(s.width / 2, s.height / 2)
-            rotate(i.rotation, c) { drawRect(rim, o, s, style = Stroke(3.dp.toPx())); drawRect(Color.White, o, s, style = Stroke(1.5.dp.toPx())) }
+            if (i.tilt != null) androidx.compose.ui.graphics.Path().apply { f.corners(i).forEachIndexed { n, q -> if (n == 0) moveTo(q.x, q.y) else lineTo(q.x, q.y) }; close() }.let { drawPath(it, rim, style = Stroke(3.dp.toPx())); drawPath(it, Color.White, style = Stroke(1.5.dp.toPx())) }
+            else rotate(i.rotation, c) { drawRect(rim, o, s, style = Stroke(3.dp.toPx())); drawRect(Color.White, o, s, style = Stroke(1.5.dp.toPx())) }
         }
         p.marked(selected)?.let { i ->
+            if (lean && i.leans && !i.locked) { val at = f.corners(i)
+                (0..3).forEach { line(at[it], at[(it + 1) % 4], accent) }; /* Huecos: se tiene que ver dónde cae la esquina. */ at.forEach { drawCircle(rim, 9.dp.toPx(), it, style = Stroke(6.dp.toPx())); drawCircle(Color.White, 9.dp.toPx(), it, style = Stroke(4.5.dp.toPx())); drawCircle(accent, 9.dp.toPx(), it, style = Stroke(2.5.dp.toPx())) }
+                return@let }
             val c = f.toScreen(i.x, i.y); val s = Size(i.w * f.k, i.h * f.k); val o = c - Offset(s.width / 2, s.height / 2)
-            rotate(i.rotation, c) {
+            if (i.tilt != null) f.corners(i).let { at -> (0..3).forEach { line(at[it], at[(it + 1) % 4], accent) } } else rotate(i.rotation, c) {
                 drawRect(rim, o, s, style = Stroke(5.5.dp.toPx())); drawRect(Color.White, o, s, style = Stroke(4.dp.toPx())); drawRect(accent, o, s, style = Stroke(2.dp.toPx()))
             }
             if (!i.locked) listOf(f.sizeHandle(i, handleOut.toPx()) to true, f.turnHandle(i, handleOut.toPx()) to false).forEach { (at, solid) ->
