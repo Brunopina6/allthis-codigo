@@ -6,13 +6,14 @@ final class VideoCutsTests: XCTestCase {
     /// Montaje, sonido, color, lo que va encima y qué pasa sin sitio.
     func testVariosTrozosConSonido() {
         let lines = check(1, ["control", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color", "encima", "foto encima", "subtítulos", "vídeo encima", "mezcla y marco", "quitar un color", "sonido separado", "puntos de volumen", "ecualizador"])
+        XCTAssertTrue(lines.contains("OK diseño: dura 31 s"), "No se ha probado la página más larga")
         for what in ["sin sitio se para", "no queda un archivo a medias", "con sitio se exporta"] { XCTAssertTrue(lines.contains("OK memoria: \(what)"), "No se ha probado: \(what)") }
     }
 
     /// Lo que se mueve, y la memoria en 4K. Aparte: todo junto casi no cabía en el tiempo de una prueba.
     func testTransicionesEfectosYAnimaciones() {
         let lines = check(2, ["control", "transiciones", "efectos", "efecto y transición", "animaciones", "diseño"])
-        for what in ["se exporta", "las páginas cambian en", "la transparente, en blanco", "la foto se ve en la cuarta", "con transiciones se exporta", "entre una transición y otra", "transición Disolver", "transición Empujar", "transición Círculo", "dura 31 s"] { XCTAssertTrue(lines.contains("OK diseño: \(what)"), "No se ha probado: \(what)") }
+        for what in ["se exporta", "las páginas cambian en", "la transparente, en blanco", "la foto se ve en la cuarta", "con transiciones se exporta", "entre una transición y otra", "transición Disolver", "transición Empujar", "transición Círculo"] { XCTAssertTrue(lines.contains("OK diseño: \(what)"), "No se ha probado: \(what)") }
     }
 
     /// Abre la parte [part], espera a que acabe, guarda lo que ha dicho y comprueba que estén todos los casos [names].

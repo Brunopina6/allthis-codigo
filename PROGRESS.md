@@ -1,6 +1,6 @@
 # Progreso
 
-## 31-dic-2026 · Diseño como vídeo: transiciones entre páginas (D7, segunda entrega) (hecho en el PC, sin ejecutar en iOS)
+## 31-dic-2026 · Diseño como vídeo: transiciones entre páginas (D7, segunda entrega) (hecho en el PC; en el simulador, en parte)
 - **Recorrido:** Diseño → Páginas → una página desde la 2 → «Cómo entra en el vídeo»: las 15 transiciones del editor de vídeo, hacia dónde y cuánto dura → «Ver la transición» → Exportar → «Vídeo». «Igual en todas» la pone en las demás.
 - **Tiempo:** las dos páginas se ven a la vez, así que el vídeo dura menos; el panel dice cuánto. Si no cabe, se acorta y se avisa.
 - **Cómo se hace:** cada página va pegada a su trozo de vídeo y se cruza con él. Los vídeos normales siguen igual.
@@ -9,11 +9,12 @@
 - **Batería completa sobre `ae4d7b1`:** 284 clases y 3.864 pruebas descubiertas; 3.859 bien, 0 mal y 5 omitidas (una necesita Internet, otra archivos reales y tres solo sacan muestras).
 - **Fallo intermitente sin causa conocida:** `DisenoVideoTest.exportarDesdeLaPantalla` falló una vez al exportar un PNG (no llegó a empezar) y pasó 11 veces después. Esa parte no ha cambiado en esta entrega.
 - **Revisión independiente:** dos avisos graves, corregidos: el caso del simulador esperaba mal los fotogramas y la vista previa copiaba páginas enteras en cada fotograma. También se ha evitado volver a cargar las fotos al cambiar de página.
-- **Caso nuevo para el simulador, sin ejecutar:** Disolver, Empujar y Círculo, una de las páginas con otra forma, comparados con su descripción.
+- **Simulador ([52963623344](https://github.com/Brunopina6/allthis-codigo/actions/runs/52963623344), sobre `a908f33`), en rojo por tiempo:** 1.086 comprobaciones bien, 0 mal y 8 sin probar. Del diseño como vídeo, todo bien: cada página en su fotograma, y Disolver, Empujar y Círculo coinciden en 2.159 de 2.160 puntos. Pero 31 s a 1080p tardaron 1.002 s, de 126 a 526 MB, y la prueba agotó su límite antes de medir la memoria en 4K. El primer intento lo canceló GitHub por falta de Macs.
+- **Arreglo:** una página quieta se pinta una vez y sus demás fotogramas usan esa misma imagen. El caso largo pasa a la primera parte de la prueba. Compila para iOS; falta repetir el simulador.
 - **Límites:** sin sonido y las páginas quietas. En la vista previa el desenfoque se parece al del archivo, no es idéntico.
 - **Pendiente:** simulador, e iPhone 13 Pro Max: fluidez de la vista previa, tiempo y memoria.
 
-## 31-dic-2026 · Diseño como vídeo: páginas a MP4 (D7, primera entrega) (hecho en el PC, sin ejecutar en iOS)
+## 31-dic-2026 · Diseño como vídeo: páginas a MP4 (D7, primera entrega) (hecho en el PC; simulador, en la entrega siguiente)
 - **Recorrido:** Diseño → Páginas → «Duración en el vídeo» (de 1 a 30 s por página; 5 si no se toca) → «Ver el vídeo» → Exportar → «Vídeo», a 720p o 1080p → Guardar en Fotos o compartir. Todas las páginas o solo la que se ve.
 - **Cómo se hace:** con el motor de los demás vídeos. Debajo va un vídeo negro que crea la app una vez, y encima cada página dibujada como en la pantalla.
 - **Guardado:** los diseños pasan a la versión 8 por la duración. Los anteriores se abren igual, con 5 s por página. Se deshace, se duplica y se copia con la página.

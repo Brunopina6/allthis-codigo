@@ -63,6 +63,9 @@ internal object DesignMovie {
         return VideoPlan(w, h, FRAME, pages.mapIndexed { n, p -> VideoPlan.Part(CARRIER, at[n], p.lasts, 0, p.lasts, 0f, 0f, w.toFloat(), h.toFloat(), 0f, pass = if (laps[n] > 0) p.pass?.copy(length = laps[n]) else null) }, over = pages.mapIndexed { n, p -> VideoPlan.Over(n, at[n], p.lasts, part = n) })
     }
 
+    /** En el tramo [s] de [plan] todos los fotogramas son iguales: una página quieta, sin nada que se mueva ni se cruce. Entonces basta con pintar uno. */
+    fun still(plan: VideoPlan, s: VideoShot): Boolean = plan.parts[s.part].let { it.file == CARRIER && it.fx == null } && !s.cross && !s.lively && s.tops.isEmpty()
+
     /** El vídeo negro que va debajo, en la carpeta que iOS puede vaciar: si falta o no se entiende, se vuelve a hacer. Null si ha ido bien, o el motivo. Fuera del hilo principal y de uno en uno. */
     fun carrier(go: () -> Boolean): String? {
         val path = AppDisk.caches() + "/" + CARRIER

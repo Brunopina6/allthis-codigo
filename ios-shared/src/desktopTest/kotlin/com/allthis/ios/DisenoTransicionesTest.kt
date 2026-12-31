@@ -68,6 +68,8 @@ class DisenoTransicionesTest {
         val p = DesignMovie.plan(l, 1080)!!; assertEquals(DesignMovie.long(l), p.duration); assertEquals(listOf(null, paso(PassKind.PUSH), null), p.parts.map { it.pass }); assertEquals(listOf(0, 1, 2), p.over.map { it.part })
         // Mientras se cruzan están las dos, cada una pegada a su trozo y sin juntarse en un solo dibujo.
         assertEquals(listOf(listOf(0), listOf(0, 1), listOf(1), listOf(2)), p.shots.map { it.ids }); val x = p.shots[1]; assertTrue(x.cross); assertEquals(s * 3 / 2 to s / 2, x.start to x.length); assertEquals(mapOf(0 to 0, 1 to 1), x.owners); assertEquals(listOf(0 to listOf(0), 1 to listOf(1)), x.runs.map { it.part to it.ids })
+        // Solo mientras se cruzan cambia la imagen; y un vídeo cualquiera nunca se da por quieto.
+        assertEquals(listOf(true, false, true, true), p.shots.map { DesignMovie.still(p, it) }); p.copy(parts = p.parts.map { it.copy(file = "otro.mov") }).let { q -> assertTrue(q.shots.none { DesignMovie.still(q, it) }) }
         // Cómo va: nada antes ni después, y justo a la mitad.
         assertNull(DesignMovie.crossing(l, 0, 0, 1f)); assertNull(DesignMovie.crossing(l, 1, 2 * s, 1f)); assertNull(DesignMovie.crossing(l, 2, s * 7 / 2, 1f)); assertNotNull(DesignMovie.crossing(l, 1, s * 3 / 2, 1f)); assertEquals(0.5f, -DesignMovie.crossing(l, 1, s * 7 / 4 - DesignMovie.FRAME / 2, 1f)!!.under!!.dx, 0.001f)
         // No cabe: se acorta, siempre en fotogramas enteros, y cada página se ve un rato sola.

@@ -4,6 +4,7 @@ import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.autoreleasepool
+import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.useContents
 import kotlinx.cinterop.usePinned
 import platform.AVFoundation.AVAsynchronousVideoCompositionRequest
@@ -31,7 +32,11 @@ import platform.CoreImage.startTaskToRender
 import platform.CoreVideo.CVImageBufferRef
 import platform.CoreVideo.CVPixelBufferGetHeight
 import platform.CoreVideo.CVPixelBufferGetWidth
+import platform.CoreVideo.CVPixelBufferRef
 import platform.CoreVideo.CVPixelBufferRelease
+import platform.CoreVideo.CVPixelBufferRetain
+import platform.Foundation.CFBridgingRelease
+import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSLock
@@ -96,6 +101,15 @@ internal class VideoStamps(private val draw: VideoDraw, private val width: Int, 
     }
 }
 
+/** El último fotograma pintado de una página quieta ([DesignMovie.still]): los demás suyos son ese mismo, sin volver a pintarlo ni copiarlo. Solo uno a la vez; mientras se guarda, iOS no lo reutiliza para otro. */
+@OptIn(ExperimentalForeignApi::class)
+internal class VideoStill {
+    private val lock = NSLock(); private var of: VideoJob? = null; private var kept: Any? = null
+    /** Hay que soltarlo. Null si el guardado es de otro tramo. */
+    fun get(j: VideoJob): CVPixelBufferRef? { lock.lock(); try { return if (of === j) CFBridgingRetain(kept)?.reinterpret() else null } finally { lock.unlock() } }
+    fun put(j: VideoJob, b: CVPixelBufferRef) { lock.lock(); try { of = j; kept = CFBridgingRelease(CVPixelBufferRetain(b)) } finally { lock.unlock() } }
+}
+
 /** Las hojas de los efectos de un montaje, ya como imágenes. Pintar una tarda, y mide hasta 1024 de lado: se guardan las últimas. */
 @OptIn(ExperimentalForeignApi::class)
 class VideoFilms internal constructor() {
@@ -126,7 +140,7 @@ internal class VideoBase(val track: Int, val part: VideoPlan.Part, val put: CVal
  * sobre negro. [wide] y [tall]: lo que mide la imagen para [put]. [next]: los colores que harán falta después. [leaving]: durante una transición, el trozo que sale. [tops]: los vídeos que van encima, de atrás hacia delante; por debajo de las capas. [ids]: las capas que van encima durante todo este tramo, que puede ser solo una parte del trozo. PENDIENTE de comprobar en un iPhone: en Windows solo se compila.
  */
 @OptIn(ExperimentalForeignApi::class)
-class VideoJob internal constructor(private val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: List<VideoDye>, private val passes: VideoPasses, private val shot: VideoShot, private val stamps: VideoStamps?, private val tops: List<VideoTopJob>, private val leaving: VideoBase? = null, /** Lo que dura un fotograma. */ private val frame: Long = 0, private val films: VideoFilms = VideoFilms(), /** El trozo que viene después, para tener listas sus hojas. */ private val after: VideoPlan.Part? = null, /** Las animaciones de las capas de este tramo y del siguiente, por su número. */ private val acts: Map<Int, VideoPlan.Over> = emptyMap(), nextShot: VideoShot? = null) {
+class VideoJob internal constructor(private val track: Int, private val part: VideoPlan.Part, private val width: Int, private val height: Int, private val put: CValue<CGAffineTransform>, private val wide: Double, private val tall: Double, private val color: PhotoEdit?, private val next: List<VideoDye>, private val passes: VideoPasses, private val shot: VideoShot, private val stamps: VideoStamps?, private val tops: List<VideoTopJob>, private val leaving: VideoBase? = null, /** Lo que dura un fotograma. */ private val frame: Long = 0, private val films: VideoFilms = VideoFilms(), /** El trozo que viene después, para tener listas sus hojas. */ private val after: VideoPlan.Part? = null, /** Las animaciones de las capas de este tramo y del siguiente, por su número. */ private val acts: Map<Int, VideoPlan.Over> = emptyMap(), nextShot: VideoShot? = null, /** Si todos los fotogramas de este tramo son iguales, dónde se guarda. */ private val still: VideoStill? = null) {
     private val runs = shot.runs; private val nextRuns = nextShot?.runs.orEmpty(); private val nextStart = nextShot?.start ?: 0
     /** Las pistas que hacen falta: AVFoundation no entrega las demás. */
     val tracks: List<Int> get() = (tops.map { it.track } + listOfNotNull(leaving?.track) + track).distinct()
@@ -140,6 +154,7 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
     /** [request]: un AVAsynchronousVideoCompositionRequest. Lo termina siempre, bien o con error. */
     fun paint(request: Any) = autoreleasepool {
         val r = request as? AVAsynchronousVideoCompositionRequest ?: return@autoreleasepool
+        still?.get(this)?.let { r.finishWithComposedVideoFrame(it); CVPixelBufferRelease(it); return@autoreleasepool }
         // «new» en el nombre: hay que soltarlo.
         val to = r.renderContext.newPixelBuffer() ?: return@autoreleasepool r.finishWithError(failed(1))
         val w = CVPixelBufferGetWidth(to).toDouble(); val h = CVPixelBufferGetHeight(to).toDouble(); val frame = CGRectMake(0.0, 0.0, w, h)
@@ -165,7 +180,7 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         // el vídeo sale del revés: pasó en la 0.18.0 (21). VideoCheck.kt lo comprueba con vídeos de verdad en el iPhone simulado.
         val dest = CIRenderDestination(pixelBuffer = to).apply { setColorSpace(null); setFlipped(true) }
         val drawn = context.startTaskToRender(whole.imageByCroppingToRect(frame), toDestination = dest, error = null)?.waitUntilCompletedAndReturnError(null) != null
-        if (drawn) r.finishWithComposedVideoFrame(to) else r.finishWithError(failed(3))
+        if (drawn) { still?.put(this, to); r.finishWithComposedVideoFrame(to) } else r.finishWithError(failed(3))
         CVPixelBufferRelease(to); VideoTrash.add(VideoWaste.frame(w.toLong(), h.toLong(), sources))
         // Ya entregado este fotograma, se prepara lo del trozo siguiente: si no, el primero suyo llegaría tarde.
         next.forEach { passes.get(it) }; if (stamps != null) for (q in nextRuns) stamps.get(q.ids, q.moving, if (q.moving) acts[q.ids[0]]?.step(nextStart, this@VideoJob.frame)?.by else null)

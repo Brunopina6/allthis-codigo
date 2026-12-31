@@ -158,7 +158,7 @@ object VideoCutsCheck {
                 AppDisk.writeBytes("$dir/foto-diseno.png", CasePng.of(CaseFrame.W, CaseFrame.H, CaseFrame.paint("YYYY", 0))); val img = DesignProjects.addImage(made.id, "$dir/foto-diseno.png").getOrThrow()
                 val p = made.copy(history = made.history.photo(img, DesignSpot(null, null, 3)).first)
                 fun make(q: DesignProject, short: Int): ExportResult = runBlocking { DesignMovieExport.make(q, DesignExportRequest(format = DesignFormat.VIDEO, short = short), createFontFamilyResolver(), { false }) { } }
-                val r = make(p, 720); see(r.error == null, "se exporta (${r.error})"); val path = r.path ?: return@autoreleasepool bad
+                val t0 = kotlin.time.TimeSource.Monotonic.markNow(); val r = make(p, 720); say("DATO diseño: 5,5 s a 720p con corte seco, ${t0.elapsedNow().inWholeMilliseconds} ms"); see(r.error == null, "se exporta (${r.error})"); val path = r.path ?: return@autoreleasepool bad
                 val a = AVURLAsset.URLAssetWithURL(NSURL.fileURLWithPath(path), options = mapOf<Any?, Any?>(AVURLAssetPreferPreciseDurationAndTimingKey to true)); val take = read(a, null, null, null); val f = take.frames
                 see(r.width == 720 && r.height == 900 && VideoEngine.info(path).first?.let { it.width == 720 && it.height == 900 } == true, "mide ${r.width} por ${r.height}")
                 see(abs(take.duration - s * 11 / 2) <= s / 30 && take.sound == null, "dura ${take.duration.toDouble() / s} s y no lleva sonido"); see(f.size == 165 && f.indices.all { abs(f[it].at - it * s / 30) <= 8 }, "${f.size} fotogramas, uno cada treintavo")
@@ -169,7 +169,7 @@ object VideoCutsCheck {
                 see(f.getOrNull(50)?.corners == "kkkk", "la de otra forma lleva negro alrededor: ${f.getOrNull(50)?.corners}"); see(f.getOrNull(150)?.let { !near(150, mid, 0xFF000000L) && it.corners == "kkkk" } == true, "la foto se ve en la cuarta: ${f.getOrNull(150)?.dots?.get(mid)?.toString(16)}"); PhotoExport.discard(path)
                 // Con transiciones: cada fotograma, las dos páginas a la vez como dice su descripción; la de otra forma, con su negro alrededor.
                 val l = listOf(sheet(0, red, s), sheet(1, null, s * 3 / 2, 1000, 500), sheet(2, blue, s * 3 / 2), sheet(3, red, s)).zip(listOf(null, PassKind.DISSOLVE, PassKind.PUSH, PassKind.CIRCLE)) { q, k -> q.copy(pass = k?.let { VideoPass(it, s / 2) }) }
-                val z = make(made.copy(history = DesignHistory(l, steps = listOf(DesignStep(l.map { it.pid })))), 720); see(z.error == null, "con transiciones se exporta (${z.error})")
+                val t1 = kotlin.time.TimeSource.Monotonic.markNow(); val z = make(made.copy(history = DesignHistory(l, steps = listOf(DesignStep(l.map { it.pid })))), 720); say("DATO diseño: 3,5 s a 720p con transiciones, ${t1.elapsedNow().inWholeMilliseconds} ms"); see(z.error == null, "con transiciones se exporta (${z.error})")
                 z.path?.let { out -> val g = read(AVURLAsset.URLAssetWithURL(NSURL.fileURLWithPath(out), options = mapOf<Any?, Any?>(AVURLAssetPreferPreciseDurationAndTimingKey to true)), null, null, null).frames; see(g.size == 105 && DesignMovie.laps(l) == listOf(0L, s / 2, s / 2, s / 2), "con transiciones, ${g.size} fotogramas de 105")
                     fun ink(c: Long) = listOf(16, 8, 0).fold(0) { a, d -> (a shl 8) or VideoTone.table[((c shr d) and 255).toInt()] }
                     fun of(n: Int): (Float, Float) -> Int { val b = DesignMovie.box(l[n], 720, 900); return { u, v -> if (u * 720 >= b.x && u * 720 < b.x + b.w && v * 900 >= b.y && v * 900 < b.y + b.h) ink(l[n].background ?: 0xFFFFFFFFL) else 0 } }
@@ -178,11 +178,20 @@ object VideoCutsCheck {
                         k.dots.forEachIndexed { d, c -> val (u, v) = CaseFrame.spot(d); val w = want(u.toFloat(), v.toFloat()); val ok = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((w shr it) and 255)) <= 12 }; if (step == null) { if (!ok) still++ } else { all[n]++; if (ok) good[n]++ } } }
                     see(still == 0, "entre una transición y otra, cada página quieta y entera ($still puntos mal)")
                     for (n in 1..3) see(all[n] == 15 * CaseFrame.COLS * CaseFrame.ROWS && good[n] >= all[n] * 95 / 100, "transición ${l[n].pass!!.kind.label}: coinciden ${good[n]} de ${all[n]} puntos"); PhotoExport.discard(out) }
-                // Una página de medio minuto a 1080p: la más larga que se puede pedir.
-                val long = made.copy(history = DesignHistory(listOf(sheet(0, red, DesignMovie.MOST, 1080, 1920), sheet(1, blue, s, 1080, 1920)), steps = listOf(DesignStep(listOf(0, 1))))); val began = kotlin.time.TimeSource.Monotonic.markNow(); var big: ExportResult? = null; val (peak, from) = PhotoCheck.peak { big = make(long, 1080) }
-                see(big?.error == null && big?.width == 1080, "una página de 30 s y otra de 1 s a 1080p (${big?.error})"); big?.path?.let { see(abs((VideoEngine.info(it).first?.duration ?: 0) - 31 * s) <= s / 30, "dura 31 s"); PhotoExport.discard(it) }
-                say("DATO diseño: 31 s a 1080p: memoria de ${from / 1_000_000} a ${peak / 1_000_000} MB, en ${began.elapsedNow().inWholeMilliseconds} ms; pesa ${big?.bytes} bytes")
             } finally { DesignProjects.delete(made.id) }
+            bad
+        }
+        /** Una página de medio minuto a 1080p: la más larga que se puede pedir. En la primera parte, que tiene más tiempo. */
+        fun long(): Int = autoreleasepool {
+            val s = VideoTime.SECOND; var bad = 0; fun see(ok: Boolean, what: String) { say("${if (ok) "OK" else "FALLO"} diseño: $what"); if (!ok) bad++ }
+            val p = DesignProjects.create("Larga", listOf(DesignPage(1080, 1920, 0xFFC82828L, pid = 0, time = DesignMovie.MOST), DesignPage(1080, 1920, 0xFF2828C8L, pid = 1, time = s)), 1).getOrThrow()
+            try {
+                // El negro de debajo se hace una vez: aparte, para saber lo que tarda cada cosa.
+                val first = kotlin.time.TimeSource.Monotonic.markNow(); val no = DesignMovie.carrier { true }; say("DATO diseño: el vídeo negro, ${first.elapsedNow().inWholeMilliseconds} ms ($no)")
+                val began = kotlin.time.TimeSource.Monotonic.markNow(); var big: ExportResult? = null; val (peak, from) = PhotoCheck.peak { big = runBlocking { DesignMovieExport.make(p, DesignExportRequest(format = DesignFormat.VIDEO, short = 1080), createFontFamilyResolver(), { false }) { } } }
+                say("DATO diseño: 31 s a 1080p: memoria de ${from / 1_000_000} a ${peak / 1_000_000} MB, en ${began.elapsedNow().inWholeMilliseconds} ms; pesa ${big?.bytes} bytes")
+                see(big?.error == null && big?.width == 1080, "una página de 30 s y otra de 1 s a 1080p (${big?.error})"); big?.path?.let { see(abs((VideoEngine.info(it).first?.duration ?: 0) - 31 * s) <= s / 30, "dura 31 s"); PhotoExport.discard(it) }
+            } finally { DesignProjects.delete(p.id) }
             bad
         }
         override fun export(plan: VideoPlan): CaseTake = out(plan, null)
@@ -266,6 +275,6 @@ object VideoCutsCheck {
         // Lo que iOS dice que tarda el efecto, para poder juzgar los bordes medidos.
         say("DATO retraso del cambio de velocidad: " + listOf(0.25f, 0.5f, 2f, 4f).joinToString { r -> "$r: ${AVAudioUnitTimePitch().apply { rate = r }.AUAudioUnit.latency * 1000} ms" })
         if (part == 1) try { Phone(say).jumps() } catch (e: Throwable) { say("DATO los saltos de volumen no se han podido medir: ${e.message}") }
-        return try { val lab = Phone(say); if (part == 1) VideoCases(lab, say).run { it !in late } + lab.short() else (VideoCases(lab, say).run { it in late } + try { lab.movie() } catch (e: Throwable) { say("FALLO diseño: ${e.message}"); 1 }).also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") }; try { lab.heavy() } catch (e: Throwable) { say("DATO la memoria en 4K no se ha podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null); fm.removeItemAtPath(PhotoProjects.dir("prueba"), error = null) }
+        return try { val lab = Phone(say); if (part == 1) VideoCases(lab, say).run { it !in late } + lab.short() + try { lab.long() } catch (e: Throwable) { say("FALLO diseño: ${e.message}"); 1 } else (VideoCases(lab, say).run { it in late } + try { lab.movie() } catch (e: Throwable) { say("FALLO diseño: ${e.message}"); 1 }).also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") }; try { lab.heavy() } catch (e: Throwable) { say("DATO la memoria en 4K no se ha podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null); fm.removeItemAtPath(PhotoProjects.dir("prueba"), error = null) }
     }
 }
