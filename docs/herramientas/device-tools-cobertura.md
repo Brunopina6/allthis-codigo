@@ -165,10 +165,32 @@ En cola, detrás de la validación en marcha y del fotomontaje de AllEdit. Es un
 |---|---|
 | **T1 · Archivos** | Registro de cambios común; envío por trozos; cola; cancelar y reintentar uno |
 | **T2 · Apps** | Ficha del APK antes de instalar; comparación con lo instalado; guardar el APK antes de desinstalar o actualizar |
+| **T2b · «¿Por qué no se instala?»** | Diagnóstico de instalaciones bloqueadas (abajo) |
 | **T3 · Control** | Enlaces, portapapeles, captura al editor, mando y accesos a elegir, carpetas favoritas, historial de conexiones |
 | **T4 · Macros** | Tras T3, con sus límites |
 | **T5 · Salud** | Ya hay memoria, almacenamiento, temperatura, red y tiempo de respuesta cuando el TV los da. Falta un informe para compartir, recomendaciones con su motivo, y perfiles de ajustes que guarden antes el valor de cada uno |
 | **Evaluar** | Anuncios: solo ajustes oficiales de privacidad y opciones compatibles, por ejemplo un DNS privado elegido por la persona. No quitará todos, y puede romper aplicaciones |
+
+### T2b · «¿Por qué no se instala?» (Fire TV y TV Box propios)
+
+Hoy la app enseña el texto que devuelve el TV, casi siempre un código en inglés. Falta explicarlo. El diagnóstico solo lee; se abre tras un fallo o a mano.
+
+| Motivo | Cómo se sabe | Qué se ofrece |
+|---|---|---|
+| Depuración o permiso de instalar | No conecta, el TV no autoriza al iPhone, o el código lo dice | Los pasos en los ajustes del TV. En Fire TV, «Depuración ADB» y aplicaciones de origen desconocido, en las opciones de desarrollador ([Amazon](https://developer.amazon.com/docs/fire-tv/installing-and-running-your-app.html)) |
+| La aplicación no vale para ese TV | Android mínimo o procesador, leídos del APK y del TV | Decir qué versión hace falta |
+| Choca con la instalada | Firma distinta o versión anterior | Explicar que habría que desinstalar la otra y que se pierden sus datos. Nunca se hace solo |
+| Falta espacio | Espacio libre y código del TV | Enseñar qué ocupa más; borrar, siempre a mano |
+| Perfil o control parental | Restricciones del usuario, si el TV las deja leer | Dónde lo cambia quien administra el TV |
+| Lo bloquea el fabricante | El TV lo dice, o lo demás está bien y aun así lo rechaza. En el segundo caso se dice «posible», no «seguro» | Tienda oficial, otra aplicación con licencia o soporte del fabricante. Si no hay vía admitida, se dice |
+| El TV no usa Android | No responde como Android | Decir que no puede instalar un APK |
+| No se sabe | Código desconocido | El texto original, para copiarlo |
+
+- **Lo que ya se sabe, por prensa y sin comprobar en un equipo:** Amazon [bloquea la instalación de algunas aplicaciones](https://www.androidauthority.com/amazon-fire-tv-piracy-apps-block-installs-3637392/) que relaciona con piratería, y sus modelos con Vega OS no usan Android. Un [fallo de Fire TV](https://www.techradar.com/televisions/streaming-devices/has-downloader-stopped-working-on-your-fire-tv-stick-dont-panic-amazon-isnt-killing-sideloading-on-previous-models-and-a-fix-is-on-the-way) también hizo que la lista de permisos saliera vacía: no todo es un bloqueo.
+- **En Android certificado:** Google [exigirá desarrolladores verificados](https://android-developers.googleblog.com/2026/03/android-developer-verification.html), por países y con idea de extenderlo en 2027. Dice que [ADB seguirá sirviendo](https://support.google.com/android-developer-console/answer/16561738) para instalar en equipos propios. No consta cómo afecta a los TV.
+- **Límites:** no se salta el bloqueo del fabricante, no se cambia el firmware ni se apagan protecciones, y no se promete evitar bloqueos futuros. Nada se instala ni se ajusta sin que Bruno lo pulse.
+- **Registro:** hora, paquete, versión y motivo. Sin IP, número de serie, cuentas ni textos.
+- **Pruebas:** un caso por motivo contra el TV simulado. Los códigos de un Fire TV de verdad, con el de Bruno.
 
 ### Límites que no cambian
 
