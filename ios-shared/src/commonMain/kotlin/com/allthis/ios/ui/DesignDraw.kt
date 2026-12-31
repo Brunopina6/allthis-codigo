@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
@@ -63,10 +65,12 @@ import com.allthis.ios.data.DesignRun
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.DesignTrace
 import com.allthis.ios.data.Designs
+import com.allthis.ios.data.ItemLight
 import com.allthis.ios.data.TopMix
 import com.allthis.ios.data.bent
 import com.allthis.ios.data.reach
 import com.allthis.ios.data.shadowOffset
+import com.allthis.ios.data.spread
 import com.allthis.ios.data.unit
 import kotlin.concurrent.Volatile
 import kotlin.math.PI
@@ -225,8 +229,18 @@ internal object DesignDraw {
 
     private fun DrawScope.layer(area: Rect, paint: Paint, draw: DrawScope.() -> Unit) { drawIntoCanvas { it.saveLayer(area, paint) }; draw(); drawIntoCanvas { it.restore() } }
 
-    /** Un objeto con sus efectos: la sombra debajo, y encima el contorno y él. */
-    private fun DrawScope.item(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) = place(i) {
+    /** Un objeto con sus efectos: lo que deja en el suelo, la sombra debajo, y encima el contorno y él. */
+    private fun DrawScope.item(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) {
+        val f = i.floor?.takeIf { it.acts } ?: return place(i) { inside(i, images, texts, k, hole) }
+        val flat = i.copy(floor = null, mix = TopMix.NORMAL); val bare = flat.copy(shadow = null); val solid = bare.copy(opacity = 1f, soft = 0f)
+        // Se mezcla todo junto, como con su sombra.
+        if (i.mix != TopMix.NORMAL) drawIntoCanvas { it.saveLayer(i.spread.let { a -> Rect(i.x + a.left, i.y + a.top, i.x + a.right, i.y + a.bottom) }, Paint().apply { blendMode = blend(i.mix) }) }
+        with(FloorPaint) { floor(i, f, { place(bare) { inside(bare, images, texts, k, hole) } }) { place(solid) { inside(solid, images, texts, k, hole) } } }
+        place(flat) { inside(flat, images, texts, k, hole) }
+        if (i.mix != TopMix.NORMAL) drawIntoCanvas { it.restore() }
+    }
+
+    private fun DrawScope.inside(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) {
         // Las letras se salen un poco de su caja.
         val out = i.edge * i.unit + if (i.kind == DesignKind.TEXT) i.fontSize else 1f + i.spill; val area = Rect(-out, -out, i.w + out, i.h + out)
         fun DrawScope.whole() {
@@ -298,6 +312,9 @@ internal object DesignDraw {
             withTransform({ translate(x, y); rotate(turn, Offset.Zero); translate(-mid(n), -line); clipRect(if (n == 0) from - far else mid(n - 1), line - far, if (n == l.lastIndex) to + far else mid(n + 1), line + far) }) { drawText(sheets[n % 2]) } }
     }
 
+    /** La cuarta columna de Compose va de 0 a 255; la nuestra, de 0 a 1. */
+    private fun tinted(l: ItemLight) = ColorFilter.colorMatrix(ColorMatrix(l.matrix().also { m -> for (r in 0..3) m[r * 5 + 4] *= 255f }))
+
     private fun DrawScope.core(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) {
         val box = Size(i.w, i.h); val color = brush(i.color, i.color2, i.gradient, box)
         when (i.kind) {
@@ -319,7 +336,8 @@ internal object DesignDraw {
                 // Reducir mucho con el filtro fino deja dientes de sierra; el medio promedia.
                 val (s, x, y) = i.crop(); val w = i.fileW * s; val h = i.fileH * s
                 val q = if (w * k < it.width * 0.7f) FilterQuality.Medium else FilterQuality.High
-                fun DrawScope.whole() = drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)), alpha = i.opacity, filterQuality = q)
+                val light = i.light?.let(::tinted)
+                fun DrawScope.whole() = drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)), alpha = i.opacity, colorFilter = light, filterQuality = q)
                 if (i.shape == DesignShape.RECT && w - i.w < 1 && h - i.h < 1) whole() else clipPath(outline(i.shape, box)) { translate(x, y) { whole() } }
             } ?: hole?.let { drawRect(it, size = box, alpha = i.opacity) }
             DesignKind.SHAPE -> if (i.code != null) code(i, i.code) else if (i.trace != null) {
@@ -393,7 +411,7 @@ internal object DesignDraw {
     }
 
     /** Un dibujo o una forma sueltos, para elegirlos: caben enteros y centrados. */
-    fun DrawScope.sample(i: DesignItem, images: (String) -> ImageBitmap? = { null }) { val k = minOf(size.width / i.w, size.height / i.h); withTransform({ translate(size.width / 2, size.height / 2); scale(k, k, Offset.Zero) }) { item(i.copy(x = 0f, y = 0f), images, { error("sin texto") }, k, null) } }
+    fun DrawScope.sample(i: DesignItem, images: (String) -> ImageBitmap? = { null }) { val k = minOf(size.width / i.w, size.height / i.h); withTransform({ translate(size.width / 2, size.height / 2); scale(k, k, Offset.Zero) }) { item(i.copy(x = 0f, y = 0f, floor = null), images, { error("sin texto") }, k, null) } }
 
     /** Un color, o el paso de uno a otro de borde a borde de [s] en la dirección [angle]. */
     fun brush(a: Long, b: Long?, angle: Float, s: Size): Brush {

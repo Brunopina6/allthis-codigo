@@ -50,6 +50,8 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Transform
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -286,7 +288,7 @@ private fun LayerChip(label: String, says: String, tag: String, on: Boolean, fix
 
 internal fun iconOf(t: ItemTool, i: DesignItem): ImageVector = when (t) {
     ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) AllThisIcons.Edit else if (i.kind == DesignKind.IMAGE) AllThisIcons.Image else if (i.code != null) AllThisIcons.Qr else if (i.trace != null) Icons.Outlined.Draw else Icons.Outlined.Category
-    ItemTool.CUT -> Icons.Outlined.ContentCut; ItemTool.FONT -> Icons.Outlined.FontDownload; ItemTool.COLOR -> Icons.Outlined.Palette; ItemTool.SIZE -> Icons.Outlined.AspectRatio; ItemTool.PLACE -> Icons.Outlined.OpenWith
+    ItemTool.CUT -> Icons.Outlined.ContentCut; ItemTool.LIGHT -> Icons.Outlined.WbSunny; ItemTool.FLOOR -> Icons.Outlined.WbTwilight; ItemTool.FONT -> Icons.Outlined.FontDownload; ItemTool.COLOR -> Icons.Outlined.Palette; ItemTool.SIZE -> Icons.Outlined.AspectRatio; ItemTool.PLACE -> Icons.Outlined.OpenWith
     ItemTool.EFFECTS -> Icons.Outlined.AutoAwesome; ItemTool.OPACITY -> Icons.Outlined.Opacity; ItemTool.STYLE -> AllThisIcons.Star; ItemTool.MIX -> Icons.Outlined.InvertColors; ItemTool.WORDS -> Icons.Outlined.FormatColorText
 }
 

@@ -13,6 +13,20 @@ import kotlin.math.sqrt
 @Serializable
 data class DesignShadow(val color: Long = 0xFF000000, val alpha: Float = 0.35f, val blur: Float = 0.05f, val angle: Float = 60f, val distance: Float = 0.05f)
 
+/** Luz y color de una foto puesta encima, con las mismas cuentas que la de debajo ([PhotoColor]): para que parezcan hechas a la vez. Solo cambia cómo se dibuja, nunca su archivo. */
+@Serializable
+data class ItemLight(val exposure: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f, val warmth: Float = 0f, val tint: Float = 0f) {
+    /** Dentro de sus límites, o null si no cambia nada. */
+    fun sane(): ItemLight? {
+        // Tres pasos arriba y tres abajo no dejan un cero exacto.
+        fun ok(v: Float, max: Float = 1f) = if (v.isNaN() || v.isInfinite() || v in -0.001f..0.001f) 0f else v.coerceIn(-max, max)
+        return ItemLight(ok(exposure, EXPOSURE), ok(contrast), ok(saturation), ok(warmth), ok(tint)).takeIf { l -> listOf(l.exposure, l.contrast, l.saturation, l.warmth, l.tint).any { it != 0f } }
+    }
+    fun matrix() = PhotoColor.matrix(PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, tone = PhotoTone(tint = tint)))
+
+    companion object { const val EXPOSURE = 2f }
+}
+
 /** Un aspecto ya preparado, para no empezar de cero. */
 enum class DesignLook(val label: String) {
     NONE("Sin efecto"), SOFT("Sombra suave"), FLOAT("Flotando"), HARD("Sombra dura"), GLOW("Resplandor"), STICKER("Pegatina"), OUTLINE("Contorno"), BLUR("Desenfocado");

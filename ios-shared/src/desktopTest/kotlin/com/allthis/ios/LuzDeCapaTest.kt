@@ -1,0 +1,126 @@
+package com.allthis.ios
+
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
+import com.allthis.ios.data.*
+import com.allthis.ios.ui.DesignDraw
+import com.allthis.ios.ui.DesignExport
+import com.allthis.ios.ui.DesignExportRequest
+import com.allthis.ios.ui.DesignImages
+import com.allthis.ios.ui.ItemTool
+import com.allthis.ios.ui.LayerInk
+import com.allthis.ios.ui.tools
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import org.junit.After
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Test
+import java.awt.Color
+import java.awt.RenderingHints
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Fotomontaje, bloque M3: luz y color propios de cada foto puesta encima. */
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class)
+class LuzDeCapaTest {
+    private val out = File(System.getenv("ALLTHIS_CAPTURAS_ALLEDIT")?.let { "$it/luz" } ?: "build/capturas-luz").apply { mkdirs() }
+    @Before fun antes() { System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-luz").toFile().path); PhotoEngine.failWith = null; AppDisk.fakeSpace = null; VideoEngine.fake = VideoFicticio() }
+    @After fun luego() { VideoEngine.fake = null; Device.photo = null; PhotoExporter.states.value.keys.forEach(PhotoExporter::forget) }
+
+    /** Una persona inventada, dibujada: pelo, cara, jersey y pantalón. */
+    private fun java.awt.Graphics2D.figura(silueta: Boolean) {
+        setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); fun c(v: Int) { color = if (silueta) Color.WHITE else Color(v) }
+        c(0x3B2417); fillOval(410, 170, 180, 200); c(0xE8B48C); fillRect(475, 350, 50, 60); fillOval(430, 200, 140, 180); c(0x3B2417); fillArc(425, 175, 150, 130, 0, 180)
+        c(0xC23B3B); fillRoundRect(380, 395, 240, 260, 90, 90); fillRoundRect(330, 410, 80, 230, 70, 70); fillRoundRect(590, 410, 80, 230, 70, 70); c(0xE8B48C); fillOval(338, 615, 60, 60); fillOval(602, 615, 60, 60)
+        c(0x26406B); fillRect(400, 640, 90, 210); fillRect(510, 640, 90, 210); fillRect(400, 620, 200, 60)
+        if (!silueta) { c(0x222222); fillOval(465, 275, 14, 16); fillOval(521, 275, 14, 16); stroke = java.awt.BasicStroke(5f); drawArc(472, 300, 56, 36, 200, 140) }
+    }
+    private fun retrato() = BufferedImage(1000, 900, BufferedImage.TYPE_INT_RGB).also { val g = it.createGraphics(); g.paint = java.awt.GradientPaint(0f, 0f, Color(0xBFD9C4), 0f, 900f, Color(0x7FA58A)); g.fillRect(0, 0, 1000, 900); g.color = Color(0x5E8068); for (n in 0..9) g.fillOval(n * 110 - 40, 60 + n % 3 * 50, 90, 130); g.figura(false); g.dispose() }
+    private val silueta by lazy { val m = BufferedImage(1000, 900, BufferedImage.TYPE_INT_RGB).also { val g = it.createGraphics(); g.figura(true); g.dispose() }; ZoneArea.of(1000, 900) { x, y -> (m.getRGB(x, y) and 255) / 255f }!! }
+    private fun tarde() = BufferedImage(1200, 900, BufferedImage.TYPE_INT_RGB).also { val g = it.createGraphics(); g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); g.paint = java.awt.GradientPaint(0f, 0f, Color(0x3D4E8A), 0f, 620f, Color(0xF7B267)); g.fillRect(0, 0, 1200, 900); g.color = Color(0xFFE3A3); g.fillOval(820, 380, 150, 150)
+        g.color = Color(0x47406B); g.fillPolygon(intArrayOf(0, 260, 520, 800, 1200, 1200, 0), intArrayOf(620, 380, 600, 430, 640, 900, 900), 7); g.color = Color(0x2C5F6E); g.fillRect(0, 640, 1200, 260); g.dispose() }
+    private fun archivo(im: BufferedImage, ext: String = "png") = File(AppDisk.temp(), "f-${System.nanoTime()}.$ext").also { it.parentFile.mkdirs(); ImageIO.write(im, ext, it) }.path.replace('\\', '/')
+
+    private fun montaje(cut: ZoneArea?): PhotoProject { val p = PhotoProjects.create(archivo(tarde()), "Tarde", 1000).getOrThrow(); val b = PhotoProjects.bringBack(p.id, archivo(retrato())).getOrThrow(); val hoja = PhotoLayers.page(1200, 900); val i = Designs.image(hoja, b.file, b.w, b.h).copy(id = 1); val f = cut?.let { PhotoCuts.write(PhotoProjects.path(p.id, "").trimEnd('/'), it) }
+        return p.copy(history = p.history.push(PhotoEdit(layers = hoja.copy(items = listOf(if (cut == null) i else i.cutTo(f, CutBox.of(cut)!!)))))).also { PhotoProjects.save(it).getOrThrow() } }
+    private fun capas(p: PhotoProject) = PhotoProjects.load(p.id).also { assertNull(it.problem) }.project!!.history.current
+    private val noche = ItemLight(exposure = -0.6f, contrast = 0.1f, saturation = -0.2f, warmth = 0.5f, tint = 0.3f)
+    private fun lisa(c: Int) = BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB).also { val g = it.createGraphics(); g.color = Color(c); g.fillRect(0, 0, 40, 40); g.dispose() }
+    /** El diseño de una sola foto, dibujado sobre [fondo] (null = nada). */
+    private fun pinta(im: BufferedImage, fondo: Long?, f: DesignItem.() -> DesignItem): BufferedImage { var r: BufferedImage? = null; runSkikoComposeUiTest(Size(100f, 100f), Density(1f)) { setContent { }; waitForIdle(); val pag = DesignPage(100, 100).copy(background = fondo, items = listOf(DesignItem(1, DesignKind.IMAGE, 50f, 50f, 60f, 60f, file = "a.png", fileW = im.width, fileH = im.height).f()))
+        val img = im.toComposeImageBitmap(); val b = DesignDraw.bitmap(pag, 100, 100, false, { img }) { error("sin textos") }; val m = b.toPixelMap(); r = BufferedImage(100, 100, BufferedImage.TYPE_INT_ARGB).also { o -> for (y in 0 until 100) for (x in 0 until 100) o.setRGB(x, y, m[x, y].toArgb()) } }; return r!! }
+    private fun lejos(a: Int, b: Int) = listOf(0, 8, 16, 24).maxOf { abs((a shr it and 255) - (b shr it and 255)) }
+
+    // ---- las cuentas
+
+    /** Los mismos números que da la foto de debajo con los mismos ajustes. */
+    @Test fun igualQueLaDeDebajo() { for (c in listOf(0x808080, 0xD04020, 0x2060A0, 0x101010, 0xF0F0E0)) for (l in listOf(noche, ItemLight(exposure = 1f), ItemLight(contrast = -0.7f), ItemLight(saturation = -1f), ItemLight(warmth = -1f, tint = 1f))) { val e = PhotoEdit(exposure = l.exposure, contrast = l.contrast, saturation = l.saturation, warmth = l.warmth, tone = PhotoTone(tint = l.tint))
+        val (r, g, b) = PhotoColor.apply(PhotoColor.matrix(e), (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f); val debe = Color((r * 255).roundToInt(), (g * 255).roundToInt(), (b * 255).roundToInt()).rgb; val sale = pinta(lisa(c), 0xFFFFFFFF) { copy(light = l) }.getRGB(50, 50); assertTrue(lejos(debe, sale) <= 2, "${Integer.toHexString(debe)} ${Integer.toHexString(sale)} $l") } }
+
+    @Test fun soloCambiaLaFoto() { val c = lisa(0x808080); val sin = pinta(c, 0xFF336699) { this }; val con = pinta(c, 0xFF336699) { copy(light = ItemLight(exposure = 1f)) }; assertEquals(sin.getRGB(5, 5), con.getRGB(5, 5)); assertTrue(lejos(sin.getRGB(50, 50), con.getRGB(50, 50)) > 60)
+        // Ni la sombra ni el contorno cambian de color, y lo que está medio transparente sigue igual de transparente.
+        val borde: DesignItem.() -> DesignItem = { copy(edge = 0.1f, edgeColor = 0xFF20C020) }; val b = pinta(c, 0xFFFFFFFF) { borde().copy(light = noche) }; assertTrue(lejos(0xFF20C020.toInt(), b.getRGB(17, 50)) <= 2); val medio = pinta(c, null) { copy(opacity = 0.5f, light = ItemLight(exposure = 1f)) }; assertTrue(abs((medio.getRGB(50, 50) ushr 24) - 128) <= 2); assertEquals(0, medio.getRGB(5, 5) ushr 24) }
+
+    /** Donde el recorte quitó el fondo no aparece nada, aunque la luz esté al máximo. */
+    @Test fun loRecortadoSigueSinVerse() { val im = BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB).also { val g = it.createGraphics(); g.color = Color(0x808080); g.fillRect(0, 0, 20, 40); g.color = Color(0x80, 0x80, 0x80, 0x80); g.fillRect(20, 0, 10, 40); g.dispose() }
+        for (l in listOf(ItemLight(exposure = 2f, contrast = -1f), ItemLight(contrast = 1f), noche)) { val sin = pinta(im, null) { this }; val con = pinta(im, null) { copy(light = l) }; for (x in listOf(30, 57, 75)) assertEquals(sin.getRGB(x, 50) ushr 24, con.getRGB(x, 50) ushr 24, "$x $l") } }
+
+    @Test fun limitesYGuardado() { assertNull(ItemLight().sane()); assertNull(ItemLight(Float.NaN, Float.POSITIVE_INFINITY).sane()); assertEquals(ItemLight(2f, -1f, 1f, 1f, -1f), ItemLight(9f, -9f, 9f, 9f, -9f).sane()); val i = DesignItem(1, DesignKind.IMAGE, 0f, 0f, 9f, 9f, file = "a.png", fileW = 9, fileH = 9, light = noche)
+        assertEquals(noche, Designs.sane(i).light); assertNull(Designs.sane(i.copy(file = null)).light); assertNull(Designs.sane(i.copy(kind = DesignKind.SHAPE)).light); assertTrue(i.fresh && !i.copy(light = null).fresh); assertTrue(ItemTool.LIGHT in i.tools() && ItemTool.LIGHT in i.tools(mixes = false) && ItemTool.LIGHT !in i.copy(file = null).tools()); assertTrue(ItemTool.LIGHT !in DesignItem(1, DesignKind.TEXT, 0f, 0f, 9f, 9f, text = "a").tools())
+        assertNull(ItemLight(exposure = 0.1f + 0.1f + 0.1f - 0.1f - 0.1f - 0.1f).sane())
+        // La foto nueva lo conserva; un recorte copiado con otra luz ya no es el mismo.
+        assertEquals(noche, i.with(DesignImage("b.png", 5, 5)).light)
+        val p = montaje(silueta); val q = p.copy(history = p.history.push(p.history.current.let { e -> e.copy(layers = e.layers!!.edit(1) { it.copy(light = noche) }) })); PhotoProjects.save(q).getOrThrow(); assertEquals(noche, capas(p).layers!!.items.single().light); assertEquals(5, q.needs); assertTrue(File(PhotoProjects.path(p.id, "")).listFiles()!!.filter { it.extension == "json" }.any { Regex("\"version\"\\s*:\\s*5\\b").containsMatchIn(it.readText()) }) }
+
+    // ---- la pantalla
+
+    private fun en(s: Screen, w: Int = 390, alto: Int = 844, letra: Float = 1f, tema: String = "emerald", px: Float = 1f, block: SkikoComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(w * px, alto * px), Density(px, letra)) {
+        val store = Store().apply { update { it.copy(themeKey = tema, animationsOn = false) } }; setContent { EnHiloInterfaz { AllThisIosApp(store, s) } }; waitForIdle(); block() }
+    private fun SkikoComposeUiTest.hay(t: String) = onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()
+    private fun SkikoComposeUiTest.espera(t: String) = waitUntil(timeoutMillis = 15_000) { hay(t) }
+    private fun SkikoComposeUiTest.toca(t: String) { val n = onNodeWithTag(t); runCatching { n.performScrollTo() }; n.performClick(); waitForIdle() }
+    private fun SkikoComposeUiTest.pon(t: String, v: Float) { val n = onNodeWithTag(t); runCatching { n.performScrollTo() }; n.performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; waitForIdle() }
+
+    /** Mover, dar un paso, quitar uno, quitar todos y deshacer: cada cosa es un solo paso y queda guardada. */
+    @Test fun enElEditorDeFotos() { val p = montaje(silueta); fun luz() = capas(p).layers!!.items.single().light;
+        en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); onNodeWithTag("diseno-luz-quitar").assertIsNotEnabled(); pon("diseno-luz-exposure", -1f); assertEquals(ItemLight(exposure = -1f), luz()); onNodeWithTag("diseno-luz-exposure-valor").assertTextEquals("−50")
+        toca("diseno-luz-warmth-mas"); assertEquals(0.05f, luz()!!.warmth, 0.001f); toca("diseno-luz-exposure-quitar"); assertEquals(0f, luz()!!.exposure); toca("diseno-luz-quitar"); assertNull(luz()); toca("editor-deshacer"); assertEquals(0.05f, luz()!!.warmth, 0.001f); toca("editor-deshacer"); assertEquals(-1f, luz()!!.exposure); repeat(2) { toca("editor-deshacer") }; assertNull(luz()); toca("editor-rehacer"); assertEquals(ItemLight(exposure = -1f), luz())
+        toca("editor-listo"); toca("diseno-h-content"); assertTrue(hay("diseno-cambiar-luz")) }; assertTrue(PhotoProjects.intact(p)) }
+
+    /** Lo exportado lleva la misma luz: el jersey cambia y la foto de detrás no. */
+    @Test fun saleAlExportar() { val p = montaje(silueta); fun sale(): BufferedImage { val q = PhotoProjects.load(p.id).project!!; var r: BufferedImage? = null; runSkikoComposeUiTest(Size(100f, 100f), Density(1f)) { var ink: LayerInk? = null; setContent { ink = LayerInk(LocalFontFamilyResolver.current) }; waitForIdle(); val o = runBlocking { PhotoExport.render(q, ExportSize.FULL, ExportQuality.HIGH, ink = ink) }; assertNull(o.error); r = ImageIO.read(File(o.path!!)) }; return r!! }
+        val uno = sale(); en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); pon("diseno-luz-saturation", -1f) }; val dos = sale(); val i = capas(p).layers!!.items.single(); val k = uno.width / capas(p).layers!!.width.toFloat(); val x = (i.x * k).toInt(); val y = (i.y * k).toInt()
+        val c = dos.getRGB(x, y); assertTrue(abs((c shr 16 and 255) - (c and 255)) < 12, "el jersey, en gris"); assertTrue(lejos(uno.getRGB(x, y), c) > 60); for ((a, b) in listOf(10 to 10, uno.width - 10 to uno.height - 10)) assertTrue(lejos(uno.getRGB(a, b), dos.getRGB(a, b)) < 8, "$a $b") }
+
+    @Test fun enUnDiseno() { val d = DesignProjects.create("Montaje", 1080, 1080, 1000).getOrThrow(); val img = DesignProjects.addImage(d.id, archivo(retrato())).getOrThrow(); DesignProjects.save(d.copy(history = d.history.push(d.page.copy(items = listOf(Designs.image(d.page, img.file, img.width, img.height).copy(id = 1)))))).getOrThrow()
+        fun luz() = DesignProjects.load(d.id).project!!.page.items.single().light;
+        en(Screen.Design(d.id)) { espera("diseno-lienzo"); val s = onNodeWithTag("diseno-lienzo").fetchSemanticsNode().size; onNodeWithTag("diseno-lienzo").performTouchInput { click(Offset(s.width / 2f, s.height / 2f)) }; waitForIdle(); espera("diseno-elegido"); toca("diseno-h-light"); pon("diseno-luz-contrast", 0.5f); assertEquals(ItemLight(contrast = 0.5f), luz()); toca("diseno-deshacer"); assertNull(luz()) } }
+
+    @Test fun capturas() { Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null)
+        fun SkikoComposeUiTest.foto(n: String) { Thread.sleep(700); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onAllNodes(isRoot())[0].captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+        for ((w, alto, letra, tema) in listOf(listOf(320, 568, 1f, "emerald"), listOf(430, 932, 1f, "obsidian"), listOf(320, 568, 2f, "sage"), listOf(430, 932, 2f, "emerald"))) { val n = "${w}_${((letra as Float) * 100).toInt()}"; val p = montaje(silueta)
+            en(Screen.PhotoProject(p.id), w as Int, alto as Int, letra, tema as String, 2f) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); foto("${n}_1_antes"); pon("diseno-luz-exposure", -0.7f); pon("diseno-luz-saturation", -0.15f); pon("diseno-luz-warmth", 0.8f); pon("diseno-luz-tint", 0.5f); onNodeWithTag("diseno-luz-exposure").performScrollTo(); foto("${n}_2_despues"); onNodeWithTag("diseno-luz-quitar").performScrollTo(); foto("${n}_3_final") } } }
+}

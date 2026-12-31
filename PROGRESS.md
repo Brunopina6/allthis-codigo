@@ -1,5 +1,13 @@
 # Progreso
 
+## 31-dic-2026 · Fotomontaje M3, primera parte: luz, color, sombras y reflejo de cada foto (hecho en el PC)
+- **Recorrido:** se toca una foto puesta encima, en Foto, Diseño o Vídeo. «Luz y color»: luz, contraste, saturación, temperatura y tinte solo de ella. «Suelo»: sombra tumbada, sombra de apoyo bajo los pies y reflejo, con su fuerza, dirección, difuminado y la altura del suelo. Todo sigue la silueta del recorte, se deshace y se quita.
+- **Cómo se hace:** las cuentas de color son las mismas que las de la foto de debajo. El suelo sale del propio dibujo y queda recto aunque la foto esté girada. Se pisa donde acaba lo recortado, no donde acaba su marco. No cambia ningún archivo de foto ni hace falta otra versión del proyecto.
+- **Pruebas:** `LuzDeCapaTest`, 8, y `SueloTest`, 14; con ellas, las 82 clases que toca AllEdit y las cinco del fotomontaje que van aparte, sin fallos, y compilación de iOS correcta (dispositivo y simulador). La batería completa, sin pasar todavía. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Revisión independiente:** once avisos, corregidos. Los principales: en un vídeo, la sombra asomaba antes que la persona al entrar desde un lado y la cortina la cortaba con la foto girada; y en recortes pequeños los pies no tocaban el suelo.
+- **Límites:** todo a mano; nada adivina de dónde viene la luz. Altas luces, sombras y curvas siguen siendo solo de la foto de debajo. En un PNG con margen transparente hay que subir el suelo a mano. Se comprobó en el PC, no en iOS; en el iPhone falta medir la fluidez, porque con todo encendido la foto se dibuja cuatro veces.
+- **Falta de M3:** la perspectiva de cada foto.
+
 ## 31-dic-2026 · Fotomontaje M2, tercera parte: cambiar la foto de abajo (hecho en el PC; M2 completo salvo el iPhone)
 - **Recorrido:** en una foto, «Capas» o «Retoque» → «Cambiar foto». La nueva llena el mismo marco, se coloca con el dedo o con los mandos, y los recortes, textos y demás capas se quedan donde estaban. Pintando se recupera la de antes por partes. Se deshace o se quita. En una capa recortada, «Cambiar la foto» avisa de que la nueva entra entera.
 - **Cómo se hace:** la foto original del proyecto no cambia. La nueva es una zona que la tapa, con lo que ya había: no hace falta otra versión del proyecto.

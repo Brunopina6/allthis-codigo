@@ -116,7 +116,7 @@ fun VideoEdit.wholeLayer(id: Int) = spanned(id) { it.copy(length = VideoSpan.END
 /** Qué se ve encima, y cuándo. [page]: con la forma del vídeo ([sheet]), para que lo que entra desde fuera lo haga desde su borde. [frame]: empiezan y acaban justo en un fotograma, el mismo en la vista y en el archivo. */
 internal fun VideoEdit.over(frame: Long, page: DesignPage? = layers?.page): List<VideoPlan.Over> {
     val l = layers ?: return emptyList()
-    return l.page.items.mapNotNull { i -> val s = l.span(i.id) ?: return@mapNotNull null; val (a, b) = framed(startOf(s), endOf(s), frame); if (i.empty || b <= a) null else VideoPlan.Over(i.id, a, b - a, s.motion?.let { page?.takeIf { p -> p.item(i.id) != null }?.let { p -> LayerMove(it, p.boxOf(i.id), p.width, p.height) } }) }
+    return l.page.items.mapNotNull { i -> val s = l.span(i.id) ?: return@mapNotNull null; val (a, b) = framed(startOf(s), endOf(s), frame); if (i.empty || b <= a) null else VideoPlan.Over(i.id, a, b - a, s.motion?.let { page?.takeIf { p -> p.item(i.id) != null }?.let { p -> LayerMove(it, p.boxOf(i.id), p.width, p.height, p.seenOf(i.id)) } }) }
 }
 /** De [from] a [to], llevado a los fotogramas en los que se ve. */
 internal fun VideoEdit.framed(from: Long, to: Long, frame: Long): Pair<Long, Long> {

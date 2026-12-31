@@ -75,6 +75,7 @@ import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
+import com.allthis.ios.data.ItemLight
 import com.allthis.ios.data.TopMix
 import com.allthis.ios.data.withGroup
 import com.allthis.ios.data.ExportQuality
@@ -85,7 +86,7 @@ import kotlin.math.roundToInt
 
 // Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
 
-internal enum class ItemTool(val label: String) { CONTENT("Contenido"), CUT("Recortar"), FONT("Letra"), WORDS("Palabras"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), EFFECTS("Efectos"), OPACITY("Opacidad"), MIX("Mezcla"), STYLE("Estilo") }
+internal enum class ItemTool(val label: String) { CONTENT("Contenido"), CUT("Recortar"), LIGHT("Luz y color"), FONT("Letra"), WORDS("Palabras"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), EFFECTS("Efectos"), FLOOR("Suelo"), OPACITY("Opacidad"), MIX("Mezcla"), STYLE("Estilo") }
 
 @Composable
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
@@ -198,7 +199,7 @@ internal fun ItemPanel(
 }
 
 /** Las herramientas que sirven para este objeto. */
-internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX -> mixes; ItemTool.CUT -> kind == DesignKind.IMAGE && !empty; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
+internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX -> mixes; ItemTool.CUT, ItemTool.LIGHT, ItemTool.FLOOR -> kind == DesignKind.IMAGE && !empty; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
 internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> if (i.code != null) "Código" else if (i.trace != null) "Trazo" else if (i.art != null) "Dibujo" else "Forma" }
 
 /** Los mandos de una herramienta. */
@@ -213,6 +214,7 @@ internal fun ItemToolPanel(
         ItemTool.CONTENT -> if (i.kind == DesignKind.IMAGE) {
             SubtleButton(if (adding) "Trayendo la foto…" else if (i.empty) "Elegir una foto" else "Cambiar la foto", { if (!adding) onPhoto() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-foto"), icon = AllThisIcons.Photo)
             if (i.cut != null) Text("La foto nueva entra entera en este marco, sin el recorte. Después puedes recortarla.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("diseno-cambiar-recortada"))
+            listOfNotNull("«Luz y color»".takeIf { i.light != null }, "«Suelo»".takeIf { i.floor?.acts == true }).takeIf { it.isNotEmpty() }?.let { l -> DesignHint("La foto nueva llevará los mismos cambios de ${l.joinToString(" y de ")}.", Modifier.testTag("diseno-cambiar-luz")) }
             ShapeStrip(DesignShape.entries - DesignShape.LINE, i.shape, { "diseno-marco-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
             if (!i.empty) {
                 EditorSlider("Acercar", i.zoom, 1f..5f, "${(i.zoom * 100).roundToInt()} %", 1f, "diseno-foto-zoom", { n -> change { it.copy(zoom = n) } }, commit, reset = "Al 100 %", resetLabel = "Quitar el acercamiento", step = 0.05f)
@@ -248,6 +250,7 @@ internal fun ItemToolPanel(
             if (i.cut != null) CopyCut(i, i.cut, onCopy)
             if (i.cut != null) SubtleButton("Quitar el recorte", { set { it.cutTo(null, CutBox.ALL) } }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-quitar"), icon = AllThisIcons.Delete)
         }
+        ItemTool.LIGHT -> LightPanel(i, change, commit)
         ItemTool.FONT -> FontPanel(i, saved, change, commit)
         ItemTool.WORDS -> WordsPanel(i, used, ::set)
         ItemTool.MIX -> { ToolChips(TopMix.entries, i.mix, { it.label }, { "diseno-mezcla-${it.name.lowercase()}" }, { m -> set { it.copy(mix = m) } }); DesignHint(i.mix.what, Modifier.testTag("diseno-mezcla-que")) }
@@ -290,8 +293,22 @@ internal fun ItemToolPanel(
             EditorSlider("Arriba o abajo", i.y, minOf(0f, saved.y)..maxOf(p.height.toFloat(), saved.y), "${i.y.roundToInt()} px", i.y, "diseno-y", { n -> change { it.copy(y = n) } }, commit, reset = null, step = 1f)
         }
         ItemTool.EFFECTS -> EffectsPanel(i, used, change, commit)
+        ItemTool.FLOOR -> FloorPanel(i, change, commit)
         ItemTool.OPACITY -> EditorSlider("Opacidad", i.opacity, 0f..1f, "${(i.opacity * 100).roundToInt()} %", 1f, "diseno-opacidad", { n -> change { it.copy(opacity = n) } }, commit, reset = "Al 100 %", resetLabel = "Opacidad al 100 %", step = 0.01f)
     }
+}
+
+/** Los cinco ajustes de una foto puesta encima. Los que no son una sola cuenta por color (altas luces, sombras, curvas) siguen siendo solo de la foto de debajo. */
+private enum class LightTool(val label: String, val limit: Float, val get: (ItemLight) -> Float, val set: ItemLight.(Float) -> ItemLight) {
+    EXPOSURE("Luz", ItemLight.EXPOSURE, { it.exposure }, { copy(exposure = it) }), CONTRAST("Contraste", 1f, { it.contrast }, { copy(contrast = it) }), SATURATION("Saturación", 1f, { it.saturation }, { copy(saturation = it) }),
+    WARMTH("Temperatura", 1f, { it.warmth }, { copy(warmth = it) }), TINT("Tinte", 1f, { it.tint }, { copy(tint = it) }) }
+
+@Composable
+private fun LightPanel(i: DesignItem, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
+    DesignHint("Cambia solo esta foto. Úsalo para que su luz y sus colores se parezcan a los de lo que tiene detrás.", Modifier.testTag("diseno-luz-que"))
+    val l = i.light ?: ItemLight()
+    LightTool.entries.forEach { t -> EditorSlider(t.label, t.get(l), -t.limit..t.limit, signed((t.get(l) / t.limit * 100).roundToInt()), 0f, "diseno-luz-${t.name.lowercase()}", { v -> change { it.copy(light = t.set(it.light ?: ItemLight(), v).sane()) } }, commit, step = t.limit * 0.05f) }
+    SubtleButton("Quitar los cambios de luz y color", { change { it.copy(light = null) }; commit() }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-luz-quitar"), enabled = i.light != null)
 }
 
 /** Una de dos cosas. Con letra grande, la segunda baja a otra línea en vez de aplastarse. */

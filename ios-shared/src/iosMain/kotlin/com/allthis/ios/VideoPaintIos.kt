@@ -89,7 +89,7 @@ internal class VideoStamps(private val draw: VideoDraw, private val width: Int, 
         // Agrandada ya a su medida, con su sitio contado desde abajo a la izquierda, como lo demás.
         else { val p = draw.loose(k.ids[0], width, height, k.by) ?: throw IllegalStateException("capas"); val high = (height / p.scale).roundToInt(); val grow = CGAffineTransformMakeScale(width / (width / p.scale).roundToInt().toDouble(), height / high.toDouble()); val raw = p.stamps.map { z -> if (z.px.isEmpty()) null else image(z, high) }; val sheets = if (p.scale == 1f) raw else raw.map { it?.imageByApplyingTransform(grow) }; Made(sheets.firstNotNullOfOrNull { it },
             // Los puntos ya no hacen falta: solo dónde va y sus trozos.
-            VideoPiece(emptyList(), p.scale, p.x, p.y, p.angle, p.cuts, p.halfW, p.halfH), sheets, raw, grow) } }
+            VideoPiece(emptyList(), p.scale, p.x, p.y, p.angle, p.cuts, p.area), sheets, raw, grow) } }
     /** Null si no se ha podido dibujar. */
     fun get(ids: List<Int>, moving: Boolean = false, by: MovePart? = null): Made? { lock.lock(); try { return made[Key(ids, moving, by)] } catch (_: Throwable) { return null } finally { lock.unlock() } }
     private fun image(s: VideoStamp, height: Int): CIImage {
@@ -299,7 +299,7 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         fun about(x: Double, y: Double, q: LayerPose, k: Double) = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-x, -y), CGAffineTransformMakeScale(q.sx.toDouble(), q.sy.toDouble())), CGAffineTransformMakeRotation(-q.angle * PI / 180)), CGAffineTransformMakeTranslation(x + q.dx * k, y - q.dy * k))
         fun spun(by: Double) = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeTranslation(-cx, -cy), CGAffineTransformMakeRotation(by)), CGAffineTransformMakeTranslation(cx, cy))
         val straight = if (p.angle == 0f) sheets else sheets.map { it?.imageByApplyingTransform(spun(-turn)) }; val whole = about(px, py, step.whole, at)
-        return step.bits(p.cuts, p.halfW, p.halfH).mapNotNull { b -> val c = b.cut; val n = VideoPiece.sheet(c); val img = sheets[n] ?: return@mapNotNull null
+        return step.bits(p.cuts, p.area).mapNotNull { b -> val c = b.cut; val n = VideoPiece.sheet(c); val img = sheets[n] ?: return@mapNotNull null
             // Sin trozos no hace falta enderezarla para cortarla: se dibuja una sola vez.
             val own = if (c == null) about(cx, cy, b.pose, 1.0).let { if (p.angle == 0f || b.pose == LayerPose.REST) it else CGAffineTransformConcat(CGAffineTransformConcat(spun(-turn), it), spun(turn)) } else about(cx + c.x, cy - c.y, b.pose, 1.0).let { if (p.angle == 0f) it else CGAffineTransformConcat(it, spun(turn)) }
             // A píxeles enteros: cada trozo acaba justo donde empieza el siguiente.

@@ -17,6 +17,7 @@ import com.allthis.ios.data.LayerPose
 import com.allthis.ios.data.LayerStep
 import com.allthis.ios.data.MovePart
 import com.allthis.ios.data.reach
+import com.allthis.ios.data.span
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -77,8 +78,8 @@ private fun DrawTransform.pose(p: LayerPose, x: Float, y: Float) { translate(x +
 
 /** El objeto [i] en el momento [step] de su animación, que gira y se amplía sobre ([cx], [cy]). [draw] lo dibuja quieto en su sitio, entero o solo una de sus medias hojas; [halves], si sabe hacerlo. En el archivo lo hace Core Image con las mismas cuentas ([com.allthis.ios.data.VideoPiece]). */
 internal fun DrawScope.moved(i: DesignItem, step: LayerStep, cx: Float, cy: Float, text: () -> TextLayoutResult, halves: Boolean, draw: DrawScope.(half: Int) -> Unit) {
-    val far = i.reach; val halfW = i.w / 2 + far; val halfH = i.h / 2 + far; val cuts = if (step.by != null && i.kind == DesignKind.TEXT) TextCuts.of(i, text(), step.by, halves) else emptyList(); val big = halfW + halfH
-    for (b in step.bits(cuts, halfW, halfH)) withTransform({
+    val area = i.span; val cuts = if (step.by != null && i.kind == DesignKind.TEXT) TextCuts.of(i, text(), step.by, halves) else emptyList(); val big = maxOf(-area.left, area.right) + maxOf(-area.top, area.bottom)
+    for (b in step.bits(cuts, area)) withTransform({
         pose(step.whole, cx, cy); translate(i.x, i.y); rotate(i.rotation, Offset.Zero); pose(b.pose, b.cut?.x ?: 0f, b.cut?.y ?: 0f); b.cut?.let { clipRect(it.left, it.top, it.right, it.bottom) }; rotate(-i.rotation, Offset.Zero); translate(-i.x, -i.y)
     }) { val a = (step.whole.alpha * b.pose.alpha).coerceIn(0f, 1f); val n = b.cut?.half ?: 0; if (a >= 0.999f) draw(n) else { drawContext.canvas.saveLayer(Rect(i.x - big, i.y - big, i.x + big, i.y + big), Paint().apply { alpha = a }); draw(n); drawContext.canvas.restore() } }
 }

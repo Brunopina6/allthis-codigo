@@ -36,7 +36,8 @@ import com.allthis.ios.data.captionLayer
 import com.allthis.ios.data.MovePart
 import com.allthis.ios.data.VideoPiece
 import com.allthis.ios.data.VideoStamp
-import com.allthis.ios.data.reach
+import com.allthis.ios.data.span
+import com.allthis.ios.data.spread
 import kotlinx.coroutines.yield
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -82,16 +83,16 @@ internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk 
             val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }; return sides to if (pixels > IMAGE_BUDGET) sqrt(IMAGE_BUDGET / pixels) else 1.0 }
         val least = together.map { l -> l.filter { it !in lines } }.distinct().minOfOrNull { needs(it, w, h).second } ?: 1.0
         // Cada una que se mueve va en su dibujo, entero aunque se salga y a la medida más grande que alcance: si las de un tramo y el siguiente, que se guardan a la vez, no caben juntas, se dibujan más pequeñas y se agrandan al ponerlas.
-        val f = PhotoLayers.place(p, w, h); fun extent(i: DesignItem): Pair<Float, Float> { val far = 2 * i.reach; return i.copy(w = i.w + far, h = i.h + far).halfBounds() }
-        val small = mutableMapOf<Int, Float>(); for (l in if (loose.size < 2) loose else loose.zipWithNext { a, b -> a + b }) { val on = p.items.filter { it.id in l }; val all = on.sumOf { i -> extent(i).let { (a, b) -> val z = zoom[i.id] ?: 1f; 4.0 * a * b * f.k * f.k * z * z * (if (i.id in halves) 2 else 1) } }; val s = if (all > MOVING_BUDGET) sqrt(MOVING_BUDGET / all).toFloat() else 1f; for (i in on) small[i.id] = min(small[i.id] ?: Float.MAX_VALUE, s * (zoom[i.id] ?: 1f)) }
+        val f = PhotoLayers.place(p, w, h)
+        val small = mutableMapOf<Int, Float>(); for (l in if (loose.size < 2) loose else loose.zipWithNext { a, b -> a + b }) { val on = p.items.filter { it.id in l }; val all = on.sumOf { i -> i.spread.let { a -> val z = zoom[i.id] ?: 1f; a.w.toDouble() * a.h * f.k * f.k * z * z * (if (i.id in halves) 2 else 1) } }; val s = if (all > MOVING_BUDGET) sqrt(MOVING_BUDGET / all).toFloat() else 1f; for (i in on) small[i.id] = min(small[i.id] ?: Float.MAX_VALUE, s * (zoom[i.id] ?: 1f)) }
         val odd = listOfNotNull(LayerInk.fontless(p), if (small.any { (n, s) -> s < 0.95f * (zoom[n] ?: 1f) }) "Donde se mueven a la vez varias cosas grandes, lo hacen con menos detalle para que quepan en la memoria." else null, if (least < 0.95) "Donde coinciden varias fotos encima, salen al ${(least * 100).toInt()} % de su detalle para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }
         /** La capa [id] sola. Null si no se puede leer su foto. */
         fun piece(id: Int, w: Int, h: Int, by: MovePart?): VideoPiece? { val i = p.item(id) ?: return null; val s = small[id] ?: 1f; val fw = (w * s).roundToInt().coerceAtLeast(1); val fh = (h * s).roundToInt().coerceAtLeast(1); val at = PhotoLayers.place(p, fw, fh)
-            val (a, b) = extent(i); val x0 = floor(at.left + (i.x - a) * at.k).toInt() - 1; val y0 = floor(at.top + (i.y - b) * at.k).toInt() - 1; val x1 = ceil(at.left + (i.x + a) * at.k).toInt() + 1; val y1 = ceil(at.top + (i.y + b) * at.k).toInt() + 1
+            val a = i.spread; val x0 = floor(at.left + (i.x + a.left) * at.k).toInt() - 1; val y0 = floor(at.top + (i.y + a.top) * at.k).toInt() - 1; val x1 = ceil(at.left + (i.x + a.right) * at.k).toInt() + 1; val y1 = ceil(at.top + (i.y + a.bottom) * at.k).toInt() + 1
             val area = InkArea(fw, fh, x0, y0, x1 - x0, y1 - y0); val images = mutableMapOf<String, ImageBitmap>(); val q = p.copy(items = listOf(i))
             try { val (sides, fit) = needs(listOf(id), fw, fh); if (sides.any { (f, n) -> DesignImages.load(folder, f, (n * fit).toInt().coerceAtLeast(1), "-video")?.also { images[f.key] = it } == null }) return null
                 val k = at.k / s; val two = halves[id]; val cuts = texts[id]?.let { TextCuts.of(i, it, by, two != null) }.orEmpty(); val each = if (two != null && cuts.any { it.half > 0 }) two.map { texts + (id to it) } else listOf(texts)
-                return VideoPiece(each.map { t -> VideoTone.stamp(InkRows(q, area, t, images::get), area.w, area.h).let { VideoStamp(it.x + x0, it.y + y0, it.w, it.h, it.px) } }, 1 / s, (at.left + i.x * at.k) / s, (at.top + i.y * at.k) / s, i.rotation, cuts.map { it.times(k) }, (i.w / 2 + i.reach) * k, (i.h / 2 + i.reach) * k)
+                return VideoPiece(each.map { t -> VideoTone.stamp(InkRows(q, area, t, images::get), area.w, area.h).let { VideoStamp(it.x + x0, it.y + y0, it.w, it.h, it.px) } }, 1 / s, (at.left + i.x * at.k) / s, (at.top + i.y * at.k) / s, i.rotation, cuts.map { it.times(k) }, i.span.times(k))
             } finally { images.values.forEach { it.release() } } }
         return VideoDraw(::piece) { ids: List<Int>, w: Int, h: Int ->
             // Solo las de este tramo, y se sueltan al acabar el dibujo: el vídeo también ocupa.

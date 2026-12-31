@@ -42,14 +42,17 @@ data class VideoMotion(val enter: MotionKind? = null, val enterLong: Long = SHOR
     /** En el fotograma [t] está moviéndose. */
     fun moves(t: Long, length: Long, frame: Long): Boolean { val (a, b) = times(length); return loop != null || keys.moves(t) || enter != null && t + frame / 2 < a || leave != null && t + frame / 2 > length - b }
 
-    /** Cómo está en el fotograma [t], contando desde que aparece. [box]: lo que ocupa ella, o el conjunto que va con ella, en una página de [w] × [h]. */
-    fun step(t: Long, length: Long, frame: Long, box: DesignBox, w: Int, h: Int): LayerStep { val (a, b) = times(length); val at = t + frame / 2
+    /** Cómo está en el fotograma [t], contando desde que aparece. [box]: lo que ocupa ella, o el conjunto que va con ella, en una página de [w] × [h]; [seen], con lo que dejan en el suelo. */
+    fun step(t: Long, length: Long, frame: Long, box: DesignBox, w: Int, h: Int, seen: DesignBox = box): LayerStep { val (a, b) = times(length); val at = t + frame / 2
         // De 0, sin entrar, a 1, en su sitio; al irse, al revés.
         val inside = if (enter != null && at < a) (at / a.toFloat()).coerceIn(0f, 1f) else null; val away = if (leave != null && at > length - b) ((length - at) / b.toFloat()).coerceIn(0f, 1f) else null
         val k = if (away != null) leave!! else if (inside != null) enter!! else null; val p = away ?: inside ?: 1f; val out = away != null; val real = t / VideoTime.SECOND.toDouble() * pace
         // Lo que entra desde fuera cuenta con dónde lo dejan sus puntos y lo grande que es ahí.
         val key = keys.keyAt(t)?.takeIf { !it.rests }?.pose(w, h); val where = if (key == null) box else { val r = key.angle * PI / 180; val c = abs(cos(r)).toFloat(); val s = abs(sin(r)).toFloat(); val hw = (box.w * c + box.h * s) / 2 * key.sx; val hh = (box.w * s + box.h * c) / 2 * key.sy; DesignBox(box.x + key.dx - hw, box.y + key.dy - hh, box.x + key.dx + hw, box.y + key.dy + hh) }
-        val whole = (k?.let { whole(it, p, out, where, w, h) } ?: LayerPose.REST).with(loop?.let { going(it, real, min(w, h).toFloat()) } ?: LayerPose.REST).with(key ?: LayerPose.REST)
+        // Girada por sus puntos, la sombra puede asomar por cualquier lado.
+        val before = box.left - seen.left; val after = seen.right - box.right; val most = maxOf(before, after, box.top - seen.top, seen.bottom - box.bottom); val turned = key != null && key.angle != 0f; val grown = if (key == null) 1f else max(key.sx, key.sy)
+        val from = DesignBox(where.left - (if (turned) most else before) * grown, where.top, where.right + (if (turned) most else after) * grown, where.bottom)
+        val whole = (k?.let { whole(it, p, out, from, w, h) } ?: LayerPose.REST).with(loop?.let { going(it, real, min(w, h).toFloat()) } ?: LayerPose.REST).with(key ?: LayerPose.REST)
         if (k?.part != null) return LayerStep(whole, k.part) { n, m, high, wide -> part(k, p, out, n, m, high, wide) }
         // Con la cortina a medias se corta el conjunto entero, no sus letras; la ola aún no ha empezado.
         if (loop?.part == null || k == MotionKind.WIPE) return LayerStep(whole)
@@ -129,14 +132,15 @@ enum class MotionPart(val label: String) { ENTER("Entrada"), LOOP("Continua"), L
 
 /** Un momento de una animación: [whole], toda la capa, sobre el centro del conjunto; con [by], además cada trozo por su cuenta. */
 class LayerStep(val whole: LayerPose, val by: MovePart? = null, private val part: (n: Int, of: Int, high: Float, wide: Float) -> LayerPose = { _, _, _, _ -> LayerPose.REST }) {
-    /** Lo que hay que dibujar, sin lo que no se ve. [cuts]: los trozos del texto, en el orden en que se leen; vacío si no se puede partir. [halfW] y [halfH]: hasta dónde llega el dibujo desde su centro. Los que están quietos y seguidos van juntos: cuesta menos y no hay juntas. Los de media hoja, no: cada uno sale de la suya. */
-    fun bits(cuts: List<LayerCut>, halfW: Float, halfH: Float): List<LayerBit> {
+    fun bits(cuts: List<LayerCut>, halfW: Float, halfH: Float) = bits(cuts, LayerCut(-halfW, -halfH, halfW, halfH))
+    /** Lo que hay que dibujar, sin lo que no se ve. [cuts]: los trozos del texto, en el orden en que se leen; vacío si no se puede partir. [area]: hasta dónde llega el dibujo desde su centro. Los que están quietos y seguidos van juntos: cuesta menos y no hay juntas. Los de media hoja, no: cada uno sale de la suya. */
+    fun bits(cuts: List<LayerCut>, area: LayerCut): List<LayerBit> { val high = area.bottom - area.top; val wide = area.right - area.left
         if (whole.gone) return emptyList()
-        if (whole.from > 0f || whole.to < 1f) return listOf(LayerBit(LayerCut(-halfW + 2 * halfW * whole.from, -halfH, -halfW + 2 * halfW * whole.to, halfH), LayerPose.REST))
+        if (whole.from > 0f || whole.to < 1f) return listOf(LayerBit(LayerCut(area.left + wide * whole.from, area.top, area.left + wide * whole.to, area.bottom), LayerPose.REST))
         if (by == null) return listOf(LayerBit(null, LayerPose.REST))
-        if (cuts.size < 2) return part(0, 1, halfH * 2, halfW * 2).let { if (it.gone) emptyList() else listOf(LayerBit(null, it)) }
+        if (cuts.size < 2) return part(0, 1, high, wide).let { if (it.gone) emptyList() else listOf(LayerBit(null, it)) }
         val out = mutableListOf<LayerBit>(); var still = 0
-        cuts.forEachIndexed { n, c -> val p = part(n, cuts.size, c.high, halfW * 2); if (p.gone) return@forEachIndexed; val was = out.lastOrNull(); val o = was?.cut
+        cuts.forEachIndexed { n, c -> val p = part(n, cuts.size, c.high, wide); if (p.gone) return@forEachIndexed; val was = out.lastOrNull(); val o = was?.cut
             if (p == LayerPose.REST && c.half == 0) still++
             out += if (p == LayerPose.REST && was?.pose == LayerPose.REST && o != null && c.half == 0 && o.row == c.row && (abs(o.right - c.left) < 0.01f || abs(o.left - c.right) < 0.01f)) { out.removeAt(out.lastIndex); LayerBit(LayerCut(min(o.left, c.left), c.top, max(o.right, c.right), c.bottom, c.row), p) } else LayerBit(c, p) }
         return if (still == cuts.size) listOf(LayerBit(null, LayerPose.REST)) else out
@@ -145,9 +149,9 @@ class LayerStep(val whole: LayerPose, val by: MovePart? = null, private val part
 
 /** Hay alguna moviéndose en ese tramo. */
 val VideoShot.lively get() = moving.isNotEmpty()
-/** La animación de una capa del montaje: [box], lo que ocupa ella o su conjunto en una página de [w] × [h]. */
-data class LayerMove(val motion: VideoMotion, val box: DesignBox, val w: Int, val h: Int) {
-    fun step(t: Long, length: Long, frame: Long) = motion.step(t, length, frame, box, w, h)
+/** La animación de una capa del montaje: [box], lo que ocupa ella o su conjunto en una página de [w] × [h]; [seen], con lo que dejan en el suelo. */
+data class LayerMove(val motion: VideoMotion, val box: DesignBox, val w: Int, val h: Int, val seen: DesignBox = box) {
+    fun step(t: Long, length: Long, frame: Long) = motion.step(t, length, frame, box, w, h, seen)
 }
 /** Cómo está en el momento [t] del resultado; null si no lleva animación. */
 fun VideoPlan.Over.step(t: Long, frame: Long): LayerStep? = move?.step(t - start, length, frame)
@@ -162,14 +166,14 @@ fun VideoEdit.motionOf(id: Int?): VideoMotion? = unitOf(id)?.span?.motion
 /** Las demás capas llevan la misma animación que [id]. Los puntos no: cada una sigue por su camino. */
 fun VideoEdit.motionAll(id: Int): VideoEdit { val l = layers ?: return this; val m = motionOf(id); return copy(layers = l.copy(spans = l.spans.map { it.copy(motion = (m ?: VideoMotion()).copy(keys = it.motion?.keys.orEmpty()).clamped()) })) }
 
-/** Hasta dónde se sale el dibujo de su caja, por el contorno, el desenfoque, la sombra y las letras, que se salen un poco. */
+/** Hasta dónde se sale el dibujo de su caja, por el contorno, el desenfoque, la sombra y las letras, que se salen un poco. Lo que deja en el suelo va aparte ([spread]). */
 internal val DesignItem.reach: Float get() {
     fun haze(v: Float) = 3 * v.coerceIn(0f, 250f)
     val u = unit
     return edge * u + (if (kind == DesignKind.TEXT) fontSize else 2f + spill) + haze(soft * u) + (shadow?.takeIf { it.alpha > 0 }?.let { haze(it.blur * u) + it.distance * u } ?: 0f) }
 
-/** Una capa dibujada sola, para moverla: [stamps], su dibujo entero, que puede salirse de la imagen, o las dos medias hojas de [LayerCut.half]; [scale], lo que hay que agrandarla para que mida lo suyo. [x], [y]: su centro, y [angle], su giro. [cuts], sus trozos, y [halfW], [halfH], hasta dónde llega; todo en píxeles del vídeo. */
-class VideoPiece(val stamps: List<VideoStamp>, val scale: Float, val x: Float, val y: Float, val angle: Float, val cuts: List<LayerCut>, val halfW: Float, val halfH: Float) { companion object { /** Cuál de los dibujos toca. */ fun sheet(c: LayerCut?) = maxOf(0, (c?.half ?: 0) - 1) } }
+/** Una capa dibujada sola, para moverla: [stamps], su dibujo entero, que puede salirse de la imagen, o las dos medias hojas de [LayerCut.half]; [scale], lo que hay que agrandarla para que mida lo suyo. [x], [y]: su centro, y [angle], su giro. [cuts], sus trozos, y [area], hasta dónde llega desde su centro y sin su giro; todo en píxeles del vídeo. */
+class VideoPiece(val stamps: List<VideoStamp>, val scale: Float, val x: Float, val y: Float, val angle: Float, val cuts: List<LayerCut>, val area: LayerCut) { companion object { /** Cuál de los dibujos toca. */ fun sheet(c: LayerCut?) = maxOf(0, (c?.half ?: 0) - 1) } }
 
 /** Lo que va encima en un tramo, de atrás hacia delante: las seguidas que están quietas, juntas; las que se mueven, de una en una. */
 class LayerRun(val ids: List<Int>, val moving: Boolean, /** El trozo al que va pegada; null, encima de todo. */ val part: Int? = null)

@@ -99,9 +99,15 @@ data class DesignItem(
     val runs: List<DesignRun> = emptyList(),
     /** Lo que se ve de la foto: una máscara de la carpeta del proyecto ([PhotoCuts]); null = entera. */
     val cut: String? = null,
+    /** Dónde está lo que se ve de la foto con [cut]; null, no se sabe o está entera. */
+    val shown: CutBox? = null,
+    /** Luz y color propios de la foto; null = como es. */
+    val light: ItemLight? = null,
+    /** Sombra y reflejo de la foto en el suelo que pisa. */
+    val floor: ItemFloor? = null,
 ) {
     /** Lleva algo que una versión anterior de AllThis no sabría dibujar. */
-    val fresh get() = bent || mix != TopMix.NORMAL || code != null || trace != null || runs.isNotEmpty() || cut != null
+    val fresh get() = bent || mix != TopMix.NORMAL || code != null || trace != null || runs.isNotEmpty() || cut != null || light != null || floor != null
 
     /** La foto que lleva, con su recorte. */
     val image: DesignImage? get() = file?.let { DesignImage(it, fileW, fileH, cut) }
@@ -116,7 +122,7 @@ data class DesignItem(
     }
 
     /** Otra foto en el mismo marco, centrada. */
-    fun with(img: DesignImage) = copy(file = img.file, fileW = img.width, fileH = img.height, zoom = 1f, panX = 0f, panY = 0f, cut = null)
+    fun with(img: DesignImage) = copy(file = img.file, fileW = img.width, fileH = img.height, zoom = 1f, panX = 0f, panY = 0f, cut = null, shown = null, floor = floor?.copy(lift = 0f)?.sane())
 
     /** Sus colores se pueden cambiar. Una foto y una pegatina llevan los suyos; un código QR, aparte, para que se siga leyendo. */
     val painted get() = kind != DesignKind.IMAGE && code == null && art?.startsWith(ArtKind.STICKER.prefix) != true
@@ -263,7 +269,7 @@ object Designs {
         // Un código vacío o un trazo estropeado se quedan como están, sin dibujarse: cambiados por un rectángulo taparían el diseño y se perderían.
         code = i.code?.takeIf { i.kind == DesignKind.SHAPE }?.let { cut(it, DesignCode.MAX) },
         trace = i.trace?.takeIf { i.kind == DesignKind.SHAPE && i.code == null },
-        cut = i.cut?.takeIf { i.kind == DesignKind.IMAGE && !i.empty },
+        cut = i.cut?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }, shown = i.shown?.takeIf { i.cut != null && it.sound }, light = i.light?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }?.sane(), floor = i.floor?.takeIf { i.kind == DesignKind.IMAGE && !i.empty }?.sane(),
         runs = if (i.kind == DesignKind.TEXT) DesignWords.sane(i.runs, cut(i.text, MAX_TEXT)) else emptyList(),
     ).let { if (it.bend == 0f && i.bent) it.copy(room = 0f, roomFont = 0f) else it }
         // Un código que no es cuadrado o está del revés no se lee.
