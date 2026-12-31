@@ -16,7 +16,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
      */
     data class Top(val id: Int, val part: Part, val angle: Float, val alpha: Float, val mix: TopMix = TopMix.NORMAL, val border: Float = 0f, val ink: Long = 0xFFFFFFFF, val corner: Float = 0f, /** El color que se le quita antes de nada. */ val hole: VideoHole? = null) { /** Null si se ve tal cual. */ val dye: VideoDye? get() = if (part.color == null && hole == null) null else VideoDye(part.color, hole) }
     /** La capa [id] se ve desde [start] y durante [length]. */
-    data class Over(val id: Int, val start: Long, val length: Long, /** Cómo se mueve; null, quieta. */ val move: LayerMove? = null)
+    data class Over(val id: Int, val start: Long, val length: Long, /** Cómo se mueve; null, quieta. */ val move: LayerMove? = null, /** El puesto del trozo al que va pegada: en una transición entra y sale con él. Null: encima de todo. */ val part: Int? = null)
     /** De [from] a [to] del archivo, desde [start] y durante [length]; si es más, vuelve a empezar, y la primera vuelta entra [skip] más adentro. [ramps]: su volumen, en tramos seguidos que lo cubren entero. */
     data class Heard(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val ramps: List<Ramp>, val skip: Long = 0, val tone: VideoEq? = null) {
         /** Cada vuelta. Menos de una milésima no se pone: no se oye, y puede no llegar a unas muestras. */

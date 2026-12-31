@@ -129,7 +129,7 @@ internal fun VideoEdit.framed(from: Long, to: Long, frame: Long): Pair<Long, Lon
 internal const val SLACK = 8L
 
 /** Un tramo del trozo [part] en el que se ven siempre las mismas capas, de atrás hacia delante, y los mismos vídeos encima: [tops], sus puestos en [VideoPlan.tops]. [cross]: a la vez está saliendo el trozo anterior. */
-data class VideoShot(val part: Int, val start: Long, val length: Long, val ids: List<Int>, val tops: List<Int> = emptyList(), val cross: Boolean = false, /** De [ids], las que se están moviendo. */ val moving: Set<Int> = emptySet())
+data class VideoShot(val part: Int, val start: Long, val length: Long, val ids: List<Int>, val tops: List<Int> = emptyList(), val cross: Boolean = false, /** De [ids], las que se están moviendo. */ val moving: Set<Int> = emptySet(), /** De [ids], las que van pegadas a un trozo, y a cuál. */ val owners: Map<Int, Int> = emptyMap())
 
 /** Los trozos, partidos donde aparece o desaparece una capa o un vídeo de encima. Seguidos y sin huecos; ninguno se queda sin un fotograma por culpa de ellos. */
 val VideoPlan.shots: List<VideoShot> get() = shots(true)
@@ -140,7 +140,7 @@ fun VideoPlan.shots(drawn: Boolean): List<VideoShot> { val over = if (drawn) ove
 private fun VideoPlan.slices(n: Int, from: Long, end: Long, cross: Boolean, over: List<VideoPlan.Over>): List<VideoShot> { fun first(t: Long) = (t + frame - 1) / frame
     val cuts = (over.flatMap { o -> listOf(o.start, o.start + o.length) + o.move?.motion?.edges(o.length, frame).orEmpty().map { o.start + it } } + tops.flatMap { listOf(it.part.start, it.part.start + it.part.length) }).filter { it > from && it < end && first(it) > first(from) && first(it) < first(end) }.distinct().sorted()
     val edges = listOf(from) + cuts + end
-    return edges.zipWithNext { a, b -> val seen = first(a) * frame; VideoShot(n, a, b - a, over.filter { seen >= it.start && seen < it.start + it.length }.map { it.id }, tops.indices.filter { val q = tops[it].part; seen >= q.start && seen < q.start + q.length }, cross, over.filter { seen >= it.start && seen < it.start + it.length && it.moves(seen, frame) }.map { it.id }.toSet()) }
+    return edges.zipWithNext { a, b -> val seen = first(a) * frame; VideoShot(n, a, b - a, over.filter { seen >= it.start && seen < it.start + it.length }.map { it.id }, tops.indices.filter { val q = tops[it].part; seen >= q.start && seen < q.start + q.length }, cross, over.filter { seen >= it.start && seen < it.start + it.length && it.moves(seen, frame) }.map { it.id }.toSet(), over.mapNotNull { o -> o.part?.takeIf { seen >= o.start && seen < o.start + o.length }?.let { o.id to it } }.toMap()) }
         .fold(mutableListOf<VideoShot>()) { out, s -> val was = out.lastOrNull(); if (was != null && was.ids == s.ids && was.tops == s.tops && was.moving == s.moving) out[out.lastIndex] = was.copy(length = was.length + s.length) else out += s; out }
 }
 

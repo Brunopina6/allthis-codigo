@@ -96,10 +96,13 @@ data class DesignHistory(val states: List<DesignPage>, val index: Int = 0, val s
 internal val DesignPage.weight: Int get() = items.sumOf { it.trace?.weight ?: 0 }
 
 /** Otra página en blanco con la medida y el fondo de esta. */
-fun DesignPage.blank() = copy(items = emptyList())
+fun DesignPage.blank() = copy(items = emptyList(), pass = null)
 
 /** Todas con lo que dura [from] en el vídeo. */
 fun List<DesignPage>.withTime(from: DesignPage) = map { it.copy(time = from.time) }
+
+/** Todas entran como [from]. La primera se queda como está: no entra detrás de ninguna. */
+fun List<DesignPage>.withPass(from: DesignPage) = mapIndexed { n, p -> if (n == 0) p else p.copy(pass = from.pass) }
 
 /** El fondo de [from] en todas; lo demás de cada una no cambia. */
 fun List<DesignPage>.withBackground(from: DesignPage) = map { it.copy(background = from.background, background2 = from.background2, gradient = from.gradient, back = from.back) }

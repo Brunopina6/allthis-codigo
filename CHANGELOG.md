@@ -21,7 +21,7 @@
 - Diseño, fotos y vídeo: dar color, negrita, cursiva, subrayado o resaltado solo a unas palabras de un texto (sin comprobar aún en un iPhone).
 - Vídeo: exportar con ecualizador ya no se queda parado al pasar de un sonido mono a uno estéreo (comprobado en el iPhone simulado; falta en uno real).
 - Botones y pestañas: al tocar una pestaña ya no puede quedarse sin su fondo de elegida (visto en el PC; sin comprobar en un iPhone).
-- Diseño: guardar un diseño de varias páginas como vídeo MP4, con lo que dura cada página y una vista previa. Sale sin sonido y con corte seco entre páginas (sin comprobar aún en un iPhone).
+- Diseño: guardar un diseño de varias páginas como vídeo MP4, con lo que dura cada página, 15 transiciones entre páginas y una vista previa. Sale sin sonido (sin comprobar aún en un iPhone).
 - Vídeo: 15 transiciones entre trozos, con su duración y su dirección. El sonido también pasa de un trozo al otro, y se ve cuánto queda el vídeo, porque se acorta (sin comprobar aún en un iPhone).
 
 ## iPhone 0.22.0 (25) · 30-dic-2026 · versión de prueba, sin publicar

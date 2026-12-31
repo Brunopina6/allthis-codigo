@@ -12,8 +12,8 @@ val DesignPage.lasts: Long get() = (time ?: DesignMovie.PAGE).coerceIn(DesignMov
 fun DesignPage.lasting(t: Long): DesignPage = copy(time = (((t + DesignMovie.STEP / 2) / DesignMovie.STEP) * DesignMovie.STEP).coerceIn(DesignMovie.LEAST, DesignMovie.MOST).takeIf { it != DesignMovie.PAGE })
 
 /**
- * Un diseño como vídeo, sin sonido: cada página, quieta, el tiempo que diga. Lo escribe el mismo motor que los demás vídeos: debajo va un vídeo negro
- * ([carrier]) y encima, como una capa opaca, la página entera.
+ * Un diseño como vídeo, sin sonido: cada página, quieta, el tiempo que diga, y de una a otra con su transición. Lo escribe el mismo motor que los demás vídeos: debajo va un vídeo negro
+ * ([carrier]) y encima, como una capa opaca pegada a su trozo, la página entera.
  */
 internal object DesignMovie {
     const val PAGE = 5 * VideoTime.SECOND; const val LEAST = VideoTime.SECOND; const val MOST = 30 * VideoTime.SECOND; const val STEP = VideoTime.SECOND / 2
@@ -34,11 +34,16 @@ internal object DesignMovie {
         return (even(first.width) to even(first.height)).takeIf { (w, h) -> min(w, h) >= THIN }
     }
 
-    fun long(pages: List<DesignPage>): Long = pages.sumOf { it.lasts }
-    /** Cuándo empieza cada una. */
-    fun starts(pages: List<DesignPage>): List<Long> { var t = 0L; return pages.map { p -> t.also { t += p.lasts } } }
+    /** Lo que se ve cada una a la vez que la anterior, en fotogramas enteros; 0, corte seco. Si no cabe lo pedido, se acorta como en los vídeos. */
+    fun laps(pages: List<DesignPage>): List<Long> = lapsOf(pages.map { it.lasts }, pages.map { it.pass }).map { (it / FRAME * FRAME).let { t -> if (t < VideoPass.LEAST) 0L else t } }
+    fun long(pages: List<DesignPage>): Long = pages.sumOf { it.lasts } - laps(pages).sum()
+    /** Cuándo empieza cada una: con transición, mientras la anterior aún se ve. */
+    fun starts(pages: List<DesignPage>): List<Long> { val l = laps(pages); var t = 0L; return pages.mapIndexed { n, p -> (t - l[n]).also { t = it + p.lasts } } }
     /** La que se ve en [t]. */
     fun at(pages: List<DesignPage>, t: Long): Int = starts(pages).indexOfLast { it <= t }.coerceAtLeast(0)
+    /** Cómo va en [t] la transición con la que entra la página [n]; null si ya ha entrado o si entra de golpe. [aspect]: el del vídeo. */
+    fun crossing(pages: List<DesignPage>, n: Int, t: Long, aspect: Float): PassStep? { val long = laps(pages).getOrElse(n) { 0L }; val gone = t - starts(pages)[n]
+        return if (n == 0 || gone !in 0 until long) null else pages[n].pass?.step((gone + FRAME / 2) / long.toFloat(), aspect) }
 
     /** Hay páginas con otra forma que la primera: salen enteras y centradas, con negro alrededor. */
     fun mixed(pages: List<DesignPage>): Boolean = pages.isNotEmpty() && size(pages[0], 1080)?.let { (w, h) -> pages.any { box(it, w, h).let { b -> b.w < w || b.h < h } } } == true
@@ -54,8 +59,8 @@ internal object DesignMovie {
 
     /** La capa [VideoPlan.Over.id] es el puesto de la página en [pages]. Null si no hay o si es demasiado alargado. */
     fun plan(pages: List<DesignPage>, short: Int): VideoPlan? {
-        val (w, h) = size(pages.firstOrNull() ?: return null, short) ?: return null; val at = starts(pages)
-        return VideoPlan(w, h, FRAME, pages.mapIndexed { n, p -> VideoPlan.Part(CARRIER, at[n], p.lasts, 0, p.lasts, 0f, 0f, w.toFloat(), h.toFloat(), 0f) }, over = pages.mapIndexed { n, p -> VideoPlan.Over(n, at[n], p.lasts) })
+        val (w, h) = size(pages.firstOrNull() ?: return null, short) ?: return null; val at = starts(pages); val laps = laps(pages)
+        return VideoPlan(w, h, FRAME, pages.mapIndexed { n, p -> VideoPlan.Part(CARRIER, at[n], p.lasts, 0, p.lasts, 0f, 0f, w.toFloat(), h.toFloat(), 0f, pass = if (laps[n] > 0) p.pass?.copy(length = laps[n]) else null) }, over = pages.mapIndexed { n, p -> VideoPlan.Over(n, at[n], p.lasts, part = n) })
     }
 
     /** El vídeo negro que va debajo, en la carpeta que iOS puede vaciar: si falta o no se entiende, se vuelve a hacer. Null si ha ido bien, o el motivo. Fuera del hilo principal y de uno en uno. */

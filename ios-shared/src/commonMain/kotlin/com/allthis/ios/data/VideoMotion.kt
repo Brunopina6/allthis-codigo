@@ -172,5 +172,5 @@ internal val DesignItem.reach: Float get() {
 class VideoPiece(val stamps: List<VideoStamp>, val scale: Float, val x: Float, val y: Float, val angle: Float, val cuts: List<LayerCut>, val halfW: Float, val halfH: Float) { companion object { /** Cuál de los dibujos toca. */ fun sheet(c: LayerCut?) = maxOf(0, (c?.half ?: 0) - 1) } }
 
 /** Lo que va encima en un tramo, de atrás hacia delante: las seguidas que están quietas, juntas; las que se mueven, de una en una. */
-class LayerRun(val ids: List<Int>, val moving: Boolean)
-val VideoShot.runs: List<LayerRun> get() { val out = mutableListOf<LayerRun>(); for (i in ids) { val was = out.lastOrNull(); if (i in moving) out += LayerRun(listOf(i), true) else if (was != null && !was.moving) out[out.lastIndex] = LayerRun(was.ids + i, false) else out += LayerRun(listOf(i), false) }; return out }
+class LayerRun(val ids: List<Int>, val moving: Boolean, /** El trozo al que va pegada; null, encima de todo. */ val part: Int? = null)
+val VideoShot.runs: List<LayerRun> get() { val out = mutableListOf<LayerRun>(); for (i in ids) { val was = out.lastOrNull(); val part = owners[i]; if (i in moving) out += LayerRun(listOf(i), true, part) else if (was != null && !was.moving && was.part == part) out[out.lastIndex] = LayerRun(was.ids + i, false, part) else out += LayerRun(listOf(i), false, part) }; return out }

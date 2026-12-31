@@ -105,11 +105,13 @@ class PassPaint(private val step: PassStep, private val aspect: Float, private v
 }
 
 /** Lo que se ven a la vez cada trozo y el de antes, con las transiciones que piden; el primero, 0. Un trozo nunca está en dos a la vez, y siempre se ve un rato solo: si no caben, se acortan. */
-internal fun lapsOf(clips: List<VideoClip>): List<Long> {
-    fun want(i: Int) = if (i in 1..clips.lastIndex) clips[i].pass?.length ?: 0L else 0L
-    if (clips.indices.all { want(it) == 0L }) return List(clips.size) { 0L }
-    fun part(i: Int): Double { val sum = want(i) + want(i + 1); return if (sum == 0L) 1.0 else min(1.0, max(0L, clips[i].length - VideoClip.LEAST) / sum.toDouble()) }
-    return clips.indices.map { i -> if (want(i) == 0L) 0L else (want(i) * min(part(i - 1), part(i))).toLong().let { if (it < VideoPass.LEAST) 0L else it } }
+internal fun lapsOf(clips: List<VideoClip>): List<Long> = lapsOf(clips.map { it.length }, clips.map { it.pass })
+/** Lo mismo con lo que dura cada uno ([long]) y cómo entra. */
+internal fun lapsOf(long: List<Long>, passes: List<VideoPass?>): List<Long> {
+    fun want(i: Int) = if (i in 1..long.lastIndex) passes[i]?.length ?: 0L else 0L
+    if (long.indices.all { want(it) == 0L }) return List(long.size) { 0L }
+    fun part(i: Int): Double { val sum = want(i) + want(i + 1); return if (sum == 0L) 1.0 else min(1.0, max(0L, long[i] - VideoClip.LEAST) / sum.toDouble()) }
+    return long.indices.map { i -> if (want(i) == 0L) 0L else (want(i) * min(part(i - 1), part(i))).toLong().let { if (it < VideoPass.LEAST) 0L else it } }
 }
 
 /** La transición con la que entra el trozo [i]; null, un corte seco. */

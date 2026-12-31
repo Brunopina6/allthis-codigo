@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +40,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -91,14 +92,8 @@ internal fun PassPanel(desk: VideoDesk) {
     DisposableEffect(desk) { onDispose { if (watching) desk.pause() } }
     fun watch() { watching = false; desk.watchJoint(); watching = desk.playing }
     fun choose(v: VideoPass?) { watching = false; desk.passTo(v); if (v != null) watch() }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).testTag("transiciones"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PassTile(null, p == null) { choose(null) }
-        PassKind.entries.forEach { k -> val v = (if (p?.kind == k) p else VideoPass(k, p?.length ?: VideoPass.FIRST, p?.way ?: com.allthis.ios.data.PassWay.LEFT)).clamped(); PassTile(v, p?.kind == k) { choose(v) } }
-    }
-    if (p != null) {
-        if (p.kind.ways.isNotEmpty()) ToolChips(p.kind.ways, p.way, { if (p.kind == PassKind.DOORS) (if (it.x != 0) "A los lados" else "Arriba y abajo") else it.label }, { "transicion-hacia-${it.name.lowercase()}" }, { choose(p.copy(way = it)) })
-        val s = VideoTime.SECOND.toFloat(); fun say(t: Long) = VideoTime.text(t).substringAfter(':').removePrefix("0") + " s"
-        EditorSlider("Duración", p.length / s, VideoPass.SHORTEST / s..VideoPass.LONGEST / s, say(p.length), VideoPass.FIRST / s, "transicion-dura", { v -> desk.stretch((v * 10).roundToInt() * (VideoTime.SECOND / 10)) }, { desk.settle(); desk.showJoint() }, reset = "Normal", resetLabel = "Duración normal", step = 0.1f)
+    PassChoices(p, ::choose, desk::stretch) { desk.settle(); desk.showJoint() }
+    if (p != null) { fun say(t: Long) = passSays(t)
         Aside((if (lap == 0L) "Aquí no cabe: uno de los dos trozos es demasiado corto. El corte queda seco." else if (lap < p.length - VideoTime.SECOND / 20) "Se queda en ${say(lap)}: los trozos son cortos." else "Los dos trozos se ven y se oyen a la vez durante ${say(lap)}.") + " El vídeo entero dura ${VideoTime.text(e.duration)}" + (if (lap > 0) ", ${say(lap)} menos que con el corte seco." else "."), "transicion-total")
     }
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -110,12 +105,31 @@ internal fun PassPanel(desk: VideoDesk) {
     }
 }
 
+/** «0,6 s». */
+internal fun passSays(t: Long) = VideoTime.text(t).substringAfter(':').removePrefix("0") + " s"
+
+/** Todas las transiciones y, con una elegida, hacia dónde va y cuánto dura. [stretch]: mientras se mueve la duración; [done], al soltarla. */
 @Composable
-private fun PassTile(p: VideoPass?, on: Boolean, onClick: () -> Unit) {
-    val name = p?.kind?.label ?: "Ninguna"; val ui = LocalUiContext.current; val near = remember { BringIntoViewRequester() }
+internal fun PassChoices(p: VideoPass?, choose: (VideoPass?) -> Unit, stretch: (Long) -> Unit, done: () -> Unit) {
+    val row = rememberScrollState(); var spot by remember { mutableStateOf<IntRange?>(null) }; val ui = LocalUiContext.current; val edge = with(LocalDensity.current) { 16.dp.roundToPx() }
+    // La elegida, a la vista: se mueve solo la fila, no el panel.
+    LaunchedEffect(p?.kind, spot, row.viewportSize) { spot?.let { s -> if (row.viewportSize > 0 && (s.first < row.value || s.last > row.value + row.viewportSize)) withContext(ui) { row.animateScrollTo(if (s.first < row.value) s.first - edge else s.last + edge - row.viewportSize) } } }
+    val chosen = Modifier.onPlaced { c -> val x = c.positionInParent().x.roundToInt() + edge; spot = x..x + c.size.width }
+    Row(Modifier.fillMaxWidth().horizontalScroll(row).padding(horizontal = 16.dp).testTag("transiciones"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PassTile(null, p == null, if (p == null) chosen else Modifier) { choose(null) }
+        PassKind.entries.forEach { k -> val v = (if (p?.kind == k) p else VideoPass(k, p?.length ?: VideoPass.FIRST, p?.way ?: com.allthis.ios.data.PassWay.LEFT)).clamped(); PassTile(v, p?.kind == k, if (p?.kind == k) chosen else Modifier) { choose(v) } }
+    }
+    if (p == null) return
+    if (p.kind.ways.isNotEmpty()) ToolChips(p.kind.ways, p.way, { if (p.kind == PassKind.DOORS) (if (it.x != 0) "A los lados" else "Arriba y abajo") else it.label }, { "transicion-hacia-${it.name.lowercase()}" }, { choose(p.copy(way = it)) })
+    val s = VideoTime.SECOND.toFloat()
+    EditorSlider("Duración", p.length / s, VideoPass.SHORTEST / s..VideoPass.LONGEST / s, passSays(p.length), VideoPass.FIRST / s, "transicion-dura", { v -> stretch((v * 10).roundToInt() * (VideoTime.SECOND / 10)) }, done, reset = "Normal", resetLabel = "Duración normal", step = 0.1f)
+}
+
+@Composable
+private fun PassTile(p: VideoPass?, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val name = p?.kind?.label ?: "Ninguna"
     // Al abrir y al pasar a otro corte, la elegida se ve.
-    LaunchedEffect(on) { if (on) withContext(ui) { near.bringIntoView() } }
-    Column(Modifier.bringIntoViewRequester(near).widthIn(min = 88.dp, max = 130.dp).studioKey(on).pressable(onClick = onClick).semantics(mergeDescendants = true) { contentDescription = name; role = Role.Button; selected = on }.padding(8.dp).testTag("transicion-${p?.kind?.name?.lowercase() ?: "ninguna"}"),
+    Column(modifier.widthIn(min = 88.dp, max = 130.dp).studioKey(on).pressable(onClick = onClick).semantics(mergeDescendants = true) { contentDescription = name; role = Role.Button; selected = on }.padding(8.dp).testTag("transicion-${p?.kind?.name?.lowercase() ?: "ninguna"}"),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         val m = Modifier.size(72.dp, 48.dp).clip(RoundedCornerShape(8.dp)); val soft = AllThisColors.InkSoft
         if (p == null) Canvas(m) { drawRect(Color.Black.copy(alpha = 0.35f)); drawLine(soft, Offset(size.width * 0.35f, size.height * 0.75f), Offset(size.width * 0.65f, size.height * 0.25f), 2.dp.toPx()); drawCircle(soft, size.height * 0.36f, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())) }

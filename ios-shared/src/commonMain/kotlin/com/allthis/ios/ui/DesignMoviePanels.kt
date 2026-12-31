@@ -25,10 +25,12 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.data.DesignMovie
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.SizeFormat
+import com.allthis.ios.data.VideoPass
 import com.allthis.ios.data.VideoSizes
 import com.allthis.ios.data.VideoTime
 import com.allthis.ios.data.VideoWeight
 import com.allthis.ios.data.lasts
+import com.allthis.ios.data.withPass
 
 /** «5 s» o «2,5 s». */
 internal fun seconds(t: Long): String { val d = t * 10 / VideoTime.SECOND; return "${d / 10}" + (if (d % 10 > 0) ",${d % 10}" else "") + " s" }
@@ -42,6 +44,21 @@ internal fun MovieTime(page: DesignPage, pages: List<DesignPage>, change: (Long)
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (DesignMovie.size(pages[0], 1080) != null) SubtleButton("Ver el vídeo", watch, Modifier.heightIn(min = 48.dp).testTag("diseno-ver-video"), icon = AllThisIcons.Play)
         if (pages.size > 1) SubtleButton("La misma en todas", all, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Poner esta duración en todas las páginas" }.testTag("diseno-duracion-todas"), enabled = pages.any { it.lasts != page.lasts })
+    }
+}
+
+/** Cómo entra esta página, la número [here], detrás de la anterior. [change]: mientras se mueve la duración; [done], al soltarla. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MoviePass(page: DesignPage, pages: List<DesignPage>, here: Int, choose: (VideoPass?) -> Unit, change: (Long) -> Unit, done: () -> Unit, all: () -> Unit, watch: () -> Unit) {
+    if (here == 0) { if (pages.size > 1) DesignHint("Para poner una transición, ve a la página que entra: la 2 o cualquiera de las siguientes."); return }
+    val now = pages.mapIndexed { n, p -> if (n == here) page else p }; val lap = DesignMovie.laps(now)[here]; val p = page.pass
+    Text("Cómo entra en el vídeo", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() }.testTag("diseno-entrada"))
+    PassChoices(p, choose, change, done)
+    if (p != null) Aside((if (lap == 0L) "Aquí no cabe: una de las dos páginas dura muy poco. Entra de golpe." else if (lap < p.length - VideoTime.SECOND / 20) "Se queda en ${passSays(lap)}: las páginas duran poco." else "Las páginas $here y ${here + 1} se ven a la vez durante ${passSays(lap)}.") + " El vídeo entero dura ${VideoTime.text(DesignMovie.long(now))}.", "diseno-entrada-total")
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (lap > 0 && DesignMovie.size(pages[0], 1080) != null) SubtleButton("Ver la transición", watch, Modifier.heightIn(min = 48.dp).testTag("diseno-ver-entrada"), icon = AllThisIcons.Play)
+        if (pages.size > 2) SubtleButton("Igual en todas", all, Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (p == null) "Quitar las transiciones de todas las páginas" else "Poner la misma transición en todas las páginas" }.testTag("diseno-entrada-todas"), enabled = now.withPass(page) != now)
     }
 }
 
@@ -61,7 +78,7 @@ internal fun ColumnScope.MovieExport(pages: List<DesignPage>, r: DesignExportReq
     }
     val holes = pages.sumOf { l -> l.items.count { it.empty } }
     Text(listOfNotNull(
-        "Las páginas salen quietas, una detrás de otra y sin sonido. Lo que dura cada una se cambia en Páginas.",
+        "Las páginas salen quietas, una detrás de otra y sin sonido. Lo que dura cada una y cómo entra se cambia en Páginas.",
         if (holes > 0) (if (holes == 1) "Queda un hueco sin foto: no sale en el vídeo." else "Quedan $holes huecos sin foto: no salen en el vídeo.") else null,
         if (DesignMovie.mixed(pages)) "La forma es la de la primera página; las que tienen otra salen enteras, con negro alrededor." else null,
         if (pages.any { it.background == null }) "Lo transparente sale en blanco." else null,

@@ -205,7 +205,7 @@ medicamentos; 5) mi alquiler.
 | 4f. Encima del vídeo | **Hecho en el PC** (29-dic): `data/VideoLayers.kt`, `ui/VideoLayerTracks.kt`; pruebas, `VideoCapasTest` y `VideoFotosEncimaTest`. Compila para iPhone. Simulador: formas con su tiempo, bien (52516579242); fotos, sin probar. iPhone: sin probar. |
 | 4g. Vídeo encima | **Motor, pantalla, mezcla y marco hechos en el PC** (29-dic): `data/VideoTops.kt`, `ui/VideoAbove.kt`; pruebas, `VideoEncimaTest` y los casos «vídeo encima» y «mezcla y marco» de `VideoCases.kt`. Kotlin compila para iPhone; el cambio en Swift, sin compilar. Simulador: sin probar. iPhone: sin probar |
 | 4h–8 | Pendientes. Bruno levanta la parada antes de 4c (29-dic). El vídeo de verdad en un iPhone sigue pendiente |
-| Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 en marcha: páginas a MP4, hecho en el PC (31-dic) |
+| Estudio de diseño D1–D7 | **D1 a D6 hechas en el PC** (23-dic). Compilan para iPhone. Simulador: sin probar. iPhone: sin probar. D7 en marcha: páginas a MP4 con transiciones, hecho en el PC (31-dic) |
 
 Nada está verificado en un iPhone.
 

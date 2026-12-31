@@ -73,7 +73,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 |---|---|---|---|
 | Canva | Capas, textos, 38 formas, 282 pegatinas, 188 iconos, 32 ilustraciones, páginas, PNG/JPEG/PDF | IPA | — |
 | 2 | Portadas y carteles | IPA, con plantillas | — |
-| — | Diseño como vídeo o animado (D7) | **En marcha.** Hecho en el PC: páginas a MP4 con su duración y vista previa. Siguen: transiciones entre páginas, objetos animados y seguir en el editor de vídeo. Sin probar en iOS | Lo exportado coincide con la vista previa |
+| — | Diseño como vídeo o animado (D7) | **En marcha.** Hecho en el PC: páginas a MP4 con su duración, transiciones entre páginas y vista previa. Siguen: objetos animados y seguir en el editor de vídeo. Sin probar en iOS | Lo exportado coincide con la vista previa |
 
 ### Inteligencia artificial (investigación aparte, sin botones)
 
@@ -266,7 +266,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Foto y diseño | Goma para borrar parte de un trazo (mezclas, dibujo a mano y QR, hechos en el PC) | Trazos guardados uno a uno | F2 (nueva) |
 | Diseño | Listas, y tamaño o letra distinta por palabra (color, negrita, cursiva, subrayado y resaltado por palabra, y texto en curva, hechos en el PC) | Dibujo de texto | F2 (nueva) |
 | Diseño | Tablas y gráficos con datos | Formas, grupos y colores de Mi estilo | F3 (nueva) |
-| Diseño | Animar objetos y páginas; exportar en vídeo o GIF; vídeo dentro del diseño | Páginas y escritor MP4 | D7: páginas a MP4, hecho en el PC; lo demás, por entregas |
+| Diseño | Animar objetos y páginas; exportar en vídeo o GIF; vídeo dentro del diseño | Páginas y escritor MP4 | D7: páginas a MP4 con transiciones, hecho en el PC; lo demás, por entregas |
 | Diseño | SVG y PDF con texto de verdad | Formas vectoriales | Investigar: Skiko no trae PDF |
 | Todos | Llevarse un proyecto a otro iPhone y meterlo en las copias de AllThis | Cada proyecto ya es una carpeta | F3 (nueva) |
 | Todos | Trabajar varias personas a la vez, comentarios | — | Fuera: necesita servidor y cuentas |

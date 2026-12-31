@@ -148,14 +148,18 @@ class VideoJob internal constructor(private val track: Int, private val part: Vi
         // Sin fotograma, negro: lo mismo que hace el compositor de Apple.
         fun floor(b: VideoBase, dye: PhotoEdit?) = r.sourceFrameByTrackID(b.track)?.let { placed(image(it), b.part, b.put, b.wide, b.tall, 0f, w / width, h / height) }?.let { dye?.let(passes::get)?.on(it) ?: it }?.imageByCompositingOverImage(black) ?: black
         fun CIImage.fx(p: VideoPlan.Part) = p.fx?.let { effected(imageByCroppingToRect(frame), it.step(ticks(r.compositionTime), (w / h).toFloat()), w, h) } ?: this
-        val mine = floor(VideoBase(track, part, put, wide, tall), color).fx(part); val pass = part.pass
+        val now = ticks(r.compositionTime); var lost = false
+        /** Las capas pegadas al trozo [n], o con null las de encima de todo, puestas sobre [under]. */
+        fun stamped(under: CIImage, n: Int?): CIImage { var out = under
+            if (stamps != null) for (q in runs) { if (q.part != n) continue; val step = if (q.moving) acts[q.ids[0]]?.step(now, this@VideoJob.frame) else null; val made = stamps.get(q.ids, q.moving, step?.by) ?: run { lost = true; return under }
+                val p = made.piece; for (top in made.image?.let { if (p == null || step == null) listOf(it) else moved(made, p, step, acts.getValue(q.ids[0]).move!!) }.orEmpty()) out = (if (w == width.toDouble() && h == height.toDouble()) top else top.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height))).imageByCompositingOverImage(out) }
+            return out }
+        val mine = stamped(floor(VideoBase(track, part, put, wide, tall), color).fx(part), shot.part); val pass = part.pass
         // La mitad de un fotograma más: la primera imagen ya no es solo la que sale, ni la última solo la que entra.
-        val base = if (leaving == null || pass == null) mine else crossed(floor(leaving, leaving.part.color).fx(leaving.part).imageByCroppingToRect(frame), mine.imageByCroppingToRect(frame), pass.step(((ticks(r.compositionTime) - part.start + this@VideoJob.frame / 2) / pass.length.toDouble()).toFloat(), (w / h).toFloat()), w, h)
+        val base = if (leaving == null || pass == null) mine else crossed(stamped(floor(leaving, leaving.part.color).fx(leaving.part), shot.part - 1).imageByCroppingToRect(frame), mine.imageByCroppingToRect(frame), pass.step(((ticks(r.compositionTime) - part.start + this@VideoJob.frame / 2) / pass.length.toDouble()).toFloat(), (w / h).toFloat()), w, h)
         val img = tops.fold(base) { under, t -> r.sourceFrameByTrackID(t.track)?.let { above(t, image(it), w / width, h / height) }?.let { mixed(it, under, t.top.mix) } ?: under }
         // Encima de todo y sin el color del trozo: un texto sale como se ha elegido.
-        val now = ticks(r.compositionTime); var whole = img
-        if (stamps != null) for (q in runs) { val step = if (q.moving) acts[q.ids[0]]?.step(now, this@VideoJob.frame) else null; val made = stamps.get(q.ids, q.moving, step?.by) ?: run { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
-            val p = made.piece; for (top in made.image?.let { if (p == null || step == null) listOf(it) else moved(made, p, step, acts.getValue(q.ids[0]).move!!) }.orEmpty()) whole = (if (w == width.toDouble() && h == height.toDouble()) top else top.imageByApplyingTransform(CGAffineTransformMakeScale(w / width, h / height))).imageByCompositingOverImage(whole) }
+        val whole = stamped(img, null); if (lost) { CVPixelBufferRelease(to); return@autoreleasepool r.finishWithError(failed(4)) }
         // CIRenderDestination (iOS 11) dice si ha podido dibujar; «render» a secas no, y se daría por bueno un fotograma estropeado.
         // «flipped»: la primera fila de la memoria es la de arriba, como en cualquier fotograma. Con false es la de abajo (CIRenderDestination.h) y
         // el vídeo sale del revés: pasó en la 0.18.0 (21). VideoCheck.kt lo comprueba con vídeos de verdad en el iPhone simulado.
