@@ -22,6 +22,8 @@ import com.allthis.ios.data.PhotoCuts
 import com.allthis.ios.data.PhotoEdit
 import com.allthis.ios.data.PhotoEngine
 import com.allthis.ios.data.PhotoGeometry
+import com.allthis.ios.data.CutColor
+import com.allthis.ios.data.CutFile
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import com.allthis.ios.data.VideoProjects
@@ -43,18 +45,30 @@ internal object DesignImages {
     /** La carpeta donde está [f]: la de su recorte. */
     fun folder(id: String, f: DesignImage) = path(id, f).substringBeforeLast('/')
     /** El recorte de [f]. Null si no se puede leer. */
-    fun cut(id: String, f: DesignImage): ZoneArea? = f.cut?.let { PhotoCuts.read(folder(id, f) + "/" + it) }
+    fun cut(id: String, f: DesignImage): ZoneArea? = cutFile(id, f)?.area
+    fun cutFile(id: String, f: DesignImage): CutFile? = f.cut?.let { PhotoCuts.load(folder(id, f) + "/" + it) }
     /** Está y se entiende, sin abrirla entera. */
     fun there(id: String, f: DesignImage): Boolean = path(id, f).let { AppDisk.exists(it) && PhotoEngine.size(it) != null } && (f.cut == null || cut(id, f)?.levels() != null)
 
     /** Abre una con el lado mayor cerca de [side]. Hay que llamarla dentro de [PhotoRenders.one], o con un [turn] propio para no pisar el archivo temporal de otra. Null si no se puede leer; tampoco si lo que falta es su recorte: saldría entera sin avisar. */
     fun load(id: String, f: DesignImage, side: Int, turn: String = ""): ImageBitmap? {
         if (f.cut == null) return whole(id, f, side, turn)
-        val a = cut(id, f) ?: return null; val v = a.levels() ?: return null; val b = whole(id, f, side, turn) ?: return null; val all = IntSize(b.width, b.height); val mask = alphaImage(a.w, a.h, v)
+        val c = cutFile(id, f) ?: return null; val a = c.area; val v = a.levels() ?: return null; val b = whole(id, f, side, turn)?.let { b -> if (!c.clean) b else cleaned(b) { w, h -> val at = a.sampler(); ByteArray(w * h) { i -> ((at?.invoke((i % w + 0.5) / w, (i / w + 0.5) / h) ?: 0f) * 255).roundToInt().toByte() } }.also { b.release() } } ?: return null; val all = IntSize(b.width, b.height); val mask = alphaImage(a.w, a.h, v)
         return ImageBitmap(b.width, b.height).also { o ->
             Canvas(o).run { drawImageRect(b, dstSize = all, paint = Paint()); drawImageRect(mask, dstSize = all, paint = Paint().apply { isAntiAlias = false; filterQuality = FilterQuality.Medium; blendMode = BlendMode.DstIn }) }
             o.freeze(); b.release(); mask.release()
         }
+    }
+
+    /** [b] con el borde de lo que se ve pintado con los colores de dentro. [alpha]: lo que se ve, con las medidas que se piden. [b] no cambia. */
+    fun cleaned(b: ImageBitmap, alpha: (Int, Int) -> ByteArray): ImageBitmap {
+        val (w, h) = CutColor.size(b.width, b.height); val px = IntArray(w * h); val one = IntSize(b.width, b.height)
+        ImageBitmap(w, h).let { s -> Canvas(s).drawImageRect(b, dstSize = IntSize(w, h), paint = Paint().apply { filterQuality = FilterQuality.Medium }); s.readPixels(px); s.release() }
+        val ink = colorImage(w, h, CutColor.of(px, alpha(w, h), w, h).paint())
+        return ImageBitmap(b.width, b.height).also { o -> Canvas(o).run {
+            drawImageRect(b, dstSize = one, paint = Paint())
+            // Encima solo de lo que ya tenía color: lo transparente de un PNG sigue transparente.
+            drawImageRect(ink, dstSize = one, paint = Paint().apply { isAntiAlias = false; filterQuality = FilterQuality.Medium; blendMode = BlendMode.SrcAtop }) }; o.freeze(); ink.release() }
     }
 
     private fun whole(id: String, f: DesignImage, side: Int, turn: String): ImageBitmap? {

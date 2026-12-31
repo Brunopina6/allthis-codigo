@@ -302,9 +302,9 @@ internal fun OneOfTwo(a: String, b: String, second: Boolean, tagA: String, tagB:
 
 /** Botón redondeado; con [on] no nulo, se enciende y se apaga. [radio]: es una opción entre varias. */
 @Composable
-internal fun Toggle(label: String, on: Boolean?, tag: String, radio: Boolean = false, onClick: () -> Unit) = Box(
+internal fun Toggle(label: String, on: Boolean?, tag: String, radio: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) = Box(
     Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(Radii.pill)).background(if (on == true) AllThisColors.SageContainer else AllThisColors.Surface)
-        .border(1.dp, if (on == true) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable(role = if (radio) Role.RadioButton else Role.Button, onClick = onClick)
+        .border(1.dp, if (on == true) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable(enabled, if (radio) Role.RadioButton else Role.Button, onClick)
         .semantics { if (on != null) { selected = on; if (!radio) stateDescription = if (on) "Activado" else "Desactivado" } }.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
     contentAlignment = Alignment.Center,
 ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on == true) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }

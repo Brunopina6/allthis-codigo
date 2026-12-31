@@ -35,7 +35,7 @@ data class ZoneStroke(val points: List<Int>, /** Radio, en partes del lado mayor
     val count get() = points.size / 2
 
     companion object {
-        const val UNIT = 10_000; const val MIN = 0.005f; const val MAX = 0.3f
+        const val UNIT = 10_000; /** En las zonas de una foto, el más fino es [THIN]; al recortar hace falta uno para el pelo. */ const val MIN = 0.002f; const val THIN = 0.005f; const val MAX = 0.3f
         /** Puntos por trazo; al llegar, el dedo sigue en otro. */
         const val MAX_POINTS = 400
         /** Trazos por zona. */

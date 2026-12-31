@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -101,6 +102,7 @@ import com.allthis.ios.data.ZoneStroke
 import com.allthis.ios.data.ZoneView
 import com.allthis.ios.data.cutTo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -129,6 +131,8 @@ internal class CutDesk(val id: String, val item: DesignItem) {
     var live by mutableStateOf<CutStep?>(null)
     /** Lo que se ve de la foto ahora, en pequeño. */
     var mask by mutableStateOf<ImageBitmap?>(null)
+    /** La foto con el color del borde limpio, si se ha pedido. */
+    var tidy by mutableStateOf<ImageBitmap?>(null)
     var job by mutableStateOf<CutJob?>(CutJob.OPEN); private set
     /** Qué ha fallado y por qué. */
     var failed by mutableStateOf<Pair<CutJob, String>?>(null)
@@ -154,20 +158,21 @@ internal class CutDesk(val id: String, val item: DesignItem) {
     /** Al volver a verse. */
     fun wake() { if (shot == null && job == null) job = CutJob.OPEN }
     /** Deja de verse, quizá solo mientras AllThis está bloqueada: lo marcado se conserva y lo que ocupa mucho se vuelve a abrir. */
-    fun rest() { live = null; loop = emptyList(); job = null; shot = null; mask = null; things.stop() }
+    fun rest() { live = null; loop = emptyList(); job = null; shot = null; mask = null; tidy = null; things.stop() }
     /** Se ha acabado con él. */
     fun end() { steps = listOf(CutStep()); at = 0; lost = false; ringed = null; things = ThingsUi() }
-    fun push(s: CutStep) { live = null; note = null; if (s == now) return; val all = steps.take(at + 1) + s; var l = all.takeLast(MOST)
+    /** Limpiar el color del borde va aparte de lo marcado: sigue puesto con lo que se marque después. */
+    fun push(q: CutStep, clean: Boolean = now.clean) { live = null; note = null; val s = q.copy(clean = clean); if (s == now) return; val all = steps.take(at + 1) + s; var l = all.takeLast(MOST)
         // Cada selección entera ocupa unos megas: se olvidan las más antiguas.
         while (l.mapNotNull { it.base }.distinctBy { it.data }.size > AREAS) l = l.drop(1)
         if (l.size < all.size) lost = true; steps = l; at = l.lastIndex }
     /** Con el borde de ahora no queda nada: ese paso sobra. */
-    fun unedge() { if (at > 0) { steps = steps.filterIndexed { i, _ -> i != at }; at-- } else settle(now.copy(edge = CutEdge())) }
+    fun unedge() { val s = now.copy(edge = CutEdge()); if (at > 0 && steps[at - 1] == s) { steps = steps.filterIndexed { i, _ -> i != at }; at-- } else settle(s) }
     /** Lo mismo con otra forma de guardarlo: no es un paso. */
-    fun settle(s: CutStep) { steps = steps.mapIndexed { i, o -> if (i == at) s else o } }
+    fun settle(s: CutStep) { steps = steps.mapIndexed { i, o -> if (i == at) s.copy(clean = o.clean) else o } }
     /** El borde del paso de ahora. Mientras se ajusta es un solo paso; sin cambio, ninguno. */
     fun edge(e: CutEdge) { live = null; val s = now.copy(edge = e); if (s == now) return
-        if (now.edge.none || at == 0) push(s) else if (e.none) { steps = steps.take(at); at-- } else { steps = steps.take(at) + s; at = steps.lastIndex } }
+        if (now.edge.none || at == 0 || steps[at - 1].clean != now.clean) push(s) else if (steps[at - 1] == s) { steps = steps.take(at); at-- } else { steps = steps.take(at) + s; at = steps.lastIndex } }
     /** Hay que juntarlo todo en una máscara: al dejar de ajustar el borde, para que lo que se pinte después no se mueva con él, y con muchos trazos. */
     val loose get() = tool != CutTool.EDGE && !now.edge.none || now.strokes.size > CROWD
     fun undo() { if (canUndo) { at--; failed = null } }
@@ -191,8 +196,8 @@ private fun CutWork(d: CutDesk, use: (String, CutBox) -> Unit) {
             CutJob.OPEN -> {
                 val b = PhotoRenders.one { DesignImages.load(d.id, d.photo, 2048.coerceAtMost(max(w, h))) }
                 if (b == null) d.fail(j, "No se puede leer esta foto ahora. No ha cambiado nada.") else {
-                    val had = d.item.cut?.takeIf { !d.opened }?.let { PhotoRenders.look { DesignImages.cut(d.id, d.item.image!!)?.takeIf { it.readable } } }
-                    if (!d.opened) { d.open(CutStep(had)); if (d.item.cut != null && had == null) d.note = "No se puede leer el recorte que tenía. Puedes hacer otro o quitarlo." }
+                    val had = d.item.cut?.takeIf { !d.opened }?.let { PhotoRenders.look { DesignImages.cutFile(d.id, d.item.image!!)?.let { c -> c.area.takeIf { it.readable }?.let { CutStep(it, clean = c.clean) } } } }
+                    if (!d.opened) { d.open(had ?: CutStep()); if (d.item.cut != null && had == null) d.note = "No se puede leer el recorte que tenía. Puedes hacer otro o quitarlo." }
                     d.shot = b
                 }
             }
@@ -212,7 +217,7 @@ private fun CutWork(d: CutDesk, use: (String, CutBox) -> Unit) {
             CutJob.USE -> {
                 val s = d.now; val done = apart { (if (s.strokes.isEmpty() && s.edge.none) s.base else CutMask(s, w, h).bake())?.let { a -> CutBox.of(a)?.let { a to it } } }
                 if (done == null) d.note = if (s.edge.none) SMALL else "Con ese borde no queda casi nada a la vista. Muévelo menos hacia dentro o suavízalo menos." else {
-                    val file = apart { PhotoCuts.write(DesignImages.folder(d.id, d.photo), done.first) }
+                    val file = apart { PhotoCuts.write(DesignImages.folder(d.id, d.photo), done.first, s.clean) }
                     if (file == null) d.fail(j, "No se ha podido guardar el recorte (¿falta espacio?). Sigue aquí: puedes reintentarlo.") else { d.stop(); put(file, done.second); return@withContext }
                 }
             }
@@ -226,16 +231,29 @@ private fun CutWork(d: CutDesk, use: (String, CutBox) -> Unit) {
     LaunchedEffect(d, d.loose, d.ringed, d.now, d.job, d.shot != null) { if (d.job == null && d.shot != null) { if (d.ringed != null) d.start(CutJob.LASSO) else if (d.loose) d.start(CutJob.SETTLE) } }
     // Lo que se ve se rehace al pintar; si llegan varios puntos mientras tanto, solo cuenta el último.
     LaunchedEffect(d) { withContext(main) {
-        snapshotFlow { d.live ?: d.now }.conflate().collect { s ->
+        snapshotFlow { (d.live ?: d.now) to (d.live == null) }.conflate().collect { (s, still) ->
             // Mientras se arrastra el borde, con la mitad de detalle: así sigue al dedo.
-            val k = (if (d.live?.edge?.none == false) MASK / 2 else MASK) / max(w, h).toFloat(); val tw = (w * k).roundToInt().coerceAtLeast(1); val th = (h * k).roundToInt().coerceAtLeast(1)
+            val k = (if (!still && !s.edge.none) MASK / 2 else MASK) / max(w, h).toFloat(); val tw = (w * k).roundToInt().coerceAtLeast(1); val th = (h * k).roundToInt().coerceAtLeast(1)
             val new = withContext(Dispatchers.Default) { alphaImage(tw, th, CutMask(s, w, h).alpha(tw, th)) }; val was = d.mask; d.mask = new
             // La anterior se suelta cuando ya no se está dibujando.
             if (was != null) { repeat(2) { withFrameNanos { } }; was.release() }
         }
     } }
+    // Los colores del borde van aparte, porque tardan más: al soltar. Mientras se pinta siguen los de antes, y lo que se pinta fuera de ellos se ve tal cual.
+    LaunchedEffect(d) { withContext(main) {
+        snapshotFlow { if (d.live != null) null else d.now to d.shot }.collectLatest { q ->
+            val (s, shot) = q ?: return@collectLatest; val was = d.tidy
+            if (!s.clean || shot == null) d.tidy = null else {
+                var made: ImageBitmap? = null
+                try { withContext(Dispatchers.Default) { made = DesignImages.cleaned(shot) { a, b -> CutMask(s, w, h).alpha(a, b) } }; d.tidy = made; made = null } finally { made?.release() }
+            }
+            if (was != null) { repeat(2) { withFrameNanos { } }; was.release() }
+        }
+    } }
 }
 private const val MASK = 1024
+/** Cuánto acerca la lupa, sobre lo que ya se ve. */
+private const val LENS = 2.5f
 private const val SMALL_LOOP = "Rodea con el dedo lo que quieras, sin levantarlo."
 private const val SMALL = "Lo que se ve es demasiado pequeño. Pinta un poco más."
 /** Fuera del hilo de la pantalla y sin esperar a una búsqueda cancelada, que no se puede interrumpir. */
@@ -305,11 +323,14 @@ private fun CutPanel(d: CutDesk, modifier: Modifier, whole: () -> Unit) = Column
     Text(if (lasso) (if (d.erase) "Rodea con el dedo lo que sobre. Al soltar, se cierra solo." else "Rodea con el dedo lo que quieras conservar. Al soltar, se cierra solo.")
         else if (empty) "Pinta con el dedo lo que quieras conservar" + (if (PhotoFinder.available) ", o deja que el iPhone lo busque." else ".") else if (d.erase) "Pasa el dedo por lo que sobre. Con dos dedos acercas la foto." else "Pasa el dedo por lo que falte. Con dos dedos acercas la foto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = soft.testTag("recorte-ayuda"))
     if (!lasso) {
-        EditorSlider("Tamaño del pincel", d.size, ZoneStroke.MIN..0.15f, "${(d.size * 200).roundToInt()} %", d.size, "recorte-tamano", { d.size = it }, {}, reset = null, step = 0.005f)
+        EditorSlider("Tamaño del pincel", d.size, ZoneStroke.MIN..0.15f, thick(d.size), d.size, "recorte-tamano", { d.size = it }, {}, reset = null, step = if (d.size < 0.0099f) 0.001f else 0.005f)
         EditorSlider("Borde del pincel", d.soft, 0f..1f, "${(d.soft * 100).roundToInt()} %", 0.3f, "recorte-suave", { d.soft = it }, {}, reset = null, step = 0.05f)
     }
     if (d.item.cut != null) SubtleButton("Quitar el recorte y ver la foto entera", whole, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("recorte-quitar"), enabled = d.job == null)
 }
+
+/** El ancho del pincel. En los finos se ven las décimas. */
+private fun thick(size: Float) = (size * 2000).roundToInt().let { if (it >= 20 || it % 10 == 0) "${(it + 5) / 10} %" else "${it / 10},${it % 10} %" }
 
 /** Mover y suavizar el borde de todo lo marcado. Aquí el dedo solo mueve la foto. */
 @Composable
@@ -321,6 +342,9 @@ private fun CutEdgePanel(d: CutDesk, free: Boolean, soft: Modifier) {
     val g = (e.grow / CutEdge.GROW * 100).roundToInt()
     EditorSlider("Mover el borde", e.grow, -CutEdge.GROW..CutEdge.GROW, if (g == 0) "Sin cambio" else if (g < 0) "${-g} hacia dentro" else "$g hacia fuera", 0f, "recorte-borde", { put(e.copy(grow = if (kotlin.math.abs(it) < CutEdge.GROW / 200) 0f else it)) }, done, enabled = on, step = CutEdge.GROW / 50)
     EditorSlider("Suavizar el borde", e.blur, 0f..CutEdge.BLUR, "${(e.blur / CutEdge.BLUR * 100).roundToInt()} %", 0f, "recorte-difuminar", { put(e.copy(blur = if (it < CutEdge.BLUR / 200) 0f else it)) }, done, enabled = on, step = CutEdge.BLUR / 50)
+    if (d.now.blank) return
+    Box(soft) { Toggle("Limpiar el color", d.now.clean, "recorte-limpiar", enabled = on) { d.push(d.now, !d.now.clean) } }
+    Text("Si en el borde se nota el color del fondo de antes, lo tapa con los colores de dentro.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = soft)
 }
 
 /** La foto entera: lo que se queda, a la vista; lo demás, en tenue. */
@@ -334,8 +358,8 @@ private fun CutCanvas(d: CutDesk, modifier: Modifier) = Box(modifier.padding(hor
             val down = awaitFirstDown(requireUnconsumed = false); if (d.job != null || d.things.picking || d.shot == null || d.loose || d.ringed != null) return@awaitEachGesture
             val s0 = d.now; val tool = d.tool; val loop = mutableListOf<Float>(); var last = Offset.Unspecified; val maker = StrokeMaker(d.photo.width, d.photo.height, d.size, d.soft, d.erase); var began = false; /* Con el borde, un dedo mueve la foto. */ var pinch = tool == CutTool.EDGE; var far = 0f; val near = 24.dp.toPx()
             fun dab(o: Offset) { val z = d.view ?: return
-                if (tool == CutTool.LASSO) { if (last != Offset.Unspecified && (o - last).getDistance() < 3) return; last = o; loop += (o.x - z.x) / z.width; loop += (o.y - z.y) / z.height; d.loop = loop.toList(); return }
-                finger = o; if (maker.add((o.x - z.x) / z.width, (o.y - z.y) / z.height)) d.live = s0.copy(strokes = s0.strokes + maker.strokes) }
+                finger = o; if (tool == CutTool.LASSO) { if (last != Offset.Unspecified && (o - last).getDistance() < 3) return; last = o; loop += (o.x - z.x) / z.width; loop += (o.y - z.y) / z.height; d.loop = loop.toList(); return }
+                if (maker.add((o.x - z.x) / z.width, (o.y - z.y) / z.height)) d.live = s0.copy(strokes = s0.strokes + maker.strokes) }
             try {
                 back.busy = true
                 do {
@@ -352,21 +376,33 @@ private fun CutCanvas(d: CutDesk, modifier: Modifier) = Box(modifier.padding(hor
             } finally { if (tool != CutTool.EDGE) d.live = null; d.loop = emptyList(); finger = null; back.busy = false }
         }
     }) {
-        val z = d.view ?: return@Canvas; val shot = d.shot ?: return@Canvas; val at = IntOffset(z.x.roundToInt(), z.y.roundToInt()); val dst = IntSize(z.width.roundToInt().coerceAtLeast(1), z.height.roundToInt().coerceAtLeast(1)); val q = FilterQuality.Medium
-        clipRect(maxOf(0f, at.x.toFloat()), maxOf(0f, at.y.toFloat()), minOf(size.width, (at.x + dst.width).toFloat()), minOf(size.height, (at.y + dst.height).toFloat())) {
-            checks()
-            if (d.things.picking) { drawImage(shot, dstOffset = at, dstSize = dst, filterQuality = q); return@clipRect }
-            if (!d.result) { drawImage(shot, dstOffset = at, dstSize = dst, filterQuality = q, alpha = 0.3f); drawRect(Color.Black, alpha = 0.25f) }
-            val m = d.mask ?: return@clipRect
-            drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint()) }
-            drawImage(shot, dstOffset = at, dstSize = dst, filterQuality = q); drawImage(m, dstOffset = at, dstSize = dst, filterQuality = FilterQuality.Low, blendMode = BlendMode.DstIn)
-            drawIntoCanvas { it.restore() }
+        val whole = d.view ?: return@Canvas; val shot = d.shot ?: return@Canvas; val q = FilterQuality.Medium
+        /** La foto con lo marcado, colocada en [z]. */
+        fun photo(z: PageZoom) { val at = IntOffset(z.x.roundToInt(), z.y.roundToInt()); val dst = IntSize(z.width.roundToInt().coerceAtLeast(1), z.height.roundToInt().coerceAtLeast(1))
+            clipRect(maxOf(0f, at.x.toFloat()), maxOf(0f, at.y.toFloat()), minOf(size.width, (at.x + dst.width).toFloat()), minOf(size.height, (at.y + dst.height).toFloat())) {
+                checks()
+                if (d.things.picking) { drawImage(shot, dstOffset = at, dstSize = dst, filterQuality = q); return@clipRect }
+                if (!d.result) { drawImage(shot, dstOffset = at, dstSize = dst, filterQuality = q, alpha = 0.3f); drawRect(Color.Black, alpha = 0.25f) }
+                val m = d.mask ?: return@clipRect
+                drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint()) }
+                drawImage(d.tidy ?: shot, dstOffset = at, dstSize = dst, filterQuality = q); drawImage(m, dstOffset = at, dstSize = dst, filterQuality = FilterQuality.Low, blendMode = BlendMode.DstIn)
+                drawIntoCanvas { it.restore() }
+            }
         }
-        val l = d.ringed ?: d.loop
-        if (l.size >= 4) { val p = Path().apply { for (i in 0 until l.size / 2) { val x = z.x + l[i * 2] * z.width; val y = z.y + l[i * 2 + 1] * z.height; if (i == 0) moveTo(x, y) else lineTo(x, y) } }
+        /** Y encima, por dónde va el dedo. */
+        fun marks(z: PageZoom, tip: Offset?) {
+            val l = d.ringed ?: d.loop
+            if (l.size >= 4) { val p = Path().apply { for (i in 0 until l.size / 2) { val x = z.x + l[i * 2] * z.width; val y = z.y + l[i * 2 + 1] * z.height; if (i == 0) moveTo(x, y) else lineTo(x, y) } }
             val o = Offset(z.x + l[0] * z.width, z.y + l[1] * z.height); val e = Offset(z.x + l[l.size - 2] * z.width, z.y + l.last() * z.height); val dots = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
             for ((c, t) in listOf(Color.Black.copy(alpha = 0.55f) to 4.dp.toPx(), Color.White to 2.dp.toPx())) { drawPath(p, c, style = Stroke(t, join = StrokeJoin.Round, cap = StrokeCap.Round)); drawLine(c, e, o, t, pathEffect = dots) } }
-        finger?.let { f -> val r = d.size * max(z.width, z.height); drawCircle(Color.Black.copy(alpha = 0.45f), r, f, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, f, style = Stroke(1.5.dp.toPx())) }
+            tip?.takeIf { d.tool == CutTool.BRUSH }?.let { f -> val r = d.size * max(z.width, z.height); drawCircle(Color.Black.copy(alpha = 0.45f), r, f, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, f, style = Stroke(1.5.dp.toPx())) }
+        }
+        photo(whole); marks(whole, finger)
+        // La lupa: lo que tapa el dedo, más grande, en la esquina donde no está.
+        finger?.let { f -> val r = minOf(56.dp.toPx(), size.width * 0.22f, size.height * 0.3f); val gap = 8.dp.toPx(); val c = Offset(if (f.x < r * 2 + gap * 5 && f.y < r * 2 + gap * 5) size.width - r - gap else r + gap, r + gap)
+            val near = PageZoom(whole.vw, whole.vh, whole.iw, whole.ih, whole.scale * LENS, c.x - (f.x - whole.x) * LENS, c.y - (f.y - whole.y) * LENS)
+            clipPath(Path().apply { addOval(Rect(c, r)) }) { drawRect(Color(0xFF101010)); photo(near); marks(near, c); if (d.tool == CutTool.LASSO) for ((k, w) in listOf(Color.Black.copy(alpha = 0.55f) to 3.dp.toPx(), Color.White to 1.5.dp.toPx())) { val a = 6.dp.toPx(); drawLine(k, c - Offset(a, 0f), c + Offset(a, 0f), w); drawLine(k, c - Offset(0f, a), c + Offset(0f, a), w) } }
+            drawCircle(Color.Black.copy(alpha = 0.5f), r, c, style = Stroke(4.dp.toPx())); drawCircle(Color.White, r, c, style = Stroke(2.dp.toPx())) }
     }
     val z = d.view
     if (d.things.picking && z != null) with(LocalDensity.current) { ThingsOverlay(plain, d.things, Modifier.offset { IntOffset(z.x.roundToInt(), z.y.roundToInt()) }.size(z.width.toDp(), z.height.toDp())) }

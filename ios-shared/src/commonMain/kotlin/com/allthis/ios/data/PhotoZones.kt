@@ -299,7 +299,7 @@ class ZoneView(private val w: Int, private val h: Int, private val e: PhotoEdit)
     val ratio: Float get() = p.width.toFloat() / p.height
     /** Un radio dado en partes del lado mayor, en partes del ancho de lo que se ve, en ese sitio; y un pincel de tamaño cómodo para lo que se ve. */
     fun radius(size: Float, x: Float = 0.5f, y: Float = 0.5f): Float { val k = lens?.let { l -> toPhoto(x, y).let { (a, b) -> l.grows(a.toDouble() * w, b.toDouble() * h).first } } ?: this.size; return (size * long * k / p.width).toFloat() }
-    fun brush() = (0.09f * min(p.width, p.height) / (size * long)).toFloat().coerceIn(ZoneStroke.MIN, ZoneStroke.MAX)
+    fun brush() = (0.09f * min(p.width, p.height) / (size * long)).toFloat().coerceIn(ZoneStroke.THIN, ZoneStroke.MAX)
 
     private val quarters = e.clamped().turns; private val lean = quarters * 90 + e.clamped().straighten
     /** El centro en la foto entera tal como se ve, ya en espejo y girada: la izquierda es la de la pantalla. Va de 0 a 1. */

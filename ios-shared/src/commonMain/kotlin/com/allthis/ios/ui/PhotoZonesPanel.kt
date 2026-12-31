@@ -123,7 +123,7 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
     if (paints) {
         ToolChips(Pen.entries.filter { it != Pen.MOVE || z.photo != null && z.acts }, if (brush.moves(z)) Pen.MOVE else if (brush.erase) Pen.ERASE else Pen.PAINT, { it.label }, { it.tag }, { onBrush(brush.copy(erase = it == Pen.ERASE, move = it == Pen.MOVE)) })
         val size = brush.size ?: view.brush(); if (!brush.moves(z)) {
-        EditorSlider("Tamaño del pincel", size, ZoneStroke.MIN..ZoneStroke.MAX, "${(size * 200).roundToInt()} %", size, "editor-pincel-tamano", { onBrush(brush.copy(size = it)) }, {}, reset = null)
+        EditorSlider("Tamaño del pincel", size, ZoneStroke.THIN..ZoneStroke.MAX, "${(size * 200).roundToInt()} %", size, "editor-pincel-tamano", { onBrush(brush.copy(size = it)) }, {}, reset = null)
         EditorSlider("Borde del pincel", brush.soft, 0f..1f, "${(brush.soft * 100).roundToInt()} %", 0.5f, "editor-pincel-suave", { onBrush(brush.copy(soft = it)) }, {}, reset = null)
         }
     }

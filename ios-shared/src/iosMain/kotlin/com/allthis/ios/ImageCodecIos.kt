@@ -20,3 +20,5 @@ internal actual fun encodeImage(image: ImageBitmap, png: Boolean, quality: Int):
 internal actual fun ImageBitmap.freeze() { asSkiaBitmap().setImmutable() }
 internal actual fun ImageBitmap.release() = asSkiaBitmap().close()
 internal actual fun alphaImage(w: Int, h: Int, alpha: ByteArray): ImageBitmap = Bitmap().apply { check(installPixels(ImageInfo(ColorInfo(ColorType.ALPHA_8, ColorAlphaType.PREMUL, null), w, h), alpha, w)); setImmutable() }.asComposeImageBitmap()
+internal actual fun colorImage(w: Int, h: Int, argb: IntArray): ImageBitmap { val b = ByteArray(w * h * 4); for (i in argb.indices) { val c = argb[i]; b[i * 4] = c.toByte(); b[i * 4 + 1] = (c shr 8).toByte(); b[i * 4 + 2] = (c shr 16).toByte(); b[i * 4 + 3] = (c ushr 24).toByte() }
+    return Bitmap().apply { check(installPixels(ImageInfo(ColorInfo(ColorType.BGRA_8888, ColorAlphaType.PREMUL, null), w, h), b, w * 4)); setImmutable() }.asComposeImageBitmap() }

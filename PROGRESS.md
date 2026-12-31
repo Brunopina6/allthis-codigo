@@ -1,5 +1,13 @@
 # Progreso
 
+## 31-dic-2026 · Fotomontaje M2, segunda parte: lupa, pincel fino y color del borde (hecho en el PC)
+- **Recorrido:** al pintar o rodear sale una lupa redonda en la esquina donde no está el dedo. El pincel baja hasta el 0,4 % de la foto. En «Borde», «Limpiar el color» tapa el color del fondo antiguo con los colores de dentro.
+- **Cómo se hace:** la foto original no cambia. Limpiar el color es un paso que se deshace, se guarda con la máscara, y vale al exportar, en vídeo y al copiar y pegar el recorte. Los recortes de antes se abren igual.
+- **Pruebas:** `LupaYColorTest`, 14, y 82 clases afectadas de AllEdit, bien. Compila para iPhone y simulador. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Revisión independiente:** siete avisos, corregidos. Los dos principales: al soltar el dedo no siempre se limpiaba el borde nuevo en la pantalla, y al pintar se veía una mancha de color en vez de la foto.
+- **Límites:** no quita el fondo encerrado en un hueco estrecho, como entre una mano y el pantalón: eso se borra con el pincel. No reconoce el pelo por sí solo. En el PC tarda unos 0,23 s por foto; tiempo y memoria en el iPhone, sin medir. La lupa y el pincel no tienen alternativa con VoiceOver.
+- **Falta de M2:** cambiar la foto o el fondo sin perder el montaje.
+
 ## 31-dic-2026 · Fotomontaje M2, primera parte: lazo y borde (hecho en el PC)
 - **Recorrido:** «Recortar» → Pincel, Lazo o Borde. Con el lazo se rodea con el dedo para añadir o quitar, y se cierra solo al soltar. En «Borde», un mando lo mete hacia dentro o lo saca, y otro lo suaviza.
 - **Cómo se hace:** todo cambia la máscara, nunca la foto. Un borde suave, como el del pelo, se mueve sin endurecerse. Los ajustes seguidos del borde son un solo paso al deshacer, y lo que se pinte después no se mueve con ellos.

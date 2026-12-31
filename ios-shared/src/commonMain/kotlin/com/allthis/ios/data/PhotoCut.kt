@@ -1,5 +1,6 @@
 package com.allthis.ios.data
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -30,13 +31,18 @@ object PhotoCuts {
     fun using(f: String) = recent.update { it + f }
 
     /** El nombre de la máscara ya escrita en [dir], o null si no cabe. */
-    fun write(dir: String, a: ZoneArea): String? {
+    fun write(dir: String, a: ZoneArea, clean: Boolean = false): String? {
         val f = PREFIX + Store.now() + "-" + (1000..9999).random() + EXT; using(f)
-        return f.takeIf { AppDisk.writeText("$dir/$f", json.encodeToString(ZoneArea.serializer(), a)) }
+        return f.takeIf { AppDisk.writeText("$dir/$f", json.encodeToString(CutFile.serializer(), CutFile(a.w, a.h, a.data, clean))) }
     }
     /** Null si no está o no se entiende. */
-    fun read(path: String): ZoneArea? = if ((AppDisk.size(path) ?: Long.MAX_VALUE) > MOST) null else AppDisk.readText(path)?.let { t -> runCatching { json.decodeFromString(ZoneArea.serializer(), t) }.getOrNull() }
+    fun read(path: String): ZoneArea? = load(path)?.area
+    fun load(path: String): CutFile? = if ((AppDisk.size(path) ?: Long.MAX_VALUE) > MOST) null else AppDisk.readText(path)?.let { t -> runCatching { json.decodeFromString(CutFile.serializer(), t) }.getOrNull() }
 }
+
+/** Lo que hay en el archivo de un recorte. [clean]: el borde lleva los colores de dentro ([CutColor]). */
+@Serializable
+data class CutFile(val w: Int, val h: Int, val data: String, val clean: Boolean = false) { val area get() = ZoneArea(w, h, data) }
 
 /** Una parte de la foto, en partes de su ancho y de su alto. */
 data class CutBox(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -71,8 +77,8 @@ fun DesignItem.cutTo(file: String?, b: CutBox): DesignItem {
 private const val AIR = 0.01f
 private const val LEAST = 0.201f
 
-/** Un paso del recorte: lo encontrado en la foto; encima, lo pintado y lo borrado; y al final, su borde. */
-data class CutStep(val base: ZoneArea? = null, val strokes: List<ZoneStroke> = emptyList(), val edge: CutEdge = CutEdge()) { val blank get() = base == null && strokes.none { !it.erase } }
+/** Un paso del recorte: lo encontrado en la foto; encima, lo pintado y lo borrado; y al final, su borde. [clean]: el borde se pinta con los colores de dentro. */
+data class CutStep(val base: ZoneArea? = null, val strokes: List<ZoneStroke> = emptyList(), val edge: CutEdge = CutEdge(), val clean: Boolean = false) { val blank get() = base == null && strokes.none { !it.erase } }
 
 /** Cuánto se ve de cada punto de una foto de [w] × [h] con el paso [s]: la misma cuenta que en las zonas del editor de fotos. */
 class CutMask(s: CutStep, private val w: Int, private val h: Int) {
