@@ -3,10 +3,22 @@ import XCTest
 /// Vídeos de varios trozos, con velocidad, volumen, subidas, música y color: el montaje de la vista previa y el archivo exportado tienen que llevar cada
 /// fotograma y cada sonido en su sitio. Los casos están en VideoCases.kt; los tonos y las imágenes son ficticios. No demuestra que se oiga por el altavoz.
 final class VideoCutsTests: XCTestCase {
+    /// Montaje, sonido, color, lo que va encima y qué pasa sin sitio.
     func testVariosTrozosConSonido() {
+        let lines = check(1, ["control", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color", "encima", "foto encima", "subtítulos", "vídeo encima", "mezcla y marco", "quitar un color", "sonido separado", "puntos de volumen", "ecualizador"])
+        for what in ["sin sitio se para", "no queda un archivo a medias", "con sitio se exporta"] { XCTAssertTrue(lines.contains("OK memoria: \(what)"), "No se ha probado: \(what)") }
+    }
+
+    /// Lo que se mueve, y la memoria en 4K. Aparte: todo junto casi no cabía en el tiempo de una prueba.
+    func testTransicionesEfectosYAnimaciones() {
+        _ = check(2, ["control", "transiciones", "efectos", "efecto y transición", "animaciones"])
+    }
+
+    /// Abre la parte [part], espera a que acabe, guarda lo que ha dicho y comprueba que estén todos los casos [names].
+    private func check(_ part: Int, _ names: [String]) -> String {
         executionTimeAllowance = 1800
         let app = XCUIApplication()
-        app.launchEnvironment["ALLTHIS_PRUEBA_TROZOS"] = "1"
+        app.launchEnvironment["ALLTHIS_PRUEBA_TROZOS"] = "\(part)"
         app.launch()
         let result = app.staticTexts["video-resultado"]
         XCTAssertTrue(result.waitForExistence(timeout: 60), "No se abre la prueba de trozos")
@@ -20,16 +32,16 @@ final class VideoCutsTests: XCTestCase {
         let alive = app.state == .runningForeground
         if alive { lines = app.staticTexts["video-detalle"].label }
         let text = XCTAttachment(string: lines)
-        text.name = "video-trozos"
+        text.name = "video-trozos-\(part)"
         text.lifetime = .keepAlways
         add(text)
-        guard alive else { return XCTFail("La app se ha cerrado durante la prueba de trozos. Lo último: \(lines.split(separator: "\n").last ?? "nada")") }
+        guard alive else { XCTFail("La app se ha cerrado durante la prueba de trozos. Lo último: \(lines.split(separator: "\n").last ?? "nada")"); return lines }
         let wrong = lines.split(separator: "\n").filter { !$0.hasPrefix("OK ") && !$0.hasPrefix("DATO ") }.joined(separator: "\n")
         XCTAssertEqual(result.label, "FIN 0 fallos", wrong)
-        for name in ["control", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color", "encima", "foto encima", "subtítulos", "vídeo encima", "mezcla y marco", "transiciones", "efectos", "efecto y transición", "animaciones"] {
+        for name in names {
             XCTAssertTrue(lines.contains("DATO \(name): "), "No se ha probado «\(name)»")
         }
-        for what in ["sin sitio se para", "no queda un archivo a medias", "con sitio se exporta"] { XCTAssertTrue(lines.contains("OK memoria: \(what)"), "No se ha probado: \(what)") }
         XCTAssertTrue(lines.contains("vista previa") && lines.contains("exportado"), "No se ha probado todo")
+        return lines
     }
 }

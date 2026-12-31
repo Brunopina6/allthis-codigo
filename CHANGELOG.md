@@ -19,7 +19,7 @@
 - Diseño y fotos: dibujar a mano con rotulador o subrayador, y ocho maneras de mezclar una capa con lo de debajo (sin comprobar aún en un iPhone).
 - Diseño, fotos y vídeo: código QR con un texto, un enlace o una wifi, creado sin internet (sin comprobar aún con la cámara de un móvil).
 - Diseño, fotos y vídeo: dar color, negrita, cursiva, subrayado o resaltado solo a unas palabras de un texto (sin comprobar aún en un iPhone).
-- Vídeo: exportar con ecualizador ya no debería quedarse parado al pasar de un sonido mono a uno estéreo (visto en el iPhone simulado; arreglo sin comprobar aún en iOS).
+- Vídeo: exportar con ecualizador ya no se queda parado al pasar de un sonido mono a uno estéreo (comprobado en el iPhone simulado; falta en uno real).
 - Botones y pestañas: al tocar una pestaña ya no puede quedarse sin su fondo de elegida (visto en el PC; sin comprobar en un iPhone).
 - Vídeo: 15 transiciones entre trozos, con su duración y su dirección. El sonido también pasa de un trozo al otro, y se ve cuánto queda el vídeo, porque se acorta (sin comprobar aún en un iPhone).
 

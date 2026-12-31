@@ -8,7 +8,9 @@ import AllThisShared
 struct VideoCheckView: View {
     static var wanted: Bool { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_VIDEO"] == "1" || cuts }
     /// Varios trozos con sonido (ver VideoCutsCheck.kt), en vez del color.
-    static var cuts: Bool { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_TROZOS"] == "1" }
+    static var cuts: Bool { part != nil }
+    /// Cuál de las dos partes: juntas no caben en el tiempo de una prueba.
+    static var part: Int32? { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_TROZOS"].flatMap(Int32.init) }
     static var scene: Int? { ProcessInfo.processInfo.environment["ALLTHIS_PRUEBA_ESCENA"].flatMap(Int.init) }
 
     private struct Frame: Identifiable { let id: Int; let name: String; let image: UIImage }
@@ -32,10 +34,10 @@ struct VideoCheckView: View {
         }
         .padding(.top, 50)
         .task {
-            let cuts = Self.cuts
+            let part = Self.part
             DispatchQueue.global(qos: .userInitiated).async {
                 let say: (String) -> Void = { line in NSLog("PRUEBA-VIDEO %@", line); DispatchQueue.main.async { lines.append(line) } }
-                let bad = cuts ? VideoCutsCheck.shared.run(say: say) : VideoCheck.shared.run(
+                let bad = part != nil ? VideoCutsCheck.shared.run(part: part!, say: say) : VideoCheck.shared.run(
                     say: say,
                     show: { name, image in DispatchQueue.main.async { frames.append(Frame(id: frames.count, name: name, image: image)) } }
                 )

@@ -1,5 +1,15 @@
 # Progreso
 
+## 31-dic-2026 · iPhone simulado, en verde: ecualizador, transiciones, efectos, animaciones, y Diseño y foto
+- Ejecución [52925853828](https://github.com/Brunopina6/allthis-codigo/actions/runs/52925853828) sobre `c4ef6ae`, coste cero. Las pruebas de Ubuntu, bien.
+- **1.057 comprobaciones bien, ninguna mal y 8 sin probar** (el sonido de la vista previa a otra velocidad: ahí no se puede leer, hay que oírlo en un iPhone).
+- **La exportación con ecualizador ya no se para:** mono seguido de estéreo, seis veces seguidas, acaba siempre y suenan los dos. Lo que se hace si iOS no contesta (cancelar o rendirse) no se ha llegado a ejecutar, porque no se ha vuelto a parar.
+- **Probado en iOS por primera vez:** ecualizador en lo de encima; transiciones, efectos y los dos juntos; animaciones y movimiento por puntos; en una foto, mezclas, código QR (sus 37 × 37 cuadros, iguales) y raya a mano.
+- **Memoria al exportar en 4K:** de 979 MB (vídeo solo) a 1.722 MB (dos vídeos, una foto y una forma encima); con efectos y transición, 1.688 MB. En fotos, 283 MB con 12 MP y 801 MB con 49 MP. Orienta; no dice si cabe en un iPhone.
+- **Lento en 4K:** dos segundos de vídeo con efectos tardan 156 s en el simulador, que no usa la gráfica de un iPhone. Hay que medirlo en el de verdad.
+- **La prueba de vídeo va ahora en dos partes,** con los mismos casos: tardó 1.565 s de los 1.680 que tenía. La parte de Kotlin compila; la de Swift y las dos pruebas se verán en la próxima ejecución.
+- **Pendiente:** iPhone 13 Pro Max.
+
 ## 31-dic-2026 · Batería entera sobre `e573f2e`, con Diseño y foto (F4), antes del iPhone simulado
 - 282 clases descubiertas y ejecutadas; 3.849 pruebas: 3.844 bien, ninguna mal, 5 omitidas.
 - Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.

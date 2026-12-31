@@ -218,12 +218,14 @@ object VideoCutsCheck {
         }
     }
 
-    /** Fuera del hilo principal. Devuelve cuántos fallos hay. */
-    fun run(say: (String) -> Unit): Int {
+    /** Lo que va en la segunda parte: todo junto no cabe en el tiempo de una sola prueba. */
+    private val late = setOf("transiciones", "efectos", "efecto y transición", "animaciones")
+    /** Fuera del hilo principal. [part]: 1, montaje y sonido; 2, lo que se mueve y la memoria en 4K. Devuelve cuántos fallos hay. */
+    fun run(part: Int, say: (String) -> Unit): Int {
         val fm = NSFileManager.defaultManager; fm.removeItemAtPath(dir, error = null); fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
         // Lo que iOS dice que tarda el efecto, para poder juzgar los bordes medidos.
         say("DATO retraso del cambio de velocidad: " + listOf(0.25f, 0.5f, 2f, 4f).joinToString { r -> "$r: ${AVAudioUnitTimePitch().apply { rate = r }.AUAudioUnit.latency * 1000} ms" })
-        try { Phone(say).jumps() } catch (e: Throwable) { say("DATO los saltos de volumen no se han podido medir: ${e.message}") }
-        return try { val lab = Phone(say); (VideoCases(lab, say).run() + lab.short()).also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") }; try { lab.heavy() } catch (e: Throwable) { say("DATO la memoria en 4K no se ha podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null); fm.removeItemAtPath(PhotoProjects.dir("prueba"), error = null) }
+        if (part == 1) try { Phone(say).jumps() } catch (e: Throwable) { say("DATO los saltos de volumen no se han podido medir: ${e.message}") }
+        return try { val lab = Phone(say); if (part == 1) VideoCases(lab, say).run { it !in late } + lab.short() else VideoCases(lab, say).run { it in late }.also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") }; try { lab.heavy() } catch (e: Throwable) { say("DATO la memoria en 4K no se ha podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null); fm.removeItemAtPath(PhotoProjects.dir("prueba"), error = null) }
     }
 }
