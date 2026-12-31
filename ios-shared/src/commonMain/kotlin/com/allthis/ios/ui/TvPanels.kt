@@ -94,6 +94,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -232,7 +233,7 @@ internal fun TvEntryPanel(kind: TvKind, onKind: (TvKind) -> Unit, search: String
     BoxWithConstraints(Modifier.fillMaxSize()) { val short = maxHeight < 640.dp; Column(Modifier.fillMaxSize().padding(horizontal = 18.dp).testTag("tv-entrada")) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) { TvRound(Icons.Outlined.Close, "Cerrar Device Tools", "tv-cerrar", onClick = onClose); TvRound(Icons.Outlined.Tune, "Ajustes de Device Tools", "tv-ajustes", onClick = onSettings) }
-            Capped(1.35f) { Text(buildAnnotatedString { append("Tu TV,\ndesde tu\n"); withStyle(SpanStyle(TvLook.overSoft)) { append("iPhone.") } }, style = big(if (short) 30 else 37), color = TvLook.over, modifier = Modifier.padding(top = if (short) 6.dp else 12.dp)) }
+            Capped(1.35f) { Text(buildAnnotatedString { append("Tu TV,\ndesde tu\n"); withStyle(SpanStyle(TvLook.overSoft)) { append("iPhone.") } }, style = big(if (short) 30 else 37), color = TvLook.over, modifier = Modifier.padding(top = if (short) 6.dp else 12.dp).semantics { heading() }) }
             // Con letra grande baja con lo demás: fijo abajo no dejaría sitio al resto.
             if (large()) search?.let { SearchLine(it) }
             if (found.isEmpty()) TvPicture(Modifier.padding(vertical = if (short) 10.dp else 22.dp).width(if (short) 104.dp else 156.dp).align(Alignment.CenterHorizontally)) else Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { found.forEach { (h, go) -> FoundTv(h, go) }
@@ -262,7 +263,7 @@ private fun FoundTv(h: TvHeader, go: () -> Unit) = Row(Modifier.fillMaxWidth().c
 @Composable
 internal fun TvPanels(section: TvSection, onSection: (TvSection) -> Unit, head: TvHeader, onDevices: () -> Unit, onPower: () -> Unit, bottom: Dp = 26.dp, notice: @Composable () -> Unit = {}, content: @Composable ColumnScope.(room: Dp) -> Unit) = Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).tvButton(onClick = onDevices).semantics(mergeDescendants = true) { contentDescription = "${head.name}, ${head.status}. Cambiar de equipo"; role = Role.Button }.testTag("tv-equipo"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).tvButton(onClick = onDevices).semantics(mergeDescendants = true) { contentDescription = "${head.name}, ${head.status}. Cambiar de equipo"; role = Role.Button; heading() }.testTag("tv-equipo"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
             if (section == TvSection.State) Box(Modifier.size(56.dp, 44.dp).clip(RoundedCornerShape(14.dp)).background(AllThisColors.Surface), contentAlignment = Alignment.Center) { TvPicture(Modifier.width(38.dp)) }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(head.name, style = name().copy(fontSize = 17.sp), color = TvLook.over, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false)); Icon(Icons.Outlined.ExpandMore, null, tint = TvLook.over, modifier = Modifier.padding(start = 4.dp).size(18.dp)) }

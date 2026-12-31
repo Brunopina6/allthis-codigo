@@ -99,6 +99,7 @@ class DeviceToolsPantallaTest {
     private fun conectado(st: Store = datos(), srv: FakeAdbServer = tv()): FakeAdbServer {
         rule.setContent { CompositionLocalProvider(LocalDensity provides Density(1f, 1f), LocalTestSafeArea provides WindowInsets(0, 40, 0, 30)) { EnHiloInterfaz { AllThisIosApp(st, Screen.DeviceTools) } } }
         toca("tv-encontrado-Salón"); rule.waitUntil(15_000) { vm.state.value.connected && hay("tv-equipo") }; quieto()
+        assertTrue(rule.onNodeWithTag("tv-equipo").fetchSemanticsNode().config.contains(androidx.compose.ui.semantics.SemanticsProperties.Heading), "VoiceOver salta aquí por encabezados")
         return srv
     }
 

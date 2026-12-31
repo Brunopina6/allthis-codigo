@@ -1,5 +1,12 @@
 # Progreso
 
+## 31-dic-2026 · Batería entera sobre `66a4517`, con el ecualizador y Device Tools, antes del iPhone simulado
+- 280 clases descubiertas y ejecutadas; 3.802 pruebas: 3.794 bien, **3 mal**, 5 omitidas.
+- **Las tres malas son el mismo fallo real** (`MedidaMenusTest`, en tres medidas): la pantalla nueva de Device Tools no tenía encabezado, y VoiceOver no podía saltar a su título. Ahora lo llevan la entrada y el nombre del equipo conectado. A la vista no cambia nada.
+- Después del arreglo pasan `MedidaMenusTest` (6) y las 11 clases que tocan Device Tools; una comprueba ya el encabezado conectado, que la batería no miraba. **La batería entera no se ha repetido:** solo cambian esa marca, su prueba y esta nota.
+- Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
+- Sin IPA ni versión publicada; iPhone 13 Pro Max y TV de Bruno, pendientes.
+
 ## 31-dic-2026 · Vídeo: ecualizador (4j, tercera y última parte) (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido:** «Ecualizador» en un trozo, en un vídeo de encima o en un audio → uno ya hecho (Voz clara, Más graves, Más agudos, Menos retumbe, Suave, Teléfono) o cinco bandas a mano, de −12 a +12 dB. Se guarda, se deshace en un paso por gesto y se exporta.
 - **Guardado:** versión 15 solo si se usa.
