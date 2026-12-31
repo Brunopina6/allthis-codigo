@@ -27,7 +27,7 @@ class DisenoPlantillasArteTest {
 
     @Test fun losDibujosExistenYNoSeDeforman() {
         val mal = mutableListOf<String>()
-        for (t in artTemplates) for (p in t.pages()) for (i in p.items) { val id = i.art ?: continue; val a = ArtShelf.find(id)
+        for (t in artTemplates + com.allthis.ios.data.eventTemplates + com.allthis.ios.data.logoTemplates) for (p in t.pages()) for (i in p.items) { val id = i.art ?: continue; val a = ArtShelf.find(id)
             if (a == null) mal += "${t.id}: no existe $id" else if (abs(i.w / i.h / (a.w / a.h.toFloat()) - 1) > 0.01f) mal += "${t.id}: $id mide ${a.w} ${a.h}" }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
         // Todas usan de verdad algo del catálogo nuevo.
@@ -38,7 +38,9 @@ class DisenoPlantillasArteTest {
     @Test fun elTextoNoVaSueltoSobreUnMotivoNiUnDibujo() {
         lateinit var m: TextMeasurer; rule.setContent { m = rememberTextMeasurer() }; rule.waitForIdle()
         val mal = mutableListOf<String>()
-        for (t in artTemplates) for (p in t.pages().map { DesignDraw.fitted(it, m) }) p.items.forEachIndexed { n, i -> if (i.kind == DesignKind.TEXT) {
+        for (t in artTemplates + com.allthis.ios.data.eventTemplates) for (p in t.pages().map { DesignDraw.fitted(it, m) }) p.items.forEachIndexed { n, i -> if (i.kind == DesignKind.TEXT) {
+            // Uno en curva: solo por donde van sus letras, y eso lo mira DisenoPlantillasTest.
+            if (i.bend != 0f) return@forEachIndexed
             val debajo = p.items.take(n).filter { it.kind != DesignKind.TEXT && it.hits(i.x, i.y) }.lastOrNull()
             if (debajo == null && p.back != null) mal += "${t.id}: «${i.text}» sobre el motivo"
             // La caja del texto, entera: las cuatro esquinas dentro de su placa.

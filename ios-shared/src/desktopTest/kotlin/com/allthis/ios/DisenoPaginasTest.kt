@@ -107,7 +107,7 @@ class DisenoPaginasTest {
         val v = DesignProjects.create("Antiguo", 300, 200, 2000).getOrThrow(); val g = File(DesignProjects.path(v.id, DesignProjects.FILE))
         g.writeText("""{"id":"${v.id}","name":"Antiguo","createdAt":2000,"updatedAt":2000,"history":{"states":[{"width":300,"height":200},{"width":300,"height":200,"background":4278190335}],"index":1},"version":3}""")
         val w = DesignProjects.load(v.id).project!!; assertEquals(2, w.history.size); assertEquals(1, w.pages.size); assertEquals(4278190335, w.page.background); assertEquals(0xFFFFFFFF, w.history.undo().current.background)
-        DesignProjects.save(w).getOrThrow(); assertTrue("\"version\":6" in g.readText()); assertFalse("steps" in g.readText())
+        DesignProjects.save(w).getOrThrow(); assertTrue("\"version\":7" in g.readText()); assertFalse("steps" in g.readText())
     }
 
     @Test fun laFotoVaASuPaginaYLaCopiaLasLlevaTodas() {

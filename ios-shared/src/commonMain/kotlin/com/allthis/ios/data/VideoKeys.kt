@@ -68,7 +68,7 @@ fun DesignPage.posed(ids: Set<Int>, k: VideoKey): DesignPage { if (k.rests) retu
     // Sin los topes que hay al ampliar con el dedo: en el archivo tampoco los hay.
     val c = box(ids) ?: return this; val r = k.angle * PI / 180; val s = k.size; val co = cos(r) * s; val si = sin(r) * s
     return copy(items = items.map { i -> if (i.id !in ids) i else { val ox = i.x - c.x; val oy = i.y - c.y
-        i.copy(x = (c.x + ox * co - oy * si).toFloat() + k.x * width, y = (c.y + ox * si + oy * co).toFloat() + k.y * height, w = i.w * s, h = i.h * s, fontSize = i.fontSize * s, room = i.room * s, roomFont = i.roomFont * s, rotation = Designs.angle(i.rotation + k.angle), opacity = i.opacity * max(0.15f, k.alpha)) } }) }
+        i.copy(x = (c.x + ox * co - oy * si).toFloat() + k.x * width, y = (c.y + ox * si + oy * co).toFloat() + k.y * height, w = i.w * s, h = i.h * s, fontSize = i.fontSize * s, room = i.room * s, roomFont = i.roomFont * s, bend = i.bend * s, rotation = Designs.angle(i.rotation + k.angle), opacity = i.opacity * max(0.15f, k.alpha)) } }) }
 /** Al revés: el punto en el que las capas [ids] de esta página se verían con [now] donde está. [was]: el de antes, de donde salen lo demás y las vueltas. Null si no es de aquí. */
 fun DesignPage.keyFrom(ids: Set<Int>, now: DesignItem, was: VideoKey): VideoKey? { val i = item(now.id)?.takeIf { it.id in ids } ?: return null; val c = box(ids) ?: return null; val size = now.w / i.w
     val turn = (now.rotation - i.rotation - was.angle).let { d -> was.angle + d - 360 * (d / 360).roundToInt() }; val r = turn * PI / 180; val ox = (i.x - c.x) * size; val oy = (i.y - c.y) * size

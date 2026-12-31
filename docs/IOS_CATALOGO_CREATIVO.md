@@ -47,6 +47,11 @@ En «Efectos», para textos, formas, dibujos y fotos: sombra suave, flotando, so
 - Límites: si debajo hay una foto, la legibilidad no se calcula. Sin probar en un iPhone, donde las letras son las del sistema de Apple y no las del PC.
 - Con un motivo de mucho contraste, el texto se lee bien sobre el fondo liso, pero puede costar donde cruza el dibujo. Se arregla bajando la intensidad o con una composición con placa.
 
+## Entrega 6: logos, postales, invitaciones y carteles (hecha en el PC)
+
+- 24 plantillas nuevas (54 antes, 78 ahora): 12 logos, 4 postales, 4 invitaciones y 4 carteles. Dibujadas aquí con formas, textos y los mismos dibujos de «Elementos»; no hay recursos nuevos de otros.
+- Los logos salen también en «Crear un logo», con el nombre, el lema y el icono de la persona. Son plantillas de partida: el icono puede salir en el logo de otra gente, y nadie ha comprobado que una marca esté libre.
+
 ## Entrega 5: plantillas ilustradas
 
 - 22 plantillas nuevas (32 antes, 54 ahora): 4 carteles, 3 invitaciones, 3 tarjetas, 4 publicaciones, 3 historias, 2 collages, 1 presentación de 4 páginas y 2 documentos.

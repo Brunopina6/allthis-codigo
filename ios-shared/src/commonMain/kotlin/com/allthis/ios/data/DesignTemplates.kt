@@ -8,7 +8,7 @@ import kotlin.math.sin
 // Estudio de diseño, entrega D3: plantillas propias. Están dibujadas aquí con textos, formas y huecos de foto; no hay imágenes ni
 // recursos de otros. Cualquiera se puede pedir con cualquiera de las combinaciones de Designs.palettes.
 
-enum class DesignCategory(val label: String) { POSTER("Cartel"), INVITATION("Invitación"), CARD("Tarjeta"), POST("Publicación"), STORY("Historia"), COLLAGE("Collage"), SLIDES("Presentación"), DOCUMENT("Documento") }
+enum class DesignCategory(val label: String) { POSTER("Cartel"), INVITATION("Invitación"), CARD("Tarjeta"), POST("Publicación"), STORY("Historia"), COLLAGE("Collage"), SLIDES("Presentación"), DOCUMENT("Documento"), LOGO("Logo") }
 
 /** Los cinco colores de una combinación, repartidos por lo claros que son. Con eso el texto se lee en todas. */
 class DesignTones(colors: List<Long>) {
@@ -62,6 +62,12 @@ internal class Sheet(private val width: Int, private val height: Int, val t: Des
     /** Texto que se queda dentro de [w]×[h]: si se escribe más, baja la letra. */
     fun text(s: String, x: Float, y: Float, w: Float, h: Float, size: Float, c: Long, font: DesignFont = DesignFont.AVENIR, bold: Boolean = false, italic: Boolean = false, align: DesignAlign = DesignAlign.CENTER, spacing: Float = 0f, line: Float = 0f, turn: Float = 0f, top: Boolean = false) =
         put(DesignItem(0, DesignKind.TEXT, x, y, w, h, rotation = turn, color = c, text = s, fontSize = size * k, bold = bold, italic = italic, align = align, font = font, spacing = spacing, line = line, room = h * k, roomFont = size * k, top = top))
+    /** Texto en curva sobre un círculo de centro ([cx], [cy]): [r], el radio a media altura de las letras; [degrees], cuánto puede ocupar. Con [up], por arriba. */
+    fun bow(s: String, cx: Float, cy: Float, r: Float, size: Float, c: Long, font: DesignFont = DesignFont.AVENIR, degrees: Float = 180f, up: Boolean = true, bold: Boolean = false, spacing: Float = 0f) {
+        // El largo aún no se sabe: al medirlo se ajusta la caja, y la línea de las letras se queda donde está.
+        val a = DesignArc.of(if (up) r else -r, s.length * size * 0.6f, size); val far = r + a.band
+        put(DesignItem(0, DesignKind.TEXT, cx - a.w / 2, if (up) cy - far else cy + far - a.h, a.w, a.h, color = c, text = s, fontSize = size * k, bold = bold, font = font, spacing = spacing, room = (r * degrees * PI / 180).toFloat() * k, roomFont = size * k, bend = (if (up) r else -r) * k))
+    }
     /** Dibujo de «Elementos» con [w] de ancho; [aw] × [ah], sus medidas en el catálogo. [ink]: las líneas de una ilustración. */
     fun art(id: String, x: Float, y: Float, w: Float, aw: Int, ah: Int, c: Long = 0xFF222222, ink: Long? = null, turn: Float = 0f) =
         put(DesignItem(0, DesignKind.SHAPE, x, y, w, w * ah / aw, rotation = turn, color = c, art = id, ink = ink))
@@ -227,7 +233,7 @@ object DesignTemplates {
             photo(30f, 30f, 610f, 560f); photo(660f, 30f, 310f, 270f); photo(660f, 320f, 310f, 270f); photo(30f, 820f, 460f, 400f); photo(510f, 820f, 460f, 400f)
             text("Resumen del mes", 40f, 615f, 920f, 110f, 88f, t.ink, DesignFont.BASKERVILLE, bold = true); text("Un detalle que recordar", 40f, 730f, 920f, 60f, 38f, t.ink)
         },
-    ) + pagedTemplates
+    ) + pagedTemplates + eventTemplates + logoTemplates
 }
 
 /** Plantillas marcadas, en Documentos/disenos/favoritas.json. Como los estilos: lo que no se puede leer no se pisa. */

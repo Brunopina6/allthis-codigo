@@ -73,10 +73,13 @@ data class DesignKitData(val colors: List<Long> = emptyList(), val title: Design
     /** Qué hay debajo de las letras del texto [n], empezando por su centro. Aquí no se puede medir: el ancho de lo escrito es aproximado. */
     private fun grounds(p: DesignPage, n: Int): List<Int> {
         val i = p.items[n]; val r = i.rotation * kotlin.math.PI / 180
+        fun under(dx: Double, dy: Double): Int { val x = i.x + (dx * kotlin.math.cos(r) - dy * kotlin.math.sin(r)).toFloat(); val y = i.y + (dx * kotlin.math.sin(r) + dy * kotlin.math.cos(r)).toFloat()
+            return p.items.take(n).indexOfLast { it.kind != DesignKind.TEXT && it.opacity > 0.6f && it.covers(x, y) } }
+        // En curva, el centro de la caja puede estar vacío o ser de otra cosa: se mira por donde van las letras.
+        DesignArc.of(i)?.let { a -> return listOf(0f, -0.9f, 0.9f, -0.45f, 0.45f).map { k -> val (x, y) = a.at(k * a.half * a.radius); under((x - a.w / 2).toDouble() * if (i.mirror) -1 else 1, (y - a.h / 2).toDouble()) }.distinct() }
         val wide = minOf(i.w, i.text.lines().maxOf { it.length } * i.fontSize * (0.5f + i.spacing)); val side = (i.w - wide) / 2 * when (i.align) { DesignAlign.LEFT -> -1; DesignAlign.CENTER -> 0; DesignAlign.RIGHT -> 1 }
         return listOf(0f to 0f, -0.4f to 0f, 0.4f to 0f, 0f to -0.35f, 0f to 0.35f).map { (a, b) ->
-            val dx = side + a * wide; val dy = b * i.h; val x = i.x + (dx * kotlin.math.cos(r) - dy * kotlin.math.sin(r)).toFloat(); val y = i.y + (dx * kotlin.math.sin(r) + dy * kotlin.math.cos(r)).toFloat()
-            p.items.take(n).indexOfLast { it.kind != DesignKind.TEXT && it.opacity > 0.6f && it.covers(x, y) }
+            under((side + a * wide).toDouble(), (b * i.h).toDouble())
         }.distinct()
     }
 

@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.AllThisTextField
@@ -55,6 +56,8 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.data.ArtKind
 import com.allthis.ios.data.DesignAlign
+import com.allthis.ios.data.DesignArc
+import com.allthis.ios.data.bent
 import com.allthis.ios.data.DesignImage
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
@@ -66,6 +69,7 @@ import com.allthis.ios.data.withGroup
 import com.allthis.ios.data.ExportQuality
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoPicker
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
@@ -172,6 +176,7 @@ internal fun ItemToolPanel(
     onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit,
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
+    val ruler = rememberTextMeasurer()
     when (t) {
         ItemTool.CONTENT -> if (i.kind == DesignKind.IMAGE) {
             SubtleButton(if (adding) "Trayendo la foto…" else if (i.empty) "Elegir una foto" else "Cambiar la foto", { if (!adding) onPhoto() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-foto"), icon = AllThisIcons.Photo)
@@ -188,9 +193,13 @@ internal fun ItemToolPanel(
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Toggle("Negrita", i.bold, "diseno-negrita") { set { it.copy(bold = !it.bold) } }
                 Toggle("Cursiva", i.italic, "diseno-cursiva") { set { it.copy(italic = !it.italic) } }
-                Toggle("Encajar en su sitio", i.room > 0, "diseno-encajar") { set { if (it.room > 0) it.copy(room = 0f, roomFont = 0f) else it.copy(room = it.h, roomFont = it.fontSize) } }
+                Toggle("Encajar en su sitio", i.room > 0, "diseno-encajar") { set { if (it.room > 0) it.copy(room = 0f, roomFont = 0f) else it.copy(room = if (it.bent) DesignDraw.length(it, ruler) + 1 else it.h, roomFont = it.fontSize) } }
             }
-            ToolChips(DesignAlign.entries, i.align, { it.label }, { "diseno-alinear-${it.name.lowercase()}" }, { a -> set { it.copy(align = a) } })
+            // En curva va centrado y en una sola línea: elegir un lado no haría nada.
+            if (!i.bent) ToolChips(DesignAlign.entries, i.align, { it.label }, { "diseno-alinear-${it.name.lowercase()}" }, { a -> set { it.copy(align = a) } })
+            val long = DesignDraw.length(i, ruler); val bow = DesignArc.amount(i.bend, long, i.fontSize); val much = (abs(bow) * 100).roundToInt(); val fits = i.text.length <= DesignArc.LONGEST && i.text.isNotBlank()
+            EditorSlider("Curva", bow, -1f..1f, if (much == 0) "Recto" else if (bow > 0) "$much % en arco" else "$much % en sonrisa", 0f, "diseno-curva", { n -> change { DesignDraw.bowed(it, n, p.width, ruler) } }, commit, reset = "Recto", resetLabel = "Poner el texto recto", step = 0.05f, enabled = fits)
+            if (i.text.length > DesignArc.LONGEST) DesignHint("Se pueden curvar textos de hasta ${DesignArc.LONGEST} letras.") else if (i.bent) DesignHint("En curva, el texto va en una sola línea.")
             if (i.room > 0) DesignHint("Si escribes más, la letra baja para no invadir lo demás.")
         } else if (i.art != null) ArtPanel(i, onSwap) { set { it.copy(mirror = !it.mirror) } }
         else { ShapeStrip(DesignShape.entries, i.shape, { "diseno-cambiar-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
@@ -209,8 +218,8 @@ internal fun ItemToolPanel(
                 EditorSlider(label, v, minOf(Designs.MIN_ITEM, was)..maxOf(max, was), "${v.roundToInt()} px", v, tag, { n -> change { it.f(n) } }, commit, reset = null, step = 1f)
             when (i.kind) {
                 DesignKind.TEXT -> {
-                    px("Tamaño de letra", i.fontSize, saved.fontSize, minOf(p.width, p.height) * 0.5f, "diseno-letra") { copy(fontSize = it, room = 0f, roomFont = 0f) }
-                    px("Ancho del texto", i.w, saved.w, p.width.toFloat(), "diseno-ancho") { copy(w = it) }
+                    px("Tamaño de letra", i.fontSize, saved.fontSize, minOf(p.width, p.height) * 0.5f, "diseno-letra") { copy(fontSize = it, room = 0f, roomFont = 0f, bend = bend * it / fontSize) }
+                    if (!i.bent) px("Ancho del texto", i.w, saved.w, p.width.toFloat(), "diseno-ancho") { copy(w = it) }
                 }
                 DesignKind.SHAPE -> {
                     if (i.art != null) px("Tamaño", i.w, saved.w, big, "diseno-tamano") { Designs.scaled(this, it / w) }
@@ -283,7 +292,7 @@ private fun LayerButton(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 ) { Icon(icon, null, tint = if (enabled) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.45f), modifier = Modifier.size(20.dp).then(if (down) Modifier.rotate(180f) else Modifier)) }
 
 @Composable
-internal fun DesignExportPanel(project: DesignProject, here: Int, state: ExportState?, busy: Boolean, r: DesignExportRequest, onRequest: (DesignExportRequest) -> Unit, start: (DesignExportRequest) -> Unit) {
+internal fun DesignExportPanel(project: DesignProject, here: Int, state: ExportState?, busy: Boolean, r: DesignExportRequest, onRequest: (DesignExportRequest) -> Unit, /** Guardar esta página como logo en «Mi estilo». */ keeping: Boolean, kept: Boolean, keep: () -> Unit, start: (DesignExportRequest) -> Unit) {
     // «Esta página» es siempre la que se ve.
     val ask = DesignExport.fits(project, r.copy(page = here)); val out = DesignExport.pages(project, ask); val p = out.firstOrNull() ?: project.page; val (w, h) = DesignExport.size(p, ask.scale); val several = out.size > 1
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -293,6 +302,7 @@ internal fun DesignExportPanel(project: DesignProject, here: Int, state: ExportS
         // Fotos no guarda PDF: el botón no sale en vez de fallar.
         if (r.format != DesignFormat.PDF) PrimaryButton("Guardar en Fotos", { start(ask.copy(toPhotos = true)) }, Modifier.fillMaxWidth().testTag("diseno-a-fotos"), enabled = !busy, icon = AllThisIcons.Photo)
         SubtleButton("Compartir o guardar en Archivos", { start(ask.copy(toPhotos = false)) }, Modifier.fillMaxWidth().testTag("diseno-compartir"), icon = AllThisIcons.Share, enabled = !busy)
+        SubtleButton(if (keeping) "Guardando el logo…" else if (kept) "Ya está en Mi estilo" else if (project.pages.size > 1) "Guardar esta página como logo" else "Guardar como logo en Mi estilo", keep, Modifier.fillMaxWidth().testTag("diseno-guardar-logo"), icon = AllThisIcons.Star, enabled = !busy && !keeping && !kept)
         Text((if (several) "${out.size} páginas de " else "Tamaño: ") + "$w × $h píxeles", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("diseno-medidas"))
         ChoiceChips(DesignExport.scales(project, ask), ask.scale, { "$it %" }, { onRequest(r.copy(scale = it)) })
         if (r.format != DesignFormat.PNG) {

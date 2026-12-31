@@ -17,7 +17,7 @@ class DesignText internal constructor(val id: String, val name: String, val grou
         val k = minOf(p.width * 0.8f / 1000, p.height * 0.7f / height); val l = items(p, t)
         // Cada medida por su cuenta: una raya fina que llegue al grosor mínimo no puede crecer también de largo.
         return l.map { i -> i.copy(x = p.width / 2f + (i.x - 500) * k, y = p.height / 2f + (i.y - height / 2) * k, w = maxOf(i.w * k, Designs.MIN_ITEM), h = maxOf(i.h * k, Designs.MIN_ITEM),
-            fontSize = i.fontSize * k, room = i.room * k, roomFont = i.roomFont * k, group = if (l.size > 1) 1 else 0) }
+            fontSize = i.fontSize * k, room = i.room * k, roomFont = i.roomFont * k, bend = i.bend * k, group = if (l.size > 1) 1 else 0) }
     }
 
     companion object { const val SHOW_W = 1134; const val SHOW_H = 840 }

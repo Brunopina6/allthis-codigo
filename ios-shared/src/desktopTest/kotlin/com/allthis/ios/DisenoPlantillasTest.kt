@@ -37,14 +37,18 @@ class DisenoPlantillasTest {
     private fun medidor(): TextMeasurer { lateinit var m: TextMeasurer; rule.setContent { m = rememberTextMeasurer() }; rule.waitForIdle(); return m }
     private fun ImageBitmap.px() = IntArray(width * height).also { readPixels(it) }
     private val textos = { p: DesignPage -> p.items.filter { it.kind == DesignKind.TEXT } }
-    private fun choca(a: DesignItem, b: DesignItem) = abs(a.x - b.x) < (a.w + b.w) / 2 - 1 && abs(a.y - b.y) < (a.h + b.h) / 2 - 1
+    /** Uno en curva ocupa solo su banda: se mira por trozos, y dentro de un sello puede ir otra cosa. */
+    private fun trozos(i: DesignItem): List<DesignItem> { val a = com.allthis.ios.data.DesignArc.of(i) ?: return listOf(i); val n = (a.half * 2 * a.radius / (i.fontSize * 0.5f)).toInt().coerceAtLeast(2)
+        return (0..n).map { k -> val (x, y) = a.at((k / n.toFloat() * 2 - 1) * a.half * a.radius); i.copy(x = i.x - a.w / 2 + x, y = i.y - a.h / 2 + y, w = i.fontSize, h = i.fontSize, bend = 0f) } }
+    private fun choca(a: DesignItem, b: DesignItem) = trozos(a).any { x -> trozos(b).any { y -> juntos(x, y) } }
+    private fun juntos(a: DesignItem, b: DesignItem) = abs(a.x - b.x) < (a.w + b.w) / 2 - 1 && abs(a.y - b.y) < (a.h + b.h) / 2 - 1
 
     @Test fun elCatalogoEstaEnteroYSeEncuentra() {
         val l = DesignTemplates.all; assertEquals(l.size, l.map { it.id }.toSet().size); assertEquals(l.size, l.map { it.name }.toSet().size)
         DesignCategory.entries.forEach { c -> assertTrue(l.count { it.category == c } >= 4, c.label) }
         l.forEach { t -> val p = t.page(); assertNull(Designs.sizeProblem(p.width, p.height)); assertTrue(textos(p).isNotEmpty(), t.id); assertEquals(t.count, t.pages().map { it.pid }.toSet().size); assertTrue(t.pages().all { it.width == p.width && it.height == p.height && it.items.isNotEmpty() }); assertTrue(Designs.palettes.any { it.first == t.palette }) }
-        assertEquals(setOf("fiesta-peques", "cumple", "felicidades"), DesignTemplates.find("CUMPLEAÑOS").map { it.id }.toSet()); assertEquals(listOf("cuatro"), DesignTemplates.find("cuadrícula", DesignCategory.COLLAGE).map { it.id }); assertTrue(DesignTemplates.find("xyzzy").isEmpty())
-        assertEquals(setOf("boda", "enlace-flores"), DesignTemplates.find("invitación de boda").map { it.id }.toSet()); assertEquals(setOf("concierto", "noche-verano"), DesignTemplates.find("un cartel para el concierto").map { it.id }.toSet()); assertEquals(8, DesignTemplates.find("carteles").size); assertTrue(DesignTemplates.find("invitaciones").size >= 4 && DesignTemplates.find("viajes").isNotEmpty())
+        assertEquals(setOf("fiesta-peques", "cumple", "felicidades", "invita-arco"), DesignTemplates.find("CUMPLEAÑOS").map { it.id }.toSet()); assertEquals(listOf("cuatro"), DesignTemplates.find("cuadrícula", DesignCategory.COLLAGE).map { it.id }); assertTrue(DesignTemplates.find("xyzzy").isEmpty())
+        assertEquals(setOf("boda", "enlace-flores"), DesignTemplates.find("invitación de boda").map { it.id }.toSet()); assertEquals(setOf("concierto", "noche-verano"), DesignTemplates.find("un cartel para el concierto").map { it.id }.toSet()); assertEquals(12, DesignTemplates.find("carteles").size); assertEquals(12, DesignTemplates.find("logos").size); assertTrue(DesignTemplates.find("postal").size >= 4); assertTrue(DesignTemplates.find("invitaciones").size >= 4 && DesignTemplates.find("viajes").isNotEmpty())
         assertEquals(l, DesignTemplates.find("  ")); assertEquals(5, DesignTemplates.get("mosaico")!!.photos)
     }
 
@@ -72,7 +76,8 @@ class DisenoPlantillasTest {
                 if (i.fontSize < minOf(p.width, p.height) * minima) malas += "$donde: «${i.text}» es muy pequeña"
                 textos(p).filter { it.id > i.id && choca(i, it) }.forEach { malas += "$donde: «${i.text}» pisa «${it.text}»" }
                 // Lo que tiene debajo: la última figura que lo contiene entero o, si no hay, el fondo.
-                val debajo = p.items.takeWhile { it.id != i.id }.filter { it.kind != DesignKind.TEXT }.lastOrNull { it.hits(i.x, i.y) && abs(i.y - it.y) < it.h / 2 }
+                val medio = trozos(i).let { l -> l[l.size / 2] }
+                val debajo = p.items.takeWhile { it.id != i.id }.filter { it.kind != DesignKind.TEXT }.lastOrNull { if (it.art == null && it.shape.d != null && it.kind == DesignKind.SHAPE) it.covers(medio.x, medio.y) else it.hits(medio.x, medio.y) && abs(medio.y - it.y) < it.h / 2 }
                 if (debajo?.empty == true) malas += "$donde: «${i.text}» va sobre una foto, sin fondo propio"
                 val fondos = if (debajo == null) listOfNotNull(p.background, p.background2) else listOfNotNull(debajo.color, debajo.color2)
                 val grande = i.fontSize >= minOf(p.width, p.height) * (if (i.bold) 0.045f else 0.06f)
@@ -87,7 +92,7 @@ class DisenoPlantillasTest {
         val m = medidor()
         DesignTemplates.all.forEach { t ->
             for (p in t.pages()) { val largo = DesignDraw.fitted(p.copy(items = p.items.map { if (it.kind == DesignKind.TEXT) it.copy(text = it.text.trim().let { s -> "$s extraordinariamente $s" }) else it }), m)
-            textos(largo).forEach { i -> assertTrue(i.h <= i.room + 1, "${t.id}: «${i.text}» ocupa ${i.h} de ${i.room}"); textos(largo).filter { it.id > i.id }.forEach { assertTrue(!choca(i, it), "${t.id}: «${i.text}» pisa «${it.text}»") } } }
+            textos(largo).forEach { i -> val ocupa = if (i.bend != 0f) DesignDraw.length(i, m) else i.h; assertTrue(ocupa <= i.room + 1, "${t.id}: «${i.text}» ocupa $ocupa de ${i.room}"); textos(largo).filter { it.id > i.id }.forEach { assertTrue(!choca(i, it), "${t.id}: «${i.text}» pisa «${it.text}»") } } }
         }
         // Al volver a un texto corto, la letra recupera su tamaño. Sin sitio fijo, la caja crece.
         val i = DesignItem(1, DesignKind.TEXT, 300f, 300f, 400f, 100f, text = "Hola", fontSize = 60f, room = 100f, roomFont = 60f)

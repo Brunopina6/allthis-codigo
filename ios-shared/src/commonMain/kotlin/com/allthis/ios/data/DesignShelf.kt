@@ -18,7 +18,9 @@ internal object DesignShelf {
         /** Foto con la que se está haciendo un diseño, y la foto y el diseño ya hecho, para abrirlo si su pantalla sigue ahí. */
         val making: String? = null, val made: Pair<String, String>? = null,
         /** La foto y por qué no se ha podido hacer un diseño con ella: se dice donde se eligen las plantillas. */
-        val photoNews: Pair<String, String>? = null)
+        val photoNews: Pair<String, String>? = null,
+        /** Diseño cuya página se está guardando como logo, y lo último que se guardó de cada uno: la página y el archivo. */
+        val keeping: String? = null, val kept: Map<String, Pair<DesignPage, String>> = emptyMap())
 
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
@@ -88,6 +90,18 @@ internal object DesignShelf {
         _state.update { it.copy(adding = null, changes = it.changes + 1) }
         // De un diseño ya borrado no hay nada que decir.
         if (problem != null && DesignProjects.exists(id)) say(id, problem)
+    }
+
+    /** Guarda en «Mi estilo», como logo, la imagen que hace [make] con el diseño [id]. */
+    fun keepLogo(id: String, page: DesignPage, ui: CoroutineContext, make: suspend () -> Result<String>) {
+        if (_state.value.keeping != null) return say(id, "Se está guardando otro logo. Espera a que termine.")
+        say(id, null); _state.update { it.copy(keeping = id) }
+        work.launch(ui) {
+            val made = try { make() } catch (e: Exception) { Result.failure(e) }
+            val r = made.mapCatching { path -> try { PhotoRenders.one { DesignKit.bringLogo(path) }.getOrThrow() } finally { PhotoExport.discard(path) } }
+            val problem = r.fold({ DesignKit.addLogo(it) }, { it.message ?: "No se ha podido guardar el logo." }); val file = r.getOrNull()?.file.takeIf { problem == null }
+            _state.update { it.copy(keeping = null, kept = if (file == null) it.kept else it.kept + (id to (page to file))) }; say(id, problem ?: "Guardado en Mi estilo. Lo tienes en «Añadir» para ponerlo en otros diseños.")
+        }
     }
 
     /** Añade un logo a «Mi estilo». El aviso, si lo hay, va con el nombre de su carpeta. */

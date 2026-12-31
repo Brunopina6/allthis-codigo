@@ -13,6 +13,9 @@
 - Vídeo: puntos de volumen. Se dice a cuánto suena un trozo, un vídeo de encima o un audio en cada momento, y sube o baja solo de uno a otro (sin comprobar aún en un iPhone).
 - Vídeo: ecualizador para un trozo, un vídeo de encima o un audio, con seis tonos ya hechos o cinco bandas a mano (sin comprobar aún en un iPhone).
 - Vídeo: lo que empieza callado o subiendo poco a poco a mitad del vídeo ya no hace un clic al entrar (visto en el iPhone simulado; arreglo sin comprobar aún en iOS).
+- Diseño: «Crear un logo». Escribes el nombre y, si quieres, un lema, eliges un icono y salen 12 modelos con lo tuyo; cada letra, forma y color se cambia después. Puede ir sin fondo y guardarse en «Mi estilo» para ponerlo en otros diseños (sin comprobar aún en un iPhone).
+- Diseño, fotos y vídeo: texto en curva, en arco o en sonrisa (sin comprobar aún en un iPhone).
+- Diseño: 12 plantillas más, con postales, invitaciones y carteles (sin comprobar aún en un iPhone).
 - Botones y pestañas: al tocar una pestaña ya no puede quedarse sin su fondo de elegida (visto en el PC; sin comprobar en un iPhone).
 - Vídeo: 15 transiciones entre trozos, con su duración y su dirección. El sonido también pasa de un trozo al otro, y se ve cuánto queda el vídeo, porque se acorta (sin comprobar aún en un iPhone).
 

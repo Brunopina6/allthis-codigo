@@ -86,7 +86,7 @@ private const val LENT = "foto"
 
 /** Plantillas propias del estudio: buscar, marcar, probar colores y empezar un diseño con una. Con [photo], un proyecto de foto, solo las que tienen sitio para ella, y se ven con ella puesta. */
 @Composable
-fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: String? = null) {
+fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: String? = null, logo: (() -> Unit)? = null) {
     var query by rememberField("")
     var filter by rememberField(ALL)
     var favs by remember { mutableStateOf(DesignFavourites.load()) }
@@ -130,6 +130,7 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: Str
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf(ALL, FAVS) + DesignCategory.entries.filter { c -> photo == null || DesignTemplates.find("", c).any { it.photos > 0 } }.map { it.label }).forEach { f -> Toggle(f, f == filter, "plantillas-${DesignTemplates.plain(f)}") { filter = f } }
                     }
+                    if (logo != null && filter == DesignCategory.LOGO.label) SubtleButton("Verlos con tu nombre", logo, Modifier.testTag("plantillas-logo"), icon = AllThisIcons.Edit)
                     (problem ?: news ?: favs.exceptionOrNull()?.message)?.let { Problem(it) }
                 }
             }

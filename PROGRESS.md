@@ -1,5 +1,16 @@
 # Progreso
 
+## 31-dic-2026 · Diseño: logos editables, texto en curva y más plantillas (F4, primera parte) (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido del logo:** AllEdit → «Más» → «Crear un logo» (o desde Diseño o Plantillas) → nombre, lema, icono y colores → tocar un modelo → editor normal, con cada pieza suelta → PNG, o «Guardar como logo en Mi estilo».
+- **Texto en curva:** mando «Curva» en cualquier texto de un diseño, una foto o un vídeo. Se guarda, se deshace en un paso por gesto y se exporta igual que se ve.
+- **Plantillas:** 78 (eran 54): 12 logos, 4 postales, 4 invitaciones y 4 carteles más.
+- **Guardado:** los diseños pasan a la versión 7; las fotos a la 5 y los vídeos a la 16, solo si llevan texto en curva. Lo anterior se abre igual.
+- **Pruebas en el PC:** las 77 clases afectadas, bien; `DisenoLogosTest`, 17. Cuatro pruebas esperaban la versión 6 del formato de diseño y ahora esperan la 7. Capturas a 320 y 430 y letra al 100 y al 200 %. Compila para iPhone y simulador.
+- **Revisión independiente:** ocho avisos leyendo el código, los ocho corregidos. Los dos importantes: «Recto» no devolvía el texto a su sitio, y en vídeo se ofrecían animaciones por letras que en curva no hacían nada.
+- **Límites:** en curva, una sola línea y hasta 120 letras; en vídeo se mueve entero, no letra a letra. Sin fondo, un logo oscuro no se verá sobre algo oscuro. No comprueba si una marca está registrada.
+- **Sin medir en iPhone:** lo que cuesta dibujarla en marcha. En el PC, el caso extremo (120 letras con contorno y sombra) tarda unos 43 ms por fotograma: con textos así, un vídeo podría ir a saltos en la vista previa.
+- **Pendiente:** batería entera, simulador e iPhone 13 Pro Max. Quedan mezclas entre capas de foto, dibujo a mano, código QR y estilo por palabra. No es equivalente a Canva.
+
 ## 31-dic-2026 · Batería entera sobre `66a4517`, con el ecualizador y Device Tools, antes del iPhone simulado
 - 280 clases descubiertas y ejecutadas; 3.802 pruebas: 3.794 bien, **3 mal**, 5 omitidas.
 - **Las tres malas son el mismo fallo real** (`MedidaMenusTest`, en tres medidas): la pantalla nueva de Device Tools no tenía encabezado, y VoiceOver no podía saltar a su título. Ahora lo llevan la entrada y el nombre del equipo conectado. A la vista no cambia nada.

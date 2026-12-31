@@ -143,7 +143,7 @@ class DisenoEstiloTest {
         val p = DesignProjects.create("Viejo", 1000, 800, 1).getOrThrow(); val f = File(DesignProjects.path(p.id, DesignProjects.FILE))
         val d1 = """{"id":"${p.id}","name":"Viejo","createdAt":1,"updatedAt":1,"history":{"states":[{"width":1000,"height":800,"items":[{"id":1,"kind":"TEXT","x":10.0,"y":10.0,"w":50.0,"h":20.0,"text":"Hola"}]}]},"version":1}"""
         f.writeText(d1); val e = DesignProjects.load(p.id).project!!; assertEquals("Hola", e.page.items.single().text); assertEquals(DesignFont.SYSTEM, e.page.items.single().font)
-        DesignProjects.save(e).getOrThrow(); assertTrue("\"version\":6" in f.readText())
+        DesignProjects.save(e).getOrThrow(); assertTrue("\"version\":7" in f.readText())
         f.writeText(d1.replace("\"version\":1", "\"version\":9").replace("TEXT", "HOLOGRAMA")); assertTrue("más nueva" in DesignProjects.load(p.id).problem!!)
         f.writeText(d1.replace("TEXT", "HOLOGRAMA")); assertTrue("dañado" in DesignProjects.load(p.id).problem!!)
     }

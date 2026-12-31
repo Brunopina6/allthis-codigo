@@ -48,6 +48,7 @@ import com.allthis.core.designsystem.component.pressable
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.data.DesignBox
+import com.allthis.ios.data.bent
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.LayerCut
 import com.allthis.ios.data.LayerPose
@@ -78,7 +79,7 @@ import kotlin.math.roundToLong
 @Composable
 internal fun LayerMotionPanel(desk: VideoDesk, layers: LayerDesk) {
     val u = desk.unit(layers) ?: return Aside("Elige algo de lo que va encima para animarlo.", "capa-sin-elegir")
-    val m = u.span.motion ?: VideoMotion(); val page = layers.page(); val words = page.items.any { it.id in u.ids && it.kind == DesignKind.TEXT && it.text.isNotBlank() }
+    val m = u.span.motion ?: VideoMotion(); val page = layers.page(); val own = page.items.filter { it.id in u.ids && it.kind == DesignKind.TEXT && it.text.isNotBlank() }; /** Uno en curva no se parte en letras. */ val words = own.any { !it.bent }
     var part by remember(desk) { mutableStateOf(if (m.enter == null && m.leave == null && m.loop == null && m.keys.isNotEmpty()) MotionPart.KEYS else if (m.enter == null && m.loop != null) MotionPart.LOOP else if (m.enter == null && m.leave != null) MotionPart.LEAVE else MotionPart.ENTER) }; val taste = rememberTaste(desk)
     fun set(f: (VideoMotion) -> VideoMotion) { taste.rest(); desk.animate(u.id, f) }
     fun see() = taste.play { desk.watchLayer(u.id, part) }
@@ -88,10 +89,10 @@ internal fun LayerMotionPanel(desk: VideoDesk, layers: LayerDesk) {
     if (keys) return KeyPanel(desk, u, m, taste, ::see)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).testTag("animaciones"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (part == MotionPart.LOOP) { MotionTile("Ninguna", "ninguna", m.loop == null, null) { choose({ it.copy(loop = null) }, false) }
-            LoopKind.entries.filter { words || it.part == null }.forEach { k -> MotionTile(k.label, k.name.lowercase(), m.loop == k, VideoMotion(loop = k)) { choose({ it.copy(loop = k) }, true) } }
+            LoopKind.entries.filter { words || it.part == null || own.isNotEmpty() && it == m.loop }.forEach { k -> MotionTile(k.label, k.name.lowercase(), m.loop == k, VideoMotion(loop = k)) { choose({ it.copy(loop = k) }, true) } }
         } else { val out = part == MotionPart.LEAVE; val now = if (out) m.leave else m.enter
             MotionTile("Ninguna", "ninguna", now == null, null) { choose({ if (out) it.leaving(null) else it.entering(null) }, false) }
-            MotionKind.entries.filter { words || it.part == null }.forEach { k -> MotionTile(if (out) k.out else k.label, k.name.lowercase(), now == k, if (out) VideoMotion(leave = k) else VideoMotion(enter = k)) { choose({ if (out) it.leaving(k) else it.entering(k) }, true) } } }
+            MotionKind.entries.filter { words || it.part == null || own.isNotEmpty() && it == now }.forEach { k -> MotionTile(if (out) k.out else k.label, k.name.lowercase(), now == k, if (out) VideoMotion(leave = k) else VideoMotion(enter = k)) { choose({ if (out) it.leaving(k) else it.entering(k) }, true) } } }
     }
     val long = desk.edit.endOf(u.span) - desk.edit.startOf(u.span); val (a, b) = m.times(long); fun tenth(v: Float) = (v / VideoTime.SECOND * 10).roundToInt() * (VideoTime.SECOND / 10)
     val now = when (part) { MotionPart.ENTER -> m.enter != null; MotionPart.LOOP -> m.loop != null; MotionPart.LEAVE -> m.leave != null; MotionPart.KEYS -> false }
@@ -102,6 +103,7 @@ internal fun LayerMotionPanel(desk: VideoDesk, layers: LayerDesk) {
         MotionPart.LOOP -> EditorSlider("Ritmo", m.pace, VideoMotion.SLOW..VideoMotion.FAST, times(m.pace), 1f, "animacion-ritmo", { v -> set { it.copy(pace = (v * 20).roundToInt() / 20f) } }, desk::settle, reset = "Normal", resetLabel = "Ritmo normal")
         MotionPart.KEYS -> {}
     }
+    if (!words && own.isNotEmpty() && when (part) { MotionPart.ENTER -> m.enter?.part; MotionPart.LOOP -> m.loop?.part; MotionPart.LEAVE -> m.leave?.part; MotionPart.KEYS -> null } != null) Aside("Esta animación va por letras, y un texto en curva solo se mueve entero. Elige otra o ponlo recto.", "animacion-curva")
     if (part != MotionPart.LOOP && now && (a < m.enterLong && m.enter != null || b < m.leaveLong && m.leave != null)) Aside("Se ve poco tiempo: la entrada dura ${VideoTime.text(a)} y la salida, ${VideoTime.text(b)}.", "animacion-justa")
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (now || desk.playing) SubtleButton(if (desk.playing) "Parar" else "Ver", { if (desk.playing) taste.stop() else see() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = if (desk.playing) "Parar" else "Ver la animación" }.testTag("animacion-ver"), icon = if (desk.playing) AllThisIcons.Pause else AllThisIcons.Play)

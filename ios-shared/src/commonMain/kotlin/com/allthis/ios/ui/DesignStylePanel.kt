@@ -47,6 +47,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.data.DesignBox
+import com.allthis.ios.data.bent
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
@@ -91,6 +92,8 @@ internal fun FontPanel(i: DesignItem, saved: DesignItem, change: ((DesignItem) -
     if (i.own == null && i.font !in fonts) DesignHint("Este texto usa «${i.font.label}», que no está en este aparato: se ve y se exporta con la del sistema.", Modifier.testTag("diseno-letra-falta"))
     EditorSlider("Entre letras", i.spacing, -0.1f..maxOf(0.5f, saved.spacing), "${(i.spacing * 100).roundToInt()} %".replace('-', '−'), 0f, "diseno-separacion", { n -> change { it.copy(spacing = n) } }, commit, reset = "Normal", resetLabel = "Separación normal entre letras", step = 0.01f)
     // 0 es «el de la letra»; el control empieza en 1 para que no haya un salto.
+    // En curva hay una sola línea.
+    if (i.bent) return
     EditorSlider("Entre líneas", if (i.line == 0f) 1.2f else i.line, 0.7f..3f, if (i.line == 0f) "Normal" else "${(i.line * 100).roundToInt()} %", 1.2f, "diseno-lineas", { n -> change { it.copy(line = n) } }, commit, reset = null, step = 0.05f)
     SubtleButton("Líneas normales", { change { it.copy(line = 0f) }; commit() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-lineas-normal"), enabled = i.line != 0f)
 }

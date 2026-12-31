@@ -95,6 +95,7 @@ import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.DesignKind
+import com.allthis.ios.data.bent
 import com.allthis.ios.data.Designs
 import com.allthis.ios.data.usedColors
 import kotlinx.coroutines.delay
@@ -435,7 +436,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     }
 
     if (naming) RenameDialog(id, project.name, { naming = false }) { n -> store(project.copy(name = com.allthis.ios.data.Designs.cut(n.trim(), 60).ifBlank { "Foto" })); saveError.also { if (it == null) naming = false } }
-    layerView.writing?.let { w -> WritingDialog(w, { layerView.writing = it }) { layers.write(w) } }
+    layerView.writing?.let { w -> WritingDialog(w, { layerView.writing = it }, layers.base().item(w.id)?.bent == true) { layers.write(w) } }
 
     if (askLeave) AlertDialog(
         onDismissRequest = { askLeave = false },

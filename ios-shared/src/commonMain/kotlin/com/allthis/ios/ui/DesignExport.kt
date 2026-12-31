@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.allthis.ios.data.AppDisk
 import com.allthis.ios.data.ArtShelf
-import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.Designs
@@ -67,7 +66,12 @@ internal object DesignExport {
     /** Los textos ya medidos. En el hilo de la interfaz: las fuentes son las mismas que usa la pantalla y no admiten dos hilos a la vez. */
     fun texts(p: DesignPage, fonts: FontFamily.Resolver): Map<Int, TextLayoutResult> {
         val m = TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, cacheSize = 0)
-        return p.items.filter { it.kind == DesignKind.TEXT }.flatMap { if (it.edge > 0) listOf(it, DesignDraw.rim(it)) else listOf(it) }.associate { it.id to DesignDraw.layout(it, m) }
+        return p.items.flatMap(DesignDraw::sheets).associate { it.id to DesignDraw.layout(it, m) }
+    }
+
+    /** La página [page] como PNG en temporales, para guardarla como logo. */
+    suspend fun logo(p: DesignProject, page: Int, texts: Map<Int, TextLayoutResult>): Result<String> {
+        val r = render(p, fits(p, DesignExportRequest(toPhotos = false, all = false, page = page)), mapOf(page to texts)); return r.path?.let { Result.success(it) } ?: Result.failure(IllegalStateException(r.error))
     }
 
     fun start(p: DesignProject, r: DesignExportRequest, fonts: FontFamily.Resolver, ui: CoroutineContext) {

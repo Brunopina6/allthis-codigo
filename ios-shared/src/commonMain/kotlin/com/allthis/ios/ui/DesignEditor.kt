@@ -50,6 +50,8 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.OverrideBack
 import com.allthis.ios.data.DesignHistory
+import com.allthis.ios.data.DesignArc
+import com.allthis.ios.data.bent
 import com.allthis.ios.data.DesignImage
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
@@ -359,7 +361,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                         move = { by -> turn("Ahora es la página ${at + by + 1}.") { it.move(at, by) } }, remove = { turn("Página ${at + 1} quitada. Con Deshacer vuelve.") { it.remove(at) } },
                         adapt = { commit(); selected = emptySet(); DesignShelf.say(id, null); look(DesignShelf.Look.EDITOR) },
                     )
-                    else -> DesignExportPanel(project, page.pid, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { commit(); DesignExport.start(project, it, fonts, main) }
+                    else -> DesignExportPanel(project, page.pid, export, exports.values.any { it is ExportState.Working }, request, { request = it }, keeping = shelf.keeping == id, kept = shelf.kept[id]?.let { (p, f) -> p == page && kit?.logos.orEmpty().any { it.file == f } } == true, keep = { commit(); val now = project; val sheet = now.pages.first { it.pid == page.pid }; val texts = DesignExport.texts(sheet, fonts); DesignShelf.keepLogo(id, sheet, main) { DesignExport.logo(now, page.pid, texts) } }) { commit(); DesignExport.start(project, it, fonts, main) }
                 }
             }
         }
@@ -388,18 +390,18 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     }
 
     writing?.let { w ->
-        WritingDialog(w, { writing = it }) { if (w.id == null) add(Designs.text(base(), w.text)) else { change(setOf(w.id)) { it.copy(text = w.text) }; commit() } }
+        WritingDialog(w, { writing = it }, base().item(w.id)?.bent == true) { if (w.id == null) add(Designs.text(base(), w.text)) else { change(setOf(w.id)) { it.copy(text = w.text) }; commit() } }
     }
 
     askToLeave()
 }
 
 @Composable
-internal fun WritingDialog(w: Writing, onChange: (Writing?) -> Unit, onDone: () -> Unit) = AlertDialog(
+internal fun WritingDialog(w: Writing, onChange: (Writing?) -> Unit, /** En curva caben menos letras. */ bent: Boolean = false, onDone: () -> Unit) = AlertDialog(
     // Tocar fuera sin querer no tira lo escrito.
     onDismissRequest = { if (w.text == w.before) onChange(null) },
     title = { Text(if (w.id == null) "Texto nuevo" else "Cambiar el texto") },
-    text = { AllThisTextField(w.text, { onChange(w.copy(text = Designs.cut(it, Designs.MAX_TEXT))) }, "Texto", Modifier.testTag("diseno-escribir"), singleLine = false, minLines = 3) },
+    text = { AllThisTextField(w.text, { onChange(w.copy(text = Designs.cut(it, if (bent) DesignArc.LONGEST else Designs.MAX_TEXT))) }, "Texto", Modifier.testTag("diseno-escribir"), supporting = if (bent && w.text.length > DesignArc.LONGEST * 0.7f) "En curva caben ${DesignArc.LONGEST} letras; llevas ${w.text.length}." else null, singleLine = false, minLines = 3) },
     confirmButton = { TextButton({ onChange(null); onDone() }, Modifier.testTag("diseno-escribir-ok"), enabled = w.text.isNotBlank()) { Text("Listo") } },
     dismissButton = { TextButton({ onChange(null) }) { Text("Cancelar") } },
 )

@@ -83,6 +83,7 @@ import com.allthis.ios.data.VideoSpot
 import com.allthis.ios.data.VideoTime
 import com.allthis.ios.data.ArtKind
 import com.allthis.ios.data.DesignItem
+import com.allthis.ios.data.bent
 import com.allthis.ios.data.DesignSpot
 import com.allthis.ios.data.OverPlace
 import com.allthis.ios.data.PhotoBacks
@@ -183,7 +184,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
 
     val sheet = layers.page(); val used = listOf(sheet).usedColors(); val arts = rememberDesignArts(sheet)
     val pictures = rememberDesignPictures(id, desk.soon.let { l -> sheet.copy(items = sheet.items.filter { it.id in l }) }, sheet.width * PhotoProjects.PREVIEW_SIDE / max(sheet.width, sheet.height)); val adding = PhotoBacks.state.collectOnUi().value.adding != null
-    layerView.writing?.let { w -> WritingDialog(w, { layerView.writing = it }) { layers.write(w); if (w.id == null) toLayer() } }
+    layerView.writing?.let { w -> WritingDialog(w, { layerView.writing = it }, layers.base().item(w.id)?.bent == true) { layers.write(w); if (w.id == null) toLayer() } }
     saying?.let { CaptionDialog(desk, it) { s -> saying = s } }; CaptionAsk(files)
     // Sin salir del editor: el vídeo sigue preparado donde estaba.
     layerView.choosing?.let { c ->

@@ -70,7 +70,7 @@ import kotlinx.coroutines.withContext
 
 /** Entrada del estudio de diseño: empezar uno por su tamaño y seguir con los guardados. */
 @Composable
-fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> Unit, onBack: () -> Unit) {
+fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> Unit, logo: () -> Unit, onBack: () -> Unit) {
     val ui = LocalUiContext.current
     val main = mainContext()
     var list by remember { mutableStateOf<List<DesignEntry>?>(null) }
@@ -102,6 +102,7 @@ fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> U
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton("Crear un diseño", { creating = true }, Modifier.fillMaxWidth().testTag("diseno-crear"), icon = AllThisIcons.Add)
                     SubtleButton("Empezar con una plantilla", templates, Modifier.fillMaxWidth().testTag("diseno-plantillas"), icon = AllThisIcons.Image)
+                    SubtleButton("Crear un logo", logo, Modifier.fillMaxWidth().testTag("diseno-logo"), icon = AllThisIcons.Edit)
                     SubtleButton("Mi estilo", kit, Modifier.fillMaxWidth().testTag("diseno-mi-estilo"), icon = AllThisIcons.Star)
                     Text("Carteles, invitaciones, publicaciones, presentaciones y documentos con textos, fotos y formas. Todo se queda en este iPhone.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)
                     news.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-aviso")) }

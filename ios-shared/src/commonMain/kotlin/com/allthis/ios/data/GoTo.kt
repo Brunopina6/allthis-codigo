@@ -65,7 +65,7 @@ object GoTo {
         "tools.cleandroid" to listOf("limpiar", "limpieza", "espacio", "duplicados"),
         OwnNodes.ALLEDIT to listOf("alledit", "all edit", "crear", "estudio", "mis proyectos", "editar"),
         OwnNodes.EDITOR to listOf("editar foto", "editor", "recortar", "enderezar", "girar foto", "filtros", "retocar", "fotos"),
-        OwnNodes.DESIGN to listOf("diseno", "disenar", "cartel", "invitacion", "poster", "crear tarjeta", "publicacion", "historia", "felicitacion", "plantilla", "plantillas", "collage", "tarjeta de visita"),
+        OwnNodes.DESIGN to listOf("diseno", "disenar", "cartel", "invitacion", "poster", "crear tarjeta", "publicacion", "historia", "felicitacion", "plantilla", "plantillas", "collage", "tarjeta de visita", "logo", "crear logo", "postal"),
         OwnNodes.VIDEO to listOf("editar video", "video", "videos", "cortar video", "recortar video", "unir videos", "montaje", "montar video", "dividir video"),
         OwnNodes.SHORTCUTS to listOf("atajos", "atajos de apple", "automatizaciones", "automatizar", "shortcuts", "routinehub", "recetas"),
         Rules.NODE to listOf("reglas", "regla", "cuando pase", "automatico", "automatizar", "tareas automaticas"),

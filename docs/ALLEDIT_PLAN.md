@@ -25,7 +25,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 2 | Proyectos recientes juntos, con miniatura, tipo y fecha | Local (E1), sin IPA | Fotos, vídeos y diseños ordenados por fecha; listar no cambia ningún archivo (SHA-256 igual) |
 | 2 | Recuperar proyectos | A medias: guardado automático; uno dañado se enseña y no se pisa | El dañado sale con su fecha y su motivo. Papelera propia: entrega E11 |
 | 2 | Nombre y duplicar | Local (E1 y E2), sin IPA | También en foto y vídeo; antes de copiar un vídeo se comprueba el espacio |
-| 1 | Catálogo visual con búsqueda, categorías y favoritas | IPA para diseño (54 plantillas, 8 categorías) | Se abre desde AllEdit y se ve a dos columnas |
+| 1 | Catálogo visual con búsqueda, categorías y favoritas | IPA para diseño (54 plantillas, 8 categorías); 78 y 9 en el PC | Se abre desde AllEdit y se ve a dos columnas |
 | 1 | Foto en una plantilla | Local (E8), sin IPA; va aplanada al hueco más grande | Una foto editada entra en el hueco de una plantilla sin exportar e importar |
 | 1 | Plantillas de vídeo o animadas | Depende de capas, texto y transiciones de vídeo | Plantilla propia con huecos, editable y exportada igual que se ve |
 | 2, 4 | Elegir solo los archivos necesarios | IPA: selector de Apple, sin permiso de fototeca | Nunca se pide acceso total (captura 3: no se copia) |
@@ -264,7 +264,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Foto | Collage: elegir varias y repartirlas solas; recorte libre | 6 plantillas de collage; huecos | F1 (nueva) |
 | Diseño | Color, filtros y quitar el fondo de una foto **sin salir del diseño** | Todo el editor de foto | F1 (nueva) |
 | Foto y diseño | Modos de fusión, dibujo a mano y goma, QR dentro del diseño | El QR y el trazo de firma de AllThis | F2 (nueva) |
-| Diseño | Texto en curva, estilo por palabra, subrayado y listas | Dibujo de texto | F2 (nueva) |
+| Diseño | Estilo por palabra, subrayado y listas (el texto en curva, hecho en el PC) | Dibujo de texto | F2 (nueva) |
 | Diseño | Tablas y gráficos con datos | Formas, grupos y colores de Mi estilo | F3 (nueva) |
 | Diseño | Animar objetos y páginas; exportar en vídeo o GIF; vídeo dentro del diseño | Páginas y escritor MP4 | D7, tras el bloque 5 |
 | Diseño | SVG y PDF con texto de verdad | Formas vectoriales | Investigar: Skiko no trae PDF |
@@ -277,7 +277,7 @@ No sustituye a ninguna herramienta de arriba: cientos de pegatinas no son una tr
 
 | Contenido | Hoy | Falta | Entrega |
 |---|---|---|---|
-| Plantillas | 54, todas de diseño fijo | Más postales, invitaciones y carteles; **logos editables**, que hoy no hay; de vídeo, animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
+| Plantillas | 78 en el PC (54 en la IPA), todas de diseño fijo; 12 son logos editables | De vídeo, animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
 | Transiciones | 15, y algunas con varias direcciones | Verlas en el iPhone | 4h |
 | Animaciones de texto y capas | 16 de entrada y salida, 7 continuas y movimiento por puntos (en el PC) | Verlas en el iPhone; puntos en el propio vídeo; animar subtítulos | Bloque 5 |
 | Efectos en vídeo | 27 filtros y 23 efectos, con grano y bordes oscuros (en el PC) | Medir la velocidad en el iPhone; puntos de cómic; ponerlos en los vídeos de encima | Tras las transiciones |
@@ -321,7 +321,7 @@ Hecho en el PC también: 4g, el motor y la pantalla (vídeos encima del vídeo),
 **Orden desde el 30-dic, pedido por Bruno.** Amplía lo que ya había; no son bloques nuevos:
 1. Cerrar los subtítulos (4s) en el simulador: hecho (52733052012).
 2. Vídeo: transiciones (4h) y efectos (apartado 4.2); después, animaciones de textos y capas (bloque 5), croma (4i) y 4j.
-3. Diseño y foto: plantillas y herramientas para postales, invitaciones, carteles y logos editables (F4), con lo que necesiten de F1, F2 y F3. Se reutilizan capas, textos, formas y catálogo.
+3. Diseño y foto: plantillas y herramientas para postales, invitaciones, carteles y logos editables (F4), con lo que necesiten de F1, F2 y F3. Se reutilizan capas, textos, formas y catálogo. **Primera parte hecha en el PC:** texto en curva, 12 logos con «Crear un logo», 4 postales, 4 invitaciones y 4 carteles. Quedan mezclas entre capas de foto, dibujo a mano, código QR y estilo por palabra.
 
 Recursos propios o con licencia compatible, sin servicios de pago. Cada entrega tiene que funcionar al guardar, deshacer y exportar, con capturas y límites. AllEdit no se da por equivalente a CapCut o Canva ni por terminado.
 

@@ -87,6 +87,8 @@ data class DesignItem(
     val mirror: Boolean = false,
     /** Efectos. [edge]: grosor del contorno, por fuera; [soft]: desenfoque. Los dos, en partes de [unit]. */
     val shadow: DesignShadow? = null, val edge: Float = 0f, val edgeColor: Long = 0xFFFFFFFF, val soft: Float = 0f,
+    /** Texto en curva, en una sola línea: radio en píxeles; por encima de cero, como un arco; por debajo, como una sonrisa; 0 = recto. [room] es entonces el largo que puede ocupar. */
+    val bend: Float = 0f,
 ) {
     /** Hueco de una plantilla que espera una foto. */
     val empty get() = kind == DesignKind.IMAGE && file == null
@@ -111,7 +113,7 @@ data class DesignItem(
     }
 
     /** ¿Está el punto dentro? Con [slop] de margen, para acertar con el dedo en algo pequeño. */
-    fun hits(px: Float, py: Float, slop: Float = 0f): Boolean { val (lx, ly) = local(px, py); return abs(lx) <= w / 2 + slop && abs(ly) <= h / 2 + slop }
+    fun hits(px: Float, py: Float, slop: Float = 0f): Boolean { val (lx, ly) = local(px, py); DesignArc.of(this)?.let { return it.holds((if (mirror) -lx else lx).toFloat() + it.w / 2, ly.toFloat() + it.h / 2, slop) }; return abs(lx) <= w / 2 + slop && abs(ly) <= h / 2 + slop }
 
     /** El punto visto desde el centro del objeto, sin su giro. */
     private fun local(px: Float, py: Float): Pair<Double, Double> {
@@ -229,14 +231,16 @@ object Designs {
         edge = ok(i.edge, 0f).coerceIn(0f, DesignLook.MAX_EDGE), soft = ok(i.soft, 0f).coerceIn(0f, DesignLook.MAX_SOFT),
         shadow = i.shadow?.let { s -> s.copy(alpha = ok(s.alpha, 0.35f).coerceIn(0f, 1f), blur = ok(s.blur, 0f).coerceIn(0f, DesignLook.MAX_BLUR), angle = angle(ok(s.angle, 0f)), distance = ok(s.distance, 0f).coerceIn(0f, DesignLook.MAX_FAR)) },
         art = i.art?.takeIf { i.kind == DesignKind.SHAPE && ArtShelf.valid(it) },
-    )
+        // Si deja de poder curvarse, el largo que tenía permitido no le vale de alto.
+        bend = ok(i.bend, 0f).let { if (i.kind != DesignKind.TEXT || it == 0f || i.text.length > DesignArc.LONGEST) 0f else if (it > 0) it.coerceIn(1f, 100_000f) else it.coerceIn(-100_000f, -1f) },
+    ).let { if (it.bend == 0f && i.bent) it.copy(room = 0f, roomFont = 0f) else it }
 
     /** [i] a [f] veces su tamaño, sin deformarse aunque llegue a un límite. En un texto crece también la letra. */
     fun scaled(i: DesignItem, f: Float): DesignItem {
         var lo = MIN_ITEM / minOf(i.w, i.h); var hi = 20_000f / maxOf(i.w, i.h)
         if (i.kind == DesignKind.TEXT) { lo = maxOf(lo, 6f / i.fontSize); hi = minOf(hi, 2_000f / i.fontSize) }
         val k = ok(f, 1f).coerceIn(minOf(lo, 1f), maxOf(hi, 1f))
-        return if (i.kind == DesignKind.TEXT) i.copy(w = i.w * k, h = i.h * k, fontSize = i.fontSize * k, room = i.room * k, roomFont = i.roomFont * k) else i.copy(w = i.w * k, h = i.h * k)
+        return if (i.kind == DesignKind.TEXT) i.copy(w = i.w * k, h = i.h * k, fontSize = i.fontSize * k, room = i.room * k, roomFont = i.roomFont * k, bend = i.bend * k) else i.copy(w = i.w * k, h = i.h * k)
     }
 
     /** [i] pequeño, abajo a la derecha y con margen: donde suele ir un logo. */

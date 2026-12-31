@@ -34,7 +34,7 @@ data class PhotoProject(
     val file: String = PhotoProjects.ORIGINAL,
 ) {
     /** La versión más antigua que entiende todo lo que lleva. */
-    val needs get() = if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null || it.own != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
+    val needs get() = if (history.states.any { e -> e.layers?.items.orEmpty().any { it.bent } }) 5 else if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null || it.own != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
     fun exported(r: PhotoExportRecord) = copy(exports = (exports + r).takeLast(20))
 }
 
@@ -55,7 +55,7 @@ object PhotoProjects {
     const val FILE = "proyecto.json"
     const val THUMB = "vista-"
     /** 2: luces, texturas, grano, marcos y los filtros de la segunda tanda. 3: textos, dibujos y formas encima. 4: también fotos y letras propias. Solo se escribe la que la foto necesita. */
-    const val VERSION = 4
+    const val VERSION = 5
     /** Lado mayor de la vista previa y de la miniatura. */
     const val PREVIEW_SIDE = 1600
     const val THUMB_SIDE = 480

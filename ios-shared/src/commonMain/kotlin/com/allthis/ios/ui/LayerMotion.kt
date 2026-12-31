@@ -11,6 +11,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
+import com.allthis.ios.data.bent
 import com.allthis.ios.data.LayerCut
 import com.allthis.ios.data.LayerPose
 import com.allthis.ios.data.LayerStep
@@ -27,7 +28,8 @@ internal object TextCuts {
 
     /** Los trozos de [i], medido en [t], en el orden en que se leen. Los de los bordes llegan hasta donde llega el dibujo. [halves]: las letras se pueden cortar de sus medias hojas ([half]). */
     fun of(i: DesignItem, t: TextLayoutResult, by: MovePart?, halves: Boolean = false): List<LayerCut> {
-        if (by == null || i.kind != DesignKind.TEXT) return emptyList()
+        // Uno en curva se mueve entero: sus letras no están en fila.
+        if (by == null || i.kind != DesignKind.TEXT || i.bent) return emptyList()
         val l = rows(t, by); val n = l.sumOf { it.bits.size }
         return if (n <= MOST) cuts(i, t, l, halves && by == MovePart.LETTER && splits(i)) else if (by == MovePart.LETTER) of(i, t, MovePart.WORD) else if (by == MovePart.WORD) of(i, t, MovePart.LINE) else emptyList()
     }
@@ -36,9 +38,12 @@ internal object TextCuts {
 
     /** El texto [i], medido entero en [t], con solo las letras de la media hoja [n]: las demás ocupan su sitio, pero no se ven. Null si no se parte así. */
     fun half(i: DesignItem, t: TextLayoutResult, n: Int, m: TextMeasurer): TextLayoutResult? {
-        if (i.kind != DesignKind.TEXT || !splits(i)) return null; val l = rows(t, MovePart.LETTER); if (l.sumOf { it.bits.size } !in 2..MOST) return null
+        if (i.kind != DesignKind.TEXT || i.bent || !splits(i)) return null; val l = rows(t, MovePart.LETTER); if (l.sumOf { it.bits.size } !in 2..MOST) return null
         return DesignDraw.layout(i, m, l.flatMap { r -> r.bits.sortedBy { it.left }.filterIndexed { k, _ -> 1 + k % 2 != n }.map { it.signs } })
     }
+
+    /** Las letras de un texto de una línea, de izquierda a derecha: dónde empieza y acaba cada una y qué signos son. */
+    fun line(t: TextLayoutResult): List<Triple<Float, Float, IntRange>> = rows(t, MovePart.LETTER).flatMap { it.bits }.sortedBy { it.left }.map { Triple(it.left, it.right, it.signs) }
 
     private class Bit(var left: Float, var right: Float) { /** Un emoji son varios signos: escondidos de uno en uno se rompería y cambiaría lo que ocupa. */ var signs = IntRange.EMPTY }
     private class Row(val line: Int, val bits: List<Bit>)

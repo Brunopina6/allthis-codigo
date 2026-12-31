@@ -54,7 +54,7 @@ object DesignAdapt {
         return p.copy(width = w, height = h, items = p.items.map { i ->
             val b = blocks[i.id]
             Designs.sane(when {
-                b != null -> { val cx = held(b.left, b.right, p.width, kx, ox, w, s); val cy = held(b.top, b.bottom, p.height, ky, oy, h, s); val at = i.copy(x = cx + (i.x - b.x) * s, y = cy + (i.y - b.y) * s, w = i.w * s, h = i.h * s); if (i.kind == DesignKind.TEXT) at.copy(fontSize = i.fontSize * s, room = i.room * s, roomFont = i.roomFont * s) else across(i, at) }
+                b != null -> { val cx = held(b.left, b.right, p.width, kx, ox, w, s); val cy = held(b.top, b.bottom, p.height, ky, oy, h, s); val at = i.copy(x = cx + (i.x - b.x) * s, y = cy + (i.y - b.y) * s, w = i.w * s, h = i.h * s); if (i.kind == DesignKind.TEXT) at.copy(fontSize = i.fontSize * s, room = i.room * s, roomFont = i.roomFont * s, bend = i.bend * s) else across(i, at) }
                 i.kind == DesignKind.TEXT -> { val k = minOf(sqrt(kx * ky), s * GROW); val font = (if (i.room > 0) i.roomFont else i.fontSize) * k; i.copy(x = ox + i.x * kx, y = oy + i.y * ky, w = i.w * kx, h = i.h * ky, fontSize = font, roomFont = font, room = (if (i.room > 0) i.room else i.h) * ky) }
                 else -> { val l = edge(i.x - i.w / 2, p.width, kx, ox, w); val r = edge(i.x + i.w / 2, p.width, kx, ox, w); val t = edge(i.y - i.h / 2, p.height, ky, oy, h); val d = edge(i.y + i.h / 2, p.height, ky, oy, h); i.copy(x = (l + r) / 2, y = (t + d) / 2, w = r - l, h = d - t) }
             })
@@ -133,7 +133,8 @@ object DesignAdapt {
 
     private fun stiff(p: DesignPage, i: DesignItem): Boolean {
         if (i.rotation != 0f) return true
-        if (i.kind == DesignKind.TEXT) return false
+        // Un texto en curva suele rodear a otra cosa: no se reparte ni se estira.
+        if (i.kind == DesignKind.TEXT) return i.bent
         if (i.art != null || i.shape.d != null || i.shape in setOf(DesignShape.ELLIPSE, DesignShape.TRIANGLE, DesignShape.STAR)) return true
         val small = i.w < p.width * 0.35f && i.h < p.height * 0.35f
         // Una foto pequeña que se ve entera suele ser un logo: recortarla lo estropearía.

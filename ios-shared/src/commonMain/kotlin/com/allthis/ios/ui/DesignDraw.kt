@@ -49,6 +49,7 @@ import com.allthis.ios.data.ArtPath
 import com.allthis.ios.data.ArtShelf
 import com.allthis.ios.data.DesignAdapt
 import com.allthis.ios.data.DesignAlign
+import com.allthis.ios.data.DesignArc
 import com.allthis.ios.data.DesignBox
 import com.allthis.ios.data.DesignFit
 import com.allthis.ios.data.DesignItem
@@ -56,6 +57,7 @@ import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
+import com.allthis.ios.data.bent
 import com.allthis.ios.data.shadowOffset
 import com.allthis.ios.data.unit
 import kotlin.concurrent.Volatile
@@ -76,24 +78,56 @@ internal object DesignDraw {
     /** El mismo texto, solo su contorno: se reconoce por el número en negativo. */
     fun rim(i: DesignItem) = i.copy(id = -maxOf(1, i.id), color = i.edgeColor, color2 = null)
 
+    /** Un texto en curva se dibuja letra a letra desde dos hojas, cada una con una letra sí y otra no: así se ven enteras las que se salen de su sitio (una «f» en cursiva). La hoja va en el número, como el contorno. */
+    private const val SHEET = 100_000_000
+    private fun sheet(i: DesignItem, n: Int) = i.copy(id = if (i.id < 0) i.id - n * SHEET else i.id + n * SHEET)
+
+    /** Todo lo que hay que tener medido para dibujar [i]: con su contorno y sus hojas. */
+    fun sheets(i: DesignItem): List<DesignItem> = if (i.kind != DesignKind.TEXT) emptyList() else (if (i.edge > 0) listOf(i, rim(i)) else listOf(i)).flatMap { if (i.bent) listOf(it, sheet(it, 1), sheet(it, 2)) else listOf(it) }
+
+    /** Lo que mide de largo un texto puesto en una sola línea. */
+    fun length(i: DesignItem, m: TextMeasurer): Float = layout(if (i.bent) i else i.copy(bend = 1f), m).let { it.getLineRight(0) - it.getLineLeft(0) }
+    /** Dónde queda, desde el centro de su caja, la mitad de la línea por la que van las letras. */
+    private fun spot(i: DesignItem, m: TextMeasurer): Offset { if (i.bent) return arc(i, m).let { Offset(0f, it.at(0f).second - it.h / 2) }
+        val t = layout(i, m); val x = ((0 until t.lineCount).minOf(t::getLineLeft) + (0 until t.lineCount).maxOf(t::getLineRight) - i.w) / 2
+        return Offset(if (i.mirror) -x else x, if (t.lineCount == 1) t.firstBaseline - i.fontSize * 0.35f - t.size.height / 2f else 0f) }
+
+    /** El texto [i] curvado [amount] (de −1 a 1; 0, recto) sin que sus letras se vayan de donde están. [wide]: el ancho del lienzo, que recto no debe pasar. */
+    fun bowed(i: DesignItem, amount: Float, wide: Int, m: TextMeasurer): DesignItem {
+        val long = length(i, m); val b = DesignArc.bend(amount, long, i.fontSize); if (b == i.bend) return i
+        // Entre recto y curvo cambia lo que mide su sitio (alto o largo): el que tenía ya no le vale.
+        val n = if (b != 0f && i.bent) i.copy(bend = b) else i.copy(bend = b, room = 0f, roomFont = 0f, w = if (b == 0f) minOf(long * 1.02f + 2, maxOf(wide * 0.8f, i.fontSize)) else i.w)
+        val sized = if (n.bent) arc(n, m).let { n.copy(w = it.w, h = it.h) } else n.copy(h = layout(n, m).size.height.toFloat())
+        val d = spot(i, m) - spot(sized, m); val r = i.rotation * PI / 180
+        return sized.copy(x = i.x + (d.x * cos(r) - d.y * sin(r)).toFloat(), y = i.y + (d.x * sin(r) + d.y * cos(r)).toFloat())
+    }
+
+    private fun arc(i: DesignItem, m: TextMeasurer) = DesignArc.of(i.bend, length(i, m), i.fontSize)
+
+    fun layout(i: DesignItem, m: TextMeasurer): TextLayoutResult { val n = if (i.bent) abs(i.id) / SHEET else 0; if (n == 0) return layout(i, m, emptyList())
+        val all = i.copy(id = i.id % SHEET); return layout(all, m, TextCuts.line(layout(all, m, emptyList())).filterIndexed { k, _ -> 1 + k % 2 != n }.map { it.third }) }
+
     /** [hidden]: los signos que ocupan su sitio pero no se ven. */
-    fun layout(i: DesignItem, m: TextMeasurer, hidden: List<IntRange> = emptyList()): TextLayoutResult = m.measure(
-        AnnotatedString(i.text.ifEmpty { " " }, hidden.map { AnnotatedString.Range(SpanStyle(color = Color.Transparent), it.first, it.last + 1) }),
+    fun layout(i: DesignItem, m: TextMeasurer, hidden: List<IntRange>): TextLayoutResult = m.measure(
+        AnnotatedString(i.text.ifEmpty { " " }.let { if (i.bent) it.replace('\n', ' ') else it }, hidden.map { AnnotatedString.Range(SpanStyle(color = Color.Transparent), it.first, it.last + 1) }),
         // La opacidad va ya en el color: cambiarla al dibujar obligaría a medir otra vez, y al exportar eso sería en otro hilo.
         // Con contorno, la opacidad se pone al conjunto: si no, se vería el contorno a través de la letra.
-        TextStyle(color = Color(i.color).let { if (i.edge > 0) it else it.copy(alpha = it.alpha * i.opacity) }, drawStyle = if (i.id < 0) Stroke(2 * i.edge * i.fontSize, join = StrokeJoin.Round) else null, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = DesignFonts.family(i),
+        TextStyle(color = Color(i.color).let { if (i.edge > 0 || i.bent) it else it.copy(alpha = it.alpha * i.opacity) }, drawStyle = if (i.id < 0) Stroke(2 * i.edge * i.fontSize, join = StrokeJoin.Round) else null, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = DesignFonts.family(i),
             letterSpacing = if (i.spacing == 0f) TextUnit.Unspecified else i.spacing.em, lineHeight = if (i.line == 0f) TextUnit.Unspecified else i.line.em,
             textAlign = when (i.align) { DesignAlign.LEFT -> TextAlign.Left; DesignAlign.CENTER -> TextAlign.Center; DesignAlign.RIGHT -> TextAlign.Right }),
-        constraints = Constraints.fixedWidth(i.w.roundToInt().coerceAtLeast(1)), layoutDirection = LayoutDirection.Ltr, density = plain,
+        softWrap = !i.bent, maxLines = if (i.bent) 1 else Int.MAX_VALUE, constraints = if (i.bent) Constraints() else Constraints.fixedWidth(i.w.roundToInt().coerceAtLeast(1)), layoutDirection = LayoutDirection.Ltr, density = plain,
     )
 
     /** El alto de un texto es el que ocupa: al cambiar la letra, el ancho o las palabras, la caja se ajusta. */
     fun fitted(i: DesignItem, m: TextMeasurer, split: Boolean = false): DesignItem {
         if (i.kind != DesignKind.TEXT) return i
         val t = if (i.room <= 0f) i else i.copy(fontSize = fitting(i, m, split))
-        val h = layout(t, m).size.height.toFloat(); if (!i.top) return t.copy(h = h)
-        val d = (h - i.h) / 2; val a = i.rotation * PI / 180
-        return t.copy(h = h, x = i.x - (d * sin(a)).toFloat(), y = i.y + (d * cos(a)).toFloat())
+        val bow = if (i.bent) arc(t, m) else null
+        val h = bow?.h ?: layout(t, m).size.height.toFloat(); if (!i.top && bow == null) return t.copy(h = h)
+        // Un arco conserva su parte de arriba, y una sonrisa, la de abajo: ahí está el centro de las letras.
+        // Si la letra encoge para caber, la línea por la que va no se mueve.
+        val d = ((h - i.h) / 2 + if (bow == null) 0f else (i.fontSize - t.fontSize) * DesignArc.BAND) * (if (i.bend < 0) -1 else 1); val a = i.rotation * PI / 180
+        return t.copy(w = bow?.w ?: t.w, h = h, x = i.x - (d * sin(a)).toFloat(), y = i.y + (d * cos(a)).toFloat())
     }
 
     fun fitted(p: DesignPage, m: TextMeasurer) = p.copy(items = p.items.map { fitted(it, m) })
@@ -101,19 +135,20 @@ internal object DesignDraw {
     /** [p] llevada a [w] × [h], ya medida. En el hilo de la interfaz, como todo lo que mide. */
     fun adapted(p: DesignPage, w: Int, h: Int, fit: DesignFit, m: TextMeasurer) = DesignAdapt.release(p, DesignAdapt.page(p, w, h, fit) { letters(it, m) }.let { q -> q.copy(items = q.items.map { i ->
         // Una palabra que ya se partía se puede seguir partiendo: si no, la letra saldría mucho más pequeña.
-        fitted(i, m, split = p.item(i.id)!!.let { it.kind == DesignKind.TEXT && it.room <= 0f && layout(it, m).multiParagraph.intrinsics.minIntrinsicWidth > it.w + 0.5f })
+        fitted(i, m, split = p.item(i.id)!!.let { it.kind == DesignKind.TEXT && !it.bent && it.room <= 0f && layout(it, m).multiParagraph.intrinsics.minIntrinsicWidth > it.w + 0.5f })
     }) })
 
     /** Lo que ocupan de ancho las letras de un texto sin girar; null en lo demás. */
     fun letters(i: DesignItem, m: TextMeasurer): DesignBox? {
         if (i.kind != DesignKind.TEXT || i.rotation != 0f || i.text.isBlank()) return null
+        if (i.bent) return DesignBox(i.x - i.w / 2, i.y - i.h / 2, i.x + i.w / 2, i.y + i.h / 2)
         val t = layout(i, m); val l = i.x - i.w / 2
         return DesignBox(l + (0 until t.lineCount).minOf(t::getLineLeft), i.y - i.h / 2, l + (0 until t.lineCount).maxOf(t::getLineRight), i.y + i.h / 2)
     }
 
     /** La letra más grande, sin pasar de la suya, con la que el texto cabe en su sitio y ninguna palabra se parte (salvo con [split]). */
     private fun fitting(i: DesignItem, m: TextMeasurer, split: Boolean): Float {
-        fun ok(f: Float) = layout(i.copy(fontSize = f), m).let { it.size.height <= i.room + 0.5f && (split || it.multiParagraph.intrinsics.minIntrinsicWidth <= i.w + 0.5f) }
+        fun ok(f: Float) = if (i.bent) length(i.copy(fontSize = f), m) <= i.room + 0.5f else layout(i.copy(fontSize = f), m).let { it.size.height <= i.room + 0.5f && (split || it.multiParagraph.intrinsics.minIntrinsicWidth <= i.w + 0.5f) }
         val top = maxOf(i.roomFont, 6f); if (ok(top)) return top
         var lo = 6f; var hi = top
         repeat(12) { val f = (lo + hi) / 2; if (ok(f)) lo = f else hi = f }
@@ -159,8 +194,9 @@ internal object DesignDraw {
         // Las letras se salen un poco de su caja.
         val out = i.edge * i.unit + if (i.kind == DesignKind.TEXT) i.fontSize else 1f; val area = Rect(-out, -out, i.w + out, i.h + out)
         fun DrawScope.whole() {
-            if (i.edge <= 0) return core(i, images, texts, k, hole)
-            fun DrawScope.both(x: DesignItem) { rim(x, texts); core(x, images, texts, k, hole) }
+            // En curva las letras pueden pisarse: la opacidad se pone al conjunto, para que no se noten las juntas.
+            if (i.edge <= 0 && (!i.bent || i.opacity >= 1)) return core(i, images, texts, k, hole)
+            fun DrawScope.both(x: DesignItem) { if (x.edge > 0) rim(x, texts); core(x, images, texts, k, hole) }
             if (i.opacity < 1) layer(area, Paint().apply { alpha = i.opacity }) { both(i.copy(opacity = 1f)) } else both(i)
         }
         fun DrawScope.soft() = if (i.soft > 0) layer(area, blurPaint(sigma(i.soft * i.unit))) { whole() } else whole()
@@ -175,7 +211,7 @@ internal object DesignDraw {
     private fun DrawScope.rim(i: DesignItem, texts: (DesignItem) -> TextLayoutResult) {
         val c = Color(i.edgeColor); val wide = 2 * i.edge * i.unit; val a = i.art?.let(ArtShelf::find)
         when {
-            i.kind == DesignKind.TEXT -> drawText(texts(rim(i)))
+            i.kind == DesignKind.TEXT -> words(rim(i), texts)
             a != null -> { val kx = i.w / a.w; val ky = i.h / a.h; scale(kx, ky, Offset.Zero) { parts(a).forEach { drawPath(it.path, c, style = Stroke(wide * 2 / (kx + ky), join = StrokeJoin.Round, cap = StrokeCap.Round)) } } }
             // Una foto puede tener partes transparentes: la mitad de dentro de la línea se vería a través. Queda un píxel debajo para que no haya junta.
             i.kind == DesignKind.IMAGE -> clipPath(Path().apply { val m = maxOf(1f, minOf(i.w, i.h) * 0.004f); addPath(outline(i.shape, Size(maxOf(1f, i.w - 2 * m), maxOf(1f, i.h - 2 * m))), Offset(m, m)) }, ClipOp.Difference) { drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT) StrokeJoin.Miter else StrokeJoin.Round)) }
@@ -183,10 +219,27 @@ internal object DesignDraw {
         }
     }
 
+    /** Las letras de [i], rectas o cada una en su sitio de la curva. [emoji]: solo los emojis o solo lo demás. */
+    private fun DrawScope.words(i: DesignItem, texts: (DesignItem) -> TextLayoutResult, emoji: Boolean? = null) {
+        if (!i.bent) return drawText(texts(i))
+        val sheets = listOf(texts(sheet(i, 1)), texts(sheet(i, 2))); val t = sheets[0]; val l = TextCuts.line(t); val from = t.getLineLeft(0); val to = t.getLineRight(0)
+        val arc = DesignArc.of(i.bend, to - from, i.fontSize); val line = t.firstBaseline - i.fontSize * 0.35f; val far = i.fontSize * 2
+        val faces = if (emoji == null) emptyList() else emojis(i.text)
+        fun mid(n: Int) = (l[n].first + l[n].second) / 2
+        l.forEachIndexed { n, (_, _, signs) -> if (emoji != null && faces.any { it in signs } != emoji) return@forEachIndexed
+            val (x, y, turn) = arc.at(mid(n) - (from + to) / 2)
+            // Hasta la mitad de la letra de cada lado: en esta hoja no está.
+            withTransform({ translate(x, y); rotate(turn, Offset.Zero); translate(-mid(n), -line); clipRect(if (n == 0) from - far else mid(n - 1), line - far, if (n == l.lastIndex) to + far else mid(n + 1), line + far) }) { drawText(sheets[n % 2]) } }
+    }
+
     private fun DrawScope.core(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) {
         val box = Size(i.w, i.h); val color = brush(i.color, i.color2, i.gradient, box)
         when (i.kind) {
-            DesignKind.TEXT -> if (i.color2 == null) drawText(texts(i)) else {
+            DesignKind.TEXT -> if (i.color2 == null) words(i, texts) else if (i.bent) {
+                val m = i.fontSize; val area = Rect(-m, -m, i.w + m, i.h + m)
+                layer(area, Paint()) { words(i, texts, emoji = false); drawRect(color, area.topLeft, area.size, blendMode = BlendMode.SrcIn) }
+                words(i, texts, emoji = true)
+            } else {
                 // El degradado se pinta sobre las letras ya dibujadas: pedirlo al texto obligaría a medirlo otra vez al exportar.
                 val m = i.fontSize; val area = Rect(-m, -m, i.w + m, i.h + m)
                 drawIntoCanvas { it.saveLayer(area, Paint()) }

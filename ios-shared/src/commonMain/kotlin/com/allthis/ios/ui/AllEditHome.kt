@@ -154,7 +154,7 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     val fourth = if (PhotoFinder.available) StudioTool.CUTOUT else StudioTool.ZONES
     val first = listOf(StudioTool.CROP, StudioTool.FILTERS, StudioTool.EFFECTS, fourth, StudioTool.SPEED, StudioTool.FRAMES).map(::tool) + Shortcut("Varias fotos", Icons.Outlined.Collections, "alledit-varias") { go(Screen.PhotoEditor) }
     val rest = (listOf(StudioTool.TEXT, StudioTool.STICKERS, StudioTool.COLOR, StudioTool.TILT, StudioTool.DETAIL, StudioTool.ZONES).filter { it != fourth } + listOf(StudioTool.JOIN, StudioTool.MUSIC, StudioTool.SHAPE) + listOfNotNull(StudioTool.GRADE.takeIf { VideoEngine.paints })).map(::tool) +
-        Shortcut("Mi estilo", Icons.Outlined.Palette, "alledit-estilo") { go(Screen.DesignKit) } + Shortcut("Espacio de vídeos", Icons.Outlined.Storage, "alledit-espacio") { go(Screen.VideoEditor) }
+        Shortcut("Crear un logo", Icons.Outlined.Draw, "alledit-logo") { go(Screen.DesignLogo) } + Shortcut("Mi estilo", Icons.Outlined.Palette, "alledit-estilo") { go(Screen.DesignKit) } + Shortcut("Espacio de vídeos", Icons.Outlined.Storage, "alledit-espacio") { go(Screen.VideoEditor) }
     val all = Shortcut(if (more) "Menos" else "Más", if (more) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.GridView, "alledit-mas") { more = !more }
     val tools = if (more) first + rest + all else first + all
 

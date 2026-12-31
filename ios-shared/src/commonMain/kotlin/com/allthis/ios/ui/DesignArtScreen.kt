@@ -102,7 +102,7 @@ private const val SHAPES = "Formas"
 
 /** «Elementos»: formas, pegatinas, iconos e ilustraciones, con buscador. [title]: si se cambia uno por otro, se dice. */
 @Composable
-internal fun DesignArtScreen(title: String, start: ArtKind?, onShape: (DesignShape) -> Unit, onArt: (Art) -> Unit, onBack: () -> Unit) {
+internal fun DesignArtScreen(title: String, start: ArtKind?, onShape: (DesignShape) -> Unit, onArt: (Art) -> Unit, /** Solo los de [start]: lo demás no serviría aquí. */ only: Boolean = false, onBack: () -> Unit) {
     var tab by rememberField(start?.label ?: SHAPES)
     var group by rememberField<String?>(null)
     var query by rememberField("")
@@ -119,7 +119,7 @@ internal fun DesignArtScreen(title: String, start: ArtKind?, onShape: (DesignSha
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar(title, onBack)
         AllThisTextField(query, { query = it.take(60) }, "Buscar", Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("elementos-buscar"), placeholder = "corazón, gato, flecha…", leading = AllThisIcons.Search)
-        ToolChips(listOf(SHAPES) + ArtKind.entries.map { it.label }, tab, { it }, { "elementos-${it.lowercase()}" }, { tab = it; group = null }, Modifier.padding(top = 8.dp))
+        if (!only) ToolChips(listOf(SHAPES) + ArtKind.entries.map { it.label }, tab, { it }, { "elementos-${it.lowercase()}" }, { tab = it; group = null }, Modifier.padding(top = 8.dp))
         if (kind != null) { val groups = remember(kind, all) { all.orEmpty().filter { it.kind == kind }.map { it.group }.distinct() }
             if (groups.size > 1) ToolChips(listOf<String?>(null) + groups, group, { it ?: "Todo" }, { "elementos-grupo-${DesignTemplates.plain(it ?: "todo").replace(' ', '-')}" }, { group = it }, Modifier.padding(top = 8.dp)) }
         when {
@@ -130,8 +130,8 @@ internal fun DesignArtScreen(title: String, start: ArtKind?, onShape: (DesignSha
             arts.isEmpty() && figures.isEmpty() -> Column(Modifier.fillMaxWidth().testTag("elementos-vacio"), horizontalAlignment = Alignment.CenterHorizontally) {
                 EmptyState(AllThisIcons.Search, "Nada con ese nombre aquí", "Prueba con otra palabra" + if (group != null) " o elige «Todo»." else ".", Modifier.fillMaxWidth())
                 // Quizá está, pero en otra de las colecciones.
-                if (shapes(query).isNotEmpty() && kind != null) SubtleButton("Ver ${shapes(query).size} en Formas", { tab = SHAPES; group = null }, Modifier.testTag("elementos-ir-formas"))
-                ArtKind.entries.filter { it != kind }.forEach { k -> val n = ArtShelf.search(k, query).size; if (n > 0) SubtleButton("Ver $n en ${k.label}", { tab = k.label; group = null }, Modifier.testTag("elementos-ir-${k.label.lowercase()}")) }
+                if (!only && shapes(query).isNotEmpty() && kind != null) SubtleButton("Ver ${shapes(query).size} en Formas", { tab = SHAPES; group = null }, Modifier.testTag("elementos-ir-formas"))
+                ArtKind.entries.filter { !only && it != kind }.forEach { k -> val n = ArtShelf.search(k, query).size; if (n > 0) SubtleButton("Ver $n en ${k.label}", { tab = k.label; group = null }, Modifier.testTag("elementos-ir-${k.label.lowercase()}")) }
             }
             // Al cambiar de colección, de grupo o de búsqueda se empieza por arriba.
             else -> LazyVerticalGrid(GridCells.Adaptive(if (kind == ArtKind.DRAWING) 128.dp else 72.dp), Modifier.fillMaxSize().testTag("elementos-lista"), remember(tab, group, query) { LazyGridState() }, contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
