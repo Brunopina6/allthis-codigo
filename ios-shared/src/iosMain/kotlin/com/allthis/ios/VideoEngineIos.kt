@@ -136,7 +136,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
     /** Null si todo suena tal cual. */
     fun mix(plan: VideoPlan): AVMutableAudioMix? {
         val every = plan.parts + plan.tops.map { it.part }
-        if (floors.flatMap { f -> f.second.map { every[it] } }.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L && it.low.isEmpty() } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
+        if (floors.flatMap { f -> f.second.map { every[it] } }.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L && it.low.isEmpty() && it.level.isEmpty() } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
         val all = plan.heard.zip(added) { h, t -> AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t).apply {
             level(listOf(h.start to h.ramps))
         } }.toMutableList()

@@ -35,8 +35,8 @@ internal object Ducking {
 
     /** Cuándo se habla en un resultado que dura [total]. */
     fun spoken(sounds: List<VideoSound>, audios: List<VideoAudio>, total: Long): List<VideoTalk> = joined(sounds.filter { it.voice && it.volume > 0f }.flatMap { m ->
-        val talk = audios.firstOrNull { it.file == m.file }?.talk.orEmpty(); val h = m.heard(total)
-        if (h == null) emptyList() else h.laps.flatMap { l -> talk.mapNotNull { t -> val a = max(t.from, l.from); val b = min(t.to, l.from + l.length); if (b > a) VideoTalk(l.at + a - l.from, l.at + b - l.from) else null } } })
+        val talk = audios.firstOrNull { it.file == m.file }?.talk.orEmpty(); val h = m.heard(total); /* Callada con sus puntos, no habla. */ val said = if (m.loops) talk else talk.flatMap { t -> m.levels.loud(t.from, t.to).map { (a, b) -> VideoTalk(a, b) } }
+        if (h == null) emptyList() else h.laps.flatMap { l -> said.mapNotNull { t -> val a = max(t.from, l.from); val b = min(t.to, l.from + l.length); if (b > a) VideoTalk(l.at + a - l.from, l.at + b - l.from) else null } } })
 
     /** El volumen de lo demás, por puntos: entre uno y el siguiente, en línea recta; antes del primero y después del último, entero. */
     fun line(talk: List<VideoTalk>, low: Float): List<Pair<Long, Float>> { val out = mutableListOf<Pair<Long, Float>>()
@@ -48,5 +48,5 @@ internal object Ducking {
         return ramps.flatMap { r -> val a = start + r.at; val b = a + r.length; val cuts = (listOf(a) + line.map { it.first }.filter { it > a && it < b } + b).distinct()
             // Dos puntos a la vez (una pausa justa) darían un tramo de duración cero.
             fun own(t: Long) = r.a + (r.b - r.a) * ((t - a).toDouble() / r.length).toFloat()
-            cuts.zipWithNext { x, y -> VideoPlan.Ramp(x - start, y - x, (own(x) * at(line, x)).coerceIn(0f, 1f), (own(y) * at(line, y)).coerceIn(0f, 1f)) } } }
+            bent(cuts, ::own) { at(line, it) }.zipWithNext { x, y -> VideoPlan.Ramp(x - start, y - x, (own(x) * at(line, x)).coerceIn(0f, 1f), (own(y) * at(line, y)).coerceIn(0f, 1f)) } } }
 }

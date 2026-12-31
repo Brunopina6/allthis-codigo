@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.EmojiEmotions
@@ -137,7 +138,7 @@ internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String
     val clip: Boolean get() = row == VideoRow.CLIP || tab == "color" && row != VideoRow.TOP
     companion object {
         fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "animacion", "logos" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); "subtitulos", "lista", "cuando", "letra", "archivo" -> VideoPlace(VideoRow.TALK); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "transicion" -> "Transición"; "efecto" -> "Efectos"; "formato" -> "Formato"; "tiempo", "cuando" -> "Cuándo se ve"; "animacion" -> "Animación"; "lista" -> "Subtítulos"; "letra" -> "Cómo se ven"; "archivo" -> "Abrir o sacar"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "croma" -> "Quitar color"; "color" -> part.label; else -> "Exportar" }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "puntos" -> "Puntos de volumen"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "transicion" -> "Transición"; "efecto" -> "Efectos"; "formato" -> "Formato"; "tiempo", "cuando" -> "Cuándo se ve"; "animacion" -> "Animación"; "lista" -> "Subtítulos"; "letra" -> "Cómo se ven"; "archivo" -> "Abrir o sacar"; "capas" -> "Orden"; "logos" -> "Tus logos"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "croma" -> "Quitar color"; "color" -> part.label; else -> "Exportar" }
     }
 }
 
@@ -256,6 +257,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                 RowTool(Icons.Outlined.Straighten, "Recortar", "editor-grupo-recortar", has, "Recortar por fotogramas") { act.go(VideoPlace(row, "recortar")) }
                 RowTool(Icons.Outlined.Speed, "Velocidad", "editor-grupo-velocidad", has) { act.go(VideoPlace(row, "velocidad")) }
                 RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Volumen", "editor-grupo-sonido", has) { act.sound(false) }
+                LevelTool("video-puntos", desk.levelled(LevelOf.CLIP) != null, "Puntos de volumen del trozo") { act.go(VideoPlace(row, "puntos")) }
                 ApartTool(desk, false, canAdd, "Separar sonido del trozo", act.apart)
                 if (VideoEngine.paints) RowTool(Icons.Outlined.JoinInner, "Transición", "editor-grupo-transicion", n > 1, "Transición entre dos trozos") { desk.join(); act.go(VideoPlace(row, "transicion")) }
                 if (VideoEngine.paints) RowTool(Icons.Outlined.Flare, "Efectos", "editor-grupo-efecto-trozo", has, "Efectos del trozo") { act.go(VideoPlace(row, "efecto")) }
@@ -273,8 +275,9 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                 if (m != null) { val name = desk.nameOf(m)
                     RowTool(AllThisIcons.Tune, "Volumen y fundidos", "editor-grupo-musica", true, "Volumen y fundidos: $name") { act.sound(true) }
                     RowTool(Icons.Outlined.Straighten, "Mover y recortar", "editor-grupo-sitio", true, "Mover y recortar: $name") { act.go(VideoPlace(row, "sitio")) }
+                    LevelTool("audio-puntos", !m.loops, "Puntos de volumen: $name") { act.go(VideoPlace(row, "puntos")) }
                     RowTool(Icons.Outlined.ContentCut, "Dividir", "audio-dividir", desk.canSplitSound, "Dividir aquí: $name") { desk.splitSound() }
-                    RowTool(Icons.Outlined.Repeat, if (m.loops) "No repetir" else "Repetir", "audio-repetir", desk.canLoopSound, if (m.loops) "Que suene una sola vez: $name" else "Repetir hasta el final del vídeo: $name") { desk.loopSound(!m.loops) }
+                    RowTool(Icons.Outlined.Repeat, if (m.loops) "No repetir" else "Repetir", "audio-repetir", desk.canLoopSound, if (m.loops) "Que suene una sola vez: $name" else if (m.levels.isNotEmpty()) "Repetir hasta el final del vídeo. Quita antes los puntos de volumen: $name" else "Repetir hasta el final del vídeo: $name") { desk.loopSound(!m.loops) }
                     RowTool(AllThisIcons.Duplicate, "Duplicar", "audio-duplicar", desk.canDuplicateSound, "Duplicar detrás: $name") { desk.duplicateSound() }
                     RowTool(Icons.Outlined.MusicNote, "Cambiar", "musica-cambiar", canAdd, "Cambiar por otro archivo: $name") { act.music(true) }
                     RowTool(AllThisIcons.Delete, "Quitar", "musica-quitar", true, "Quitar: $name") { desk.removeSound() }
@@ -308,6 +311,8 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
     }
 }
 
+@Composable
+internal fun LevelTool(tag: String, on: Boolean, says: String, go: () -> Unit) = RowTool(Icons.Outlined.Timeline, "Puntos de volumen", tag, on, says, go)
 /** Su sonido pasa a la fila de los audios, y el vídeo se queda callado. */
 @Composable
 internal fun ApartTool(desk: VideoDesk, top: Boolean, canAdd: Boolean, says: String, apart: (top: Boolean) -> Unit) =

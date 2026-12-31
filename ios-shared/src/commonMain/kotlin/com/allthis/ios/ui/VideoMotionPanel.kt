@@ -117,7 +117,7 @@ private fun KeyPanel(desk: VideoDesk, u: VideoUnit, m: VideoMotion, taste: Taste
     val start = desk.edit.startOf(u.span); val now = desk.keyNow(u.id); val own = now?.let { m.keys.keyOn(it.at, desk.frame) }; val inside = desk.keysSeen(u.id); val full = m.keys.size >= VideoKey.MOST && own == null
     fun set(f: (VideoKey) -> VideoKey) { taste.rest(); desk.place(u.id, f) }
     fun go(k: VideoKey) { taste.rest(); desk.toKey(u.id, k) }
-    if (inside.isNotEmpty()) ToolChips(inside, own, { VideoTime.text(start + it.at) }, { "punto-${inside.indexOf(it) + 1}" }, ::go)
+    if (inside.isNotEmpty()) ToolChips(inside, own, { VideoTime.text(start + it.at) }, { "punto-${inside.indexOf(it) + 1}" }, ::go, says = { "Punto en ${VideoTime.spoken(start + it.at)}" })
     if (inside.size < m.keys.size) Aside(if (m.keys.size - inside.size == 1) "Hay un punto fuera de lo que se ve; sigue contando para el camino." else "Hay ${m.keys.size - inside.size} puntos fuera de lo que se ve; siguen contando para el camino.", "puntos-fuera")
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (own == null) SubtleButton("Poner punto", { set { it }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Poner un punto donde va el vídeo" }.testTag("punto-poner"), icon = Icons.Outlined.Add, enabled = now != null && !full)

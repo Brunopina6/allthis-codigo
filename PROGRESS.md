@@ -1,5 +1,13 @@
 # Progreso
 
+## 31-dic-2026 · Vídeo: puntos de volumen (4j, segunda parte) (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** «Puntos de volumen» en un trozo, en un vídeo de encima o en un audio → llevar el vídeo a un momento → mover «Volumen aquí». Entre dos puntos, el volumen va solo. En los audios se ve la línea en su barra. Se guarda, se deshace en un paso y se exporta.
+- **Guardado:** versión 14 solo si se usan. Cada punto va con el sonido: al recortar, dividir, separar o cambiar la velocidad sigue en lo que sonaba ahí.
+- **Pruebas en el PC:** `PuntosVolumenTest`, 14 bien, con capturas a 320 y 430 y letra al 100 y al 200 %.
+- **Caso «puntos de volumen» para el simulador:** en un trozo, al doble de velocidad con un fundido a la vez, en un audio, en un vídeo de encima y sin nada más que cambie el volumen.
+- **Revisión independiente:** nueve avisos. Corregidos siete: un punto en lo recortado no se podía quitar; en una transición se cambiaba el trozo que no era; una voz callada con puntos bajaba igual la música; los puntos recortados ocupaban sitio; el volumen no era exacto al coincidir con «bajar al hablar»; un vídeo de encima podía ir un fotograma corrido; y VoiceOver leía solo números. Dos se quedan como están, igual que los fundidos: el vídeo separado conserva sus puntos, y cambiar un archivo perdido los mantiene si llega al mismo momento.
+- **Límites:** hasta 40 puntos en cada sonido; un audio que se repite no los lleva; cambiar el audio por otro los quita; en los trozos y en los vídeos de encima no se dibuja la línea. iPhone 13 Pro Max, pendiente.
+
 ## 31-dic-2026 · Vídeo: separar el sonido y usar el de otro vídeo (4j, primera parte) (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido:** «Editar» → «Separar sonido», o lo mismo en un vídeo de encima; y «Audio» → «Sonido de un vídeo». Se puede cancelar y seguir montando mientras tanto. Se guarda, se deshace y se exporta.
 - **Guardado:** sin cambios en el formato; sigue en la versión 13 como mucho.

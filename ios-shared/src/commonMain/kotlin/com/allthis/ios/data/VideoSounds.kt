@@ -43,10 +43,11 @@ data class VideoSound(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val start: Long = 0, @EncodeDefault(EncodeDefault.Mode.NEVER) val slope: VideoSlope? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val rep: Long = 0, @EncodeDefault(EncodeDefault.Mode.NEVER) val skip: Long = 0,
     /** Es una voz grabada. */ @EncodeDefault(EncodeDefault.Mode.NEVER) val voice: Boolean = false,
+    /** Puntos de volumen, en el tiempo del archivo. Repitiéndose no cuentan. */ @EncodeDefault(EncodeDefault.Mode.NEVER) val levels: List<VideoLevel> = emptyList(),
 ) {
-    fun clamped() = copy(volume = if (volume.isNaN()) 1f else volume.coerceIn(0f, 1f), fadeIn = fadeIn.coerceIn(0, VideoClip.FADE), fadeOut = fadeOut.coerceIn(0, VideoClip.FADE), start = start.coerceIn(0, FAR), slope = slope?.clamped()).let { if (rep <= 0 || to - from < LAP) it.copy(rep = 0, skip = 0) else it.copy(rep = rep.coerceIn(VideoClip.LEAST, ENDLESS), skip = skip.coerceIn(0, to - from - 1)) }
+    fun clamped() = copy(volume = if (volume.isNaN()) 1f else volume.coerceIn(0f, 1f), fadeIn = fadeIn.coerceIn(0, VideoClip.FADE), fadeOut = fadeOut.coerceIn(0, VideoClip.FADE), start = start.coerceIn(0, FAR), slope = slope?.clamped(), levels = levels.tidyLevels()).let { if (rep <= 0 || to - from < LAP) it.copy(rep = 0, skip = 0) else it.copy(rep = rep.coerceIn(VideoClip.LEAST, ENDLESS), skip = skip.coerceIn(0, to - from - 1)) }
     /** Lo mismo, con otro archivo. */
-    internal fun onto(a: VideoAudio): VideoSound { val n = min(to - from, a.duration); val f = min(from, a.duration - n); return copy(file = a.file, from = f, to = f + n, slope = slope.takeIf { n == to - from }).clamped() }
+    internal fun onto(a: VideoAudio): VideoSound { val n = min(to - from, a.duration); val f = min(from, a.duration - n); return copy(file = a.file, from = f, to = f + n, slope = slope.takeIf { n == to - from }, levels = if (n == to - from) levels.later(f - from) else emptyList()).clamped() }
     val loops: Boolean get() = rep > 0
     /** Lo que sonaría si el vídeo no acabara. */
     val span: Long get() = if (loops) rep else to - from
@@ -58,7 +59,7 @@ data class VideoSound(
     fun length(total: Long): Long = min(span, total - start).coerceAtLeast(0)
     private fun swell(total: Long) = Swell(fadeIn, fadeOut, length(total), slope)
     /** Lo que se oye. La bajada acaba donde deja de sonar, aunque el archivo siga. */
-    fun heard(total: Long): VideoPlan.Heard? { val long = length(total); return if (long <= 0) null else VideoPlan.Heard(file, start, long, from, if (loops) to else from + long, swell(total).ramps(volume), skip) }
+    fun heard(total: Long): VideoPlan.Heard? { val long = length(total); return if (long <= 0) null else VideoPlan.Heard(file, start, long, from, if (loops) to else from + long, shaped(swell(total).ramps(volume), if (loops) emptyList() else levels.line(from, 1f, long)), skip) }
     /** Los dos lados de cortar en [t] del resultado. Null si uno quedaría demasiado corto. */
     fun halves(t: Long, total: Long, id: Int): Pair<VideoSound, VideoSound>? {
         val into = t - start; if (into < VideoClip.LEAST || length(total) - into < VideoClip.LEAST) return null
@@ -93,11 +94,11 @@ fun VideoEdit.soundOf(id: Int?): VideoSound? = sounds.firstOrNull { it.id == id 
 /** Añade [a], al volumen [level], desde [at] y sin sus primeros [lead]. Igual que estaba si no caben más. */
 fun VideoEdit.sound(a: VideoAudio, level: Float, at: Long = 0, lead: Long = 0, voice: Boolean = false): VideoEdit = if (sounds.size >= VideoSound.MOST) this else copy(sounds = sounds + VideoSound(nextSound(), a.file, lead.coerceIn(0, max(0, a.duration - VideoClip.LEAST)), a.duration, level, start = at.coerceIn(0, latest), voice = voice))
 /** Otro audio en el sitio de [id], entero, con su volumen, su subida y su bajada. */
-fun VideoEdit.swapSound(id: Int, a: VideoAudio) = hear(id) { it.copy(file = a.file, from = 0, to = a.duration, slope = null, skip = 0, voice = false) }
+fun VideoEdit.swapSound(id: Int, a: VideoAudio) = hear(id) { it.copy(file = a.file, from = 0, to = a.duration, slope = null, skip = 0, voice = false, levels = emptyList()) }
 /** Otra toma en el sitio de la voz [id], sin sus primeros [lead]; con su volumen, su subida y su bajada. */
-fun VideoEdit.retake(id: Int, a: VideoAudio, lead: Long) = hear(id) { it.copy(file = a.file, from = lead.coerceIn(0, max(0, a.duration - VideoClip.LEAST)), to = a.duration, slope = null, rep = 0, skip = 0, voice = true) }
-/** Repetirlo hasta el final del vídeo, o que suene una sola vez: la vuelta con la que empieza, sin alargarse más de lo que sonaba. */
-fun VideoEdit.loopSound(id: Int, on: Boolean) = hear(id) { m -> if (m.loops == on) m else if (on) m.copy(rep = VideoSound.ENDLESS, skip = 0) else { val f = if (m.to - m.from - m.skip >= VideoClip.LEAST) m.from + m.skip else m.from; m.copy(from = f, to = min(m.to, f + m.rep), rep = 0, skip = 0) } }
+fun VideoEdit.retake(id: Int, a: VideoAudio, lead: Long) = hear(id) { it.copy(file = a.file, from = lead.coerceIn(0, max(0, a.duration - VideoClip.LEAST)), to = a.duration, slope = null, rep = 0, skip = 0, voice = true, levels = emptyList()) }
+/** Repetirlo hasta el final del vídeo (con puntos de volumen no se puede), o que suene una sola vez: la vuelta con la que empieza, sin alargarse más de lo que sonaba. */
+fun VideoEdit.loopSound(id: Int, on: Boolean) = hear(id) { m -> if (m.loops == on || on && m.levels.isNotEmpty()) m else if (on) m.copy(rep = VideoSound.ENDLESS, skip = 0) else { val f = if (m.to - m.from - m.skip >= VideoClip.LEAST) m.from + m.skip else m.from; m.copy(from = f, to = min(m.to, f + m.rep), rep = 0, skip = 0) } }
 /** El principio ([left]) o el final de lo que se repite, en [t] del archivo, que dura [long]. No cambia ni dónde empieza ni hasta cuándo suena. */
 fun VideoEdit.lapSound(id: Int, left: Boolean, t: Long, long: Long) = hear(id) { m -> if (left) m.copy(from = t.coerceIn(0, max(0, m.to - VideoSound.LAP)), skip = 0) else m.copy(to = t.coerceIn(min(m.from + VideoSound.LAP, long), long), skip = 0) }
 fun VideoEdit.hear(id: Int, f: (VideoSound) -> VideoSound) = copy(sounds = sounds.map { if (it.id == id) it.turned(f(it)) else it })

@@ -41,6 +41,8 @@ import com.allthis.ios.data.endOf
 import com.allthis.ios.data.hear
 import com.allthis.ios.data.hush
 import com.allthis.ios.data.lapSound
+import com.allthis.ios.data.Levelled
+import com.allthis.ios.data.VideoLevel
 import com.allthis.ios.data.VideoLift
 import com.allthis.ios.data.liftOf
 import com.allthis.ios.data.loopSound
@@ -257,8 +259,10 @@ internal class VideoDesk(first: VideoProject, error: String?) {
         live = project.edit.speed(hold!!.first, v)
     }
     /** Se ve y se oye al momento, también reproduciendo. */
-    fun tune(f: (VideoClip) -> VideoClip) {
-        if (trim != null || hold != null || ear != null || brush != null || lift != null) settle(); val i = grip ?: here?.first ?: return; bare = false; val was = live ?: project.edit; val e = was.dress(i, f); grip = i
+    fun tune(f: (VideoClip) -> VideoClip) = tune(null, f)
+    /** El trozo [own], aunque se vea ya el siguiente. */
+    private fun tune(own: Int?, f: (VideoClip) -> VideoClip) {
+        if (trim != null || hold != null || ear != null || brush != null || lift != null || own != null && grip != null && grip != own) settle(); val i = grip ?: own ?: here?.first ?: return; bare = false; val was = live ?: project.edit; val e = was.dress(i, f); grip = i
         // El color, tal cual hasta soltar: recortado en cada paso, un tinte que pasa por cero perdería su tono.
         live = was.clips.getOrNull(i)?.let(f)?.color.let { c -> e.copy(clips = e.clips.mapIndexed { n, x -> if (n == i) x.copy(color = c) else x }) }
         planOf(e)?.let(::dress)
@@ -290,13 +294,32 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     /** Se queda elegido el de la derecha. */
     fun splitSound() = another { e, id -> e.splitSound(id, at) }
     /** Una vuelta más corta no se deja repetir. */
-    val canLoopSound by derivedStateOf { sound?.let { it.loops || it.to - it.from >= VideoSound.LAP } == true }
+    val canLoopSound by derivedStateOf { sound?.let { it.loops || it.levels.isEmpty() && it.to - it.from >= VideoSound.LAP } == true }
     fun loopSound(on: Boolean) = another { e, id -> e.loopSound(id, on) }
     fun lapSound(left: Boolean, t: Long) { hearing(true) { e, id -> e.soundOf(id)?.let { m -> project.audio(m.file) }?.let { e.lapSound(id, left, t, it.duration) } ?: e } }
     val canDuplicateSound by derivedStateOf { !busy && picked?.let { project.edit.duplicateSound(it) } != null }
     fun duplicateSound() = another { e, id -> e.duplicateSound(id) }
     private fun another(f: (VideoEdit, Int) -> VideoEdit?) { settle(); val was = project.edit; val e = picked?.let { f(was, it) } ?: return; val ids = was.sounds.map { it.id }; change(e, at); picked = e.sounds.firstOrNull { it.id !in ids }?.id ?: picked }
     fun removeSound() { settle(); val m = project.edit.soundOf(picked) ?: return; picked = null; change(project.edit.hush(m.id), at) }
+    // --- Puntos de volumen ---
+    private var kept by mutableStateOf<Int?>(null)
+    /** El trozo de los puntos: el que se ve, pero donde se cruzan dos sigue siendo el que era. Si no, ir a un punto del que sale llevaría al que entra. */
+    val tuned: Int get() = edit.index(kept).takeIf { it >= 0 && at >= edit.start(it) && at < edit.start(it) + edit.clips[it].length } ?: current
+    /** Con el panel a la vista se recuerda de qué trozo son; al cerrarlo, no. */
+    fun keep(on: Boolean) { kept = if (on) edit.clips.getOrNull(tuned)?.id else null }
+    /** Dónde suena eso y con qué puntos; null si no suena nada. */
+    fun levelled(of: LevelOf): Levelled? = when (of) {
+        LevelOf.SOUND -> sound?.let { Levelled(it.start, it.length(edit.duration), it.from, 1f, it.volume, it.levels) }
+        LevelOf.CLIP -> edit.clips.getOrNull(tuned)?.takeIf { source(it)?.sound == true }?.let { Levelled(edit.start(tuned), it.length, it.from, it.speed, it.volume, it.levels) }
+        LevelOf.TOP -> top?.takeIf { source(it.clip)?.sound == true }?.let { t -> val (a, b) = edit.framed(edit.startOf(t), edit.endOf(t), frame); Levelled(a, min(t.clip.length, b - a), t.clip.from, t.clip.speed, t.clip.volume, t.clip.levels) }
+    }
+    private fun relevel(of: LevelOf, f: (List<VideoLevel>) -> List<VideoLevel>) = when (of) { LevelOf.SOUND -> tuneSound { it.copy(levels = f(it.levels)) }; LevelOf.CLIP -> tune(tuned) { it.copy(levels = f(it.levels)) }; LevelOf.TOP -> dressTop { it.copy(levels = f(it.levels)) } }
+    /** Donde va el vídeo suena a [v]: cambia el punto que hay, o pone uno. Al soltar, [settle]. */
+    fun level(of: LevelOf, v: Float) { pause(); val q = levelled(of) ?: return; val own = q.on(at, frame); val t = own?.at ?: q.file(at) ?: return; val full = own == null && q.levels.size >= VideoLevel.MOST; val some = q.useful; if (full && some.size >= VideoLevel.MOST) return
+        // Llenos, pero con puntos en lo recortado que aquí no cambian nada: dejan sitio.
+        relevel(of) { l -> ((if (full) some else l).filter { it.at != t } + VideoLevel(t, v)).sortedBy { it.at } } }
+    /** Quita el punto donde va el vídeo, o [all]. */
+    fun unlevel(of: LevelOf, all: Boolean = false) { settle(); pause(); val own = levelled(of)?.on(at, frame); relevel(of) { l -> if (all) emptyList() else l - setOfNotNull(own) }; settle() }
     // --- Transiciones ---
     /** El trozo que entra en el corte con el que se trabaja, que puede haberse ido al deshacer. */
     private var seam by mutableStateOf<Int?>(null)

@@ -123,7 +123,7 @@ internal fun EditorTabs(tabs: List<EditorTab>, selected: String, onSelect: (Stri
 
 /** Fila de opciones que se desplaza de lado (no salta a otra línea: la vista previa no cambia de tamaño al elegir). */
 @Composable
-internal fun <T> ToolChips(options: List<T>, selected: T?, label: (T) -> String, tag: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+internal fun <T> ToolChips(options: List<T>, selected: T?, label: (T) -> String, tag: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, /** Cómo se dice, si leído tal cual no se entiende. */ says: ((T) -> String)? = null) {
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o ->
             val sel = o == selected
@@ -132,10 +132,10 @@ internal fun <T> ToolChips(options: List<T>, selected: T?, label: (T) -> String,
                     .background(if (sel) AllThisColors.SageContainer else AllThisColors.Surface)
                     .border(1.dp, if (sel) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill))
                     .pressable { onSelect(o) }
-                    .semantics { this.selected = sel; role = Role.Button }
+                    .semantics { this.selected = sel; role = Role.Button; says?.let { contentDescription = it(o) } }
                     .padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag(o)),
                 contentAlignment = Alignment.Center,
-            ) { Text(label(o), style = MaterialTheme.typography.labelLarge, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
+            ) { Text(label(o), if (says == null) Modifier else Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
         }
     }
 }

@@ -102,6 +102,7 @@ internal fun TopTools(desk: VideoDesk, canAdd: Boolean, go: (tab: String) -> Uni
         RowTool(Icons.Outlined.ContentCut, "Dividir", "encima-dividir", desk.canSplitTop, "Dividir aquí: $name") { desk.splitTop() }
         RowTool(Icons.Outlined.Speed, "Velocidad", "encima-velocidad", says = "Velocidad: $name") { go("velocidad") }
         RowTool(Icons.AutoMirrored.Outlined.VolumeUp, "Volumen", "encima-sonido", says = "Volumen: $name") { go("sonido") }
+        LevelTool("encima-puntos", desk.levelled(LevelOf.TOP) != null, "Puntos de volumen: $name") { go("puntos") }
         ApartTool(desk, true, canAdd, "Separar sonido: $name") { apart() }
         RowTool(Icons.Outlined.FilterVintage, "Filtros", "encima-filtros", says = "Filtros: $name") { color(VideoColorPart.FILTERS) }
         RowTool(AllThisIcons.Tune, "Ajustar", "encima-ajustar", says = "Ajustar el color: $name") { color(VideoColorPart.COLOR) }
@@ -121,7 +122,7 @@ internal fun AddAbove(on: Boolean, more: Boolean, add: (files: Boolean) -> Unit)
 @Composable
 internal fun TopPanel(desk: VideoDesk, tab: String) {
     val t = desk.top ?: return Aside("Elige un vídeo de los que van encima.", "encima-sin-elegir")
-    when (tab) { "tiempo" -> TopTime(desk, t); "velocidad" -> TopSpeed(desk, t); "sonido" -> TopSound(desk, t); "marco" -> TopBorder(desk, t); "mezcla" -> TopMixing(desk, t); "croma" -> key(t.id) { HolePanel(desk, t) }; else -> TopPlace(desk, t) }
+    when (tab) { "tiempo" -> TopTime(desk, t); "velocidad" -> TopSpeed(desk, t); "sonido" -> TopSound(desk, t); "puntos" -> LevelPanel(desk, LevelOf.TOP); "marco" -> TopBorder(desk, t); "mezcla" -> TopMixing(desk, t); "croma" -> key(t.id) { HolePanel(desk, t) }; else -> TopPlace(desk, t) }
     if (desk.jam) TopNote(TOO_MANY, "encima-no-cabe")
 }
 private const val TOO_MANY = "Más allá no cabe: se juntarían más de ${VideoTop.TOGETHER} vídeos encima a la vez."

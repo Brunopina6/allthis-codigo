@@ -77,6 +77,8 @@ data class VideoClip(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val pass: VideoPass? = null,
     /** El efecto que lleva mientras se ve. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val fx: VideoFx? = null,
+    /** Puntos de volumen, en el tiempo del archivo. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val levels: List<VideoLevel> = emptyList(),
 ) {
     /** Lo que dura en el resultado. */
     val length: Long get() = if (speed == 1f) to - from else ((to - from) / speed.toDouble()).roundToLong()
@@ -96,12 +98,12 @@ data class VideoClip(
 
     /** Lo mismo, con otro archivo. Si es más corto, dura menos; y no tan rápido que no se vea. */
     internal fun onto(s: VideoSource): VideoClip { val want = to - from; val n = min(want, s.duration); val f = min(from, s.duration - n) / s.frame * s.frame
-        return if (n == want) copy(file = s.file, from = f, to = f + n) else copy(file = s.file, from = f, to = f + n, speed = min(speed, (n / LEAST.toDouble()).toFloat()), slope = null) }
+        return if (n == want) copy(file = s.file, from = f, to = f + n, levels = levels.later(f - from)) else copy(file = s.file, from = f, to = f + n, speed = min(speed, (n / LEAST.toDouble()).toFloat()), slope = null, levels = emptyList()) }
 
     val framed: Boolean get() = fill || zoom != 1f || cx != 0.5f || cy != 0.5f || turns != 0 || flip
     fun unframed() = copy(fill = false, zoom = 1f, cx = 0.5f, cy = 0.5f, turns = 0, flip = false)
     /** Nada fuera de lo posible, salvo la velocidad, que depende de lo que dure. */
-    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.clamped(), zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4), color = color?.paint(), pass = pass?.clamped(), fx = fx?.clamped())
+    fun clamped(): VideoClip = copy(volume = volume.ok(0f, 1f, 1f), fadeIn = fadeIn.coerceIn(0, FADE), fadeOut = fadeOut.coerceIn(0, FADE), slope = slope?.clamped(), zoom = zoom.ok(1f, ZOOM, 1f), cx = cx.ok(0f, 1f, 0.5f), cy = cy.ok(0f, 1f, 0.5f), turns = turns.mod(4), color = color?.paint(), pass = pass?.clamped(), fx = fx?.clamped(), levels = levels.tidyLevels())
     private fun Float.ok(a: Float, b: Float, d: Float) = if (isNaN()) d else coerceIn(a, b)
 
     companion object {

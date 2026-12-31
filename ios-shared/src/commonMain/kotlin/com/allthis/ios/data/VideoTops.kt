@@ -122,5 +122,5 @@ internal fun VideoEdit.above(sources: Map<String, VideoSource>, w: Int, h: Int, 
     // Empieza y acaba en un fotograma, como las capas, pero nunca más allá de lo que hay en el archivo: ahí no se vería nada.
     val left = ((s.duration - c.from) / c.speed.toDouble()).toLong(); val long = if (b - a <= left) b - a else left / frame * frame; if (long <= 0) return@mapNotNull null
     val (pw, ph) = t.box(s, w, h); val sound = Swell(c.fadeIn, c.fadeOut, long, c.slope)
-    VideoPlan.Top(t.id, VideoPlan.Part(c.file, a, long, c.from, min(c.source(long), s.duration), t.x * w - pw / 2, t.y * h - ph / 2, pw, ph, c.volume, c.turns, c.flip, sound.up, sound.down, c.slope, c.color, low), t.angle, t.alpha, t.mix, min(pw, ph) * t.border, t.ink, min(pw, ph) / 2 * t.corner, t.hole)
+    VideoPlan.Top(t.id, VideoPlan.Part(c.file, a, long, c.from, min(c.source(long), s.duration), t.x * w - pw / 2, t.y * h - ph / 2, pw, ph, c.volume, c.turns, c.flip, sound.up, sound.down, c.slope, c.color, low, level = c.levels.line(c.from, c.speed, long)), t.angle, t.alpha, t.mix, min(pw, ph) * t.border, t.ink, min(pw, ph) / 2 * t.corner, t.hole)
 }

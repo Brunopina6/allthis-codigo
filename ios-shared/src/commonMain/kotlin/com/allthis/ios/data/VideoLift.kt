@@ -60,6 +60,6 @@ fun VideoEdit.apart(l: VideoLift, a: VideoAudio, sources: List<VideoSource>): Vi
     // Si entra tarde o acaba antes que la imagen, la subida y la bajada siguen a su hora: ya empezada una, sin acabar la otra.
     if (from - first > JOT) r = w.after(from - first)
     if (last - to > JOT) r = Swell(r.first, r.second, last - from, r.third).before(to - from)
-    val one = VideoSound(nextSound(), a.file, from, to, c.volume, r.first, r.second, at + from - first, r.third).clamped()
+    val one = VideoSound(nextSound(), a.file, from, to, c.volume, r.first, r.second, at + from - first, r.third, levels = c.levels.map { it.copy(at = l.into(it.at)) }).clamped()
     return copy(clips = if (l.top) clips else clips.map { if (it.id == c.id) it.copy(volume = 0f) else it }, tops = if (l.top) tops.map { if (it.id == c.id) it.copy(clip = it.clip.copy(volume = 0f)) else it } else tops, sounds = sounds + one)
 }

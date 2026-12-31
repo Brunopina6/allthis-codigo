@@ -30,11 +30,11 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
      * De [from] a [to] del archivo, desde [start] y durante [length] en el resultado. [x], [y], [w] y [h]: dónde va, en píxeles y contando desde
      * arriba, ya girado [turns] cuartos a la derecha y, con [flip], en espejo; lo que caiga fuera no se ve. [fadeIn] y [fadeOut] son del sonido y nunca se pisan.
      */
-    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null, /** Lo que se baja al hablar: [Ducking.line]. */ val low: List<Pair<Long, Float>> = emptyList(), /** Cómo entra mientras el anterior sale; su duración es la de verdad. */ val pass: VideoPass? = null, val fx: VideoFx? = null) {
+    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null, /** Lo que se baja al hablar: [Ducking.line]. */ val low: List<Pair<Long, Float>> = emptyList(), /** Cómo entra mientras el anterior sale; su duración es la de verdad. */ val pass: VideoPass? = null, val fx: VideoFx? = null, /** Sus puntos de volumen, contando desde que empieza. */ val level: List<Pair<Long, Float>> = emptyList()) {
         /** Va a otra velocidad. */
         val sped: Boolean get() = to - from != length
         /** Su volumen, en tramos seguidos que lo cubren entero. No basta con decir cuánto vale en cada corte: iOS iría deslizándolo de uno a otro. Entre un trozo y el siguiente, [joined]. */
-        val ramps: List<Ramp> get() = Ducking.under(start, Swell(fadeIn, fadeOut, length, slope).ramps(volume), low)
+        val ramps: List<Ramp> get() = Ducking.under(start, shaped(Swell(fadeIn, fadeOut, length, slope).ramps(volume), level), low)
     }
     /** Hay dos trozos de abajo que se ven a la vez. */
     val crossed: Boolean get() = parts.any { it.pass != null }
@@ -86,7 +86,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
                 val near = if (exact != null) 2.5f * max(1f, (w / bw).toFloat()) else 2.5f
                 val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val into = laps[i]; val out = laps.getOrNull(i + 1) ?: 0
                 val (sound, slope) = c.swell(into, out)
-                Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, sound.up, sound.down, slope, c.color, low, if (into > 0) c.pass?.copy(length = into) else null, c.fx)
+                Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, sound.up, sound.down, slope, c.color, low, if (into > 0) c.pass?.copy(length = into) else null, c.fx, c.levels.line(c.from, c.speed, c.length))
             }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, kept.over(frame, kept.layers?.let { PhotoLayers.recast(it.page, w, h) }) + kept.captionOver(frame), kept.above(by, w, h, frame, low))
         }
     }
