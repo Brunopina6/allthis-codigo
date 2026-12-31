@@ -1,5 +1,10 @@
 # Progreso
 
+## 31-dic-2026 · Batería entera sobre `e573f2e`, con Diseño y foto (F4), antes del iPhone simulado
+- 282 clases descubiertas y ejecutadas; 3.849 pruebas: 3.844 bien, ninguna mal, 5 omitidas.
+- Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
+- Después solo cambia esta nota. Sin IPA ni versión publicada; iPhone 13 Pro Max, pendiente.
+
 ## 31-dic-2026 · Diseño y foto: mezclas, código QR, dibujo a mano y estilo por palabra (F4, segunda parte) (hecho en el PC, sin ejecutar en iOS)
 - **Mezclas:** ocho maneras de mezclar una capa con lo de debajo, en diseños y fotos. Sobre la parte transparente de una foto no se mezcla con nada.
 - **Código QR:** Añadir → «Código QR», con un texto, un enlace o una wifi. Se crea sin internet y avisa si los colores o el tamaño pueden dar problemas.
@@ -10,7 +15,7 @@
 - **QR leído de verdad:** otro lector (ZXing, en el PC) ha leído igual las cuatro imágenes: enlace, texto con emojis, wifi con signos raros y 300 letras. Falta probarlo con la cámara de un móvil.
 - **Revisión independiente:** 16 avisos leyendo el código, cuatro de ellos graves: partir un emoji al dar estilo, trazos cortados por el borde de su caja, mezclas que contaban con la cuadrícula de lo transparente y correos convertidos en enlaces. 14 corregidos; los otros dos quedan abajo o en «Guardado».
 - **Límites:** en vídeo no hay mezclas para estas capas ni dibujo a mano. Con dibujos enormes, Deshacer guarda menos pasos. No es equivalente a Canva.
-- **Pendiente:** batería entera, simulador e iPhone 13 Pro Max.
+- **Pendiente:** simulador e iPhone 13 Pro Max.
 
 ## 31-dic-2026 · iPhone simulado con ecualizador, transiciones y Device Tools: en rojo; la exportación se quedaba parada
 - Ejecución [52902505402](https://github.com/Brunopina6/allthis-codigo/actions/runs/52902505402) sobre `8116255`, coste cero. Las pruebas de Ubuntu, bien.
