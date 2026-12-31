@@ -544,6 +544,8 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         val bare = VideoEdit(listOf(clip(1, mono, 0.0, 1.0), clip(2, other, 0.0, 1.0))); val on = plan(bare.copy(clips = bare.clips.map { it.copy(tone = cut) })); val off = plan(bare)
         for ((n, k) in listOf("ecualizador, sonidos distintos, vista previa" to lab.preview(listOf(off, on)), "ecualizador, sonidos distintos, exportado" to listOf(lab.export(off), lab.export(on)))) { val (x, y) = k.map { it.sound }; if (x == null || y == null) { tell(false, "$n: no tiene sonido"); continue }
             for ((f, t) in listOf(mono to 0.5, other to 1.5)) { val d = y.level(f.hz!!, t.t(), 0.2) - x.level(f.hz, t.t(), 0.2); tell(near(d, of(cut, f.hz), 1.0), "$n: ${f.file} cambia ${d.db()} (tiene que ser ${of(cut, f.hz).db()})") } }
+        // Aquí iOS se quedó una vez esperando para siempre al exportar (52902505402): se repite, porque no pasaba siempre.
+        val again = List(5) { lab.export(on).sound?.let { x -> listOf(mono to 0.5, other to 1.5).map { (f, t) -> x.level(f.hz!!, t.t(), 0.2) } } }; tell(again.all { l -> l != null && l.zip(again[0]!!).all { (q, z) -> z > -60 && near(q, z, 0.5) } }, "ecualizador, sonidos distintos: cinco veces más, siempre acaba y suenan los dos (${again.map { l -> l?.map { it.db() } }})")
         val over = plan(VideoEdit(listOf(clip(1, a, 0.0, 2.0).copy(volume = 0f)), tops = listOf(VideoTop(clip(1, c, 0.0, 1.0).copy(tone = cut), 1, s / 2)))); both("ecualizador, encima", over) { n, k, _ -> val x = k.sound ?: return@both tell(false, "$n: no tiene sonido"); val q = x.level(1300, s, 0.2); tell(near(q, of(cut, 1300), 1.0), "$n: 1300 Hz suena a ${q.db()} (tiene que ser ${of(cut, 1300).db()})") }
     }
 

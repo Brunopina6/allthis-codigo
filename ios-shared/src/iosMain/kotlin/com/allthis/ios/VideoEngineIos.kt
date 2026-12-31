@@ -1,5 +1,14 @@
 package com.allthis.ios.data
 
+import kotlinx.cinterop.pointed
+import kotlinx.cinterop.reinterpret
+import platform.darwin.dispatch_semaphore_wait
+import platform.darwin.dispatch_semaphore_signal
+import platform.darwin.dispatch_semaphore_create
+import platform.darwin.dispatch_queue_create
+import platform.Foundation.CFBridgingRetain
+import platform.CoreMedia.CMSampleBufferRef
+import platform.CoreMedia.CMAudioFormatDescriptionGetStreamBasicDescription
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.alloc
@@ -108,8 +117,8 @@ private fun upright(t: AVAssetTrack): Triple<CValue<CGAffineTransform>, Double, 
 private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val added: List<Pair<AVMutableCompositionTrack, List<Int>>>, private val above: List<Spot>, private val floors: List<Pair<AVMutableCompositionTrack, List<Int>>>) {
     /** Una pista para vídeos que no coinciden. [probe]: una composición aparte con el primero, para preguntar a iOS si otro cabe en la misma pista. */
     class Floor(val track: AVMutableCompositionTrack, val probe: AVMutableComposition) { var end = 0L }
-    /** Una pista de sonido, hasta dónde está ocupada y quién suena en ella. */
-    class Voice(val track: AVMutableCompositionTrack) { var end = 0L; val heard = mutableListOf<Int>() }
+    /** Una pista de sonido, hasta dónde está ocupada y quién suena en ella. [kind]: cómo es el sonido que lleva; otro va en otra pista. Con ecualizador, al pasar de uno a otro dentro de la misma, iOS se quedó esperando para siempre al exportar (52902505402). */
+    class Voice(val track: AVMutableCompositionTrack, val kind: String) { var end = 0L; val heard = mutableListOf<Int>() }
     class Spot(val track: AVMutableCompositionTrack, val turn: CValue<CGAffineTransform>, val w: Double, val h: Double, val wide: Double, val tall: Double)
 
     /** Cómo se ve [plan], que tiene los mismos trozos que esta composición. [own]: con el compositor propio aunque no lleve color. [draw]: con las capas encima; sin él no se ponen, que en la vista previa las dibuja la pantalla. */
@@ -179,6 +188,11 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
             val from = maxOf(zero + p.from, b); val to = minOf(zero + p.to, e); if (to - from < SHORT) return null
             val k = p.length.toDouble() / (p.to - p.from); val long = ((to - from) * k).toLong(); return if (long < SHORT) null else Cut(a, s, from, to, p.start + ((from - zero - p.from) * k).toLong(), long)
         }
+        /** Muestras por segundo, canales y formato de un sonido. */
+        private fun kind(t: AVAssetTrack): String {
+            val d = CFBridgingRetain(t.formatDescriptions.firstOrNull()) ?: return ""
+            return try { CMAudioFormatDescriptionGetStreamBasicDescription(d.reinterpret())?.pointed?.let { "${it.mSampleRate} ${it.mChannelsPerFrame} ${it.mFormatID}" } ?: "" } finally { CFRelease(d) }
+        }
         /** Null si algún vídeo o la música no se pueden leer. [aside]: solo al exportar, el sonido ya preparado de lo que va a otra velocidad, por su puesto (los de encima, detrás de los trozos); el que falte va callado. */
         fun of(plan: VideoPlan, dir: String, aside: Map<Int, String>? = null): Built? {
             val movie = AVMutableComposition.composition(); val assets = mutableMapOf<String, AVURLAsset>(); val spots = mutableListOf<Spot>()
@@ -190,7 +204,7 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
             /** El sonido del puesto [i], en la primera pista de [voices] que esté libre; un archivo sin sonido en medio no corre el de los demás. Falso si no se puede leer. */
             fun hear(i: Int, p: VideoPlan.Part, a: AVURLAsset, voices: MutableList<Voice>): Boolean {
                 val c = cut(a, p) ?: return true; val own = if (aside != null && p.sped) asset(aside[i] ?: return true) else null; val made = own?.let { it.first(AVMediaTypeAudio) ?: return false }
-                val v = voices.firstOrNull { it.end <= p.start } ?: Voice(movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid) ?: return false).also { voices += it }; val track = v.track
+                val kind = kind(made ?: c.track); val v = voices.firstOrNull { it.end <= p.start && it.kind == kind } ?: Voice(movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid) ?: return false, kind).also { voices += it }; val track = v.track
                 if (!track.insertTimeRange(if (made != null) CMTimeRangeMake(time(0), time(c.long)) else CMTimeRangeMake(time(c.from), time(c.to - c.from)), ofTrack = made ?: c.track, atTime = time(c.put), error = null)) return false
                 if (made == null && p.sped) track.scaleTimeRange(CMTimeRangeMake(time(c.put), time(c.to - c.from)), toDuration = time(c.long))
                 v.end = p.start + p.length; v.heard += i; return true
@@ -233,7 +247,28 @@ private enum class Step { MOVED, WAIT, READ, WRITE }
 
 /** Un lector con una sola salida, y la pista del archivo a la que va. */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-private class Lane(private val writer: AVAssetWriter, val reader: AVAssetReader, private val from: AVAssetReaderOutput, private val into: AVAssetWriterInput) {
+private class Lane(private val writer: AVAssetWriter, val reader: AVAssetReader, private val from: AVAssetReaderOutput, private val into: AVAssetWriterInput, sound: Boolean) {
+    /** El sonido se pide en otro hilo: si iOS no contesta, quien exporta sigue pudiendo cancelar o rendirse. */
+    private val queue = if (sound) dispatch_queue_create("allthis.sonido", null) else null
+    private val came = dispatch_semaphore_create(0); private var asked = false
+    @Volatile private var got: CMSampleBufferRef? = null
+    /** La muestra siguiente, o nada si ya no hay; falso si aún no ha llegado. */
+    private fun next(each: (CMSampleBufferRef?) -> Unit): Boolean {
+        if (queue == null) { each(from.copyNextSampleBuffer()); return true }
+        if (!asked) { asked = true; dispatch_async(queue) { autoreleasepool { got = from.copyNextSampleBuffer() }; dispatch_semaphore_signal(came) } }
+        if (dispatch_semaphore_wait(came, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_MSEC.toLong())) != 0L) return false
+        asked = false; val s = got; got = null; each(s); return true
+    }
+    /** Deja de leer. Si iOS sigue sin contestar, ese lector se abandona: cortarlo desde otro hilo mientras lee puede cerrar la app. Si contesta más tarde, su propio hilo suelta la muestra y lo cierra. */
+    fun stop() {
+        if (asked && dispatch_semaphore_wait(came, dispatch_time(DISPATCH_TIME_NOW, 2_000 * NSEC_PER_MSEC.toLong())) != 0L) { dispatch_async(queue) { shut() }; return }
+        asked = false; shut()
+    }
+    private fun shut() {
+        got?.let { CFRelease(it) }; got = null
+        if (reader.status == AVAssetReaderStatusReading) reader.cancelReading()
+    }
+
     var open = true; private set
     /** La hora de lo último entregado. */
     var at = 0L; private set
@@ -243,10 +278,10 @@ private class Lane(private val writer: AVAssetWriter, val reader: AVAssetReader,
     /** Pasa una muestra. READ y WRITE: ha fallado leer o escribir. */
     fun step(): Step {
         if (!open || broken || !into.readyForMoreMediaData) return if (open && broken) Step.WRITE else Step.WAIT
-        return autoreleasepool {
-            // Es nuestra y hay que soltarla ya: si espera al recolector, el lector se queda sin sitio y se para. Mientras se lee, el escritor puede haber fallado.
-            val s = from.copyNextSampleBuffer()
-            if (s == null) {
+        var out = Step.WAIT
+        // La muestra es nuestra y hay que soltarla ya: si espera al recolector, el lector se queda sin sitio y se para. Mientras se lee, el escritor puede haber fallado.
+        autoreleasepool { next { s ->
+            out = if (s == null) {
                 // Nada puede ser el final o un error: lo dice el estado.
                 if (reader.status != AVAssetReaderStatusCompleted) Step.READ else if (broken) Step.WRITE
                 // Sin decir que esta pista ha acabado, la otra se quedaría esperándola.
@@ -255,17 +290,18 @@ private class Lane(private val writer: AVAssetWriter, val reader: AVAssetReader,
                 if (broken) Step.WRITE else if (CMSampleBufferGetNumSamples(s) == 0L) Step.MOVED else if (!into.appendSampleBuffer(s)) Step.WRITE
                 else { val t = CMSampleBufferGetPresentationTimeStamp(s); if (known(t)) at = maxOf(at, ticks(t)); Step.MOVED }
             } finally { CFRelease(s) }
-        }
+        } }
+        return out
     }
 
     companion object {
         /** Un lector para cada pista: así ninguna puede esperar a la otra. */
-        fun of(writer: AVAssetWriter, movie: AVAsset, from: AVAssetReaderOutput, into: AVAssetWriterInput, long: Long): Pair<Lane?, String?> = memScoped {
+        fun of(writer: AVAssetWriter, movie: AVAsset, from: AVAssetReaderOutput, into: AVAssetWriterInput, long: Long, sound: Boolean): Pair<Lane?, String?> = memScoped {
             into.setExpectsMediaDataInRealTime(false); if (!writer.canAddInput(into)) return@memScoped null to CANNOT
             val e = alloc<ObjCObjectVar<NSError?>>(); val r = AVAssetReader.assetReaderWithAsset(movie, error = e.ptr) ?: return@memScoped null to why(e.value, false)
             from.setAlwaysCopiesSampleData(false); if (!r.canAddOutput(from)) return@memScoped null to "Este iPhone no puede leer ese montaje."
             r.addOutput(from); r.setTimeRange(CMTimeRangeMake(time(0), time(long))); writer.addInput(into)
-            Lane(writer, r, from, into) to null
+            Lane(writer, r, from, into, sound) to null
         }
     }
 }
@@ -348,7 +384,7 @@ internal actual object VideoEngine {
             val writer = AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(out), fileType = AVFileTypeAppleM4A, error = null) ?: return@autoreleasepool null to UNLIFTED; made = writer
             fun no(e: NSError?) = null to if (full(e)) "No queda espacio en el iPhone para el sonido." else UNLIFTED
             if (!writer.canApplyOutputSettings(tone(), forMediaType = AVMediaTypeAudio)) return@autoreleasepool null to UNLIFTED
-            val (lane, _) = Lane.of(writer, movie, AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(listOf(track), audioSettings = raw()), AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeAudio, outputSettings = tone()), c.long)
+            val (lane, _) = Lane.of(writer, movie, AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(listOf(track), audioSettings = raw()), AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeAudio, outputSettings = tone()), c.long, true)
             if (lane == null) return@autoreleasepool null to UNLIFTED; lanes += lane
             if (!writer.startWriting()) return@autoreleasepool no(writer.error)
             writer.startSessionAtSourceTime(time(0)); if (!lane.reader.startReading()) return@autoreleasepool no(lane.reader.error)
@@ -362,7 +398,7 @@ internal actual object VideoEngine {
             while (!done.on) { if (!go()) return@autoreleasepool null to null; usleep(20_000u) }
             if (writer.status != AVAssetWriterStatusCompleted) no(writer.error) else c.put to null
         } finally {
-            lanes.forEach { if (it.reader.status == AVAssetReaderStatusReading) it.reader.cancelReading() }
+            lanes.forEach { it.stop() }
             made?.let { if (it.status == AVAssetWriterStatusWriting) it.cancelWriting() }; fm.removeItemAtPath(wav, error = null)
         }
     }
@@ -392,7 +428,7 @@ internal actual object VideoEngine {
         for (t in times) { if (!go()) return@autoreleasepool; autoreleasepool { val c = g.copyCGImageAtTime(time(zero + t), actualTime = null, error = null); if (c != null) { val q = screen(c); UIImageJPEGRepresentation(UIImage.imageWithCGImage(q ?: c), 0.7)?.let { each(t, it.toByteArray()) }; CGImageRelease(q); CGImageRelease(c) } } }
     }
 
-    /** Vueltas de 5 ms sin avanzar antes de rendirse: un minuto. */
+    /** Vueltas de 5 ms sin avanzar antes de rendirse: un minuto, o dos si lo que no llega es el sonido. */
     private const val STUCK = 12_000
 
     /** Se lee el montaje ya compuesto y se escribe con el peso pedido: AVAssetExportSession no deja elegirlo. */
@@ -427,13 +463,13 @@ internal actual object VideoEngine {
         val look = picture(plan, bits); val loud = b.movie.tracksWithMediaType(AVMediaTypeAudio)
         if (!writer.canApplyOutputSettings(look, forMediaType = AVMediaTypeVideo) || loud.isNotEmpty() && !writer.canApplyOutputSettings(tone(), forMediaType = AVMediaTypeAudio)) return@autoreleasepool CANNOT
         val lanes = mutableListOf<Lane>()
-        fun add(from: AVAssetReaderOutput, into: AVAssetWriterInput): String? { val (l, no) = Lane.of(writer, b.movie, from, into, plan.duration); if (l != null) lanes += l; return no }
+        fun add(from: AVAssetReaderOutput, into: AVAssetWriterInput, sound: Boolean = false): String? { val (l, no) = Lane.of(writer, b.movie, from, into, plan.duration, sound); if (l != null) lanes += l; return no }
         // Con la escala del montaje, 29,97 y 23,976 salen exactos.
         add(AVAssetReaderVideoCompositionOutput.assetReaderVideoCompositionOutputWithVideoTracks(b.movie.tracksWithMediaType(AVMediaTypeVideo), videoSettings = pixels(painted)).apply { setVideoComposition(b.look(plan, draw = draw)) },
             AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = look).apply { setMediaTimeScale(SCALE) })?.let { return@autoreleasepool it }
         // Sin sonido no hay pista: pedir una mezcla vacía no vale.
         if (loud.isNotEmpty()) add(AVAssetReaderAudioMixOutput.assetReaderAudioMixOutputWithAudioTracks(loud, audioSettings = raw()).apply { b.mix(plan)?.let { setAudioMix(it) }; setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral) },
-            AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeAudio, outputSettings = tone()))?.let { return@autoreleasepool it }
+            AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeAudio, outputSettings = tone()), sound = true)?.let { return@autoreleasepool it }
         try {
             if (!writer.startWriting()) return@autoreleasepool why(writer.error, left.on)
             writer.startSessionAtSourceTime(time(0))
@@ -450,7 +486,7 @@ internal actual object VideoEngine {
                 var moved = false
                 for (l in lanes) when (l.step()) { Step.MOVED -> moved = true; Step.WAIT -> Unit; Step.READ -> return@autoreleasepool why(l.reader.error, left.on); Step.WRITE -> return@autoreleasepool why(writer.error, left.on) }
                 if (moved) { idle = 0; progress((ready + (1 - ready) * lanes[0].at.toFloat() / plan.duration.coerceAtLeast(1)).coerceIn(0f, 0.99f)) }
-                else { if (++idle > STUCK) return@autoreleasepool "La exportación se ha quedado parada. Prueba con un tamaño menor."; usleep(5_000u) }
+                else { if (++idle > STUCK) return@autoreleasepool "La exportación se ha quedado parada. Prueba otra vez o con un tamaño menor."; usleep(5_000u) }
             }
             if (writer.status != AVAssetWriterStatusWriting) return@autoreleasepool why(writer.error, left.on)
             // Sin decir dónde acaba, acabaría donde empieza el último fotograma.
@@ -462,7 +498,7 @@ internal actual object VideoEngine {
             progress(1f); null
         } finally {
             // Primero los lectores; el escritor borra lo que llevara.
-            lanes.forEach { if (it.reader.status == AVAssetReaderStatusReading) it.reader.cancelReading() }
+            lanes.forEach { it.stop() }
             if (writer.status == AVAssetWriterStatusWriting) writer.cancelWriting()
         }
     }
