@@ -165,13 +165,23 @@ En cola, detrás de la validación en marcha y del fotomontaje de AllEdit. Es un
 |---|---|
 | **T1 · Archivos** | Registro de cambios común; envío por trozos; cola; cancelar y reintentar uno |
 | **T2 · Apps** | Ficha del APK antes de instalar; comparación con lo instalado; guardar el APK antes de desinstalar o actualizar |
-| **T2b · «¿Por qué no se instala?»** | Diagnóstico de instalaciones bloqueadas (abajo) |
+| **T2b · «¿Por qué no se instala o no se abre?»** | Diagnóstico de aplicaciones bloqueadas al instalar o al abrir (abajo) |
 | **T3 · Control** | Enlaces, portapapeles, captura al editor, mando y accesos a elegir, carpetas favoritas, historial de conexiones |
 | **T4 · Macros** | Tras T3, con sus límites |
 | **T5 · Salud** | Ya hay memoria, almacenamiento, temperatura, red y tiempo de respuesta cuando el TV los da. Falta un informe para compartir, recomendaciones con su motivo, y perfiles de ajustes que guarden antes el valor de cada uno |
 | **Evaluar** | Anuncios: solo ajustes oficiales de privacidad y opciones compatibles, por ejemplo un DNS privado elegido por la persona. No quitará todos, y puede romper aplicaciones |
 
-### T2b · «¿Por qué no se instala?» (Fire TV y TV Box propios)
+### T2b · «¿Por qué no se instala o no se abre?» (Fire TV y TV Box propios)
+
+**El caso de Bruno: la aplicación se instala, pero queda bloqueada al abrirla**, con un aviso que ofrece «Desinstalar» o «Cancelar». **Causa sin identificar.**
+No se atribuye al fabricante ni a otra protección hasta leer el aviso completo.
+
+- **Hace falta de Bruno:** el texto entero del aviso (una foto que no enseñe nada personal), modelo del equipo y versión de su sistema, y el nombre y la versión de la aplicación. También si pasa con una sola o con varias, y si antes se abría.
+- **La app separa dos preguntas:** si está instalada y si se puede abrir. Que la primera salga bien no dice nada de la segunda.
+- **Al abrir se mirará, solo leyendo:** si está desactivada, suspendida u oculta para ese perfil; si tiene una pantalla que se pueda abrir en un TV; qué contesta el TV; qué aplicación enseña el aviso; y si se cierra sola, que es un fallo suyo y no un bloqueo. Qué deja leer cada TV está sin comprobar.
+- **El resultado** dice lo observado y, aparte, la causa si se sabe. Si no, «no identificada».
+
+**Al instalar:**
 
 Hoy la app enseña el texto que devuelve el TV, casi siempre un código en inglés. Falta explicarlo. El diagnóstico solo lee; se abre tras un fallo o a mano.
 
