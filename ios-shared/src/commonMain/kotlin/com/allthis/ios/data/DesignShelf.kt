@@ -77,6 +77,13 @@ internal object DesignShelf {
         work.launch(ui) { settle(id, into) { DesignProjects.addLogo(id, l) } }
     }
 
+    /** Pone en la página [page] del diseño [id] una copia del recorte [c]. */
+    fun paste(id: String, c: CutClip.Clip, page: Int, ui: CoroutineContext) {
+        if (_state.value.adding != null) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        say(id, null); _state.update { it.copy(adding = id, receiving = false) }
+        work.launch(ui) { settle(id, DesignSpot(null, null, page, paste = c.item)) { DesignProjects.addCut(id, c) } }
+    }
+
     /** Copia la imagen con [bring] y la pone: el editor, si está abierto; si no, en el archivo. */
     private suspend fun settle(id: String, into: DesignSpot?, bring: () -> Result<DesignImage>) {
         val r = try { PhotoRenders.one { bring() } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }

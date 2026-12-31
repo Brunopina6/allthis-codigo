@@ -651,6 +651,8 @@ fun AllThisIosApp(store: Store, start: Screen = Screen.Home, guide: Boolean = fa
     // (lo que se programó sin permiso, iOS lo rechazó).
     val notifyPermission by store.notifyPermission.collectAsState()
     LaunchedEffect(Unit) { store.retryIfUnreadable(); store.checkNotifyPermission() }
+    // Un recorte copiado hace más de un día no se queda guardado.
+    LaunchedEffect(Unit) { com.allthis.ios.data.CutClip.look() }
     LaunchedEffect(returns) { com.allthis.ios.data.OldFiles.keepTrying() }
     LaunchedEffect(notifyPermission) {
         val p = notifyPermission ?: return@LaunchedEffect

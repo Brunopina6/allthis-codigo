@@ -1,7 +1,7 @@
 # Changelog
 
 ## iPhone, próxima versión · sin publicar
-- Fotos, Diseño y Vídeo: recortar una foto puesta encima. Te quedas con una persona, un objeto o lo que pintes con el dedo, y puedes corregirlo o quitarlo después. El contorno y la sombra siguen la silueta, y la foto original no cambia (sin comprobar aún en un iPhone).
+- Fotos, Diseño y Vídeo: recortar una foto puesta encima. Te quedas con una persona, un objeto o lo que pintes con el dedo, y puedes corregirlo o quitarlo después. El contorno y la sombra siguen la silueta, y la foto original no cambia. Un recorte se copia y se pega en otra foto, vídeo o diseño (sin comprobar aún en un iPhone).
 - Device Tools: pantalla nueva con Estado, Mando y Herramientas. Cruceta redonda que se hunde al pulsar, touchpad, ratón y una ruleta para el volumen con −, + y Silenciar. Fondo a elegir: azul y naranja, atardecer o blanco (sin comprobar aún en un iPhone).
 - Device Tools: Estado enseña la memoria y el espacio libres, qué aplicaciones usan más y cuánto tarda el TV en contestar, con la hora de la medida. Lo que el TV no deja leer se dice (sin comprobar aún en un TV real).
 - Device Tools: dictar un texto para el TV, ayuda para darle internet con el iPhone e historial de aplicaciones desactivadas.

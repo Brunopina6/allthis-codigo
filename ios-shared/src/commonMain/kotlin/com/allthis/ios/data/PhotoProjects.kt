@@ -214,6 +214,10 @@ object PhotoProjects {
         if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return Result.failure(IllegalStateException("Este proyecto ya no está."))
         return logoTo(dir(id), l)
     }
+    /** Una copia propia del recorte [c]. */
+    internal fun addCut(id: String, c: CutClip.Clip): Result<ZonePhoto> = if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) Result.failure(IllegalStateException("Este proyecto ya no está.")) else cutTo(dir(id), c)
+    /** [to]: la carpeta de un proyecto que existe, de foto o de vídeo. */
+    internal fun cutTo(to: String, c: CutClip.Clip, whole: Long = MAX_PIXELS): Result<ZonePhoto> = CutClip.bring(c, to, freshFile(c.item.file!!.substringAfterLast('.')), whole).map { ZonePhoto(it.file, it.width, it.height) }
     /** [to]: la carpeta de un proyecto que existe, de foto o de vídeo. */
     internal fun logoTo(to: String, l: DesignImage): Result<ZonePhoto> {
         val file = freshFile(l.file.substringAfterLast('.'))

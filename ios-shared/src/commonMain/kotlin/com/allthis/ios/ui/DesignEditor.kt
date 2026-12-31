@@ -49,6 +49,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.OverrideBack
+import com.allthis.ios.data.CutClip
 import com.allthis.ios.data.DesignHistory
 import com.allthis.ios.data.DesignArc
 import com.allthis.ios.data.bent
@@ -359,7 +360,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
             Column(m.verticalScroll(key(tab, tool, if (tab == "objeto") shown else null) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val item = selected.singleOrNull()?.let(page::item)
                 when (tab) {
-                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }, { l -> DesignShelf.logo(id, l, DesignSpot(null, null, shown, logo = true), main) }, { texting = true }, { choosing = Choosing(null, it) }, { add(DesignCode.item(base(), it)) }, { commit(); selected = emptySet(); several = false; sketch = null; tab = "dibujar" }) { add(Designs.shape(base(), it)) }
+                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }, { l -> DesignShelf.logo(id, l, DesignSpot(null, null, shown, logo = true), main) }, { texting = true }, { choosing = Choosing(null, it) }, { add(DesignCode.item(base(), it)) }, { commit(); selected = emptySet(); several = false; sketch = null; tab = "dibujar" }, { c -> commit(); DesignShelf.paste(id, c, shown, main) }) { add(Designs.shape(base(), it)) }
                     "objeto" -> { if (shelf.adding == id) Arriving(shelf.receiving)
                     if (selected.size > 1) ManyPanel(
                         page, base(), selected, used, { f -> now(f) }, { f -> change(selected, f) }, { f -> live = fit(f(base()), selected) }, { commit() },
@@ -369,7 +370,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                         page, item, base().item(item.id) ?: item, used, tool, { tool = it }, { f -> change(setOf(item.id), f) }, { commit() }, { writing = Writing(item.id, item.text) },
                         duplicate = { commit(); val (p, copies) = base().duplicated(selected); commit(p); selected = copies },
                         delete = { now { it.minus(item.id) }; selected = emptySet() },
-                        wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onSwap = { commit(); choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) }, onCut = { commit(); cutting = item.id },
+                        wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onSwap = { commit(); choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) }, onCut = { commit(); cutting = item.id }, onCopy = { commit(); base().item(item.id)?.let { i -> i.image?.let { CutClip.copy(DesignImages.folder(id, it), i) } } },
                     )
                     if (selected.isEmpty() && kit?.dresses == true) SubtleButton("Poner mi estilo en todo el diseño", {
                         val was = project.history

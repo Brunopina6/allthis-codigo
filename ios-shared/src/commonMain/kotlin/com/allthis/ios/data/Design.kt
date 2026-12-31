@@ -161,7 +161,7 @@ data class DesignItem(
 }
 
 /** Dónde va una foto que se ha pedido: el marco [id] de la página [page]; con [id] null, un objeto nuevo. [file]: la que tiene el marco al pedirla; los números se reutilizan, y así no se confunde con otro. */
-data class DesignSpot(val id: Int?, val file: String?, val page: Int = 0, /** Un logo: entra pequeño y en una esquina. */ val logo: Boolean = false)
+data class DesignSpot(val id: Int?, val file: String?, val page: Int = 0, /** Un logo: entra pequeño y en una esquina. */ val logo: Boolean = false, /** Un recorte copiado: entra con el aspecto que tenía. */ val paste: DesignItem? = null)
 
 /** El hueco vacío más grande de la primera página que tenga alguno: qué página es y qué objeto. */
 internal fun List<DesignPage>.hole(): Pair<Int, DesignItem>? = withIndex().firstNotNullOfOrNull { (n, p) -> p.items.filter { it.empty }.maxByOrNull { it.w * it.h }?.let { n to it } }
@@ -188,7 +188,7 @@ data class DesignPage(val width: Int, val height: Int, val background: Long? = 0
     /** Cambia un objeto. Uno bloqueado solo se puede desbloquear. */
     fun edit(id: Int, f: (DesignItem) -> DesignItem): DesignPage = copy(items = items.map { if (it.id != id) it else if (it.locked) it.copy(locked = f(it).locked) else Designs.sane(f(it).copy(id = id)) })
     /** Pone una foto: en el marco [into] si sigue ahí, con la foto que tenía, y no está fijado; si no, como objeto nuevo. */
-    fun photo(img: DesignImage, into: DesignSpot?): DesignPage = if (into?.id != null && holds(into)) edit(into.id) { it.with(img) } else plus(Designs.image(this, img.file, img.width, img.height).let { if (into?.logo == true) Designs.corner(this, it) else it })
+    fun photo(img: DesignImage, into: DesignSpot?): DesignPage = if (into?.id != null && holds(into)) edit(into.id) { it.with(img) } else if (into?.paste != null) plus(Designs.paste(this, into.paste, img)) else plus(Designs.image(this, img.file, img.width, img.height).let { if (into?.logo == true) Designs.corner(this, it) else it })
     /** ¿Sigue aquí el marco [s]? Los números de los objetos se repiten entre páginas: cuenta también la suya. */
     fun holds(s: DesignSpot) = s.page == pid && item(s.id)?.let { it.kind == DesignKind.IMAGE && !it.locked && it.file == s.file } == true
     fun minus(id: Int): DesignPage = if (item(id)?.locked == true) this else copy(items = items.filter { it.id != id }).tidy()
@@ -275,6 +275,12 @@ object Designs {
         if (i.kind == DesignKind.TEXT) { lo = maxOf(lo, 6f / i.fontSize); hi = minOf(hi, 2_000f / i.fontSize) }
         val k = ok(f, 1f).coerceIn(minOf(lo, 1f), maxOf(hi, 1f))
         return if (i.kind == DesignKind.TEXT) i.copy(w = i.w * k, h = i.h * k, fontSize = i.fontSize * k, room = i.room * k, roomFont = i.roomFont * k, bend = i.bend * k) else i.copy(w = i.w * k, h = i.h * k)
+    }
+
+    /** El recorte copiado [i], con su foto ya en [img], en el centro y del tamaño de una foto nueva. Conserva giro, contorno, sombra y lo demás. */
+    fun paste(p: DesignPage, i: DesignItem, img: DesignImage): DesignItem {
+        val (bw, bh) = i.halfBounds(); val k = minOf(p.width * 0.35f / bw, p.height * 0.35f / bh)
+        return sane(scaled(i, k).copy(x = p.width / 2f, y = p.height / 2f, file = img.file, fileW = img.width, fileH = img.height, cut = i.cut, group = 0, locked = false))
     }
 
     /** [i] pequeño, abajo a la derecha y con margen: donde suele ir un logo. */

@@ -308,7 +308,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                     RowTool(AllThisIcons.Delete, "Quitar", "diseno-quitar", free) { layers.remove() }
                 }
                 if (chosen.isEmpty()) AddAbove(has && canAdd, false, act.above)
-                layerAdds(layers).forEach { (a, on) -> RowTool(if (chosen.isEmpty()) a.icon else AllThisIcons.Add, a.label, "editor-grupo-${a.tag}", has && on, if (a == LayerAdd.PHOTO) "Añadir una foto encima" else "Añadir ${a.label.lowercase()}") { act.layer(a) } }
+                layerAdds(layers).forEach { (a, on) -> RowTool(if (chosen.isEmpty()) a.icon else AllThisIcons.Add, a.label, "editor-grupo-${a.tag}", has && on, if (a == LayerAdd.PHOTO) "Añadir una foto encima" else a.says) { act.layer(a) } }
             }
         }
     }

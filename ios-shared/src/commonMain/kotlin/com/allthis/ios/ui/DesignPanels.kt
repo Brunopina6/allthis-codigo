@@ -59,8 +59,11 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.ContentPaste
 import com.allthis.ios.data.ArtKind
+import androidx.compose.runtime.LaunchedEffect
 import com.allthis.ios.data.CutBox
+import com.allthis.ios.data.CutClip
 import com.allthis.ios.data.cutTo
 import com.allthis.ios.data.DesignAlign
 import com.allthis.ios.data.DesignArc
@@ -88,7 +91,7 @@ internal enum class ItemTool(val label: String) { CONTENT("Contenido"), CUT("Rec
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
 
 @Composable
-internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onLogo: (DesignImage) -> Unit, onTexts: () -> Unit, onArts: (ArtKind?) -> Unit, onCode: (String) -> Unit, onDraw: () -> Unit, onShape: (DesignShape) -> Unit) {
+internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onLogo: (DesignImage) -> Unit, onTexts: () -> Unit, onArts: (ArtKind?) -> Unit, onCode: (String) -> Unit, onDraw: () -> Unit, onPaste: (CutClip.Clip) -> Unit, onShape: (DesignShape) -> Unit) {
     var coding by remember { mutableStateOf(false) }; if (coding) CodeDialog(null, { coding = false }, onCode)
     val logos = rememberKit().getOrNull()?.logos.orEmpty()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -97,6 +100,7 @@ internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, o
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AddText(onText, Modifier.weight(1f)); AddPhoto(adding, receiving, onImage, Modifier.weight(1f)) }
         if (LocalDensity.current.fontScale > 1.3f) { AddDrawing(onDraw, Modifier.fillMaxWidth()); AddCode({ coding = true }, Modifier.fillMaxWidth()) }
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AddDrawing(onDraw, Modifier.weight(1f)); AddCode({ coding = true }, Modifier.weight(1f)) }
+        rememberCut()?.let { c -> SubtleButton("Pegar recorte", { onPaste(c) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("diseno-pegar-recorte"), icon = Icons.Outlined.ContentPaste, enabled = !adding) }
         SubtleButton("Textos con diseño", onTexts, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("diseno-textos"), icon = AllThisIcons.Star)
         if (adding && receiving) SubtleButton("Cancelar", { PhotoPicker.cancel() }, Modifier.testTag("diseno-cancelar-foto"))
         if (logos.isNotEmpty()) Text("Tus logos", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
@@ -110,6 +114,18 @@ internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, o
         SubtleButton("Ver todas", { onArts(null) }, Modifier.semantics { contentDescription = "Ver todas las formas" }.testTag("diseno-elementos-formas"))
     }
     ShapeStrip(DesignShape.entries, null, { "diseno-forma-${it.name.lowercase()}" }, onPick = onShape)
+}
+
+/** El recorte que hay copiado, para pegarlo. */
+@Composable
+internal fun rememberCut(): CutClip.Clip? { LaunchedEffect(Unit) { CutClip.look() }; return CutClip.state.collectOnUi().value.clip }
+
+/** Copiar el recorte [cut] para otro proyecto, y si ya está copiado. */
+@Composable
+private fun CopyCut(i: DesignItem, cut: String, onCopy: () -> Unit) {
+    val s by CutClip.state.collectOnUi(); val problem = s.problem?.takeIf { it.first == cut }?.second
+    SubtleButton(if (s.copying == cut) "Copiando…" else "Copiar el recorte", onCopy, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-copiar"), icon = AllThisIcons.Duplicate, enabled = s.copying == null)
+    (problem ?: "Copiado. En otra foto, vídeo o diseño, busca «Pegar recorte» donde se añaden cosas. Se guarda un día.".takeIf { CutClip.same(s.clip, i) && s.copying == null })?.let { DesignHint(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-recorte-copiado")) }
 }
 
 @Composable
@@ -164,7 +180,7 @@ internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) 
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -178,7 +194,7 @@ internal fun ItemPanel(
 
     val tools = i.tools(); val t = if (tool in tools) tool else ItemTool.SIZE
     ToolChips(tools, t, { it.named(i) }, { "diseno-h-${it.name.lowercase()}" }, onTool)
-    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut)
+    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut, onCopy)
 }
 
 /** Las herramientas que sirven para este objeto. */
@@ -189,7 +205,7 @@ internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit,
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit,
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     val ruler = rememberTextMeasurer()
@@ -228,6 +244,7 @@ internal fun ItemToolPanel(
         ItemTool.CUT -> {
             DesignHint(if (i.cut == null) "Quédate solo con una persona, un objeto o lo que pintes. La foto original no cambia." else "Esta foto está recortada. Puedes corregir el recorte o volver a verla entera.", Modifier.testTag("diseno-recorte-que"))
             SubtleButton(if (i.cut == null) "Recortar la foto" else "Corregir el recorte", onCut, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recortar"), icon = Icons.Outlined.ContentCut, enabled = /* Está llegando otra foto a este sitio. */ !adding)
+            if (i.cut != null) CopyCut(i, i.cut, onCopy)
             if (i.cut != null) SubtleButton("Quitar el recorte", { set { it.cutTo(null, CutBox.ALL) } }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-quitar"), icon = AllThisIcons.Delete)
         }
         ItemTool.FONT -> FontPanel(i, saved, change, commit)

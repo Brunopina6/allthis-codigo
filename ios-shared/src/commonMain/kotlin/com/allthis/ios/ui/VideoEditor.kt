@@ -127,7 +127,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     // Tras deshacer puede que lo elegido ya no exista.
     LaunchedEffect(desk.project.history) { withContext(ui) { layers.tidy() } }
     val shelf by VideoShelf.state.collectOnUi(); val voice = remember(id) { VideoVoice(desk, main) }; VoiceKeeper(desk, voice)
-    fun over(i: DesignItem? = null, logo: Boolean = false) = OverPlace(DesignSpot(i?.id, i?.file, logo = logo), desk.spotted)
+    fun over(i: DesignItem? = null, logo: Boolean = false, paste: DesignItem? = null) = OverPlace(DesignSpot(i?.id, i?.file, logo = logo, paste = paste), desk.spotted)
     /** Se puede traer algo: ni está llegando otra cosa ni se está grabando. */
     val free = !shelf.busy && !voice.on
     /** El subtítulo que se está escribiendo. */
@@ -232,7 +232,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "animacion" -> LayerMotionPanel(desk, layers)
                     "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools(mixes = false) } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, layers.base().item(item.id) ?: item, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = adding,
-                            onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }, onCut = { desk.pause(); desk.settle(); layerView.cutting = item.id }) }
+                            onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }, onCut = { desk.pause(); desk.settle(); layerView.cutting = item.id }, onCopy = { desk.settle(); layers.base().item(item.id)?.let { i -> i.image?.let { com.allthis.ios.data.CutClip.copy(DesignImages.folder(id, it), i) } } }) }
                     "cuando" -> CaptionTimePanel(desk)
                     "letra" -> CaptionStylePanel(desk)
                     "archivo" -> CaptionFilePanel(desk, files)
@@ -247,7 +247,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                 }
             }
         }
-        val tools: @Composable () -> Unit = { VideoTools(desk, layers, place.row, free, VideoToolActions(::to, { part = it; to(VideoPlace(if (place.row == VideoRow.TOP) VideoRow.TOP else VideoRow.ALL, "color")) }, { m -> if (!m) desk.pick(null); to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music, { a -> voice.finish(); desk.pause(); desk.settle(); a.start(layerView); if (a == LayerAdd.PHOTO) PhotoBacks.pick(id, over(), main) else if (a == LayerAdd.LOGO) { layers.drop(); to(VideoPlace(VideoRow.LAYER, "logos")) } }, { files -> voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickAbove(desk.project, files, desk.spotted, main) }, { saying = it }, ::borrow, ::apart)) }
+        val tools: @Composable () -> Unit = { VideoTools(desk, layers, place.row, free, VideoToolActions(::to, { part = it; to(VideoPlace(if (place.row == VideoRow.TOP) VideoRow.TOP else VideoRow.ALL, "color")) }, { m -> if (!m) desk.pick(null); to(VideoPlace(place.row, "sonido")) }, { add(it, false) }, ::music, { a -> voice.finish(); desk.pause(); desk.settle(); a.start(layerView); if (a == LayerAdd.PHOTO) PhotoBacks.pick(id, over(), main) else if (a == LayerAdd.PASTE) com.allthis.ios.data.CutClip.state.value.clip?.let { c -> PhotoBacks.paste(id, c, main, over(paste = c.item.copy(mix = com.allthis.ios.data.TopMix.NORMAL))) } else if (a == LayerAdd.LOGO) { layers.drop(); to(VideoPlace(VideoRow.LAYER, "logos")) } }, { files -> voice.finish(); desk.pause(); desk.settle(); VideoShelf.pickAbove(desk.project, files, desk.spotted, main) }, { saying = it }, ::borrow, ::apart)) }
         LooksDialogs(looks)
         // La curva se maneja con el dedo y tiene que verse entera: mientras tanto, sin línea de tiempo.
         val curve = tab == "color" && part == VideoColorPart.COLOR && color.section == ColorSection.CURVES; val list = tab == "lista"; val line = tab != "exportar" && !curve && !list

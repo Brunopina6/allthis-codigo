@@ -140,6 +140,8 @@ object VideoProjects {
     internal fun bringPhoto(id: String, path: String): Result<ZonePhoto> = if (!here(id)) no("Este proyecto ya no está.") else PhotoProjects.bringTo(dir(id), path, DesignProjects.MAX_ALPHA_PIXELS)
     /** Una copia propia del logo [l] de «Mi estilo». */
     internal fun addLogo(id: String, l: DesignImage): Result<ZonePhoto> = if (!here(id)) no("Este proyecto ya no está.") else PhotoProjects.logoTo(dir(id), l)
+    /** Una copia propia del recorte [c]. */
+    internal fun addCut(id: String, c: CutClip.Clip): Result<ZonePhoto> = if (!here(id)) no("Este proyecto ya no está.") else PhotoProjects.cutTo(dir(id), c, DesignProjects.MAX_ALPHA_PIXELS)
     /** Una que no se ha llegado a poner. */
     internal fun dropPhoto(id: String, f: ZonePhoto) { if (safeId(id) && f.safe) AppDisk.delete(dir(id) + "/" + f.file) }
     /** Con el editor ya cerrado, [f] se pone en el proyecto guardado. Null si ha ido bien, o por qué no; [full] si no cabe. */

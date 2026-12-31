@@ -1,5 +1,12 @@
 # Progreso
 
+## 31-dic-2026 · Fotomontaje M1, segunda parte: llevar un recorte a otra foto, vídeo o diseño (hecho en el PC)
+- **Recorrido:** tocar una foto recortada → «Recortar» → «Copiar el recorte». En otro proyecto, o en el mismo: «Añadir» → «Pegar recorte» (en vídeo, en la bandeja de lo de encima). Entra en el centro, con su giro, contorno, sombra y opacidad, y se puede seguir corrigiendo. Con Deshacer se quita.
+- **Qué se guarda:** una copia de la foto y de su máscara dentro de AllThis, no en el portapapeles del iPhone. Vale un día y solo la última; al copiar otra se borra la de antes, y pasado el día se borra al abrir AllThis o al ir a añadir algo. Borrar o cambiar el proyecto de origen no afecta a lo pegado.
+- **Revisión independiente:** un fallo grave y seis menores, corregidos. El grave: si el iPhone estaba bloqueado y no dejaba leer lo copiado, se borraba.
+- **Pruebas:** `PegarRecorteTest`, 10, con los tres editores, y 81 clases afectadas de AllEdit, bien. Compila para iPhone y simulador. Falta la batería completa y el simulador con M1. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Límites:** solo recortes, no cualquier capa. No lleva la animación que tuviera en un vídeo, y allí la mezcla entra en Normal. Una foto PNG o WebP de más de 16 megapíxeles no se puede pegar en Diseño ni en Vídeo, igual que al añadirla. Sin probar en el iPhone.
+
 ## 31-dic-2026 · Fotomontaje M1, primera parte: recortar una foto puesta encima (hecho en el PC)
 - **Recorrido:** en Diseño, encima de una foto o encima de un vídeo: tocar la foto → «Recortar» → «Recortar la foto». Persona, Objeto o Lo principal (lo busca el iPhone), Pintar y Borrar con el dedo, «Al revés», acercar con dos dedos o con botones, «Ver cómo queda», deshacer y rehacer → «Usar el recorte». Después, «Corregir el recorte» o «Quitar el recorte».
 - **Cómo se guarda:** la foto original no cambia. Lo que se ve es una máscara aparte en la carpeta del proyecto; cada corrección escribe otra, así que deshacer siempre encuentra la anterior. Va con las copias del proyecto. Si falta o está dañada, se avisa y no se exporta la foto entera sin decirlo.
@@ -8,7 +15,7 @@
 - **Pruebas:** `RecortarFotoTest`, 14, y las 80 clases afectadas de AllEdit, bien. Compila para iPhone y simulador. Falta la batería completa y el simulador con esta parte. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
 - **Revisión independiente:** un fallo grave y varios menores, corregidos: cancelar una búsqueda estropeaba la siguiente, un bloqueo borraba lo marcado, «Repartir» cortaba la silueta, cancelar mientras se juntaban objetos no cancelaba, y un trozo mínimo se daba por vacío.
 - **Límites:** en el PC la búsqueda es de ejemplo; cómo recorta de verdad, la memoria (con recorte se abren a la vez la foto y su copia recortada) y la fluidez hay que verlas en el iPhone 13 Pro Max. Tocar un hueco del recorte elige el recorte. Pintar con el dedo no tiene alternativa con VoiceOver, salvo lo que busca el iPhone. Las prisas de cancelar justo mientras se juntan objetos no tienen prueba propia.
-- **Falta de M1:** llevar un recorte a otra foto o proyecto.
+- **La segunda parte de M1**, llevar un recorte a otro proyecto, está arriba.
 
 ## 31-dic-2026 · Pedidos nuevos de Bruno, en los planes
 - **AllEdit:** fotomontaje avanzado, lo primero de lo nuevo, y después vídeo profesional. En `docs/ALLEDIT_PLAN.md`, §5 y §6: qué hay, qué está a medias, qué falta y qué hay que investigar.

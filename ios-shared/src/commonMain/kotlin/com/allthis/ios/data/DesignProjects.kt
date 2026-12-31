@@ -152,6 +152,9 @@ object DesignProjects {
         return if (AppDisk.copy(path(DesignKit.ID, l.file), path(id, file))) Result.success(l.copy(file = file)) else Result.failure(IllegalStateException("No se ha podido copiar el logo (¿falta espacio?)."))
     }
 
+    /** Una copia propia del recorte [c]. Fuera del hilo principal. */
+    internal fun addCut(id: String, c: CutClip.Clip): Result<DesignImage> = if (!safeId(id) || !AppDisk.exists(projectFile(id))) Result.failure(IllegalStateException("Este diseño ya no está en el iPhone.")) else CutClip.bring(c, dir(id), freshFile(c.item.file!!.substringAfterLast('.')), MAX_ALPHA_PIXELS)
+
     private fun freshFile(ext: String) = "img-${Store.now()}-${(1000..9999).random()}.$ext"
 
     /** Lleva la foto [tempPath] a la carpeta [folder], con los topes de tamaño. */

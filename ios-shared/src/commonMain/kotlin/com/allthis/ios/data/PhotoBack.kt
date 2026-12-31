@@ -153,6 +153,13 @@ internal object PhotoBacks {
         work.launch(ui) { settle(id, spot) { if (VideoProjects.mine(id)) VideoProjects.addLogo(id, l) else PhotoProjects.addLogo(id, l) } }
     }
 
+    /** Pone encima una copia del recorte [c]. [spot]: con ese recorte dentro ([DesignSpot.paste]). */
+    fun paste(id: String, c: CutClip.Clip, ui: CoroutineContext, spot: PhotoPlace = LayerPlace(DesignSpot(null, null, paste = c.item))) {
+        if (_state.value.adding != null) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        say(id, null); target = spot; _state.update { it.copy(adding = id, receiving = false) }
+        work.launch(ui) { settle(id, spot) { if (VideoProjects.mine(id)) VideoProjects.addCut(id, c) else PhotoProjects.addCut(id, c) } }
+    }
+
     private suspend fun settle(id: String, spot: PhotoPlace, bring: () -> Result<ZonePhoto>) {
         val r = try { PhotoRenders.one { bring() } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido abrir esa foto.")) }
         val f = r.getOrNull(); var problem = r.exceptionOrNull()?.let { it.message ?: "No se ha podido abrir esa foto." }

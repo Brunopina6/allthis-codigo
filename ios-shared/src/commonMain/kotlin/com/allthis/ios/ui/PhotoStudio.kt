@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Details
 import androidx.compose.material.icons.outlined.Draw
@@ -186,8 +187,8 @@ internal class LayerDesk(
 /** Lo que se puede añadir ahora: el logo, solo si hay alguno en «Mi estilo». Con falso: espera a que llegue la otra foto o ya no cabe nada. */
 @Composable
 internal fun layerAdds(desk: LayerDesk): List<Pair<LayerAdd, Boolean>> {
-    val logos = rememberKit().getOrNull()?.logos.orEmpty().isNotEmpty(); val s by com.allthis.ios.data.PhotoBacks.state.collectOnUi(); val full = desk.full
-    return LayerAdd.entries.filter { (it != LayerAdd.LOGO || logos) && (it != LayerAdd.DRAW || desk.draws) }.map { it to (!full && (s.adding == null || it != LayerAdd.PHOTO && it != LayerAdd.LOGO)) }
+    val logos = rememberKit().getOrNull()?.logos.orEmpty().isNotEmpty(); val s by com.allthis.ios.data.PhotoBacks.state.collectOnUi(); val full = desk.full; val cut = rememberCut() != null
+    return LayerAdd.entries.filter { (it != LayerAdd.LOGO || logos) && (it != LayerAdd.PASTE || cut) && (it != LayerAdd.DRAW || desk.draws) }.map { it to (!full && (s.adding == null || it != LayerAdd.PHOTO && it != LayerAdd.PASTE && it != LayerAdd.LOGO)) }
 }
 
 /** Los logos de «Mi estilo», para poner una copia. */
@@ -199,10 +200,12 @@ internal fun LogosPanel(enabled: Boolean, onLogo: (com.allthis.ios.data.DesignIm
 
 /** Qué se puede poner sobre la foto. */
 internal enum class LayerAdd(val label: String, val icon: ImageVector, val kind: ArtKind?, val tag: String) {
-    PHOTO("Foto", AllThisIcons.Photo, null, "foto"), TEXT("Texto", Icons.Outlined.TextFields, null, "texto"), STICKERS("Pegatinas", Icons.Outlined.EmojiEmotions, ArtKind.STICKER, "pegatinas"), SHAPES("Formas", Icons.Outlined.Category, null, "formas"),
+    PHOTO("Foto", AllThisIcons.Photo, null, "foto"), PASTE("Pegar recorte", Icons.Outlined.ContentPaste, null, "pegar-recorte"), TEXT("Texto", Icons.Outlined.TextFields, null, "texto"), STICKERS("Pegatinas", Icons.Outlined.EmojiEmotions, ArtKind.STICKER, "pegatinas"), SHAPES("Formas", Icons.Outlined.Category, null, "formas"),
     TEXTS("Textos con diseño", Icons.Outlined.Title, null, "textos"), ICONS("Iconos", AllThisIcons.Star, ArtKind.ICON, "iconos"), DRAWINGS("Ilustraciones", Icons.Outlined.Palette, ArtKind.DRAWING, "ilustraciones"), DRAW("Dibujar", Icons.Outlined.Draw, null, "dibujar"), CODE("Código QR", AllThisIcons.Qr, null, "qr"), LOGO("Logo", Icons.Outlined.Verified, null, "logo");
+    /** Lo que se oye con VoiceOver. */
+    val says get() = if (this == PASTE) "Pegar el recorte copiado" else "Añadir ${label.lowercase()}"
     /** La foto y el logo los trae el editor, que también abre el lápiz. */
-    fun start(v: LayerView) { v.note = null; when (this) { PHOTO, LOGO, DRAW -> Unit; CODE -> v.coding = true; TEXT -> v.writing = Writing(null, ""); TEXTS -> v.texting = true; else -> v.choosing = Choosing(null, kind) } }
+    fun start(v: LayerView) { v.note = null; when (this) { PHOTO, PASTE, LOGO, DRAW -> Unit; CODE -> v.coding = true; TEXT -> v.writing = Writing(null, ""); TEXTS -> v.texting = true; else -> v.choosing = Choosing(null, kind) } }
 }
 
 @Composable
@@ -352,7 +355,7 @@ internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolAc
                     StudioTool(AllThisIcons.Tune, "Luz y color", "editor-grupo-color") { go("color") }
                     StudioTool(Icons.Outlined.Transform, "Perspectiva", "editor-grupo-perspectiva") { act.shape(true) }
                 }
-                PhotoSection.ELEMENTS -> layerAdds(desk).forEach { (a, can) -> StudioTool(a.icon, a.label, "editor-grupo-${a.tag}", can, "Añadir ${a.label.lowercase()}") { act.add(a) } }
+                PhotoSection.ELEMENTS -> layerAdds(desk).forEach { (a, can) -> StudioTool(a.icon, a.label, "editor-grupo-${a.tag}", can, a.says) { act.add(a) } }
                 PhotoSection.LAYERS -> {
                     StudioTool(Icons.Outlined.Layers, "Ordenar", "editor-grupo-capas", p.items.isNotEmpty(), "Ordenar y fijar las capas") { go("capas") }
                     Several(desk, p.items.size)

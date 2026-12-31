@@ -1,7 +1,8 @@
 package com.allthis.ios.data
 
 import kotlinx.serialization.json.Json
-import kotlin.concurrent.Volatile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -21,13 +22,16 @@ object PhotoCuts {
     fun safe(f: String) = f.startsWith(PREFIX) && f.endsWith(EXT) && f.removeSuffix(EXT).all { it.isLetterOrDigit() || it == '-' }
 
     /** Las escritas desde que se abrió AllThis: puede que aún no estén en ningún paso guardado, así que no se dan por sobrantes. */
-    @Volatile private var recent = emptySet<String>()
+    private val recent = MutableStateFlow(emptySet<String>())
     /** Se puede quitar de la carpeta si ningún paso la usa. */
-    fun spare(f: String) = safe(f) && f !in recent
+    fun spare(f: String) = safe(f) && f !in recent.value
+
+    /** [f] va a usarse en un proyecto, aunque aún no esté en ningún paso. */
+    fun using(f: String) = recent.update { it + f }
 
     /** El nombre de la máscara ya escrita en [dir], o null si no cabe. */
     fun write(dir: String, a: ZoneArea): String? {
-        val f = PREFIX + Store.now() + "-" + (1000..9999).random() + EXT; recent = recent + f
+        val f = PREFIX + Store.now() + "-" + (1000..9999).random() + EXT; using(f)
         return f.takeIf { AppDisk.writeText("$dir/$f", json.encodeToString(ZoneArea.serializer(), a)) }
     }
     /** Null si no está o no se entiende. */
