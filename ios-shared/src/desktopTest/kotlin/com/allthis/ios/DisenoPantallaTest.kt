@@ -99,6 +99,8 @@ class DisenoPantallaTest {
     private fun tocaPanel(tag: String) { rule.onNodeWithTag(tag).performScrollTo().performClick(); rule.waitForIdle() }
     /** El panel se desplaza en los dos sentidos: primero arriba del todo y luego de lado hasta la herramienta. */
     private fun herramienta(tag: String) { rule.onNodeWithTag("diseno-elegido").performScrollTo(); tocaPanel(tag) }
+    /** Lo mismo en Añadir: las formas son lo último, así que primero hasta abajo, con el dedo, y luego de lado. */
+    private fun forma(f: String) { rule.onNodeWithTag("diseno-elementos-formas").performScrollTo(); rule.onNodeWithTag("diseno-panel").performTouchInput { swipeUp() }; rule.waitForIdle(); tocaPanel("diseno-forma-$f") }
     private fun pon(tag: String, v: Float) { rule.onNodeWithTag(tag).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; rule.waitForIdle() }
     private fun hay(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
@@ -253,14 +255,14 @@ class DisenoPantallaTest {
     @Test fun cambiarMientrasSeExportaSeAvisa() {
         val p = con(); val img = DesignProjects.addImage(p.id, FotoFicticia.archivo()).getOrThrow(); assertNull(DesignProjects.placeImage(p.id, img)); abreDiseno(p); espera("diseno-lienzo"); rule.waitForIdle()
         toca("editor-grupo-exportar"); val puerta = java.util.concurrent.CountDownLatch(1); PhotoEngine.wait = { puerta.await(20, java.util.concurrent.TimeUnit.SECONDS) }
-        try { tocaPanel("diseno-a-fotos"); espera("editor-exportando"); toca("editor-grupo-anadir"); tocaPanel("diseno-forma-rect") } finally { puerta.countDown(); PhotoEngine.wait = {} }
+        try { tocaPanel("diseno-a-fotos"); espera("editor-exportando"); toca("editor-grupo-anadir"); forma("rect") } finally { puerta.countDown(); PhotoEngine.wait = {} }
         espera("editor-resultado"); rule.onNodeWithTag("editor-resultado").assertTextContains("No lleva los cambios", substring = true); assertEquals(1, MediaSave.saved.size)
     }
 
     @Test fun siNoSePuedeGuardarNoSePierde() {
         val p = con(forma); abreDiseno(p)
         val tmp = File(DesignProjects.path(p.id, DesignProjects.FILE) + ".tmp").apply { mkdirs(); File(this, "x").writeText("x") }
-        tocaPanel("diseno-forma-ellipse"); espera("editor-sin-guardar"); assertEquals(1, disco(p).page.items.size)
+        forma("ellipse"); espera("editor-sin-guardar"); assertEquals(1, disco(p).page.items.size)
         toca("diseno-volver"); espera("diseno-salir-reintentar"); toca("diseno-salir-reintentar"); assertTrue(hay("diseno-lienzo"), "sigue aquí")
         // La pantalla se cierra sola: al volver está lo que no se guardó.
         pantalla = Screen.PhotoEditor; rule.waitForIdle(); pantalla = Screen.Design(p.id); espera("diseno-lienzo"); espera("editor-sin-guardar")

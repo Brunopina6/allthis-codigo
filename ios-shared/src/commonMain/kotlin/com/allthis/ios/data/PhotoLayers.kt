@@ -8,6 +8,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Capas de una foto (AllEdit, 28-dic): los objetos del estudio de diseño sobre la foto ya recortada, en una página sin fondo. Sus medidas no
@@ -69,19 +70,38 @@ data class InkArea(val fullW: Int, val fullH: Int, val x: Int = 0, val y: Int = 
  * de las fotos puestas en el proyecto [id]. Si no puede, dice por qué.
  */
 interface PhotoInk { suspend fun ready(id: String, p: DesignPage): Pair<((InkArea) -> Inked?)?, String?> }
-/** [note]: lo que haya que saber del resultado. */
-class Inked(val rows: PixelRows, val note: String? = null)
+/** Unas capas ya dibujadas y cómo se juntan con lo de debajo. */
+class InkPart(val rows: PixelRows, val mix: TopMix = TopMix.NORMAL)
+/** [parts], de atrás hacia delante. [note]: lo que haya que saber del resultado. */
+class Inked(val parts: List<InkPart>, val note: String? = null)
+
+/** Cómo queda un color [s] sobre otro [b], los dos de 0 a 1: las fórmulas de siempre, que son también las de la pantalla. */
+fun TopMix.of(s: Float, b: Float): Float = when (this) {
+    TopMix.NORMAL -> s; TopMix.MULTIPLY -> s * b; TopMix.SCREEN -> s + b - s * b; TopMix.DARKEN -> minOf(s, b); TopMix.LIGHTEN -> maxOf(s, b); TopMix.DIFFERENCE -> abs(s - b)
+    TopMix.OVERLAY -> if (b <= 0.5f) 2 * s * b else 1 - 2 * (1 - s) * (1 - b)
+    TopMix.SOFT -> if (s <= 0.5f) b - (1 - 2 * s) * b * (1 - b) else b + (2 * s - 1) * ((if (b <= 0.25f) ((16 * b - 12) * b + 4) * b else sqrt(b)) - b)
+}
 
 /** Las capas encima de lo ya dibujado, lo último de todo. Donde la foto es transparente siguen viéndose. [multiplied]: lo que se lee y se escribe lleva el color multiplicado por la opacidad. */
-class InkPass(private val ink: PixelRows, private val multiplied: Boolean) : PixelPass {
-    override fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) {
+class InkPass(private val parts: List<InkPart>, private val multiplied: Boolean) : PixelPass {
+    constructor(ink: PixelRows, multiplied: Boolean) : this(listOf(InkPart(ink)), multiplied)
+    override fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) = parts.forEach { run(it.rows, it.mix, w, h, read, write) }
+    private fun run(ink: PixelRows, mix: TopMix, w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) {
         val row = IntArray(w); val top = IntArray(w)
         for (y in 0 until h) {
             ink.row(y, top); if (top.all { it ushr 24 == 0 }) continue
             read(y, row)
-            for (x in 0 until w) { val t = top[x]; val a = t ushr 24; if (a != 0) row[x] = if (a == 255) t else over(t, a, row[x]) }
+            for (x in 0 until w) { val t = top[x]; val a = t ushr 24; if (a != 0) row[x] = if (mix != TopMix.NORMAL) mixed(mix, t, a, row[x]) else if (a == 255) t else over(t, a, row[x]) }
             write(y, row)
         }
+    }
+
+    /** Donde no hay nada debajo, la capa se ve tal cual. */
+    private fun mixed(m: TopMix, t: Int, a: Int, b: Int): Int {
+        val ba = b ushr 24; if (ba == 0) return over(t, a, b); val sa = a / 255f; val da = ba / 255f; val all = sa + da - sa * da
+        fun one(s: Int): Int { val c = ((t shr s) and 255) / 255f; val d = minOf(1f, ((b shr s) and 255) / 255f / (if (multiplied) da else 1f))
+            val v = sa * (1 - da) * c + sa * da * m.of(c, d) + (1 - sa) * da * d; return ((if (multiplied) v else v / all) * 255).roundToInt().coerceIn(0, 255) shl s }
+        return ((all * 255).roundToInt().coerceIn(0, 255) shl 24) or one(16) or one(8) or one(0)
     }
 
     private fun over(t: Int, a: Int, b: Int): Int {

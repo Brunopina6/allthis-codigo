@@ -1,5 +1,25 @@
 # Progreso
 
+## 31-dic-2026 · Diseño y foto: mezclas, código QR, dibujo a mano y estilo por palabra (F4, segunda parte) (hecho en el PC, sin ejecutar en iOS)
+- **Mezclas:** ocho maneras de mezclar una capa con lo de debajo, en diseños y fotos. Sobre la parte transparente de una foto no se mezcla con nada.
+- **Código QR:** Añadir → «Código QR», con un texto, un enlace o una wifi. Se crea sin internet y avisa si los colores o el tamaño pueden dar problemas.
+- **Dibujo a mano:** Añadir → «Dibujar», con rotulador o subrayador. Deshacer y rehacer van trazo a trazo; al acabar, el dibujo es una capa más.
+- **Estilo por palabra:** color, negrita, cursiva, subrayado y resaltado en parte de un texto.
+- **Guardado:** sin versión nueva. Siguen la 7, la 5 y la 16, que aún no han ido en ninguna IPA.
+- **Pruebas en el PC:** las 78 clases afectadas, bien; `DisenoTrazoTest`, 29. Tres fallaban y se han repetido: dos por la prueba (bajar hasta las formas y buscar la raya en su sitio) y una por declarar que Diseño usa el código QR de Herramientas. Capturas a 320 y 430 y letra al 100 y al 200 %. Compila para iPhone y simulador. Hay un caso nuevo de mezclas, QR y raya para el simulador.
+- **QR leído de verdad:** otro lector (ZXing, en el PC) ha leído igual las cuatro imágenes: enlace, texto con emojis, wifi con signos raros y 300 letras. Falta probarlo con la cámara de un móvil.
+- **Revisión independiente:** 16 avisos leyendo el código, cuatro de ellos graves: partir un emoji al dar estilo, trazos cortados por el borde de su caja, mezclas que contaban con la cuadrícula de lo transparente y correos convertidos en enlaces. 14 corregidos; los otros dos quedan abajo o en «Guardado».
+- **Límites:** en vídeo no hay mezclas para estas capas ni dibujo a mano. Con dibujos enormes, Deshacer guarda menos pasos. No es equivalente a Canva.
+- **Pendiente:** batería entera, simulador e iPhone 13 Pro Max.
+
+## 31-dic-2026 · iPhone simulado con ecualizador, transiciones y Device Tools: en rojo; la exportación se quedaba parada
+- Ejecución [52902505402](https://github.com/Brunopina6/allthis-codigo/actions/runs/52902505402) sobre `8116255`, coste cero. Las pruebas de Ubuntu, bien.
+- **837 comprobaciones bien, ninguna mal y 8 sin probar** (el sonido de la vista previa a otra velocidad). El resto de pruebas de pantalla pasan, pero la de vídeo no llegó al final.
+- **Fallo real:** al exportar con ecualizador un trozo en mono seguido de otro en estéreo, iOS dejó de entregar el sonido y la app se quedó esperando. La misma exportación sin ecualizador acabó.
+- **Arreglo, sin ejecutar aún en iOS:** cada tipo de sonido va en su propia pista. Además, el sonido se pide aparte: si iOS no contesta, se puede cancelar, y a los dos minutos se para y lo dice.
+- **Sin probar por el corte:** ecualizador en lo de encima, transiciones, efectos, animaciones y la exportación sin sitio y en 4K.
+- **Memoria al exportar fotos, en el simulador:** 277 MB con 12 MP y 800 MB con 49 MP. Orienta; no dice si cabe en un iPhone.
+
 ## 31-dic-2026 · Diseño: logos editables, texto en curva y más plantillas (F4, primera parte) (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido del logo:** AllEdit → «Más» → «Crear un logo» (o desde Diseño o Plantillas) → nombre, lema, icono y colores → tocar un modelo → editor normal, con cada pieza suelta → PNG, o «Guardar como logo en Mi estilo».
 - **Texto en curva:** mando «Curva» en cualquier texto de un diseño, una foto o un vídeo. Se guarda, se deshace en un paso por gesto y se exporta igual que se ve.

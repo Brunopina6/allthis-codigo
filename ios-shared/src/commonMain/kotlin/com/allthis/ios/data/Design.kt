@@ -89,7 +89,18 @@ data class DesignItem(
     val shadow: DesignShadow? = null, val edge: Float = 0f, val edgeColor: Long = 0xFFFFFFFF, val soft: Float = 0f,
     /** Texto en curva, en una sola línea: radio en píxeles; por encima de cero, como un arco; por debajo, como una sonrisa; 0 = recto. [room] es entonces el largo que puede ocupar. */
     val bend: Float = 0f,
+    /** Cómo se junta con lo que tiene debajo. */
+    val mix: TopMix = TopMix.NORMAL,
+    /** Lo que dice un código QR ([DesignCode]). [color]: el de los cuadros; [ink]: el de su fondo (null = blanco). */
+    val code: String? = null,
+    /** Un dibujo hecho a mano, en vez de una forma. */
+    val trace: DesignTrace? = null,
+    /** Palabras de un texto con un estilo distinto del resto. */
+    val runs: List<DesignRun> = emptyList(),
 ) {
+    /** Lleva algo que una versión anterior de AllThis no sabría dibujar. */
+    val fresh get() = bent || mix != TopMix.NORMAL || code != null || trace != null || runs.isNotEmpty()
+
     /** Hueco de una plantilla que espera una foto. */
     val empty get() = kind == DesignKind.IMAGE && file == null
 
@@ -102,9 +113,9 @@ data class DesignItem(
     /** Otra foto en el mismo marco, centrada. */
     fun with(img: DesignImage) = copy(file = img.file, fileW = img.width, fileH = img.height, zoom = 1f, panX = 0f, panY = 0f)
 
-    /** Sus colores se pueden cambiar. Una foto y una pegatina llevan los suyos. */
-    val painted get() = kind != DesignKind.IMAGE && art?.startsWith(ArtKind.STICKER.prefix) != true
-    fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> if (empty) "Hueco de foto" else "Imagen"; DesignKind.SHAPE -> if (art != null) ArtShelf.find(art)?.name ?: "Dibujo" else shape.label }
+    /** Sus colores se pueden cambiar. Una foto y una pegatina llevan los suyos; un código QR, aparte, para que se siga leyendo. */
+    val painted get() = kind != DesignKind.IMAGE && code == null && art?.startsWith(ArtKind.STICKER.prefix) != true
+    fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> if (empty) "Hueco de foto" else "Imagen"; DesignKind.SHAPE -> if (code != null) "Código QR" else if (trace != null) "Dibujo a mano" else if (art != null) ArtShelf.find(art)?.name ?: "Dibujo" else shape.label }
 
     /** Medio ancho y medio alto del rectángulo recto que lo contiene ya girado. */
     fun halfBounds(): Pair<Float, Float> {
@@ -113,7 +124,14 @@ data class DesignItem(
     }
 
     /** ¿Está el punto dentro? Con [slop] de margen, para acertar con el dedo en algo pequeño. */
-    fun hits(px: Float, py: Float, slop: Float = 0f): Boolean { val (lx, ly) = local(px, py); DesignArc.of(this)?.let { return it.holds((if (mirror) -lx else lx).toFloat() + it.w / 2, ly.toFloat() + it.h / 2, slop) }; return abs(lx) <= w / 2 + slop && abs(ly) <= h / 2 + slop }
+    fun hits(px: Float, py: Float, slop: Float = 0f): Boolean { val (lx, ly) = local(px, py); DesignArc.of(this)?.let { return it.holds((if (mirror) -lx else lx).toFloat() + it.w / 2, ly.toFloat() + it.h / 2, slop) }
+        // Un trazo grande tiene mucho hueco: lo que se vea a través se puede tocar.
+        if (trace != null) { val k = 2 / (w / trace.w + h / trace.h); return trace.near((((if (mirror) -lx else lx) / w + 0.5) * trace.w).toFloat(), ((ly / h + 0.5) * trace.h).toFloat(), slop * k) }
+        return abs(lx) <= w / 2 + slop && abs(ly) <= h / 2 + slop }
+    /** Cuánto se sale de su caja un dibujo a mano. */
+    val spill get() = trace?.let { if (it.sound) it.spill * maxOf(w / it.w, h / it.h) else 0f } ?: 0f
+    /** Como [hits], pero un dibujo a mano ya elegido se arrastra desde cualquier punto de su caja: acertar en la línea cuesta. */
+    fun holds(px: Float, py: Float): Boolean { if (trace == null) return hits(px, py); val (lx, ly) = local(px, py); return abs(lx) <= w / 2 && abs(ly) <= h / 2 }
 
     /** El punto visto desde el centro del objeto, sin su giro. */
     private fun local(px: Float, py: Float): Pair<Double, Double> {
@@ -124,7 +142,7 @@ data class DesignItem(
     /** ¿Hay dibujo en ese punto? Como [hits], pero con el contorno de la forma: la esquina de una elipse está vacía. */
     fun covers(px: Float, py: Float): Boolean {
         // Un dibujo del catálogo tiene huecos y muchos colores: no cuenta como fondo de un texto.
-        if (!hits(px, py) || w <= 0 || h <= 0 || art != null) return false
+        if (art != null || code != null || trace != null || w <= 0 || h <= 0 || !hits(px, py)) return false
         val (lx, ly) = local(px, py); val u = if (mirror) -lx / w else lx / w; val v = ly / h
         return when (shape) {
             DesignShape.RECT, DesignShape.LINE -> true
@@ -233,7 +251,13 @@ object Designs {
         art = i.art?.takeIf { i.kind == DesignKind.SHAPE && ArtShelf.valid(it) },
         // Si deja de poder curvarse, el largo que tenía permitido no le vale de alto.
         bend = ok(i.bend, 0f).let { if (i.kind != DesignKind.TEXT || it == 0f || i.text.length > DesignArc.LONGEST) 0f else if (it > 0) it.coerceIn(1f, 100_000f) else it.coerceIn(-100_000f, -1f) },
+        // Un código vacío o un trazo estropeado se quedan como están, sin dibujarse: cambiados por un rectángulo taparían el diseño y se perderían.
+        code = i.code?.takeIf { i.kind == DesignKind.SHAPE }?.let { cut(it, DesignCode.MAX) },
+        trace = i.trace?.takeIf { i.kind == DesignKind.SHAPE && i.code == null },
+        runs = if (i.kind == DesignKind.TEXT) DesignWords.sane(i.runs, cut(i.text, MAX_TEXT)) else emptyList(),
     ).let { if (it.bend == 0f && i.bent) it.copy(room = 0f, roomFont = 0f) else it }
+        // Un código que no es cuadrado o está del revés no se lee.
+        .let { if (it.code != null) it.copy(h = it.w, art = null, shape = DesignShape.RECT, color2 = null, mirror = false) else if (it.trace != null) it.copy(art = null, shape = DesignShape.RECT) else it }
 
     /** [i] a [f] veces su tamaño, sin deformarse aunque llegue a un límite. En un texto crece también la letra. */
     fun scaled(i: DesignItem, f: Float): DesignItem {

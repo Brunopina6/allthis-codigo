@@ -166,7 +166,7 @@ fun VideoEdit.motionAll(id: Int): VideoEdit { val l = layers ?: return this; val
 internal val DesignItem.reach: Float get() {
     fun haze(v: Float) = 3 * v.coerceIn(0f, 250f)
     val u = unit
-    return edge * u + (if (kind == DesignKind.TEXT) fontSize else 2f) + haze(soft * u) + (shadow?.takeIf { it.alpha > 0 }?.let { haze(it.blur * u) + it.distance * u } ?: 0f) }
+    return edge * u + (if (kind == DesignKind.TEXT) fontSize else 2f + spill) + haze(soft * u) + (shadow?.takeIf { it.alpha > 0 }?.let { haze(it.blur * u) + it.distance * u } ?: 0f) }
 
 /** Una capa dibujada sola, para moverla: [stamps], su dibujo entero, que puede salirse de la imagen, o las dos medias hojas de [LayerCut.half]; [scale], lo que hay que agrandarla para que mida lo suyo. [x], [y]: su centro, y [angle], su giro. [cuts], sus trozos, y [halfW], [halfH], hasta dónde llega; todo en píxeles del vídeo. */
 class VideoPiece(val stamps: List<VideoStamp>, val scale: Float, val x: Float, val y: Float, val angle: Float, val cuts: List<LayerCut>, val halfW: Float, val halfH: Float) { companion object { /** Cuál de los dibujos toca. */ fun sheet(c: LayerCut?) = maxOf(0, (c?.half ?: 0) - 1) } }

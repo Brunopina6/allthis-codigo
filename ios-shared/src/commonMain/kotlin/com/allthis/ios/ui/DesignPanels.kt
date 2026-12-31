@@ -1,5 +1,8 @@
 package com.allthis.ios.ui
 
+import com.allthis.ios.data.DesignTrace
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -65,6 +68,7 @@ import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
+import com.allthis.ios.data.TopMix
 import com.allthis.ios.data.withGroup
 import com.allthis.ios.data.ExportQuality
 import com.allthis.ios.data.ExportState
@@ -74,18 +78,21 @@ import kotlin.math.roundToInt
 
 // Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
 
-internal enum class ItemTool(val label: String) { CONTENT("Contenido"), FONT("Letra"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), EFFECTS("Efectos"), OPACITY("Opacidad"), STYLE("Estilo") }
+internal enum class ItemTool(val label: String) { CONTENT("Contenido"), FONT("Letra"), WORDS("Palabras"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), EFFECTS("Efectos"), OPACITY("Opacidad"), MIX("Mezcla"), STYLE("Estilo") }
 
 @Composable
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
 
 @Composable
-internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onLogo: (DesignImage) -> Unit, onTexts: () -> Unit, onArts: (ArtKind?) -> Unit, onShape: (DesignShape) -> Unit) {
+internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, onImage: () -> Unit, onLogo: (DesignImage) -> Unit, onTexts: () -> Unit, onArts: (ArtKind?) -> Unit, onCode: (String) -> Unit, onDraw: () -> Unit, onShape: (DesignShape) -> Unit) {
+    var coding by remember { mutableStateOf(false) }; if (coding) CodeDialog(null, { coding = false }, onCode)
     val logos = rememberKit().getOrNull()?.logos.orEmpty()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Texto y foto van juntos para que lo demás no quede fuera de la vista; con letra grande no caben y van uno debajo del otro.
         if (LocalDensity.current.fontScale > 1.3f) { AddText(onText, Modifier.fillMaxWidth()); AddPhoto(adding, receiving, onImage, Modifier.fillMaxWidth()) }
         else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AddText(onText, Modifier.weight(1f)); AddPhoto(adding, receiving, onImage, Modifier.weight(1f)) }
+        if (LocalDensity.current.fontScale > 1.3f) { AddDrawing(onDraw, Modifier.fillMaxWidth()); AddCode({ coding = true }, Modifier.fillMaxWidth()) }
+        else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AddDrawing(onDraw, Modifier.weight(1f)); AddCode({ coding = true }, Modifier.weight(1f)) }
         SubtleButton("Textos con diseño", onTexts, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("diseno-textos"), icon = AllThisIcons.Star)
         if (adding && receiving) SubtleButton("Cancelar", { PhotoPicker.cancel() }, Modifier.testTag("diseno-cancelar-foto"))
         if (logos.isNotEmpty()) Text("Tus logos", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink)
@@ -103,6 +110,11 @@ internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, o
 
 @Composable
 private fun AddText(onText: () -> Unit, modifier: Modifier) = PrimaryButton("Texto", onText, modifier.testTag("diseno-anadir-texto"), icon = AllThisIcons.Text)
+
+@Composable
+private fun AddDrawing(onDraw: () -> Unit, modifier: Modifier) = SubtleButton("Dibujar", onDraw, modifier.heightIn(min = 48.dp).testTag("diseno-dibujar"), icon = AllThisIcons.Edit)
+@Composable
+private fun AddCode(onCode: () -> Unit, modifier: Modifier) = SubtleButton("Código QR", onCode, modifier.heightIn(min = 48.dp).testTag("diseno-anadir-qr"), icon = AllThisIcons.Qr)
 
 @Composable
 private fun AddPhoto(adding: Boolean, receiving: Boolean, onImage: () -> Unit, modifier: Modifier) =
@@ -166,8 +178,8 @@ internal fun ItemPanel(
 }
 
 /** Las herramientas que sirven para este objeto. */
-internal fun DesignItem.tools() = ItemTool.entries.filter { t -> when (t) { ItemTool.FONT -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
-internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> if (i.art != null) "Dibujo" else "Forma" }
+internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX -> mixes; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
+internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> if (i.code != null) "Código" else if (i.trace != null) "Trazo" else if (i.art != null) "Dibujo" else "Forma" }
 
 /** Los mandos de una herramienta. */
 @Composable
@@ -201,10 +213,17 @@ internal fun ItemToolPanel(
             EditorSlider("Curva", bow, -1f..1f, if (much == 0) "Recto" else if (bow > 0) "$much % en arco" else "$much % en sonrisa", 0f, "diseno-curva", { n -> change { DesignDraw.bowed(it, n, p.width, ruler) } }, commit, reset = "Recto", resetLabel = "Poner el texto recto", step = 0.05f, enabled = fits)
             if (i.text.length > DesignArc.LONGEST) DesignHint("Se pueden curvar textos de hasta ${DesignArc.LONGEST} letras.") else if (i.bent) DesignHint("En curva, el texto va en una sola línea.")
             if (i.room > 0) DesignHint("Si escribes más, la letra baja para no invadir lo demás.")
+        } else if (i.code != null) CodePanel(i, used, ::set)
+        else if (i.trace != null && !i.trace.sound) DesignHint("Este dibujo está estropeado y no se puede enseñar. No se ha cambiado; puedes quitarlo.", Modifier.testTag("diseno-trazo-mal"))
+        else if (i.trace != null) { val t = i.trace; val k = (i.w / t.w + i.h / t.h) / 2
+            EditorSlider("Grosor del trazo", t.width * k, 1f..maxOf(minOf(p.width, p.height) * 0.15f, (saved.trace?.width ?: 0) * k), "${(t.width * k).roundToInt()} px", t.width * k, "diseno-trazo-grosor", { n -> change { it.copy(trace = it.trace?.copy(width = (n / k).roundToInt().coerceIn(1, DesignTrace.LARGEST))) } }, commit, reset = null, step = 1f)
+            Row(Modifier.padding(horizontal = 16.dp)) { Toggle("Espejo", i.mirror, "diseno-espejo") { set { it.copy(mirror = !it.mirror) } } }
         } else if (i.art != null) ArtPanel(i, onSwap) { set { it.copy(mirror = !it.mirror) } }
         else { ShapeStrip(DesignShape.entries, i.shape, { "diseno-cambiar-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
             Row(Modifier.padding(horizontal = 16.dp)) { Toggle("Espejo", i.mirror, "diseno-espejo") { set { it.copy(mirror = !it.mirror) } } } }
         ItemTool.FONT -> FontPanel(i, saved, change, commit)
+        ItemTool.WORDS -> WordsPanel(i, used, ::set)
+        ItemTool.MIX -> { ToolChips(TopMix.entries, i.mix, { it.label }, { "diseno-mezcla-${it.name.lowercase()}" }, { m -> set { it.copy(mix = m) } }); DesignHint(i.mix.what, Modifier.testTag("diseno-mezcla-que")) }
         ItemTool.STYLE -> StylePanel(i) { s -> set(s::on) }
         ItemTool.COLOR -> { val lines = i.art?.startsWith(ArtKind.DRAWING.prefix) == true; var ink by remember(i.id) { mutableStateOf(false) }
             // Una ilustración lleva dos: el de los detalles y el de las líneas.
@@ -222,9 +241,9 @@ internal fun ItemToolPanel(
                     if (!i.bent) px("Ancho del texto", i.w, saved.w, p.width.toFloat(), "diseno-ancho") { copy(w = it) }
                 }
                 DesignKind.SHAPE -> {
-                    if (i.art != null) px("Tamaño", i.w, saved.w, big, "diseno-tamano") { Designs.scaled(this, it / w) }
-                    px("Ancho", i.w, saved.w, big, "diseno-ancho") { copy(w = it) }
-                    px("Alto", i.h, saved.h, big, "diseno-alto") { copy(h = it) }
+                    if (i.art != null || i.code != null || i.trace != null) px("Tamaño", i.w, saved.w, big, "diseno-tamano") { Designs.scaled(this, it / w) }
+                    // Un código QR tiene que ser cuadrado.
+                    if (i.code == null) { px("Ancho", i.w, saved.w, big, "diseno-ancho") { copy(w = it) }; px("Alto", i.h, saved.h, big, "diseno-alto") { copy(h = it) } }
                 }
                 DesignKind.IMAGE -> {
                     px("Tamaño", i.w, saved.w, big, "diseno-ancho") { Designs.scaled(this, it / w) }
@@ -248,10 +267,17 @@ internal fun ItemToolPanel(
     }
 }
 
+/** Una de dos cosas. Con letra grande, la segunda baja a otra línea en vez de aplastarse. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun OneOfTwo(a: String, b: String, second: Boolean, tagA: String, tagB: String, modifier: Modifier = Modifier, on: (Boolean) -> Unit) = FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Toggle(a, !second, tagA, radio = true) { on(false) }; Toggle(b, second, tagB, radio = true) { on(true) }
+}
+
 /** Botón redondeado; con [on] no nulo, se enciende y se apaga. [radio]: es una opción entre varias. */
 @Composable
 internal fun Toggle(label: String, on: Boolean?, tag: String, radio: Boolean = false, onClick: () -> Unit) = Box(
-    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(Radii.pill)).background(if (on == true) AllThisColors.SageContainer else AllThisColors.Surface)
+    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(Radii.pill)).background(if (on == true) AllThisColors.SageContainer else AllThisColors.Surface)
         .border(1.dp, if (on == true) AllThisColors.Sage else AllThisColors.Outline, RoundedCornerShape(Radii.pill)).pressable(role = if (radio) Role.RadioButton else Role.Button, onClick = onClick)
         .semantics { if (on != null) { selected = on; if (!radio) stateDescription = if (on) "Activado" else "Desactivado" } }.padding(horizontal = 16.dp, vertical = 8.dp).testTag(tag),
     contentAlignment = Alignment.Center,
@@ -272,7 +298,7 @@ internal fun LayersPanel(p: DesignPage, selected: Set<Int>, onSelect: (Int) -> U
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (i.kind == DesignKind.IMAGE) Icon(AllThisIcons.Photo, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))
-                    else if (!i.painted) Icon(AllThisIcons.Star, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))
+                    else if (!i.painted) Icon(if (i.code != null) AllThisIcons.Qr else AllThisIcons.Star, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))
                     else Box(Modifier.size(20.dp).clip(CircleShape).background(Color(i.color)).border(1.dp, AllThisColors.InkMuted, CircleShape))
                     // El punto de color ya dice que es un texto: con letra grande, aquí solo caben sus palabras.
                     Text(if (i.kind == DesignKind.TEXT) Designs.cut(i.text.replace('\n', ' '), 60) else name, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {})

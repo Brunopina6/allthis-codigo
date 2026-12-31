@@ -300,7 +300,7 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                     // De una en una, o de un conjunto: con varias sueltas no se sabría a cuál cambia.
                     if (desk.unit(layers)?.ids?.containsAll(layers.view.selected) == true) RowTool(Icons.Outlined.Schedule, "Cuándo se ve", "capa-tiempo") { act.go(VideoPlace(row, "tiempo")) }
                     if (desk.unit(layers)?.ids?.containsAll(layers.view.selected) == true) RowTool(Icons.Outlined.Animation, "Animación", "capa-animacion") { act.go(VideoPlace(row, "animacion")) }
-                    if (one != null && free) one.tools().filter { it != ItemTool.CONTENT }.forEach { t -> RowTool(iconOf(t, one), t.named(one), "diseno-h-${t.name.lowercase()}") { v.tool = t; act.go(VideoPlace(row, "capa")) } }
+                    if (one != null && free) one.tools(mixes = false).filter { it != ItemTool.CONTENT }.forEach { t -> RowTool(iconOf(t, one), t.named(one), "diseno-h-${t.name.lowercase()}") { v.tool = t; act.go(VideoPlace(row, "capa")) } }
                     if (one == null) RowTool(AllThisIcons.Tune, "Cambiar juntos", "editor-varios", free) { act.go(VideoPlace(row, "varios")) }
                     RowTool(AllThisIcons.Duplicate, "Duplicar", "diseno-duplicar", layers.page().items.size + chosen.size <= layers.most) { layers.duplicate() }
                     RowTool(Icons.Outlined.Layers, "Orden", "editor-grupo-capas", says = "Ordenar y fijar") { act.go(VideoPlace(row, "capas")) }

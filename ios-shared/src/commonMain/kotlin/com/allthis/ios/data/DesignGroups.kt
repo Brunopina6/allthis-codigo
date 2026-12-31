@@ -109,5 +109,5 @@ fun DesignPage.locked(ids: Set<Int>, on: Boolean): DesignPage = copy(items = ite
 fun List<DesignPage>.usedColors(): List<Long> = flatMap { it.usedColors() }.distinct().take(12)
 
 /** Colores que ya lleva la página, los más usados primero. */
-fun DesignPage.usedColors(): List<Long> = (items.filter { it.painted }.flatMap { listOfNotNull(it.color, it.color2, it.ink) } + listOfNotNull(background, background2, back?.color))
+fun DesignPage.usedColors(): List<Long> = (items.filter { it.painted }.flatMap { i -> listOfNotNull(i.color, i.color2, i.ink) + i.runs.flatMap { listOfNotNull(it.color, it.mark) } } + listOfNotNull(background, background2, back?.color))
     .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(12)

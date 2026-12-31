@@ -73,6 +73,10 @@ import com.allthis.ios.data.duplicated
 import com.allthis.ios.data.receive
 import com.allthis.ios.data.usedColors
 import com.allthis.ios.data.withBackground
+import com.allthis.ios.data.DesignCode
+import com.allthis.ios.data.DesignWords
+import com.allthis.ios.data.Pen
+import com.allthis.ios.data.Sketch
 import com.allthis.ios.data.withGroup
 import com.allthis.ios.data.without
 import kotlinx.coroutines.withContext
@@ -176,6 +180,16 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
         commit(); val h = f(project.history); if (h == project.history) return
         keep(h); see(h.at); pageNews = news
     }
+    /** Con qué se dibuja a mano y los trazos que se llevan con ese lápiz. */
+    var pen by rememberField(Pen(), false, id); var sketch by remember(id) { mutableStateOf<Sketch<DesignHistory>?>(null) }
+    fun drawn(h: DesignHistory, i: DesignItem) = h.push(h.pages[here()].plus(i), here())
+    fun draw(s: List<Pair<Float, Float>>) { commit(); Sketch.add(sketch, project.history, shown, pen, pen.width(base()), s, ::drawn)?.let { sketch = it; keep(it.made) } }
+    /** Dibujando, quita el último trazo y no el dibujo entero. */
+    fun undo() { commit(); val s = sketch?.takeIf { tab == "dibujar" && it.goes(project.history, shown) && it.strokes.isNotEmpty() }
+        if (s == null) step(project.history.undo()) else Sketch.less(s, s.pen.width(base()), ::drawn).let { sketch = it; keep(it.made) } }
+    /** Los trazos deshechos mientras se dibuja: el historial no los tiene. */
+    fun again() = sketch?.takeIf { tab == "dibujar" && it.goes(project.history, shown) && it.gone.isNotEmpty() }
+    fun redo() { val s = again(); if (s == null) step(project.history.redo()) else Sketch.more(s, s.pen.width(base()), ::drawn).let { sketch = it; keep(it.made) } }
     fun fit(p: DesignPage, ids: Set<Int>) = p.copy(items = p.items.map { i ->
         // Mover o girar no cambia el alto de un texto: no hace falta medirlo.
         val was = base().item(i.id)
@@ -283,8 +297,8 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
             Box(Modifier.weight(1f))
             EditorAction(AllThisIcons.Files, if (pages.size == 1) "Páginas" else "${at + 1}/${pages.size}", { tab = "paginas" }, Modifier.testTag("diseno-paginas"), on = tab == "paginas", says = "Páginas: ${at + 1} de ${pages.size}", most = most)
             EditorAction(AllThisIcons.Tasks, "Varios", { several = !several }, Modifier.testTag("diseno-varios"), enabled = several || page.items.size > 1, on = several, most = most)
-            EditorAction(AllThisIcons.Undo, "Deshacer", { step(project.history.undo()) }, Modifier.testTag("diseno-deshacer"), enabled = project.history.canUndo, most = most)
-            EditorAction(AllThisIcons.Undo, "Rehacer", { step(project.history.redo()) }, Modifier.testTag("diseno-rehacer"), enabled = project.history.canRedo, mirrored = true, most = most)
+            EditorAction(AllThisIcons.Undo, "Deshacer", { undo() }, Modifier.testTag("diseno-deshacer"), enabled = project.history.canUndo, most = most)
+            EditorAction(AllThisIcons.Undo, "Rehacer", { redo() }, Modifier.testTag("diseno-rehacer"), enabled = project.history.canRedo || again() != null, mirrored = true, most = most)
         }
         }
         SaveErrorRow(saveError) { store(project) }
@@ -296,7 +310,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                 val what = if (selected.size > 1) "${selected.size} elegidos" else page.titles()[selected.firstOrNull()]?.let { "Elegido: $it" } ?: "Nada elegido"
                 DesignCanvas(
                     // Al exportar se ve el resultado, sin marcas encima.
-                    page, if (tab == "exportar") emptySet() else selected, guides, pictures.bitmaps::get, measurer, canvasMargin,
+                    page, if (tab == "exportar" || tab == "dibujar") emptySet() else selected, guides, pictures.bitmaps::get, measurer, canvasMargin,
                     onTap = { hit ->
                         val again = hit != null && hit.id in selected && tab != "exportar" && !several
                         when {
@@ -315,6 +329,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                     Modifier.fillMaxSize().semantics { contentDescription = (if (pages.size > 1) "Página ${at + 1} de ${pages.size}. " else "") + "Lienzo de ${page.width} por ${page.height}, con ${page.items.size} ${if (page.items.size == 1) "objeto" else "objetos"}. $what. En Capas se elige cada objeto." }.testTag("diseno-lienzo"),
                     slots = tab != "exportar", onTouch = { on -> touching = on; if (!on) arrived() },
                 )
+                if (tab == "dibujar") PenLayer(page, pen, canvasMargin, Modifier.matchParentSize(), { on -> touching = on; if (!on) arrived() }) { draw(it) }
                 if (pictures.missing.isNotEmpty()) Column(Modifier.align(Alignment.BottomCenter).padding(12.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("No se puede leer una imagen de este diseño. No se ha borrado nada.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-falta-imagen"))
                     SubtleButton("Reintentar", { pictures.retry() })
@@ -329,7 +344,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
             Column(m.verticalScroll(key(tab, tool, if (tab == "objeto") shown else null) { rememberScrollState() }).padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val item = selected.singleOrNull()?.let(page::item)
                 when (tab) {
-                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }, { l -> DesignShelf.logo(id, l, DesignSpot(null, null, shown, logo = true), main) }, { texting = true }, { choosing = Choosing(null, it) }) { add(Designs.shape(base(), it)) }
+                    "anadir" -> AddPanel(shelf.adding == id, shelf.receiving, { writing = Writing(null, "") }, { DesignShelf.pick(id, main, DesignSpot(null, null, shown)) }, { l -> DesignShelf.logo(id, l, DesignSpot(null, null, shown, logo = true), main) }, { texting = true }, { choosing = Choosing(null, it) }, { add(DesignCode.item(base(), it)) }, { commit(); selected = emptySet(); several = false; sketch = null; tab = "dibujar" }) { add(Designs.shape(base(), it)) }
                     "objeto" -> { if (shelf.adding == id) Arriving(shelf.receiving)
                     if (selected.size > 1) ManyPanel(
                         page, base(), selected, used, { f -> now(f) }, { f -> change(selected, f) }, { f -> live = fit(f(base()), selected) }, { commit() },
@@ -356,6 +371,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                     "fondo" -> { BackgroundPanel(page, base(), used, { f -> live = f(live ?: base()) }) { commit() }
                         if (pages.size > 1) SubtleButton("Poner este fondo en todas las páginas", { turn(null) { it.push(it.pages.withBackground(base()), here()) } }, Modifier.padding(horizontal = 12.dp).testTag("diseno-fondo-todas"), enabled = pages.withBackground(page) != pages)
                     }
+                    "dibujar" -> { val on = sketch?.let { it.goes(project.history, shown) && it.strokes.isNotEmpty() } == true; PenPanel(page, pen, used, on, { pen = it }) { commit(); if (on) { selected = setOf(base().items.last().id); tab = "objeto"; tool = ItemTool.CONTENT } else tab = "anadir"; sketch = null } }
                     "paginas" -> PagesPanel(
                         id, pages, at, pageNews, ::see, add = { turn("Página nueva.") { it.insert(at, base().blank()) } }, duplicate = { turn("Página duplicada.") { it.insert(at, base()) } },
                         move = { by -> turn("Ahora es la página ${at + by + 1}.") { it.move(at, by) } }, remove = { turn("Página ${at + 1} quitada. Con Deshacer vuelve.") { it.remove(at) } },
@@ -390,7 +406,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     }
 
     writing?.let { w ->
-        WritingDialog(w, { writing = it }, base().item(w.id)?.bent == true) { if (w.id == null) add(Designs.text(base(), w.text)) else { change(setOf(w.id)) { it.copy(text = w.text) }; commit() } }
+        WritingDialog(w, { writing = it }, base().item(w.id)?.bent == true) { if (w.id == null) add(Designs.text(base(), w.text)) else { change(setOf(w.id)) { DesignWords.write(it, w.text) }; commit() } }
     }
 
     askToLeave()

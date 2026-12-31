@@ -220,7 +220,7 @@ internal fun ManyPanel(p: DesignPage, saved: DesignPage, ids: Set<Int>, used: Li
             }
         }
         ManyTool.COLOR -> painted.first().let { i ->
-            Fill(i.color, i.color2, i.gradient, false, used, "diseno-color", { f -> change { if (it.kind == DesignKind.IMAGE) it else { val (a, b) = f(it.color, it.color2); it.copy(color = a ?: it.color, color2 = b) } }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
+            Fill(i.color, i.color2, i.gradient, false, used, "diseno-color", { f -> change { if (!it.painted) it else { val (a, b) = f(it.color, it.color2); it.copy(color = a ?: it.color, color2 = b) } }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
         }
         ManyTool.STYLE -> StylePanel(null) { s -> change(s::on); commit() }
     }

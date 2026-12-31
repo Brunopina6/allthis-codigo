@@ -37,15 +37,15 @@ data class DesignKitData(val colors: List<Long> = emptyList(), val title: Design
     /** Un diseño ya hecho con este estilo: cada color pasa al propio que le toca por lo claro que es, y todo texto se sigue leyendo, salvo encima de una foto. Lo fijado no cambia. */
     fun on(pages: List<DesignPage>): List<DesignPage> {
         val t = tones() ?: return pages.map(::lettered)
-        val free = pages.flatMap { p -> p.items.filter { !it.locked && it.painted }.flatMap { listOfNotNull(it.color, it.color2) } + listOfNotNull(p.background, p.background2) }
+        val free = pages.flatMap { p -> p.items.filter { !it.locked && it.painted }.flatMap { i -> listOfNotNull(i.color, i.color2) + i.runs.flatMap { listOfNotNull(it.color, it.mark) } } + listOfNotNull(p.background, p.background2) }
         val to = KitColors.match(free, tones(t))
         return pages.map { p ->
             val q = p.copy(background = p.background?.let(to::getValue), background2 = p.background2?.let(to::getValue), items = p.items.map { i ->
-                if (i.locked || !i.painted) i else i.copy(color = to.getValue(i.color), color2 = i.color2?.let(to::getValue))
+                if (i.locked || !i.painted) i else i.copy(color = to.getValue(i.color), color2 = i.color2?.let(to::getValue), runs = i.runs.map { it.copy(color = it.color?.let(to::getValue), mark = it.mark?.let(to::getValue)) })
             })
             // Un texto fijado conserva su color: lo que tiene debajo solo puede pasar a uno con el que se siga leyendo como antes.
-            val fixed = p.items.indices.filter { p.items[it].kind == DesignKind.TEXT && p.items[it].locked }.flatMap { n -> grounds(p, n).map { g -> Triple(g, n, minOf(need(p, n), least(inks(p, n), colors(p, g)))) } }
-            fun ok(g: Int, c: Long) = fixed.all { (at, n, need) -> at != g || least(inks(p, n), listOf(c)) >= need - 0.001 }
+            val fixed = p.items.indices.filter { p.items[it].kind == DesignKind.TEXT && p.items[it].locked }.flatMap { n -> grounds(p, n).map { g -> Triple(g, n, minOf(need(p, n), least(letters(p, n), colors(p, g)))) } }
+            fun ok(g: Int, c: Long) = fixed.all { (at, n, need) -> at != g || least(letters(p, n), listOf(c)) >= need - 0.001 }
             fun keeps(g: Int, now: Long, before: Long) = if (ok(g, now)) now else tones(t).filter { ok(g, it) }.minByOrNull { DesignTones.contrast(it, now) } ?: listOf(KitColors.WHITE, KitColors.BLACK).firstOrNull { ok(g, it) } ?: before
             val held = q.copy(background = q.background?.let { keeps(-1, it, p.background!!) }, background2 = q.background2?.let { keeps(-1, it, p.background2!!) }, items = q.items.mapIndexed { g, i ->
                 if (i.locked || i.kind != DesignKind.SHAPE || !i.painted) i else i.copy(color = keeps(g, i.color, p.items[g].color), color2 = i.color2?.let { keeps(g, it, p.items[g].color2!!) })
@@ -53,6 +53,7 @@ data class DesignKitData(val colors: List<Long> = emptyList(), val title: Design
             fun all(from: DesignPage) = from.items.indices.fold(from) { l, n -> if (l.items[n].kind == DesignKind.TEXT && !l.items[n].locked) readable(l, n, t, ::ok) else l }
             // Dos textos pueden compartir fondo: si el segundo lo ha cambiado, se vuelve a mirar el primero.
             var r = all(held); repeat(3) { r = all(r) }
+            r = r.items.indices.fold(r) { l, n -> if (l.items[n].kind == DesignKind.TEXT && !l.items[n].locked) worded(l, n, t) else l }
             lettered(r).let { q -> q.copy(back = p.back?.let { b -> b.copy(color = KitColors.calm(q.background, motif(q.background, KitColors.match(listOf(b.color), tones(t)).getValue(b.color), t), p.background, b.color)) }) }
         }
     }
@@ -64,6 +65,15 @@ data class DesignKitData(val colors: List<Long> = emptyList(), val title: Design
     }
     private fun tones(t: DesignTones) = listOf(t.ink, t.strong, t.mid, t.soft, t.paper)
     private fun inks(p: DesignPage, n: Int) = p.items[n].let { listOfNotNull(it.color, it.color2) }
+    /** Los colores de las letras del texto [n] que van directamente sobre lo de debajo, también los de unas palabras sueltas. */
+    private fun letters(p: DesignPage, n: Int) = inks(p, n) + p.items[n].runs.mapNotNull { r -> r.color.takeIf { r.mark == null } }
+    /** Que las palabras con color propio del texto [n] también se lean: las resaltadas, sobre su resaltado; las demás, sobre lo de debajo o, si no puede ser, como el resto del texto. */
+    private fun worded(p: DesignPage, n: Int, t: DesignTones): DesignPage { val i = p.items[n]; if (i.runs.isEmpty()) return p
+        val on = grounds(p, n).filter { p.items.getOrNull(it)?.kind != DesignKind.IMAGE }.flatMap { colors(p, it) }; val need = need(p, n)
+        val runs = i.runs.map { r -> val own = r.color?.let(::listOf) ?: inks(p, n); val back = r.mark?.let(::listOf) ?: on
+            if (r.mark == null && r.color == null || back.isEmpty() || least(own, back) >= need) r else if (r.mark == null) r.copy(color = null)
+            else r.copy(color = listOf(t.paper, t.ink).maxBy { least(listOf(it), back) }.takeIf { least(listOf(it), back) >= need } ?: listOf(KitColors.WHITE, KitColors.BLACK).maxBy { least(listOf(it), back) }) }
+        return p.copy(items = p.items.mapIndexed { m, x -> if (m == n) x.copy(runs = DesignWords.sane(runs, x.text)) else x }) }
     private fun least(inks: List<Long>, on: List<Long>) = inks.minOf { c -> on.minOfOrNull { DesignTones.contrast(c, it) } ?: 21.0 }
     /** Contraste que pide el texto [n]: uno grande se lee con menos. */
     private fun need(p: DesignPage, n: Int) = if (big(p, p.items[n].fontSize)) 3.0 else 4.5

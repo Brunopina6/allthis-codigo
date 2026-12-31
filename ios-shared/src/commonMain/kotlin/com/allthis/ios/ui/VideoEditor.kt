@@ -185,6 +185,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     val sheet = layers.page(); val used = listOf(sheet).usedColors(); val arts = rememberDesignArts(sheet)
     val pictures = rememberDesignPictures(id, desk.soon.let { l -> sheet.copy(items = sheet.items.filter { it.id in l }) }, sheet.width * PhotoProjects.PREVIEW_SIDE / max(sheet.width, sheet.height)); val adding = PhotoBacks.state.collectOnUi().value.adding != null
     layerView.writing?.let { w -> WritingDialog(w, { layerView.writing = it }, layers.base().item(w.id)?.bent == true) { layers.write(w); if (w.id == null) toLayer() } }
+    if (layerView.coding) CodeDialog(null, { layerView.coding = false }) { c -> toLayer(); layers.add(com.allthis.ios.data.DesignCode.item(layers.base(), c)) }
     saying?.let { CaptionDialog(desk, it) { s -> saying = s } }; CaptionAsk(files)
     // Sin salir del editor: el vídeo sigue preparado donde estaba.
     layerView.choosing?.let { c ->
@@ -228,7 +229,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "formato" -> ShapePanel(desk)
                     "tiempo" -> LayerTimePanel(desk, layers)
                     "animacion" -> LayerMotionPanel(desk, layers)
-                    "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE
+                    "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools(mixes = false) } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, layers.base().item(item.id) ?: item, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = adding,
                             onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }) }
                     "cuando" -> CaptionTimePanel(desk)

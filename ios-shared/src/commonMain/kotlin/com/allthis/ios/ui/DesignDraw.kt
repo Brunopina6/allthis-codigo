@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -35,6 +35,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -51,13 +52,18 @@ import com.allthis.ios.data.DesignAdapt
 import com.allthis.ios.data.DesignAlign
 import com.allthis.ios.data.DesignArc
 import com.allthis.ios.data.DesignBox
+import com.allthis.ios.data.DesignCode
 import com.allthis.ios.data.DesignFit
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignKind
 import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.DesignRun
 import com.allthis.ios.data.DesignShape
+import com.allthis.ios.data.DesignTrace
 import com.allthis.ios.data.Designs
+import com.allthis.ios.data.TopMix
 import com.allthis.ios.data.bent
+import com.allthis.ios.data.reach
 import com.allthis.ios.data.shadowOffset
 import com.allthis.ios.data.unit
 import kotlin.concurrent.Volatile
@@ -76,7 +82,7 @@ internal object DesignDraw {
     private val plain = Density(1f, 1f)
 
     /** El mismo texto, solo su contorno: se reconoce por el número en negativo. */
-    fun rim(i: DesignItem) = i.copy(id = -maxOf(1, i.id), color = i.edgeColor, color2 = null)
+    fun rim(i: DesignItem) = i.copy(id = -maxOf(1, i.id), color = i.edgeColor, color2 = null, runs = i.runs.map { it.copy(color = null, mark = null) })
 
     /** Un texto en curva se dibuja letra a letra desde dos hojas, cada una con una letra sí y otra no: así se ven enteras las que se salen de su sitio (una «f» en cursiva). La hoja va en el número, como el contorno. */
     private const val SHEET = 100_000_000
@@ -109,14 +115,39 @@ internal object DesignDraw {
 
     /** [hidden]: los signos que ocupan su sitio pero no se ven. */
     fun layout(i: DesignItem, m: TextMeasurer, hidden: List<IntRange>): TextLayoutResult = m.measure(
-        AnnotatedString(i.text.ifEmpty { " " }.let { if (i.bent) it.replace('\n', ' ') else it }, hidden.map { AnnotatedString.Range(SpanStyle(color = Color.Transparent), it.first, it.last + 1) }),
+        buildAnnotatedString { append(i.text.ifEmpty { " " }.let { if (i.bent) it.replace('\n', ' ') else it }); i.runs.forEach { addStyle(style(i, it), it.from, it.to) }
+            hidden.forEach { addStyle(SpanStyle(color = Color.Transparent), it.first, it.last + 1); addStringAnnotation(HIDDEN, "", it.first, it.last + 1) } },
         // La opacidad va ya en el color: cambiarla al dibujar obligaría a medir otra vez, y al exportar eso sería en otro hilo.
         // Con contorno, la opacidad se pone al conjunto: si no, se vería el contorno a través de la letra.
-        TextStyle(color = Color(i.color).let { if (i.edge > 0 || i.bent) it else it.copy(alpha = it.alpha * i.opacity) }, drawStyle = if (i.id < 0) Stroke(2 * i.edge * i.fontSize, join = StrokeJoin.Round) else null, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = DesignFonts.family(i),
+        TextStyle(color = ink(i, i.color), drawStyle = if (i.id < 0) Stroke(2 * i.edge * i.fontSize, join = StrokeJoin.Round) else null, fontSize = i.fontSize.sp, fontWeight = if (i.bold) FontWeight.Bold else FontWeight.Normal, fontStyle = if (i.italic) FontStyle.Italic else FontStyle.Normal, fontFamily = DesignFonts.family(i),
             letterSpacing = if (i.spacing == 0f) TextUnit.Unspecified else i.spacing.em, lineHeight = if (i.line == 0f) TextUnit.Unspecified else i.line.em,
             textAlign = when (i.align) { DesignAlign.LEFT -> TextAlign.Left; DesignAlign.CENTER -> TextAlign.Center; DesignAlign.RIGHT -> TextAlign.Right }),
         softWrap = !i.bent, maxLines = if (i.bent) 1 else Int.MAX_VALUE, constraints = if (i.bent) Constraints() else Constraints.fixedWidth(i.w.roundToInt().coerceAtLeast(1)), layoutDirection = LayoutDirection.Ltr, density = plain,
     )
+
+    private fun ink(i: DesignItem, c: Long) = Color(c).let { if (i.edge > 0 || i.bent) it else it.copy(alpha = it.alpha * i.opacity) }
+    /** Lo que cambia en unas palabras. */
+    private fun style(i: DesignItem, r: DesignRun) = SpanStyle(color = r.color?.let { ink(i, it) } ?: Color.Unspecified, fontWeight = r.bold?.let { if (it) FontWeight.Bold else FontWeight.Normal }, fontStyle = r.italic?.let { if (it) FontStyle.Italic else FontStyle.Normal },
+        textDecoration = if (r.line) TextDecoration.Underline else null)
+    /** Marca las letras que en una media hoja no se ven: su resaltado tampoco. */
+    private const val HIDDEN = "oculta"
+    /** El resaltado de unas palabras. Va debajo de todo: así no tapa el contorno ni el degradado de las letras. */
+    private fun DrawScope.marks(i: DesignItem, texts: (DesignItem) -> TextLayoutResult) { if (i.runs.none { it.mark != null }) return
+        if (!i.bent) { val t = texts(i); val gone = t.layoutInput.text.getStringAnnotations(HIDDEN, 0, i.text.length); // El espacio con el que acaba una línea no se resalta: asomaría fuera de la caja.
+            fun shown(n: Int) = gone.none { n >= it.start && n < it.end } && n < t.getLineEnd(t.getLineForOffset(n), visibleEnd = true)
+            for (r in i.runs) { val c = ink(i, r.mark ?: continue); var at = r.from; while (at < r.to) { if (!shown(at)) { at++; continue }; val from = at; while (at < r.to && shown(at)) at++; drawPath(t.getPathForRange(from, at), c) } }
+            return }
+        along(i, texts(sheet(i, 1))) { n, l, line -> val signs = l[n].third; val r = i.runs.firstOrNull { signs.first >= it.from && signs.first < it.to && it.mark != null } ?: return@along
+            // El hueco hasta la palabra siguiente también, si es del mismo trozo.
+            val right = l.getOrNull(n + 1)?.takeIf { it.third.first < r.to }?.first ?: l[n].second; drawRect(ink(i, r.mark!!), Offset(l[n].first, line.first), Size(right - l[n].first, line.second - line.first)) }
+    }
+    /** Cada letra de un texto en curva en su sitio: [draw] recibe cuál es, todas ellas y de dónde a dónde va la línea de alto. */
+    private fun DrawScope.along(i: DesignItem, t: TextLayoutResult, draw: DrawScope.(Int, List<Triple<Float, Float, IntRange>>, Pair<Float, Float>) -> Unit) {
+        val l = TextCuts.line(t); val from = t.getLineLeft(0); val to = t.getLineRight(0); val arc = DesignArc.of(i.bend, to - from, i.fontSize); val line = t.firstBaseline - i.fontSize * 0.35f
+        l.indices.forEach { n -> val mid = (l[n].first + l[n].second) / 2; val (x, y, turn) = arc.at(mid - (from + to) / 2); withTransform({ translate(x, y); rotate(turn, Offset.Zero); translate(-mid, -line) }) { draw(n, l, t.getLineTop(0) to t.getLineBottom(0)) } }
+    }
+    /** Los signos que ya llevan su color y a los que el degradado del texto no puede tapar. */
+    private fun coloured(i: DesignItem): List<Int> = if (i.runs.isEmpty()) emojis(i.text) else (emojis(i.text) + i.runs.filter { it.color != null }.flatMap { it.from until it.to }).distinct()
 
     /** El alto de un texto es el que ocupa: al cambiar la letra, el ancho o las palabras, la caja se ajusta. */
     fun fitted(i: DesignItem, m: TextMeasurer, split: Boolean = false): DesignItem {
@@ -156,19 +187,22 @@ internal object DesignDraw {
     }
 
     /** Pinta [p] ocupando [size]. [hole]: en la pantalla, color del hueco de una imagen que aún no está (al exportar no puede faltar ninguna). */
-    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color? = null, slots: Boolean = hole != null, poses: LayerPoses? = null) { val made = HashMap<Pair<Int, Int>, TextLayoutResult?>()
+    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, m: TextMeasurer, hole: Color? = null, slots: Boolean = hole != null, poses: LayerPoses? = null, /** Encima de una foto: se mezcla con ella. */ over: Boolean = false) { val made = HashMap<Pair<Int, Int>, TextLayoutResult?>()
         // Una vez por texto en cada fotograma, no una por letra.
-        page(p, images, hole, slots, poses, { i, n -> val k = i.id to n; if (k in made) made[k] else TextCuts.half(i, layout(i, m), n, m).also { made[k] = it } }) { layout(it, m) } }
+        page(p, images, hole, slots, poses, { i, n -> val k = i.id to n; if (k in made) made[k] else TextCuts.half(i, layout(i, m), n, m).also { made[k] = it } }, over) { layout(it, m) } }
 
     /** [slots]: enseñar los huecos que esperan una foto. En el archivo exportado no salen. */
-    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, hole: Color?, slots: Boolean, /** Las que se están moviendo. */ poses: LayerPoses? = null, /** Sus medias hojas; null, si no se sabe hacerlas. */ halves: ((DesignItem, Int) -> TextLayoutResult?)? = null, texts: (DesignItem) -> TextLayoutResult) {
+    fun DrawScope.page(p: DesignPage, images: (String) -> ImageBitmap?, hole: Color?, slots: Boolean, /** Las que se están moviendo. */ poses: LayerPoses? = null, /** Sus medias hojas; null, si no se sabe hacerlas. */ halves: ((DesignItem, Int) -> TextLayoutResult?)? = null, over: Boolean = false, texts: (DesignItem) -> TextLayoutResult) {
         // Cada sentido con su escala: al 50 %, una medida impar se redondea y con una sola escala sobraría o faltaría una franja.
         val k = size.width / p.width
         withTransform({ clipRect(0f, 0f, size.width, size.height); scale(k, size.height / p.height, Offset.Zero) }) {
             val all = Size(p.width.toFloat(), p.height.toFloat())
             p.background?.let { drawRect(brush(it, p.background2, p.gradient, all), Offset.Zero, all) }
             p.back?.let { with(MotifPaint) { motif(it, all.width, all.height) } }
+            // Sin fondo, lo que se mezcla solo cuenta con lo del propio diseño: ni con los cuadros grises ni con el blanco de un JPEG.
+            val apart = p.background == null && !over && p.items.any { it.mix != TopMix.NORMAL }; if (apart) drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, all), Paint()) }
             p.items.forEach { if (it.empty) { if (slots) slot(it) } else { val at = poses?.invoke(it); if (at == null) item(it, images, texts, k, hole) else moved(it, at.first, at.second, at.third, { texts(it) }, halves != null) { n -> item(it, images, if (n == 0) texts else { x -> halves?.invoke(x, n) ?: texts(x) }, k, hole) } } }
+            if (apart) drawIntoCanvas { it.restore() }
         }
     }
 
@@ -192,17 +226,22 @@ internal object DesignDraw {
     /** Un objeto con sus efectos: la sombra debajo, y encima el contorno y él. */
     private fun DrawScope.item(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) = place(i) {
         // Las letras se salen un poco de su caja.
-        val out = i.edge * i.unit + if (i.kind == DesignKind.TEXT) i.fontSize else 1f; val area = Rect(-out, -out, i.w + out, i.h + out)
+        val out = i.edge * i.unit + if (i.kind == DesignKind.TEXT) i.fontSize else 1f + i.spill; val area = Rect(-out, -out, i.w + out, i.h + out)
         fun DrawScope.whole() {
             // En curva las letras pueden pisarse: la opacidad se pone al conjunto, para que no se noten las juntas.
-            if (i.edge <= 0 && (!i.bent || i.opacity >= 1)) return core(i, images, texts, k, hole)
-            fun DrawScope.both(x: DesignItem) { if (x.edge > 0) rim(x, texts); core(x, images, texts, k, hole) }
+            if (i.edge <= 0 && (!i.bent || i.opacity >= 1)) { marks(i, texts); return core(i, images, texts, k, hole) }
+            fun DrawScope.both(x: DesignItem) { marks(x, texts); if (x.edge > 0) rim(x, texts); core(x, images, texts, k, hole) }
             if (i.opacity < 1) layer(area, Paint().apply { alpha = i.opacity }) { both(i.copy(opacity = 1f)) } else both(i)
         }
         fun DrawScope.soft() = if (i.soft > 0) layer(area, blurPaint(sigma(i.soft * i.unit))) { whole() } else whole()
+        // Con su sombra y su contorno, todo junto: así no se mezclan entre sí.
+        if (i.mix != TopMix.NORMAL) drawIntoCanvas { it.saveLayer(Rect(-i.reach, -i.reach, i.w + i.reach, i.h + i.reach), Paint().apply { blendMode = blend(i.mix) }) }
         i.shadow?.takeIf { it.alpha > 0 }?.let { s -> val (dx, dy) = i.shadowOffset(s); layer(area.inflate(3 * sigma(i.soft * i.unit)), shadowPaint(dx, dy, sigma(s.blur * i.unit), Color(s.color).copy(alpha = s.alpha))) { soft() } }
         soft()
+        if (i.mix != TopMix.NORMAL) drawIntoCanvas { it.restore() }
     }
+
+    internal fun blend(m: TopMix) = when (m) { TopMix.NORMAL -> BlendMode.SrcOver; TopMix.MULTIPLY -> BlendMode.Multiply; TopMix.SCREEN -> BlendMode.Screen; TopMix.OVERLAY -> BlendMode.Overlay; TopMix.SOFT -> BlendMode.Softlight; TopMix.DARKEN -> BlendMode.Darken; TopMix.LIGHTEN -> BlendMode.Lighten; TopMix.DIFFERENCE -> BlendMode.Difference }
 
     /** Skia no difumina más allá de 532 puntos: con este tope, al 200 % sale igual que en la pantalla. */
     private fun sigma(v: Float) = v.coerceIn(0f, 250f)
@@ -213,6 +252,7 @@ internal object DesignDraw {
         when {
             i.kind == DesignKind.TEXT -> words(rim(i), texts)
             a != null -> { val kx = i.w / a.w; val ky = i.h / a.h; scale(kx, ky, Offset.Zero) { parts(a).forEach { drawPath(it.path, c, style = Stroke(wide * 2 / (kx + ky), join = StrokeJoin.Round, cap = StrokeCap.Round)) } } }
+            i.trace != null -> traced(i, i.trace) { drawPath(it, c, style = Stroke(i.trace.width + wide * 2 / (i.w / i.trace.w + i.h / i.trace.h), join = StrokeJoin.Round, cap = StrokeCap.Round)) }
             // Una foto puede tener partes transparentes: la mitad de dentro de la línea se vería a través. Queda un píxel debajo para que no haya junta.
             i.kind == DesignKind.IMAGE -> clipPath(Path().apply { val m = maxOf(1f, minOf(i.w, i.h) * 0.004f); addPath(outline(i.shape, Size(maxOf(1f, i.w - 2 * m), maxOf(1f, i.h - 2 * m))), Offset(m, m)) }, ClipOp.Difference) { drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT) StrokeJoin.Miter else StrokeJoin.Round)) }
             i.art == null -> drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT || i.shape == DesignShape.LINE) StrokeJoin.Miter else StrokeJoin.Round))
@@ -224,7 +264,7 @@ internal object DesignDraw {
         if (!i.bent) return drawText(texts(i))
         val sheets = listOf(texts(sheet(i, 1)), texts(sheet(i, 2))); val t = sheets[0]; val l = TextCuts.line(t); val from = t.getLineLeft(0); val to = t.getLineRight(0)
         val arc = DesignArc.of(i.bend, to - from, i.fontSize); val line = t.firstBaseline - i.fontSize * 0.35f; val far = i.fontSize * 2
-        val faces = if (emoji == null) emptyList() else emojis(i.text)
+        val faces = if (emoji == null) emptyList() else coloured(i)
         fun mid(n: Int) = (l[n].first + l[n].second) / 2
         l.forEachIndexed { n, (_, _, signs) -> if (emoji != null && faces.any { it in signs } != emoji) return@forEachIndexed
             val (x, y, turn) = arc.at(mid(n) - (from + to) / 2)
@@ -245,7 +285,7 @@ internal object DesignDraw {
                 drawIntoCanvas { it.saveLayer(area, Paint()) }
                 val t = texts(i); drawText(t)
                 // Los emojis ya llevan sus colores: el degradado los convertiría en una mancha.
-                val keep = Path().apply { emojis(i.text).forEach { n -> addRect(t.getBoundingBox(n)) } }
+                val keep = Path().apply { coloured(i).forEach { n -> addRect(t.getBoundingBox(n)) } }
                 clipPath(keep, ClipOp.Difference) { drawRect(color, area.topLeft, area.size, blendMode = BlendMode.SrcIn) }
                 drawIntoCanvas { it.restore() }
             }
@@ -256,7 +296,11 @@ internal object DesignDraw {
                 fun DrawScope.whole() = drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)), alpha = i.opacity, filterQuality = q)
                 if (i.shape == DesignShape.RECT && w - i.w < 1 && h - i.h < 1) whole() else clipPath(outline(i.shape, box)) { translate(x, y) { whole() } }
             } ?: hole?.let { drawRect(it, size = box, alpha = i.opacity) }
-            DesignKind.SHAPE -> if (i.art != null) ArtShelf.find(i.art)?.let { art(it, i, box) } ?: Unit else when (i.shape) {
+            DesignKind.SHAPE -> if (i.code != null) code(i, i.code) else if (i.trace != null) {
+                fun DrawScope.all() = traced(i, i.trace) { drawPath(it, brush(i.color, i.color2, i.gradient, Size(i.trace.w.toFloat(), i.trace.h.toFloat())), style = Stroke(i.trace.width.toFloat(), join = StrokeJoin.Round, cap = StrokeCap.Round)) }
+                // Los trazos se cruzan: la opacidad se pone al conjunto.
+                if (i.opacity < 1) layer(Rect(-i.spill - 1, -i.spill - 1, i.w + i.spill + 1, i.h + i.spill + 1), Paint().apply { alpha = i.opacity }) { all() } else all()
+            } else if (i.art != null) ArtShelf.find(i.art)?.let { art(it, i, box) } ?: Unit else when (i.shape) {
                 DesignShape.RECT, DesignShape.LINE -> drawRect(color, size = box, alpha = i.opacity)
                 DesignShape.ROUND -> drawRoundRect(color, size = box, cornerRadius = CornerRadius(minOf(i.w, i.h) * 0.18f), alpha = i.opacity)
                 DesignShape.ELLIPSE -> drawOval(color, size = box, alpha = i.opacity)
@@ -264,6 +308,19 @@ internal object DesignDraw {
                 else -> drawPath(outline(i.shape, box), color, alpha = i.opacity)
             }
         }
+    }
+
+    /** Cada trazo de un dibujo a mano, estirado con su caja. */
+    @Suppress("UNCHECKED_CAST")
+    private fun DrawScope.traced(i: DesignItem, t: DesignTrace, draw: DrawScope.(Path) -> Unit) = if (!t.sound) Unit else scale(i.w / t.w, i.h / t.h, Offset.Zero) { (t.drawn.value as? List<Path> ?: t.lines.map { path(it, 1f, 1f) }.also { t.drawn.value = it }).forEach { draw(it) } }
+
+    /** Los últimos códigos QR ya preparados: sus cuadros y cuántos hay por lado, con el margen. */
+    @Volatile private var codes = emptyMap<String, Pair<Path, Int>>()
+    private fun DrawScope.code(i: DesignItem, text: String) {
+        val (squares, n) = codes[text] ?: DesignCode.matrix(text)?.let { m -> Path().apply { m.forEachIndexed { y, row -> var x = 0; while (x < row.size) { if (!row[x]) { x++; continue }; val from = x; while (x < row.size && row[x]) x++
+            addRect(Rect(from + DesignCode.QUIET.toFloat(), y + DesignCode.QUIET.toFloat(), x + DesignCode.QUIET.toFloat(), y + 1f + DesignCode.QUIET)) } } } to m.size + 2 * DesignCode.QUIET }?.also { codes = (if (codes.size < 40) codes else emptyMap()) + (text to it) } ?: return
+        fun DrawScope.all() { drawRect(Color(i.ink ?: 0xFFFFFFFF), size = Size(i.w, i.h)); scale(i.w / n, i.h / n, Offset.Zero) { drawPath(squares, Color(i.color)) } }
+        if (i.opacity < 1) layer(Rect(0f, 0f, i.w, i.h), Paint().apply { alpha = i.opacity }) { all() } else all()
     }
 
     /** Dónde empieza cada emoji de [t]: los de los planos altos, los que se ven en color por sí solos y los que lo piden (U+FE0F). */
@@ -334,7 +391,7 @@ internal object DesignDraw {
     fun bitmap(p: DesignPage, w: Int, h: Int, opaque: Boolean, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult): ImageBitmap {
         val out = ImageBitmap(w, h); val canvas = Canvas(out); val size = Size(w.toFloat(), h.toFloat())
         if (opaque) canvas.drawRect(Rect(Offset.Zero, size), Paint().apply { color = Color.White })
-        CanvasDrawScope().draw(plain, LayoutDirection.Ltr, canvas, size) { page(p, images, null, false, null, null, texts) }
+        CanvasDrawScope().draw(plain, LayoutDirection.Ltr, canvas, size) { page(p, images, null, false, null, null, false, texts) }
         return out
     }
 }

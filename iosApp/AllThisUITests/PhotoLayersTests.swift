@@ -35,7 +35,7 @@ final class PhotoLayersTests: XCTestCase {
         let wrong = lines.split(separator: "\n").filter { !$0.hasPrefix("OK ") && !$0.hasPrefix("DATO ") }.joined(separator: "\n")
         XCTAssertEqual(result.label, "FIN 0 fallos", wrong)
         XCTAssertEqual(wrong, "", "Hay algo sin probar")
-        for name in ["capas", "foto tumbada", "girada", "en espejo y recortada", "fondo quitado", "otra foto detrás", "letra propia", "plantilla", "12 MP", "49 MP"] {
+        for name in ["capas", "foto tumbada", "girada", "en espejo y recortada", "fondo quitado", "mezclas", "mezcla en lo transparente", "otra foto detrás", "letra propia", "plantilla", "12 MP", "49 MP"] {
             XCTAssertTrue(lines.contains("OK \(name):"), "No se ha probado «\(name)»")
         }
     }

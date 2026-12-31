@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
@@ -17,7 +19,9 @@ import com.allthis.ios.data.DesignImage
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.InkArea
+import com.allthis.ios.data.InkPart
 import com.allthis.ios.data.Inked
+import com.allthis.ios.data.TopMix
 import com.allthis.ios.data.PhotoInk
 import com.allthis.ios.data.PhotoLayers
 import com.allthis.ios.data.PhotoProject
@@ -48,7 +52,7 @@ internal class LayerInk(private val fonts: FontFamily.Resolver, private val budg
         return { a: InkArea ->
             val sides = DesignImages.sides(p, PhotoLayers.place(p, a.fullW, a.fullH).k); val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }
             val fit = if (pixels > budget) sqrt(budget / pixels) else 1.0; val images = mutableMapOf<String, ImageBitmap>()
-            if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1))?.let { images[f.file] = it } != null }) Inked(InkRows(p, a, texts, images::get), listOfNotNull(odd, if (fit < 1) "Las fotos puestas encima se han reducido un poco para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }) else null
+            if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1))?.let { images[f.file] = it } != null }) Inked(p.mixes().map { (l, m) -> InkPart(InkRows(p.copy(items = l), a, texts, images::get), m) }, listOfNotNull(odd, if (fit < 1) "Las fotos puestas encima se han reducido un poco para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }) else null
         } to null
     }
     /** Píxeles de fotos abiertas a la vez, menos que en un diseño: aquí la foto de debajo también ocupa. */
@@ -103,7 +107,8 @@ internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk 
 /** La miniatura de una foto con sus capas encima. El archivo guardado lleva solo la foto; un dibujo o una foto que aquí no estén se dejan fuera de la miniatura. [clear]: con sus partes transparentes, que la miniatura guardada lleva en blanco. */
 internal suspend fun photoThumb(p: PhotoProject, fonts: FontFamily.Resolver, clear: Boolean = false): ImageBitmap? {
     val e = p.history.current
-    val bare = if (clear && e.clears) shown("miniatura-${p.id}", true) { PhotoProjects.renderSmall(p, e, PhotoProjects.THUMB_SIDE, 0.9f, it) }.first ?: return null
+    val apart = e.clears && e.layers?.items.orEmpty().any { it.mix != TopMix.NORMAL }
+    val bare = if (e.clears && (clear || apart)) shown("miniatura-${p.id}", true) { PhotoProjects.renderSmall(p, e, PhotoProjects.THUMB_SIDE, 0.9f, it) }.first ?: return null
         else PhotoRenders.one { PhotoProjects.thumbBytes(p)?.let { b -> runCatching { b.decodeToImageBitmap() }.getOrNull() } } ?: return null
     val l = p.history.current.layers ?: return bare
     if (l.items.any { it.art != null }) ArtShelf.load()
@@ -112,9 +117,16 @@ internal suspend fun photoThumb(p: PhotoProject, fonts: FontFamily.Resolver, cle
     val out = ImageBitmap(bare.width, bare.height)
     CanvasDrawScope().draw(Density(1f, 1f), LayoutDirection.Ltr, Canvas(out), Size(bare.width.toFloat(), bare.height.toFloat())) {
         drawImage(bare); withTransform({ translate(f.left, f.top); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(seen, f.k, images::get) { texts.getValue(it.id) } } }
+        // El blanco, por debajo y al final: lo que se mezcla no cuenta con él.
+        if (apart && !clear) drawRect(Color.White, blendMode = BlendMode.DstOver)
     }
     return out
 }
+
+/** Las capas por tandas, de atrás hacia delante: las seguidas que solo tapan, juntas; cada una que se mezcla, sola, para juntarla después con la foto. */
+internal fun DesignPage.mixes(): List<Pair<List<DesignItem>, TopMix>> { val out = mutableListOf<Pair<List<DesignItem>, TopMix>>()
+    for (i in items) if (i.mix != TopMix.NORMAL) out += listOf(i.copy(mix = TopMix.NORMAL)) to i.mix else if (out.lastOrNull()?.second == TopMix.NORMAL) out[out.lastIndex] = out.last().first + i to TopMix.NORMAL else out += listOf(i) to TopMix.NORMAL
+    return out }
 
 /** Fila a fila, dibujando tiras de hasta [most] píxeles: la capa entera ocuparía tanta memoria como la foto. */
 internal class InkRows(private val p: DesignPage, private val a: InkArea, private val texts: Map<Int, TextLayoutResult>, private val images: (String) -> ImageBitmap? = { null }, most: Int = 4_000_000) : PixelRows {

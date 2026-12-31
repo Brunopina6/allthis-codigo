@@ -34,7 +34,7 @@ data class PhotoProject(
     val file: String = PhotoProjects.ORIGINAL,
 ) {
     /** La versión más antigua que entiende todo lo que lleva. */
-    val needs get() = if (history.states.any { e -> e.layers?.items.orEmpty().any { it.bent } }) 5 else if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null || it.own != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
+    val needs get() = if (history.states.any { e -> e.layers?.items.orEmpty().any { it.fresh } }) 5 else if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null || it.own != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
     fun exported(r: PhotoExportRecord) = copy(exports = (exports + r).takeLast(20))
 }
 
@@ -344,7 +344,7 @@ object PhotoExport {
             val out = AppDisk.temp() + "/" + SharedTemp.folderPrefix + "foto-$now/AllThis-${p.name.filter { it.isLetterOrDigit() }.take(30).ifBlank { "foto" }}-$now.${if (p.history.current.clears) "png" else "jpg"}"
             val inked = layers?.invoke(InkArea(plan.width, plan.height))
             if (layers != null && inked == null) return@one ExportResult(null, plan.width, plan.height, 0, "No se puede leer una de las fotos puestas encima, y sin ella no se exporta. El proyecto no ha cambiado.")
-            val err = PhotoEngine.render(PhotoProjects.original(p), plan.copy(ink = inked?.rows), quality.q, out)
+            val err = PhotoEngine.render(PhotoProjects.original(p), plan.copy(ink = inked?.parts), quality.q, out)
             if (stop()) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, CANCELLED) }
             if (err != null) { discard(out); return@one ExportResult(null, plan.width, plan.height, 0, "$err El proyecto no ha cambiado; puedes reintentarlo.") }
             // Comprobar el resultado: existe, no está vacío y tiene el tamaño pedido.

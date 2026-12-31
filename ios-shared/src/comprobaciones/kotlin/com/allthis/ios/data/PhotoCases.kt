@@ -106,6 +106,26 @@ class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, pr
         c.at(0.45, 0.5).let { tell(near(it, listOf(255, 200, 32, 200)), "sobre lo transparente: entera: $it") }; c.at(0.55, 0.5).let { tell(near(it, listOf(128, 200, 32, 200)), "sobre lo transparente: a medias: $it") }
     }
 
+    /** Mezclas, un código QR y un trazo a mano, sobre el gris 110 de la foto. El código se lee cuadro a cuadro. */
+    private suspend fun mixed() {
+        val p = project(lab.photo(1200, 900)); val name = "mezclas"; val pink = 0xFFC820C8; val text = "https://ejemplo.test/fiesta"
+        fun DesignPage.mix(m: TopMix, x: Double, y: Double, o: Float = 1f) = box(x, y, pink, o).let { g -> g.copy(items = g.items.dropLast(1) + g.items.last().copy(mix = m)) }
+        // La hoja de las capas tiene su propia medida, que no es la de la foto.
+        val sheet = PhotoLayers.of(PhotoEdit(), p.width, p.height); val qr = DesignCode.item(sheet, text)
+        val line = DesignTrace.item(listOf(listOf(0.38f, 0.5f, 0.62f).map { it * sheet.width to 0.25f * sheet.height }), 0.03f * sheet.height, 0xFFF08214, 1f)!!
+        val l = sheet.mix(TopMix.MULTIPLY, 0.5, 0.08).mix(TopMix.SCREEN, 0.5, 0.92).mix(TopMix.DIFFERENCE, 0.12, 0.5).mix(TopMix.MULTIPLY, 0.88, 0.5, 0.5f).plus(qr).plus(line)
+        val c = picture(name, p.edited(PhotoEdit(layers = l)), side = 1200) ?: return; corners(name, c, "RGBY")
+        for ((what, at, must) in listOf(Triple("multiplicar", 0.5 to 0.08, listOf(255, 86, 14, 86)), Triple("trama", 0.5 to 0.92, listOf(255, 224, 128, 224)), Triple("diferencia", 0.12 to 0.5, listOf(255, 90, 78, 90)),
+            Triple("multiplicar a medias", 0.88 to 0.5, listOf(255, 98, 62, 98)), Triple("trazo", 0.5 to 0.25, listOf(255, 240, 130, 20)))) c.at(at.first, at.second).let { tell(near(it, must), "$name: $what: $it y tenía que ser $must") }
+        val m = DesignCode.matrix(text)!!; val n = m.size + 2 * DesignCode.QUIET; var bad = 0
+        for (y in 0 until n) for (x in 0 until n) { val dark = m.getOrNull(y - DesignCode.QUIET)?.getOrNull(x - DesignCode.QUIET) == true; val g = c.at((qr.x - qr.w / 2 + (x + 0.5) * qr.w / n) / sheet.width, (qr.y - qr.h / 2 + (y + 0.5) * qr.h / n) / sheet.height)[2]; if (dark != (g < 128)) bad++ }
+        tell(bad == 0, "$name: código QR de $n × $n cuadros, $bad distintos")
+        // Donde la foto es transparente no hay nada con qué mezclar: se ve el color tal cual.
+        val hole = PhotoEdit(zones = listOf(PhotoZone(ZoneKind.OVAL, soft = 0f, fill = PhotoZone.CLEAR)))
+        val e = picture("mezcla en lo transparente", p.edited(hole.copy(layers = PhotoLayers.of(hole, p.width, p.height).mix(TopMix.MULTIPLY, 0.5, 0.5)))) ?: return
+        e.at(0.5, 0.5).let { tell(near(it, listOf(255, 200, 32, 200)), "mezcla en lo transparente: $it") }
+    }
+
     /** Otra foto en el fondo de una zona. Va a tiras de 4 millones de píxeles: con 2400 × 1800 son dos, y un fallo de arriba abajo se vería. */
     private suspend fun behind() {
         val p = project(lab.photo(2400, 1800)); val f = PhotoProjects.bringBack(p.id, lab.photo(3000, 2250, other = true)).getOrThrow()
@@ -160,7 +180,7 @@ class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, pr
             else say("SIN PROBAR foto tumbada: este motor no lee el giro apuntado")
             step("girada") { layered("girada", lab.photo(1200, 900), PhotoEdit(turns = 1), "BRYG") }
             step("en espejo y recortada") { layered("en espejo y recortada", lab.photo(1200, 900), PhotoEdit(flip = true, aspect = "1:1"), "GRYB") }
-            step("transparente", ::clear); step("otra foto detrás", ::behind); step("letra propia", ::letter); step("plantilla", ::template)
+            step("transparente", ::clear); step("mezclas", ::mixed); step("otra foto detrás", ::behind); step("letra propia", ::letter); step("plantilla", ::template)
             for ((w, h) in sizes) step("$w × $h") { big(w, h) }
         } finally { made.forEach { PhotoProjects.delete(it) } }
         return bad

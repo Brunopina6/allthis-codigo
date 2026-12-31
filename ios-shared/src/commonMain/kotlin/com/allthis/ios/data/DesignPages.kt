@@ -37,7 +37,9 @@ data class DesignHistory(val states: List<DesignPage>, val index: Int = 0, val s
         if (next == pages) return this
         val old = step(index).pages; val pool = states.toMutableList()
         val ids = next.map { p -> old.firstOrNull { states[it] == p } ?: pool.size.also { pool += p } }
-        val kept = (all.take(index + 1) + DesignStep(ids, n)).takeLast(MAX)
+        var kept = (all.take(index + 1) + DesignStep(ids, n)).takeLast(MAX)
+        // Un dibujo a mano ocupa mucho y va entero en cada versión: si pesan demasiado, se van antes los pasos más viejos.
+        while (kept.size > LEAST && kept.flatMap { it.pages }.distinct().sumOf { pool[it].weight } > HEAVY) kept = kept.drop(1)
         // Las versiones a las que ya no llega ningún paso se van.
         val used = kept.flatMap { it.pages }.distinct(); val to = used.withIndex().associate { (i, v) -> v to i }
         val list = kept.map { s -> s.copy(pages = s.pages.map(to::getValue)) }
@@ -84,9 +86,14 @@ data class DesignHistory(val states: List<DesignPage>, val index: Int = 0, val s
 
     companion object {
         const val MAX = 100
+        /** Los pasos que se guardan siempre, y las letras que pueden ocupar los dibujos a mano de todos. */
+        const val LEAST = 10; const val HEAVY = 3_000_000
         const val MAX_PAGES = 50
     }
 }
+
+/** Lo que ocupan sus dibujos a mano. */
+internal val DesignPage.weight: Int get() = items.sumOf { it.trace?.weight ?: 0 }
 
 /** Otra página en blanco con la medida y el fondo de esta. */
 fun DesignPage.blank() = copy(items = emptyList())

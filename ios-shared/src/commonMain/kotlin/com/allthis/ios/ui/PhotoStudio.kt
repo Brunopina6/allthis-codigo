@@ -30,6 +30,9 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Details
+import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.FormatColorText
+import androidx.compose.material.icons.outlined.InvertColors
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.FilterFrames
 import androidx.compose.material.icons.outlined.FilterVintage
@@ -114,6 +117,10 @@ internal class LayerView {
     var writing by mutableStateOf<Writing?>(null)
     var choosing by mutableStateOf<Choosing?>(null)
     var texting by mutableStateOf(false)
+    /** Se está escribiendo un código QR nuevo. */
+    var coding by mutableStateOf(false)
+    /** Con qué se dibuja a mano. */
+    var pen by mutableStateOf(com.allthis.ios.data.Pen())
     /** Por qué no se ha podido añadir algo. */
     var note by mutableStateOf<String?>(null)
 }
@@ -137,6 +144,8 @@ internal class LayerDesk(
     private val saved: () -> DesignPage, private val live: () -> DesignPage?, private val change: (DesignPage) -> Unit, private val commit: () -> Unit, val most: Int = PhotoLayers.LIMIT, private val what: String = "una foto",
     /** Quien copia las capas pedidas y dice cuáles son las nuevas, si no basta con copiar los objetos. */
     private val twin: ((Set<Int>) -> Set<Int>)? = null,
+    /** Se puede dibujar encima con el dedo. */
+    val draws: Boolean = false,
 ) {
     fun base() = saved()
     fun page() = live() ?: saved()
@@ -165,7 +174,7 @@ internal class LayerDesk(
     fun add(i: DesignItem) { if (!room(1)) return; now { it.plus(DesignDraw.fitted(Designs.sane(i), measurer)) }; view.selected = setOfNotNull(base().items.lastOrNull()?.id); view.several = false; view.tool = ItemTool.CONTENT }
     fun addAll(l: List<DesignItem>) { if (!room(l.size)) return; var new = emptySet<Int>(); now { p -> p.receive(l.map { DesignDraw.fitted(Designs.sane(it), measurer) }).let { (q, n) -> new = n; q } }; view.selected = new; view.several = false; view.tool = ItemTool.CONTENT }
     /** Blanco y con sombra: se lee sobre casi cualquier foto. */
-    fun write(w: Writing) = if (w.id == null) add(Designs.text(base(), w.text).copy(color = 0xFFFFFFFF, shadow = DesignShadow(alpha = 0.6f, blur = 0.12f, distance = 0.03f))) else now { p -> val q = p.edit(w.id) { it.copy(text = w.text) }; fit(q, setOf(w.id), p) }
+    fun write(w: Writing) = if (w.id == null) add(Designs.text(base(), w.text).copy(color = 0xFFFFFFFF, shadow = DesignShadow(alpha = 0.6f, blur = 0.12f, distance = 0.03f))) else now { p -> val q = p.edit(w.id) { com.allthis.ios.data.DesignWords.write(it, w.text) }; fit(q, setOf(w.id), p) }
     fun duplicate() { if (!room(view.selected.size)) return; var new = emptySet<Int>(); if (twin != null) { done(); new = twin.invoke(view.selected) } else now { p -> p.duplicated(view.selected).let { (q, n) -> new = n; q } }; if (new.isNotEmpty()) view.selected = new }
     fun remove() { val ids = view.selected; now { it.without(ids) }; tidy() }
     fun lock(ids: Set<Int> = view.selected) { val on = base().canMove(ids); now { it.locked(ids, on) } }
@@ -175,7 +184,7 @@ internal class LayerDesk(
 @Composable
 internal fun layerAdds(desk: LayerDesk): List<Pair<LayerAdd, Boolean>> {
     val logos = rememberKit().getOrNull()?.logos.orEmpty().isNotEmpty(); val s by com.allthis.ios.data.PhotoBacks.state.collectOnUi(); val full = desk.full
-    return LayerAdd.entries.filter { it != LayerAdd.LOGO || logos }.map { it to (!full && (s.adding == null || it != LayerAdd.PHOTO && it != LayerAdd.LOGO)) }
+    return LayerAdd.entries.filter { (it != LayerAdd.LOGO || logos) && (it != LayerAdd.DRAW || desk.draws) }.map { it to (!full && (s.adding == null || it != LayerAdd.PHOTO && it != LayerAdd.LOGO)) }
 }
 
 /** Los logos de «Mi estilo», para poner una copia. */
@@ -188,9 +197,9 @@ internal fun LogosPanel(enabled: Boolean, onLogo: (com.allthis.ios.data.DesignIm
 /** Qué se puede poner sobre la foto. */
 internal enum class LayerAdd(val label: String, val icon: ImageVector, val kind: ArtKind?, val tag: String) {
     PHOTO("Foto", AllThisIcons.Photo, null, "foto"), TEXT("Texto", Icons.Outlined.TextFields, null, "texto"), STICKERS("Pegatinas", Icons.Outlined.EmojiEmotions, ArtKind.STICKER, "pegatinas"), SHAPES("Formas", Icons.Outlined.Category, null, "formas"),
-    TEXTS("Textos con diseño", Icons.Outlined.Title, null, "textos"), ICONS("Iconos", AllThisIcons.Star, ArtKind.ICON, "iconos"), DRAWINGS("Ilustraciones", Icons.Outlined.Palette, ArtKind.DRAWING, "ilustraciones"), LOGO("Logo", Icons.Outlined.Verified, null, "logo");
-    /** La foto y el logo los trae el editor. */
-    fun start(v: LayerView) { v.note = null; when (this) { PHOTO, LOGO -> Unit; TEXT -> v.writing = Writing(null, ""); TEXTS -> v.texting = true; else -> v.choosing = Choosing(null, kind) } }
+    TEXTS("Textos con diseño", Icons.Outlined.Title, null, "textos"), ICONS("Iconos", AllThisIcons.Star, ArtKind.ICON, "iconos"), DRAWINGS("Ilustraciones", Icons.Outlined.Palette, ArtKind.DRAWING, "ilustraciones"), DRAW("Dibujar", Icons.Outlined.Draw, null, "dibujar"), CODE("Código QR", AllThisIcons.Qr, null, "qr"), LOGO("Logo", Icons.Outlined.Verified, null, "logo");
+    /** La foto y el logo los trae el editor, que también abre el lápiz. */
+    fun start(v: LayerView) { v.note = null; when (this) { PHOTO, LOGO, DRAW -> Unit; CODE -> v.coding = true; TEXT -> v.writing = Writing(null, ""); TEXTS -> v.texting = true; else -> v.choosing = Choosing(null, kind) } }
 }
 
 @Composable
@@ -270,9 +279,9 @@ private fun LayerChip(label: String, says: String, tag: String, on: Boolean, fix
 }
 
 internal fun iconOf(t: ItemTool, i: DesignItem): ImageVector = when (t) {
-    ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) AllThisIcons.Edit else if (i.kind == DesignKind.IMAGE) AllThisIcons.Image else Icons.Outlined.Category
+    ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) AllThisIcons.Edit else if (i.kind == DesignKind.IMAGE) AllThisIcons.Image else if (i.code != null) AllThisIcons.Qr else if (i.trace != null) Icons.Outlined.Draw else Icons.Outlined.Category
     ItemTool.FONT -> Icons.Outlined.FontDownload; ItemTool.COLOR -> Icons.Outlined.Palette; ItemTool.SIZE -> Icons.Outlined.AspectRatio; ItemTool.PLACE -> Icons.Outlined.OpenWith
-    ItemTool.EFFECTS -> Icons.Outlined.AutoAwesome; ItemTool.OPACITY -> Icons.Outlined.Opacity; ItemTool.STYLE -> AllThisIcons.Star
+    ItemTool.EFFECTS -> Icons.Outlined.AutoAwesome; ItemTool.OPACITY -> Icons.Outlined.Opacity; ItemTool.STYLE -> AllThisIcons.Star; ItemTool.MIX -> Icons.Outlined.InvertColors; ItemTool.WORDS -> Icons.Outlined.FormatColorText
 }
 
 /** Las secciones de abajo. Cada una reúne herramientas que ya funcionan. */
@@ -323,7 +332,7 @@ internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolAc
     val p = desk.page(); val ids = desk.view.selected; val l = p.chosen(ids); val i = l.singleOrNull(); val go = act.go
     Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (l.isNotEmpty() || desk.view.several) Box(Modifier.padding(start = 8.dp).size(44.dp, 54.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).border(1.dp, AllThisColors.Outline, RoundedCornerShape(Radii.md)).pressable(onClick = desk::drop).semantics { contentDescription = "Volver a todas las herramientas"; role = Role.Button }.testTag("editor-atras"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.ChevronLeft, null, tint = AllThisColors.Ink) }
-        key(if (desk.view.several) "elegir" else if (l.isEmpty()) section else if (i != null) "${i.kind}${i.art != null}" else "varios") { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).testTag("editor-herramientas"), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)) {
+        key(if (desk.view.several) "elegir" else if (l.isEmpty()) section else if (i != null) "${i.kind}${i.art != null}${i.code != null}${i.trace != null}" else "varios") { Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp).testTag("editor-herramientas"), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)) {
             if (l.isEmpty() && desk.view.several) Several(desk, p.items.size) else if (l.isEmpty()) when (section) {
                 PhotoSection.LOOK -> {
                     StudioTool(Icons.Outlined.FilterVintage, "Filtros", "editor-grupo-filtros") { act.effects(EffectSection.FILTERS) }

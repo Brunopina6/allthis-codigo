@@ -1,5 +1,7 @@
 package com.allthis.ios.ui
 
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -81,9 +83,12 @@ internal fun PhotoCloseUp(p: PhotoProject, edit: PhotoEdit, before: Boolean, spo
                 // Lo mismo que el dedo, con VoiceOver: media pantalla cada vez.
                 customActions = listOf(Triple("Ver más a la izquierda", -0.5f, 0f), Triple("Ver más a la derecha", 0.5f, 0f), Triple("Ver más arriba", 0f, -0.5f), Triple("Ver más abajo", 0f, 0.5f))
                     .map { (l, x, y) -> CustomAccessibilityAction(l) { move(x * room.width, y * room.height); true } }
-            }.testTag("editor-vista-lupa")) { val a = all(); val (x, y) = corner(a); if (e.clears) clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { checks() }; drawImage(img, topLeft = Offset((w.x - x).toFloat(), (w.y - y).toFloat()))
+            }.testTag("editor-vista-lupa")) { val a = all(); val (x, y) = corner(a); if (e.clears) clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { checks() }
+                // Los cuadros no cuentan para lo que se mezcla: en el PNG no están.
+                val apart = e.clears && !before && layers?.items.orEmpty().any { it.mix != com.allthis.ios.data.TopMix.NORMAL }; if (apart) drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint()); drawImage(img, topLeft = Offset((w.x - x).toFloat(), (w.y - y).toFloat()))
                 if (layers != null && !before) { val f = PhotoLayers.place(layers, a.width, a.height)
-                    clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { withTransform({ translate(f.left - x, f.top - y); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(layers, f.k, images) { layout(it, m) } } } } } }
+                    clipRect(-x.toFloat(), -y.toFloat(), (a.width - x).toFloat(), (a.height - y).toFloat()) { withTransform({ translate(f.left - x, f.top - y); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(layers, f.k, images) { layout(it, m) } } } } }
+                if (apart) drawContext.canvas.restore() }
         } else if (error == null) CircularProgressIndicator(Modifier.size(36.dp), color = AllThisColors.Sage)
         error?.let { ViewError(it, Modifier.align(Alignment.BottomCenter)) { error = null; retry++ } }
     }

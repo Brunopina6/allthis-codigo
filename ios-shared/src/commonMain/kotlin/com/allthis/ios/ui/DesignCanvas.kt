@@ -68,7 +68,7 @@ private fun DrawScope.paper(p: DesignPage, f: DesignFrame, images: (String) -> I
     val w = p.width * f.k; val h = p.height * f.k
     inset(f.left, f.top, size.width - f.left - w, size.height - f.top - h) {
         if (p.background == null && !over) checks()
-        page(p, images, m, hole, slots, poses)
+        page(p, images, m, hole, slots, poses, over)
     }
 }
 
@@ -109,7 +109,7 @@ internal fun DesignCanvas(
             val start = page; val f = DesignFrame(start, Size(size.width.toFloat(), size.height.toFloat()), margin.toPx())
             val at = f.toDesign(down); val picked = now
             val sel = start.marked(picked)?.takeIf { !it.locked }
-            val inside = sel != null && start.chosen(picked).any { it.hits(at.x, at.y) }
+            val inside = sel != null && start.chosen(picked).any { it.holds(at.x, at.y) }
             val grip = when {
                 sel == null -> Grip.MOVE
                 (down - f.sizeHandle(sel, out)).getDistance() <= reach && !(inside && minOf(sel.w, sel.h) * f.k > reach * 3) -> Grip.SIZE

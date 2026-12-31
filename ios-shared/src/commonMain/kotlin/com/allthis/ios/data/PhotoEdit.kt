@@ -108,7 +108,7 @@ data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Dou
  * [r] + p·x + q·y, que en el centro del resultado vale 1. [fx]: grano, luces, texturas y marco, encima de todo. [raw]: cómo se revela, si el archivo que se dibuja es RAW.
  * [ink]: las capas, ya a la medida de este dibujo; van después de todo, también de lo transparente.
  */
-data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0, val r: Double = 1.0, val raw: RawLook = RawLook(), val fx: FxMap? = null, val ink: PixelRows? = null) {
+data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0, val r: Double = 1.0, val raw: RawLook = RawLook(), val fx: FxMap? = null, val ink: List<InkPart>? = null) {
     /** Lo que se hace píxel a píxel con el dibujo ya hecho. */
     val passes: List<PixelPass> get() = listOfNotNull(zones, detail, fx)
     /** Lo mismo, con las fotos de [photos] ya dibujadas, y al final lo transparente para el archivo [out]: solo un PNG lo guarda. */
@@ -341,7 +341,8 @@ data class EditHistory(val states: List<PhotoEdit> = listOf(PhotoEdit()), val at
         val next = e.clamped()
         if (next == current) return this
         val kept = states.take(at + 1) + next
-        val trimmed = kept.takeLast(MAX)
+        var trimmed = kept.takeLast(MAX)
+        while (trimmed.size > DesignHistory.LEAST && trimmed.sumOf { it.layers?.weight ?: 0 } > DesignHistory.HEAVY) trimmed = trimmed.drop(1)
         return EditHistory(trimmed, trimmed.size - 1)
     }
 

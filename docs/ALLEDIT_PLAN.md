@@ -263,8 +263,8 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Foto | Retoque de retrato (piel, manchas) | Zonas de persona y pincel | Bloque 6, midiendo el resultado |
 | Foto | Collage: elegir varias y repartirlas solas; recorte libre | 6 plantillas de collage; huecos | F1 (nueva) |
 | Diseño | Color, filtros y quitar el fondo de una foto **sin salir del diseño** | Todo el editor de foto | F1 (nueva) |
-| Foto y diseño | Modos de fusión, dibujo a mano y goma, QR dentro del diseño | El QR y el trazo de firma de AllThis | F2 (nueva) |
-| Diseño | Estilo por palabra, subrayado y listas (el texto en curva, hecho en el PC) | Dibujo de texto | F2 (nueva) |
+| Foto y diseño | Goma para borrar parte de un trazo (mezclas, dibujo a mano y QR, hechos en el PC) | Trazos guardados uno a uno | F2 (nueva) |
+| Diseño | Listas, y tamaño o letra distinta por palabra (color, negrita, cursiva, subrayado y resaltado por palabra, y texto en curva, hechos en el PC) | Dibujo de texto | F2 (nueva) |
 | Diseño | Tablas y gráficos con datos | Formas, grupos y colores de Mi estilo | F3 (nueva) |
 | Diseño | Animar objetos y páginas; exportar en vídeo o GIF; vídeo dentro del diseño | Páginas y escritor MP4 | D7, tras el bloque 5 |
 | Diseño | SVG y PDF con texto de verdad | Formas vectoriales | Investigar: Skiko no trae PDF |
@@ -321,7 +321,7 @@ Hecho en el PC también: 4g, el motor y la pantalla (vídeos encima del vídeo),
 **Orden desde el 30-dic, pedido por Bruno.** Amplía lo que ya había; no son bloques nuevos:
 1. Cerrar los subtítulos (4s) en el simulador: hecho (52733052012).
 2. Vídeo: transiciones (4h) y efectos (apartado 4.2); después, animaciones de textos y capas (bloque 5), croma (4i) y 4j.
-3. Diseño y foto: plantillas y herramientas para postales, invitaciones, carteles y logos editables (F4), con lo que necesiten de F1, F2 y F3. Se reutilizan capas, textos, formas y catálogo. **Primera parte hecha en el PC:** texto en curva, 12 logos con «Crear un logo», 4 postales, 4 invitaciones y 4 carteles. Quedan mezclas entre capas de foto, dibujo a mano, código QR y estilo por palabra.
+3. Diseño y foto: plantillas y herramientas para postales, invitaciones, carteles y logos editables (F4), con lo que necesiten de F1, F2 y F3. Se reutilizan capas, textos, formas y catálogo. **Primera parte hecha en el PC:** texto en curva, 12 logos con «Crear un logo», 4 postales, 4 invitaciones y 4 carteles. **Segunda parte hecha en el PC:** mezclas entre capas de foto y de diseño, dibujo a mano, código QR y estilo por palabra. Falta probarlo todo en iOS.
 
 Recursos propios o con licencia compatible, sin servicios de pago. Cada entrega tiene que funcionar al guardar, deshacer y exportar, con capturas y límites. AllEdit no se da por equivalente a CapCut o Canva ni por terminado.
 

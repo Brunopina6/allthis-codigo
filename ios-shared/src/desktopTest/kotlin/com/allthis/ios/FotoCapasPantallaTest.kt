@@ -262,6 +262,16 @@ class FotoCapasPantallaTest {
         assertEquals(1f, kotlinx.coroutines.runBlocking { photoThumb(q, r) }!!.toPixelMap()[3, 3].alpha, "la de las listas sigue sin huecos")
     }
 
+    /** Donde la foto es transparente, una capa que se mezcla se queda como es, igual que en el PNG: los cuadros grises y el blanco de la miniatura no cuentan. */
+    @Test fun mezclarSobreLoTransparente() {
+        val a = ZoneArea.of(800, 600) { x, y -> if (kotlin.math.hypot(x - 400f, y - 300f) < 200) 1f else 0f }!!; val l = PhotoLayers.page(800, 600); val i = Designs.shape(l, DesignShape.RECT).copy(x = l.width * 0.12f, y = l.height * 0.15f, w = l.width * 0.2f, h = l.height * 0.2f, color = 0xFFFFFFFF, color2 = null, mix = com.allthis.ios.data.TopMix.DIFFERENCE)
+        val q = p.copy(history = p.history.push(PhotoEdit(layers = l.plus(i), zones = listOf(com.allthis.ios.data.PhotoZone(ZoneKind.SUBJECT, area = a, invert = true, fill = com.allthis.ios.data.PhotoZone.CLEAR)))), updatedAt = 2000); PhotoProjects.save(q).getOrThrow()
+        val r = androidx.compose.ui.text.font.createFontFamilyResolver(); val mini = kotlinx.coroutines.runBlocking { photoThumb(q, r) }!!.toPixelMap(); val (mx, my) = (mini.width * 0.12f).toInt() to (mini.height * 0.15f).toInt(); assertTrue(mini[mx, my].let { it.red > 0.98f && it.alpha == 1f }, "${mini[mx, my]}"); assertEquals(1f, mini[2, mini.height - 3].let { minOf(it.red, it.alpha) })
+        en { waitForIdle(); val b = onRoot().captureToImage().toPixelMap(); val c = punto(i.x, i.y); for (d in -12..12 step 4) assertTrue(b[c.x.toInt() + d, c.y.toInt()].red > 0.98f, "$d ${b[c.x.toInt() + d, c.y.toInt()]}")
+            // Los cuadros se siguen viendo alrededor.
+            val f = punto(l.width * 0.12f, l.height * 0.85f); assertTrue((-14..14).map { b[f.x.toInt() + it, f.y.toInt()].red }.let { v -> v.max() > 0.98f && v.min() in 0.8f..0.9f }) }
+    }
+
     /** Eligiendo varias: un grupo a medias se completa, mover otra la suma, y quitar la última cierra su panel. */
     @Test fun variasConGruposYArrastre() {
         var l = PhotoLayers.page(800, 600); fun en(x: Float, y: Float) { l = l.plus(Designs.shape(l, DesignShape.RECT).copy(x = l.width * x, y = l.height * y, w = 300f, h = 300f)) }
