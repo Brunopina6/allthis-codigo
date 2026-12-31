@@ -45,7 +45,7 @@ object DesignAdapt {
         fun held(lo: Float, hi: Float, total: Int, k: Float, o: Float, new: Int, s: Float): Float { val half = (hi - lo) * s / 2; val a = lo <= near; val b = hi >= total - near; return if (a && !b) lo * s + half else if (b && !a) new + (hi - total) * s - half else o + (lo + hi) / 2 * k }
         /** Lo que cruza el lienzo de lado a lado lo sigue cruzando, aunque vaya con otras cosas. */
         fun across(i: DesignItem, at: DesignItem): DesignItem {
-            if (i.kind == DesignKind.TEXT || i.rotation != 0f || i.art != null || i.code != null || i.trace != null || i.shape !in setOf(DesignShape.RECT, DesignShape.ROUND, DesignShape.LINE)) return at
+            if (i.kind == DesignKind.TEXT || i.rotation != 0f || i.cut != null || i.art != null || i.code != null || i.trace != null || i.shape !in setOf(DesignShape.RECT, DesignShape.ROUND, DesignShape.LINE)) return at
             val l = i.x - i.w / 2; val r = i.x + i.w / 2; val t = i.y - i.h / 2; val d = i.y + i.h / 2; var out = at
             if (l <= near && r >= p.width - near) { val a = edge(l, p.width, kx, ox, w); val b = edge(r, p.width, kx, ox, w); out = out.copy(x = (a + b) / 2, w = b - a) }
             if (t <= near && d >= p.height - near) { val a = edge(t, p.height, ky, oy, h); val b = edge(d, p.height, ky, oy, h); out = out.copy(y = (a + b) / 2, h = b - a) }
@@ -133,6 +133,8 @@ object DesignAdapt {
 
     private fun stiff(p: DesignPage, i: DesignItem): Boolean {
         if (i.rotation != 0f) return true
+        // Estirar el marco de un recorte cortaría su silueta.
+        if (i.cut != null) return true
         // Un texto en curva suele rodear a otra cosa: no se reparte ni se estira.
         if (i.kind == DesignKind.TEXT) return i.bent
         if (i.art != null || i.code != null || i.trace != null || i.shape.d != null || i.shape in setOf(DesignShape.ELLIPSE, DesignShape.TRIANGLE, DesignShape.STAR)) return true

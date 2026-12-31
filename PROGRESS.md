@@ -1,6 +1,16 @@
 # Progreso
 
-## 31-dic-2026 · Pedidos nuevos de Bruno, solo en los planes (nada hecho todavía)
+## 31-dic-2026 · Fotomontaje M1, primera parte: recortar una foto puesta encima (hecho en el PC)
+- **Recorrido:** en Diseño, encima de una foto o encima de un vídeo: tocar la foto → «Recortar» → «Recortar la foto». Persona, Objeto o Lo principal (lo busca el iPhone), Pintar y Borrar con el dedo, «Al revés», acercar con dos dedos o con botones, «Ver cómo queda», deshacer y rehacer → «Usar el recorte». Después, «Corregir el recorte» o «Quitar el recorte».
+- **Cómo se guarda:** la foto original no cambia. Lo que se ve es una máscara aparte en la carpeta del proyecto; cada corrección escribe otra, así que deshacer siempre encuentra la anterior. Va con las copias del proyecto. Si falta o está dañada, se avisa y no se exporta la foto entera sin decirlo.
+- **Contorno y sombra** siguen la silueta. Al recortar, lo que queda no se mueve ni cambia de tamaño.
+- **Formato:** sin subir versión: las de ahora (diseño 8, foto 5, vídeo 16) no han salido en ninguna IPA.
+- **Pruebas:** `RecortarFotoTest`, 14, y las 80 clases afectadas de AllEdit, bien. Compila para iPhone y simulador. Falta la batería completa y el simulador con esta parte. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Revisión independiente:** un fallo grave y varios menores, corregidos: cancelar una búsqueda estropeaba la siguiente, un bloqueo borraba lo marcado, «Repartir» cortaba la silueta, cancelar mientras se juntaban objetos no cancelaba, y un trozo mínimo se daba por vacío.
+- **Límites:** en el PC la búsqueda es de ejemplo; cómo recorta de verdad, la memoria (con recorte se abren a la vez la foto y su copia recortada) y la fluidez hay que verlas en el iPhone 13 Pro Max. Tocar un hueco del recorte elige el recorte. Pintar con el dedo no tiene alternativa con VoiceOver, salvo lo que busca el iPhone. Las prisas de cancelar justo mientras se juntan objetos no tienen prueba propia.
+- **Falta de M1:** llevar un recorte a otra foto o proyecto.
+
+## 31-dic-2026 · Pedidos nuevos de Bruno, en los planes
 - **AllEdit:** fotomontaje avanzado, lo primero de lo nuevo, y después vídeo profesional. En `docs/ALLEDIT_PLAN.md`, §5 y §6: qué hay, qué está a medias, qué falta y qué hay que investigar.
 - **Device Tools:** archivos, aplicaciones y control; detrás, salud. En `docs/herramientas/device-tools-cobertura.md`. Va detrás del fotomontaje.
 

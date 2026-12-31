@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.Details
 import androidx.compose.material.icons.outlined.Draw
@@ -117,6 +118,8 @@ internal class LayerView {
     var writing by mutableStateOf<Writing?>(null)
     var choosing by mutableStateOf<Choosing?>(null)
     var texting by mutableStateOf(false)
+    /** La foto que se está recortando. */
+    var cutting by mutableStateOf<Int?>(null)
     /** Se está escribiendo un código QR nuevo. */
     var coding by mutableStateOf(false)
     /** Con qué se dibuja a mano. */
@@ -250,7 +253,7 @@ internal fun LayerStrip(desk: LayerDesk, images: (String) -> androidx.compose.ui
                 LaunchedEffect(on) { if (on) withContext(ui) { near.bringIntoView() } }
                 // Tocar una parte de un conjunto lo elige entero; otra vez, solo esa parte.
                 LayerChip(if (i.kind == DesignKind.TEXT) Designs.cut(i.text.replace('\n', ' '), 40) else names[i.id].orEmpty(), names[i.id].orEmpty(), "editor-capa-${i.id}", on, i.locked, { desk.pick(i.id, whole = !(on && chosen.size > 1)) }, Modifier.bringIntoViewRequester(near)) {
-                    if (i.kind == DesignKind.TEXT) Icon(Icons.Outlined.TextFields, null, tint = AllThisColors.SageDeep, modifier = Modifier.size(22.dp)) else if (i.file != null && images(i.file) == null) Icon(AllThisIcons.Image, null, tint = AllThisColors.SageDeep, modifier = Modifier.size(22.dp)) else Canvas(Modifier.fillMaxSize().padding(3.dp)) { with(DesignDraw) { sample(i.copy(rotation = 0f), images) } }
+                    if (i.kind == DesignKind.TEXT) Icon(Icons.Outlined.TextFields, null, tint = AllThisColors.SageDeep, modifier = Modifier.size(22.dp)) else if (i.file != null && images(i.image!!.key) == null) Icon(AllThisIcons.Image, null, tint = AllThisColors.SageDeep, modifier = Modifier.size(22.dp)) else Canvas(Modifier.fillMaxSize().padding(3.dp)) { with(DesignDraw) { sample(i.copy(rotation = 0f), images) } }
                 }
             } }
         }
@@ -280,7 +283,7 @@ private fun LayerChip(label: String, says: String, tag: String, on: Boolean, fix
 
 internal fun iconOf(t: ItemTool, i: DesignItem): ImageVector = when (t) {
     ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) AllThisIcons.Edit else if (i.kind == DesignKind.IMAGE) AllThisIcons.Image else if (i.code != null) AllThisIcons.Qr else if (i.trace != null) Icons.Outlined.Draw else Icons.Outlined.Category
-    ItemTool.FONT -> Icons.Outlined.FontDownload; ItemTool.COLOR -> Icons.Outlined.Palette; ItemTool.SIZE -> Icons.Outlined.AspectRatio; ItemTool.PLACE -> Icons.Outlined.OpenWith
+    ItemTool.CUT -> Icons.Outlined.ContentCut; ItemTool.FONT -> Icons.Outlined.FontDownload; ItemTool.COLOR -> Icons.Outlined.Palette; ItemTool.SIZE -> Icons.Outlined.AspectRatio; ItemTool.PLACE -> Icons.Outlined.OpenWith
     ItemTool.EFFECTS -> Icons.Outlined.AutoAwesome; ItemTool.OPACITY -> Icons.Outlined.Opacity; ItemTool.STYLE -> AllThisIcons.Star; ItemTool.MIX -> Icons.Outlined.InvertColors; ItemTool.WORDS -> Icons.Outlined.FormatColorText
 }
 

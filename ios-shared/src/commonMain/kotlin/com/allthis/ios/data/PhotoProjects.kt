@@ -242,7 +242,7 @@ object PhotoProjects {
     fun dropUnused(id: String, saved: EditHistory) {
         if (!safeId(id) || PhotoExporter.busy || PhotoBacks.state.value.adding == id) return
         val used = saved.photos + unsaved[id]?.history?.photos.orEmpty()
-        AppDisk.list(dir(id)).map { it.path.substringAfterLast('/') }.filter { it.startsWith(ZonePhoto.PREFIX) && it !in used }.forEach { AppDisk.delete(dir(id) + "/" + it); AppDisk.delete(proxy(id, it)) }
+        AppDisk.list(dir(id)).map { it.path.substringAfterLast('/') }.filter { (it.startsWith(ZonePhoto.PREFIX) || PhotoCuts.spare(it)) && it !in used }.forEach { AppDisk.delete(dir(id) + "/" + it); AppDisk.delete(proxy(id, it)) }
     }
     /** Una que no se ha llegado a poner. */
     fun dropBack(id: String, f: ZonePhoto) { if (safeId(id) && f.safe) AppDisk.delete(dir(id) + "/" + f.file) }

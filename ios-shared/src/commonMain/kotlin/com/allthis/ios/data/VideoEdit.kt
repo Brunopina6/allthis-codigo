@@ -225,7 +225,7 @@ data class VideoHistory(val states: List<VideoEdit> = listOf(VideoEdit()), val a
     fun redo() = if (canRedo) copy(at = at + 1) else this
     fun each(f: (VideoEdit) -> VideoEdit) = copy(states = states.map(f))
     /** Los archivos que usa algún paso: los demás se pueden quitar. */
-    val files: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.clips.map { it.file } + e.tops.map { it.clip.file } + e.sounds.map { it.file } + e.layers?.page?.items.orEmpty().flatMap { i -> listOfNotNull(i.file) + i.own?.faces.orEmpty().map { it.file } } }
+    val files: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.clips.map { it.file } + e.tops.map { it.clip.file } + e.sounds.map { it.file } + e.layers?.page?.items.orEmpty().flatMap { i -> listOfNotNull(i.file, i.cut) + i.own?.faces.orEmpty().map { it.file } } }
     /** Las capas de cada paso. */
     internal val pages: List<DesignPage> get() = states.mapNotNull { it.layers?.page }
     fun sane(sources: List<VideoSource>, audios: List<VideoAudio> = emptyList()) = if (states.isEmpty()) VideoHistory() else VideoHistory(states.map { it.sane(sources, audios) }, at.coerceIn(0, states.size - 1))

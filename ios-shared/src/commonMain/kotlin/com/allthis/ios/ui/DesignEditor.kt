@@ -143,6 +143,8 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     var writing by remember(id) { mutableStateOf(draft?.let { d -> base().item(d.item).let { i -> Writing(i?.id, i?.text.orEmpty(), d.text) } }) }
     /** Se está eligiendo un elemento del catálogo. */
     var choosing by rememberField<Choosing?>(null, false, id)
+    /** La foto que se está recortando. */
+    var cutting by rememberField<Int?>(null, false, id)
     /** Se está eligiendo un texto con diseño. */
     var texting by rememberField(false, false, id)
     /** Se está viendo cómo queda de vídeo. */
@@ -288,6 +290,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
             choosing = null; if (old == null) add(Designs.shape(base(), s)) else now { p -> p.edit(old.id) { Designs.swap(p, it, s) } }
         }, { a -> choosing = null; if (old == null) add(Designs.art(base(), a)) else now { p -> p.edit(old.id) { Designs.swap(it, a) } } }) { choosing = null }
     }
+    cutting?.let(base()::item)?.takeIf { it.kind == DesignKind.IMAGE && !it.empty && !it.locked }?.let { i -> return CutScreen(id, i, { cutting = null }) { f -> cutting = null; now { p -> p.edit(i.id, f) } } }
     if (texting) return DesignTextsScreen(page, used, { name, l ->
         texting = false; commit()
         val (p, new) = base().receive(l.map { DesignDraw.fitted(Designs.sane(it), measurer) })
@@ -366,7 +369,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                         page, item, base().item(item.id) ?: item, used, tool, { tool = it }, { f -> change(setOf(item.id), f) }, { commit() }, { writing = Writing(item.id, item.text) },
                         duplicate = { commit(); val (p, copies) = base().duplicated(selected); commit(p); selected = copies },
                         delete = { now { it.minus(item.id) }; selected = emptySet() },
-                        wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onSwap = { commit(); choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) },
+                        wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onSwap = { commit(); choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) }, onCut = { commit(); cutting = item.id },
                     )
                     if (selected.isEmpty() && kit?.dresses == true) SubtleButton("Poner mi estilo en todo el diseño", {
                         val was = project.history

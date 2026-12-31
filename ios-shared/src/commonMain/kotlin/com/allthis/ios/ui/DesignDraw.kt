@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.PathOperation
+import com.allthis.ios.data.ThingsView
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -230,7 +232,7 @@ internal object DesignDraw {
         fun DrawScope.whole() {
             // En curva las letras pueden pisarse: la opacidad se pone al conjunto, para que no se noten las juntas.
             if (i.edge <= 0 && (!i.bent || i.opacity >= 1)) { marks(i, texts); return core(i, images, texts, k, hole) }
-            fun DrawScope.both(x: DesignItem) { marks(x, texts); if (x.edge > 0) rim(x, texts); core(x, images, texts, k, hole) }
+            fun DrawScope.both(x: DesignItem) { marks(x, texts); if (x.edge > 0) rim(x, images, texts); core(x, images, texts, k, hole) }
             if (i.opacity < 1) layer(area, Paint().apply { alpha = i.opacity }) { both(i.copy(opacity = 1f)) } else both(i)
         }
         fun DrawScope.soft() = if (i.soft > 0) layer(area, blurPaint(sigma(i.soft * i.unit))) { whole() } else whole()
@@ -247,16 +249,40 @@ internal object DesignDraw {
     private fun sigma(v: Float) = v.coerceIn(0f, 250f)
 
     /** El contorno, por fuera: una línea del doble de ancho que luego se tapa por dentro. */
-    private fun DrawScope.rim(i: DesignItem, texts: (DesignItem) -> TextLayoutResult) {
+    private fun DrawScope.rim(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult) {
         val c = Color(i.edgeColor); val wide = 2 * i.edge * i.unit; val a = i.art?.let(ArtShelf::find)
         when {
             i.kind == DesignKind.TEXT -> words(rim(i), texts)
             a != null -> { val kx = i.w / a.w; val ky = i.h / a.h; scale(kx, ky, Offset.Zero) { parts(a).forEach { drawPath(it.path, c, style = Stroke(wide * 2 / (kx + ky), join = StrokeJoin.Round, cap = StrokeCap.Round)) } } }
             i.trace != null -> traced(i, i.trace) { drawPath(it, c, style = Stroke(i.trace.width + wide * 2 / (i.w / i.trace.w + i.h / i.trace.h), join = StrokeJoin.Round, cap = StrokeCap.Round)) }
+            // Recortada: la línea sigue la silueta.
+            i.cut != null -> i.image?.key?.let(images)?.let { b -> val (s, x, y) = i.crop(); withTransform({ translate(x, y); scale(s, s, Offset.Zero) }) { drawPath(silhouette(i, i.cut, b, Rect(Offset(-x / s, -y / s), Size(i.w / s, i.h / s))), c, style = Stroke(wide / s, join = StrokeJoin.Round, cap = StrokeCap.Round)) } }
             // Una foto puede tener partes transparentes: la mitad de dentro de la línea se vería a través. Queda un píxel debajo para que no haya junta.
             i.kind == DesignKind.IMAGE -> clipPath(Path().apply { val m = maxOf(1f, minOf(i.w, i.h) * 0.004f); addPath(outline(i.shape, Size(maxOf(1f, i.w - 2 * m), maxOf(1f, i.h - 2 * m))), Offset(m, m)) }, ClipOp.Difference) { drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT) StrokeJoin.Miter else StrokeJoin.Round)) }
             i.art == null -> drawPath(outline(i.shape, Size(i.w, i.h)), c, style = Stroke(wide, join = if (i.shape == DesignShape.RECT || i.shape == DesignShape.LINE) StrokeJoin.Miter else StrokeJoin.Round))
         }
+    }
+
+    /** Las últimas siluetas, en puntos de su foto. Se cambia la tabla entera, como en [ready]. */
+    @Volatile private var cuts = emptyMap<String, Path>()
+    /** Y la última que se sale de su marco, ya cortada por él. */
+    @Volatile private var trimmed: Pair<Any, Path>? = null
+    private fun silhouette(i: DesignItem, cut: String, b: ImageBitmap, frame: Rect): Path {
+        val all = cuts[cut] ?: line(b, i.fileW.toFloat(), i.fileH.toFloat()).also { cuts = (if (cuts.size < 40) cuts else emptyMap()) + (cut to it) }
+        if (i.shape == DesignShape.RECT) { val o = all.getBounds(); if (o.left >= frame.left - 1 && o.top >= frame.top - 1 && o.right <= frame.right + 1 && o.bottom <= frame.bottom + 1) return all }
+        val key = listOf(cut, frame, i.shape); trimmed?.let { (k, p) -> if (k == key) return p }
+        return Path.combine(PathOperation.Intersect, all, Path().apply { addPath(outline(i.shape, frame.size), frame.topLeft) }).also { trimmed = key to it }
+    }
+    /** El borde de lo que se ve de [b], a la medida de una foto de [w] × [h]. */
+    private fun line(b: ImageBitmap, w: Float, h: Float): Path {
+        val k = minOf(1f, 640f / maxOf(b.width, b.height)); val sw = (b.width * k).roundToInt().coerceAtLeast(1); val sh = (b.height * k).roundToInt().coerceAtLeast(1); val px = IntArray(sw * sh)
+        val small = ImageBitmap(sw, sh); Canvas(small).drawImageRect(b, dstSize = IntSize(sw, sh), paint = Paint().apply { filterQuality = FilterQuality.Medium }); small.readPixels(px); small.release()
+        return Path().apply { fillType = PathFillType.EvenOdd; ThingsView.outline(sw, sh) { x, y -> x in 0 until sw && y in 0 until sh && px[y * sw + x] ushr 24 >= 128 }.filter { it.size >= 24 }.forEach { l ->
+            val n = l.size / 2
+            fun x(j: Int) = l[j % n * 2] * w
+            fun y(j: Int) = l[j % n * 2 + 1] * h
+            // De mitad a mitad de cada tramo, en curva: sin escalones.
+            moveTo((x(0) + x(1)) / 2, (y(0) + y(1)) / 2); for (j in 1..n) quadraticTo(x(j), y(j), (x(j) + x(j + 1)) / 2, (y(j) + y(j + 1)) / 2); close() } }
     }
 
     /** Las letras de [i], rectas o cada una en su sitio de la curva. [emoji]: solo los emojis o solo lo demás. */
@@ -289,7 +315,7 @@ internal object DesignDraw {
                 clipPath(keep, ClipOp.Difference) { drawRect(color, area.topLeft, area.size, blendMode = BlendMode.SrcIn) }
                 drawIntoCanvas { it.restore() }
             }
-            DesignKind.IMAGE -> i.file?.let(images)?.let {
+            DesignKind.IMAGE -> i.image?.key?.let(images)?.let {
                 // Reducir mucho con el filtro fino deja dientes de sierra; el medio promedia.
                 val (s, x, y) = i.crop(); val w = i.fileW * s; val h = i.fileH * s
                 val q = if (w * k < it.width * 0.7f) FilterQuality.Medium else FilterQuality.High

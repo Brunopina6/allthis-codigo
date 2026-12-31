@@ -46,7 +46,7 @@ internal class DesignMovieInk(private val fonts: FontFamily.Resolver) {
         val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }; val fit = if (pixels > LayerInk.IMAGE_BUDGET) sqrt(LayerInk.IMAGE_BUDGET / pixels) else 1.0; if (fit < 1) reduced = true
         try {
             // Sin una de sus fotos no se exporta: saldría un hueco sin avisar.
-            for ((f, s) in sides) images[f.file] = DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1), turn) ?: return null
+            for ((f, s) in sides) images[f.key] = DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1), turn) ?: return null
             val drawn = DesignDraw.bitmap(p, b.w, b.h, opaque = true, images = images::get) { texts.getValue(it.id) }
             return try { VideoTone.stamp(Rows(drawn), b.w, b.h).let { VideoStamp(b.x + it.x, b.y + it.y, it.w, it.h, it.px) } } finally { drawn.release() }
         } finally { images.values.forEach { it.release() } }

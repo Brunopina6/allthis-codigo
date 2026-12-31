@@ -19,6 +19,8 @@ data class ZoneArea(val w: Int, val h: Int, val data: String) {
     /** Null si el archivo está dañado: entonces no se aplica, pero tampoco se borra. */
     private val values: ByteArray? by lazy { if (w !in 1..SIDE || h !in 1..SIDE) null else unpack(data, w * h) }
     val readable: Boolean get() = values != null
+    /** Los valores, de 0 a 255, sin dejarlos en la memoria. Null si está dañado. */
+    internal fun levels(): ByteArray? = if (w !in 1..SIDE || h !in 1..SIDE) null else unpack(data, w * h)
 
     /** En un punto dado en partes del ancho y del alto de la foto. Fuera de ella, lo del borde. */
     fun at(x: Double, y: Double): Float { val d = values ?: return 0f; return smooth(x, y, w, h) { i, j -> (d[j * w + i].toInt() and 255) / 255f } }

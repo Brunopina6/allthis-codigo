@@ -447,7 +447,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 
 | Entrega | Contenido | Se apoya en |
 |---|---|---|
-| **M1** | Recortar una foto puesta encima: persona, objeto, sujeto o pincel; máscara siempre editable; llevar un recorte a otra foto | Zonas, trazos y objetos de la foto; capas |
+| **M1** | **Hecho en el PC (31-dic):** recortar una foto puesta encima, en Diseño, foto y vídeo: persona, objeto, sujeto o pincel; máscara siempre editable. **Falta:** llevar un recorte a otra foto, y el iPhone | Zonas, trazos y objetos de la foto; capas |
 | **M2** | Lazo con el dedo; borde hacia dentro o fuera, suave y sin reflejo; pincel fino con lupa para el pelo; cambiar foto o fondo sin perder el montaje | M1 |
 | **M3** | Luz y color por capa; perspectiva; sombra en el suelo, de contacto y reflejo | Color y perspectiva de la foto; sombras |
 | **M4** | Clonar con pincel | Trazos |

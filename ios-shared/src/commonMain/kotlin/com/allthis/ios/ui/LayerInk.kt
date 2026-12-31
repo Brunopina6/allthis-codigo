@@ -52,7 +52,7 @@ internal class LayerInk(private val fonts: FontFamily.Resolver, private val budg
         return { a: InkArea ->
             val sides = DesignImages.sides(p, PhotoLayers.place(p, a.fullW, a.fullH).k); val pixels = sides.entries.sumOf { (f, s) -> val k = s.toDouble() / maxOf(f.width, f.height); f.width * k * (f.height * k) }
             val fit = if (pixels > budget) sqrt(budget / pixels) else 1.0; val images = mutableMapOf<String, ImageBitmap>()
-            if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1))?.let { images[f.file] = it } != null }) Inked(p.mixes().map { (l, m) -> InkPart(InkRows(p.copy(items = l), a, texts, images::get), m) }, listOfNotNull(odd, if (fit < 1) "Las fotos puestas encima se han reducido un poco para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }) else null
+            if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1))?.let { images[f.key] = it } != null }) Inked(p.mixes().map { (l, m) -> InkPart(InkRows(p.copy(items = l), a, texts, images::get), m) }, listOfNotNull(odd, if (fit < 1) "Las fotos puestas encima se han reducido un poco para que quepan en la memoria." else null).joinToString(" ").ifEmpty { null }) else null
         } to null
     }
     /** Píxeles de fotos abiertas a la vez, menos que en un diseño: aquí la foto de debajo también ocupa. */
@@ -89,14 +89,14 @@ internal class VideoLayerInk(private val fonts: FontFamily.Resolver) : VideoInk 
         fun piece(id: Int, w: Int, h: Int, by: MovePart?): VideoPiece? { val i = p.item(id) ?: return null; val s = small[id] ?: 1f; val fw = (w * s).roundToInt().coerceAtLeast(1); val fh = (h * s).roundToInt().coerceAtLeast(1); val at = PhotoLayers.place(p, fw, fh)
             val (a, b) = extent(i); val x0 = floor(at.left + (i.x - a) * at.k).toInt() - 1; val y0 = floor(at.top + (i.y - b) * at.k).toInt() - 1; val x1 = ceil(at.left + (i.x + a) * at.k).toInt() + 1; val y1 = ceil(at.top + (i.y + b) * at.k).toInt() + 1
             val area = InkArea(fw, fh, x0, y0, x1 - x0, y1 - y0); val images = mutableMapOf<String, ImageBitmap>(); val q = p.copy(items = listOf(i))
-            try { val (sides, fit) = needs(listOf(id), fw, fh); if (sides.any { (f, n) -> DesignImages.load(folder, f, (n * fit).toInt().coerceAtLeast(1), "-video")?.also { images[f.file] = it } == null }) return null
+            try { val (sides, fit) = needs(listOf(id), fw, fh); if (sides.any { (f, n) -> DesignImages.load(folder, f, (n * fit).toInt().coerceAtLeast(1), "-video")?.also { images[f.key] = it } == null }) return null
                 val k = at.k / s; val two = halves[id]; val cuts = texts[id]?.let { TextCuts.of(i, it, by, two != null) }.orEmpty(); val each = if (two != null && cuts.any { it.half > 0 }) two.map { texts + (id to it) } else listOf(texts)
                 return VideoPiece(each.map { t -> VideoTone.stamp(InkRows(q, area, t, images::get), area.w, area.h).let { VideoStamp(it.x + x0, it.y + y0, it.w, it.h, it.px) } }, 1 / s, (at.left + i.x * at.k) / s, (at.top + i.y * at.k) / s, i.rotation, cuts.map { it.times(k) }, (i.w / 2 + i.reach) * k, (i.h / 2 + i.reach) * k)
             } finally { images.values.forEach { it.release() } } }
         return VideoDraw(::piece) { ids: List<Int>, w: Int, h: Int ->
             // Solo las de este tramo, y se sueltan al acabar el dibujo: el vídeo también ocupa.
             val (sides, fit) = needs(ids, w, h); val images = mutableMapOf<String, ImageBitmap>()
-            try { if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1), "-video")?.let { images[f.file] = it } != null }) VideoTone.stamp(InkRows(p.copy(items = p.items.filter { it.id in ids } + ids.flatMap { lines[it].orEmpty() }), InkArea(w, h), texts, images::get), w, h) else null }
+            try { if (sides.all { (f, s) -> DesignImages.load(id, f, (s * fit).toInt().coerceAtLeast(1), "-video")?.let { images[f.key] = it } != null }) VideoTone.stamp(InkRows(p.copy(items = p.items.filter { it.id in ids } + ids.flatMap { lines[it].orEmpty() }), InkArea(w, h), texts, images::get), w, h) else null }
             finally { images.values.forEach { it.release() } }
         } to odd
     }
@@ -113,7 +113,7 @@ internal suspend fun photoThumb(p: PhotoProject, fonts: FontFamily.Resolver, cle
     val l = p.history.current.layers ?: return bare
     if (l.items.any { it.art != null }) ArtShelf.load()
     val seen = l.copy(items = l.items.filter { i -> i.art == null || ArtShelf.find(i.art) != null }); val texts = DesignExport.texts(seen, fonts); val f = PhotoLayers.place(seen, bare.width, bare.height)
-    val images = mutableMapOf<String, ImageBitmap>(); for ((q, s) in DesignImages.sides(seen, f.k)) PhotoRenders.one { DesignImages.load(p.id, q, s) }?.let { images[q.file] = it }
+    val images = mutableMapOf<String, ImageBitmap>(); for ((q, s) in DesignImages.sides(seen, f.k)) PhotoRenders.one { DesignImages.load(p.id, q, s) }?.let { images[q.key] = it }
     val out = ImageBitmap(bare.width, bare.height)
     CanvasDrawScope().draw(Density(1f, 1f), LayoutDirection.Ltr, Canvas(out), Size(bare.width.toFloat(), bare.height.toFloat())) {
         drawImage(bare); withTransform({ translate(f.left, f.top); scale(f.k, f.k, Offset.Zero) }) { with(DesignDraw) { loose(seen, f.k, images::get) { texts.getValue(it.id) } } }

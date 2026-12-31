@@ -16,9 +16,12 @@ data class DesignProject(val id: String, val name: String, val createdAt: Long, 
 
 data class DesignEntry(val id: String, val project: DesignProject?, val problem: String?)
 
-/** Una imagen ya copiada a la carpeta de un diseño. */
+/** Una imagen ya copiada a la carpeta de un diseño. [cut]: qué parte se ve, si está recortada ([PhotoCuts]). */
 @Serializable
-data class DesignImage(val file: String, val width: Int, val height: Int)
+data class DesignImage(val file: String, val width: Int, val height: Int, val cut: String? = null) {
+    /** La misma foto entera y recortada son dos dibujos distintos. */
+    val key: String get() = if (cut == null) file else "$file|$cut"
+}
 
 /**
  * Diseños en Documentos/disenos/<id>/: `proyecto.json` (guardado atómico) y `img-….<ext>`, copias exactas de las fotos añadidas. Mismas
@@ -115,7 +118,7 @@ object DesignProjects {
         if (h.steps.any { s -> s.at !in s.pages.indices || s.pages.any { it !in h.states.indices } || s.pages.map { h.states[it].pid }.let { it.toSet().size != it.size } }) return null
         val pages = h.states.map { p ->
             if (Designs.sizeProblem(p.width, p.height) != null || p.items.map { it.id }.let { ids -> ids.toSet().size != ids.size }) return null
-            if (p.items.any { i -> i.kind == DesignKind.IMAGE && !i.empty && (!safeFile(i.file!!) || i.fileW <= 0 || i.fileH <= 0) }) return null
+            if (p.items.any { i -> i.kind == DesignKind.IMAGE && !i.empty && (!safeFile(i.file!!) || i.fileW <= 0 || i.fileH <= 0 || i.cut?.let(PhotoCuts::safe) == false) }) return null
             if (p.items.any { it.own?.safe == false }) return null
             p.copy(items = p.items.map(Designs::sane), time = p.time?.coerceIn(DesignMovie.LEAST, DesignMovie.MOST), pass = p.pass?.clamped())
         }
@@ -182,7 +185,7 @@ object DesignProjects {
         val half = dir(HALF)
         cleanHalf()
         val copy = fresh(Designs.cut(p.name, 57 - what.length) + " ($what)", pages, now)
-        val files = pages.flatMap { it.items }.mapNotNull { it.file }.distinct()
+        val files = pages.flatMap { it.items }.flatMap { listOfNotNull(it.file, it.cut) }.distinct()
         val ok = files.all { AppDisk.copy(path(p.id, it), "$half/$it") } && files.all { AppDisk.move("$half/$it", path(copy.id, it)) } && write(copy).isSuccess
         if (ok) return Result.success(copy)
         cleanHalf(); delete(copy.id)

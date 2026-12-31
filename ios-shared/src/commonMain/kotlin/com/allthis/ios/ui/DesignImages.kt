@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -17,12 +18,14 @@ import com.allthis.ios.data.AppDisk
 import com.allthis.ios.data.DesignImage
 import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignProjects
+import com.allthis.ios.data.PhotoCuts
 import com.allthis.ios.data.PhotoEdit
 import com.allthis.ios.data.PhotoEngine
 import com.allthis.ios.data.PhotoGeometry
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import com.allthis.ios.data.VideoProjects
+import com.allthis.ios.data.ZoneArea
 import com.allthis.ios.data.ZonePhoto
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -32,16 +35,29 @@ import kotlin.math.roundToInt
 /** Las imágenes de un diseño o las capas de una foto, abiertas al tamaño que hace falta y no más. */
 internal object DesignImages {
     /** Las de [p] y el lado mayor (contando lo que recorta el marco), en píxeles, con el que se ven si el diseño se dibuja a escala [k]. Nunca más que el original. */
-    fun sides(p: DesignPage, k: Float): Map<DesignImage, Int> = p.items.filter { it.file != null }.groupBy { DesignImage(it.file!!, it.fileW, it.fileH) }
+    fun sides(p: DesignPage, k: Float): Map<DesignImage, Int> = p.items.filter { it.file != null }.groupBy { it.image!! }
         .mapValues { (f, l) -> ceil(l.maxOf { maxOf(it.fileW, it.fileH) * it.crop().first } * k).toInt().coerceIn(1, maxOf(f.width, f.height)) }
 
     // El nombre dice de quién es: las de un proyecto de foto o de vídeo empiezan de otra manera.
     private fun path(id: String, f: DesignImage) = if (f.file.startsWith(ZonePhoto.PREFIX)) (if (VideoProjects.mine(id)) VideoProjects.dir(id) + "/" + f.file else PhotoProjects.path(id, f.file)) else DesignProjects.path(id, f.file)
+    /** La carpeta donde está [f]: la de su recorte. */
+    fun folder(id: String, f: DesignImage) = path(id, f).substringBeforeLast('/')
+    /** El recorte de [f]. Null si no se puede leer. */
+    fun cut(id: String, f: DesignImage): ZoneArea? = f.cut?.let { PhotoCuts.read(folder(id, f) + "/" + it) }
     /** Está y se entiende, sin abrirla entera. */
-    fun there(id: String, f: DesignImage): Boolean = path(id, f).let { AppDisk.exists(it) && PhotoEngine.size(it) != null }
+    fun there(id: String, f: DesignImage): Boolean = path(id, f).let { AppDisk.exists(it) && PhotoEngine.size(it) != null } && (f.cut == null || cut(id, f)?.levels() != null)
 
-    /** Abre una con el lado mayor cerca de [side]. Hay que llamarla dentro de [PhotoRenders.one], o con un [turn] propio para no pisar el archivo temporal de otra. Null si no se puede leer. */
+    /** Abre una con el lado mayor cerca de [side]. Hay que llamarla dentro de [PhotoRenders.one], o con un [turn] propio para no pisar el archivo temporal de otra. Null si no se puede leer; tampoco si lo que falta es su recorte: saldría entera sin avisar. */
     fun load(id: String, f: DesignImage, side: Int, turn: String = ""): ImageBitmap? {
+        if (f.cut == null) return whole(id, f, side, turn)
+        val a = cut(id, f) ?: return null; val v = a.levels() ?: return null; val b = whole(id, f, side, turn) ?: return null; val all = IntSize(b.width, b.height); val mask = alphaImage(a.w, a.h, v)
+        return ImageBitmap(b.width, b.height).also { o ->
+            Canvas(o).run { drawImageRect(b, dstSize = all, paint = Paint()); drawImageRect(mask, dstSize = all, paint = Paint().apply { isAntiAlias = false; filterQuality = FilterQuality.Medium; blendMode = BlendMode.DstIn }) }
+            o.freeze(); b.release(); mask.release()
+        }
+    }
+
+    private fun whole(id: String, f: DesignImage, side: Int, turn: String): ImageBitmap? {
         val path = path(id, f)
         if (!AppDisk.exists(path)) return null
         if (DesignProjects.opensWhole(f.file)) {
@@ -73,13 +89,13 @@ internal class DesignPictures {
     private val sides = mutableMapOf<String, Int>()
 
     suspend fun bring(id: String, wanted: Map<DesignImage, Int>) {
-        val names = wanted.keys.map { it.file }.toSet()
+        val names = wanted.keys.map { it.key }.toSet()
         (bitmaps.keys.toSet() - names).forEach { bitmaps.remove(it); sides.remove(it) }
         missing = missing intersect names
         for ((f, side) in wanted) {
-            if ((sides[f.file] ?: 0) >= side) continue
+            if ((sides[f.key] ?: 0) >= side) continue
             val b = PhotoRenders.one { DesignImages.load(id, f, side) }
-            if (b != null) { bitmaps[f.file] = b; sides[f.file] = side; missing = missing - f.file } else if (f.file !in bitmaps) missing = missing + f.file
+            if (b != null) { bitmaps[f.key] = b; sides[f.key] = side; missing = missing - f.key } else if (f.key !in bitmaps) missing = missing + f.key
         }
     }
     fun retry() { missing = emptySet(); attempt++ }

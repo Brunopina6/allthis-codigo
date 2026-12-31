@@ -125,7 +125,7 @@ internal object DesignExport {
                 for ((f, s) in sides) {
                     if (stop()) return@one no(PhotoExport.CANCELLED)
                     // Sin una de sus imágenes no se exporta: saldría un hueco sin avisar.
-                    images[f.file] = DesignImages.load(p.id, f, (s * fit).toInt().coerceAtLeast(1)) ?: return@one no("No se puede leer una de las imágenes ${if (at.isEmpty()) "del diseño" else at.trim()}, y sin ella no se exporta. El diseño no ha cambiado.")
+                    images[f.key] = DesignImages.load(p.id, f, (s * fit).toInt().coerceAtLeast(1)) ?: return@one no("No se puede leer una de las imágenes ${if (at.isEmpty()) "del diseño" else at.trim()}, y sin ella no se exporta. El diseño no ha cambiado.")
                 }
                 if (stop()) return@one no(PhotoExport.CANCELLED)
                 val measured = texts.getValue(page.pid)

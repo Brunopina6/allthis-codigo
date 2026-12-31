@@ -10,3 +10,6 @@ internal expect fun ImageBitmap.freeze()
 
 /** Suelta ya sus píxeles, sin esperar al recolector. Solo para una imagen que nadie más usa. */
 internal expect fun ImageBitmap.release()
+
+/** Una máscara de [w] × [h], de 0 (no se ve) a 255, para dibujarla encima de otra imagen. */
+internal expect fun alphaImage(w: Int, h: Int, alpha: ByteArray): ImageBitmap

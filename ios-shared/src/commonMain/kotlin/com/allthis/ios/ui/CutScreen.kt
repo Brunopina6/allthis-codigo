@@ -1,0 +1,320 @@
+package com.allthis.ios.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.ZoomOut
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.allthis.core.designsystem.component.PrimaryButton
+import com.allthis.core.designsystem.component.ScreenTopBar
+import com.allthis.core.designsystem.component.SubtleButton
+import com.allthis.core.designsystem.icon.AllThisIcons
+import com.allthis.core.designsystem.theme.AllThisColors
+import com.allthis.ios.LocalBackOverrides
+import com.allthis.ios.OverrideBack
+import com.allthis.ios.data.AppDisk
+import com.allthis.ios.data.BrushMask
+import com.allthis.ios.data.CutBox
+import com.allthis.ios.data.CutMask
+import com.allthis.ios.data.CutStep
+import com.allthis.ios.data.DesignItem
+import com.allthis.ios.data.PageZoom
+import com.allthis.ios.data.PhotoCuts
+import com.allthis.ios.data.PhotoEdit
+import com.allthis.ios.data.PhotoEngine
+import com.allthis.ios.data.PhotoFinder
+import com.allthis.ios.data.PhotoGeometry
+import com.allthis.ios.data.PhotoProjects
+import com.allthis.ios.data.PhotoRenders
+import com.allthis.ios.data.PhotoThings
+import com.allthis.ios.data.Store
+import com.allthis.ios.data.StrokeMaker
+import com.allthis.ios.data.ThingsView
+import com.allthis.ios.data.ZoneStroke
+import com.allthis.ios.data.ZoneView
+import com.allthis.ios.data.cutTo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+// Fotomontaje, bloque M1: la pantalla donde se recorta una foto puesta en un diseño, encima de otra foto o de un vídeo.
+
+/** Lo que está haciendo la pantalla. Mientras tanto no se pinta. */
+internal enum class CutJob(val says: String) {
+    OPEN("Abriendo la foto…"), PERSON("Buscando personas…"), OBJECT("Buscando objetos…"), SUBJECT("Buscando el sujeto…"), JOIN("Juntando los objetos…"), INVERT("Dando la vuelta a la selección…"), SETTLE("Un momento…"), USE("Guardando el recorte…");
+    val finds get() = this == PERSON || this == OBJECT || this == SUBJECT
+}
+
+/** El recorte a medias de [item], de [id]. Hasta «Usar el recorte» no cambia nada en el proyecto. */
+@Stable
+internal class CutDesk(val id: String, val item: DesignItem) {
+    val photo = item.image!!.copy(cut = null)
+    var shot by mutableStateOf<ImageBitmap?>(null)
+    private var steps by mutableStateOf(listOf(CutStep())); private var at by mutableStateOf(0)
+    val now: CutStep get() = steps[at]
+    /** Con el trazo que se está pintando. */
+    var live by mutableStateOf<CutStep?>(null)
+    /** Lo que se ve de la foto ahora, en pequeño. */
+    var mask by mutableStateOf<ImageBitmap?>(null)
+    var job by mutableStateOf<CutJob?>(CutJob.OPEN); private set
+    /** Qué ha fallado y por qué. */
+    var failed by mutableStateOf<Pair<CutJob, String>?>(null)
+    var note by mutableStateOf<String?>(null)
+    var erase by mutableStateOf(false); var size by mutableStateOf(0.045f); var soft by mutableStateOf(0.3f)
+    /** Ver solo lo que quedará, sin lo demás en tenue. */
+    var result by mutableStateOf(false)
+    var view by mutableStateOf<PageZoom?>(null)
+    var things by mutableStateOf(ThingsUi()); private set
+    val canUndo get() = at > 0; val canRedo get() = at < steps.lastIndex
+    /** Hay algo que se perdería al salir. */
+    val changed get() = at > 0
+    /** Ya se ha leído el recorte que tenía: al volver tras un bloqueo solo falta la foto. */
+    var opened = false; private set
+    fun open(s: CutStep) { steps = listOf(s); at = 0; opened = true }
+    /** Al volver a verse. */
+    fun wake() { if (shot == null && job == null) job = CutJob.OPEN }
+    /** Deja de verse, quizá solo mientras AllThis está bloqueada: lo marcado se conserva y lo que ocupa mucho se vuelve a abrir. */
+    fun rest() { live = null; job = null; shot = null; mask = null; things.stop() }
+    /** Se ha acabado con él. */
+    fun end() { steps = listOf(CutStep()); at = 0; things = ThingsUi() }
+    fun push(s: CutStep) { live = null; note = null; if (s == now) return; var l = (steps.take(at + 1) + s).takeLast(MOST)
+        // Cada selección entera ocupa unos megas: se olvidan las más antiguas.
+        while (l.mapNotNull { it.base }.distinctBy { it.data }.size > AREAS) l = l.drop(1)
+        steps = l; at = l.lastIndex; if (s.strokes.size > CROWD) start(CutJob.SETTLE) }
+    /** Lo mismo con otra forma de guardarlo: no es un paso. */
+    fun settle(s: CutStep) { steps = steps.mapIndexed { i, o -> if (i == at) s else o } }
+    fun undo() { if (canUndo) { at--; failed = null } }
+    fun redo() { if (canRedo) { at++; failed = null } }
+    fun start(j: CutJob) { failed = null; note = null; things.stop(); job = j }
+    fun fail(j: CutJob, why: String) { failed = j to why }
+    fun stop() { job = null }
+    /** Se conserva lo elegido hasta juntarlo. */
+    fun joining() { failed = null; note = null; job = CutJob.JOIN }
+    private companion object { const val MOST = 60; const val AREAS = 12; /** Con tantos trazos seguidos, pintar iría a tirones: se juntan. */ const val CROWD = ZoneStroke.LIMIT / 2 }
+}
+
+private val plain = PhotoEdit()
+
+/** Hace lo que pide [CutDesk.job], siempre fuera del hilo de la pantalla. */
+@Composable
+private fun CutWork(d: CutDesk, use: (String, CutBox) -> Unit) {
+    val main = LocalUiContext.current; val put by rememberUpdatedState(use); val w = d.photo.width; val h = d.photo.height
+    LaunchedEffect(d, d.job) { val j = d.job ?: return@LaunchedEffect; withContext(main) {
+        when (j) {
+            CutJob.OPEN -> {
+                val b = PhotoRenders.one { DesignImages.load(d.id, d.photo, 2048.coerceAtMost(max(w, h))) }
+                if (b == null) d.fail(j, "No se puede leer esta foto ahora. No ha cambiado nada.") else {
+                    val had = d.item.cut?.takeIf { !d.opened }?.let { PhotoRenders.look { DesignImages.cut(d.id, d.item.image!!)?.takeIf { it.readable } } }
+                    if (!d.opened) { d.open(CutStep(had)); if (d.item.cut != null && had == null) d.note = "No se puede leer el recorte que tenía. Puedes hacer otro o quitarlo." }
+                    d.shot = b
+                }
+            }
+            CutJob.PERSON, CutJob.SUBJECT, CutJob.OBJECT -> {
+                val had = d.things.found.takeIf { j == CutJob.OBJECT }; /* Uno por búsqueda: la que se cancela tarda en acabar y borra el suyo. */ val out = AppDisk.caches() + "/recorte-${d.id}-${Store.now()}-${(1000..9999).random()}.jpg"
+                if (had != null) d.things.begin(had) else try {
+                    val bad = PhotoRenders.one { runCatching { PhotoEngine.render(DesignImages.folder(d.id, d.photo) + "/" + d.photo.file, PhotoGeometry.plan(w, h, plain, PhotoProjects.PROXY_SIDE), 0.95f, out) }.getOrElse { "No se ha podido preparar la foto." } }
+                    if (bad != null) d.fail(j, bad)
+                    else if (j == CutJob.OBJECT) { val (t, why) = PhotoRenders.look { PhotoProjects.findThings(out) { isActive } }; if (t == null) d.fail(j, why ?: PhotoThings.NOTHING) else d.things.begin(t) }
+                    else { val (a, why) = PhotoRenders.look { PhotoProjects.findArea(out, j == CutJob.PERSON) }; if (a == null) d.fail(j, why ?: "No se ha encontrado nada.") else d.push(CutStep(a)) }
+                } finally { AppDisk.delete(out) }
+            }
+            CutJob.JOIN -> { val l = d.things.found?.areas.orEmpty(); val on = d.things.chosen.sorted(); val a = apart { PhotoThings.join(on.mapNotNull(l::getOrNull)) }; val still = d.things.adding; d.things.stop(); if (!still) Unit else if (a == null) d.fail(CutJob.OBJECT, "No se ha podido usar lo elegido.") else d.push(CutStep(a)) }
+            CutJob.INVERT -> { val s = d.now; val a = apart { CutMask(s, w, h).bake(invert = true) }; if (a == null) d.note = "Está toda la foto a la vista: al revés no quedaría nada." else d.push(CutStep(a)) }
+            CutJob.SETTLE -> { val s = d.now; apart { CutMask(s, w, h).bake() }?.let { d.settle(CutStep(it)) } }
+            CutJob.USE -> {
+                val s = d.now; val done = apart { (if (s.strokes.isEmpty()) s.base else CutMask(s, w, h).bake())?.let { a -> CutBox.of(a)?.let { a to it } } }
+                if (done == null) d.note = SMALL else {
+                    val file = apart { PhotoCuts.write(DesignImages.folder(d.id, d.photo), done.first) }
+                    if (file == null) d.fail(j, "No se ha podido guardar el recorte (¿falta espacio?). Sigue aquí: puedes reintentarlo.") else { d.stop(); put(file, done.second); return@withContext }
+                }
+            }
+        }
+        if (d.job == j) d.stop()
+    } }
+    // Los objetos encontrados, tal como se ven, y lo elegido entre ellos.
+    val t = d.things.found
+    LaunchedEffect(d, d.things.picking, t) { if (d.things.picking && t != null) withContext(main) { d.view = d.view?.zoom(0.01f); d.things.show(plain, d.things.view?.second ?: PhotoRenders.look { ThingsView.of(t, ZoneView(w, h, plain)) }) } }
+    LaunchedEffect(d, d.things.adding) { if (d.things.adding) d.joining() }
+    // Lo que se ve se rehace al pintar; si llegan varios puntos mientras tanto, solo cuenta el último.
+    LaunchedEffect(d) { withContext(main) { val k = MASK / max(w, h).toFloat(); val tw = (w * k).roundToInt().coerceAtLeast(1); val th = (h * k).roundToInt().coerceAtLeast(1)
+        snapshotFlow { d.live ?: d.now }.conflate().collect { s ->
+            val new = withContext(Dispatchers.Default) { alphaImage(tw, th, CutMask(s, w, h).alpha(tw, th)) }; val was = d.mask; d.mask = new
+            // La anterior se suelta cuando ya no se está dibujando.
+            if (was != null) { repeat(2) { withFrameNanos { } }; was.release() }
+        }
+    } }
+}
+private const val MASK = 1024
+private const val SMALL = "Lo que se ve es demasiado pequeño. Pinta un poco más."
+/** Fuera del hilo de la pantalla y sin esperar a una búsqueda cancelada, que no se puede interrumpir. */
+private suspend fun <T> apart(f: () -> T): T = withContext(Dispatchers.Default) { f() }
+
+/** Recortar la foto [item] del proyecto [id]. [use] recibe cómo cambia: el recorte nuevo, u otra vez entera. */
+@Composable
+internal fun CutScreen(id: String, item: DesignItem, onBack: () -> Unit, use: ((DesignItem) -> DesignItem) -> Unit) {
+    // Sigue tras un bloqueo de AllThis, con lo que se llevara marcado.
+    val d = rememberField(CutDesk(id, item), false, id, item.id, item.file).value; var ask by remember(d) { mutableStateOf(false) }
+    // Si mientras tanto se ha puesto otra foto en ese sitio, este recorte no es suyo.
+    fun set(file: String?, b: CutBox) { d.end(); use { if (it.file == d.photo.file) it.cutTo(file, b) else it } }
+    CutWork(d) { f, b -> set(f, b) }
+    DisposableEffect(d) { BrushMask.opened(); d.wake(); onDispose { d.rest(); BrushMask.closed() } }
+    fun leave() { if (d.things.picking) d.things.stop() else if (d.job?.finds == true) d.stop() else if (d.changed) ask = true else { d.end(); onBack() } }
+    OverrideBack { leave() }
+    if (ask) AlertDialog({ ask = false }, title = { Text("¿Salir sin usar el recorte?") }, text = { Text("Lo que has marcado se pierde. La foto se queda como estaba.") },
+        confirmButton = { TextButton({ ask = false }, Modifier.testTag("recorte-seguir")) { Text("Seguir recortando") } }, dismissButton = { TextButton({ ask = false; d.end(); onBack() }, Modifier.testTag("recorte-salir")) { Text("Salir") } })
+    Column(Modifier.fillMaxSize().testTag("recorte")) {
+        ScreenTopBar("Recortar", ::leave)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val wide = maxWidth > maxHeight * 1.25f; val most = maxHeight * 0.46f
+            val foot: @Composable () -> Unit = { if (!d.things.picking) PrimaryButton("Usar el recorte", { d.start(CutJob.USE) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("recorte-usar"), enabled = d.job == null && d.shot != null && !d.now.blank) }
+            if (wide) Row(Modifier.fillMaxSize()) { CutCanvas(d, Modifier.weight(1f).fillMaxHeight()); Column(Modifier.weight(1f).fillMaxHeight()) { if (!d.things.picking) CutTools(d); CutPanel(d, Modifier.weight(1f)) { set(null, CutBox.ALL) }; foot() } }
+            else Column(Modifier.fillMaxSize()) { CutCanvas(d, Modifier.weight(1f).fillMaxWidth()); if (!d.things.picking) CutTools(d); CutPanel(d, Modifier.heightIn(max = most)) { set(null, CutBox.ALL) }; foot() }
+        }
+    }
+}
+
+/** Deshacer, acercar y ver cómo queda: siempre a mano, debajo de la foto. */
+@Composable
+private fun CutTools(d: CutDesk) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+    val free = d.job == null && d.shot != null && !d.things.picking; val z = d.view
+    EditorAction(AllThisIcons.Undo, "Deshacer", d::undo, Modifier.testTag("recorte-deshacer"), enabled = free && d.canUndo)
+    EditorAction(AllThisIcons.Undo, "Rehacer", d::redo, Modifier.testTag("recorte-rehacer"), enabled = free && d.canRedo, mirrored = true)
+    EditorAction(Icons.Outlined.ZoomOut, "Alejar", { d.view = z?.zoom(1 / 1.6f) }, Modifier.testTag("recorte-alejar"), enabled = free && z != null && z.scale > 1f)
+    EditorAction(Icons.Outlined.ZoomIn, "Acercar", { d.view = z?.zoom(1.6f) }, Modifier.testTag("recorte-acercar"), enabled = free && z != null && z.scale < PageZoom.MOST)
+    Toggle("Ver cómo queda", d.result, "recorte-ver") { d.result = !d.result }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CutPanel(d: CutDesk, modifier: Modifier, whole: () -> Unit) = Column(modifier.verticalScroll(/* Al pasar de elegir objetos a lo demás se empieza arriba. */ key(d.things.picking) { rememberScrollState() }).padding(vertical = 6.dp).testTag("recorte-panel"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (d.things.picking) { ThingsPanel(plain, d.things, room = true); return@Column }
+    val free = d.job == null && d.shot != null; val soft = Modifier.padding(horizontal = 24.dp)
+    d.job?.takeIf { it != CutJob.SETTLE }?.let { j -> FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(20.dp), color = AllThisColors.Sage, strokeWidth = 2.dp)
+        Text(j.says, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("recorte-haciendo"))
+        if (j.finds) SubtleButton("Cancelar", d::stop, Modifier.heightIn(min = 48.dp).testTag("recorte-cancelar"))
+    } }
+    d.failed?.let { (j, why) -> Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp)) {
+        Text(why, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("recorte-error"))
+        SubtleButton("Reintentar", { d.start(j) }, Modifier.heightIn(min = 48.dp).testTag("recorte-reintentar"), enabled = d.job == null)
+    } }
+    d.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = soft.semantics { liveRegion = LiveRegionMode.Polite }.testTag("recorte-nota")) }
+    // Lo que busca el iPhone, solo donde existe.
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (PhotoFinder.available) listOf(Triple("Persona", "Buscar personas", CutJob.PERSON), Triple("Objeto", "Buscar objetos", CutJob.OBJECT), Triple("Lo principal", "Buscar lo que más destaca", CutJob.SUBJECT)).forEach { (label, says, j) ->
+            SubtleButton(label, { d.start(j) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = says }.testTag("recorte-buscar-${j.name.lowercase()}"), icon = AllThisIcons.Search, enabled = free) }
+        SubtleButton("Al revés", { d.start(CutJob.INVERT) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Al revés: ver lo que ahora no se ve" }.testTag("recorte-invertir"), icon = AllThisIcons.Swap, enabled = free)
+    }
+    ToolChips(listOf(false, true), d.erase, { if (it) "Borrar" else "Pintar" }, { if (it) "recorte-borrar" else "recorte-pintar" }, { d.erase = it })
+    Text(if (d.now.blank && d.live == null) "Pinta con el dedo lo que quieras conservar" + (if (PhotoFinder.available) ", o deja que el iPhone lo busque." else ".") else if (d.erase) "Pasa el dedo por lo que sobre. Con dos dedos acercas la foto." else "Pasa el dedo por lo que falte. Con dos dedos acercas la foto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = soft.testTag("recorte-ayuda"))
+    EditorSlider("Tamaño del pincel", d.size, ZoneStroke.MIN..0.15f, "${(d.size * 200).roundToInt()} %", d.size, "recorte-tamano", { d.size = it }, {}, reset = null, step = 0.005f)
+    EditorSlider("Borde del pincel", d.soft, 0f..1f, "${(d.soft * 100).roundToInt()} %", 0.3f, "recorte-suave", { d.soft = it }, {}, reset = null, step = 0.05f)
+    if (d.item.cut != null) SubtleButton("Quitar el recorte y ver la foto entera", whole, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("recorte-quitar"), enabled = d.job == null)
+}
+
+/** La foto entera: lo que se queda, a la vista; lo demás, en tenue. */
+@Composable
+private fun CutCanvas(d: CutDesk, modifier: Modifier) = Box(modifier.padding(horizontal = 12.dp, vertical = 4.dp).onSizeChanged { s ->
+    if (s.width > 0 && s.height > 0) { val w = s.width.toFloat(); val h = s.height.toFloat(); d.view = d.view?.resized(w, h) ?: PageZoom.whole(w, h, d.photo.width.toFloat(), d.photo.height.toFloat()) }
+}) {
+    val back = LocalBackOverrides.current; var finger by remember(d) { mutableStateOf<Offset?>(null) }
+    Canvas(Modifier.fillMaxSize().testTag("recorte-dibujo").semantics { contentDescription = "La foto que se recorta. Con un dedo se pinta lo que se queda; con dos se acerca." }.pointerInput(d) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false); if (d.job != null || d.things.picking || d.shot == null) return@awaitEachGesture
+            val s0 = d.now; val maker = StrokeMaker(d.photo.width, d.photo.height, d.size, d.soft, d.erase); var began = false; var pinch = false; var far = 0f; val near = 24.dp.toPx()
+            fun dab(o: Offset) { val z = d.view ?: return; finger = o; if (maker.add((o.x - z.x) / z.width, (o.y - z.y) / z.height)) d.live = s0.copy(strokes = s0.strokes + maker.strokes) }
+            try {
+                back.busy = true
+                do {
+                    val ev = awaitPointerEvent()
+                    // El segundo dedo suele llegar un poco después: lo poco pintado hasta entonces no cuenta.
+                    if (!pinch && far < near && ev.changes.count { it.pressed } > 1) { pinch = true; d.live = null; finger = null }
+                    if (pinch) { val c = ev.calculateCentroid(); val by = ev.calculateZoom(); val pan = ev.calculatePan(); if (c != Offset.Unspecified) d.view = d.view?.zoom(by, c.x - pan.x, c.y - pan.y, pan.x, pan.y); ev.changes.forEach { it.consume() }; continue }
+                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    if (c.pressed && c.positionChanged()) { far = max(far, (c.position - down.position).getDistance()); if (began || far > viewConfiguration.touchSlop / 2) { if (!began) dab(down.position); began = true; dab(c.position) } }
+                    c.consume(); if (!c.pressed) break
+                } while (ev.changes.any { it.pressed })
+                if (!pinch) { if (!began) dab(down.position); val s = d.live; if (s != null && d.now === s0) d.push(s) }
+            } finally { d.live = null; finger = null; back.busy = false }
+        }
+    }) {
+        val z = d.view ?: return@Canvas; val shot = d.shot ?: return@Canvas; val at = IntOffset(z.x.roundToInt(), z.y.roundToInt()); val dst = IntSize(z.width.roundToInt().coerceAtLeast(1), z.height.roundToInt().coerceAtLeast(1)); val q = FilterQuality.Medium
+        clipRect(maxOf(0f, at.x.toFloat()), maxOf(0f, at.y.toFloat()), minOf(size.width, (at.x + dst.width).toFloat()), minOf(size.height, (at.y + dst.height).toFloat())) {
+            checks()
+            if (d.things.picking) { drawImage(shot, dstOffset = at, dstSize = dst, filterQuality = q); return@clipRect }
+            if (!d.result) { drawImage(shot, dstOffset = at, dstSize = dst, filterQuality = q, alpha = 0.3f); drawRect(Color.Black, alpha = 0.25f) }
+            val m = d.mask ?: return@clipRect
+            drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint()) }
+            drawImage(shot, dstOffset = at, dstSize = dst, filterQuality = q); drawImage(m, dstOffset = at, dstSize = dst, filterQuality = FilterQuality.Low, blendMode = BlendMode.DstIn)
+            drawIntoCanvas { it.restore() }
+        }
+        finger?.let { f -> val r = d.size * max(z.width, z.height); drawCircle(Color.Black.copy(alpha = 0.45f), r, f, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, f, style = Stroke(1.5.dp.toPx())) }
+    }
+    val z = d.view
+    if (d.things.picking && z != null) with(LocalDensity.current) { ThingsOverlay(plain, d.things, Modifier.offset { IntOffset(z.x.roundToInt(), z.y.roundToInt()) }.size(z.width.toDp(), z.height.toDp())) }
+}

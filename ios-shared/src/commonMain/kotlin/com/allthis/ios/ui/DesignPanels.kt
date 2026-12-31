@@ -57,7 +57,11 @@ import com.allthis.core.designsystem.component.pressable
 import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCut
 import com.allthis.ios.data.ArtKind
+import com.allthis.ios.data.CutBox
+import com.allthis.ios.data.cutTo
 import com.allthis.ios.data.DesignAlign
 import com.allthis.ios.data.DesignArc
 import com.allthis.ios.data.bent
@@ -78,7 +82,7 @@ import kotlin.math.roundToInt
 
 // Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
 
-internal enum class ItemTool(val label: String) { CONTENT("Contenido"), FONT("Letra"), WORDS("Palabras"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), EFFECTS("Efectos"), OPACITY("Opacidad"), MIX("Mezcla"), STYLE("Estilo") }
+internal enum class ItemTool(val label: String) { CONTENT("Contenido"), CUT("Recortar"), FONT("Letra"), WORDS("Palabras"), COLOR("Color"), SIZE("Tamaño y giro"), PLACE("Posición"), EFFECTS("Efectos"), OPACITY("Opacidad"), MIX("Mezcla"), STYLE("Estilo") }
 
 @Composable
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
@@ -160,7 +164,7 @@ internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) 
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -174,18 +178,18 @@ internal fun ItemPanel(
 
     val tools = i.tools(); val t = if (tool in tools) tool else ItemTool.SIZE
     ToolChips(tools, t, { it.named(i) }, { "diseno-h-${it.name.lowercase()}" }, onTool)
-    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto)
+    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut)
 }
 
 /** Las herramientas que sirven para este objeto. */
-internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX -> mixes; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
+internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX -> mixes; ItemTool.CUT -> kind == DesignKind.IMAGE && !empty; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
 internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> if (i.code != null) "Código" else if (i.trace != null) "Trazo" else if (i.art != null) "Dibujo" else "Forma" }
 
 /** Los mandos de una herramienta. */
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit,
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit,
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     val ruler = rememberTextMeasurer()
@@ -221,6 +225,11 @@ internal fun ItemToolPanel(
         } else if (i.art != null) ArtPanel(i, onSwap) { set { it.copy(mirror = !it.mirror) } }
         else { ShapeStrip(DesignShape.entries, i.shape, { "diseno-cambiar-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
             Row(Modifier.padding(horizontal = 16.dp)) { Toggle("Espejo", i.mirror, "diseno-espejo") { set { it.copy(mirror = !it.mirror) } } } }
+        ItemTool.CUT -> {
+            DesignHint(if (i.cut == null) "Quédate solo con una persona, un objeto o lo que pintes. La foto original no cambia." else "Esta foto está recortada. Puedes corregir el recorte o volver a verla entera.", Modifier.testTag("diseno-recorte-que"))
+            SubtleButton(if (i.cut == null) "Recortar la foto" else "Corregir el recorte", onCut, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recortar"), icon = Icons.Outlined.ContentCut, enabled = /* Está llegando otra foto a este sitio. */ !adding)
+            if (i.cut != null) SubtleButton("Quitar el recorte", { set { it.cutTo(null, CutBox.ALL) } }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-quitar"), icon = AllThisIcons.Delete)
+        }
         ItemTool.FONT -> FontPanel(i, saved, change, commit)
         ItemTool.WORDS -> WordsPanel(i, used, ::set)
         ItemTool.MIX -> { ToolChips(TopMix.entries, i.mix, { it.label }, { "diseno-mezcla-${it.name.lowercase()}" }, { m -> set { it.copy(mix = m) } }); DesignHint(i.mix.what, Modifier.testTag("diseno-mezcla-que")) }

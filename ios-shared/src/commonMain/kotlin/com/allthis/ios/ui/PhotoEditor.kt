@@ -316,6 +316,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     val sheet = layers.page(); val used = listOf(sheet).usedColors(); val arts = rememberDesignArts(sheet)
     // Al 100 % se ven más puntos de cada foto puesta.
     val pictures = rememberDesignPictures(id, sheet, if (closer()) remember(edit) { com.allthis.ios.data.PhotoGeometry.plan(loaded.width, loaded.height, edit).width } else sheet.width * PhotoProjects.PREVIEW_SIDE / maxOf(sheet.width, sheet.height)); val seen: (String) -> ImageBitmap? = pictures.bitmaps::get
+    layerView.cutting?.let(layers.base()::item)?.takeIf { it.kind == com.allthis.ios.data.DesignKind.IMAGE && !it.empty && !it.locked }?.let { i -> return CutScreen(id, i, { layerView.cutting = null }) { f -> layerView.cutting = null; layers.now { p -> p.edit(i.id, f) } } }
     if (layerView.texting) return DesignTextsScreen(sheet, used, { _, l -> layerView.texting = false; layers.addAll(l) }) { layerView.texting = false }
     if (layerView.coding) CodeDialog(null, { layerView.coding = false }) { c -> layers.add(com.allthis.ios.data.DesignCode.item(layers.base(), c)) }
     val item = layers.item
@@ -407,7 +408,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                     "capa" -> if (item != null) {
                         val saved = layers.base().item(item.id) ?: item; val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, saved, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = bringing,
-                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) })
+                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id })
                     }
                     "varios" -> ManyPanel(sheet, layers.base(), layerView.selected, used, { f -> layers.now(f) }, { f -> layers.edit(f = f) }, { f -> layers.put(f(layers.base())) }, layers::done, layers::duplicate) { layers.remove(); if (layerView.selected.isEmpty()) tab = "" }
                     "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false) }, { i, up -> layers.now { it.order(i, up) } }) { i -> layers.lock(setOf(i)) }

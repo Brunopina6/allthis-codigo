@@ -193,6 +193,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
         return DesignArtScreen(if (old == null) "Añadir encima" else "Cambiar el dibujo", c.kind, { s -> done(); if (old == null) layers.add(Designs.shape(layers.base(), s)) else layers.now { p -> p.edit(old.id) { Designs.swap(p, it, s) } } },
             { a -> done(); if (old == null) layers.add(Designs.art(layers.base(), a)) else layers.now { p -> p.edit(old.id) { Designs.swap(it, a) } } }) { layerView.choosing = null }
     }
+    layerView.cutting?.let(layers.base()::item)?.takeIf { it.kind == com.allthis.ios.data.DesignKind.IMAGE && !it.empty && !it.locked }?.let { i -> return CutScreen(id, i, { layerView.cutting = null }) { f -> layerView.cutting = null; layers.now { p -> p.edit(i.id, f) } } }
     if (layerView.texting) return DesignTextsScreen(sheet, used, { _, l -> layerView.texting = false; toLayer(); layers.addAll(l) }) { layerView.texting = false }
     val item = layers.item
     Column(Modifier.fillMaxSize()) {
@@ -231,7 +232,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "animacion" -> LayerMotionPanel(desk, layers)
                     "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools(mixes = false) } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, layers.base().item(item.id) ?: item, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = adding,
-                            onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }) }
+                            onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }, onCut = { desk.pause(); desk.settle(); layerView.cutting = item.id }) }
                     "cuando" -> CaptionTimePanel(desk)
                     "letra" -> CaptionStylePanel(desk)
                     "archivo" -> CaptionFilePanel(desk, files)

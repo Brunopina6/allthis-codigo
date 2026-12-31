@@ -97,9 +97,14 @@ data class DesignItem(
     val trace: DesignTrace? = null,
     /** Palabras de un texto con un estilo distinto del resto. */
     val runs: List<DesignRun> = emptyList(),
+    /** Lo que se ve de la foto: una máscara de la carpeta del proyecto ([PhotoCuts]); null = entera. */
+    val cut: String? = null,
 ) {
     /** Lleva algo que una versión anterior de AllThis no sabría dibujar. */
-    val fresh get() = bent || mix != TopMix.NORMAL || code != null || trace != null || runs.isNotEmpty()
+    val fresh get() = bent || mix != TopMix.NORMAL || code != null || trace != null || runs.isNotEmpty() || cut != null
+
+    /** La foto que lleva, con su recorte. */
+    val image: DesignImage? get() = file?.let { DesignImage(it, fileW, fileH, cut) }
 
     /** Hueco de una plantilla que espera una foto. */
     val empty get() = kind == DesignKind.IMAGE && file == null
@@ -111,11 +116,11 @@ data class DesignItem(
     }
 
     /** Otra foto en el mismo marco, centrada. */
-    fun with(img: DesignImage) = copy(file = img.file, fileW = img.width, fileH = img.height, zoom = 1f, panX = 0f, panY = 0f)
+    fun with(img: DesignImage) = copy(file = img.file, fileW = img.width, fileH = img.height, zoom = 1f, panX = 0f, panY = 0f, cut = null)
 
     /** Sus colores se pueden cambiar. Una foto y una pegatina llevan los suyos; un código QR, aparte, para que se siga leyendo. */
     val painted get() = kind != DesignKind.IMAGE && code == null && art?.startsWith(ArtKind.STICKER.prefix) != true
-    fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> if (empty) "Hueco de foto" else "Imagen"; DesignKind.SHAPE -> if (code != null) "Código QR" else if (trace != null) "Dibujo a mano" else if (art != null) ArtShelf.find(art)?.name ?: "Dibujo" else shape.label }
+    fun title(): String = when (kind) { DesignKind.TEXT -> "Texto: ${Designs.cut(text.replace('\n', ' '), 30).ifBlank { "vacío" }}"; DesignKind.IMAGE -> if (empty) "Hueco de foto" else if (cut != null) "Recorte" else "Imagen"; DesignKind.SHAPE -> if (code != null) "Código QR" else if (trace != null) "Dibujo a mano" else if (art != null) ArtShelf.find(art)?.name ?: "Dibujo" else shape.label }
 
     /** Medio ancho y medio alto del rectángulo recto que lo contiene ya girado. */
     fun halfBounds(): Pair<Float, Float> {
@@ -258,6 +263,7 @@ object Designs {
         // Un código vacío o un trazo estropeado se quedan como están, sin dibujarse: cambiados por un rectángulo taparían el diseño y se perderían.
         code = i.code?.takeIf { i.kind == DesignKind.SHAPE }?.let { cut(it, DesignCode.MAX) },
         trace = i.trace?.takeIf { i.kind == DesignKind.SHAPE && i.code == null },
+        cut = i.cut?.takeIf { i.kind == DesignKind.IMAGE && !i.empty },
         runs = if (i.kind == DesignKind.TEXT) DesignWords.sane(i.runs, cut(i.text, MAX_TEXT)) else emptyList(),
     ).let { if (it.bend == 0f && i.bent) it.copy(room = 0f, roomFont = 0f) else it }
         // Un código que no es cuadrado o está del revés no se lee.
