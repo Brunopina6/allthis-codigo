@@ -52,6 +52,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -77,6 +81,7 @@ import com.allthis.ios.OverrideBack
 import com.allthis.ios.data.AppDisk
 import com.allthis.ios.data.BrushMask
 import com.allthis.ios.data.CutBox
+import com.allthis.ios.data.CutEdge
 import com.allthis.ios.data.CutMask
 import com.allthis.ios.data.CutStep
 import com.allthis.ios.data.DesignItem
@@ -102,13 +107,16 @@ import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-// Fotomontaje, bloque M1: la pantalla donde se recorta una foto puesta en un diseño, encima de otra foto o de un vídeo.
+// Fotomontaje, bloques M1 y M2: la pantalla donde se recorta una foto puesta en un diseño, encima de otra foto o de un vídeo.
 
 /** Lo que está haciendo la pantalla. Mientras tanto no se pinta. */
 internal enum class CutJob(val says: String) {
-    OPEN("Abriendo la foto…"), PERSON("Buscando personas…"), OBJECT("Buscando objetos…"), SUBJECT("Buscando el sujeto…"), JOIN("Juntando los objetos…"), INVERT("Dando la vuelta a la selección…"), SETTLE("Un momento…"), USE("Guardando el recorte…");
+    OPEN("Abriendo la foto…"), PERSON("Buscando personas…"), OBJECT("Buscando objetos…"), SUBJECT("Buscando el sujeto…"), JOIN("Juntando los objetos…"), INVERT("Dando la vuelta a la selección…"), LASSO("Marcando lo rodeado…"), SETTLE("Un momento…"), USE("Guardando el recorte…");
     val finds get() = this == PERSON || this == OBJECT || this == SUBJECT
 }
+
+/** Con qué se marca. */
+internal enum class CutTool(val label: String) { BRUSH("Pincel"), LASSO("Lazo"), EDGE("Borde") }
 
 /** El recorte a medias de [item], de [id]. Hasta «Usar el recorte» no cambia nada en el proyecto. */
 @Stable
@@ -125,6 +133,11 @@ internal class CutDesk(val id: String, val item: DesignItem) {
     /** Qué ha fallado y por qué. */
     var failed by mutableStateOf<Pair<CutJob, String>?>(null)
     var note by mutableStateOf<String?>(null)
+    var tool by mutableStateOf(CutTool.BRUSH)
+    /** Lo que se está rodeando, en partes de la foto: x, y, x, y… Al soltar, se marca. */
+    var loop by mutableStateOf(emptyList<Float>())
+    /** Ya rodeado y sin marcar todavía: si AllThis se bloquea a la mitad, se marca al volver. */
+    var ringed by mutableStateOf<List<Float>?>(null)
     var erase by mutableStateOf(false); var size by mutableStateOf(0.045f); var soft by mutableStateOf(0.3f)
     /** Ver solo lo que quedará, sin lo demás en tenue. */
     var result by mutableStateOf(false)
@@ -132,22 +145,31 @@ internal class CutDesk(val id: String, val item: DesignItem) {
     var things by mutableStateOf(ThingsUi()); private set
     val canUndo get() = at > 0; val canRedo get() = at < steps.lastIndex
     /** Hay algo que se perdería al salir. */
-    val changed get() = at > 0
+    val changed get() = at > 0 || lost
+    /** Se han olvidado los pasos más antiguos: aunque se deshaga todo, sigue habiendo algo marcado. */
+    private var lost by mutableStateOf(false)
     /** Ya se ha leído el recorte que tenía: al volver tras un bloqueo solo falta la foto. */
     var opened = false; private set
-    fun open(s: CutStep) { steps = listOf(s); at = 0; opened = true }
+    fun open(s: CutStep) { steps = listOf(s); at = 0; lost = false; opened = true }
     /** Al volver a verse. */
     fun wake() { if (shot == null && job == null) job = CutJob.OPEN }
     /** Deja de verse, quizá solo mientras AllThis está bloqueada: lo marcado se conserva y lo que ocupa mucho se vuelve a abrir. */
-    fun rest() { live = null; job = null; shot = null; mask = null; things.stop() }
+    fun rest() { live = null; loop = emptyList(); job = null; shot = null; mask = null; things.stop() }
     /** Se ha acabado con él. */
-    fun end() { steps = listOf(CutStep()); at = 0; things = ThingsUi() }
-    fun push(s: CutStep) { live = null; note = null; if (s == now) return; var l = (steps.take(at + 1) + s).takeLast(MOST)
+    fun end() { steps = listOf(CutStep()); at = 0; lost = false; ringed = null; things = ThingsUi() }
+    fun push(s: CutStep) { live = null; note = null; if (s == now) return; val all = steps.take(at + 1) + s; var l = all.takeLast(MOST)
         // Cada selección entera ocupa unos megas: se olvidan las más antiguas.
         while (l.mapNotNull { it.base }.distinctBy { it.data }.size > AREAS) l = l.drop(1)
-        steps = l; at = l.lastIndex; if (s.strokes.size > CROWD) start(CutJob.SETTLE) }
+        if (l.size < all.size) lost = true; steps = l; at = l.lastIndex }
+    /** Con el borde de ahora no queda nada: ese paso sobra. */
+    fun unedge() { if (at > 0) { steps = steps.filterIndexed { i, _ -> i != at }; at-- } else settle(now.copy(edge = CutEdge())) }
     /** Lo mismo con otra forma de guardarlo: no es un paso. */
     fun settle(s: CutStep) { steps = steps.mapIndexed { i, o -> if (i == at) s else o } }
+    /** El borde del paso de ahora. Mientras se ajusta es un solo paso; sin cambio, ninguno. */
+    fun edge(e: CutEdge) { live = null; val s = now.copy(edge = e); if (s == now) return
+        if (now.edge.none || at == 0) push(s) else if (e.none) { steps = steps.take(at); at-- } else { steps = steps.take(at) + s; at = steps.lastIndex } }
+    /** Hay que juntarlo todo en una máscara: al dejar de ajustar el borde, para que lo que se pinte después no se mueva con él, y con muchos trazos. */
+    val loose get() = tool != CutTool.EDGE && !now.edge.none || now.strokes.size > CROWD
     fun undo() { if (canUndo) { at--; failed = null } }
     fun redo() { if (canRedo) { at++; failed = null } }
     fun start(j: CutJob) { failed = null; note = null; things.stop(); job = j }
@@ -185,10 +207,11 @@ private fun CutWork(d: CutDesk, use: (String, CutBox) -> Unit) {
             }
             CutJob.JOIN -> { val l = d.things.found?.areas.orEmpty(); val on = d.things.chosen.sorted(); val a = apart { PhotoThings.join(on.mapNotNull(l::getOrNull)) }; val still = d.things.adding; d.things.stop(); if (!still) Unit else if (a == null) d.fail(CutJob.OBJECT, "No se ha podido usar lo elegido.") else d.push(CutStep(a)) }
             CutJob.INVERT -> { val s = d.now; val a = apart { CutMask(s, w, h).bake(invert = true) }; if (a == null) d.note = "Está toda la foto a la vista: al revés no quedaría nada." else d.push(CutStep(a)) }
-            CutJob.SETTLE -> { val s = d.now; apart { CutMask(s, w, h).bake() }?.let { d.settle(CutStep(it)) } }
+            CutJob.LASSO -> { val s = d.now; val l = d.ringed.orEmpty(); val out = d.erase; val a = apart { CutMask(s, w, h).lasso(l, out) }; d.ringed = null; if (a == null) d.note = if (out) "Así no quedaría nada a la vista." else SMALL_LOOP else d.push(CutStep(a)) }
+            CutJob.SETTLE -> { val s = d.now; val a = apart { CutMask(s, w, h).bake() }; if (a != null) d.settle(CutStep(a)) else if (s.edge.none) d.settle(CutStep()) else { d.unedge(); d.note = "Con ese borde no quedaba casi nada a la vista. Se ha dejado como estaba." } }
             CutJob.USE -> {
-                val s = d.now; val done = apart { (if (s.strokes.isEmpty()) s.base else CutMask(s, w, h).bake())?.let { a -> CutBox.of(a)?.let { a to it } } }
-                if (done == null) d.note = SMALL else {
+                val s = d.now; val done = apart { (if (s.strokes.isEmpty() && s.edge.none) s.base else CutMask(s, w, h).bake())?.let { a -> CutBox.of(a)?.let { a to it } } }
+                if (done == null) d.note = if (s.edge.none) SMALL else "Con ese borde no queda casi nada a la vista. Muévelo menos hacia dentro o suavízalo menos." else {
                     val file = apart { PhotoCuts.write(DesignImages.folder(d.id, d.photo), done.first) }
                     if (file == null) d.fail(j, "No se ha podido guardar el recorte (¿falta espacio?). Sigue aquí: puedes reintentarlo.") else { d.stop(); put(file, done.second); return@withContext }
                 }
@@ -200,9 +223,12 @@ private fun CutWork(d: CutDesk, use: (String, CutBox) -> Unit) {
     val t = d.things.found
     LaunchedEffect(d, d.things.picking, t) { if (d.things.picking && t != null) withContext(main) { d.view = d.view?.zoom(0.01f); d.things.show(plain, d.things.view?.second ?: PhotoRenders.look { ThingsView.of(t, ZoneView(w, h, plain)) }) } }
     LaunchedEffect(d, d.things.adding) { if (d.things.adding) d.joining() }
+    LaunchedEffect(d, d.loose, d.ringed, d.now, d.job, d.shot != null) { if (d.job == null && d.shot != null) { if (d.ringed != null) d.start(CutJob.LASSO) else if (d.loose) d.start(CutJob.SETTLE) } }
     // Lo que se ve se rehace al pintar; si llegan varios puntos mientras tanto, solo cuenta el último.
-    LaunchedEffect(d) { withContext(main) { val k = MASK / max(w, h).toFloat(); val tw = (w * k).roundToInt().coerceAtLeast(1); val th = (h * k).roundToInt().coerceAtLeast(1)
+    LaunchedEffect(d) { withContext(main) {
         snapshotFlow { d.live ?: d.now }.conflate().collect { s ->
+            // Mientras se arrastra el borde, con la mitad de detalle: así sigue al dedo.
+            val k = (if (d.live?.edge?.none == false) MASK / 2 else MASK) / max(w, h).toFloat(); val tw = (w * k).roundToInt().coerceAtLeast(1); val th = (h * k).roundToInt().coerceAtLeast(1)
             val new = withContext(Dispatchers.Default) { alphaImage(tw, th, CutMask(s, w, h).alpha(tw, th)) }; val was = d.mask; d.mask = new
             // La anterior se suelta cuando ya no se está dibujando.
             if (was != null) { repeat(2) { withFrameNanos { } }; was.release() }
@@ -210,6 +236,7 @@ private fun CutWork(d: CutDesk, use: (String, CutBox) -> Unit) {
     } }
 }
 private const val MASK = 1024
+private const val SMALL_LOOP = "Rodea con el dedo lo que quieras, sin levantarlo."
 private const val SMALL = "Lo que se ve es demasiado pequeño. Pinta un poco más."
 /** Fuera del hilo de la pantalla y sin esperar a una búsqueda cancelada, que no se puede interrumpir. */
 private suspend fun <T> apart(f: () -> T): T = withContext(Dispatchers.Default) { f() }
@@ -270,11 +297,30 @@ private fun CutPanel(d: CutDesk, modifier: Modifier, whole: () -> Unit) = Column
             SubtleButton(label, { d.start(j) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = says }.testTag("recorte-buscar-${j.name.lowercase()}"), icon = AllThisIcons.Search, enabled = free) }
         SubtleButton("Al revés", { d.start(CutJob.INVERT) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Al revés: ver lo que ahora no se ve" }.testTag("recorte-invertir"), icon = AllThisIcons.Swap, enabled = free)
     }
-    ToolChips(listOf(false, true), d.erase, { if (it) "Borrar" else "Pintar" }, { if (it) "recorte-borrar" else "recorte-pintar" }, { d.erase = it })
-    Text(if (d.now.blank && d.live == null) "Pinta con el dedo lo que quieras conservar" + (if (PhotoFinder.available) ", o deja que el iPhone lo busque." else ".") else if (d.erase) "Pasa el dedo por lo que sobre. Con dos dedos acercas la foto." else "Pasa el dedo por lo que falte. Con dos dedos acercas la foto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = soft.testTag("recorte-ayuda"))
-    EditorSlider("Tamaño del pincel", d.size, ZoneStroke.MIN..0.15f, "${(d.size * 200).roundToInt()} %", d.size, "recorte-tamano", { d.size = it }, {}, reset = null, step = 0.005f)
-    EditorSlider("Borde del pincel", d.soft, 0f..1f, "${(d.soft * 100).roundToInt()} %", 0.3f, "recorte-suave", { d.soft = it }, {}, reset = null, step = 0.05f)
+    ToolChips(CutTool.entries, d.tool, { it.label }, { "recorte-h-${it.name.lowercase()}" }, { d.tool = it; d.live = null })
+    if (d.tool == CutTool.EDGE) return@Column CutEdgePanel(d, free, soft)
+    val lasso = d.tool == CutTool.LASSO
+    ToolChips(listOf(false, true), d.erase, { if (it) (if (lasso) "Quitar" else "Borrar") else if (lasso) "Añadir" else "Pintar" }, { if (it) "recorte-borrar" else "recorte-pintar" }, { d.erase = it })
+    val empty = d.now.blank && d.live == null
+    Text(if (lasso) (if (d.erase) "Rodea con el dedo lo que sobre. Al soltar, se cierra solo." else "Rodea con el dedo lo que quieras conservar. Al soltar, se cierra solo.")
+        else if (empty) "Pinta con el dedo lo que quieras conservar" + (if (PhotoFinder.available) ", o deja que el iPhone lo busque." else ".") else if (d.erase) "Pasa el dedo por lo que sobre. Con dos dedos acercas la foto." else "Pasa el dedo por lo que falte. Con dos dedos acercas la foto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = soft.testTag("recorte-ayuda"))
+    if (!lasso) {
+        EditorSlider("Tamaño del pincel", d.size, ZoneStroke.MIN..0.15f, "${(d.size * 200).roundToInt()} %", d.size, "recorte-tamano", { d.size = it }, {}, reset = null, step = 0.005f)
+        EditorSlider("Borde del pincel", d.soft, 0f..1f, "${(d.soft * 100).roundToInt()} %", 0.3f, "recorte-suave", { d.soft = it }, {}, reset = null, step = 0.05f)
+    }
     if (d.item.cut != null) SubtleButton("Quitar el recorte y ver la foto entera", whole, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("recorte-quitar"), enabled = d.job == null)
+}
+
+/** Mover y suavizar el borde de todo lo marcado. Aquí el dedo solo mueve la foto. */
+@Composable
+private fun CutEdgePanel(d: CutDesk, free: Boolean, soft: Modifier) {
+    val on = free && !d.now.blank; val e = (d.live ?: d.now).edge
+    Text(if (d.now.blank) "Marca antes lo que quieras conservar." else "Hacia dentro quita el resto de fondo que se ve alrededor. Suavizar lo funde con lo que haya detrás.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = soft.testTag("recorte-ayuda"))
+    fun put(n: CutEdge) { if (on) d.live = d.now.copy(edge = n) }
+    val done = { d.live?.let { d.edge(it.edge) }; Unit }
+    val g = (e.grow / CutEdge.GROW * 100).roundToInt()
+    EditorSlider("Mover el borde", e.grow, -CutEdge.GROW..CutEdge.GROW, if (g == 0) "Sin cambio" else if (g < 0) "${-g} hacia dentro" else "$g hacia fuera", 0f, "recorte-borde", { put(e.copy(grow = if (kotlin.math.abs(it) < CutEdge.GROW / 200) 0f else it)) }, done, enabled = on, step = CutEdge.GROW / 50)
+    EditorSlider("Suavizar el borde", e.blur, 0f..CutEdge.BLUR, "${(e.blur / CutEdge.BLUR * 100).roundToInt()} %", 0f, "recorte-difuminar", { put(e.copy(blur = if (it < CutEdge.BLUR / 200) 0f else it)) }, done, enabled = on, step = CutEdge.BLUR / 50)
 }
 
 /** La foto entera: lo que se queda, a la vista; lo demás, en tenue. */
@@ -283,24 +329,27 @@ private fun CutCanvas(d: CutDesk, modifier: Modifier) = Box(modifier.padding(hor
     if (s.width > 0 && s.height > 0) { val w = s.width.toFloat(); val h = s.height.toFloat(); d.view = d.view?.resized(w, h) ?: PageZoom.whole(w, h, d.photo.width.toFloat(), d.photo.height.toFloat()) }
 }) {
     val back = LocalBackOverrides.current; var finger by remember(d) { mutableStateOf<Offset?>(null) }
-    Canvas(Modifier.fillMaxSize().testTag("recorte-dibujo").semantics { contentDescription = "La foto que se recorta. Con un dedo se pinta lo que se queda; con dos se acerca." }.pointerInput(d) {
+    Canvas(Modifier.fillMaxSize().testTag("recorte-dibujo").semantics { contentDescription = "La foto que se recorta. Con un dedo se marca; con dos se acerca." }.pointerInput(d) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false); if (d.job != null || d.things.picking || d.shot == null) return@awaitEachGesture
-            val s0 = d.now; val maker = StrokeMaker(d.photo.width, d.photo.height, d.size, d.soft, d.erase); var began = false; var pinch = false; var far = 0f; val near = 24.dp.toPx()
-            fun dab(o: Offset) { val z = d.view ?: return; finger = o; if (maker.add((o.x - z.x) / z.width, (o.y - z.y) / z.height)) d.live = s0.copy(strokes = s0.strokes + maker.strokes) }
+            val down = awaitFirstDown(requireUnconsumed = false); if (d.job != null || d.things.picking || d.shot == null || d.loose || d.ringed != null) return@awaitEachGesture
+            val s0 = d.now; val tool = d.tool; val loop = mutableListOf<Float>(); var last = Offset.Unspecified; val maker = StrokeMaker(d.photo.width, d.photo.height, d.size, d.soft, d.erase); var began = false; /* Con el borde, un dedo mueve la foto. */ var pinch = tool == CutTool.EDGE; var far = 0f; val near = 24.dp.toPx()
+            fun dab(o: Offset) { val z = d.view ?: return
+                if (tool == CutTool.LASSO) { if (last != Offset.Unspecified && (o - last).getDistance() < 3) return; last = o; loop += (o.x - z.x) / z.width; loop += (o.y - z.y) / z.height; d.loop = loop.toList(); return }
+                finger = o; if (maker.add((o.x - z.x) / z.width, (o.y - z.y) / z.height)) d.live = s0.copy(strokes = s0.strokes + maker.strokes) }
             try {
                 back.busy = true
                 do {
                     val ev = awaitPointerEvent()
                     // El segundo dedo suele llegar un poco después: lo poco pintado hasta entonces no cuenta.
-                    if (!pinch && far < near && ev.changes.count { it.pressed } > 1) { pinch = true; d.live = null; finger = null }
+                    if (!pinch && far < near && ev.changes.count { it.pressed } > 1) { pinch = true; d.live = null; d.loop = emptyList(); finger = null }
                     if (pinch) { val c = ev.calculateCentroid(); val by = ev.calculateZoom(); val pan = ev.calculatePan(); if (c != Offset.Unspecified) d.view = d.view?.zoom(by, c.x - pan.x, c.y - pan.y, pan.x, pan.y); ev.changes.forEach { it.consume() }; continue }
                     val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                     if (c.pressed && c.positionChanged()) { far = max(far, (c.position - down.position).getDistance()); if (began || far > viewConfiguration.touchSlop / 2) { if (!began) dab(down.position); began = true; dab(c.position) } }
                     c.consume(); if (!c.pressed) break
                 } while (ev.changes.any { it.pressed })
-                if (!pinch) { if (!began) dab(down.position); val s = d.live; if (s != null && d.now === s0) d.push(s) }
-            } finally { d.live = null; finger = null; back.busy = false }
+                if (!pinch && tool == CutTool.LASSO) { if (!began || loop.size < 6 || far < near / 2) d.note = SMALL_LOOP else if (d.erase && s0.blank) d.note = "Aún no hay nada marcado que quitar." else if (d.now === s0 && d.job == null) { d.note = null; d.ringed = loop.toList() } }
+                else if (!pinch) { if (!began) dab(down.position); val s = d.live; if (s != null && d.now === s0) d.push(s) }
+            } finally { if (tool != CutTool.EDGE) d.live = null; d.loop = emptyList(); finger = null; back.busy = false }
         }
     }) {
         val z = d.view ?: return@Canvas; val shot = d.shot ?: return@Canvas; val at = IntOffset(z.x.roundToInt(), z.y.roundToInt()); val dst = IntSize(z.width.roundToInt().coerceAtLeast(1), z.height.roundToInt().coerceAtLeast(1)); val q = FilterQuality.Medium
@@ -313,6 +362,10 @@ private fun CutCanvas(d: CutDesk, modifier: Modifier) = Box(modifier.padding(hor
             drawImage(shot, dstOffset = at, dstSize = dst, filterQuality = q); drawImage(m, dstOffset = at, dstSize = dst, filterQuality = FilterQuality.Low, blendMode = BlendMode.DstIn)
             drawIntoCanvas { it.restore() }
         }
+        val l = d.ringed ?: d.loop
+        if (l.size >= 4) { val p = Path().apply { for (i in 0 until l.size / 2) { val x = z.x + l[i * 2] * z.width; val y = z.y + l[i * 2 + 1] * z.height; if (i == 0) moveTo(x, y) else lineTo(x, y) } }
+            val o = Offset(z.x + l[0] * z.width, z.y + l[1] * z.height); val e = Offset(z.x + l[l.size - 2] * z.width, z.y + l.last() * z.height); val dots = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
+            for ((c, t) in listOf(Color.Black.copy(alpha = 0.55f) to 4.dp.toPx(), Color.White to 2.dp.toPx())) { drawPath(p, c, style = Stroke(t, join = StrokeJoin.Round, cap = StrokeCap.Round)); drawLine(c, e, o, t, pathEffect = dots) } }
         finger?.let { f -> val r = d.size * max(z.width, z.height); drawCircle(Color.Black.copy(alpha = 0.45f), r, f, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, f, style = Stroke(1.5.dp.toPx())) }
     }
     val z = d.view

@@ -71,23 +71,32 @@ fun DesignItem.cutTo(file: String?, b: CutBox): DesignItem {
 private const val AIR = 0.01f
 private const val LEAST = 0.201f
 
-/** Un paso del recorte: lo encontrado en la foto y, encima, lo pintado y lo borrado. */
-data class CutStep(val base: ZoneArea? = null, val strokes: List<ZoneStroke> = emptyList()) { val blank get() = base == null && strokes.none { !it.erase } }
+/** Un paso del recorte: lo encontrado en la foto; encima, lo pintado y lo borrado; y al final, su borde. */
+data class CutStep(val base: ZoneArea? = null, val strokes: List<ZoneStroke> = emptyList(), val edge: CutEdge = CutEdge()) { val blank get() = base == null && strokes.none { !it.erase } }
 
 /** Cuánto se ve de cada punto de una foto de [w] × [h] con el paso [s]: la misma cuenta que en las zonas del editor de fotos. */
 class CutMask(s: CutStep, private val w: Int, private val h: Int) {
-    private val base = s.base; private val long = max(w, h).toDouble(); private val ax = w / long; private val ay = h / long
+    private val base = s.base; private val edge = s.edge; private val long = max(w, h).toDouble(); private val ax = w / long; private val ay = h / long
     private val ink = if (s.strokes.isEmpty()) null else BrushMask.of(s.strokes, w, h)
     /** Por donde ha pasado el dedo, lo encontrado deja sitio a lo pintado. */
     private val over = if (base == null || ink == null) null else if (s.strokes.none { it.erase }) ink else BrushMask.of(s.strokes.map { if (it.erase) it.copy(erase = false) else it }, w, h)
-    fun at(x: Double, y: Double): Float { val k = base?.at(x, y) ?: 0f; val p = (ink ?: return k).at(x * ax, y * ay); return if (over == null) p else k * (1 - over.at(x * ax, y * ay)) + p }
+    /** Sin contar el cambio de borde, que necesita la máscara entera. */
+    internal fun at(x: Double, y: Double): Float { val k = base?.at(x, y) ?: 0f; val p = (ink ?: return k).at(x * ax, y * ay); return if (over == null) p else k * (1 - over.at(x * ax, y * ay)) + p }
 
     /** En pequeño, para la pantalla: 0 no se ve y 255 se ve del todo. */
-    fun alpha(tw: Int, th: Int) = ByteArray(tw * th).also { o -> for (y in 0 until th) for (x in 0 until tw) o[y * tw + x] = (at((x + 0.5) / tw, (y + 0.5) / th).coerceIn(0f, 1f) * 255).roundToInt().toByte() }
+    fun alpha(tw: Int, th: Int): ByteArray = ByteArray(tw * th).also { o -> for (y in 0 until th) for (x in 0 until tw) o[y * tw + x] = (at((x + 0.5) / tw, (y + 0.5) / th).coerceIn(0f, 1f) * 255).roundToInt().toByte() }.let { if (edge.none) it else edge.on(it, tw, th) }
 
     /** Todo junto en una máscara; con [invert], lo contrario. Null si no queda nada a la vista. */
-    fun bake(invert: Boolean = false): ZoneArea? {
-        val side = max(BrushMask.SIDE, base?.let { max(it.w, it.h) } ?: 0).coerceAtMost(ZoneArea.SIDE); val tw = (w / long * side).roundToInt().coerceAtLeast(1); val th = (h / long * side).roundToInt().coerceAtLeast(1)
-        return ZoneArea.of(tw, th) { x, y -> at((x + 0.5) / tw, (y + 0.5) / th).let { if (invert) 1 - it else it } }
+    fun bake(invert: Boolean = false): ZoneArea? = sized(max(BrushMask.SIDE, base?.let { max(it.w, it.h) } ?: 0)) { tw, th ->
+        val v = if (edge.none) null else alpha(tw, th)
+        ZoneArea.of(tw, th) { x, y -> (if (v == null) at((x + 0.5) / tw, (y + 0.5) / th) else (v[y * tw + x].toInt() and 255) / 255f).let { if (invert) 1 - it else it } }
     }
+
+    /** Todo junto, más lo rodeado con el dedo ([CutLasso]) o, con [erase], sin ello. Null si no queda nada a la vista. */
+    fun lasso(points: List<Float>, erase: Boolean): ZoneArea? = sized(ZoneArea.SIDE) { tw, th ->
+        val c = CutLasso.cover(points, tw, th); val v = alpha(tw, th)
+        ZoneArea.of(tw, th) { x, y -> val i = y * tw + x; val a = (v[i].toInt() and 255) / 255f; if (erase) a * (1 - c[i]) else a + (1 - a) * c[i] }
+    }
+    /** Con el lado mayor de [side], pero no más que la foto ni que lo que se guarda. */
+    private fun sized(side: Int, make: (Int, Int) -> ZoneArea?): ZoneArea? { val s = side.coerceAtMost(ZoneArea.SIDE).coerceAtMost(max(BrushMask.SIDE, long.toInt())); return make((w / long * s).roundToInt().coerceAtLeast(1), (h / long * s).roundToInt().coerceAtLeast(1)) }
 }

@@ -1,5 +1,13 @@
 # Progreso
 
+## 31-dic-2026 · Fotomontaje M2, primera parte: lazo y borde (hecho en el PC)
+- **Recorrido:** «Recortar» → Pincel, Lazo o Borde. Con el lazo se rodea con el dedo para añadir o quitar, y se cierra solo al soltar. En «Borde», un mando lo mete hacia dentro o lo saca, y otro lo suaviza.
+- **Cómo se hace:** todo cambia la máscara, nunca la foto. Un borde suave, como el del pelo, se mueve sin endurecerse. Los ajustes seguidos del borde son un solo paso al deshacer, y lo que se pinte después no se mueve con ellos.
+- **Pruebas:** `LazoYBordeTest`, 10, y 82 clases afectadas de AllEdit, bien. Compila para iPhone y simulador. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Revisión independiente:** ocho avisos, corregidos. El principal: un solo toque dejaba duro un borde suave.
+- **Límites:** en el PC, mover y suavizar el borde a la vez en el tamaño más grande tarda alrededor de 1,1 s al guardar; mientras se arrastra se calcula con menos detalle. Tiempo y memoria en el iPhone, sin medir. El lazo no tiene alternativa con VoiceOver; los mandos del borde, sí.
+- **Falta de M2:** quitar el color de fondo que se queda en el borde, pincel fino con lupa y cambiar la foto o el fondo sin perder el montaje.
+
 ## 31-dic-2026 · Fotomontaje M1, segunda parte: llevar un recorte a otra foto, vídeo o diseño (hecho en el PC)
 - **Recorrido:** tocar una foto recortada → «Recortar» → «Copiar el recorte». En otro proyecto, o en el mismo: «Añadir» → «Pegar recorte» (en vídeo, en la bandeja de lo de encima). Entra en el centro, con su giro, contorno, sombra y opacidad, y se puede seguir corrigiendo. Con Deshacer se quita.
 - **Qué se guarda:** una copia de la foto y de su máscara dentro de AllThis, no en el portapapeles del iPhone. Vale un día y solo la última; al copiar otra se borra la de antes, y pasado el día se borra al abrir AllThis o al ir a añadir algo. Borrar o cambiar el proyecto de origen no afecta a lo pegado.
@@ -31,7 +39,8 @@
 - **Fallo intermitente sin causa conocida:** `DisenoVideoTest.exportarDesdeLaPantalla` falló una vez al exportar un PNG (no llegó a empezar) y pasó 11 veces después. Esa parte no ha cambiado en esta entrega.
 - **Revisión independiente:** dos avisos graves, corregidos: el caso del simulador esperaba mal los fotogramas y la vista previa copiaba páginas enteras en cada fotograma. También se ha evitado volver a cargar las fotos al cambiar de página.
 - **Simulador ([52963623344](https://github.com/Brunopina6/allthis-codigo/actions/runs/52963623344), sobre `a908f33`), en rojo por tiempo:** 1.086 comprobaciones bien, 0 mal y 8 sin probar. Del diseño como vídeo, todo bien: cada página en su fotograma, y Disolver, Empujar y Círculo coinciden en 2.159 de 2.160 puntos. Pero 31 s a 1080p tardaron 1.002 s, de 126 a 526 MB, y la prueba agotó su límite antes de medir la memoria en 4K. El primer intento lo canceló GitHub por falta de Macs.
-- **Arreglo:** una página quieta se pinta una vez y sus demás fotogramas usan esa misma imagen. El caso largo pasa a la primera parte de la prueba. Compila para iOS; falta repetir el simulador.
+- **Arreglo:** una página quieta se pinta una vez y sus demás fotogramas usan esa misma imagen. El caso largo pasa a la primera parte de la prueba. Compila para iOS.
+- **Simulador repetido ([52988585763](https://github.com/Brunopina6/allthis-codigo/actions/runs/52988585763), sobre `3ddaa64`), en verde:** 1.086 bien, 0 mal y 8 sin probar (sonido a otra velocidad en la vista previa, que hay que oír en un iPhone). Los 31 s a 1080p tardan ahora 105 s en vez de 1.002, de 123 a 423 MB. En 4K, 1 s con dos vídeos, una foto y una forma encima llega a 1.692 MB: es la memoria del simulador, y hay que medirla en el iPhone 13 Pro Max. El primer intento lo canceló GitHub por falta de Macs. No incluye el fotomontaje.
 - **Batería completa sobre el arreglo (`de339f5`):** 284 clases y 3.864 pruebas; 3.859 bien, 0 mal y las mismas 5 omitidas. Después solo cambian esta nota y los planes.
 - **Límites:** sin sonido y las páginas quietas. En la vista previa el desenfoque se parece al del archivo, no es idéntico.
 - **Pendiente:** simulador, e iPhone 13 Pro Max: fluidez de la vista previa, tiempo y memoria.
