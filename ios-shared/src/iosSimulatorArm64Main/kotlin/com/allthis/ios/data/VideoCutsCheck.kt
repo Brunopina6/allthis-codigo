@@ -78,7 +78,7 @@ object VideoCutsCheck {
         private fun film(f: CaseFilm, w: Int, h: Int): VideoSource = autoreleasepool {
             val path = "$dir/${f.file}"; NSFileManager.defaultManager.removeItemAtPath(path, error = null)
             val writer = AVAssetWriter.assetWriterWithURL(NSURL.fileURLWithPath(path), fileType = AVFileTypeQuickTimeMovie, error = null)!!
-            val video = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to w, AVVideoHeightKey to h)).apply { setExpectsMediaDataInRealTime(false) }
+            val video = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = mapOf<Any?, Any?>(AVVideoCodecKey to AVVideoCodecTypeH264, AVVideoWidthKey to w, AVVideoHeightKey to h) + if (f.tagged) mapOf<Any?, Any?>(AVVideoColorPropertiesKey to mapOf<Any?, Any?>(AVVideoColorPrimariesKey to AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey to AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrixKey to AVVideoYCbCrMatrix_ITU_R_709_2)) else emptyMap()).apply { setExpectsMediaDataInRealTime(false) }
             val feed = AVAssetWriterInputPixelBufferAdaptor.assetWriterInputPixelBufferAdaptorWithAssetWriterInput(video, sourcePixelBufferAttributes = null); writer.addInput(video)
             var reader: AVAssetReader? = null; var from: AVAssetReaderTrackOutput? = null; var sound: AVAssetWriterInput? = null
             if (f.hz != null) {
@@ -159,7 +159,7 @@ object VideoCutsCheck {
                     val ready = item ?: error("la vista previa no está lista: ${problem ?: "sin respuesta"}"); var now = 0; onMain { now = player.redone }
                     // Cambiar el aspecto no la prepara otra vez; recuperarse de un fallo de iOS, sí. Con «==»: Kotlin envuelve de nuevo cada objeto de iOS.
                     check(i == 0 || now != redone || ready == first) { "la vista previa se ha preparado otra vez sin motivo" }; first = ready; redone = now
-                    var mix: AVAudioMix? = null; var look: AVVideoComposition? = null; onMain { mix = ready.audioMix; look = ready.videoComposition }
+                    var mix: AVAudioMix? = null; var look: AVVideoComposition? = null; onMain { mix = player.apart() ?: ready.audioMix; look = ready.videoComposition }
                     read(ready.asset, look, mix, ready.audioTimePitchAlgorithm)
                 }
             } finally { onMain { if (player.redone > 0) say("DATO la vista previa se ha recuperado ${player.redone} veces de un fallo de iOS"); player.release() } }

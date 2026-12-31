@@ -15,6 +15,7 @@ import com.allthis.ios.data.VideoClip
 import com.allthis.ios.data.VideoEdit
 import com.allthis.ios.data.VideoHistory
 import com.allthis.ios.data.VideoPlan
+import com.allthis.ios.data.VideoPlayer
 import com.allthis.ios.data.VideoProject
 import com.allthis.ios.data.VideoProjects
 import com.allthis.ios.data.VideoSound
@@ -44,6 +45,7 @@ import com.allthis.ios.data.lapSound
 import com.allthis.ios.data.Levelled
 import com.allthis.ios.data.VideoLevel
 import com.allthis.ios.data.VideoLift
+import com.allthis.ios.data.VideoEq
 import com.allthis.ios.data.liftOf
 import com.allthis.ios.data.loopSound
 import com.allthis.ios.data.OverPlace
@@ -161,11 +163,14 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     val clip: VideoClip? get() = edit.clips.getOrNull(current)
     fun source(c: VideoClip): VideoSource? = project.source(c.file)
 
-    val player = videoPlayer({ t -> if (playing) { at = t.coerceIn(0, project.edit.duration); tick?.invoke(t) } }, { playing = false; if (project.edit.duration - at < VideoTime.SECOND / 4) at = last }, { playing = false; viewError = it })
+    /** Al reproducir se ha visto que el ecualizador no se puede poner a algo. */
+    var untoned by mutableStateOf(false); private set
+    val player: VideoPlayer = videoPlayer({ t -> if (playing) { at = t.coerceIn(0, project.edit.duration); untoned = heedTone(); tick?.invoke(t) } }, { playing = false; if (project.edit.duration - at < VideoTime.SECOND / 4) at = last }, { playing = false; viewError = it })
     /** Quien necesita saber por dónde va justo cuando el reproductor lo dice: la voz que se graba. */
     var tick: ((Long) -> Unit)? = null
     init { show() }
 
+    private fun heedTone() = player.untoned
     fun compare(on: Boolean) { if (on == bare) return; settle(); bare = on; plan?.let(::dress) }
     private fun worn(p: VideoPlan) = if (bare) p.bare() else p
 
@@ -202,7 +207,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
         // Sin ningún trozo no hay nada que preparar, y lo de antes seguiría sonando.
         playing = false; player.pause(); at = to.coerceIn(0, last); show()
     }
-    private fun dress(p: VideoPlan) { player.look(worn(p)); if (!playing) player.seek(at.coerceAtMost(last)) }
+    private fun dress(p: VideoPlan) { player.look(worn(p)); untoned = player.untoned; if (!playing) player.seek(at.coerceAtMost(last)) }
     private fun change(e: VideoEdit, to: Long, go: Boolean = false) { val was = project.edit; val n = (was.layers?.page?.items?.size ?: 0) - (e.layers?.page?.items?.size ?: 0) + was.tops.size - e.tops.size + (was.captions?.lines?.size ?: 0) - (e.captions?.lines?.size ?: 0); jam = false
         if (n > 0 && e.clips.size < was.clips.size) taken = e to n
         put(project.history.push(e), to, go) }
@@ -318,6 +323,10 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     fun level(of: LevelOf, v: Float) { pause(); val q = levelled(of) ?: return; val own = q.on(at, frame); val t = own?.at ?: q.file(at) ?: return; val full = own == null && q.levels.size >= VideoLevel.MOST; val some = q.useful; if (full && some.size >= VideoLevel.MOST) return
         // Llenos, pero con puntos en lo recortado que aquí no cambian nada: dejan sitio.
         relevel(of) { l -> ((if (full) some else l).filter { it.at != t } + VideoLevel(t, v)).sortedBy { it.at } } }
+    // --- Ecualizador ---
+    fun toned(of: LevelOf): VideoEq = when (of) { LevelOf.SOUND -> sound?.tone; LevelOf.CLIP -> edit.clips.getOrNull(tuned)?.tone; LevelOf.TOP -> top?.clip?.tone } ?: VideoEq()
+    /** Se oye al momento; al soltar, [settle]. */
+    fun tone(of: LevelOf, f: (VideoEq) -> VideoEq) = if (toned(of).let { f(it) == it }) Unit else when (of) { LevelOf.SOUND -> tuneSound { it.copy(tone = f(it.tone ?: VideoEq())) }; LevelOf.CLIP -> tune(tuned) { it.copy(tone = f(it.tone ?: VideoEq())) }; LevelOf.TOP -> dressTop { it.copy(tone = f(it.tone ?: VideoEq())) } }
     /** Quita el punto donde va el vídeo, o [all]. */
     fun unlevel(of: LevelOf, all: Boolean = false) { settle(); pause(); val own = levelled(of)?.on(at, frame); relevel(of) { l -> if (all) emptyList() else l - setOfNotNull(own) }; settle() }
     // --- Transiciones ---

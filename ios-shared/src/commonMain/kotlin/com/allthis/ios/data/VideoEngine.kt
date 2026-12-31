@@ -18,7 +18,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
     /** La capa [id] se ve desde [start] y durante [length]. */
     data class Over(val id: Int, val start: Long, val length: Long, /** Cómo se mueve; null, quieta. */ val move: LayerMove? = null)
     /** De [from] a [to] del archivo, desde [start] y durante [length]; si es más, vuelve a empezar, y la primera vuelta entra [skip] más adentro. [ramps]: su volumen, en tramos seguidos que lo cubren entero. */
-    data class Heard(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val ramps: List<Ramp>, val skip: Long = 0) {
+    data class Heard(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val ramps: List<Ramp>, val skip: Long = 0, val tone: VideoEq? = null) {
         /** Cada vuelta. Menos de una milésima no se pone: no se oye, y puede no llegar a unas muestras. */
         val laps: List<Lap> get() { val out = mutableListOf<Lap>(); var t = 0L; var p = from + skip; if (to <= from) return out; while (t < length) { val n = min(to - p, length - t); if (n >= VideoTime.SECOND / 1000 || n == length) out += Lap(start + t, p, n); t += n; p = from }; return out }
     }
@@ -30,7 +30,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
      * De [from] a [to] del archivo, desde [start] y durante [length] en el resultado. [x], [y], [w] y [h]: dónde va, en píxeles y contando desde
      * arriba, ya girado [turns] cuartos a la derecha y, con [flip], en espejo; lo que caiga fuera no se ve. [fadeIn] y [fadeOut] son del sonido y nunca se pisan.
      */
-    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null, /** Lo que se baja al hablar: [Ducking.line]. */ val low: List<Pair<Long, Float>> = emptyList(), /** Cómo entra mientras el anterior sale; su duración es la de verdad. */ val pass: VideoPass? = null, val fx: VideoFx? = null, /** Sus puntos de volumen, contando desde que empieza. */ val level: List<Pair<Long, Float>> = emptyList()) {
+    data class Part(val file: String, val start: Long, val length: Long, val from: Long, val to: Long, val x: Float, val y: Float, val w: Float, val h: Float, val volume: Float, val turns: Int = 0, val flip: Boolean = false, val fadeIn: Long = 0, val fadeOut: Long = 0, val slope: VideoSlope? = null, val color: PhotoEdit? = null, /** Lo que se baja al hablar: [Ducking.line]. */ val low: List<Pair<Long, Float>> = emptyList(), /** Cómo entra mientras el anterior sale; su duración es la de verdad. */ val pass: VideoPass? = null, val fx: VideoFx? = null, /** Sus puntos de volumen, contando desde que empieza. */ val level: List<Pair<Long, Float>> = emptyList(), val tone: VideoEq? = null) {
         /** Va a otra velocidad. */
         val sped: Boolean get() = to - from != length
         /** Su volumen, en tramos seguidos que lo cubren entero. No basta con decir cuánto vale en cada corte: iOS iría deslizándolo de uno a otro. Entre un trozo y el siguiente, [joined]. */
@@ -43,7 +43,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
     /** Sin el color ni los efectos, para comparar. */
     fun bare() = copy(parts = parts.map { it.copy(color = null, fx = null) }, tops = tops.map { it.copy(part = it.part.copy(color = null)) })
     /** Los mismos trozos a la misma hora: solo cambia cómo se ven o se oyen, y no hay que preparar nada de nuevo. */
-    fun sameCuts(o: VideoPlan) = frame == o.frame && heard.map { it.copy(ramps = emptyList()) } == o.heard.map { it.copy(ramps = emptyList()) } && same(parts, o.parts) && same(tops.map { it.part }, o.tops.map { it.part })
+    fun sameCuts(o: VideoPlan) = frame == o.frame && heard.map { it.copy(ramps = emptyList(), tone = null) } == o.heard.map { it.copy(ramps = emptyList(), tone = null) } && same(parts, o.parts) && same(tops.map { it.part }, o.tops.map { it.part })
     private fun same(x: List<Part>, y: List<Part>) = x.size == y.size && x.indices.all { i -> val a = x[i]; val b = y[i]; a.file == b.file && a.start == b.start && a.length == b.length && a.from == b.from && a.to == b.to }
     val duration: Long get() = parts.lastOrNull()?.let { it.start + it.length } ?: 0
 
@@ -57,10 +57,13 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
         /**
          * El volumen de una pista entera, contado desde el principio del resultado, sin saltos: donde un tramo empieza justo al acabar otro, iOS puede no hacer caso del valor
          * con el que empieza e ir deslizándolo desde el anterior durante todo el tramo (medido en 52439141952; con solo dos tramos no pasa, 52462704818). Cada salto se hace en [STEP], ya dentro del tramo nuevo.
+         * Lo que va callado o sube poco a poco lleva su volumen también desde antes de sonar: si no, iOS lo deja oír entero unos 10 ms, como un chasquido (medido en 52878541568).
          */
         fun joined(l: List<Pair<Long, List<Ramp>>>): List<Ramp> { val out = mutableListOf<Ramp>()
             for ((start, ramps) in l) for (r in ramps) { val was = out.lastOrNull(); val at = start + r.at
-                if (was == null || was.at + was.length != at || was.b == r.a) out += r.copy(at = at)
+                val end = was?.let { it.at + it.length } ?: 0
+                if (at > end) { if (was == null) out += Ramp(0, at, r.a, r.a) else if (at - end <= 2 * STEP) out += Ramp(end, at - end, was.b, r.a) else { out += Ramp(end, STEP, was.b, r.a); out += Ramp(end + STEP, at - end - STEP, r.a, r.a) } }
+                if (was == null || end != at || was.b == r.a) out += r.copy(at = at)
                 else if (r.length <= 2 * STEP) out += Ramp(at, r.length, was.b, r.b)
                 else { val v = r.a + (r.b - r.a) * (STEP / r.length.toFloat()); out += Ramp(at, STEP, was.b, v); out += Ramp(at + STEP, r.length - STEP, v, r.b) } }
             return out
@@ -86,7 +89,7 @@ data class VideoPlan(val width: Int, val height: Int, val frame: Long, val parts
                 val near = if (exact != null) 2.5f * max(1f, (w / bw).toFloat()) else 2.5f
                 val fw = if (abs(w - pw) < near) w.toFloat() else pw; val fh = if (abs(h - ph) < near) h.toFloat() else ph; val into = laps[i]; val out = laps.getOrNull(i + 1) ?: 0
                 val (sound, slope) = c.swell(into, out)
-                Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, sound.up, sound.down, slope, c.color, low, if (into > 0) c.pass?.copy(length = into) else null, c.fx, c.levels.line(c.from, c.speed, c.length))
+                Part(c.file, starts[i], c.length, c.from, c.to, (w - fw) * c.cx, (h - fh) * c.cy, fw, fh, c.volume, c.turns, c.flip, sound.up, sound.down, slope, c.color, low, if (into > 0) c.pass?.copy(length = into) else null, c.fx, c.levels.line(c.from, c.speed, c.length), c.tone)
             }, e.sounds.mapNotNull { m -> m.heard(long)?.let { if (m.voice) it else it.copy(ramps = Ducking.under(it.start, it.ramps, low)) } }, kept.over(frame, kept.layers?.let { PhotoLayers.recast(it.page, w, h) }) + kept.captionOver(frame), kept.above(by, w, h, frame, low))
         }
     }
@@ -147,6 +150,8 @@ internal interface VideoPlayer {
     /** Se está grabando la voz a la vez, o ya no. Con [quiet], sin sonido: por el altavoz se colaría en el micrófono. */
     fun record(on: Boolean, quiet: Boolean)
     fun release()
+    /** No se puede poner el ecualizador a algo de lo que suena: se oye sin él. */
+    val untoned: Boolean get() = false
 }
 
 /**

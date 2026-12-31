@@ -252,7 +252,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo | Croma: probarlo en el simulador y en el iPhone; también en fotos de encima | Tabla de color con transparencia | 4i, hecho en el PC para vídeos |
 | Vídeo | Separar el sonido y sacar el audio de otro vídeo: probarlo en el simulador y en el iPhone | VideoLift | 4j, hecho en el PC |
 | Vídeo | Puntos de volumen: probarlos en el simulador y en el iPhone | VideoLevels | 4j, hecho en el PC |
-| Vídeo | Ecualizador | VideoStretch | 4j, pendiente |
+| Vídeo | Ecualizador | VideoEq | 4j, hecho en el PC; sin ejecutar en iOS |
 | Vídeo | Fotogramas clave con aceleración, títulos animados, curvas de velocidad | Encuadre, curvas y textos de Diseño | Bloque 5 |
 | Vídeo | Subtítulos a mano, con estilo y siempre editables | Texto de 4f | 4s, tras 4f |
 | Vídeo | Foto como trozo, congelar un fotograma, fondo de color o desenfocado | Fotogramas del motor; colores de Diseño | E10 |
@@ -401,7 +401,7 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Cómo:** se saca una copia en M4A; el original no se toca. A velocidad normal, con hasta un minuto más por cada lado para poder alargarlo; a otra velocidad, solo lo que suena. El formato del proyecto no cambia.
 - **Límites:** el sonido separado no sigue al trozo si luego se mueve; cuenta en el máximo de 12 audios; se comprime otra vez (AAC a 192 kb/s).
 - **Puntos de volumen:** en un trozo, un vídeo de encima o un audio; hasta 40 en cada uno. No en un audio que se repite.
-- **Falta en 4j:** ecualizador.
+- **Ecualizador:** hecho en el PC, cinco bandas y seis tonos ya hechos. Con esto 4j queda completo en el PC; falta ejecutarlo en iOS.
 
 ### 4i · Quitar un color, o croma (hecho en el PC el 30-dic; simulador e iPhone, pendientes)
 

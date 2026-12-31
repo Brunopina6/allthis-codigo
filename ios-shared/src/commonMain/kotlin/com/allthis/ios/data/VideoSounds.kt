@@ -44,8 +44,9 @@ data class VideoSound(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val rep: Long = 0, @EncodeDefault(EncodeDefault.Mode.NEVER) val skip: Long = 0,
     /** Es una voz grabada. */ @EncodeDefault(EncodeDefault.Mode.NEVER) val voice: Boolean = false,
     /** Puntos de volumen, en el tiempo del archivo. Repitiéndose no cuentan. */ @EncodeDefault(EncodeDefault.Mode.NEVER) val levels: List<VideoLevel> = emptyList(),
+    /** Su ecualizador. */ @EncodeDefault(EncodeDefault.Mode.NEVER) val tone: VideoEq? = null,
 ) {
-    fun clamped() = copy(volume = if (volume.isNaN()) 1f else volume.coerceIn(0f, 1f), fadeIn = fadeIn.coerceIn(0, VideoClip.FADE), fadeOut = fadeOut.coerceIn(0, VideoClip.FADE), start = start.coerceIn(0, FAR), slope = slope?.clamped(), levels = levels.tidyLevels()).let { if (rep <= 0 || to - from < LAP) it.copy(rep = 0, skip = 0) else it.copy(rep = rep.coerceIn(VideoClip.LEAST, ENDLESS), skip = skip.coerceIn(0, to - from - 1)) }
+    fun clamped() = copy(volume = if (volume.isNaN()) 1f else volume.coerceIn(0f, 1f), fadeIn = fadeIn.coerceIn(0, VideoClip.FADE), fadeOut = fadeOut.coerceIn(0, VideoClip.FADE), start = start.coerceIn(0, FAR), slope = slope?.clamped(), levels = levels.tidyLevels(), tone = tone?.tidy()).let { if (rep <= 0 || to - from < LAP) it.copy(rep = 0, skip = 0) else it.copy(rep = rep.coerceIn(VideoClip.LEAST, ENDLESS), skip = skip.coerceIn(0, to - from - 1)) }
     /** Lo mismo, con otro archivo. */
     internal fun onto(a: VideoAudio): VideoSound { val n = min(to - from, a.duration); val f = min(from, a.duration - n); return copy(file = a.file, from = f, to = f + n, slope = slope.takeIf { n == to - from }, levels = if (n == to - from) levels.later(f - from) else emptyList()).clamped() }
     val loops: Boolean get() = rep > 0
@@ -59,7 +60,7 @@ data class VideoSound(
     fun length(total: Long): Long = min(span, total - start).coerceAtLeast(0)
     private fun swell(total: Long) = Swell(fadeIn, fadeOut, length(total), slope)
     /** Lo que se oye. La bajada acaba donde deja de sonar, aunque el archivo siga. */
-    fun heard(total: Long): VideoPlan.Heard? { val long = length(total); return if (long <= 0) null else VideoPlan.Heard(file, start, long, from, if (loops) to else from + long, shaped(swell(total).ramps(volume), if (loops) emptyList() else levels.line(from, 1f, long)), skip) }
+    fun heard(total: Long): VideoPlan.Heard? { val long = length(total); return if (long <= 0) null else VideoPlan.Heard(file, start, long, from, if (loops) to else from + long, shaped(swell(total).ramps(volume), if (loops) emptyList() else levels.line(from, 1f, long)), skip, tone) }
     /** Los dos lados de cortar en [t] del resultado. Null si uno quedaría demasiado corto. */
     fun halves(t: Long, total: Long, id: Int): Pair<VideoSound, VideoSound>? {
         val into = t - start; if (into < VideoClip.LEAST || length(total) - into < VideoClip.LEAST) return null

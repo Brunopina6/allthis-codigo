@@ -47,10 +47,21 @@ import platform.AVFoundation.*
 import platform.CoreGraphics.CGAffineTransform
 import platform.CoreGraphics.CGAffineTransformConcat
 import platform.CoreGraphics.CGAffineTransformMake
+import platform.CoreGraphics.CGBitmapContextCreate
+import platform.CoreGraphics.CGBitmapContextCreateImage
+import platform.CoreGraphics.CGColorSpaceCreateWithName
+import platform.CoreGraphics.CGColorSpaceRelease
+import platform.CoreGraphics.CGContextDrawImage
+import platform.CoreGraphics.CGContextRelease
+import platform.CoreGraphics.CGImageAlphaInfo
+import platform.CoreGraphics.CGImageGetHeight
+import platform.CoreGraphics.CGImageGetWidth
+import platform.CoreGraphics.CGImageRef
 import platform.CoreGraphics.CGImageRelease
 import platform.CoreGraphics.CGRectApplyAffineTransform
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.CGSizeMake
+import platform.CoreGraphics.kCGColorSpaceSRGB
 import platform.CoreMedia.CMTime
 import platform.CoreMedia.CMTimeConvertScale
 import platform.CoreMedia.CMTimeMake
@@ -92,9 +103,9 @@ private fun upright(t: AVAssetTrack): Triple<CValue<CGAffineTransform>, Double, 
     return CGRectApplyAffineTransform(CGRectMake(0.0, 0.0, w, h), turn).useContents { Triple(CGAffineTransformConcat(turn, CGAffineTransformMake(1.0, 0.0, 0.0, 1.0, -origin.x, -origin.y)), size.width, size.height) }
 }
 
-/** La misma composición para ver y para exportar. [spots]: en qué pista cae cada trozo, y su imagen ya derecha. [added]: una pista por cada sonido añadido. [above]: lo mismo que [spots], para los vídeos de encima. [floors]: las pistas de sonido de unos y otros, con los puestos de los que suenan en cada una (los de encima, detrás de los trozos). */
+/** La misma composición para ver y para exportar. [spots]: en qué pista cae cada trozo, y su imagen ya derecha. [added]: las pistas de los sonidos añadidos, con los puestos de los que van en cada una: uno, o los que se siguen porque se dividió. [above]: lo mismo que [spots], para los vídeos de encima. [floors]: las pistas de sonido de unos y otros, con los puestos de los que suenan en cada una (los de encima, detrás de los trozos). */
 @OptIn(ExperimentalForeignApi::class)
-private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val added: List<AVMutableCompositionTrack>, private val above: List<Spot>, private val floors: List<Pair<AVMutableCompositionTrack, List<Int>>>) {
+private class Built(val movie: AVMutableComposition, private val spots: List<Spot>, private val added: List<Pair<AVMutableCompositionTrack, List<Int>>>, private val above: List<Spot>, private val floors: List<Pair<AVMutableCompositionTrack, List<Int>>>) {
     /** Una pista para vídeos que no coinciden. [probe]: una composición aparte con el primero, para preguntar a iOS si otro cabe en la misma pista. */
     class Floor(val track: AVMutableCompositionTrack, val probe: AVMutableComposition) { var end = 0L }
     /** Una pista de sonido, hasta dónde está ocupada y quién suena en ella. */
@@ -135,17 +146,24 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
 
     /** Null si todo suena tal cual. */
     fun mix(plan: VideoPlan): AVMutableAudioMix? {
-        val every = plan.parts + plan.tops.map { it.part }
-        if (floors.flatMap { f -> f.second.map { every[it] } }.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L && it.low.isEmpty() && it.level.isEmpty() } && plan.heard.all { h -> h.ramps.all { it.a == 1f && it.b == 1f } }) return null
-        val all = plan.heard.zip(added) { h, t -> AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t).apply {
-            level(listOf(h.start to h.ramps))
+        missed = false; taps.clear(); val every = plan.parts + plan.tops.map { it.part }
+        if (floors.flatMap { f -> f.second.map { every[it] } }.all { it.volume == 1f && it.fadeIn == 0L && it.fadeOut == 0L && it.low.isEmpty() && it.level.isEmpty() && it.tone == null } && plan.heard.all { h -> h.tone == null && h.ramps.all { it.a == 1f && it.b == 1f } }) return null
+        val all = added.map { (t, on) -> AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t).apply { val l = on.map { plan.heard[it] }
+            level(l.map { it.start to it.ramps }); tone(l.mapNotNull { h -> h.tone?.let { ToneLine.Span(h.start, h.start + h.length, it) } })
         } }.toMutableList()
-        for ((t, on) in floors) { val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t); all += q; q.level(on.map { every[it] }.map { it.start to it.ramps }) }
+        for ((t, on) in floors) { val q = AVMutableAudioMixInputParameters.audioMixInputParametersWithTrack(t); all += q; q.level(on.map { every[it] }.map { it.start to it.ramps }); q.tone(on.map { every[it] }.mapNotNull { p -> p.tone?.let { ToneLine.Span(p.start, p.start + p.length, it) } }) }
         return AVMutableAudioMix.audioMix().apply { setInputParameters(all) }
     }
 
     /** También lo que no cambia va como un tramo: con setVolume(_:at:) solo, iOS desliza el volumen de un punto al siguiente (medido en 52423345514). Y sin saltos entre tramos: [VideoPlan.joined]. */
     private fun AVMutableAudioMixInputParameters.level(l: List<Pair<Long, List<VideoPlan.Ramp>>>) { for (r in VideoPlan.joined(l)) setVolumeRampFromStartVolume(r.a, toEndVolume = r.b, timeRange = CMTimeRangeMake(time(r.at), time(r.length))) }
+
+    /** Algún ecualizador no se ha podido poner: se oiría sin él. */
+    val untoned: Boolean get() = missed || taps.any { it.odd }
+    /** En algún momento iOS no ha dado el sonido para cambiarlo. */
+    val lost: Boolean get() = taps.any { it.lost }
+    private var missed = false; private val taps = mutableListOf<ToneTap>()
+    private fun AVMutableAudioMixInputParameters.tone(l: List<ToneLine.Span>) { if (l.isEmpty()) return; val t = ToneTap(ToneLine(l)); val tap = ToneTap.make(t); if (tap == null) { missed = true; return }; taps += t; setAudioTapProcessor(tap); CFRelease(tap) }
 
     /** El sonido de un trozo: de [from] a [to] de su pista, desde [put] y durante [long] en el resultado. */
     class Cut(val asset: AVURLAsset, val track: AVAssetTrack, val from: Long, val to: Long, val put: Long, val long: Long)
@@ -195,11 +213,14 @@ private class Built(val movie: AVMutableComposition, private val spots: List<Spo
             for ((n, t) in plan.tops.withIndex().sortedBy { it.value.part.start }) { val p = t.part; val a = assets.getOrPut(p.file) { asset("$dir/${p.file}") }; val v = a.first(AVMediaTypeVideo) ?: return null
                 above[n] = put(p, v, room(floors, p, v) ?: return null) ?: return null; if (!hear(plan.parts.size + n, p, a, more)) return null
             }
-            val added = plan.heard.map { h ->
-                val s = asset("$dir/${h.file}").first(AVMediaTypeAudio) ?: return null; val track = movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid) ?: return null
+            val added = mutableListOf<Pair<AVMutableCompositionTrack, MutableList<Int>>>()
+            plan.heard.forEachIndexed { n, h ->
+                // Lo que sigue a otro donde se dividió va en su misma pista: así el ecualizador no vuelve a empezar en el corte.
+                val first = h.laps.firstOrNull(); val past = added.firstOrNull { (_, on) -> val q = plan.heard[on.last()]; val end = q.laps.lastOrNull(); first != null && end != null && q.file == h.file && q.start + q.length == h.start && end.at + end.length == first.at && end.from + end.length == first.from }
+                val s = asset("$dir/${h.file}").first(AVMediaTypeAudio) ?: return null; val track = past?.first ?: movie.addMutableTrackWithMediaType(AVMediaTypeAudio, kCMPersistentTrackID_Invalid) ?: return null
                 val zero = s.timeRange.useContents { CMTimeMake(start.value, start.timescale) }.let(::ticks)
                 for (l in h.laps) if (!track.insertTimeRange(CMTimeRangeMake(time(zero + l.from), time(l.length)), ofTrack = s, atTime = time(l.at), error = null)) return null
-                track
+                if (past != null) past.second += n else added += track to mutableListOf(n)
             }
             return Built(movie, spots, added, above.map { it ?: return null }, (voices + more).map { it.track to it.heard })
         }
@@ -362,10 +383,13 @@ internal actual object VideoEngine {
         out.ifEmpty { null }
     }
 
+    /** [c] con los colores de la pantalla (sRGB): iOS da el fotograma en los del vídeo, y quien lea sus puntos no tiene por qué pasarlos. Hay que soltarla. */
+    private fun screen(c: CGImageRef): CGImageRef? { val w = CGImageGetWidth(c); val h = CGImageGetHeight(c); val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); val to = CGBitmapContextCreate(null, w, h, 8u, 0u, space, CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value); CGColorSpaceRelease(space)
+        if (to == null) return null; CGContextDrawImage(to, CGRectMake(0.0, 0.0, w.toDouble(), h.toDouble()), c); return CGBitmapContextCreateImage(to).also { CGContextRelease(to) } }
     actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) = autoreleasepool {
         val a = asset(path); val zero = a.first(AVMediaTypeVideo)?.timeRange?.useContents { CMTimeMake(start.value, start.timescale) }?.let(::ticks) ?: return@autoreleasepool
         val g = AVAssetImageGenerator.assetImageGeneratorWithAsset(a).apply { setAppliesPreferredTrackTransform(true); setMaximumSize(CGSizeMake(side.toDouble(), side.toDouble())); setRequestedTimeToleranceBefore(time(NEAR)); setRequestedTimeToleranceAfter(time(NEAR)) }
-        for (t in times) { if (!go()) return@autoreleasepool; autoreleasepool { val c = g.copyCGImageAtTime(time(zero + t), actualTime = null, error = null); if (c != null) { UIImageJPEGRepresentation(UIImage.imageWithCGImage(c), 0.7)?.let { each(t, it.toByteArray()) }; CGImageRelease(c) } } }
+        for (t in times) { if (!go()) return@autoreleasepool; autoreleasepool { val c = g.copyCGImageAtTime(time(zero + t), actualTime = null, error = null); if (c != null) { val q = screen(c); UIImageJPEGRepresentation(UIImage.imageWithCGImage(q ?: c), 0.7)?.let { each(t, it.toByteArray()) }; CGImageRelease(q); CGImageRelease(c) } } }
     }
 
     /** Vueltas de 5 ms sin avanzar antes de rendirse: un minuto. */
@@ -414,6 +438,7 @@ internal actual object VideoEngine {
             if (!writer.startWriting()) return@autoreleasepool why(writer.error, left.on)
             writer.startSessionAtSourceTime(time(0))
             for (l in lanes) if (!l.reader.startReading()) return@autoreleasepool why(l.reader.error, left.on)
+            fun deaf() = if (b.untoned) "Este iPhone no puede aplicar el ecualizador a ese sonido. Quítalo para exportar." else if (b.lost) "No se ha podido leer parte del sonido para aplicar el ecualizador. Prueba otra vez, o quítalo." else null
             // Mientras se espera no se lee, y sin leer no se pinta nada nuevo.
             val room = VideoRoom(VideoRoom.need(plan.width, plan.height), { LocalLlmBridge.memory?.availableBytes() ?: 0 }, { GC.collect() }) { usleep(100_000u); go() }
             var idle = 0
@@ -421,6 +446,7 @@ internal actual object VideoEngine {
             while (lanes.any { it.open }) {
                 if (!go()) return@autoreleasepool PhotoExport.CANCELLED
                 if (!room.enough()) return@autoreleasepool VideoRoom.FULL
+                deaf()?.let { return@autoreleasepool it }
                 var moved = false
                 for (l in lanes) when (l.step()) { Step.MOVED -> moved = true; Step.WAIT -> Unit; Step.READ -> return@autoreleasepool why(l.reader.error, left.on); Step.WRITE -> return@autoreleasepool why(writer.error, left.on) }
                 if (moved) { idle = 0; progress((ready + (1 - ready) * lanes[0].at.toFloat() / plan.duration.coerceAtLeast(1)).coerceIn(0f, 0.99f)) }
@@ -432,6 +458,7 @@ internal actual object VideoEngine {
             val done = Flag(); writer.finishWritingWithCompletionHandler { done.on = true }
             while (!done.on) { if (!go()) return@autoreleasepool PhotoExport.CANCELLED; usleep(20_000u) }
             if (writer.status != AVAssetWriterStatusCompleted) return@autoreleasepool why(writer.error, left.on)
+            deaf()?.let { return@autoreleasepool it }
             progress(1f); null
         } finally {
             // Primero los lectores; el escritor borra lo que llevara.
@@ -543,6 +570,9 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
         item.setVideoComposition(b.look(plan, own)); item.setAudioMix(b.mix(plan))
     }
 
+    override val untoned: Boolean get() = built?.untoned == true
+    /** La mezcla que lleva puesta, hecha otra vez para leerla aparte: un ecualizador no se comparte entre dos que leen. Null si no lleva ninguno. */
+    internal fun apart(): AVAudioMix? = worn?.takeIf { p -> (p.parts + p.tops.map { it.part }).any { it.tone != null } || p.heard.any { it.tone != null } }?.let { built?.mix(it) }
     /** Mientras se graba, la sesión de audio es de la grabadora: cambiarla la cortaría. */
     private var voice = false
     override fun record(on: Boolean, quiet: Boolean) { voice = on; player.muted = on && quiet }

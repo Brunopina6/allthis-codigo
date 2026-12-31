@@ -11,6 +11,8 @@
 - Vídeo: quitar un color (croma) de un vídeo de encima, para dejar solo a la persona grabada delante de una tela o una pared de un color. Encuentra el fondo o se toca en la imagen, con tres mandos para afinar (sin comprobar aún en un iPhone).
 - Vídeo: separar el sonido de un trozo, o de un vídeo de encima, para moverlo, recortarlo o quitarlo aparte. También se puede traer solo el sonido de otro vídeo (sin comprobar aún en un iPhone).
 - Vídeo: puntos de volumen. Se dice a cuánto suena un trozo, un vídeo de encima o un audio en cada momento, y sube o baja solo de uno a otro (sin comprobar aún en un iPhone).
+- Vídeo: ecualizador para un trozo, un vídeo de encima o un audio, con seis tonos ya hechos o cinco bandas a mano (sin comprobar aún en un iPhone).
+- Vídeo: lo que empieza callado o subiendo poco a poco a mitad del vídeo ya no hace un clic al entrar (visto en el iPhone simulado; arreglo sin comprobar aún en iOS).
 - Botones y pestañas: al tocar una pestaña ya no puede quedarse sin su fondo de elegida (visto en el PC; sin comprobar en un iPhone).
 - Vídeo: 15 transiciones entre trozos, con su duración y su dirección. El sonido también pasa de un trozo al otro, y se ve cuánto queda el vídeo, porque se acorta (sin comprobar aún en un iPhone).
 

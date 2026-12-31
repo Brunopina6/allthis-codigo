@@ -1,5 +1,24 @@
 # Progreso
 
+## 31-dic-2026 · Vídeo: ecualizador (4j, tercera y última parte) (hecho en el PC, sin ejecutar en iOS)
+- **Recorrido:** «Ecualizador» en un trozo, en un vídeo de encima o en un audio → uno ya hecho (Voz clara, Más graves, Más agudos, Menos retumbe, Suave, Teléfono) o cinco bandas a mano, de −12 a +12 dB. Se guarda, se deshace en un paso por gesto y se exporta.
+- **Guardado:** versión 15 solo si se usa.
+- **Pruebas en el PC:** las 66 clases afectadas, bien; `EcualizadorTest`, 16, con capturas a 320 y 430 y letra al 100 y al 200 %. Después de corregir el volumen y el color de abajo se han repetido solo las siete que lo tocan, también bien. Compila para iPhone y simulador.
+- **Caso «ecualizador» para el simulador:** trozos seguidos con tono distinto, al doble de velocidad, dividido, en mono y a 44.100 muestras, en un audio y en un vídeo de encima.
+- **Revisión independiente:** siete avisos leyendo el código, todos atendidos. El que más se oía: al dividir un trozo o un audio, el filtro volvía a empezar y dejaba un chasquido en el corte. Ahora sigue; y donde el tono cambia, pasa de uno a otro en una centésima de segundo. Además, si iOS no puede ponerlo o no entrega el sonido, se dice y no se da por buena la exportación.
+- **Cambio que toca lo anterior:** un audio dividido y sin mover va ahora en una sola pista, lleve o no ecualizador.
+- **Límites:** si al subir una banda no cabe, los picos se aprietan, aunque el audio esté bajo de volumen. Sin medir en iOS: lo que cuesta mientras suena y si hay microcortes al mover el mando reproduciendo. iPhone 13 Pro Max, pendiente.
+
+## 31-dic-2026 · iPhone simulado con croma, sonido separado y puntos de volumen: en rojo, con las causas encontradas
+- Ejecución [52878541568](https://github.com/Brunopina6/allthis-codigo/actions/runs/52878541568) sobre `5196931`, coste cero. GitHub no tuvo máquina la primera vez y se repitió ese trabajo. Las pruebas de Ubuntu, bien.
+- **1.020 comprobaciones bien, 5 mal y 6 sin probar** (el sonido a otra velocidad en la vista previa: ahí no se puede leer, hay que oírlo en un iPhone). 11 de las 12 pruebas pasan.
+- **Bien:** croma en vista previa y exportado, sonido separado y movido, puntos de volumen al exportar, Latido y Temblor.
+- **Fallo real (2 de las 5):** lo que empieza a mitad del vídeo callado, o subiendo poco a poco, sonaba unos 10 ms a todo volumen, como un clic. iOS aplica el volumen un poco tarde. Ahora la pista lleva ese volumen desde antes.
+- **Color tocado en el croma (2):** el vídeo de prueba no decía sus colores, y los del iPhone sí. Ahora se prueba con uno que los dice, y la imagen se pasa siempre a los colores de la pantalla. En un vídeo sin esa etiqueta, el color elegido puede salir algo distinto.
+- **De la prueba (1):** juzgaba el sonido a otra velocidad en la vista previa. Pasa a «sin probar».
+- **Memoria al exportar en 4K, en el simulador:** hasta 1.721 MB. Orienta; no dice si cabe en un iPhone.
+- **Pendiente:** repetir en el simulador con los arreglos. iPhone 13 Pro Max, pendiente.
+
 ## 31-dic-2026 · Device Tools: pantalla nueva con el diseño aprobado (hecho en el PC, sin ejecutar en iOS ni con un TV real)
 - **Recorrido:** elegir o buscar el TV → Estado, Mando y Herramientas. En Mando: cruceta redonda, touchpad o ratón; ruleta de volumen con −, + y Silenciar; reproducción, dictado, teclado y aplicaciones.
 - **Al pulsar:** una vibración breve por toque. La cruceta y el OK se hunden mientras el dedo sigue puesto; los demás se oscurecen. Respeta «Respuesta háptica», «Animaciones» y «Reducir movimiento».

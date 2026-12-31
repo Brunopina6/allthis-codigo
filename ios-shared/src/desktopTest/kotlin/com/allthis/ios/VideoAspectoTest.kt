@@ -133,7 +133,10 @@ class VideoAspectoTest {
             repeat(30) { val t = r.nextLong(0, p.duration); if (raw.none { t - it.at in 0..2 * VideoPlan.STEP }) assertEquals(raw.en(t), l.en(t), 0.002f) }
         }
         // Con un hueco en medio, el que viene empieza con lo suyo.
-        assertEquals(listOf(VideoPlan.Ramp(0, S, 1f, 1f), VideoPlan.Ramp(2 * S, S, 0.5f, 0.5f)), VideoPlan.joined(listOf(0L to listOf(VideoPlan.Ramp(0, S, 1f, 1f)), 2 * S to listOf(VideoPlan.Ramp(0, S, 0.5f, 0.5f)))))
+        // Lo que empieza a mitad ya lleva su volumen desde antes: iOS lo dejaba oír entero un instante.
+        assertEquals(listOf(VideoPlan.Ramp(0, S, 0f, 0f), VideoPlan.Ramp(S, S, 0f, 1f)), VideoPlan.joined(listOf(S to listOf(VideoPlan.Ramp(0, S, 0f, 1f)))))
+        assertEquals(listOf(VideoPlan.Ramp(0, S, 1f, 1f), VideoPlan.Ramp(S, 1000, 1f, 0f), VideoPlan.Ramp(S + 1000, S, 0f, 0f)), VideoPlan.joined(listOf(0L to listOf(VideoPlan.Ramp(0, S, 1f, 1f)), S + 1000 to listOf(VideoPlan.Ramp(0, S, 0f, 0f)))))
+        assertEquals(listOf(VideoPlan.Ramp(0, S, 1f, 1f), VideoPlan.Ramp(S, VideoPlan.STEP, 1f, 0.5f), VideoPlan.Ramp(S + VideoPlan.STEP, S - VideoPlan.STEP, 0.5f, 0.5f), VideoPlan.Ramp(2 * S, S, 0.5f, 0.5f)), VideoPlan.joined(listOf(0L to listOf(VideoPlan.Ramp(0, S, 1f, 1f)), 2 * S to listOf(VideoPlan.Ramp(0, S, 0.5f, 0.5f)))))
     }
     @Test fun dividirSuenaIgual() {
         fun suena(e: VideoEdit, t: Long) = e.at(t)!!.let { (i, into) -> e.clips[i].let { it.volume * it.level(into) } }
