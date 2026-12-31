@@ -130,6 +130,54 @@ Las aplicaciones se desactivan (`pm disable-user --user 0`), nunca se desinstala
 
 **No se puede deshacer** (y se avisa antes): borrar archivos, borrar los datos de una app, desinstalar y vaciar temporales.
 
+## Ampliación pedida por Bruno el 31-dic: archivos, apps y control primero
+
+En cola, detrás de la validación en marcha y del fotomontaje de AllEdit. Es un plan: **nada de lo que falta está hecho**, ni promete entrar en la próxima IPA.
+«Hecho» quiere decir en el código y contra el TV simulado, no en cualquier TV.
+
+### Qué hay y qué falta
+
+| Pedido | Ya está en el código | Falta |
+|---|---|---|
+| Archivos: progreso | **Hecho**, de uno en uno | — |
+| Archivos: cola | No | Elegir varios, ver la fila, quitar o cambiar el orden. Se lee cada archivo entero en memoria: hay que hacerlo por trozos antes de subir los límites (300 MB al enviar, 100 MB al traer) |
+| Archivos: cancelar | **Parcial**: «Cancelar» para todo lo que esté en marcha | Cancelar uno solo, y comprobar que no deja un archivo a medias en el TV |
+| Archivos: reintentar | No | Botón «Reintentar» que empieza ese archivo de nuevo, sin pisar nada. Automático, como mucho una vez y solo si se cortó la conexión |
+| Apps: búsqueda, versión y permisos | **Hecho**: nombre, filtros, tamaño, versión y permisos que Android deja cambiar | — |
+| Antes de instalar un APK | **Parcial**: tipo de archivo, tamaño, huella, confirmación y, en paquetes por partes, el procesador | Leer del APK su nombre, versión, Android mínimo y permisos, y compararlo con lo instalado: nueva, actualización o versión anterior. El TV sigue teniendo la última palabra sobre la firma |
+| Confirmaciones | **Hecho**, atadas a la conexión en que se pidieron | Llevarlas a lo nuevo |
+| Registro de cambios | **Parcial**: activar y desactivar aplicaciones | Instalar, desinstalar, archivos, permisos y ajustes, con hora y resultado. Sin textos escritos ni contraseñas |
+| Recuperarse de un fallo | **Hecho** al mover archivos, instalar por partes y optimizar | Ofrecer guardar el APK antes de desinstalar o actualizar. Guarda la aplicación, no sus datos |
+| Favoritos | **Hecho**: equipos y aplicaciones | Carpetas favoritas |
+| Historial de conexiones | **Parcial**: última vez de cada equipo | Lista de conexiones y cortes, solo en el iPhone y con botón de borrar |
+| Reconexión | **Hecho**: un intento tras un corte, sin repetir la orden; si cambia la IP, pregunta | — |
+| Mando personalizable | No | Elegir y ordenar los botones de la fila de accesos, por equipo, con «Volver al de siempre». La cruceta no cambia |
+| Accesos rápidos | **Parcial**: aplicaciones favoritas en el mando | Añadir acciones y macros |
+| Enviar texto | **Hecho**, con tildes y emojis | — |
+| Enviar enlaces | No | Solo http y https; se enseña la dirección entera y se confirma. Lo abre la aplicación que tenga el TV |
+| Portapapeles | **Parcial**: solo para escribir texto con tildes, y se vacía | Botones «Enviar lo copiado» y «Traer lo copiado en el TV». Nunca automático. Lo segundo depende de scrcpy: comprobarlo |
+| Capturas con anotaciones | **Parcial**: capturar, guardar y compartir | Abrir la captura en el editor de foto de AllEdit, que ya tiene texto, flechas y dibujo |
+| Macros | No | Lista de pasos permitidos: tecla, abrir aplicación, texto y espera. Se ven enteras y se confirman antes de empezar; botón de parar siempre visible; se detienen al primer fallo o corte. Sin consola, instalar, borrar ni desinstalar |
+
+### Orden
+
+| Entrega | Contenido |
+|---|---|
+| **T1 · Archivos** | Registro de cambios común; envío por trozos; cola; cancelar y reintentar uno |
+| **T2 · Apps** | Ficha del APK antes de instalar; comparación con lo instalado; guardar el APK antes de desinstalar o actualizar |
+| **T3 · Control** | Enlaces, portapapeles, captura al editor, mando y accesos a elegir, carpetas favoritas, historial de conexiones |
+| **T4 · Macros** | Tras T3, con sus límites |
+| **T5 · Salud** | Ya hay memoria, almacenamiento, temperatura, red y tiempo de respuesta cuando el TV los da. Falta un informe para compartir, recomendaciones con su motivo, y perfiles de ajustes que guarden antes el valor de cada uno |
+| **Evaluar** | Anuncios: solo ajustes oficiales de privacidad y opciones compatibles, por ejemplo un DNS privado elegido por la persona. No quitará todos, y puede romper aplicaciones |
+
+### Límites que no cambian
+
+- Sin root, sin borrar ni desactivar componentes del sistema y sin cambios ocultos. «Optimizar mi TV» sigue protegiendo lo que el equipo necesita o usa.
+- **No se puede deshacer:** los temporales vaciados, los datos borrados de una aplicación ni una desinstalación. Con el APK guardado se puede volver a instalar, pero sin sus datos.
+- Lo que un TV no deje leer se dice; no se pone un número inventado.
+- Nada se envía ni se reintenta solo al entrar.
+- Cada entrega: pruebas contra el TV simulado con cortes a mitad, capturas a 320 y 430 con letra al 100 y al 200 %, y lista de lo que Bruno debe probar en su TV.
+
 ## Pendiente con un TV propio
 0. «En directo»: ver la pantalla, tocar un punto, y usar el ratón del mando. Comprobar que en `/data/local/tmp` del TV no queda ningún `allthis-scrcpy-….jar`.
 1. Conectar, cortar el Wi-Fi del TV y ver si vuelve solo. Apagar y encender la «Depuración inalámbrica» (cambia el puerto).

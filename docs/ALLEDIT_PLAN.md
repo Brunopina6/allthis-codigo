@@ -215,6 +215,8 @@ desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es a
 | E10 | Fotos como trozo, fondo, capas con texto y pegatinas (4f, 4g), transiciones (4h) | E9 |
 | E11 | Portada, montaje automático, plantillas de vídeo, papelera | E10 |
 
+**Desde el 31-dic, lo primero de las ampliaciones nuevas es el fotomontaje (§5), por delante del vídeo profesional (§6).** Empieza al cerrar la validación en marcha.
+
 Cada entrega lleva pruebas, capturas a 320 y 430 y sus límites. No se dirá «mejor» ni «equivalente»: se medirán pasos, legibilidad,
 precisión y resultado exportado.
 
@@ -257,12 +259,12 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo | Subtítulos a mano, con estilo y siempre editables | Texto de 4f | 4s, tras 4f |
 | Vídeo | Foto como trozo, congelar un fotograma, fondo de color o desenfocado | Fotogramas del motor; colores de Diseño | E10 |
 | Vídeo | Portada, plantillas de vídeo, montaje automático, papelera de proyectos | Huecos y favoritas de Diseño | E11 |
-| Vídeo | Marcha atrás, máscaras con forma, forma de onda, marcas de ritmo | Lector y escritor de la exportación; formas | V1 (nueva), tras el bloque 5 |
-| Vídeo | Estabilizar, cámara lenta suave, reducir ruido del sonido | Nada útil todavía | Investigar |
+| Vídeo | Marcha atrás, máscaras con forma, forma de onda, marcas de ritmo | Lector y escritor de la exportación; formas | V1, tras el bloque 5; máscaras y ritmo, en §6 |
+| Vídeo | Estabilizar, cámara lenta suave, reducir ruido del sonido | Nada útil todavía | Investigar (§6) |
 | Vídeo | HDR, volumen por encima del 100 % | — | Investigar; hoy el HDR sale con color normal |
 | Foto | Retoque de retrato (piel, manchas) | Zonas de persona y pincel | Bloque 6, midiendo el resultado |
-| Foto | Collage: elegir varias y repartirlas solas; recorte libre | 6 plantillas de collage; huecos | F1 (nueva) |
-| Diseño | Color, filtros y quitar el fondo de una foto **sin salir del diseño** | Todo el editor de foto | F1 (nueva) |
+| Foto | Collage: elegir varias y repartirlas solas | 6 plantillas de collage; huecos | M6 (§5). El recorte libre, en M2 |
+| Diseño | Color, filtros y quitar el fondo de una foto **sin salir del diseño** | Todo el editor de foto | M1 y M3 (§5) |
 | Foto y diseño | Goma para borrar parte de un trazo (mezclas, dibujo a mano y QR, hechos en el PC) | Trazos guardados uno a uno | F2 (nueva) |
 | Diseño | Listas, y tamaño o letra distinta por palabra (color, negrita, cursiva, subrayado y resaltado por palabra, y texto en curva, hechos en el PC) | Dibujo de texto | F2 (nueva) |
 | Diseño | Tablas y gráficos con datos | Formas, grupos y colores de Mi estilo | F3 (nueva) |
@@ -410,6 +412,76 @@ Los automáticos van aparte: solo si iOS puede hacerlo dentro del iPhone, en esp
 - **Cómo:** el color quitado y el filtro van en una sola tabla, la misma en la vista previa y al exportar. Lo blanco, lo gris y lo negro no se transparentan al quitar un color vivo.
 - **Guardado:** versión 13 solo si se quita algún color.
 - **Límites:** solo vídeos de encima, dos a la vez como mucho; ni fotos ni el vídeo principal. Es un color, no un recorte de la persona: lo que tenga ese mismo color también se va. Una pared marrón claro no se separa de la piel. Pelo fino, sombras fuertes y HDR, sin probar. Lo que cuesta en memoria y tiempo, sin medir.
+
+## 5. Fotomontaje avanzado (pedido el 31-dic; primero de las ampliaciones nuevas)
+
+Recortar a alguien de una foto, ponerlo en otra y que encaje. Es un objetivo, no una promesa de igualar a Picsart, y no tiene que entrar entero en la
+próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se ha visto todavía en un iPhone.**
+
+### 5.1 Qué hay y qué falta
+
+| Pedido | Ya está en el código | Falta |
+|---|---|---|
+| Separar persona, objeto o sujeto | **Parcial.** En la foto principal, con Vision; varios objetos por separado | En una foto puesta encima. Hoy: quitar el fondo en una foto, sacarla en PNG y ponerla en la otra |
+| Máscara con pincel | **Parcial.** Lo encontrado se corrige pintando o borrando, en la foto principal | Lo mismo en una capa |
+| Recorte libre con el dedo | No | Lazo |
+| Pelo y bordes finos | **Parcial.** Al cambiar el fondo se limpia el borde, sin mandos | Meter o sacar el borde, suavizarlo y quitar el reflejo del fondo viejo. Pelo automático: investigar |
+| Cambiar fondo | **Hecho** en la foto principal: transparente, color, desenfocado u otra foto | Cambiarlo sin mover los recortes de encima |
+| Cambiar una foto y dejar todo igual | **Hecho**: conserva marco, sitio y efectos | Que el recorte viejo no se quede en la foto nueva |
+| Varias fotos, tamaño, giro, posición | **Hecho**: hasta 100 capas, con guías y conjuntos | — |
+| Contorno, sombra, desenfoque, opacidad | **Hecho** en capas | Que sigan la silueta de un recorte: comprobarlo |
+| Modos de fusión | **Hecho**: Normal y 7 más | — |
+| Luz y color de una capa | No; solo en la foto principal | Los mismos mandos, por capa |
+| Igualar luz y color con el fondo | No | A mano con lo anterior; botón automático: investigar |
+| Perspectiva de una capa | No; solo en la foto principal | Mover sus cuatro esquinas |
+| Sombra en el suelo y reflejo | No; solo la sombra normal | Sombra tumbada, sombra de contacto y reflejo que se apaga |
+| Clonar | No | Pincel que copia de otra parte de la foto |
+| Borrar un objeto y rellenar con el entorno | No; quitar el fondo no rellena | Investigar |
+| Collages | **Parcial**: 6 plantillas | Elegir varias fotos y repartirlas, con separación y esquinas |
+| Letras, pegatinas y formas | **Hecho**: 13 letras y hasta 10 propias; 282 pegatinas, 188 iconos | — |
+| Biblioteca de fondos, texturas, marcos | **Parcial**: 17 luces y texturas, 10 marcos, fondos con motivo, «Mi estilo» para logos, letras y estilos | Guardar recortes y fondos propios para usarlos en otros montajes |
+| Guardar con capas para seguir | **Hecho** dentro de la app: el proyecto se reabre entero | Un archivo con las capas para llevárselo a otro iPhone. Formato de Photoshop: investigar |
+| Historial | **Parcial**: deshacer y rehacer de todo el montaje | Ver qué se hizo en cada capa y volver una capa atrás sin tocar las demás |
+
+### 5.2 Entregas
+
+| Entrega | Contenido | Se apoya en |
+|---|---|---|
+| **M1** | Recortar una foto puesta encima: persona, objeto, sujeto o pincel; máscara siempre editable; llevar un recorte a otra foto | Zonas, trazos y objetos de la foto; capas |
+| **M2** | Lazo con el dedo; borde hacia dentro o fuera, suave y sin reflejo; pincel fino con lupa para el pelo; cambiar foto o fondo sin perder el montaje | M1 |
+| **M3** | Luz y color por capa; perspectiva; sombra en el suelo, de contacto y reflejo | Color y perspectiva de la foto; sombras |
+| **M4** | Clonar con pincel | Trazos |
+| **M5** | Historial por capa; archivo con capas para llevárselo | Historial del proyecto; va junto a la entrega F3 |
+| **M6** | Collage repartido solo; guardar recortes y fondos propios; más fondos, texturas y marcos con uso real | Plantillas, huecos, «Mi estilo» |
+
+En todas: el original no se toca, se guarda, se deshace, y lo exportado sale igual que la vista previa. Capturas a 320 y 430, con letra al 100 y al 200 %, y con fotos ficticias.
+El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un proyecto con recortes no lo abrirá una AllThis anterior, y tampoco lo tocará.
+
+### 5.3 A mano o automático
+
+- **A mano, viable con lo que hay:** M1 a M6. Buscar persona u objeto ya usa Vision (hace falta iOS 17); cómo recorta de verdad hay que verlo en el iPhone.
+- **Automático, por investigar y sin botón hasta medirlo:**
+  - Pelo fino: no hemos confirmado ninguna función de Apple que lo haga en una foto cualquiera.
+  - Borrar un objeto y rellenar: primero, cálculo propio a partir del entorno. Puede servir en cielo, pared o arena; en caras o dibujos regulares es fácil que se note.
+  - Igualar luz y color: con medias de color del fondo, como propuesta que se acepta o se deshace.
+  - Sombra según la luz de la foto: sin vía conocida; se coloca a mano.
+- **Medir en el iPhone 13 Pro Max** antes de darlo por bueno: tiempo de recortar, memoria con 1, 5 y 10 recortes de 12 MP y una foto de 48 MP, fluidez al arrastrar y al pintar, y tiempo de exportar.
+
+## 6. Vídeo profesional y formatos (pedido el 31-dic; después del fotomontaje)
+
+| Pedido | Ya está en el código | Falta |
+|---|---|---|
+| Plantillas para reels e historias | **Parcial**: plantillas de historia en Diseño; vídeo vertical 9:16 | Plantillas de vídeo con huecos y tiempos (E11) |
+| Reencuadre inteligente entre formatos | **Parcial**: Diseño reparte los objetos; en vídeo se encuadra a mano | Proponer el encuadre según lo importante. Vision da esas zonas desde iOS 13; probar calidad |
+| Quitar el fondo en vídeo | **Parcial**: quitar un color, en vídeos de encima | Separar a la persona. Vision lo hace desde iOS 15; medir velocidad y parpadeo |
+| Máscaras y seguir un objeto | No; hay puntos a mano en las capas | Máscaras con forma; después, que una capa siga a un objeto (Vision, iOS 11) |
+| Estabilizar | No | Cálculo propio con Vision (iOS 11); recorta los bordes |
+| Preajustes de color | **Hecho**: 27 filtros y «Mis ajustes», en foto y vídeo | Verlos en el iPhone |
+| Reducir el ruido del sonido | No; hay ecualizador | Probar el aislamiento de voz de Apple (iOS 16) al exportar |
+| Montar al ritmo | No | Marcas a mano; después, buscarlas en un audio propio o autorizado. No se genera música |
+
+Orden: marcas de ritmo a mano y máscaras con forma; plantillas de vídeo; reencuadre; y lo que hay que investigar, de uno en uno y midiendo.
+Las versiones de iOS salen de la documentación de Apple. Ni la calidad ni la velocidad están probadas.
 
 ### Referencias propuestas por Bruno el 29-dic, solo para evaluar
 

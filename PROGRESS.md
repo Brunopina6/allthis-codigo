@@ -1,5 +1,9 @@
 # Progreso
 
+## 31-dic-2026 · Pedidos nuevos de Bruno, solo en los planes (nada hecho todavía)
+- **AllEdit:** fotomontaje avanzado, lo primero de lo nuevo, y después vídeo profesional. En `docs/ALLEDIT_PLAN.md`, §5 y §6: qué hay, qué está a medias, qué falta y qué hay que investigar.
+- **Device Tools:** archivos, aplicaciones y control; detrás, salud. En `docs/herramientas/device-tools-cobertura.md`. Va detrás del fotomontaje.
+
 ## 31-dic-2026 · Diseño como vídeo: transiciones entre páginas (D7, segunda entrega) (hecho en el PC; en el simulador, en parte)
 - **Recorrido:** Diseño → Páginas → una página desde la 2 → «Cómo entra en el vídeo»: las 15 transiciones del editor de vídeo, hacia dónde y cuánto dura → «Ver la transición» → Exportar → «Vídeo». «Igual en todas» la pone en las demás.
 - **Tiempo:** las dos páginas se ven a la vez, así que el vídeo dura menos; el panel dice cuánto. Si no cabe, se acorta y se avisa.
@@ -11,6 +15,7 @@
 - **Revisión independiente:** dos avisos graves, corregidos: el caso del simulador esperaba mal los fotogramas y la vista previa copiaba páginas enteras en cada fotograma. También se ha evitado volver a cargar las fotos al cambiar de página.
 - **Simulador ([52963623344](https://github.com/Brunopina6/allthis-codigo/actions/runs/52963623344), sobre `a908f33`), en rojo por tiempo:** 1.086 comprobaciones bien, 0 mal y 8 sin probar. Del diseño como vídeo, todo bien: cada página en su fotograma, y Disolver, Empujar y Círculo coinciden en 2.159 de 2.160 puntos. Pero 31 s a 1080p tardaron 1.002 s, de 126 a 526 MB, y la prueba agotó su límite antes de medir la memoria en 4K. El primer intento lo canceló GitHub por falta de Macs.
 - **Arreglo:** una página quieta se pinta una vez y sus demás fotogramas usan esa misma imagen. El caso largo pasa a la primera parte de la prueba. Compila para iOS; falta repetir el simulador.
+- **Batería completa sobre el arreglo (`de339f5`):** 284 clases y 3.864 pruebas; 3.859 bien, 0 mal y las mismas 5 omitidas. Después solo cambian esta nota y los planes.
 - **Límites:** sin sonido y las páginas quietas. En la vista previa el desenfoque se parece al del archivo, no es idéntico.
 - **Pendiente:** simulador, e iPhone 13 Pro Max: fluidez de la vista previa, tiempo y memoria.
 
