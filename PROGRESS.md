@@ -1,5 +1,13 @@
 # Progreso
 
+## 31-dic-2026 · Batería entera sobre `9ec2123`, con el sonido, antes del iPhone simulado
+- 278 clases descubiertas y ejecutadas; 3.773 pruebas: 3.766 bien, **2 mal**, 5 omitidas.
+- **`recorridoCompleto`:** pasó del minuto que Compose da por defecto; con el equipo libre ya tarda más o menos eso. Ahora tiene cuatro minutos y las mismas comprobaciones.
+- **`laHojaSaleDeFrente`:** no pudo mover un archivo recién escrito, y había sitio de sobra. Lo más probable, sin demostrar, es que Windows lo tuviera cogido en ese momento. En el PC, mover un archivo ahora reintenta, como ya hacía borrar. En el iPhone no cambia nada.
+- Repetidas después de los dos arreglos, sus dos clases pasan (3 y 15 pruebas). **La batería entera no se ha repetido:** solo cambian esa prueba, el mover del PC y esta nota.
+- Omitidas y por qué: `redReal` (necesita Internet), `archivosReales` (necesita archivos reales) y tres que solo hacen capturas de muestra.
+- Sin IPA ni versión publicada; iPhone 13 Pro Max, pendiente.
+
 ## 31-dic-2026 · Vídeo: puntos de volumen (4j, segunda parte) (hecho en el PC, sin ejecutar en iOS)
 - **Recorrido:** «Puntos de volumen» en un trozo, en un vídeo de encima o en un audio → llevar el vídeo a un momento → mover «Volumen aquí». Entre dos puntos, el volumen va solo. En los audios se ve la línea en su barra. Se guarda, se deshace en un paso y se exporta.
 - **Guardado:** versión 14 solo si se usan. Cada punto va con el sonido: al recortar, dividir, separar o cambiar la velocidad sigue en lo que sonaba ahí.

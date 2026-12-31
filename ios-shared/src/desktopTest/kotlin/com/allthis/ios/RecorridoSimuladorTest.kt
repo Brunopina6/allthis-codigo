@@ -39,6 +39,7 @@ import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * El mismo recorrido que iosApp/AllThisUITests (el iPhone simulado de la CI), con sus mismas marcas y a su tamaño (440 × 956).
@@ -50,7 +51,8 @@ class RecorridoSimuladorTest {
     private val ancho = 440
     private val alto = 956
 
-    @Test fun recorridoCompleto() = runDesktopComposeUiTest(width = ancho, height = alto) {
+    // El recorrido entero ronda el minuto que Compose da por defecto y, con el equipo cargado, se pasaba. Un cuelgue sigue fallando.
+    @Test fun recorridoCompleto() = runDesktopComposeUiTest(width = ancho, height = alto, testTimeout = 4.minutes) {
         System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-recorrido").toFile().path)
         var store by mutableStateOf(Store())
         setContent {

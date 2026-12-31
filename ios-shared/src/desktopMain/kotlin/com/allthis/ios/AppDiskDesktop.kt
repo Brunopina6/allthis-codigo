@@ -48,7 +48,9 @@ actual object AppDisk {
         val src = File(from); val dst = File(to)
         if (!src.exists() || dst.exists()) return false
         dst.parentFile?.mkdirs()
-        return src.renameTo(dst)
+        // Como al borrar: Windows no deja mover un archivo que otro programa está leyendo en ese momento.
+        repeat(40) { if (src.renameTo(dst)) return true; if (!src.exists() || dst.exists()) return false; Thread.sleep(5) }
+        return false
     }
 
     actual fun copy(from: String, to: String, locked: Boolean): Boolean = runCatching {
