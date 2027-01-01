@@ -84,6 +84,8 @@ import com.allthis.ios.data.ExportQuality
 import com.allthis.ios.data.ExportRequest
 import com.allthis.ios.data.ExportSize
 import com.allthis.ios.data.ExportState
+import com.allthis.ios.data.ItemPast
+import com.allthis.ios.data.back
 import com.allthis.ios.data.PhotoEdit
 import com.allthis.ios.data.PhotoExport
 import com.allthis.ios.data.PhotoExportRecord
@@ -215,6 +217,10 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
         if (layerView.selected.isEmpty() && tab in setOf("capa", "varios")) tab = ""
     }
     val layers = remember(id, measurer, layerView) { val paper = PhotoPaper(loaded); LayerDesk(layerView, measurer, { paper.page(project.history.current) }, { live?.let(paper::page) }, { p -> change((live ?: project.history.current).copy(layers = p)) }, { commit() }, draws = true) }
+    /** Las capas en cada paso, hasta el de ahora. La de ahora, con la forma que tiene la foto. */
+    fun trail() = project.history.let { h -> h.states.take(h.at).map { it.layers } + layers.base() }
+    /** Su foto sigue en el proyecto: guardar lo que estaba a medias puede haber echado el paso más viejo, y con él sus archivos. */
+    fun keeps(i: com.allthis.ios.data.DesignItem) = project.history.photos.containsAll(listOfNotNull(i.file, i.cut))
     /** Los trazos que se llevan con el mismo lápiz. */
     var sketch by remember(id) { mutableStateOf<Sketch<com.allthis.ios.data.EditHistory>?>(null) }
     fun inked(h: com.allthis.ios.data.EditHistory, i: com.allthis.ios.data.DesignItem) = com.allthis.ios.data.PhotoLayers.of(h.current, loaded.width, loaded.height).let { p -> if (p.items.size >= layers.most) null else h.push(h.current.copy(layers = p.plus(i))) }
@@ -331,6 +337,8 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     if (layerView.texting) return DesignTextsScreen(sheet, used, { _, l -> layerView.texting = false; layers.addAll(l) }) { layerView.texting = false }
     if (layerView.coding) CodeDialog(null, { layerView.coding = false }) { c -> layers.add(com.allthis.ios.data.DesignCode.item(layers.base(), c)) }
     val item = layers.item
+    /** Las capas quitadas; solo se buscan donde se enseñan. */
+    val gone = if (tab == "capas" || tab.isEmpty() && section == PhotoSection.LAYERS) remember(project.history) { ItemPast(trail()).gone() } else emptyList()
     /** Con las opciones de una capa abiertas, lo que se ve depende de lo que quede elegido. */
     val where = if (tab != "capa" && tab != "varios") tab else when { layerView.selected.size > 1 -> "varios"; item == null || item.locked -> ""; else -> "capa" }
 
@@ -421,10 +429,11 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                     "capa" -> if (item != null) {
                         val saved = layers.base().item(item.id) ?: item; val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, saved, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = bringing,
-                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id }, onCopy = { commit(); layers.base().item(item.id)?.let { i -> i.image?.let { com.allthis.ios.data.CutClip.copy(DesignImages.folder(id, it), i) } } })
+                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id }, onCopy = { commit(); layers.base().item(item.id)?.let { i -> i.image?.let { com.allthis.ios.data.CutClip.copy(DesignImages.folder(id, it), i) } } },
+                            past = { PastPanel(id, item.id, remember(project.history, item.id) { ItemPast(trail()).of(item.id) }, { project.history }) { s -> layers.done(); keeps(s).also { if (it) { layers.edit { i -> i.back(s) }; layers.done() } } } })
                     }
                     "varios" -> ManyPanel(sheet, layers.base(), layerView.selected, used, { f -> layers.now(f) }, { f -> layers.edit(f = f) }, { f -> layers.put(f(layers.base())) }, layers::done, layers::duplicate) { layers.remove(); if (layerView.selected.isEmpty()) tab = "" }
-                    "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false) }, { i, up -> layers.now { it.order(i, up) } }) { i -> layers.lock(setOf(i)) }
+                    "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false) }, { i, up -> layers.now { it.order(i, up) } }, gone = { GonePanel(id, gone, !layers.full, { project.history }) { g -> layers.done(); keeps(g.item) && layers.bring(g) } }) { i -> layers.lock(setOf(i)) }
                     "dibujar" -> { val on = sketch?.let { it.goes(project.history, 0) && it.strokes.isNotEmpty() } == true; PenPanel(sheet, layerView.pen, used, on, { layerView.pen = it }) { go(""); if (on) { layers.drop(); layerView.selected = setOfNotNull(layers.base().items.lastOrNull()?.id); layerView.tool = ItemTool.CONTENT }; sketch = null } }
                     "logos" -> LogosPanel(!bringing && !layers.full) { l -> go(""); com.allthis.ios.data.PhotoBacks.logo(id, l, main) }
                     else -> ExportPanel(project, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { PhotoExporter.start(project, it, main, LayerInk(fonts)) }
@@ -448,7 +457,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                 PhotoTray(slide = if (chosen) null else ({ shut = it })) {
                     if (chosen) Box(Modifier.padding(top = 8.dp)) { PhotoTools(layers, section, act) } else if (!shut) {
                         if (section == PhotoSection.LAYERS) LayerStrip(layers, seen, add)
-                        if (section != PhotoSection.LAYERS || sheet.items.isNotEmpty()) PhotoTools(layers, section, act)
+                        if (section != PhotoSection.LAYERS || sheet.items.isNotEmpty() || gone.isNotEmpty()) PhotoTools(layers, section, act, gone.size)
                         else Text("Aún no hay capas. Con «Añadir» pones textos, pegatinas o formas sobre la foto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("editor-sin-capas"))
                     }
                     if (chosen) LayerStrip(layers, seen, add) else PhotoNav(section, shut) { if (it == section) shut = !shut else { section = it; shut = false } }

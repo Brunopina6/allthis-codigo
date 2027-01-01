@@ -89,7 +89,7 @@ import kotlin.math.roundToInt
 
 // Los grupos de herramientas del estudio de diseño (la pantalla está en DesignEditor.kt).
 
-internal enum class ItemTool(val label: String) { CONTENT("Contenido"), CUT("Recortar"), LIGHT("Luz y color"), FONT("Letra"), WORDS("Palabras"), COLOR("Color"), SIZE("Tamaño y giro"), TILT("Perspectiva"), PLACE("Posición"), EFFECTS("Efectos"), FLOOR("Suelo"), OPACITY("Opacidad"), MIX("Mezcla"), STYLE("Estilo") }
+internal enum class ItemTool(val label: String) { CONTENT("Contenido"), CUT("Recortar"), LIGHT("Luz y color"), FONT("Letra"), WORDS("Palabras"), COLOR("Color"), SIZE("Tamaño y giro"), TILT("Perspectiva"), PLACE("Posición"), EFFECTS("Efectos"), FLOOR("Suelo"), OPACITY("Opacidad"), MIX("Mezcla"), STYLE("Estilo"), PAST("Historial") }
 
 @Composable
 internal fun DesignHint(text: String, modifier: Modifier = Modifier) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = modifier.padding(horizontal = 20.dp))
@@ -184,7 +184,7 @@ internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) 
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit, past: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -198,18 +198,18 @@ internal fun ItemPanel(
 
     val tools = i.tools(); val t = if (tool in tools) tool else ItemTool.SIZE
     ToolChips(tools, t, { it.named(i) }, { "diseno-h-${it.name.lowercase()}" }, onTool)
-    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut, onCopy)
+    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut, onCopy, past = past)
 }
 
 /** Las herramientas que sirven para este objeto. */
-internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX -> mixes; ItemTool.CUT, ItemTool.LIGHT, ItemTool.TILT, ItemTool.FLOOR -> kind == DesignKind.IMAGE && !empty; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
+internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él; tampoco tiene aún historial por capa. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX, ItemTool.PAST -> mixes; ItemTool.CUT, ItemTool.LIGHT, ItemTool.TILT, ItemTool.FLOOR -> kind == DesignKind.IMAGE && !empty; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
 internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> if (i.code != null) "Código" else if (i.trace != null) "Trazo" else if (i.art != null) "Dibujo" else "Forma" }
 
 /** Los mandos de una herramienta. */
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true,
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, past: @Composable () -> Unit = {},
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     val ruler = rememberTextMeasurer()
@@ -300,6 +300,7 @@ internal fun ItemToolPanel(
         ItemTool.EFFECTS -> EffectsPanel(i, used, change, commit)
         ItemTool.FLOOR -> FloorPanel(i, change, commit)
         ItemTool.OPACITY -> EditorSlider("Opacidad", i.opacity, 0f..1f, "${(i.opacity * 100).roundToInt()} %", 1f, "diseno-opacidad", { n -> change { it.copy(opacity = n) } }, commit, reset = "Al 100 %", resetLabel = "Opacidad al 100 %", step = 0.01f)
+        ItemTool.PAST -> past()
     }
 }
 
@@ -350,9 +351,8 @@ internal fun Toggle(label: String, on: Boolean?, tag: String, radio: Boolean = f
 ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on == true) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1) }
 
 @Composable
-internal fun LayersPanel(p: DesignPage, selected: Set<Int>, onSelect: (Int) -> Unit, order: (Int, Boolean) -> Unit, lock: (Int) -> Unit) {
-    if (p.items.isEmpty()) return NothingChosen(p, false, {}) {}
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+internal fun LayersPanel(p: DesignPage, selected: Set<Int>, onSelect: (Int) -> Unit, order: (Int, Boolean) -> Unit, /** Las quitadas, debajo. */ gone: @Composable () -> Unit = {}, lock: (Int) -> Unit) {
+    if (p.items.isEmpty()) NothingChosen(p, false, {}) {} else Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("De delante hacia atrás", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(start = 8.dp))
         val titles = p.titles()
         p.items.asReversed().forEachIndexed { n, i ->
@@ -376,6 +376,7 @@ internal fun LayersPanel(p: DesignPage, selected: Set<Int>, onSelect: (Int) -> U
             } }
         }
     }
+    gone()
 }
 
 @Composable

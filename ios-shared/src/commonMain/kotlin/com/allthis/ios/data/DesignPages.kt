@@ -30,6 +30,12 @@ data class DesignHistory(val states: List<DesignPage>, val index: Int = 0, val s
     val canUndo: Boolean get() = index > 0
     val canRedo: Boolean get() = index < size - 1
 
+    /** La página [pid] en cada paso, hasta el de ahora; null en los que no estaba. */
+    fun trail(pid: Int): List<DesignPage?> = (0..index).map { n -> step(n).pages.map(states::get).firstOrNull { it.pid == pid } }
+
+    /** Lo de esa página: cómo ha ido cambiando cada objeto y cuáles se quitaron. */
+    fun past(pid: Int) = ItemPast(trail(pid), adapts = true, others = (0..index).map { n -> step(n).pages.map(states::get).filter { it.pid != pid } })
+
     fun push(p: DesignPage, n: Int = at): DesignHistory = push(pages.mapIndexed { i, old -> if (i == n) p else old }, n)
 
     /** Un paso nuevo con [next]; [n] es la que ha cambiado. Sin cambios no hay paso. */

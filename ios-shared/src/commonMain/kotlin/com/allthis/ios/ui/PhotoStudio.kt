@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.FilterFrames
 import androidx.compose.material.icons.outlined.FilterVintage
 import androidx.compose.material.icons.outlined.FontDownload
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.OpenWith
@@ -103,6 +104,7 @@ import com.allthis.ios.data.PhotoGeometry
 import com.allthis.ios.data.PhotoLayers
 import com.allthis.ios.data.PhotoProject
 import com.allthis.ios.data.canMove
+import com.allthis.ios.data.bring
 import com.allthis.ios.data.chosen
 import com.allthis.ios.data.duplicated
 import com.allthis.ios.data.locked
@@ -183,6 +185,8 @@ internal class LayerDesk(
     /** Blanco y con sombra: se lee sobre casi cualquier foto. */
     fun write(w: Writing) = if (w.id == null) add(Designs.text(base(), w.text).copy(color = 0xFFFFFFFF, shadow = DesignShadow(alpha = 0.6f, blur = 0.12f, distance = 0.03f))) else now { p -> val q = p.edit(w.id) { com.allthis.ios.data.DesignWords.write(it, w.text) }; fit(q, setOf(w.id), p) }
     fun duplicate() { if (!room(view.selected.size)) return; var new = emptySet<Int>(); if (twin != null) { done(); new = twin.invoke(view.selected) } else now { p -> p.duplicated(view.selected).let { (q, n) -> new = n; q } }; if (new.isNotEmpty()) view.selected = new }
+    /** Vuelve a poner una quitada. */
+    fun bring(g: com.allthis.ios.data.GoneItem): Boolean { if (!room(1)) return false; now { it.bring(g) }; view.selected = emptySet(); return true }
     fun remove() { val ids = view.selected; now { it.without(ids) }; tidy() }
     fun lock(ids: Set<Int> = view.selected) { val on = base().canMove(ids); now { it.locked(ids, on) } }
 }
@@ -290,7 +294,7 @@ private fun LayerChip(label: String, says: String, tag: String, on: Boolean, fix
 internal fun iconOf(t: ItemTool, i: DesignItem): ImageVector = when (t) {
     ItemTool.CONTENT -> if (i.kind == DesignKind.TEXT) AllThisIcons.Edit else if (i.kind == DesignKind.IMAGE) AllThisIcons.Image else if (i.code != null) AllThisIcons.Qr else if (i.trace != null) Icons.Outlined.Draw else Icons.Outlined.Category
     ItemTool.CUT -> Icons.Outlined.ContentCut; ItemTool.LIGHT -> Icons.Outlined.WbSunny; ItemTool.FLOOR -> Icons.Outlined.WbTwilight; ItemTool.TILT -> Icons.Outlined.Transform; ItemTool.FONT -> Icons.Outlined.FontDownload; ItemTool.COLOR -> Icons.Outlined.Palette; ItemTool.SIZE -> Icons.Outlined.AspectRatio; ItemTool.PLACE -> Icons.Outlined.OpenWith
-    ItemTool.EFFECTS -> Icons.Outlined.AutoAwesome; ItemTool.OPACITY -> Icons.Outlined.Opacity; ItemTool.STYLE -> AllThisIcons.Star; ItemTool.MIX -> Icons.Outlined.InvertColors; ItemTool.WORDS -> Icons.Outlined.FormatColorText
+    ItemTool.EFFECTS -> Icons.Outlined.AutoAwesome; ItemTool.OPACITY -> Icons.Outlined.Opacity; ItemTool.STYLE -> AllThisIcons.Star; ItemTool.MIX -> Icons.Outlined.InvertColors; ItemTool.WORDS -> Icons.Outlined.FormatColorText; ItemTool.PAST -> Icons.Outlined.History
 }
 
 /** Las secciones de abajo. Cada una reúne herramientas que ya funcionan. */
@@ -337,7 +341,7 @@ private fun Several(desk: LayerDesk, n: Int) = StudioTool(AllThisIcons.Tasks, "V
 
 /** Las herramientas de la sección o, con una capa elegida, las suyas. */
 @Composable
-internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolActions) {
+internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolActions, /** Las capas quitadas que se pueden recuperar. */ gone: Int = 0) {
     val p = desk.page(); val ids = desk.view.selected; val l = p.chosen(ids); val i = l.singleOrNull(); val go = act.go
     Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (l.isNotEmpty() || desk.view.several) Box(Modifier.padding(start = 8.dp).size(44.dp, 54.dp).clip(RoundedCornerShape(Radii.md)).background(AllThisColors.Surface).border(1.dp, AllThisColors.Outline, RoundedCornerShape(Radii.md)).pressable(onClick = desk::drop).semantics { contentDescription = "Volver a todas las herramientas"; role = Role.Button }.testTag("editor-atras"), contentAlignment = Alignment.Center) { Icon(AllThisIcons.ChevronLeft, null, tint = AllThisColors.Ink) }
@@ -362,7 +366,8 @@ internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolAc
                 }
                 PhotoSection.ELEMENTS -> layerAdds(desk).forEach { (a, can) -> StudioTool(a.icon, a.label, "editor-grupo-${a.tag}", can, a.says) { act.add(a) } }
                 PhotoSection.LAYERS -> {
-                    StudioTool(Icons.Outlined.Layers, "Ordenar", "editor-grupo-capas", p.items.isNotEmpty(), "Ordenar y fijar las capas") { go("capas") }
+                    if (p.items.isEmpty() && gone > 0) StudioTool(Icons.Outlined.History, "Recuperar", "editor-grupo-capas", says = "Recuperar las capas quitadas") { go("capas") }
+                    else StudioTool(Icons.Outlined.Layers, "Ordenar", "editor-grupo-capas", p.items.isNotEmpty(), if (gone > 0) "Ordenar y fijar las capas, y recuperar las quitadas" else "Ordenar y fijar las capas") { go("capas") }
                     StudioTool(AllThisIcons.Swap, "Cambiar foto", "editor-grupo-otra-foto", com.allthis.ios.data.PhotoBacks.state.collectOnUi().value.adding == null, "Cambiar la foto de abajo y dejar las capas", onClick = act.ground)
                     Several(desk, p.items.size)
                 }

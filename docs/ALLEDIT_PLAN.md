@@ -441,7 +441,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Letras, pegatinas y formas | **Hecho**: 13 letras y hasta 10 propias; 282 pegatinas, 188 iconos | — |
 | Biblioteca de fondos, texturas, marcos | **Parcial**: 17 luces y texturas, 10 marcos, fondos con motivo, «Mi estilo» para logos, letras y estilos | Guardar recortes y fondos propios para usarlos en otros montajes |
 | Guardar con capas para seguir | **Hecho** dentro de la app: el proyecto se reabre entero | Un archivo con las capas para llevárselo a otro iPhone. Formato de Photoshop: investigar |
-| Historial | **Parcial**: deshacer y rehacer de todo el montaje | Ver qué se hizo en cada capa y volver una capa atrás sin tocar las demás |
+| Historial | **Hecho en el PC** en Foto y Diseño: ver qué se hizo en cada capa, volver una capa atrás sin tocar las demás y recuperar las quitadas | En Vídeo; hasta 100 pasos |
 
 ### 5.2 Entregas
 
@@ -451,7 +451,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. **Falta:** el iPhone; girar o reflejar la foto nueva | M1 |
 | **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano; perspectiva con mandos y esquinas. **Falta:** el simulador y el iPhone | Color y perspectiva de la foto; sombras |
 | **M4** | **Hecho en el PC (1-ene):** pincel de clonar, con recuperar y con mandos. **Falta:** el simulador y el iPhone | Trazos |
-| **M5** | Historial por capa; archivo con capas para llevárselo | Historial del proyecto; va junto a la entrega F3 |
+| **M5** | **Primera parte hecha en el PC (1-ene):** historial por capa y recuperar las quitadas, en Foto y Diseño. **Falta:** archivo con capas para llevárselo; el simulador y el iPhone | Historial del proyecto; va junto a la entrega F3 |
 | **M6** | Collage repartido solo; guardar recortes y fondos propios; más fondos, texturas y marcos con uso real | Plantillas, huecos, «Mi estilo» |
 
 En todas: el original no se toca, se guarda, se deshace, y lo exportado sale igual que la vista previa. Capturas a 320 y 430, con letra al 100 y al 200 %, y con fotos ficticias.
@@ -505,8 +505,8 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Igualar luz y color con el fondo | Parcial | A mano, sí; automático, investigar | §5.3 |
 | Clonar | Hecho | Solo en la foto principal; hasta 20 distancias por foto | M4 |
 | Borrar objetos y rellenar según el entorno | Investigar | Puede notarse en caras y dibujos regulares | §5.3 |
-| Historial de operaciones por capa | Parcial | Es lo siguiente. Hoy se deshace el montaje entero | M5 |
-| Exportar conservando capas | Parcial | El proyecto se reabre entero en la app; falta un archivo para llevárselo. Formato de Photoshop, investigar | M5 |
+| Historial de operaciones por capa | Hecho | En Foto y Diseño, no en Vídeo. Llega hasta donde llega «Deshacer» | M5 |
+| Exportar conservando capas | Parcial | El proyecto se reabre entero en la app; es lo siguiente: un archivo para llevárselo. Formato de Photoshop, investigar | M5 |
 | Collages | Parcial | 6 plantillas; falta repartir varias fotos solas | M6 |
 | Fuentes y pegatinas | Hecho | — | §4.2 |
 | Biblioteca de fondos, texturas, marcos y recursos propios | Parcial | Falta guardar recortes y fondos propios | M6 |

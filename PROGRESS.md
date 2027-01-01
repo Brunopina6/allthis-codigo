@@ -1,5 +1,12 @@
 # Progreso
 
+## 1-ene-2027 · Fotomontaje M5, primera parte: historial de cada capa (hecho en el PC; falta el iPhone)
+- **Recorrido:** en Foto y en Diseño se toca una capa → «Historial». Salen sus cambios con una miniatura; tocar uno deja esa capa como estaba entonces y las demás no cambian. En «Capas», debajo, las quitadas: tocar una la vuelve a poner en su puesto. Las dos cosas son un paso más y se deshacen.
+- **Cómo se hace:** no guarda nada nuevo ni cambia el formato de los proyectos. Sale de los pasos de «Deshacer», así que también vale para los proyectos ya hechos.
+- **Pruebas:** `HistorialCapaTest`, 19: nombres de cada cambio, números de capa reutilizados, capas recuperadas, ida y vuelta entre dos recortes de la foto, diseño adaptado, varias páginas, cien pasos con cien capas y las pantallas de Foto y Diseño. 85 clases afectadas bien en el PC (1-ene) y compilación para iPhone y simulador con salida 0. En un iPhone, sin probar. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Revisión independiente:** dos pasadas, sin fallos graves. Corregido lo que encontraron: tras cambiar el recorte de la foto y volver, una capa devuelta medía distinto que las demás; en un diseño adaptado a otra medida, volver a un paso anterior podía deformar la capa; una capa llevada a otra página salía como quitada; algunos avisos se quedaban puestos sin ser ciertos. Los arreglos de la segunda pasada tienen sus pruebas, pero no una tercera revisión.
+- **Límites:** llega hasta donde llega «Deshacer» (100 pasos). Lo deshecho no sale. Se ofrecen las 12 últimas quitadas. Una quitada antes de adaptar el diseño vuelve entera y centrada en la medida nueva, no adaptada. El caso más exagerado (100 pasos con 100 capas) tarda 0,12 s en el PC; en el iPhone, sin medir. En Vídeo todavía no está. Falta la segunda parte de M5: un archivo con las capas para llevárselo.
+
 ## 1-ene-2027 · Fotomontaje M4: pincel de clonar (hecho en el PC; falta el iPhone)
 - **Recorrido:** Foto → Retoque → «Clonar». Se toca la parte que se quiere copiar y se pinta encima de lo que sobra. Una lupa enseña lo que tapa el dedo y una cruz, de dónde se copia. «Recuperar» devuelve la foto por donde se pase. También se hace entero con mandos, sin arrastrar. Se deshace y se quita.
 - **Cómo se hace:** no crea ningún archivo. Donde se pinta se ve la misma foto desplazada, así que la vista previa, la vista al 100 % y lo exportado salen de la misma cuenta. Va antes que las zonas y las capas.
