@@ -5,6 +5,8 @@ import com.allthis.ios.ui.DesignDraw
 import com.allthis.ios.ui.DesignExport
 import com.allthis.ios.ui.DesignExportRequest
 import com.allthis.ios.ui.KeptMini
+import com.allthis.ios.ui.eraseFrom
+import com.allthis.ios.ui.lightFor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -12,6 +14,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.time.TimeSource
 
 // Los casos del fotomontaje (bloques M1 a M6), con las mismas fotos ficticias que PhotoCases.kt. Lo que busca solo el iPhone (Vision) no está aquí:
 // en unos cuadros de color no hay nadie que encontrar.
@@ -19,7 +22,7 @@ import kotlin.math.sin
 /** Lo que tiene que salir, para que la prueba del iPhone simulado sepa que no falta ninguno. */
 internal suspend fun PhotoCases.montage(step: suspend (String, suspend () -> Unit) -> Unit) {
     step("recorte") { cutout() }; step("borde limpio") { cleanEdge() }; step("luz de capa") { lit() }; step("suelo") { grounded() }; step("perspectiva") { tilted() }
-    step("clonar") { cloned() }; step("clonar 12 MP") { clonedBig() }; step("foto de abajo cambiada") { swapped() }; step("collage") { collage() }
+    step("clonar") { cloned() }; step("clonar 12 MP") { clonedBig() }; step("borrar") { erased() }; step("borrar 12 MP") { erasedBig() }; step("igualar luz") { matched() }; step("foto de abajo cambiada") { swapped() }; step("collage") { collage() }
     step("archivo alledit") { packed() }; step("guardados") { kept() }; step("marcos") { frames() }; step("motivos") { motifs() }
 }
 
@@ -120,6 +123,36 @@ private suspend fun PhotoCases.cloned() {
 
 /** Va a tiras, como las fotos de verdad. */
 private suspend fun PhotoCases.clonedBig() { val name = "clonar 12 MP"; val p = project(lab.photo(4032, 3024)); val c = picture(name, p.edited(PhotoEdit().painted(p.width, p.height))) ?: return; corners(name, c, "RGBY"); colours(name, c, 14, *copied().toTypedArray()); tell(c.fullW == 4032, "$name: no se reduce") }
+
+/** La esquina amarilla, tapada entera. */
+private val yellow get() = listOf(ZoneStroke(ZoneStroke.at(0.85f, 0.85f), 0.2f, 0f))
+/** [e] con [l] borrado. Cuenta lo que tarda y lo que ocupa: en el móvil es lo más pesado de la foto. */
+private suspend fun PhotoCases.erase(name: String, p: PhotoProject, e: PhotoEdit, l: List<ZoneStroke>): PhotoEdit? { var r: PhotoPatch? = null; var why: String? = null; val start = TimeSource.Monotonic.markNow()
+    watch("$name, rellenar") { eraseFrom(p, e, l).fold({ r = it.put(p.id) }, { why = it.message }) }; say("DATO $name: rellenar, ${start.elapsedNow().inWholeMilliseconds} ms"); val f = r ?: run { tell(false, "$name: no se rellena ($why)"); return null }
+    return e.copy(clones = e.clones + PhotoClone(0f, 0f, l, patch = f)).clamped() }
+private fun gone() = listOf(0.85 to 0.85, 0.72 to 0.72, 0.97 to 0.97, 0.72 to 0.96, 0.97 to 0.72).map { Triple("la esquina amarilla, rellena de gris", it, listOf(255, 110, 110, 110)) } + Triple("la roja sigue", 0.1 to 0.1, listOf(255, 200, 40, 40))
+
+private suspend fun PhotoCases.erased() {
+    val p = project(lab.photo(1200, 900)); val e = erase("borrar", p, PhotoEdit(), yellow) ?: return
+    // Copiar después de donde estaba la esquina no la devuelve.
+    val twice = e.cloning(0.35f, 0.35f, listOf(dot(0.5f, 0.5f)))!!
+    for ((name, f) in listOf("borrar" to twice, "borrar, con perspectiva" to twice.copy(turns = 1, tiltV = 15f, tiltH = -10f))) {
+        val q = p.edited(f); val c = picture(name, q) ?: continue; val plan = PhotoGeometry.plan(p.width, p.height, f)
+        for ((what, at, must) in gone() + Triple("copiado de lo borrado", 0.5 to 0.5, gray)) { val (x, y) = plan.lens.map(at.first * p.width, at.second * p.height).let { (a, b) -> a / plan.width to b / plan.height }; if (x in 0.01..0.99 && y in 0.01..0.99) colours(name, c, 14, Triple(what, x to y, must)) }
+        val left = c.px.count { v -> ((v shr 16) and 255) > 150 && ((v shr 8) and 255) > 150 && (v and 255) < 90 }; tell(left == 0, "$name: no queda amarillo ($left puntos)"); alike(name, q)
+    }
+    val q = p.edited(e); PhotoProjects.save(q).getOrThrow(); val file = ProjectFile.make(PhotoProjects.pack(q)).getOrElse { return tell(false, "borrar: el archivo alledit no se hace (${it.message})") }
+    try { val o = ProjectFile.open(file.path).getOrElse { return tell(false, "borrar: el archivo alledit no se abre (${it.message})") }; made += o.id; val r = PhotoProjects.load(o.id).project ?: return tell(false, "borrar: lo abierto no se lee"); val c = picture("borrar, desde su archivo", r) ?: return; colours("borrar, desde su archivo", c, 14, *gone().toTypedArray()) } finally { PhotoExport.discard(file.path) }
+    tell(PhotoProjects.intact(p), "borrar: la foto original no cambia")
+}
+private suspend fun PhotoCases.erasedBig() { val name = "borrar 12 MP"; val p = project(lab.photo(4032, 3024)); val e = erase(name, p, PhotoEdit(), yellow) ?: return; val c = picture(name, p.edited(e)) ?: return; colours(name, c, 14, *gone().toTypedArray()); tell(c.fullW == 4032, "$name: no se reduce") }
+
+/** La misma foto encima y debajo: si son iguales no propone nada, y si la de debajo está más oscura, oscurece. */
+private suspend fun PhotoCases.matched() {
+    val name = "igualar luz"; val p = project(lab.photo(1200, 900)); val b = PhotoProjects.bringBack(p.id, lab.photo(1200, 900)).getOrThrow(); val l = PhotoLayers.of(PhotoEdit(), p.width, p.height); val i = Designs.image(l, b.file, b.w, b.h); val e = PhotoEdit(layers = l.copy(items = listOf(i)))
+    suspend fun ask(f: PhotoEdit) = lightFor(p, f, i).getOrElse { tell(false, "$name: ${it.message}"); null }
+    ask(e).let { tell(it == null, "$name: si ya se parecen no propone nada: $it") }; ask(e.copy(exposure = -1f)).let { tell(it != null && it.exposure < -0.15f && it.exposure > -1.5f, "$name: con la de debajo más oscura, oscurece: $it") }
+}
 
 private suspend fun PhotoCases.swapped() {
     val name = "foto de abajo cambiada"; val p = project(lab.photo(1200, 900)); val f = PhotoProjects.bringBack(p.id, lab.photo(1000, 1000, other = true)).getOrThrow(); val base = PhotoLayers.of(PhotoEdit(), p.width, p.height).box(0.5, 0.5, 0xFFC820C8)

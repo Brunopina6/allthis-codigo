@@ -39,7 +39,7 @@ final class PhotoLayersTests: XCTestCase {
         XCTAssertEqual(wrong, "", "Hay algo sin probar")
         for name in ["capas", "foto tumbada", "girada", "en espejo y recortada", "fondo quitado", "mezclas", "mezcla en lo transparente", "otra foto detrás", "letra propia", "plantilla", "12 MP", "49 MP",
                      "recorte", "borde limpio", "luz de capa", "suelo, reflejo", "suelo, sombra", "suelo, apoyo", "perspectiva", "perspectiva a mano, girada y en espejo",
-                     "clonar", "clonar, girada", "clonar, en espejo y enderezada", "clonar, con perspectiva", "clonar 12 MP", "foto de abajo cambiada", "collage mosaico", "collage sueltas",
+                     "clonar", "clonar, girada", "clonar, en espejo y enderezada", "clonar, con perspectiva", "clonar 12 MP", "borrar", "borrar, con perspectiva", "borrar, desde su archivo", "borrar 12 MP", "igualar luz", "foto de abajo cambiada", "collage mosaico", "collage sueltas",
                      "archivo alledit", "guardados", "marco sello", "marco paspartú", "marco costura", "marco esquinas talladas", "marco pincelada", "marco madera",
                      "textura papel arrugado", "textura pared vieja", "motivo ladrillos", "motivo espiga", "motivo escocés", "motivo renglones", "motivo madera", "motivo mármol", "motivo corcho", "motivo vaquero"] {
             XCTAssertTrue(lines.contains("OK \(name):"), "No se ha probado «\(name)»")

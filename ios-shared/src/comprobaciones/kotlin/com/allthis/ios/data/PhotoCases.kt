@@ -44,7 +44,7 @@ interface CaseLab {
  * Una foto con cosas encima, con las piezas DE VERDAD de cada sistema. Lo ejecutan el PC, como prueba, y el iPhone simulado, donde el dibujo es de
  * Core Image: con los mismos casos se sabe si los dos hacen lo mismo. No va en la IPA.
  */
-class PhotoCases(internal val lab: CaseLab, private val say: (String) -> Unit, internal val show: (String, CasePic) -> Unit, internal val watch: suspend (String, suspend () -> Unit) -> Unit = { _, f -> f() }) {
+class PhotoCases(internal val lab: CaseLab, internal val say: (String) -> Unit, internal val show: (String, CasePic) -> Unit, internal val watch: suspend (String, suspend () -> Unit) -> Unit = { _, f -> f() }) {
     private var bad = 0; internal val made = mutableListOf<String>(); internal val fonts = createFontFamilyResolver(); private var clock = 1_000L
     internal fun tell(ok: Boolean, what: String) { if (!ok) bad++; say((if (ok) "OK " else "FALLO ") + what) }
     internal val gray = listOf(255, 110, 110, 110)
