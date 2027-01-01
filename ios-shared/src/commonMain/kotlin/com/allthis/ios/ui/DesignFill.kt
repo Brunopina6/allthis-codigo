@@ -1,5 +1,10 @@
 package com.allthis.ios.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import com.allthis.ios.data.KitBack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -128,8 +133,12 @@ internal fun Swatches(current: Long?, none: Boolean, used: List<Long>, tag: Stri
 internal fun BackgroundPanel(p: DesignPage, saved: DesignPage, used: List<Long>, change: ((DesignPage) -> DesignPage) -> Unit, commit: () -> Unit) {
     fun set(b: DesignBack?) { change { it.copy(back = b) }; commit() }
     BackStrip("Fondos hechos", ReadyBack.all, { it.name }, { "diseno-fondo-hecho-${it.id}" }, { it.on(p) == p }, { it.on(p) }) { r -> change { r.on(it) }; commit() }
+    val read = rememberKit(); val mine = read.getOrNull(); val now = KitBack.of(p); var why by remember(now) { mutableStateOf<String?>(null) }; val kept = mine != null && now in mine.backs
+    if (!mine?.backs.isNullOrEmpty()) BackStrip("Tus fondos", mine!!.backs.withIndex().toList(), { "Fondo ${it.index + 1}" }, { "diseno-fondo-mio-${it.index}" }, { it.value == now }, { it.value.on(p) }, { "Fondo ${it.index + 1}: ${it.value.says}" }) { b -> change { b.value.on(it) }; commit() }
     Fill(p.background, p.background2, p.gradient, true, used, "diseno-fondo", { f -> change { val (a, b) = f(it.background, it.background2); it.copy(background = a, background2 = b) }; commit() }, { g -> change { it.copy(gradient = g) } }, commit)
     if (p.background == null) DesignHint("Los cuadros grises no salen: solo indican lo transparente. Se conserva al exportar en PNG.")
+    if (mine != null) SubtleButton(if (kept) "Ya está en tus fondos" else "Guardar este fondo", { why = DesignKit.addBack(now) }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-fondo-mio-guardar"), icon = Icons.Outlined.BookmarkBorder, enabled = !kept)
+    (read.exceptionOrNull()?.message ?: why)?.let { DesignHint(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-fondo-aviso")) }
     val back = p.back
     BackStrip("Motivo o textura", listOf<DesignMotif?>(null) + DesignMotif.entries, { it?.label ?: "Ninguno" }, { "diseno-motivo-${it?.name?.lowercase() ?: "ninguno"}" }, { it == back?.motif }, { m -> saved.copy(back = m?.let { b(saved.back, it, saved) }) }) { m -> set(m?.let { b(back, it, p) }) }
     if (back != null) {
@@ -146,13 +155,13 @@ private fun b(now: DesignBack?, m: DesignMotif, p: DesignPage) = now?.copy(motif
 
 /** Una tira de fondos dibujados de verdad, con su nombre. */
 @Composable
-private fun <T> BackStrip(title: String, all: List<T>, name: (T) -> String, tag: (T) -> String, on: (T) -> Boolean, look: (T) -> DesignPage, pick: (T) -> Unit) {
+private fun <T> BackStrip(title: String, all: List<T>, name: (T) -> String, tag: (T) -> String, on: (T) -> Boolean, look: (T) -> DesignPage, /** Lo que dice VoiceOver, si no basta el nombre. */ says: (T) -> String = name, pick: (T) -> Unit) {
     Text(title, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 20.dp).testTag("diseno-tira-${title.substringBefore(' ').lowercase()}"))
     LazyRow(Modifier.fillMaxWidth().testTag("diseno-tira-${title.substringBefore(' ').lowercase()}-lista"), rememberLazyListState(maxOf(0, all.indexOfFirst(on) - 1)), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(all) { x -> val sel = on(x); val p = look(x).copy(width = 400, height = 300, items = emptyList())
             Column(Modifier.clip(RoundedCornerShape(Radii.md)).pressable { if (!sel) pick(x) }.semantics(mergeDescendants = true) { selected = sel; role = Role.Button }.testTag(tag(x)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 DesignPreview(p, { null }, Modifier.size(84.dp, 63.dp).clip(RoundedCornerShape(Radii.sm)).border(if (sel) 3.dp else 1.dp, if (sel) AllThisColors.SageDeep else AllThisColors.Outline, RoundedCornerShape(Radii.sm)))
-                Text(name(x), style = MaterialTheme.typography.labelMedium, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1)
+                Text(name(x), style = MaterialTheme.typography.labelMedium, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1, modifier = Modifier.semantics { contentDescription = says(x) })
             }
         }
     }

@@ -15,7 +15,9 @@ private const val SEEN = 1.15
 @Serializable
 data class DesignKitData(val colors: List<Long> = emptyList(), val title: DesignFont? = null, val body: DesignFont? = null, val logos: List<DesignImage> = emptyList(),
     /** Letras propias; [titleOwn] y [bodyOwn] son el nombre de una de ellas y mandan sobre [title] y [body]. */
-    val letters: List<DesignLetter> = emptyList(), val titleOwn: String? = null, val bodyOwn: String? = null) {
+    val letters: List<DesignLetter> = emptyList(), val titleOwn: String? = null, val bodyOwn: String? = null,
+    /** Fondos propios, el último guardado primero. */
+    val backs: List<KitBack> = emptyList()) {
     /** ¿Hay algo que poner en un diseño? */
     val dresses get() = colors.isNotEmpty() || lettering
     private val lettering get() = title != null || body != null || titleOwn != null || bodyOwn != null
@@ -172,6 +174,7 @@ object DesignKit {
     const val MAX_COLORS = 12
     const val MAX_LOGOS = 10
     const val MAX_LETTERS = 10
+    const val MAX_BACKS = 20
     private const val PROBLEM = "No se puede leer tu estilo ahora. No se ha borrado nada."
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private fun path() = DesignProjects.path(ID, "estilo.json")
@@ -187,7 +190,7 @@ object DesignKit {
         // Un nombre de archivo raro no puede llevar a otra carpeta.
         if (k == null || k.logos.any { !DesignProjects.safeFile(it.file) || it.width <= 0 || it.height <= 0 } || k.letters.any { !it.safe }) return Result.failure(IllegalStateException(PROBLEM))
         DesignLetters.saw(DesignProjects.dir(ID), k.letters)
-        return Result.success(k)
+        return Result.success(k.copy(backs = k.backs.map { it.copy(back = it.back?.sane()) }))
     }
 
     /** Devuelve el motivo si no se ha podido cambiar. */
@@ -205,6 +208,11 @@ object DesignKit {
         if (instead == null && l.size >= MAX_COLORS) return "Ya hay $MAX_COLORS colores. Quita alguno para añadir otro."
         return change { k -> k.copy(colors = if (instead == null) k.colors + c else k.colors.map { if (it == instead) c else it }) }
     }
+    fun addBack(b: KitBack): String? {
+        val l = load().getOrElse { return it.message }.backs
+        return if (b in l) null else if (l.size >= MAX_BACKS) "Ya hay $MAX_BACKS fondos. Quita alguno en «Mi estilo», en el inicio de AllEdit, para guardar otro." else change { it.copy(backs = listOf(b) + it.backs) }
+    }
+    fun removeBack(b: KitBack): String? = change { it.copy(backs = it.backs - b) }
     fun removeColor(c: Long): String? = change { it.copy(colors = it.colors - c) }
     /** Letra de los títulos ([head]) o del resto: una del sistema, una propia o, sin nada, la que lleve cada diseño. */
     fun font(head: Boolean, f: DesignFont?, own: DesignLetter? = null): String? = change { if (head) it.copy(title = f, titleOwn = own?.name) else it.copy(body = f, bodyOwn = own?.name) }

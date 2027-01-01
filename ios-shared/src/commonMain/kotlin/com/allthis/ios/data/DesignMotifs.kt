@@ -25,6 +25,15 @@ data class DesignBack(val motif: DesignMotif, val color: Long, val amount: Float
     }
 }
 
+/** Un fondo guardado en «Mi estilo»: los colores y el motivo de una página. */
+@Serializable
+data class KitBack(val a: Long?, val b: Long? = null, val angle: Float = 90f, val back: DesignBack? = null) {
+    fun on(p: DesignPage) = p.copy(background = a, background2 = b, gradient = if (b == null) p.gradient else angle, back = back)
+    /** Cómo es, para quien no lo ve. */
+    val says get() = listOfNotNull(a?.let(Designs::colorName) ?: "transparente", b?.let { "degradado a ${Designs.colorName(it)}" }, back?.motif?.label?.lowercase()).joinToString(", ")
+    companion object { fun of(p: DesignPage) = KitBack(p.background, p.background2, if (p.background2 == null) 90f else p.gradient, p.back) }
+}
+
 /** Un fondo completo ya combinado: color o degradado y, si lleva, motivo. */
 class ReadyBack internal constructor(val id: String, val name: String, private val a: Long, private val b: Long? = null, private val angle: Float = 90f, private val back: DesignBack? = null) {
     fun on(p: DesignPage) = p.copy(background = a, background2 = b, gradient = angle, back = back)

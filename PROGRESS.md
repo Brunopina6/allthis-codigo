@@ -1,5 +1,13 @@
 # Progreso
 
+## 1-ene-2027 · Fotomontaje M6, segunda parte: recortes, fotos y fondos guardados (hecho en el PC; falta el iPhone)
+- **Recorrido:** se toca una foto puesta en Foto, Diseño o Vídeo → «Recortar» → «Guardar para otros montajes». Después sale en «Guardados», donde se añaden cosas, y se pone con su contorno, sombra, luz y perspectiva. En Diseño, «Fondo» → «Guardar este fondo», y sale en «Tus fondos». Se quitan en «Mi estilo», con confirmación.
+- **Cómo se hace:** cada guardado tiene su copia de la foto y del recorte, y cada proyecto lleva la suya: quitar uno de aquí no cambia ningún montaje. Caben 40 guardados y 20 fondos; se dice lo que ocupan. Para la lista se hace una muestra pequeña de cada uno, una vez.
+- **Si algo falla:** una lista que no se puede leer no se toma por vacía ni se pisa; se dice en todas las pantallas y se puede volver a leer. Con «Mi estilo» dañado, lo guardado se sigue viendo.
+- **Pruebas:** `GuardadosTest`, 12: poner en los tres editores, repetidos, restos, archivos dañados o cambiados a propósito, sin sitio, muestras, fondos y pantallas. Tanda del editor: 86 clases bien y una con dos fallos, `DisenoPantallaTest`: el botón nuevo empujaba los colores del fondo fuera de la vista. Movido debajo de ellos y repetidas esa clase y las del fondo, sin fallos. Compilación para iPhone repetida después, salida 0; la del simulador, antes de mover el botón. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Revisión independiente:** dos pasadas, sin fallos graves. Lo principal corregido: la lista habría abierto las fotos enteras; un fallo de lectura no se decía en todas partes; los fondos no se podían quitar desde «Mi estilo»; lo que ocupan contaba lo recién quitado. Los arreglos de la segunda no tienen una tercera.
+- **Límites:** no van en las copias de AllThis. Un PNG o WebP de más de 16 megapíxeles solo cabe en una foto, y se avisa. Una foto guardada que se pone en un proyecto y se vuelve a guardar desde allí sale repetida. Si se sale mientras se guarda, el aviso puede verse al volver. La primera muestra de un PNG muy grande abre la foto entera: hay que medir la memoria en el iPhone.
+
 ## 1-ene-2027 · Fotomontaje M6, primera parte: collage que se reparte solo (hecho en el PC)
 - **Recorrido:** AllEdit → «Más» → «Collage», o «Collage con varias fotos» en el Estudio de diseño. Se eligen hasta 20 fotos y se abre un diseño de 1080 × 1350 con ellas colocadas. También en cualquier diseño con dos fotos o más: «Editar» → «Repartir las fotos», todas o solo las elegidas.
 - **Qué se cambia:** seis estilos (mosaico, filas, columnas, una grande, iguales y sueltas), hasta seis colocaciones de cada uno, qué foto va en cada sitio, separación, margen, esquinas y medida. Todo se deshace.

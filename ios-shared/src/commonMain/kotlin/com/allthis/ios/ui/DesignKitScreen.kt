@@ -78,6 +78,7 @@ fun DesignKitScreen(onBack: () -> Unit) {
     /** Color que se está escribiendo; el segundo es el que se cambia, si ya estaba. */
     var writing by rememberField<Pair<String, Long?>?>(null)
     var toDelete by remember { mutableStateOf<DesignImage?>(null) }
+    var plain by remember { mutableStateOf<com.allthis.ios.data.KitBack?>(null) }
     var goodbye by remember { mutableStateOf<DesignLetter?>(null) }
     val kit = read.getOrNull()
     /** Lo que ha pasado con un cambio. El aviso de un logo anterior ya no viene al caso. */
@@ -86,7 +87,9 @@ fun DesignKitScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenTopBar("Mi estilo", onBack, icon = AllThisIcons.Star)
         (read.exceptionOrNull()?.message ?: problem.takeIf { writing == null } ?: shelf.messages[DesignKit.ID])?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("mi-estilo-problema")) }
-        if (kit == null) { SubtleButton("Volver a leer", { DesignKit.load() }, Modifier.padding(horizontal = 12.dp).testTag("mi-estilo-releer")); return@Column }
+        if (kit == null) { SubtleButton("Volver a leer", { DesignKit.load() }, Modifier.padding(horizontal = 12.dp).testTag("mi-estilo-releer"))
+            // Lo guardado va en otro archivo: se sigue pudiendo ver y quitar.
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { KeptSection() }; return@Column }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (kit.dresses) Sample(kit)
             else DesignHint("Elige tus colores y tus letras una vez y úsalos en cualquier plantilla o diseño. Todo se queda en este iPhone.")
@@ -127,6 +130,18 @@ fun DesignKitScreen(onBack: () -> Unit) {
             }
             if (kit.logos.size < DesignKit.MAX_LOGOS) SubtleButton("Añadir logo", { problem = null; DesignShelf.pickLogo(main) }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("mi-estilo-logo-anadir"), icon = AllThisIcons.Add, enabled = shelf.adding == null)
             DesignHint("Un PNG conserva el fondo transparente. Cada diseño lleva su copia: quitar un logo de aquí no cambia lo que ya has hecho. Mi estilo no va en las copias de AllThis.")
+
+            Title("Tus fondos")
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                kit.backs.forEachIndexed { n, b ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        DesignPreview(remember(b) { b.on(DesignPage(400, 400)) }, { null }, Modifier.size(96.dp).clip(RoundedCornerShape(Radii.md)).border(1.dp, AllThisColors.Outline, RoundedCornerShape(Radii.md)).semantics { contentDescription = "Fondo ${n + 1}: ${b.says}" }.testTag("mi-estilo-fondo-$n"))
+                        SubtleButton("Quitar", { plain = b }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Quitar el fondo ${n + 1}: ${b.says}" }.testTag("mi-estilo-fondo-quitar-$n"), icon = AllThisIcons.Delete)
+                    }
+                }
+            }
+            DesignHint("Se guardan en «Fondo», dentro de un diseño. Caben ${DesignKit.MAX_BACKS}.")
+            KeptSection()
         }
     }
 
@@ -162,6 +177,15 @@ fun DesignKitScreen(onBack: () -> Unit) {
             text = { Text("No se puede deshacer. Los diseños y los estilos guardados que ya la usan no cambian.") },
             confirmButton = { TextButton({ goodbye = null; did(DesignKit.removeLetter(l)) }, Modifier.testTag("mi-estilo-letra-quitar-si")) { Text("Quitar") } },
             dismissButton = { TextButton({ goodbye = null }) { Text("Cancelar") } },
+        )
+    }
+    plain?.let { b ->
+        AlertDialog(
+            onDismissRequest = { plain = null },
+            title = { Text("¿Quitar este fondo?") },
+            text = { Text("No se puede deshacer. Los diseños que ya lo llevan no cambian.") },
+            confirmButton = { TextButton({ plain = null; did(DesignKit.removeBack(b)) }, Modifier.testTag("mi-estilo-fondo-quitar-si")) { Text("Quitar") } },
+            dismissButton = { TextButton({ plain = null }) { Text("Cancelar") } },
         )
     }
     toDelete?.let { l ->

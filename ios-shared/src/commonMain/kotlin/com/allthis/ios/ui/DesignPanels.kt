@@ -1,5 +1,12 @@
 package com.allthis.ios.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.runtime.DisposableEffect
+import com.allthis.ios.data.KeptCuts
 import com.allthis.ios.data.DesignTrace
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.sizeIn
@@ -112,6 +119,11 @@ internal fun AddPanel(adding: Boolean, receiving: Boolean, onText: () -> Unit, o
     if (logos.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         logos.forEachIndexed { n, l -> LogoView(l, Modifier.size(64.dp).clip(RoundedCornerShape(Radii.md)).alpha(if (adding) 0.5f else 1f).pressable(!adding) { onLogo(l) }.semantics { role = Role.Button; contentDescription = "Añadir el logo ${n + 1}" }.testTag("diseno-anadir-logo-$n")) }
     }
+    val saved = rememberKept(); val kept = saved.list.orEmpty(); saved.problem?.let { KeptProblem(it) }
+    if (kept.isNotEmpty()) { Text("Guardados", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(horizontal = 16.dp))
+        LazyRow(Modifier.fillMaxWidth().testTag("diseno-guardados"), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(kept, key = { _, k -> k.id }) { n, k -> KeptView(k, Modifier.size(72.dp).alpha(if (adding) 0.5f else 1f).pressable(!adding) { onPaste(k.clip()) }.semantics { role = Role.Button; contentDescription = "Añadir ${k.says(n)}" }.testTag("diseno-guardado-$n")) }
+        } }
     ToolChips(ArtKind.entries, null, { it.label }, { "diseno-elementos-${it.label.lowercase()}" }, onArts)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Formas", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.weight(1f))
@@ -126,11 +138,21 @@ internal fun rememberCut(): CutClip.Clip? { LaunchedEffect(Unit) { CutClip.look(
 
 /** Copiar el recorte [cut] para otro proyecto, y si ya está copiado. */
 @Composable
-private fun CopyCut(i: DesignItem, cut: String, onCopy: () -> Unit) {
+private fun CopyCut(i: DesignItem, cut: String, onCopy: (keep: Boolean) -> Unit) {
     val s by CutClip.state.collectOnUi(); val problem = s.problem?.takeIf { it.first == cut }?.second
-    SubtleButton(if (s.copying == cut) "Copiando…" else "Copiar el recorte", onCopy, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-copiar"), icon = AllThisIcons.Duplicate, enabled = s.copying == null)
+    SubtleButton(if (s.copying == cut) "Copiando…" else "Copiar el recorte", { onCopy(false) }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-copiar"), icon = AllThisIcons.Duplicate, enabled = s.copying == null)
     (problem ?: "Copiado. En otra foto, vídeo o diseño, busca «Pegar recorte» donde se añaden cosas. Se guarda un día.".takeIf { CutClip.same(s.clip, i) && s.copying == null })?.let { DesignHint(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-recorte-copiado")) }
 }
+
+/** Guardar la foto [i], recortada o entera, para otros montajes. */
+@Composable
+private fun KeepCut(i: DesignItem, onKeep: () -> Unit) {
+    val s = rememberKept(); val kept = s.list.orEmpty().any { it.same(i) }; val news = s.news?.takeIf { it.first == i.file }?.second
+    DisposableEffect(i.file) { onDispose { KeptCuts.hush() } }
+    SubtleButton(if (s.saving == i.file) "Guardando…" else if (kept) "Ya está en Guardados" else if (i.cut == null) "Guardar la foto para otros montajes" else "Guardar para otros montajes", onKeep, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-guardar-recorte"), icon = Icons.Outlined.BookmarkBorder, enabled = s.saving == null && !kept)
+    (news ?: s.problem)?.let { DesignHint(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-guardado")) }
+}
+
 
 @Composable
 private fun AddText(onText: () -> Unit, modifier: Modifier) = PrimaryButton("Texto", onText, modifier.testTag("diseno-anadir-texto"), icon = AllThisIcons.Text)
@@ -184,7 +206,7 @@ internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) 
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit, past: @Composable () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, past: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -209,7 +231,7 @@ internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: () -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, past: @Composable () -> Unit = {},
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, past: @Composable () -> Unit = {},
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     val ruler = rememberTextMeasurer()
@@ -251,6 +273,7 @@ internal fun ItemToolPanel(
             DesignHint(if (i.cut == null) "Quédate solo con una persona, un objeto o lo que pintes. La foto original no cambia." else "Esta foto está recortada. Puedes corregir el recorte o volver a verla entera.", Modifier.testTag("diseno-recorte-que"))
             SubtleButton(if (i.cut == null) "Recortar la foto" else "Corregir el recorte", onCut, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recortar"), icon = Icons.Outlined.ContentCut, enabled = /* Está llegando otra foto a este sitio. */ !adding)
             if (i.cut != null) CopyCut(i, i.cut, onCopy)
+            KeepCut(i) { onCopy(true) }
             if (i.cut != null) SubtleButton("Quitar el recorte", { set { it.cutTo(null, CutBox.ALL) } }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-quitar"), icon = AllThisIcons.Delete)
             if (i.cut != null && i.tilt != null) DesignHint("Al quitarlo, la foto entera puede cambiar de forma para conservar la perspectiva.", Modifier.testTag("diseno-recorte-inclinada"))
         }

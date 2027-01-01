@@ -115,7 +115,7 @@ import kotlin.math.roundToInt
 
 /** Con estos sitios abiertos, el dedo sobre la foto elige y mueve capas. */
 private const val SWAPPED = "No se ha añadido: lo encontrado era de tu foto, y ahora hay otra en su lugar."
-private val LAYER_TABS = setOf("", "capa", "varios", "capas", "logos")
+private val LAYER_TABS = setOf("", "capa", "varios", "capas", "logos", "guardados")
 
 private enum class ShapeTool(val label: String) { CROP("Recortar"), TURN("Girar"), STRAIGHTEN("Enderezar"), TILT("Perspectiva") }
 
@@ -429,12 +429,13 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                     "capa" -> if (item != null) {
                         val saved = layers.base().item(item.id) ?: item; val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, saved, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = bringing,
-                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id }, onCopy = { commit(); layers.base().item(item.id)?.let { i -> i.image?.let { com.allthis.ios.data.CutClip.copy(DesignImages.folder(id, it), i) } } },
+                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id }, onCopy = { keep -> commit(); layers.base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else com.allthis.ios.data.CutClip.copy(dir, i) } } },
                             past = { PastPanel(id, item.id, remember(project.history, item.id) { ItemPast(trail()).of(item.id) }, { project.history }) { s -> layers.done(); keeps(s).also { if (it) { layers.edit { i -> i.back(s) }; layers.done() } } } })
                     }
                     "varios" -> ManyPanel(sheet, layers.base(), layerView.selected, used, { f -> layers.now(f) }, { f -> layers.edit(f = f) }, { f -> layers.put(f(layers.base())) }, layers::done, layers::duplicate) { layers.remove(); if (layerView.selected.isEmpty()) tab = "" }
                     "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false) }, { i, up -> layers.now { it.order(i, up) } }, gone = { GonePanel(id, gone, !layers.full, { project.history }) { g -> layers.done(); keeps(g.item) && layers.bring(g) } }) { i -> layers.lock(setOf(i)) }
                     "dibujar" -> { val on = sketch?.let { it.goes(project.history, 0) && it.strokes.isNotEmpty() } == true; PenPanel(sheet, layerView.pen, used, on, { layerView.pen = it }) { go(""); if (on) { layers.drop(); layerView.selected = setOfNotNull(layers.base().items.lastOrNull()?.id); layerView.tool = ItemTool.CONTENT }; sketch = null } }
+                    "guardados" -> KeptPanel(!bringing && !layers.full) { c -> go(""); com.allthis.ios.data.PhotoBacks.paste(id, c, main) }
                     "logos" -> LogosPanel(!bringing && !layers.full) { l -> go(""); com.allthis.ios.data.PhotoBacks.logo(id, l, main) }
                     else -> ExportPanel(project, export, exports.values.any { it is ExportState.Working }, request, { request = it }) { PhotoExporter.start(project, it, main, LayerInk(fonts)) }
                 }
@@ -445,8 +446,8 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
             }
         }
         val controls: @Composable () -> Unit = { PhotoControls(before, before || !edit.isOriginal, { commit(); corners.stop(); before = !before }, if (project.history.canUndo) ({ undo() }) else null, if (project.history.canRedo || again() != null) ({ redo() }) else null) }
-        val add: (LayerAdd) -> Unit = { commit(); before = false; it.start(layerView); if (it == LayerAdd.PHOTO) com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(null, null)), main) else if (it == LayerAdd.PASTE) com.allthis.ios.data.CutClip.state.value.clip?.let { c -> com.allthis.ios.data.PhotoBacks.paste(id, c, main) } else if (it == LayerAdd.LOGO) { layers.drop(); go("logos") } else if (it == LayerAdd.DRAW) { layers.drop(); go("dibujar") } }
-        val title = when (where) { "editar" -> "Recortar"; "color" -> "Luz y color"; "zonas" -> "Zonas y fondo"; "clonar" -> "Clonar"; "efectos" -> effect.tool; "capa" -> item?.let { layerView.tool.named(it) }.orEmpty(); "varios" -> "Cambiar juntos"; "capas" -> "Capas"; "logos" -> "Tus logos"; "dibujar" -> "Dibujar"; else -> "Exportar" }
+        val add: (LayerAdd) -> Unit = { commit(); before = false; it.start(layerView); if (it == LayerAdd.PHOTO) com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(null, null)), main) else if (it == LayerAdd.PASTE) com.allthis.ios.data.CutClip.state.value.clip?.let { c -> com.allthis.ios.data.PhotoBacks.paste(id, c, main) } else if (it == LayerAdd.LOGO) { layers.drop(); go("logos") } else if (it == LayerAdd.KEPT) { layers.drop(); go("guardados") } else if (it == LayerAdd.DRAW) { layers.drop(); go("dibujar") } }
+        val title = when (where) { "editar" -> "Recortar"; "color" -> "Luz y color"; "zonas" -> "Zonas y fondo"; "clonar" -> "Clonar"; "efectos" -> effect.tool; "capa" -> item?.let { layerView.tool.named(it) }.orEmpty(); "varios" -> "Cambiar juntos"; "capas" -> "Capas"; "logos" -> "Tus logos"; "guardados" -> "Guardados"; "dibujar" -> "Dibujar"; else -> "Exportar" }
         /** Otra foto debajo de las capas: elegirla o, si ya la hay, colocarla. */
         fun ground() { val at = project.history.current.zones.indexOfLast { it.ground }; if (at < 0 && project.history.current.zones.size >= PhotoZone.LIMIT) PhotoBacks.say(id, GroundPlace.FULL) else if (at < 0) { commit(); before = false; PhotoBacks.pick(id, GroundPlace, main) } else { go("zonas"); zone = at; brush = brush.copy(erase = false, move = true) } }
         val act = PhotoToolActions(::go, { tilt -> go("editar"); shape = if (tilt) ShapeTool.TILT else ShapeTool.CROP }, { effect = it; go("efectos") }, if (com.allthis.ios.data.PhotoFinder.available) ::background else null, ::ground, add)

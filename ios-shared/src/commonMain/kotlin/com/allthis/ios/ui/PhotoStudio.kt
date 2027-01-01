@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Approval
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -194,8 +195,8 @@ internal class LayerDesk(
 /** Lo que se puede añadir ahora: el logo, solo si hay alguno en «Mi estilo». Con falso: espera a que llegue la otra foto o ya no cabe nada. */
 @Composable
 internal fun layerAdds(desk: LayerDesk): List<Pair<LayerAdd, Boolean>> {
-    val logos = rememberKit().getOrNull()?.logos.orEmpty().isNotEmpty(); val s by com.allthis.ios.data.PhotoBacks.state.collectOnUi(); val full = desk.full; val cut = rememberCut() != null
-    return LayerAdd.entries.filter { (it != LayerAdd.LOGO || logos) && (it != LayerAdd.PASTE || cut) && (it != LayerAdd.DRAW || desk.draws) }.map { it to (!full && (s.adding == null || it != LayerAdd.PHOTO && it != LayerAdd.PASTE && it != LayerAdd.LOGO)) }
+    val logos = rememberKit().getOrNull()?.logos.orEmpty().isNotEmpty(); val s by com.allthis.ios.data.PhotoBacks.state.collectOnUi(); val full = desk.full; val cut = rememberCut() != null; val kept = rememberKept().let { it.problem != null || !it.list.isNullOrEmpty() }
+    return LayerAdd.entries.filter { (it != LayerAdd.LOGO || logos) && (it != LayerAdd.PASTE || cut) && (it != LayerAdd.KEPT || kept) && (it != LayerAdd.DRAW || desk.draws) }.map { it to (!full && (s.adding == null || it != LayerAdd.PHOTO && it != LayerAdd.PASTE && it != LayerAdd.KEPT && it != LayerAdd.LOGO)) }
 }
 
 /** Los logos de «Mi estilo», para poner una copia. */
@@ -207,12 +208,12 @@ internal fun LogosPanel(enabled: Boolean, onLogo: (com.allthis.ios.data.DesignIm
 
 /** Qué se puede poner sobre la foto. */
 internal enum class LayerAdd(val label: String, val icon: ImageVector, val kind: ArtKind?, val tag: String) {
-    PHOTO("Foto", AllThisIcons.Photo, null, "foto"), PASTE("Pegar recorte", Icons.Outlined.ContentPaste, null, "pegar-recorte"), TEXT("Texto", Icons.Outlined.TextFields, null, "texto"), STICKERS("Pegatinas", Icons.Outlined.EmojiEmotions, ArtKind.STICKER, "pegatinas"), SHAPES("Formas", Icons.Outlined.Category, null, "formas"),
+    PHOTO("Foto", AllThisIcons.Photo, null, "foto"), PASTE("Pegar recorte", Icons.Outlined.ContentPaste, null, "pegar-recorte"), KEPT("Guardados", Icons.Outlined.BookmarkBorder, null, "guardados"), TEXT("Texto", Icons.Outlined.TextFields, null, "texto"), STICKERS("Pegatinas", Icons.Outlined.EmojiEmotions, ArtKind.STICKER, "pegatinas"), SHAPES("Formas", Icons.Outlined.Category, null, "formas"),
     TEXTS("Textos con diseño", Icons.Outlined.Title, null, "textos"), ICONS("Iconos", AllThisIcons.Star, ArtKind.ICON, "iconos"), DRAWINGS("Ilustraciones", Icons.Outlined.Palette, ArtKind.DRAWING, "ilustraciones"), DRAW("Dibujar", Icons.Outlined.Draw, null, "dibujar"), CODE("Código QR", AllThisIcons.Qr, null, "qr"), LOGO("Logo", Icons.Outlined.Verified, null, "logo");
     /** Lo que se oye con VoiceOver. */
-    val says get() = if (this == PASTE) "Pegar el recorte copiado" else "Añadir ${label.lowercase()}"
+    val says get() = if (this == PASTE) "Pegar el recorte copiado" else if (this == KEPT) "Poner un recorte o una foto que tienes guardado" else "Añadir ${label.lowercase()}"
     /** La foto y el logo los trae el editor, que también abre el lápiz. */
-    fun start(v: LayerView) { v.note = null; when (this) { PHOTO, PASTE, LOGO, DRAW -> Unit; CODE -> v.coding = true; TEXT -> v.writing = Writing(null, ""); TEXTS -> v.texting = true; else -> v.choosing = Choosing(null, kind) } }
+    fun start(v: LayerView) { v.note = null; when (this) { PHOTO, PASTE, KEPT, LOGO, DRAW -> Unit; CODE -> v.coding = true; TEXT -> v.writing = Writing(null, ""); TEXTS -> v.texting = true; else -> v.choosing = Choosing(null, kind) } }
 }
 
 @Composable

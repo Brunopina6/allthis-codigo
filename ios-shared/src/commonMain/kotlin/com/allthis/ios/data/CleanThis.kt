@@ -59,6 +59,7 @@ object CleanThis {
             first in setOf("copias", "backups", "copia") || name.endsWith(".allthis") -> "Copia de seguridad"
             first == TRASH.lowercase() -> "Papelera"
             first == PhotoProjects.DIR -> "Proyecto del editor de fotos: bórralo desde el editor"
+            r.split('/').getOrNull(1)?.lowercase().let { first == DesignProjects.DIR && (it == KeptCuts.ID || it == DesignKit.ID) } -> "Lo que guardas en «Mi estilo»: quítalo desde ahí, en el inicio de AllEdit"
             first == DesignProjects.DIR -> "Diseño del estudio: bórralo desde el estudio de diseño"
             first == VideoProjects.DIR -> "Proyecto del editor de vídeo: bórralo desde el editor"
             name.endsWith(".json") && '/' !in r -> "Datos de AllThis"
