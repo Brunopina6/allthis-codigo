@@ -563,3 +563,26 @@ Nada instalado ni descargado. Antes de reutilizar algo: versión, licencia y scr
 | Handy (`cjpais/Handy`) | Ideas de dictado en el propio aparato | Tras los subtítulos | iOS no deja escribir en otras apps ni usar así el micrófono |
 
 Descartado por ahora: Paperclip, que organiza agentes de empresa y no aporta a AllThis.
+
+### Referencias propuestas por Bruno el 1-ene: accesibilidad y animación
+
+Leídas en GitHub, sin descargar ni instalar nada. Son ayudas para quien desarrolla, no motores de iPhone. Las cuatro son MIT, pero con partes que no lo son.
+
+| Proyecto y versión leída | Qué se aprovecha | Límite |
+|---|---|---|
+| `erkamyaman/unslop-anything` `cb36b173` | Lista de errores de interacción: un fallo de carga que parece una lista vacía, texto que no crece, teclado que tapa el campo, botones que se mueven o no hacen nada | Su instalador puede añadir hooks: no se usa. Deep Clean es de pago: no. Sus gustos de estilo no cambian los temas |
+| `dickwu/apple-design-skill` `1a49b228` | Lista de accesibilidad: contraste, letra al 200 %, tamaño y separación de botones, no depender solo del color, otra forma de hacer cada gesto | Incluye textos de Apple que su licencia MIT no cubre: no se copian. Las API se miran en la web de Apple |
+| `artemnovitckii/claude-animation-skills` `e225238a` | Ideas de escena: una línea y una cifra que crecen juntas, una ruta que se dibuja, piezas que se separan con su nombre | HTML y Python para ordenador. Sus estilos imitan marcas y juegos ajenos: no se copian. Solo datos de la persona, nunca inventados |
+| `Leonxlnx/cinetic` `07e41b24` | Ya estaba en cola («Tipografía animada», tras D7). Se añade: un solo punto al que mirar en cada cambio y palabras con su tiempo | Python para ordenador. Sin su música, logos ni recursos |
+
+**Accesibilidad: lo que falta, comprobado en el código.** De los ajustes del iPhone, AllThis solo atiende «Reducir movimiento». Ya se prueban el contraste de los temas y la letra al 200 % en las pantallas principales.
+
+| Entrega | Qué cambia | Cómo se comprueba |
+|---|---|---|
+| **A1 · Aumentar contraste** | Textos apagados y bordes más marcados, solo con el ajuste del iPhone puesto | Contraste medido en todos los temas: 4,5 en texto normal. Con el ajuste quitado, capturas iguales a las de ahora |
+| **A2 · Reducir transparencia** | Fondos opacos en lugar de cristal, solo con el ajuste puesto. La cápsula sigue | Igual que A1 |
+| **A3 · Texto en negrita** | Letra un paso más gruesa, solo con el ajuste puesto | Nada cortado a 320 y 430, al 100 y al 200 % |
+| **A4 · Avisos y estados** | Repasar lo que se va solo (en Ciclo, «deshacer» dura 10 segundos), lo que solo se distingue por el color y los fallos que parecen una lista vacía | Lista de casos y una prueba por cada fallo confirmado |
+
+API de Apple, todas por debajo de nuestro mínimo de iOS 17: `isDarkerSystemColorsEnabled`, `isReduceTransparencyEnabled` e `isBoldTextEnabled` (iOS 8) y `shouldDifferentiateWithoutColor` (iOS 13).
+**Orden:** después de la validación en marcha y sin adelantar al fotomontaje. Con los ajustes del iPhone quitados, el diseño aprobado queda igual. Las escenas animadas van con «Tipografía animada», tras D7.

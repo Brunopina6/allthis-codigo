@@ -140,6 +140,8 @@ En cola, detrás de la validación en marcha y del fotomontaje de AllEdit. Es un
 **El diseño aprobado no se toca:** cruceta, touchpad, Ratón, ruleta de volumen con −, + y Silenciar, la forma de pulsar y los tres fondos. Lo nuevo va en Herramientas, en pantallas secundarias o en ajustes avanzados; el mando principal no se recarga.
 Las funciones de ahora siguen igual de a mano, y no hay botón hasta que haya función. Lo que cambie algo en un TV real necesita que Bruno lo elija y lo confirme.
 
+**Accesibilidad (1-ene):** las entregas A1 a A4 de `docs/ALLEDIT_PLAN.md` valen también aquí. Solo actúan con el ajuste del iPhone puesto; sin él, el mando y sus tres fondos quedan como están.
+
 ### Repaso de los encargos
 
 **Hecho**, **Parcial** (existe una parte), **Pendiente** (se sabe cómo) o **Investigar** (no se sabe si se puede en cada TV). Los límites de cada uno, en las tablas de abajo.
