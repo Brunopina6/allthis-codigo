@@ -1,6 +1,13 @@
 # Progreso
 
-## 1-ene-2027 · Casos para el iPhone simulado: reencuadrar, cambiar vídeo y plantillas (pasan en el PC; sin ejecutar en el simulador)
+## 2-ene-2027 · iPhone simulado: nada mal, pero una prueba se quedó sin tiempo
+- **Ejecución** [53202895159](https://github.com/Brunopina6/allthis-codigo/actions/runs/53202895159) sobre `c04fb5f0`, sin IPA: 1.373 comprobaciones bien, ninguna mal y 9 sin probar. Sale en rojo porque a una de las 12 pruebas se le acabó el tiempo.
+- **Pasan en el simulador:** las máscaras, el fotograma exacto, «Reencuadrar» en los tres formatos, «Cambiar vídeo» y 7 de las 14 plantillas, con sus planos de verdad.
+- **No se llegó a mirar:** las otras 7 plantillas ni, en esa prueba, la página de Diseño más larga y qué pasa sin sitio. Las dos últimas pasaron en la anterior, 53137706948.
+- **Sin probar:** sobre todo, el sonido de la vista previa a otra velocidad. Hay que oírlo en un iPhone.
+- **Arreglo:** las plantillas van en una prueba aparte, con planos de un segundo. En el PC pasan las 14, y los defectos a propósito se detectan. Falta repetir la ejecución.
+
+## 1-ene-2027 · Casos para el iPhone simulado: reencuadrar, cambiar vídeo y plantillas (pasan en el PC; en el simulador, arriba)
 - **Reencuadrar:** tres formatos y cuatro colocaciones, una en espejo y otra con franjas. Cada punto se compara con una cuenta aparte, en la vista previa y en el archivo.
 - **Cambiar vídeo:** por uno con otro sonido, uno mudo y uno más corto. Los demás siguen en su sitio.
 - **Plantillas:** las 14 enteras, con vídeos inventados. En «Antes y después» los textos se bajan un poco, porque ningún punto de los que se miran caía en ellos.

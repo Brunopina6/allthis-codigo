@@ -5,7 +5,7 @@ import XCTest
 final class VideoCutsTests: XCTestCase {
     /// Montaje, sonido, color, lo que va encima y qué pasa sin sitio.
     func testVariosTrozosConSonido() {
-        let lines = check(1, ["control", "fotograma exacto", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color", "encima", "foto encima", "subtítulos", "vídeo encima", "mezcla y marco", "quitar un color", "máscaras", "sonido separado", "puntos de volumen", "ecualizador", "reencuadrar", "cambiar vídeo", "plantillas"])
+        let lines = check(1, ["control", "fotograma exacto", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color", "encima", "foto encima", "subtítulos", "vídeo encima", "mezcla y marco", "quitar un color", "máscaras", "sonido separado", "puntos de volumen", "ecualizador", "reencuadrar", "cambiar vídeo"])
         XCTAssertTrue(lines.contains("OK diseño: dura 31 s"), "No se ha probado la página más larga")
         for what in ["sin sitio se para", "no queda un archivo a medias", "con sitio se exporta"] { XCTAssertTrue(lines.contains("OK memoria: \(what)"), "No se ha probado: \(what)") }
     }
@@ -14,6 +14,12 @@ final class VideoCutsTests: XCTestCase {
     func testTransicionesEfectosYAnimaciones() {
         let lines = check(2, ["control", "transiciones", "efectos", "efecto y transición", "animaciones", "diseño"])
         for what in ["se exporta", "las páginas cambian en", "la transparente, en blanco", "la foto se ve en la cuarta", "con transiciones se exporta", "entre una transición y otra", "transición Disolver", "transición Empujar", "transición Círculo"] { XCTAssertTrue(lines.contains("OK diseño: \(what)"), "No se ha probado: \(what)") }
+    }
+
+    /// Las 14 plantillas de vídeo, exportadas enteras.
+    func testPlantillasDeVideo() {
+        let lines = check(3, ["control", "plantillas"])
+        XCTAssertEqual(lines.components(separatedBy: " que tapa lo de encima").count - 1, 14, "Faltan plantillas")
     }
 
     /// Abre la parte [part], espera a que acabe, guarda lo que ha dicho y comprueba que estén todos los casos [names].
@@ -43,7 +49,8 @@ final class VideoCutsTests: XCTestCase {
         for name in names {
             XCTAssertTrue(lines.contains("DATO \(name): "), "No se ha probado «\(name)»")
         }
-        XCTAssertTrue(lines.contains("vista previa") && lines.contains("exportado"), "No se ha probado todo")
+        // Las plantillas solo se miran ya exportadas.
+        XCTAssertTrue(part == 3 || lines.contains("vista previa") && lines.contains("exportado"), "No se ha probado todo")
         return lines
     }
 }

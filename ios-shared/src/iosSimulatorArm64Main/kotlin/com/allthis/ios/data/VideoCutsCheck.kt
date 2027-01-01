@@ -273,12 +273,14 @@ object VideoCutsCheck {
 
     /** Lo que va en la segunda parte: todo junto no cabe en el tiempo de una sola prueba. */
     private val late = setOf("transiciones", "efectos", "efecto y transición", "animaciones")
-    /** Fuera del hilo principal. [part]: 1, montaje y sonido; 2, lo que se mueve y la memoria en 4K. Devuelve cuántos fallos hay. */
+    /** Y en la tercera. */
+    private const val WHOLE = "plantillas"
+    /** Fuera del hilo principal. [part]: 1, montaje y sonido; 2, lo que se mueve y la memoria en 4K; 3, las plantillas de vídeo. Devuelve cuántos fallos hay. */
     fun run(part: Int, say: (String) -> Unit): Int {
         val fm = NSFileManager.defaultManager; fm.removeItemAtPath(dir, error = null); fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
         // Lo que iOS dice que tarda el efecto, para poder juzgar los bordes medidos.
         say("DATO retraso del cambio de velocidad: " + listOf(0.25f, 0.5f, 2f, 4f).joinToString { r -> "$r: ${AVAudioUnitTimePitch().apply { rate = r }.AUAudioUnit.latency * 1000} ms" })
         if (part == 1) try { Phone(say).jumps() } catch (e: Throwable) { say("DATO los saltos de volumen no se han podido medir: ${e.message}") }
-        return try { val lab = Phone(say); if (part == 1) VideoCases(lab, say).run { it !in late } + lab.short() + try { lab.long() } catch (e: Throwable) { say("FALLO diseño: ${e.message}"); 1 } else (VideoCases(lab, say).run { it in late } + try { lab.movie() } catch (e: Throwable) { say("FALLO diseño: ${e.message}"); 1 }).also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") }; try { lab.heavy() } catch (e: Throwable) { say("DATO la memoria en 4K no se ha podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null); fm.removeItemAtPath(PhotoProjects.dir("prueba"), error = null) }
+        return try { val lab = Phone(say); if (part == 3) VideoCases(lab, say).run { it == WHOLE } else if (part == 1) VideoCases(lab, say).run { it !in late && it != WHOLE } + lab.short() + try { lab.long() } catch (e: Throwable) { say("FALLO diseño: ${e.message}"); 1 } else (VideoCases(lab, say).run { it in late } + try { lab.movie() } catch (e: Throwable) { say("FALLO diseño: ${e.message}"); 1 }).also { try { lab.greys() } catch (e: Throwable) { say("DATO los grises no se han podido medir: ${e.message}") }; try { lab.heavy() } catch (e: Throwable) { say("DATO la memoria en 4K no se ha podido medir: ${e.message}") } } } finally { fm.removeItemAtPath(dir, error = null); fm.removeItemAtPath(PhotoProjects.dir("prueba"), error = null) }
     }
 }

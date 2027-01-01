@@ -122,8 +122,8 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     private val a = CaseFilm("a.mov", "RGBY", 500); private val b = CaseFilm("b.mov", "RYBG", 800); private val c = CaseFilm("c.mov", "RYGB", 1300)
     private val mute = CaseFilm("mudo.mov", "RYBG", null); private val late = CaseFilm("tarde.mov", "RYBG", 800, from = 0.5, to = 1.5)
     private val mono = CaseFilm("mono.mov", "RGBY", 500, rate = 44_100, ch = 1); private val left = CaseFilm("izquierda.mov", "RYBG", 800, left = true); private val other = CaseFilm("cd.mov", "RYGB", 1300, rate = 44_100)
-    private val brief = CaseFilm("corto.mov", "RYBG", 800, seconds = 1); private val long = listOf(CaseFilm("largo-1.mov", "RGBY", 500, seconds = 5), CaseFilm("largo-2.mov", "RYGB", 1300, seconds = 5))
-    private val all = (listOf(a, b, c, mute, late, mono, left, other, brief) + long).associateBy { it.file }; private val made = mutableMapOf<String, VideoSource>()
+    private val brief = CaseFilm("corto.mov", "RYBG", 800, seconds = 1); private val shots = listOf(CaseFilm("plano-1.mov", "RGBY", 500, seconds = 1), CaseFilm("plano-2.mov", "RYGB", 1300, seconds = 1))
+    private val all = (listOf(a, b, c, mute, late, mono, left, other, brief) + shots).associateBy { it.file }; private val made = mutableMapOf<String, VideoSource>()
     private val song = 2100; private val tones = listOf(500, 800, 1300)
 
     private fun Double.t() = (this * s).roundToLong()
@@ -612,18 +612,21 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
                 tell(near(l[0], 0.0, 1.0) && l[1] < -40 && l[2] < -40 && near(l[3], 0.0, 1.0) && near(l[4], 0.0, 1.0), "$n: suena el nuevo y no el de antes: ${l.map { it.db() }}") } } }
     }
 
-    /** Las plantillas enteras, con vídeos inventados: salen con su duración, y los textos y formas, encima y a su hora, como en la vista previa. Se mira uno de cada seis fotogramas. */
+    /**
+     * Las plantillas enteras, con vídeos inventados de un segundo, así que los planos y lo de encima se encogen: con los suyos, cada una tarda más de dos minutos en el
+     * simulador (53202895159). Salen con su duración, y los textos y formas, encima y a su hora, como en la vista previa. Se mira uno de cada tres fotogramas.
+     */
     private fun templated() {
-        val l = long.map { f -> made.getOrPut(f.file) { lab.film(f) } }; fun close(c: Int, v: Int) = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((v shr it) and 255)) <= 45 }
+        val l = shots.map { f -> made.getOrPut(f.file) { lab.film(f) } }; fun close(c: Int, v: Int) = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((v shr it) and 255)) <= 45 }
         // Si ningún punto cae en sus letras, se bajan lo justo para que caigan: sin eso no se comprobaría nada.
         val grey = List(CaseFrame.COLS * CaseFrame.ROWS) { 0x6E6E6E }; fun moved(t: VideoTemplate, by: Int) = t.page().let { q -> q.copy(items = q.items.map { it.copy(y = it.y + by) }) }
-        fun covers(p: VideoPlan, page: DesignPage): Int { val ink = CaseInk(page, p); return (0 until p.duration / (s / 2)).sumOf { i -> ink.dots(i * (s / 2) / p.frame * p.frame, grey).count { !close(it, 0x6E6E6E) } } }
-        for (t in VideoTemplate.all) { val by = (0..160 step 40).firstOrNull { y -> moved(t, y).let { q -> covers(VideoPlan.of(t.edit(l, q), l)!!, q) >= 5 } } ?: 0; if (by > 0) say("DATO plantilla ${t.name}: lo de encima, $by puntos más abajo para poder mirarlo")
+        fun covers(p: VideoPlan, page: DesignPage): Int { val ink = CaseInk(page, p); return (0 until p.duration / (s / 10)).sumOf { i -> ink.dots((i * 3 + 1) * p.frame, grey).count { !close(it, 0x6E6E6E) } } }
+        for (t in VideoTemplate.all) { val t0 = Store.now(); val by = (0..200 step 40).firstOrNull { y -> moved(t, y).let { q -> covers(VideoPlan.of(t.edit(l, q), l)!!, q) >= 15 } } ?: 0; if (by > 0) say("DATO plantilla ${t.name}: lo de encima, $by puntos más abajo para poder mirarlo")
             val page = moved(t, by); val p = VideoPlan.of(t.edit(l, page), l)!!; val k = lab.exportOver(p, page); val bare = lab.export(p.copy(over = emptyList())); val n = "plantilla ${t.name}"; val want = (p.duration.toDouble() / p.frame).roundToInt()
             tell(k.frames.size in want - 1..want + 1 && k.frames.size == bare.frames.size && abs(k.duration - p.duration) <= p.frame && p.height > p.width, "$n: ${k.frames.size} fotogramas de $want, a ${p.width} por ${p.height}")
-            val ink = CaseInk(page, p); var every = 0; var good = 0; var told = 0; var hit = 0
-            for ((f, b) in k.frames.zip(bare.frames).filterIndexed { i, _ -> i % 6 == 3 }) { val live = ink.dots((f.at + p.frame / 2) / p.frame * p.frame, b.dots); f.dots.forEachIndexed { d, c0 -> val ok = close(c0, live[d]); every++; if (ok) good++; if (!close(live[d], b.dots[d])) { told++; if (ok) hit++ } } }
-            tell(good * 100 >= every * 90 && told >= 10 && hit * 100 >= told * 70, "$n: coincide el ${good * 100 / every.coerceAtLeast(1)} % de $every puntos y el ${hit * 100 / told.coerceAtLeast(1)} % de los $told que tapa lo de encima"); tell((k.sound?.peak ?: 0.0) > 0.05, "$n: suena") }
+            val t1 = Store.now(); val ink = CaseInk(page, p); var every = 0; var good = 0; var told = 0; var hit = 0
+            for ((f, b) in k.frames.zip(bare.frames).filterIndexed { i, _ -> i % 3 == 1 }) { val live = ink.dots((f.at + p.frame / 2) / p.frame * p.frame, b.dots); f.dots.forEachIndexed { d, c0 -> val ok = close(c0, live[d]); every++; if (ok) good++; if (!close(live[d], b.dots[d])) { told++; if (ok) hit++ } } }
+            tell(good * 100 >= every * 90 && told >= 10 && hit * 100 >= told * 70, "$n: coincide el ${good * 100 / every.coerceAtLeast(1)} % de $every puntos y el ${hit * 100 / told.coerceAtLeast(1)} % de los $told que tapa lo de encima"); tell((k.sound?.peak ?: 0.0) > 0.05, "$n: suena"); say("DATO $n: ${t1 - t0} ms en sacar los dos archivos y ${Store.now() - t1} ms en mirarlos") }
     }
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {

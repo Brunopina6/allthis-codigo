@@ -503,7 +503,7 @@ jobs:
       # En iOS 26 porque la máquina de iOS 27.0 se atascó dos veces sin llegar a probar nada (52199583273 y 52219325367). Aunque falle lo anterior.
       - name: Medir la orientación y el tono, y probar el acabado, las fotos con capas y las hojas
         if: ${{ !cancelled() && steps.prueba.outcome != 'skipped' }}
-        timeout-minutes: 60
+        timeout-minutes: 78
         run: |
           cd iosApp
           set -o pipefail; codigo=0
