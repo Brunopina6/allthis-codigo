@@ -51,7 +51,10 @@ class RecorridoSimuladorTest {
     private val ancho = 440
     private val alto = 956
 
-    // El recorrido entero ronda el minuto que Compose da por defecto y, con el equipo cargado, se pasaba. Un cuelgue sigue fallando.
+    // El recorrido entero ronda el minuto y, con el equipo cargado, se pasa. Compose 1.9.3 no hace caso a `testTimeout` en su envoltorio
+    // de fuera, que corta al minuto: manda esta propiedad, que se lee una sola vez, antes de la primera prueba. Un cuelgue sigue fallando.
+    companion object { init { System.setProperty("kotlinx.coroutines.test.default_timeout", "4m") } }
+
     @Test fun recorridoCompleto() = runDesktopComposeUiTest(width = ancho, height = alto, testTimeout = 4.minutes) {
         System.setProperty("allthis.ios.dir", kotlin.io.path.createTempDirectory("allthis-ios-recorrido").toFile().path)
         var store by mutableStateOf(Store())
