@@ -1,5 +1,12 @@
 # Progreso
 
+## 1-ene-2027 · Casos de fotomontaje para el iPhone simulado (hechos y pasados en el PC; falta el simulador y el iPhone)
+- **Qué se comprueba:** se exporta de verdad y se miran los colores en sitios calculados: recorte y borde limpio; luz de una capa igual que la de la foto de abajo; sombra, apoyo y reflejo; perspectiva; clonar (girada, en espejo, con perspectiva, a 12 MP y en la vista al 100 %); cambiar la foto de abajo; collage; guardar y abrir un `.alledit`; guardados; seis marcos, dos texturas y ocho motivos. Son los mismos casos en el PC y en el simulador.
+- **Resultado en el PC:** 234 comprobaciones bien en el motor de fotos, ninguna mal. Compilación de iOS para el simulador, sin errores.
+- **Revisión independiente:** una pasada. Corregido: el clonado a 12 MP no llegaba a ir a tiras en iOS, que es lo que tenía que probar; la muestra de un guardado y su contorno daban bien aunque no se dibujaran; un trozo corrido unos puntos no se notaba. Los arreglos no tienen una segunda pasada.
+- **Sin probar aquí:** lo que busca solo el iPhone (personas y objetos), porque las fotos son cuadros de color.
+- **Finanzas:** la batería sobre `6ae097fe` dio 4.058 bien, 1 mal y 5 omitidas. La que fallaba leía mal la posición de un botón que queda justo fuera de la pantalla, según lo largo que sea el nombre del mes. Era la prueba, no la pantalla: corregida.
+
 ## 1-ene-2027 · Fotomontaje M6, tercera parte: más fondos, texturas y marcos (hecho en el PC; falta el iPhone)
 - **Recorrido:** en Diseño, «Fondo»: once fondos hechos y ocho motivos o texturas nuevos (ladrillos, espiga, escocés, renglones, madera, mármol, corcho y vaquero), con su color, intensidad, tamaño y, donde toca, otra disposición. En Foto: seis marcos (sello, paspartú, costura, esquinas talladas, pincelada y madera) y dos texturas (papel arrugado y pared vieja).
 - **Cómo se hace:** todo lo calcula AllThis; no hay imágenes de nadie. Los nuevos van detrás de los que había, así que lo ya guardado no cambia de dibujo.

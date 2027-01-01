@@ -4,6 +4,7 @@ import com.allthis.ios.data.AppDisk
 import com.allthis.ios.data.CaseLab
 import com.allthis.ios.data.CasePic
 import com.allthis.ios.data.DesignProjects
+import com.allthis.ios.data.KeptCuts
 import com.allthis.ios.data.PhotoCases
 import com.allthis.ios.data.PhotoEngine
 import com.allthis.ios.data.PhotoProjects
@@ -49,7 +50,10 @@ class CasosDeFotoTest {
         try {
             val out = System.getenv("ALLTHIS_CAPTURAS_ALLEDIT")?.let { File(it, "casos").apply { mkdirs() } }
             val mal = runBlocking { PhotoCases(Pc(hilo.asCoroutineDispatcher()), { println(it); dicho += it }, { n, c -> fotos++; if (out != null) ImageIO.write(BufferedImage(c.w, c.h, BufferedImage.TYPE_INT_ARGB).apply { setRGB(0, 0, c.w, c.h, c.px, 0, c.w) }, "png", File(out, "${n.replace(' ', '-')}.png")) }).run(listOf(4032 to 3024)) }
-            assertEquals(0, mal, dicho.filter { it.startsWith("FALLO") }.joinToString("\n")); assertTrue(fotos >= 11, "$fotos"); assertTrue(PhotoProjects.list().isEmpty() && DesignProjects.list().isEmpty(), "sin restos")
+            assertEquals(0, mal, dicho.filter { it.startsWith("FALLO") }.joinToString("\n")); assertEquals(44, fotos)
+            // Los nombres que espera la prueba del iPhone simulado: una errata se vería aquí, no allí.
+            val swift = File("../iosApp/AllThisUITests/PhotoLayersTests.swift").readText().substringAfter("for name in [").substringBefore("] {"); val names = Regex("\"([^\"]+)\"").findAll(swift).map { it.groupValues[1] }.toList() - setOf("foto tumbada", "49 MP"); assertTrue(names.size > 40)
+            assertEquals(emptyList(), names.filter { n -> dicho.none { it.startsWith("OK $n:") } }); assertTrue(KeptCuts.state.value.list!!.isEmpty()); assertTrue(PhotoProjects.list().isEmpty() && DesignProjects.list().isEmpty(), "sin restos")
         } finally { hilo.shutdown() }
     }
 

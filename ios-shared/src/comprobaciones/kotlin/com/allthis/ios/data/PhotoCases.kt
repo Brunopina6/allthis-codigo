@@ -44,31 +44,31 @@ interface CaseLab {
  * Una foto con cosas encima, con las piezas DE VERDAD de cada sistema. Lo ejecutan el PC, como prueba, y el iPhone simulado, donde el dibujo es de
  * Core Image: con los mismos casos se sabe si los dos hacen lo mismo. No va en la IPA.
  */
-class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, private val show: (String, CasePic) -> Unit, private val watch: suspend (String, suspend () -> Unit) -> Unit = { _, f -> f() }) {
-    private var bad = 0; private val made = mutableListOf<String>(); private val fonts = createFontFamilyResolver(); private var clock = 1_000L
-    private fun tell(ok: Boolean, what: String) { if (!ok) bad++; say((if (ok) "OK " else "FALLO ") + what) }
-    private val gray = listOf(255, 110, 110, 110)
-    private val corner = mapOf('R' to listOf(255, 200, 40, 40), 'G' to listOf(255, 40, 160, 40), 'B' to listOf(255, 40, 40, 200), 'Y' to listOf(255, 200, 200, 40))
-    private fun near(a: List<Int>, b: List<Int>, by: Int = 14) = a.zip(b).all { (x, y) -> abs(x - y) <= by }
+class PhotoCases(internal val lab: CaseLab, private val say: (String) -> Unit, internal val show: (String, CasePic) -> Unit, internal val watch: suspend (String, suspend () -> Unit) -> Unit = { _, f -> f() }) {
+    private var bad = 0; internal val made = mutableListOf<String>(); internal val fonts = createFontFamilyResolver(); private var clock = 1_000L
+    internal fun tell(ok: Boolean, what: String) { if (!ok) bad++; say((if (ok) "OK " else "FALLO ") + what) }
+    internal val gray = listOf(255, 110, 110, 110)
+    internal val corner = mapOf('R' to listOf(255, 200, 40, 40), 'G' to listOf(255, 40, 160, 40), 'B' to listOf(255, 40, 40, 200), 'Y' to listOf(255, 200, 200, 40))
+    internal fun near(a: List<Int>, b: List<Int>, by: Int = 14) = a.zip(b).all { (x, y) -> abs(x - y) <= by }
 
-    private fun project(path: String): PhotoProject = PhotoProjects.create(path, "Prueba", clock++).getOrThrow().also { made += it.id }
+    internal fun project(path: String): PhotoProject = PhotoProjects.create(path, "Prueba", clock++).getOrThrow().also { made += it.id }
     /** Con otra hora, como el editor: por ella se sabe que la miniatura guardada ya no vale. */
-    private fun PhotoProject.edited(e: PhotoEdit) = copy(history = history.push(e), updatedAt = clock++)
+    internal fun PhotoProject.edited(e: PhotoEdit) = copy(history = history.push(e), updatedAt = clock++)
     private suspend fun export(p: PhotoProject, size: ExportSize = ExportSize.FULL) = withContext(lab.ui) { PhotoExport.render(p, size, ExportQuality.HIGH, now = clock++, ink = LayerInk(fonts)) }
-    private suspend fun picture(name: String, p: PhotoProject, size: ExportSize = ExportSize.FULL, side: Int = 900): CasePic? {
+    internal suspend fun picture(name: String, p: PhotoProject, size: ExportSize = ExportSize.FULL, side: Int = 900): CasePic? {
         // Solo exportar: ni fabricar la foto de prueba ni volver a leerla cuentan.
         val start = TimeSource.Monotonic.markNow(); var done: ExportResult? = null; watch(name) { done = export(p, size) }; val r = done!!; say("DATO $name: exportar, ${start.elapsedNow().inWholeMilliseconds} ms")
         val c = r.path?.let { lab.read(it, side) }
         if (c == null) tell(false, "$name: no sale (${r.error ?: "no se puede leer lo exportado"})") else { show(name, c); tell(c.fullW == r.width && c.fullH == r.height, "$name: mide ${c.fullW} × ${c.fullH}") }
         r.path?.let(PhotoExport::discard); return c
     }
-    private fun corners(name: String, c: CasePic, must: String) {
+    internal fun corners(name: String, c: CasePic, must: String) {
         val l = listOf(0.1 to 0.1, 0.9 to 0.1, 0.1 to 0.9, 0.9 to 0.9).map { (x, y) -> c.at(x, y) }
         tell(l.zip(must.toList()).all { (a, m) -> near(a, corner.getValue(m)) }, "$name: las esquinas tienen que ser $must y son $l")
     }
 
     /** Un objeto en ([x], [y]), en partes de la página. */
-    private fun DesignPage.box(x: Double, y: Double, color: Long, opacity: Float = 1f, w: Double = 0.16, h: Double = 0.12) =
+    internal fun DesignPage.box(x: Double, y: Double, color: Long, opacity: Float = 1f, w: Double = 0.16, h: Double = 0.12) =
         plus(Designs.shape(this, DesignShape.RECT).copy(x = (x * width).toFloat(), y = (y * height).toFloat(), w = (w * width).toFloat(), h = (h * height).toFloat(), color = color, opacity = opacity))
     private fun DesignPage.words(t: String, y: Double, own: DesignLetter? = null) = plus(Designs.text(this, t).let { it.copy(y = (y * height).toFloat(), color = 0xFFFFFFFF, own = own, shadow = null) })
     /** Cuántos puntos casi blancos hay en una franja. */
@@ -90,7 +90,11 @@ class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, pr
         tell(near(left, gray) && near(right, listOf(255, 240, 130, 20)), "$name: la otra foto, transparente a la izquierda y naranja a la derecha: $left y $right")
         c.white(0.08, 0.22).let { tell(it > 300, "$name: el texto se lee ($it puntos blancos)") }
         if (heart != null) c.at(0.85, 0.5).let { tell(it[1] > 150 && it[2] < 110 && it[3] < 120, "$name: el corazón es rojo: $it") }
-        // Lo que se enseña en pequeño, dibujado por la pantalla, y el archivo.
+        alike(name, p)
+    }
+
+    /** Lo que se enseña en pequeño, dibujado por la pantalla, y el archivo. */
+    internal suspend fun alike(name: String, p: PhotoProject) {
         val seen = withContext(lab.ui) { photoThumb(p, fonts) }; val out = export(p, ExportSize.SMALL); val file = out.path?.let { lab.read(it, maxOf(seen?.width ?: 1, seen?.height ?: 1)) }; out.path?.let(PhotoExport::discard)
         if (seen == null || file == null || abs(seen.width - file.w) > 1 || abs(seen.height - file.h) > 1) return tell(false, "$name: la vista pequeña (${seen?.width} × ${seen?.height}) y el archivo (${file?.w} × ${file?.h}) no se pueden comparar")
         val px = IntArray(seen.width * seen.height); seen.readPixels(px); var far = 0; var n = 0
@@ -182,6 +186,7 @@ class PhotoCases(private val lab: CaseLab, private val say: (String) -> Unit, pr
             step("en espejo y recortada") { layered("en espejo y recortada", lab.photo(1200, 900), PhotoEdit(flip = true, aspect = "1:1"), "GRYB") }
             step("transparente", ::clear); step("mezclas", ::mixed); step("otra foto detrás", ::behind); step("letra propia", ::letter); step("plantilla", ::template)
             for ((w, h) in sizes) step("$w × $h") { big(w, h) }
+            montage(::step)
         } finally { made.forEach { PhotoProjects.delete(it) } }
         return bad
     }
