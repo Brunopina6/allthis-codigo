@@ -1,5 +1,10 @@
 # Progreso
 
+## 1-ene-2027 · Batería completa en el PC
+- **Resultado** sobre `8ad1c017`: 302 clases y 4.161 pruebas; 4.156 bien, ninguna mal y 5 omitidas (necesitan red o archivos de fuera). Incluye Ritmo, máscaras, plantillas de vídeo y «Reencuadrar».
+- **Antes**, sobre `fe1b2bca`, falló una: el recorrido completo se cortó al minuto. No era de la app: Compose 1.9.3 no aplica el límite que se le pide. Corregido; con el equipo cargado tardó 84 segundos y pasó las ocho veces.
+- **Simulador:** hay casos propios de máscaras y del fotograma exacto que usa «Reencuadrar». Ritmo, plantillas, «Cambiar vídeo» y la pantalla de «Reencuadrar» no tienen caso propio allí. El iPhone 13 Pro Max sigue pendiente.
+
 ## 1-ene-2027 · Vídeo: reencuadrar un montaje a otro formato (hecho en el PC; falta el simulador y el iPhone)
 - **Recorrido:** en Vídeo, Formato, «Reencuadrar trozo a trozo». Eliges la forma y ves todos los trozos ya recortados. Cada uno se coloca con el dedo o con mandos, y hay «Llenar todos», «Enteros todos» y «Como estaba». Nada cambia hasta «Aplicar», que es un solo paso de deshacer.
 - **Al cambiar de forma**, lo que estaba en el centro sigue en el centro, si cabe. Se puede mirar el principio, el medio y el final de cada trozo.

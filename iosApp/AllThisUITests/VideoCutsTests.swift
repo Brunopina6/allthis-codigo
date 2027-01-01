@@ -5,7 +5,7 @@ import XCTest
 final class VideoCutsTests: XCTestCase {
     /// Montaje, sonido, color, lo que va encima y qué pasa sin sitio.
     func testVariosTrozosConSonido() {
-        let lines = check(1, ["control", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color", "encima", "foto encima", "subtítulos", "vídeo encima", "mezcla y marco", "quitar un color", "máscaras", "sonido separado", "puntos de volumen", "ecualizador"])
+        let lines = check(1, ["control", "fotograma exacto", "orden", "mudo", "volumen", "velocidad", "sonidos distintos", "subida y bajada", "música", "varios sonidos", "repetido", "bajar al hablar", "color", "encima", "foto encima", "subtítulos", "vídeo encima", "mezcla y marco", "quitar un color", "máscaras", "sonido separado", "puntos de volumen", "ecualizador"])
         XCTAssertTrue(lines.contains("OK diseño: dura 31 s"), "No se ha probado la página más larga")
         for what in ["sin sitio se para", "no queda un archivo a medias", "con sitio se exporta"] { XCTAssertTrue(lines.contains("OK memoria: \(what)"), "No se ha probado: \(what)") }
     }
