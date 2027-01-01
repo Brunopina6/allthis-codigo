@@ -1,5 +1,14 @@
 # Progreso
 
+## 1-ene-2027 · Vídeo: máscaras con forma (hecho en el PC; falta el simulador y el iPhone)
+- **Recorrido:** en Vídeo, elige un vídeo de encima y «Máscara». Hay círculo, rectángulo, franja, mitad, corazón y estrella. Se ve solo lo de dentro o, con «Ver lo de fuera», solo lo de alrededor.
+- **Se ajusta** con el dedo sobre su imagen (con dos, tamaño y giro) o con mandos: borde suave, tamaño, anchura, giro y sitio. Cada gesto se deshace de una vez.
+- **Con lo que ya había:** el marco sigue la forma. Va junto con quitar un color, filtros, opacidad, mezcla y esquinas. «Espejo» y «Girar un cuarto» se la llevan con la imagen.
+- **Cómo:** una sola cuenta para el panel, la vista previa y el archivo. No cambia el vídeo original.
+- **Pruebas:** `MascaraTest`, 12, y `CasosDeVideoTest`, con 13 casos de máscara que también pasará el simulador; sus cinco defectos metidos a propósito se detectan. También bien otras 8 clases cercanas. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Revisión independiente:** dos pasadas. La primera encontró un fallo serio (con borde suave, un marco fino se extendía como una mancha) y cinco medianos. La segunda, tres detalles menores. Corregido, salvo la memoria, que hay que medir.
+- **Límites:** solo en los vídeos de encima, no en los de abajo. La máscara está quieta: no se anima ni sigue a nadie. En el PC la vista previa no la dibuja, así que el aspecto final está sin ver. Los casos del simulador usan un vídeo pequeño: no prueban las máscaras en tamaño grande. En el iPhone 13 Pro Max hay que medir la fluidez al arrastrar y la memoria: las hojas pueden ocupar entre 42 y 75 MB, por cuentas.
+
 ## 1-ene-2027 · Vídeo: marcas de ritmo puestas a mano (hecho en el PC; falta el simulador y el iPhone)
 - **Recorrido:** en Vídeo, Audio, elige un audio tuyo y «Ritmo». Pones el vídeo en marcha y tocas el botón con cada golpe; también se puede marcar parado. «Llevar los cortes a las marcas» alarga o acorta cada trozo para que el corte caiga en la más cercana. Después se deshace todo de una vez.
 - **También encajan en ellas** los bordes de un trozo al recortarlo, los textos, los subtítulos, los vídeos de encima y los demás audios al moverlos.

@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
@@ -66,17 +67,22 @@ internal class HoleShot(val img: ImageBitmap, val px: IntArray, val found: List<
 
 private fun nameOf(c: Long) = when (c) { VideoHole.GREEN -> "Verde de tela"; VideoHole.BLUE -> "Azul de tela"; else -> "Color ${Designs.colorName(c)}" }
 
+/** Un fotograma de [t], tal cual: el de donde va el vídeo. Null mientras se lee. */
+@Composable
+internal fun topShot(desk: VideoDesk, t: VideoTop): State<Result<HoleShot>?> {
+    val c = t.clip; val ui = LocalUiContext.current; val into = ((desk.spotted - desk.edit.startOf(t)) * c.speed.toDouble()).toLong(); val step = desk.source(c)?.frame ?: 8_000L; val when0 = (c.from + into).coerceIn(c.from, (c.to - 1).coerceAtLeast(c.from)) / step * step
+    // Mientras se reproduce, el de antes: pedir uno por fotograma no llega a tiempo. Si aún no hay ninguno, el de ese momento.
+    return produceState<Result<HoleShot>?>(null, c.file, if (desk.playing) -1L else when0) { if (!desk.playing || value == null) withContext(ui) {
+        // Al arrastrar la línea de tiempo, solo donde se para.
+        if (value != null) delay(150)
+        value = withContext(Dispatchers.Default) { runCatching { shoot(VideoProjects.dir(desk.id) + "/" + c.file, when0) { isActive } } } } }
+}
+
 /** Quitar un color de un vídeo de encima: el del fondo, que se busca solo, u otro tocándolo en su imagen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HolePanel(desk: VideoDesk, t: VideoTop) {
-    val c = t.clip; val ui = LocalUiContext.current; val into = ((desk.spotted - desk.edit.startOf(t)) * c.speed.toDouble()).toLong(); val step = desk.source(c)?.frame ?: 8_000L; val when0 = (c.from + into).coerceIn(c.from, (c.to - 1).coerceAtLeast(c.from)) / step * step
-    // Mientras se reproduce, el de antes: pedir uno por fotograma no llega a tiempo. Si aún no hay ninguno, el de ese momento.
-    val shot by produceState<Result<HoleShot>?>(null, c.file, if (desk.playing) -1L else when0) { if (!desk.playing || value == null) withContext(ui) {
-        // Al arrastrar la línea de tiempo, solo donde se para.
-        if (value != null) delay(150)
-        value = withContext(Dispatchers.Default) { runCatching { shoot(VideoProjects.dir(desk.id) + "/" + c.file, when0) { isActive } } } } }
-    val got = shot?.getOrNull(); val h = t.hole
+    val shot by topShot(desk, t); val got = shot?.getOrNull(); val h = t.hole
     fun take(color: Long) { desk.tuneTop { it.copy(hole = it.hole?.with(color) ?: VideoHole.start(color)) }; desk.settle() }
     val best = got?.found?.firstOrNull()?.takeIf(VideoHole::sure)
     if (h == null) SubtleButton("Quitar el fondo", { best?.let(::take) }, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).semantics { contentDescription = "Quitar el color del fondo" }.testTag("croma-solo"), icon = Icons.Outlined.AutoFixHigh, enabled = best != null)

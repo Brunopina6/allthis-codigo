@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.FirstPage
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.FlipToFront
 import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.Interests
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PictureInPicture
 import androidx.compose.material.icons.outlined.Schedule
@@ -97,6 +98,7 @@ internal fun TopTools(desk: VideoDesk, canAdd: Boolean, go: (tab: String) -> Uni
         RowTool(Icons.Outlined.Schedule, "Cuándo se ve", "encima-tiempo", says = "Cuándo se ve y qué parte: $name") { go("tiempo") }
         RowTool(iconOf(ItemTool.SIZE, DesignItem(0, DesignKind.SHAPE, 0f, 0f, 1f, 1f)), "Tamaño y sitio", "encima-tamano", says = "Tamaño, sitio y giro: $name") { go("tamano") }
         RowTool(Icons.Outlined.Wallpaper, "Quitar color", "encima-croma", says = "Quitar el color del fondo: $name") { go("croma") }
+        RowTool(Icons.Outlined.Interests, "Máscara", "encima-mascara", says = "Máscara con forma: $name") { go("mascara") }
         RowTool(Icons.Outlined.CropFree, "Marco", "encima-marco", says = "Marco y esquinas: $name") { go("marco") }
         RowTool(Icons.Outlined.Layers, "Mezcla", "encima-mezcla", says = "Cómo se mezcla con lo de debajo: $name") { go("mezcla") }
         RowTool(Icons.Outlined.ContentCut, "Dividir", "encima-dividir", desk.canSplitTop, "Dividir aquí: $name") { desk.splitTop() }
@@ -123,7 +125,7 @@ internal fun AddAbove(on: Boolean, more: Boolean, add: (files: Boolean) -> Unit)
 @Composable
 internal fun TopPanel(desk: VideoDesk, tab: String) {
     val t = desk.top ?: return Aside("Elige un vídeo de los que van encima.", "encima-sin-elegir")
-    when (tab) { "tiempo" -> TopTime(desk, t); "velocidad" -> TopSpeed(desk, t); "sonido" -> TopSound(desk, t); "puntos" -> LevelPanel(desk, LevelOf.TOP); "tono" -> TonePanel(desk, LevelOf.TOP); "marco" -> TopBorder(desk, t); "mezcla" -> TopMixing(desk, t); "croma" -> key(t.id) { HolePanel(desk, t) }; else -> TopPlace(desk, t) }
+    when (tab) { "tiempo" -> TopTime(desk, t); "velocidad" -> TopSpeed(desk, t); "sonido" -> TopSound(desk, t); "puntos" -> LevelPanel(desk, LevelOf.TOP); "tono" -> TonePanel(desk, LevelOf.TOP); "marco" -> TopBorder(desk, t); "mezcla" -> TopMixing(desk, t); "croma" -> key(t.id) { HolePanel(desk, t) }; "mascara" -> key(t.id) { MaskPanel(desk, t) }; else -> TopPlace(desk, t) }
     if (desk.jam) TopNote(TOO_MANY, "encima-no-cabe")
 }
 private const val TOO_MANY = "Más allá no cabe: se juntarían más de ${VideoTop.TOGETHER} vídeos encima a la vez."
@@ -165,8 +167,8 @@ private fun TopPlace(desk: VideoDesk, t: VideoTop) {
     EditorSlider("Arriba o abajo", t.y, 0f..1f, "${(t.y * 100).roundToInt()} %", 0.5f, "encima-y", { v -> desk.tuneTop { it.copy(y = v) } }, desk::settle, step = 0.01f)
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SubtleButton("Llenar", { val p = desk.plan; val b = desk.sizeOf(t.copy(size = 1f)); if (p != null && b != null) { desk.tuneTop { it.copy(x = 0.5f, y = 0.5f, angle = 0f, size = max(p.width / b.first, p.height / b.second)) }; desk.settle() } }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Que tape todo el vídeo de abajo" }.testTag("encima-llenar"), icon = Icons.Outlined.Fullscreen)
-        SubtleButton("Girar un cuarto", { desk.dressTop { it.copy(turns = it.turns + if (it.flip) 3 else 1) }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Girar un cuarto de vuelta a la derecha" }.testTag("encima-girar"), icon = AllThisIcons.Refresh)
-        SubtleButton("Espejo", { desk.dressTop { it.copy(flip = !it.flip) }; desk.settle() }, Modifier.heightIn(min = 48.dp).testTag("encima-espejo"), icon = AllThisIcons.Compare)
+        SubtleButton("Girar un cuarto", { desk.turnTop() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Girar un cuarto de vuelta a la derecha" }.testTag("encima-girar"), icon = AllThisIcons.Refresh)
+        SubtleButton("Espejo", { desk.mirrorTop() }, Modifier.heightIn(min = 48.dp).testTag("encima-espejo"), icon = AllThisIcons.Compare)
         SubtleButton("Restablecer", { desk.tuneTop { it.fresh() }; desk.settle() }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Restablecer tamaño, sitio, giro y opacidad" }.testTag("encima-restablecer"), enabled = t != t.fresh())
     }
     Aside("También puedes moverlo con el dedo sobre la imagen, y cambiarlo de tamaño o girarlo con dos.")
@@ -177,7 +179,7 @@ private fun TopBorder(desk: VideoDesk, t: VideoTop) {
     EditorSlider("Grosor", t.border, 0f..VideoTop.THICK, if (t.border == 0f) "Sin marco" else "${(t.border * 100).roundToInt()} %", 0f, "encima-grosor", { v -> desk.tuneTop { it.copy(border = v) } }, desk::settle, reset = "Quitar", resetLabel = "Quitar el marco", step = 0.01f)
     EditorSlider("Esquinas", t.corner, 0f..1f, if (t.corner == 0f) "Rectas" else "${(t.corner * 100).roundToInt()} %", 0f, "encima-esquinas", { v -> desk.tuneTop { it.copy(corner = v) } }, desk::settle, reset = "Rectas", resetLabel = "Esquinas rectas", step = 0.05f)
     if (t.border > 0f) Swatches(t.ink, false, emptyList(), "encima-color", inDesign = false, of = " para el marco") { c -> if (c != null) { desk.tuneTop { it.copy(ink = c) }; desk.settle() } }
-    Aside("El marco va por dentro: tapa un poco el borde de su imagen y no cambia lo que ocupa.")
+    Aside(if (t.mask != null) "El marco sigue la forma de la máscara, por dentro." else "El marco va por dentro: tapa un poco el borde de su imagen y no cambia lo que ocupa.")
 }
 
 @Composable

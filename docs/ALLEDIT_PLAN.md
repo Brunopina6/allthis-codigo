@@ -259,7 +259,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo | Subtítulos a mano, con estilo y siempre editables | Texto de 4f | 4s, tras 4f |
 | Vídeo | Foto como trozo, congelar un fotograma, fondo de color o desenfocado | Fotogramas del motor; colores de Diseño | E10 |
 | Vídeo | Portada, plantillas de vídeo, montaje automático, papelera de proyectos | Huecos y favoritas de Diseño | E11 |
-| Vídeo | Marcha atrás, máscaras con forma, forma de onda | Lector y escritor de la exportación; formas | V1, tras el bloque 5; máscaras, en §6 |
+| Vídeo | Marcha atrás, forma de onda | Lector y escritor de la exportación; formas | V1, tras el bloque 5 |
 | Vídeo | Estabilizar, cámara lenta suave, reducir ruido del sonido | Nada útil todavía | Investigar (§6) |
 | Vídeo | HDR, volumen por encima del 100 % | — | Investigar; hoy el HDR sale con color normal |
 | Foto | Retoque de retrato (piel, manchas) | Zonas de persona y pincel | Bloque 6, midiendo el resultado |
@@ -475,13 +475,13 @@ El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un 
 | Plantillas para reels e historias | **Parcial**: plantillas de historia en Diseño; vídeo vertical 9:16 | Plantillas de vídeo con huecos y tiempos (E11) |
 | Reencuadre inteligente entre formatos | **Parcial**: Diseño reparte los objetos; en vídeo se encuadra a mano | Proponer el encuadre según lo importante. Vision da esas zonas desde iOS 13; probar calidad |
 | Quitar el fondo en vídeo | **Parcial**: quitar un color, en vídeos de encima | Separar a la persona. Vision lo hace desde iOS 15; medir velocidad y parpadeo |
-| Máscaras y seguir un objeto | No; hay puntos a mano en las capas | Máscaras con forma; después, que una capa siga a un objeto (Vision, iOS 11) |
+| Máscaras y seguir un objeto | **Parcial**: seis máscaras con forma en los vídeos de encima, hechas en el PC (1-ene); puntos a mano en las capas | Verlas en el iPhone; animarlas; en los vídeos de abajo; después, que una capa siga a un objeto (Vision, iOS 11) |
 | Estabilizar | No | Cálculo propio con Vision (iOS 11); recorta los bordes |
 | Preajustes de color | **Hecho**: 27 filtros y «Mis ajustes», en foto y vídeo | Verlos en el iPhone |
 | Reducir el ruido del sonido | No; hay ecualizador | Probar el aislamiento de voz de Apple (iOS 16) al exportar |
 | Montar al ritmo | **Parcial**: marcas a mano, con los cortes y lo de encima encajando en ellas. Hecho en el PC (1-ene) | Verlo en el iPhone; después, buscarlas en un audio propio o autorizado. No se genera música |
 
-Orden: marcas de ritmo a mano (hechas en el PC); máscaras con forma; plantillas de vídeo; reencuadre; y lo que hay que investigar, de uno en uno y midiendo.
+Orden: marcas de ritmo a mano y máscaras con forma (hechas en el PC); plantillas de vídeo; reencuadre; y lo que hay que investigar, de uno en uno y midiendo.
 Las versiones de iOS salen de la documentación de Apple. Ni la calidad ni la velocidad están probadas.
 
 ## 7. Repaso de los encargos de AllEdit (31-dic, pedido por Bruno)
@@ -517,7 +517,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Reencuadre inteligente | Parcial | Diseño reparte los objetos; proponer el encuadre, investigar | §6 |
 | Quitar el fondo en foto | Hecho | Vision, sin ver en el iPhone | §5 |
 | Quitar el fondo en vídeo | Parcial | Quitar un color, sí (S); separar a la persona, investigar | §6 |
-| Máscaras con forma en vídeo | Pendiente | — | §6 |
+| Máscaras con forma en vídeo | Parcial | En los vídeos de encima, quietas. Hecho en el PC; falta el iPhone | §6 |
 | Seguir un objeto | Investigar | Hoy, por puntos a mano | §6 |
 | Estabilizar | Investigar | Recorta los bordes | §6 |
 | Preajustes de color | Hecho | 27 filtros y «Mis ajustes» | §6 |

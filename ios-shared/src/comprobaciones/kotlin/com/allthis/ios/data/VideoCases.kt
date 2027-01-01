@@ -492,6 +492,35 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
                 if (o.border > 0f) tell(edge > 100 && white * 100 >= edge * 95, "quitar un color, $how: $what: el marco sigue entero ($white de $edge puntos)") } }
     }
 
+    /** Un vídeo de encima, que lo tapa todo, visto por una forma: dentro se ve él y fuera el de debajo, o al revés. Con borde suave, con marco que sigue la forma y quitándole a la vez un color. */
+    private fun masked() {
+        val under = clip(1, a, 0.0, 0.5); val dark = VideoTop(clip(1, c, 0.0, 0.5).copy(volume = 0f), 1, 0, 0.5f, 0.5f, 1f, mix = TopMix.MULTIPLY); val ink = 0xFFFFC878; val leaf = CaseFrame.color(b.corners, 0, 0.9, 0.9)
+        fun screen(v: Int) = (0..255).first { VideoTone.table[it] >= v }.toLong()
+        val green = VideoHole(0xFF000000 or (screen(leaf[0]) shl 16) or (screen(leaf[1]) shl 8) or screen(leaf[2]), 0.4f, 0.1f, 0f)
+        fun one(m: VideoMask, turn: Float = 0f, edge: Float = 0f, h: VideoHole? = null) = VideoTop(clip(2, b, 0.0, 0.5).copy(volume = 0f), 1, 0, 0.5f, 0.5f, 1f, turn, border = edge, ink = ink, hole = h, mask = m)
+        val heart = VideoMask(MaskShape.HEART, 0.42f, 0.4f, 0.9f, 1.3f, 20f); val oval = VideoMask(MaskShape.CIRCLE, 0.4f, 0.55f, 0.7f, 1.6f, 20f)
+        for ((what, o) in listOf("círculo" to one(VideoMask(MaskShape.CIRCLE, 0.4f, 0.42f, 0.9f)), "rectángulo" to one(VideoMask(MaskShape.BOX, 0.55f, 0.4f, 0.6f, 1.5f, 25f)), "franja por fuera" to one(VideoMask(MaskShape.BAND, 0.4f, 0.55f, 0.4f, angle = -35f, out = true)), "mitad con borde suave" to one(VideoMask(MaskShape.HALF, 0.5f, 0.6f, angle = 15f, soft = 1f)),
+            "corazón" to one(heart), "corazón, del revés" to one(heart, 180f), "estrella" to one(VideoMask(MaskShape.STAR, 0.55f, 0.45f, 1.2f, 1.2f, 10f)), "corazón con marco" to one(heart.copy(size = 1.1f), 0f, VideoTop.THICK), "mitad suave con marco fino" to one(VideoMask(MaskShape.HALF, 0.5f, 0.6f, angle = 15f, soft = 1f), 0f, 0.03f), "círculo quitando el verde" to one(VideoMask(MaskShape.CIRCLE, 0.7f, 0.7f, 1f, 1.4f), h = green),
+            // Más pequeño, fuera del centro, girado, en espejo, medio transparente y mezclado: nada de eso mueve la máscara de sitio.
+            "óvalo en uno pequeño y girado" to one(oval, 25f).let { it.copy(x = 0.58f, y = 0.45f, size = 0.75f, clip = it.clip.copy(flip = true)) }, "óvalo medio transparente" to one(oval.copy(y = 0.2f)).copy(alpha = 0.45f), "óvalo con trama y esquinas" to one(oval.copy(size = 1f, out = true)).copy(mix = TopMix.SCREEN, corner = 0.5f))) {
+            // Sobre casi negro, la trama sale igual que sin mezclar: esa va directamente sobre el de abajo.
+            val bare = o.mix == TopMix.SCREEN; val p = plan(VideoEdit(listOf(under), tops = if (bare) listOf(o) else listOf(dark, o))); val t = p.tops.last(); val map = MaskKey.of(o.mask!!, t.part.w, t.part.h, t.border, t.corner).map; val hole = o.hole?.let { HoleMap(it) }; val out = FloatArray(4); val px = 1f / CaseFrame.H; val small = o.size < 1f
+            fun on(u: Double, v: Double) = u > 0 && u < 1 && v > 0 && v < 1
+            fun own(u: Double, v: Double) = if (on(u, v)) map.at(u.toFloat(), v.toFloat(), px, true) else 0f
+            fun rim(u: Double, v: Double) = if (on(u, v)) map.rim(u.toFloat(), v.toFloat(), px) else 0f
+            val turn = -t.angle * PI / 180
+            for ((how, k) in listOf("vista previa" to lab.preview(listOf(p)).single(), "exportado" to lab.export(p))) { var every = 0; var good = 0; var inside = 0; var outside = 0; var edged = 0
+                for (f in k.frames) { val n = ((f.at + p.frame / 2) / p.frame).toInt(); f.dots.forEachIndexed { d, c0 -> val (x, y) = CaseFrame.spot(d); val seen = listOf(16, 8, 0).map { (c0 shr it) and 255 }
+                    val dx = x * p.width - t.part.x - t.part.w / 2; val dy = y * p.height - t.part.y - t.part.h / 2; val u = (dx * kotlin.math.cos(turn) - dy * kotlin.math.sin(turn)) / t.part.w + 0.5; val v = (dx * kotlin.math.sin(turn) + dy * kotlin.math.cos(turn)) / t.part.h + 0.5
+                    val mine = own(u, v); val edge = rim(u, v); fun pic(u: Double, v: Double) = if (on(u, v)) CaseFrame.color(b.corners, n, if (o.clip.flip) 1 - u else u, v) else null
+                    // Pegado a un borde duro, de la máscara o de su dibujo, no se mira: la compresión mezcla.
+                    if (listOf(-0.03 to 0.0, 0.03 to 0.0, 0.0 to -0.03, 0.0 to 0.03).any { (i, j) -> abs(own(u + i, v + j) - mine) > 0.15f || abs(rim(u + i, v + j) - edge) > 0.15f || small && pic(u + i, v + j) != pic(u, v) }) return@forEachIndexed
+                    val low = CaseFrame.color(a.corners, n, x, y).zip(CaseFrame.color(c.corners, n, x, y)) { q, w -> if (bare) q else q * w / 255 }; val top = pic(u, v) ?: low; var left = 1f; val raw = if (hole == null) top.map { it.toFloat() } else { hole.at(top[0] / 255f, top[1] / 255f, top[2] / 255f, out); left = out[3]; out.take(3).map { it * 255 } }
+                    val cover = mine * left + edge; val want = low.indices.map { i -> if (cover <= 0f) low[i] else { val q = (raw[i] * mine * left + ((ink shr (16 - 8 * i)) and 255).toInt() * edge) / cover; val r = if (o.mix == TopMix.SCREEN) q + low[i] - q * low[i] / 255 else q; (r * cover * o.alpha + low[i] * (1 - cover * o.alpha)).roundToInt() } }
+                    every++; if (seen.zip(want).all { (q, w) -> abs(q - w) <= 30 }) { good++; val apart = low.indices.any { abs(low[it] - raw[it]) > 50 }; if ((apart || pic(u, v) == null) && cover < 0.05f) outside++; if (apart && mine * left > 0.95f) inside++; if (edge > 0.95f) edged++ } } }
+                tell(k.frames.size in 14..16 && good * 100 >= every * 95 && inside > (if (small) 14 else 30) && outside > 30 && (o.border < VideoTop.THICK || edged > 10), "máscaras, $how: $what: coincide el ${good * 100 / every.coerceAtLeast(1)} % de $every puntos, $inside de dentro, $outside de fuera" + if (o.border > 0f) " y $edged del marco" else "") } }
+    }
+
     /** Separado de su trozo, cada sonido se oye igual que antes y a la misma hora: recortado, con el sonido que entra tarde y a otra velocidad. Y el de otro vídeo, entero y por su lado. */
     private fun lifted() {
         val was = VideoEdit(listOf(clip(1, a, 0.5, 1.5).copy(volume = 0.5f), clip(2, late, 0.0, 2.0), clip(3, c, 0.0, 1.0))).speed(2, 2f); var e = was
@@ -551,7 +580,7 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "quitar un color" to ::keyed, "sonido separado" to ::lifted, "puntos de volumen" to ::levelled, "ecualizador" to ::toned, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
+        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "quitar un color" to ::keyed, "máscaras" to ::masked, "sonido separado" to ::lifted, "puntos de volumen" to ::levelled, "ecualizador" to ::toned, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

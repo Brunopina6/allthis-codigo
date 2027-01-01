@@ -389,6 +389,9 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     fun sizeOf(t: VideoTop): Pair<Float, Float>? { val p = plan ?: return null; val s = project.source(t.clip.file) ?: return null; return t.box(s, p.width, p.height) }
     /** Cambia el elegido con el dedo puesto; se ve y se oye al momento. Al soltar, [settle]. */
     fun tuneTop(f: (VideoTop) -> VideoTop) = topped { e, id -> e.setTop(id, f) }
+    /** Un cuarto a la derecha, o en espejo, de una vez: la máscara sigue en lo mismo que tapaba. */
+    fun turnTop() { topped { e, id -> e.dressTop(id) { it.copy(turns = it.turns + if (it.flip) 3 else 1) }.setTop(id) { it.copy(mask = it.mask?.quarter()) } }; settle() }
+    fun mirrorTop() { topped { e, id -> e.dressTop(id) { it.copy(flip = !it.flip) }.setTop(id) { it.copy(mask = it.mask?.mirrored()) } }; settle() }
     fun dressTop(f: (VideoClip) -> VideoClip) = topped { e, id -> val c = e.top(id)?.clip?.let(f)?.color; val n = e.dressTop(id, f)
         // Como en [tune]: el color, tal cual hasta soltar.
         n.copy(tops = n.tops.map { if (it.id == id) it.copy(clip = it.clip.copy(color = c)) else it }) }
