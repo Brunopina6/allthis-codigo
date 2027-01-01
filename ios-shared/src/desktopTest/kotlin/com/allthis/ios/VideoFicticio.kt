@@ -29,6 +29,8 @@ internal class VideoFicticio : VideoFake {
         override fun record(on: Boolean, quiet: Boolean) { check(!suena) { "se avisa antes de reproducir y después de parar" }; callado = quiet.takeIf { on } }
         override fun release() { suena = false; soltado = true }
         override var untoned = false
+        /** La hora exacta, si se pregunta; null, la del último aviso. */
+        var ahora: Long? = null; override val now get() = ahora
     }
     val tocadores = java.util.concurrent.CopyOnWriteArrayList<Tocador>(); val pedidas = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>(); val exportados = java.util.concurrent.CopyOnWriteArrayList<VideoPlan>()
     /** Fotogramas sueltos: las muestras de color. */

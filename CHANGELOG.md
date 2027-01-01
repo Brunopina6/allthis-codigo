@@ -22,6 +22,7 @@
 - Vídeo: quitar un color (croma) de un vídeo de encima, para dejar solo a la persona grabada delante de una tela o una pared de un color. Encuentra el fondo o se toca en la imagen, con tres mandos para afinar (sin comprobar aún en un iPhone).
 - Vídeo: separar el sonido de un trozo, o de un vídeo de encima, para moverlo, recortarlo o quitarlo aparte. También se puede traer solo el sonido de otro vídeo (sin comprobar aún en un iPhone).
 - Vídeo: puntos de volumen. Se dice a cuánto suena un trozo, un vídeo de encima o un audio en cada momento, y sube o baja solo de uno a otro (sin comprobar aún en un iPhone).
+- Vídeo: marcas de ritmo. Tocas con cada golpe de un audio tuyo, y los cortes, los textos y lo de encima encajan ahí; también se llevan todos los cortes a la vez. Las marcas se ponen a mano (sin comprobar aún en un iPhone).
 - Vídeo: ecualizador para un trozo, un vídeo de encima o un audio, con seis tonos ya hechos o cinco bandas a mano (sin comprobar aún en un iPhone).
 - Vídeo: lo que empieza callado o subiendo poco a poco a mitad del vídeo ya no hace un clic al entrar (visto en el iPhone simulado; arreglo sin comprobar aún en iOS).
 - Diseño: «Crear un logo». Escribes el nombre y, si quieres, un lema, eliges un icono y salen 12 modelos con lo tuyo; cada letra, forma y color se cambia después. Puede ir sin fondo y guardarse en «Mi estilo» para ponerlo en otros diseños (sin comprobar aún en un iPhone).

@@ -538,6 +538,7 @@ internal class VideoPlayerIos(private val onTime: (Long) -> Unit, private val on
         else if (!seeking && known(t)) { goal = null; onTime(ticks(t)) }
     }
     private var ends = emptyList<Any>()
+    override val now: Long? get() = if (gone || loading || seeking || !playing) null else player.currentTime().takeIf { known(it) }?.let(::ticks)
 
     override fun load(plan: VideoPlan, dir: String, at: Long) {
         val me = ++token; pause(); loading = true; dress = null; built = null; seeking = false; goal = null; wanted = at; retry.reset(); trouble = null

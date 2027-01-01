@@ -56,6 +56,9 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.data.VideoEngine
 import com.allthis.ios.data.VideoProjects
 import com.allthis.ios.data.VideoStrip
+import com.allthis.ios.data.VideoBeat
+import com.allthis.ios.data.beatsIn
+import com.allthis.ios.data.trimToBeat
 import com.allthis.ios.data.VideoThumbs
 import com.allthis.ios.data.VideoTime
 import kotlinx.coroutines.Dispatchers
@@ -167,7 +170,8 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
                         val dx = ch.positionChange().x; ch.consume(); if (dx == 0f) continue
                         if (side != null && clip != null) {
                             val t = ((ch.position.x - start.x) / k().toDouble() * clip.speed).toLong()
-                            desk.trimTo(i, side, (if (side) clip.from else clip.to) + t); cutting = true
+                            // Lo que se mueve en el vídeo es siempre el corte de después: encaja en las marcas de ritmo.
+                            val to = (if (side) clip.from else clip.to) + t; desk.trimTo(i, side, desk.source(clip)?.let { s.edit.trimToBeat(i, side, to, it, (8.dp.toPx() / k()).toLong()) } ?: to); cutting = true
                         } else { at = (at - dx / k().toDouble()).coerceIn(0.0, desk.edit.duration.toDouble()); desk.seek(at.toLong()) }
                     }
                     when {
@@ -214,6 +218,8 @@ internal fun VideoTimeline(desk: VideoDesk, view: TimelineView, modifier: Modifi
         }
         // Donde se ven dos trozos a la vez, los dos cruzados.
         s.edit.laps.forEachIndexed { i, lap -> if (lap > 0) { val a = s.x(s.edit.start(i)); val b = s.x(s.edit.start(i) + lap); if (b > 0 && a < w) { drawRect(Color.Black.copy(alpha = 0.45f), Offset(a, top), Size(b - a, row)); drawLine(c.Sage, Offset(a, top), Offset(b, top + row), 1.5.dp.toPx()); drawLine(c.Sage, Offset(a, top + row), Offset(b, top), 1.5.dp.toPx()) } } }
+        // Las marcas de ritmo, en el borde de abajo de los trozos: se ve si un corte cae en una.
+        var past = -9f; for (x in s.edit.beatsIn(s.time(0f), s.time(w), total = s.edit.duration + VideoBeat.GAP).map(s::x).sorted()) { if (x - past >= 3.dp.toPx()) { past = x; drawLine(Color.Black.copy(alpha = 0.6f), Offset(x, top + row * 0.72f), Offset(x, top + row), 4.dp.toPx()); drawLine(Color.White, Offset(x, top + row * 0.74f), Offset(x, top + row), 2.dp.toPx()) } }
         if (onCut != null && !chosen) for ((i, x) in s.seams(SEAM.toPx() * 2)) { val d = SEAM.toPx() / 2; if (x < -d || x > w + d) continue; val on = s.edit.laps[i] > 0; val y = top + row / 2; val ink = if (on) Color(0xFF101010) else Color.White
             drawRoundRect(if (on) c.Sage else Color(0xE6202426), Offset(x - d, y - d), Size(2 * d, 2 * d), CornerRadius(6.dp.toPx())); drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(x - d, y - d), Size(2 * d, 2 * d), CornerRadius(6.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
             for (k in listOf(-1, 1)) drawPath(Path().apply { moveTo(x + k * d * 0.6f, y - d * 0.5f); lineTo(x, y); lineTo(x + k * d * 0.6f, y + d * 0.5f); close() }, ink) }

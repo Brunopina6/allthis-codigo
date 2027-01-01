@@ -152,6 +152,8 @@ internal interface VideoPlayer {
     fun pause()
     /** Va al fotograma exacto. Si se piden muchos seguidos, el último siempre llega. */
     fun seek(t: Long)
+    /** Por dónde va justo ahora, reproduciendo; null si no se sabe. Los avisos llegan unas 30 veces por segundo, y entre dos ya ha avanzado. */
+    val now: Long? get() = null
     /** Se está grabando la voz a la vez, o ya no. Con [quiet], sin sonido: por el altavoz se colaría en el micrófono. */
     fun record(on: Boolean, quiet: Boolean)
     fun release()

@@ -223,6 +223,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "sonido" -> SoundPanel(desk, free, ::music)
                     "sitio" -> SoundPlacePanel(desk)
                     "puntos" -> LevelPanel(desk, if (place.row == VideoRow.AUDIO) LevelOf.SOUND else LevelOf.CLIP)
+                    "ritmo" -> BeatPanel(desk)
                     "tono" -> TonePanel(desk, if (place.row == VideoRow.AUDIO) LevelOf.SOUND else LevelOf.CLIP)
                     "voz" -> VoicePanel(desk, voice, shelf)
                     "encuadre" -> FramePanel(desk)
@@ -271,7 +272,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     val above = place.row == VideoRow.TOP; val talk = place.row == VideoRow.TALK; if (line && !low && !talk && (tab.isEmpty() || above && tab != "tamano" && (!wide || high > 420.dp))) VideoTopTracks(desk, band, above, SOUND_ROW * (if (small) 1 else 2)) { to(VideoPlace(VideoRow.TOP)) }
                     if (line && !low && !above && !talk && (tab.isEmpty() || tab == "tiempo" && (!wide || high > 420.dp))) VideoLayerTracks(desk, layers, band, place.row == VideoRow.LAYER, SOUND_ROW * (if (small) 1 else 2)) { to(VideoPlace(VideoRow.LAYER)) }
                     if (line && !low && (talk && tab != "archivo" && (tab.isEmpty() || !wide || high > 420.dp) || place.row == VideoRow.ALL && tab.isEmpty() && !small)) VideoCaptionTracks(desk, band, talk) { to(VideoPlace(VideoRow.TALK)) }
-                    if (line && !above && !talk && !(place.row == VideoRow.LAYER && desk.edit.layers != null) && (tab.isEmpty() || tab == "voz" && (!wide || high > 420.dp) || (tab == "sonido" || tab == "sitio" || (tab == "puntos" || tab == "tono") && place.row == VideoRow.AUDIO) && desk.sound != null && (!wide || high > 420.dp)))
+                    if (line && !above && !talk && !(place.row == VideoRow.LAYER && desk.edit.layers != null) && (tab.isEmpty() || tab == "voz" && (!wide || high > 420.dp) || (tab == "sonido" || tab == "sitio" || tab == "ritmo" || (tab == "puntos" || tab == "tono") && place.row == VideoRow.AUDIO) && desk.sound != null && (!wide || high > 420.dp)))
                         VideoSoundTracks(desk, band, place.row == VideoRow.AUDIO || tab.isNotEmpty(), SOUND_ROW * (if (tab.isNotEmpty() || wide) 1 else if (high < 560.dp) 2 else 3), free, { to(VideoPlace(VideoRow.AUDIO)) }) { music(false) }
                 }
             }

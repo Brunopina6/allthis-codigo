@@ -45,6 +45,14 @@ import com.allthis.ios.data.lapSound
 import com.allthis.ios.data.Levelled
 import com.allthis.ios.data.VideoLevel
 import com.allthis.ios.data.VideoLift
+import com.allthis.ios.data.VideoBeat
+import com.allthis.ios.data.closeBeats
+import com.allthis.ios.data.pullBeat
+import com.allthis.ios.data.beatTimes
+import com.allthis.ios.data.fileAt
+import com.allthis.ios.data.slideBeats
+import com.allthis.ios.data.toBeats
+import com.allthis.ios.data.withBeat
 import com.allthis.ios.data.VideoEq
 import com.allthis.ios.data.liftOf
 import com.allthis.ios.data.loopSound
@@ -101,8 +109,10 @@ import com.allthis.ios.data.passed
 import com.allthis.ios.data.passedAll
 import com.allthis.ios.data.videoPlayer
 import com.allthis.ios.data.wholeLayer
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToLong
 
 /** El montaje abierto: lo que se ve, por dónde va y lo que se le hace. Todo en el hilo de la interfaz. */
 @Stable
@@ -323,6 +333,31 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     fun level(of: LevelOf, v: Float) { pause(); val q = levelled(of) ?: return; val own = q.on(at, frame); val t = own?.at ?: q.file(at) ?: return; val full = own == null && q.levels.size >= VideoLevel.MOST; val some = q.useful; if (full && some.size >= VideoLevel.MOST) return
         // Llenos, pero con puntos en lo recortado que aquí no cambian nada: dejan sitio.
         relevel(of) { l -> ((if (full) some else l).filter { it.at != t } + VideoLevel(t, v)).sortedBy { it.at } } }
+    // --- Marcas de ritmo ---
+    /** Cuándo suenan las del audio elegido. */
+    val beats: List<Long> by derivedStateOf { sound?.beatTimes(edit.duration).orEmpty() }
+    /** El fotograma en el que cae una marca: ahí se va, y ahí se puede quitar. */
+    private fun still(t: Long) = snap((t.toDouble() / frame).roundToLong() * frame)
+    private val stops by derivedStateOf { beats.map(::still).distinct() }
+    val beatBefore: Long? get() { val t = still(at); return stops.lastOrNull { it < t } }
+    val beatAfter: Long? get() { val t = still(at); return stops.firstOrNull { it > t } }
+    /** La marca donde va el vídeo, en el tiempo del archivo. Un corte puede caer entre dos fotogramas: cuenta el más cercano, como para ella. */
+    val beatHere: Long? get() { val m = sound ?: return null; val t = still(at); return m.beatTimes(edit.duration, t - 2 * frame, t + 2 * frame).filter { still(it) == t }.minByOrNull { abs(it - at) }?.let { m.fileAt(it, edit.duration) } }
+    /** Cuántas hay tan cerca que serían el mismo golpe: si es una, en vez de poner otra se trae esa. */
+    val beatsClose: Int get() { val m = sound ?: return 0; return m.fileAt(at, edit.duration)?.let(m::closeBeats) ?: 0 }
+    val canBeat: Boolean get() = sound?.let { it.fileAt(at, edit.duration) != null && (it.beats.size < VideoBeat.MOST || !playing && beatsClose > 0) } == true
+    /** Una marca donde va el vídeo. Reproduciendo no se para, y todas las de una vez son un solo paso: se guardan al llamar a [settle]. Dice si se ha puesto. */
+    fun beat(): Boolean { if (bare) compare(false); val was = sound ?: return false; val f = was.fileAt((if (playing) player.now else null)?.coerceIn(0, project.edit.duration) ?: at, edit.duration) ?: return false; val n = if (playing) was.withBeat(f) else was.pullBeat(f).withBeat(f); if (n == was) return false
+        hearing(false) { e, id -> e.hear(id) { n } }; if (!playing) settle(); return true }
+    private fun rebeat(f: (VideoSound) -> VideoSound) { settle(); picked?.let { id -> change(project.edit.hear(id, f), at) } }
+    /** Quita la marca donde va el vídeo, o [all]. */
+    fun unbeat(all: Boolean = false) { val own = beatHere; rebeat { it.copy(beats = if (all) emptyList() else it.beats - setOfNotNull(own)) } }
+    /** Todas, [n] fotogramas más tarde; con menos, antes. */
+    fun slideBeats(n: Int) { val f = frame; rebeat { it.slideBeats(n * f) } }
+    /** A la marca anterior o a la siguiente, al fotograma en el que cae. */
+    fun toBeat(next: Boolean) { settle(); pause(); seek((if (next) beatAfter else beatBefore) ?: return) }
+    /** Lleva los cortes a las marcas del audio elegido, y dice cuántos han quedado en una. */
+    fun cutsToBeats(): String { settle(); val r = project.edit.toBeats(picked) { source(it) }; change(r.edit, at); return if (r.moved == 0) "Ningún corte puede llegar a una marca. No ha cambiado nada." else if (r.moved == r.cuts) (if (r.cuts == 1) "El corte ya cae en una marca." else "Los ${r.cuts} cortes ya caen en una marca.") else "${r.moved} de ${r.cuts} cortes caen en una marca. Los demás no pueden llegar a ninguna." }
     // --- Ecualizador ---
     fun toned(of: LevelOf): VideoEq = when (of) { LevelOf.SOUND -> sound?.tone; LevelOf.CLIP -> edit.clips.getOrNull(tuned)?.tone; LevelOf.TOP -> top?.clip?.tone } ?: VideoEq()
     /** Se oye al momento; al soltar, [settle]. */

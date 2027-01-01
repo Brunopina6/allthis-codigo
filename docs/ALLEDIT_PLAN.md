@@ -259,7 +259,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo | Subtítulos a mano, con estilo y siempre editables | Texto de 4f | 4s, tras 4f |
 | Vídeo | Foto como trozo, congelar un fotograma, fondo de color o desenfocado | Fotogramas del motor; colores de Diseño | E10 |
 | Vídeo | Portada, plantillas de vídeo, montaje automático, papelera de proyectos | Huecos y favoritas de Diseño | E11 |
-| Vídeo | Marcha atrás, máscaras con forma, forma de onda, marcas de ritmo | Lector y escritor de la exportación; formas | V1, tras el bloque 5; máscaras y ritmo, en §6 |
+| Vídeo | Marcha atrás, máscaras con forma, forma de onda | Lector y escritor de la exportación; formas | V1, tras el bloque 5; máscaras, en §6 |
 | Vídeo | Estabilizar, cámara lenta suave, reducir ruido del sonido | Nada útil todavía | Investigar (§6) |
 | Vídeo | HDR, volumen por encima del 100 % | — | Investigar; hoy el HDR sale con color normal |
 | Foto | Retoque de retrato (piel, manchas) | Zonas de persona y pincel | Bloque 6, midiendo el resultado |
@@ -479,9 +479,9 @@ El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un 
 | Estabilizar | No | Cálculo propio con Vision (iOS 11); recorta los bordes |
 | Preajustes de color | **Hecho**: 27 filtros y «Mis ajustes», en foto y vídeo | Verlos en el iPhone |
 | Reducir el ruido del sonido | No; hay ecualizador | Probar el aislamiento de voz de Apple (iOS 16) al exportar |
-| Montar al ritmo | No | Marcas a mano; después, buscarlas en un audio propio o autorizado. No se genera música |
+| Montar al ritmo | **Parcial**: marcas a mano, con los cortes y lo de encima encajando en ellas. Hecho en el PC (1-ene) | Verlo en el iPhone; después, buscarlas en un audio propio o autorizado. No se genera música |
 
-Orden: marcas de ritmo a mano y máscaras con forma; plantillas de vídeo; reencuadre; y lo que hay que investigar, de uno en uno y midiendo.
+Orden: marcas de ritmo a mano (hechas en el PC); máscaras con forma; plantillas de vídeo; reencuadre; y lo que hay que investigar, de uno en uno y midiendo.
 Las versiones de iOS salen de la documentación de Apple. Ni la calidad ni la velocidad están probadas.
 
 ## 7. Repaso de los encargos de AllEdit (31-dic, pedido por Bruno)
@@ -522,7 +522,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Estabilizar | Investigar | Recorta los bordes | §6 |
 | Preajustes de color | Hecho | 27 filtros y «Mis ajustes» | §6 |
 | Reducir el ruido del sonido | Investigar | Hoy hay ecualizador (S) | §6 |
-| Montar al ritmo de un audio propio | Pendiente | Primero, marcas a mano; buscarlas solo, investigar. No se genera música | §6 |
+| Montar al ritmo de un audio propio | Parcial | Marcas a mano, hechas en el PC; falta el iPhone. Buscarlas solo, por investigar. No se genera música | §6 |
 | **Vídeo, encargos del 28 al 30-dic** | | | §4 |
 | Varias pistas de sonido, repetir, voz, bajar la música al hablar | Hecho, S | Voz: falta un micrófono de verdad. Hasta 12 audios | 4c–4e |
 | Fotos, vídeos, textos y pegatinas encima | Hecho, S | Dos vídeos encima a la vez | 4f, 4g |

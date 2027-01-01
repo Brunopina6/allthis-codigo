@@ -135,6 +135,8 @@ data class VideoEdit(
     val shownCaptions: List<ShownCaption> by lazy { captionTimes() }
     /** Cuánto se ve cada trozo a la vez que el de antes. */
     val laps: List<Long> by lazy { lapsOf(clips) }
+    /** Cuándo suenan las marcas de ritmo de todos los audios, en orden. */
+    val beats: List<Long> by lazy { beatsIn(0, duration).distinct().sorted() }
     val duration: Long get() = if (clips.isEmpty()) 0 else starts.last() + clips.last().length
     fun index(id: Int?) = clips.indexOfFirst { it.id == id }
     /** Cuándo empieza cada trozo. Todo lo demás (lo que se ve, la línea de tiempo) sale de aquí. */

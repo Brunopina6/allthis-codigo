@@ -73,6 +73,7 @@ import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.data.VideoClip
 import com.allthis.ios.data.VideoSound
 import com.allthis.ios.data.VideoStrip
+import com.allthis.ios.data.beatTimes
 import com.allthis.ios.data.VideoTime
 import com.allthis.ios.data.lanes
 import com.allthis.ios.data.line
@@ -101,7 +102,7 @@ private fun VideoDesk.whenOf(m: VideoSound, say: (Long) -> String): String { val
 internal fun VideoDesk.lapsOf(m: VideoSound) = "se repite cada ${VideoTime.text(m.to - m.from)}" + (if (m.start > 0) " desde ${VideoTime.text(m.start)}" else "") + if (m.end >= edit.duration) " hasta el final del vídeo." else " hasta ${VideoTime.text(m.end)}."
 
 /** Algo que va en una fila bajo los trozos: se ve de [start] a [shown], y acabaría en [end] si el vídeo fuera más largo. [lap]: cada cuánto se repite, y por dónde va al empezar. [quiet]: ahí ya no hay vídeo. */
-internal class TrackBar(val id: Int, val start: Long, val shown: Long, val end: Long, val name: String, val says: String, val quiet: Boolean = false, val lap: Pair<Long, Long>? = null, /** A cuánto suena en cada momento, si cambia, y sus puntos. */ val line: List<Pair<Long, Float>> = emptyList(), val dots: List<Pair<Long, Float>> = emptyList())
+internal class TrackBar(val id: Int, val start: Long, val shown: Long, val end: Long, val name: String, val says: String, val quiet: Boolean = false, val lap: Pair<Long, Long>? = null, /** A cuánto suena en cada momento, si cambia, y sus puntos. */ val line: List<Pair<Long, Float>> = emptyList(), val dots: List<Pair<Long, Float>> = emptyList(), /** Sus marcas de ritmo entre dos momentos. */ val beats: ((Long, Long) -> List<Long>)? = null)
 /** Unas filas y lo que se puede hacer en ellas. */
 internal interface TrackKind {
     /** Como están ahora, también con el dedo puesto. */
@@ -123,8 +124,8 @@ internal interface TrackKind {
 /** Los sonidos añadidos. */
 internal class SoundTrack(private val desk: VideoDesk) : TrackKind {
     override val bars get() = desk.edit.sounds.mapIndexed { n, m -> val total = desk.edit.duration; val name = desk.fileOf(m).let { if (m.loops) "$it · se repite" else it }
-        TrackBar(m.id, m.start, m.shown(total), m.end, if (desk.edit.sounds.size > 1) "${n + 1} · $name" else name, "${desk.nameOf(m)}: ${desk.fileOf(m)}, ${desk.whenOf(m, VideoTime::spoken)}" + (if (m.levels.isEmpty()) "" else if (m.levels.size == 1) ", con un punto de volumen" else ", con ${m.levels.size} puntos de volumen"), m.start >= total, if (m.loops) m.to - m.from to m.skip else null,
-            if (m.loops) emptyList() else m.levels.line(m.from, 1f, m.length(total)).map { (t, v) -> m.start + t to v }, if (m.loops) emptyList() else m.levels.map { m.start + it.at - m.from to it.v }.filter { it.first in m.start until m.start + m.length(total) }) }
+        TrackBar(m.id, m.start, m.shown(total), m.end, if (desk.edit.sounds.size > 1) "${n + 1} · $name" else name, "${desk.nameOf(m)}: ${desk.fileOf(m)}, ${desk.whenOf(m, VideoTime::spoken)}" + (if (m.levels.isEmpty()) "" else if (m.levels.size == 1) ", con un punto de volumen" else ", con ${m.levels.size} puntos de volumen") + (if (m.loops) m.beats.count { it in m.from until m.to } else m.beatTimes(total).size).let { if (it == 0) "" else (if (it == 1) ", con una marca de ritmo" else ", con $it marcas de ritmo") + if (m.loops) " en cada vuelta" else "" }, m.start >= total, if (m.loops) m.to - m.from to m.skip else null,
+            if (m.loops) emptyList() else m.levels.line(m.from, 1f, m.length(total)).map { (t, v) -> m.start + t to v }, if (m.loops) emptyList() else m.levels.map { m.start + it.at - m.from to it.v }.filter { it.first in m.start until m.start + m.length(total) }, if (m.beats.isEmpty()) null else { x, y -> m.beatTimes(total, x, y) }) }
     override val lanes get() = desk.project.edit.lanes()
     override val picked get() = desk.picked
     override val moving get() = desk.moving
@@ -213,6 +214,8 @@ internal fun TrackRows(desk: VideoDesk, view: TimelineView, track: TrackKind, op
                                 val name = m.name
                                 if (room > 24.dp.toPx()) { val t = measure.measure(name, text, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = room), density = fixed); clipRect(from, top, from + room, end) { drawText(t, topLeft = Offset(from, (top + end - t.size.height) / 2)) } }
                             }
+                            // Las marcas de ritmo, abajo, sin tapar el nombre.
+                            if (!quiet && m.beats != null) { val s = strip(); var past = -9f; for (t in m.beats.invoke(s.time(0f), s.time(size.width))) { val x = s.x(t); if (x - past < 3.dp.toPx()) continue; past = x; val tall = (end - top) * 0.28f; drawLine(c.Ink, Offset(x, end - tall), Offset(x, end), 2.dp.toPx()) } }
                             // La línea del volumen, por encima del nombre.
                             if (m.line.isNotEmpty() && !quiet) { val low = end - 5.dp.toPx(); val tall = end - top - 10.dp.toPx(); fun spot(q: Pair<Long, Float>) = Offset(strip().x(q.first), low - tall * q.second)
                                 m.line.zipWithNext { p, q -> drawLine(c.Ink.copy(alpha = 0.6f), spot(p), spot(q), 1.5.dp.toPx()) }; if (open || rows == 1) m.dots.forEach { drawCircle(c.Surface, 4.5.dp.toPx(), spot(it)); drawCircle(c.Ink, 3.dp.toPx(), spot(it)) } }

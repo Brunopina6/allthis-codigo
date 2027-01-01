@@ -105,7 +105,7 @@ fun VideoEdit.placeCaption(id: Int, t: Long): VideoEdit { val l = shownCaptions;
     val low = l.getOrNull(i - 1)?.to ?: 0; val high = (l.getOrNull(i + 1)?.from ?: duration) - long; val a = t.coerceIn(low, max(low, high)); return timed(id, a, a + long) }
 
 /** Encaja en los cortes y en la marca; los de al lado ya hacen de tope. */
-fun VideoEdit.stickCaption(t: Long, long: Long, mark: Long, near: Long): Long { val points = starts + duration + mark
+fun VideoEdit.stickCaption(t: Long, long: Long, mark: Long, near: Long): Long { val points = starts + duration + mark + beatsBy(t, long, near)
     val by = points.flatMap { p -> if (long == 0L) listOf(p - t) else listOf(p - t, p - t - long) }.minBy { abs(it) }; return if (abs(by) <= near) t + by else t }
 
 /** Por dónde partir [text] sin romper una palabra, lo más cerca de [part] (de 0 a 1). Null si es una sola. */

@@ -86,7 +86,7 @@ fun VideoEdit.topLanes(): Map<Int, Int> { val rows = mutableListOf<MutableList<V
     return out }
 /** Como [stick], para uno de estos: encaja en los cortes, en la marca y en los demás de encima. */
 fun VideoEdit.stickTop(id: Int, t: Long, long: Long, mark: Long, near: Long): Long {
-    val points = starts + duration + mark + tops.filter { it.id != id }.flatMap { listOf(startOf(it), endOf(it)) } + units.flatMap { listOf(startOf(it.span), endOf(it.span)) }
+    val points = starts + duration + mark + beatsBy(t, long, near) + tops.filter { it.id != id }.flatMap { listOf(startOf(it), endOf(it)) } + units.flatMap { listOf(startOf(it.span), endOf(it.span)) }
     val by = points.flatMap { p -> if (long == 0L) listOf(p - t) else listOf(p - t, p - t - long) }.minBy { abs(it) }; return if (abs(by) <= near) t + by else t }
 fun VideoEdit.removeTop(id: Int) = copy(tops = tops.filter { it.id != id })
 /** Sitio, tamaño, giro, transparencia, marco o mezcla: no cambia cuándo se ve. */

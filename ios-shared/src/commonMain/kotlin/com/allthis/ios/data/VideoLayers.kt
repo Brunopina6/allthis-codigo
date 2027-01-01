@@ -169,7 +169,7 @@ fun VideoEdit.layerLanes(): Map<Int, Int> {
 }
 /** Como [stick], para una capa: encaja en los cortes, en la marca y en las demás capas. */
 fun VideoEdit.stickLayer(id: Int, t: Long, long: Long, mark: Long, near: Long): Long {
-    val points = starts + duration + mark + units.filter { id !in it.ids }.flatMap { listOf(startOf(it.span), endOf(it.span)) }
+    val points = starts + duration + mark + beatsBy(t, long, near) + units.filter { id !in it.ids }.flatMap { listOf(startOf(it.span), endOf(it.span)) }
     val by = points.flatMap { p -> if (long == 0L) listOf(p - t) else listOf(p - t, p - t - long) }.minBy { abs(it) }
     return if (abs(by) <= near) t + by else t
 }

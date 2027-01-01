@@ -1,5 +1,14 @@
 # Progreso
 
+## 1-ene-2027 · Vídeo: marcas de ritmo puestas a mano (hecho en el PC; falta el simulador y el iPhone)
+- **Recorrido:** en Vídeo, Audio, elige un audio tuyo y «Ritmo». Pones el vídeo en marcha y tocas el botón con cada golpe; también se puede marcar parado. «Llevar los cortes a las marcas» alarga o acorta cada trozo para que el corte caiga en la más cercana. Después se deshace todo de una vez.
+- **También encajan en ellas** los bordes de un trozo al recortarlo, los textos, los subtítulos, los vídeos de encima y los demás audios al moverlos.
+- **Van con su audio:** si lo mueves, lo cortas o lo repites, cada marca sigue en lo que sonaba. Si lo cambias por otro, se quitan. Ni se oyen ni salen en el vídeo.
+- **Si llegas tarde al tocar:** «Todas antes» y «Todas después» las corren un fotograma.
+- **Pruebas:** `RitmoTest`, 18. También bien otras 21 clases del editor de vídeo; tras los últimos arreglos se repitieron las 9 más cercanas. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %, con datos inventados.
+- **Revisión independiente:** dos pasadas. La primera encontró un fallo grave, que tocando con los dos pulgares se perdían golpes, y cinco medianos. La segunda, dos medianos y seis menores. Está todo corregido; los arreglos de la segunda no tienen otra pasada.
+- **Límites:** AllThis no busca el ritmo por su cuenta ni genera música. Caben 400 marcas por audio. Un corte se queda donde está si su trozo no da para llegar o si cambiaría una transición. Falta ver en el iPhone 13 Pro Max si la marca cae donde se oye el golpe, sobre todo con auriculares sin cable, y probarlo con VoiceOver.
+
 ## 1-ene-2027 · «Borrar» e «Igualar luz», bien en el iPhone simulado (falta el iPhone)
 - **Simulador:** ejecución [53137706948](https://github.com/Brunopina6/allthis-codigo/actions/runs/53137706948) sobre `e76c6861`, sin IPA ni release: 1.287 comprobaciones bien, 0 mal y 8 sin probar (el sonido de la vista previa a otra velocidad: hay que oírlo en un iPhone).
 - **Tiempo y memoria de «Borrar» en el simulador:** rellenar una esquina grande tarda 17 s en una foto de 1 MP y 27 s en una de 12 MP, con hasta 277 MB. Es una app sin optimizar en una máquina de GitHub: no dice lo que tardará en el iPhone 13 Pro Max. Hay que medirlo allí; si pasa de unos segundos, habrá que aligerarlo.
