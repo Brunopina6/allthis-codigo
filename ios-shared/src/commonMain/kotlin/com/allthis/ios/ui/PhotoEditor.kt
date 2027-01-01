@@ -172,6 +172,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     /** Las zonas que había al taparse la pantalla: si mientras tanto se quitó o llegó otra, el número ya no dice cuál era. */
     var zonesLeft by rememberField<List<PhotoZone>?>(null, false, id)
     var brush by rememberField(BrushView(), false, id)
+    var clone by rememberField(CloneView(), false, id)
     val find = remember(id) { FindUi().also { if (start == StudioTool.CUTOUT) it.start(ZoneKind.SUBJECT) } }
     val spot = remember(id) { mutableStateOf(Offset(0.5f, 0.5f)) }
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
@@ -367,6 +368,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                         if (corners.marks != null && drawn == edit.marking()) CornersOverlay(loaded, edit, img, corners, Modifier.fillMaxSize())
                         if (tab == "zonas" && !before && find.things.picking) ThingsOverlay(edit, find.things, Modifier.fillMaxSize())
                         else if (tab == "zonas" && !before) ZonesOverlay(loaded, edit, zone, { zone = it }, brush, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
+                        else if (tab == "clonar" && !before) CloneOverlay(loaded, edit, img, clone, { clone = it }, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
                     }
                     imageError == null -> CircularProgressIndicator(Modifier.size(36.dp).testTag("editor-cargando"), color = AllThisColors.Sage)
                 }
@@ -404,6 +406,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                     "editar" -> ShapePanel(loaded, edit, shape, { corners.stop(); shape = it }, corners, ::change, ::commit)
                     "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit, isRaw, raw, { raw = null; retry++ })
                     "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it; brush = brush.copy(move = false) }, brush, { brush = it }, find, { commit(); PhotoBacks.pick(id, BackSpot(project.history.current, it.n, it.behind), main) }, ::change, ::commit)
+                    "clonar" -> ClonePanel(loaded, edit, clone, { clone = it }, ::change, ::commit)
                     "efectos" -> {
                         EffectSections(edit, effect) { effect = it }
                         when (effect) {
@@ -434,7 +437,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
         }
         val controls: @Composable () -> Unit = { PhotoControls(before, before || !edit.isOriginal, { commit(); corners.stop(); before = !before }, if (project.history.canUndo) ({ undo() }) else null, if (project.history.canRedo || again() != null) ({ redo() }) else null) }
         val add: (LayerAdd) -> Unit = { commit(); before = false; it.start(layerView); if (it == LayerAdd.PHOTO) com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(null, null)), main) else if (it == LayerAdd.PASTE) com.allthis.ios.data.CutClip.state.value.clip?.let { c -> com.allthis.ios.data.PhotoBacks.paste(id, c, main) } else if (it == LayerAdd.LOGO) { layers.drop(); go("logos") } else if (it == LayerAdd.DRAW) { layers.drop(); go("dibujar") } }
-        val title = when (where) { "editar" -> "Recortar"; "color" -> "Luz y color"; "zonas" -> "Zonas y fondo"; "efectos" -> effect.tool; "capa" -> item?.let { layerView.tool.named(it) }.orEmpty(); "varios" -> "Cambiar juntos"; "capas" -> "Capas"; "logos" -> "Tus logos"; "dibujar" -> "Dibujar"; else -> "Exportar" }
+        val title = when (where) { "editar" -> "Recortar"; "color" -> "Luz y color"; "zonas" -> "Zonas y fondo"; "clonar" -> "Clonar"; "efectos" -> effect.tool; "capa" -> item?.let { layerView.tool.named(it) }.orEmpty(); "varios" -> "Cambiar juntos"; "capas" -> "Capas"; "logos" -> "Tus logos"; "dibujar" -> "Dibujar"; else -> "Exportar" }
         /** Otra foto debajo de las capas: elegirla o, si ya la hay, colocarla. */
         fun ground() { val at = project.history.current.zones.indexOfLast { it.ground }; if (at < 0 && project.history.current.zones.size >= PhotoZone.LIMIT) PhotoBacks.say(id, GroundPlace.FULL) else if (at < 0) { commit(); before = false; PhotoBacks.pick(id, GroundPlace, main) } else { go("zonas"); zone = at; brush = brush.copy(erase = false, move = true) } }
         val act = PhotoToolActions(::go, { tilt -> go("editar"); shape = if (tilt) ShapeTool.TILT else ShapeTool.CROP }, { effect = it; go("efectos") }, if (com.allthis.ios.data.PhotoFinder.available) ::background else null, ::ground, add)

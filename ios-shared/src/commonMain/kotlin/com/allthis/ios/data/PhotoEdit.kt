@@ -55,6 +55,8 @@ data class PhotoEdit(
     val fx: PhotoFx = PhotoFx(),
     /** Textos, dibujos y formas encima de la foto ya recortada ([PhotoLayers]). Null si no hay. Es de esta foto: no se lleva a otra. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) @Serializable(with = PhotoLayers::class) val layers: DesignPage? = null,
+    /** Lo clonado con el pincel, en orden. Es de esta foto: no se lleva a otra. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val clones: List<PhotoClone> = emptyList(),
 ) {
     /** Recorta los valores a sus límites (un proyecto dañado o antiguo no puede pedir algo imposible). */
     fun clamped() = copy(
@@ -62,7 +64,7 @@ data class PhotoEdit(
         zoom = ok(zoom, 1f).coerceIn(1f, 5f), cx = ok(cx, 0.5f).coerceIn(0f, 1f), cy = ok(cy, 0.5f).coerceIn(0f, 1f),
         exposure = ok(exposure).coerceIn(-2f, 2f), contrast = ok(contrast).coerceIn(-1f, 1f), saturation = ok(saturation).coerceIn(-1f, 1f),
         warmth = ok(warmth).coerceIn(-1f, 1f), filter = filter?.takeIf { PhotoFilters.byId(it) != null }, amount = ok(amount, 1f).coerceIn(0f, 1f), tone = tone.clamped(), detail = detail.clamped(),
-        zones = zones.take(PhotoZone.LIMIT).map { it.clamped() }, tiltV = tilt(tiltV), tiltH = tilt(tiltH), corners = PhotoSheet.clean(corners), raw = raw.clamped(), fx = fx.clamped(), layers = PhotoLayers.clean(layers),
+        zones = zones.take(PhotoZone.LIMIT).map { it.clamped() }, tiltV = tilt(tiltV), tiltH = tilt(tiltH), corners = PhotoSheet.clean(corners), raw = raw.clamped(), fx = fx.clamped(), layers = PhotoLayers.clean(layers), clones = if (clones.isEmpty()) clones else clones.take(PhotoClone.LIMIT).map { it.clamped() }.filter { it.acts },
     )
 
     /** NaN no se deja recortar: vale lo de siempre. */
@@ -84,13 +86,13 @@ data class PhotoEdit(
 
     /** Lo mismo sin color, y al revés: para empezar de cero solo una parte. */
     fun withoutColor() = copy(exposure = 0f, contrast = 0f, saturation = 0f, warmth = 0f, tone = PhotoTone(), raw = RawLook())
-    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone, detail = detail, zones = zones, raw = raw, fx = fx, layers = layers)
+    fun withoutShape() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, filter = filter, amount = amount, tone = tone, detail = detail, zones = zones, raw = raw, fx = fx, layers = layers, clones = clones)
     /** Lo que se puede llevar a otra foto: el color, el filtro y los efectos, sin el recorte, las zonas ni las capas. */
-    fun look() = withoutShape().copy(zones = emptyList(), raw = RawLook(), layers = null)
+    fun look() = withoutShape().copy(zones = emptyList(), raw = RawLook(), layers = null, clones = emptyList())
     /** Lo que se puede poner a un vídeo: solo el color y el filtro. Null si no cambia nada. */
     fun paint(): PhotoEdit? = look().copy(detail = PhotoDetail(), fx = PhotoFx(), amount = if (filter == null) 1f else amount).clamped().takeIf { it != PhotoEdit() }
     /** Esta misma foto, con su recorte, sus zonas y sus capas, y el color, el filtro y los efectos de [l]. */
-    fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones, tiltV = tiltV, tiltH = tiltH, corners = corners, raw = raw, layers = layers)
+    fun wearing(l: PhotoEdit) = l.clamped().copy(turns = turns, straighten = straighten, flip = flip, aspect = aspect, zoom = zoom, cx = cx, cy = cy, zones = zones, tiltV = tiltV, tiltH = tiltH, corners = corners, raw = raw, layers = layers, clones = clones)
     /** Tiene partes transparentes: se enseña sobre cuadros y se exporta en PNG. */
     val clears: Boolean get() = seenZones.any { it.clears }
     /** Las zonas que se notan. Con otra foto puesta en lugar de la entera, lo de antes queda tapado. */
@@ -110,13 +112,17 @@ data class CropFrame(val fw: Double, val fh: Double, val cw: Double, val ch: Dou
  * la matriz, con sus colores ya recortados entre 0 y 1. [zones] y [detail]: lo último, en este orden, sobre los píxeles del
  * resultado. [photos]: las fotos de las zonas que llevan una, en su orden. [p] y [q], con perspectiva: lo que da la matriz se divide por
  * [r] + p·x + q·y, que en el centro del resultado vale 1. [fx]: grano, luces, texturas y marco, encima de todo. [raw]: cómo se revela, si el archivo que se dibuja es RAW.
+ * [clones]: lo clonado, lo primero de todo sobre el dibujo.
  * [ink]: las capas, ya a la medida de este dibujo; van después de todo, también de lo transparente.
  */
-data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0, val r: Double = 1.0, val raw: RawLook = RawLook(), val fx: FxMap? = null, val ink: List<InkPart>? = null) {
+data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double, val tx: Double, val ty: Double, val width: Int, val height: Int, val color: FloatArray, val tone: ToneMap? = null, val detail: DetailMap? = null, val zones: ZoneMap? = null, val photos: List<PhotoUnder> = emptyList(), val p: Double = 0.0, val q: Double = 0.0, val r: Double = 1.0, val raw: RawLook = RawLook(), val fx: FxMap? = null, val ink: List<InkPart>? = null, val clones: CloneMap? = null) {
     /** Lo que se hace píxel a píxel con el dibujo ya hecho. */
     val passes: List<PixelPass> get() = listOfNotNull(zones, detail, fx)
     /** Lo mismo, con las fotos de [photos] ya dibujadas, y al final lo transparente para el archivo [out]: solo un PNG lo guarda. */
-    fun passes(out: String, multiplied: Boolean, pics: List<PixelRows>): List<PixelPass> { val z = zones?.with(pics); return listOfNotNull(z, detail, fx, z?.cut(png(out), multiplied)) }
+    fun passes(out: String, multiplied: Boolean, pics: List<PixelRows>, copies: List<PixelRows> = emptyList()): List<PixelPass> { val z = zones?.with(pics); return listOfNotNull(clones?.pass(this, copies), z, detail, fx, z?.cut(png(out), multiplied)) }
+
+    /** La foto desplazada, una vez por cada distancia clonada. */
+    val copies: List<CloneShot> get() = clones?.shots(this).orEmpty()
 
     companion object {
         fun png(out: String) = out.endsWith(".png")
@@ -214,7 +220,7 @@ object PhotoGeometry {
             // El centro de lo que se ve queda siempre delante de la cámara; una esquina de la foto, no.
             val one = l.inverse().map(outW / 2.0, outH / 2.0).let { (x, y) -> l.w(x, y) }; val m = DoubleArray(9) { l.m[it] / one }; val n = Lens(m)
             val size = n.inverse().map(outW / 2.0, outH / 2.0).let { (x, y) -> n.grows(x, y).first }
-            return RenderPlan(m[0], m[3], m[1], m[4], m[2], m[5], outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, size * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, m[0], m[3], m[1], m[4], m[2], m[5], m[6], m[7], m[8], size), under(e, outW, outH), m[6], m[7], m[8], e.raw, FxMap.of(e, outW, outH))
+            return RenderPlan(m[0], m[3], m[1], m[4], m[2], m[5], outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, size * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, m[0], m[3], m[1], m[4], m[2], m[5], m[6], m[7], m[8], size), under(e, outW, outH), m[6], m[7], m[8], e.raw, FxMap.of(e, outW, outH), clones = CloneMap.of(e, w, h))
         }
         val s = cover(fw, fh, e.straighten.toDouble())
         val th = (e.turns * 90.0 + e.straighten) * PI / 180
@@ -230,7 +236,7 @@ object PhotoGeometry {
         val ty = k * (si * s * fx * px + co * s * py + fh / 2 - top)
         // Que las cuentas no dejen −0.0 ni restos ínfimos que cambien un píxel.
         fun z(v: Double) = if (abs(v) < 1e-9) 0.0 else v
-        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, k * s * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, a, b, c, d, tx, ty), under(e, outW, outH), raw = e.raw, fx = FxMap.of(e, outW, outH))
+        return RenderPlan(z(a), z(b), z(c), z(d), z(tx), z(ty), outW, outH, PhotoColor.first(e), ToneMap.of(e), DetailMap.of(e, k * s * max(w, h) / whole, outW, outH), ZoneMap.of(e, w, h, a, b, c, d, tx, ty), under(e, outW, outH), raw = e.raw, fx = FxMap.of(e, outW, outH), clones = CloneMap.of(e, w, h))
     }
     private fun under(e: PhotoEdit, w: Int, h: Int) = e.seenZones.mapNotNull { z -> z.photo?.let { PhotoUnder(it, w, h, 0, 0, w, h) } }
 }

@@ -86,14 +86,14 @@ actual object PhotoEngine {
         return CIImage.imageWithBitmapData(data, bytesPerRow = line.convert(), size = CGSizeMake(w.toDouble(), h.toDouble()), format = kCIFormatRGBA8, colorSpace = cs)
     }
 
-    /** Una foto de zona, dibujada a tiras: entera ocuparía tanta memoria como el resultado. */
-    private class Strips(private val img: CIImage, private val w: Int, private val h: Int, private val cs: CGColorSpaceRef) : PixelRows {
-        private val tall = (4_000_000 / w).coerceIn(1, h); private val line = w * 4L; private val data = NSMutableData.dataWithLength((line * tall).convert()); private var from = -1
+    /** Una foto de zona o una copia desplazada, dibujada a tiras: entera ocuparía tanta memoria como el resultado. Solo el trozo de [w] columnas desde [left], y de la fila [top] a la [end], de un resultado de alto [h]. */
+    private class Strips(private val img: CIImage, private val w: Int, private val h: Int, private val cs: CGColorSpaceRef, /** Entre cuántas se reparte la memoria. */ share: Int = 1, private val left: Int = 0, private val top: Int = 0, private val end: Int = h) : PixelRows {
+        private val tall = (4_000_000 / share / maxOf(1, w)).coerceIn(1, maxOf(1, end - top)); private val line = w * 4L; private val data = NSMutableData.dataWithLength((line * tall).convert()); private var from = -1
         val ready: Boolean get() = data != null
         override fun row(y: Int, out: IntArray) {
-            val px = data!!.mutableBytes!!.reinterpret<UByteVar>(); val at = y / tall * tall
-            if (at != from) autoreleasepool { val n = minOf(tall, h - at); context.render(img, toBitmap = px, rowBytes = line.convert(), bounds = CGRectMake(0.0, (h - at - n).toDouble(), w.toDouble(), n.toDouble()), format = kCIFormatRGBA8, colorSpace = cs); from = at }
-            var i = (y - at) * line; for (x in 0 until w) { out[x] = (px[i].toInt() shl 16) or (px[i + 1].toInt() shl 8) or px[i + 2].toInt(); i += 4 }
+            val px = data!!.mutableBytes!!.reinterpret<UByteVar>(); val at = top + (y - top) / tall * tall
+            if (at != from) autoreleasepool { val n = minOf(tall, end - at); context.render(img, toBitmap = px, rowBytes = line.convert(), bounds = CGRectMake(left.toDouble(), (h - at - n).toDouble(), w.toDouble(), n.toDouble()), format = kCIFormatRGBA8, colorSpace = cs); from = at }
+            var i = (y - at) * line; for (x in left until left + w) { out[x] = (px[i].toInt() shl 16) or (px[i + 1].toInt() shl 8) or px[i + 2].toInt(); i += 4 }
         }
     }
 
@@ -109,12 +109,19 @@ actual object PhotoEngine {
         return small.imageByApplyingFilter("CIPerspectiveTransform", withInputParameters = mapOf<Any?, Any?>("inputTopLeft" to to[0], "inputTopRight" to to[1], "inputBottomRight" to to[2], "inputBottomLeft" to to[3]))
     }
 
-    /** La foto colocada y con el color de toda ella; null si no se puede leer. */
-    private fun picture(path: String, whole: RenderPlan): CIImage? {
+    /** Una foto abierta: si es RAW, ya revelada y reducida [kx] y [ky]. */
+    private class Opened(val img: CIImage, val kx: Double? = null, val ky: Double? = null)
+    /** Null si no se puede leer. */
+    private fun opened(path: String, whole: RenderPlan): Opened? {
         // Un RAW sale revelado, y ya reducido si no hace falta tanto. Lo que se pase de blanco o de negro se corta aquí: la vista previa parte
         // de una copia que ya no lo tiene, y lo exportado tiene que salir igual.
-        val (src, plan) = if (PhotoFormats.isRaw(path)) PhotoRaw.develop(path, whole.raw, minOf(1.0, whole.sharpest))?.let { (img, kx, ky) -> img.imageByApplyingFilter("CIColorClamp", withInputParameters = emptyMap<Any?, Any?>()) to whole.reduced(kx, ky) } ?: return null
-        else (open(path) ?: return null) to whole
+        return if (PhotoFormats.isRaw(path)) PhotoRaw.develop(path, whole.raw, minOf(1.0, whole.sharpest))?.let { (img, kx, ky) -> Opened(img.imageByApplyingFilter("CIColorClamp", withInputParameters = emptyMap<Any?, Any?>()), kx, ky) }
+        else open(path)?.let { Opened(it) }
+    }
+
+    /** La foto colocada y con el color de toda ella. */
+    private fun picture(of: Opened, whole: RenderPlan): CIImage {
+        val src = of.img; val plan = if (of.kx != null && of.ky != null) whole.reduced(of.kx, of.ky) else whole
         // Sin metadatos: la orientación ya está aplicada y no debe volver a escribirse.
         val clean = src.imageBySettingProperties(emptyMap<Any?, Any?>())
         val (ox, oy, h) = clean.extent.useContents { Triple(origin.x, origin.y, size.height) }
@@ -127,13 +134,16 @@ actual object PhotoEngine {
     }
 
     actual fun render(path: String, plan: RenderPlan, quality: Float, out: String): String? = autoreleasepool {
-        val flat = picture(path, plan) ?: return@autoreleasepool "No se puede leer la foto."
-        val under = plan.photos.map { u -> picture(u.path, u.plan(plan)) ?: return@autoreleasepool RenderPlan.NO_PHOTO }
+        val src = opened(path, plan) ?: return@autoreleasepool "No se puede leer la foto."; val flat = picture(src, plan)
+        val under = plan.photos.map { u -> u.plan(plan).let { p -> picture(opened(u.path, p) ?: return@autoreleasepool RenderPlan.NO_PHOTO, p) } }
         val cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) ?: return@autoreleasepool "Sin espacio de color sRGB."
         val pics = under.map { Strips(it, plan.width, plan.height, cs) }
+        // De cada copia solo se dibuja el trozo donde se ha pintado.
+        val moved = plan.copies; val copies = moved.map { Strips(picture(src, it.plan), it.right - it.left, plan.height, cs, moved.size, it.left, it.top, it.bottom) }
+        if (copies.any { !it.ready }) { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para dibujar lo clonado a este tamaño." }
         if (pics.any { !it.ready }) { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para poner la otra foto a este tamaño." }
-        val img = (plan.passes(out, multiplied = true, pics) + listOfNotNull(plan.inked(multiplied = true))).takeIf { it.isNotEmpty() }?.let { l ->
-            detailed(flat, l, plan.width, plan.height, cs) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para aplicar los efectos (zonas, detalle, viñeta, luces, grano, marco, textos o dibujos) a este tamaño." }
+        val img = (plan.passes(out, multiplied = true, pics, copies) + listOfNotNull(plan.inked(multiplied = true))).takeIf { it.isNotEmpty() }?.let { l ->
+            detailed(flat, l, plan.width, plan.height, cs) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para aplicar los efectos (zonas, clonado, detalle, viñeta, luces, grano, marco, textos o dibujos) a este tamaño." }
         } ?: flat
         // Se escribe aparte y se cambia de golpe: un fallo no deja medio archivo.
         val fm = NSFileManager.defaultManager

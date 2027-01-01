@@ -76,7 +76,7 @@ class BrushMask private constructor(val w: Int, val h: Int, private val v: Float
 
         private class Kept(val strokes: List<ZoneStroke>, val mask: BrushMask) { fun fits(w: Int, h: Int, l: List<ZoneStroke>) = mask.w == w && mask.h == h && strokes.size <= l.size && l.subList(0, strokes.size) == strokes }
         /** Lo lejos que queda cada cuadro (al cuadrado) de la línea de un trazo, en la caja [l], [t], [e], [f]. */
-        private class Near(val w: Int, val h: Int, val size: Float, val points: List<Int>, val l: Int, val t: Int, val e: Int, val f: Int, val v: FloatArray)
+        internal class Near(val w: Int, val h: Int, val size: Float, val points: List<Int>, val l: Int, val t: Int, val e: Int, val f: Int, val v: FloatArray)
         /** Las últimas, la más reciente delante: los trazos ya terminados no se vuelven a calcular. Listas nuevas cada vez, así que se pueden leer desde otro hilo. */
         @Volatile private var recent: List<Kept> = emptyList()
         /** Lo que hay debajo del último trazo, en las dos últimas veces. Aparte: junto con las otras, varios pinceles se echarían unos a otros. */
@@ -91,10 +91,10 @@ class BrushMask private constructor(val w: Int, val h: Int, private val v: Float
         /** Tras cada dibujo: las miniaturas y los lotes también pintan, sin editor. */
         fun tidy() { if (editors <= 0) forget() }
         internal val kept get() = recent.size + under.size + if (line == null) 0 else 1
-        fun forget() { recent = emptyList(); under = emptyList(); line = null }
+        fun forget() { recent = emptyList(); under = emptyList(); line = null; CloneMask.forget() }
 
         /** Un gesto muy largo se apunta en varios trazos seguidos ([StrokeMaker]); aquí vuelve a ser uno, para que la unión no pinte doble. */
-        private fun joined(l: List<ZoneStroke>): List<ZoneStroke> {
+        internal fun joined(l: List<ZoneStroke>): List<ZoneStroke> {
             fun follows(a: ZoneStroke, b: ZoneStroke) = a.count == ZoneStroke.MAX_POINTS && b.count > 0 && a.size == b.size && a.soft == b.soft && a.erase == b.erase && a.points.takeLast(2) == b.points.take(2)
             if ((1 until l.size).none { follows(l[it - 1], l[it]) }) return l
             val out = mutableListOf<ZoneStroke>(); var from = 0
@@ -102,7 +102,7 @@ class BrushMask private constructor(val w: Int, val h: Int, private val v: Float
             return out
         }
 
-        private fun near(s: ZoneStroke, w: Int, h: Int, had: Near?): Near {
+        internal fun near(s: ZoneStroke, w: Int, h: Int, had: Near?): Near {
             val n = s.count; val r = s.size * SIDE; val px = FloatArray(n) { s.points[it * 2] / U * w }; val py = FloatArray(n) { s.points[it * 2 + 1] / U * h }
             val l = floor(px.min() - r - 1).toInt().coerceIn(0, w); val e = (ceil(px.max() + r + 1).toInt() + 1).coerceIn(l, w); val t = floor(py.min() - r - 1).toInt().coerceIn(0, h); val f = (ceil(py.max() + r + 1).toInt() + 1).coerceIn(t, h)
             val bw = e - l; val v = FloatArray(bw * (f - t)) { Float.MAX_VALUE }
@@ -117,12 +117,13 @@ class BrushMask private constructor(val w: Int, val h: Int, private val v: Float
             return Near(w, h, s.size, s.points, l, t, e, f, v)
         }
 
-        private fun paint(out: FloatArray, s: ZoneStroke, m: Near) {
+        /** [out]: los cuadros de la máscara, o solo los del trozo que empieza en [l], [t] y mide [w] × [h]. */
+        internal fun paint(out: FloatArray, s: ZoneStroke, m: Near, l: Int = 0, t: Int = 0, w: Int = m.w, h: Int = m.h) {
             val r = s.size * SIDE; val edge = max(1f, s.soft * r)
-            for (y in m.t until m.f) for (x in m.l until m.e) {
+            for (y in max(m.t, t) until min(m.f, t + h)) for (x in max(m.l, l) until min(m.e, l + w)) {
                 val d = m.v[(y - m.t) * (m.e - m.l) + x - m.l]; if (d == Float.MAX_VALUE) continue
                 val q = ((r + 0.5f - sqrt(d)) / edge).coerceIn(0f, 1f); if (q == 0f) continue
-                val k = q * q * (3 - 2 * q); val at = y * m.w + x; out[at] = if (s.erase) out[at] * (1 - k) else out[at] + (1 - out[at]) * k
+                val k = q * q * (3 - 2 * q); val at = (y - t) * w + x - l; out[at] = if (s.erase) out[at] * (1 - k) else out[at] + (1 - out[at]) * k
             }
         }
 
@@ -155,11 +156,12 @@ internal object HistorySerializer : KSerializer<EditHistory> {
     override val descriptor: SerialDescriptor get() = SavedHistory.serializer().descriptor
     override fun serialize(encoder: Encoder, value: EditHistory) {
         val seen = linkedMapOf<ZoneStroke, Int>(); val areas = linkedMapOf<ZoneArea, Int>()
-        val states = value.states.map { e -> if (e.zones.all { it.strokes.isEmpty() && it.area == null }) e else e.copy(zones = e.zones.map { z -> z.copy(strokes = emptyList(), marks = z.strokes.map { s -> seen.getOrPut(s) { seen.size } }, area = null, areaAt = z.area?.let { a -> areas.getOrPut(a) { areas.size } } ?: -1) }) }
+        fun marks(l: List<ZoneStroke>) = l.map { s -> seen.getOrPut(s) { seen.size } }
+        val states = value.states.map { e -> if (e.clones.isEmpty()) e else e.copy(clones = e.clones.map { it.copy(strokes = emptyList(), marks = marks(it.strokes)) }) }.map { e -> if (e.zones.all { it.strokes.isEmpty() && it.area == null }) e else e.copy(zones = e.zones.map { z -> z.copy(strokes = emptyList(), marks = marks(z.strokes), area = null, areaAt = z.area?.let { a -> areas.getOrPut(a) { areas.size } } ?: -1) }) }
         encoder.encodeSerializableValue(SavedHistory.serializer(), SavedHistory(states, value.at, seen.keys.toList(), areas.keys.toList()))
     }
     override fun deserialize(decoder: Decoder): EditHistory {
         val s = decoder.decodeSerializableValue(SavedHistory.serializer()); val strokes = s.strokes.map { it.clamped() }
-        return EditHistory(s.states.map { e -> if (e.zones.all { it.marks.isEmpty() && it.areaAt < 0 }) e else e.copy(zones = e.zones.map { z -> z.copy(strokes = z.strokes + z.marks.mapNotNull(strokes::getOrNull), marks = emptyList(), area = z.area ?: s.areas.getOrNull(z.areaAt), areaAt = -1) }) }, s.at)
+        return EditHistory(s.states.map { e -> if (e.clones.isEmpty()) e else e.copy(clones = e.clones.map { it.copy(strokes = it.strokes + it.marks.mapNotNull(strokes::getOrNull), marks = emptyList()) }) }.map { e -> if (e.zones.all { it.marks.isEmpty() && it.areaAt < 0 }) e else e.copy(zones = e.zones.map { z -> z.copy(strokes = z.strokes + z.marks.mapNotNull(strokes::getOrNull), marks = emptyList(), area = z.area ?: s.areas.getOrNull(z.areaAt), areaAt = -1) }) }, s.at)
     }
 }

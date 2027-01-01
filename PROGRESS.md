@@ -1,5 +1,13 @@
 # Progreso
 
+## 1-ene-2027 · Fotomontaje M4: pincel de clonar (hecho en el PC; falta el iPhone)
+- **Recorrido:** Foto → Retoque → «Clonar». Se toca la parte que se quiere copiar y se pinta encima de lo que sobra. Una lupa enseña lo que tapa el dedo y una cruz, de dónde se copia. «Recuperar» devuelve la foto por donde se pase. También se hace entero con mandos, sin arrastrar. Se deshace y se quita.
+- **Cómo se hace:** no crea ningún archivo. Donde se pinta se ve la misma foto desplazada, así que la vista previa, la vista al 100 % y lo exportado salen de la misma cuenta. Va antes que las zonas y las capas.
+- **Pruebas:** `ClonarTest`, 28: punto por punto, giros, espejo, recorte, cuatro esquinas, perspectiva, RAW imitado, memoria, guardado y pantalla. Tanda del editor: 85 clases bien y compilación de iOS (iPhone y simulador) sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %, con un prado inventado.
+- **Visto en las capturas y corregido:** con la primera pincelada el panel crecía y la foto se movía debajo del dedo.
+- **Revisión independiente:** dos pasadas, sin fallos graves en la segunda. Lo más serio corregido: un trazo que sí copiaba algo se borraba al soltar en fotos verticales o apaisadas; una distancia rechazada se quedaba puesta; con las 20 distancias ocupando toda la foto se repintaba todo en cada cambio; en el iPhone se dibujaba la copia entera y no solo el trozo. Ahora la prueba del PC falla si se lee fuera de ese trozo. Para no repintar se guardan hasta unos 100 MB en el peor caso, solo con el editor abierto: hay que medirlo en el iPhone.
+- **Límites:** hasta 20 distancias distintas por foto. Solo copia de la foto principal, no de textos ni de fotos puestas encima; y siempre de la original, así que si la cruz pasa por algo ya clonado copia lo que había debajo. No rellena solo ni ajusta la luz. No se ha podido probar en el PC qué pasa si una llamada corta el trazo. Falta ver en el iPhone cómo va al pintar y cuánto tarda y ocupa una foto de 48 MP o RAW con muchas distancias.
+
 ## 31-dic-2026 · Fotomontaje M3, segunda parte: perspectiva de cada foto (hecho en el PC; M3 completo salvo el iPhone)
 - **Recorrido:** se toca una foto puesta encima, en Foto, Diseño o Vídeo → «Perspectiva». Se inclina con dos mandos o se arrastran sus cuatro esquinas, para encajarla en una pared, una mesa o una pantalla. Cada esquina tiene también sus mandos, para quien no pueda arrastrar. Se deshace y se quita.
 - **Cómo se hace:** reutiliza la cuenta de cuatro esquinas del escáner. Solo se inclina la foto; el contorno, la sombra y el suelo salen de ella ya inclinada. Posición, guías y alineación cuentan con lo que se ve. No cambia ningún archivo de foto.

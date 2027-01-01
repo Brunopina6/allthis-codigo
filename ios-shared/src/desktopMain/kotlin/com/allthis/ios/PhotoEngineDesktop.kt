@@ -8,6 +8,9 @@ import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageWriteParam
 
+/** Lo que nadie debería leer. */
+private const val LOUD = 0xFFFF00FF.toInt()
+
 /** Motor del ordenador (pruebas y escritorio): Java2D con interpolación bilineal y la misma matriz de color por píxel. Sin EXIF. */
 actual object PhotoEngine {
     /** Para probar fallos: si no es null, render() falla con este motivo. */
@@ -25,10 +28,13 @@ actual object PhotoEngine {
     actual fun render(path: String, plan: RenderPlan, quality: Float, out: String): String? {
         wait(out)
         failWith?.let { return it }
-        val dst = picture(path, plan) ?: return "No se puede leer la foto."
-        val pics = plan.photos.map { u -> val im = picture(u.path, u.plan(plan)) ?: return RenderPlan.NO_PHOTO; object : PixelRows { override fun row(y: Int, out: IntArray) { im.getRGB(0, y, im.width, 1, out, 0, im.width) } } }
+        val src = open(path, plan) ?: return "No se puede leer la foto."; val dst = picture(src, plan)
+        fun rows(im: BufferedImage) = object : PixelRows { override fun row(y: Int, out: IntArray) { im.getRGB(0, y, im.width, 1, out, 0, im.width) } }
+        val pics = plan.photos.map { u -> u.plan(plan).let { q -> rows(picture(open(u.path, q) ?: return RenderPlan.NO_PHOTO, q)) } }
+        // En el iPhone solo se dibuja el trozo que hace falta: fuera de él no se puede leer, y lo que se lea al lado se nota.
+        val copies = plan.copies.map { c -> val all = rows(picture(src, c.plan)); object : PixelRows { override fun row(y: Int, out: IntArray) { check(y in c.top until c.bottom) { "fila $y fuera de ${c.top}..${c.bottom}" }; all.row(y, out); out.fill(LOUD, 0, c.left); out.fill(LOUD, c.right, c.plan.width) } } }
         val png = RenderPlan.png(out); val done = if (png) BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_ARGB) else dst
-        val passes = plan.passes(out, multiplied = false, pics); val cut = plan.zones?.cut(png, multiplied = false) != null
+        val passes = plan.passes(out, multiplied = false, pics, copies); val cut = plan.zones?.cut(png, multiplied = false) != null
         fun pass(p: PixelPass, to: BufferedImage, of: BufferedImage = dst) = p.run(plan.width, plan.height, { y, row -> of.getRGB(0, y, plan.width, 1, row, 0, plan.width) }) { y, row -> to.setRGB(0, y, plan.width, 1, row, 0, plan.width) }
         (if (cut) passes.dropLast(1) else passes).forEach { pass(it, dst) }
         if (png) done.createGraphics().apply { drawImage(dst, 0, 0, null); dispose() }
@@ -53,10 +59,13 @@ actual object PhotoEngine {
         }
     }
 
-    /** La foto colocada y con el color de toda ella; null si no se puede leer. */
-    private fun picture(path: String, plan: RenderPlan): BufferedImage? {
+    private fun open(path: String, plan: RenderPlan): BufferedImage? {
         if (PhotoFormats.isRaw(path) && PhotoRaw.fake == null) return null
-        val src = (runCatching { ImageIO.read(File(path)) }.getOrNull() ?: return null).let { if (PhotoFormats.isRaw(path)) PhotoRaw.develop(it, plan.raw) else it }
+        return (runCatching { ImageIO.read(File(path)) }.getOrNull() ?: return null).let { if (PhotoFormats.isRaw(path)) PhotoRaw.develop(it, plan.raw) else it }
+    }
+
+    /** La foto colocada y con el color de toda ella. */
+    private fun picture(src: BufferedImage, plan: RenderPlan): BufferedImage {
         val dst = BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_RGB)
         val g = dst.createGraphics()
         try {

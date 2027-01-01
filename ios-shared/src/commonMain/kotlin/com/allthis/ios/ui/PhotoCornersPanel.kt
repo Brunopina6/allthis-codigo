@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
@@ -151,18 +152,22 @@ internal fun CornersOverlay(p: PhotoProject, e: PhotoEdit, img: ImageBitmap, ui:
         drawPath(sheet, Color.Black.copy(alpha = 0.5f), style = Stroke(4.dp.toPx())); drawPath(sheet, Color.White, style = Stroke(2.dp.toPx()))
         o.forEachIndexed { i, q -> val on = i == ui.chosen; drawCircle(Color.Black.copy(alpha = 0.5f), (if (on) 14 else 11).dp.toPx(), q); drawCircle(Color.White, (if (on) 12 else 9).dp.toPx(), q, style = Stroke((if (on) 4 else 2).dp.toPx())) }
         if (ui.held) {
-            // La lupa, en el lado contrario al dedo.
-            val q = o[ui.chosen]; val r = minOf(52.dp.toPx(), size.minDimension / 4); val m = r + 6.dp.toPx(); val mid = Offset(if (q.x < size.width / 2) size.width - m else m, m); val part = r / LENS
-            val round = Path().apply { addOval(Rect(mid, r)) }
-            clipPath(round) {
-                drawRect(Color.Black); val k = img.width / size.width; val side = (part * 2 * k).roundToInt().coerceAtLeast(2)
-                val x = (q.x * k - side / 2f).roundToInt(); val y = (q.y * k - side / 2f).roundToInt(); val l = x.coerceAtLeast(0); val t = y.coerceAtLeast(0); val w = minOf(x + side, img.width) - l; val h = minOf(y + side, img.height) - t; val z = r * 2 / side
-                if (w > 0 && h > 0) drawImage(img, IntOffset(l, t), IntSize(w, h), IntOffset((mid.x - r + (l - x) * z).roundToInt(), (mid.y - r + (t - y) * z).roundToInt()), IntSize((w * z).roundToInt(), (h * z).roundToInt()))
-                for ((dx, dy) in listOf(1f to 0f, 0f to 1f)) { val a = Offset(mid.x - dx * r, mid.y - dy * r); val b = Offset(mid.x + dx * r, mid.y + dy * r); drawLine(Color.Black.copy(alpha = 0.6f), a, b, 3.dp.toPx()); drawLine(Color.White, a, b, 1.dp.toPx()) }
-            }
-            drawPath(round, Color.White, style = Stroke(2.dp.toPx()))
+            magnify(img, o[ui.chosen])
         }
     }
+}
+
+/** La lupa: lo que hay en [q], más grande, en el lado contrario al dedo. */
+internal fun DrawScope.magnify(img: ImageBitmap, q: Offset) {
+    val r = minOf(52.dp.toPx(), size.minDimension / 4); val m = r + 6.dp.toPx(); val mid = Offset(if (q.x < size.width / 2) size.width - m else m, m); val part = r / LENS
+    val round = Path().apply { addOval(Rect(mid, r)) }
+    clipPath(round) {
+        drawRect(Color.Black); val k = img.width / size.width; val side = (part * 2 * k).roundToInt().coerceAtLeast(2)
+        val x = (q.x * k - side / 2f).roundToInt(); val y = (q.y * k - side / 2f).roundToInt(); val l = x.coerceAtLeast(0); val t = y.coerceAtLeast(0); val w = minOf(x + side, img.width) - l; val h = minOf(y + side, img.height) - t; val z = r * 2 / side
+        if (w > 0 && h > 0) drawImage(img, IntOffset(l, t), IntSize(w, h), IntOffset((mid.x - r + (l - x) * z).roundToInt(), (mid.y - r + (t - y) * z).roundToInt()), IntSize((w * z).roundToInt(), (h * z).roundToInt()))
+        for ((dx, dy) in listOf(1f to 0f, 0f to 1f)) { val a = Offset(mid.x - dx * r, mid.y - dy * r); val b = Offset(mid.x + dx * r, mid.y + dy * r); drawLine(Color.Black.copy(alpha = 0.6f), a, b, 3.dp.toPx()); drawLine(Color.White, a, b, 1.dp.toPx()) }
+    }
+    drawPath(round, Color.White, style = Stroke(2.dp.toPx()))
 }
 
 private const val SEARCHING = "Buscando la hoja…"

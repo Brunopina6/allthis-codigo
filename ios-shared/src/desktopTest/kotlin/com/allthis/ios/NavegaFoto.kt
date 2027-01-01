@@ -19,7 +19,7 @@ private fun SemanticsNodeInteractionsProvider.ve(g: String, espera: () -> Unit) 
     if (hay("editor-atras")) pulsa("editor-atras")
     // «Efectos» empezaba por los filtros, que ahora tienen su propio botón.
     val tag = "editor-grupo-" + when (g) { "efectos" -> "filtros"; "luces" -> "efectos"; else -> g }
-    if (!hay(tag)) pulsa("editor-seccion-" + when (g) { "efectos", "filtros", "luces", "marcos" -> "look"; "fondo", "zonas", "detalle" -> "retouch"; "editar", "color", "perspectiva" -> "adjust"; "capas" -> "layers"; else -> "elements" })
+    if (!hay(tag)) pulsa("editor-seccion-" + when (g) { "efectos", "filtros", "luces", "marcos" -> "look"; "fondo", "zonas", "clonar", "detalle" -> "retouch"; "editar", "color", "perspectiva" -> "adjust"; "capas" -> "layers"; else -> "elements" })
     pulsa(tag, lejos = true)
 }
 
