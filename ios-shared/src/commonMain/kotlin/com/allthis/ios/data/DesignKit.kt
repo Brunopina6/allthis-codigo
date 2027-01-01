@@ -34,6 +34,7 @@ data class DesignKitData(val colors: List<Long> = emptyList(), val title: Design
     })
 
     /** La plantilla [t] con este estilo. */
+    fun on(t: VideoTemplate): DesignPage = lettered(t.page(tones() ?: t.tones))
     fun on(t: DesignTemplate): List<DesignPage> = (tones()?.let { t.pages(it) } ?: t.pages()).map(::lettered)
 
     /** Un diseño ya hecho con este estilo: cada color pasa al propio que le toca por lo claro que es, y todo texto se sigue leyendo, salvo encima de una foto. Lo fijado no cambia. */

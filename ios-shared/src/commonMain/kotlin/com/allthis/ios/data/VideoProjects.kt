@@ -52,13 +52,13 @@ object VideoProjects {
     private fun nameOf(path: String) = path.replace('\\', '/').substringAfterLast('/')
     private fun <T> no(t: String): Result<T> = Result.failure(IllegalStateException(t))
 
-    /** Con los vídeos de [paths], en ese orden. Si alguno no vale, se dice y se hace con los demás. */
-    fun create(paths: List<String>, name: String, now: Long = Store.now()): Pair<Result<VideoProject>, String?> {
+    /** Con los vídeos de [paths], en ese orden. Si alguno no vale, se dice y se hace con los demás. [make]: el montaje que se hace con ellos; si no, uno detrás de otro. [most]: para cuántos tiene sitio. */
+    fun create(paths: List<String>, name: String, now: Long = Store.now(), most: Int? = null, make: ((List<VideoSource>) -> VideoEdit)? = null): Pair<Result<VideoProject>, String?> {
         val p = VideoProject("v$now-" + (1000..9999).random(), Designs.cut(name.trim(), 60).ifBlank { "Vídeo" }, now, now)
-        val (fresh, note) = take(p.id, room(p), paths, now)
+        val (fresh, note) = take(p.id, room(p), paths, now, most)
         if (fresh.isEmpty()) return no<VideoProject>(note ?: "No se ha elegido ningún vídeo.") to note
         // El primer paso ya los lleva: deshacer no puede dejar el proyecto recién creado sin nada.
-        val q = place(p, fresh, -1, now).let { it.copy(history = VideoHistory(listOf(it.edit))) }
+        val q = place(p, fresh, -1, now).let { it.copy(history = VideoHistory(listOf(make?.invoke(fresh) ?: it.edit))) }
         // Es nuevo: no puede tener nada sin guardar, y esto no va en el hilo de la interfaz.
         return write(q).fold({ Result.success(q) to note }, { x -> delete(q.id); Result.failure<VideoProject>(x) to note })
     }
@@ -67,11 +67,13 @@ object VideoProjects {
     fun room(p: VideoProject): Int = minOf(SOURCES - p.sources.size, VideoEdit.LIMIT - p.edit.clips.size).coerceAtLeast(0)
 
     /** Lleva [paths] a la carpeta de [id], sin tocar el proyecto: los que han llegado y, si falta alguno, por qué. */
-    fun take(id: String, room: Int, paths: List<String>, now: Long = Store.now()): Pair<List<VideoSource>, String?> {
-        val fresh = mutableListOf<VideoSource>(); var why: String? = null; var bad = 0
+    fun take(id: String, room: Int, paths: List<String>, now: Long = Store.now(), most: Int? = null): Pair<List<VideoSource>, String?> {
+        var over = 0; val fresh = mutableListOf<VideoSource>(); var why: String? = null; var bad = 0
         fun fail(t: String?) { bad++; if (why == null) why = t }
         if (!safeId(id)) return emptyList<VideoSource>() to "Proyecto no válido"
         for (path in paths) {
+            // Los que sobran se cuentan al final: si uno de los primeros no vale, entra el siguiente.
+            if (most != null && fresh.size >= most) { over++; continue }
             if (fresh.size >= room) { fail("En un proyecto caben $SOURCES vídeos distintos y ${VideoEdit.LIMIT} trozos."); continue }
             val (s, no) = try { VideoEngine.info(path) } catch (_: Exception) { null to "No se puede leer ese vídeo." }
             if (s == null) { fail(no); continue }
@@ -80,7 +82,9 @@ object VideoProjects {
             if (!AppDisk.move(path, dir(id) + "/" + file)) { fail("No hay sitio para copiarlo."); continue }
             fresh += s.copy(file = file)
         }
-        return fresh to if (bad == 0) null else if (paths.size == 1) why else if (bad == paths.size) "No se ha podido traer ninguno. $why" else (if (bad == 1) "Uno no se ha podido traer. " else "$bad no se han podido traer. ") + why
+        val extra = if (over == 0) null else "La plantilla tiene sitio para $most: ${if (over == 1) "uno no se ha traído" else "$over no se han traído"}."
+        val note = if (bad == 0) null else if (paths.size == 1) why else if (bad == paths.size) "No se ha podido traer ninguno. $why" else (if (bad == 1) "Uno no se ha podido traer. " else "$bad no se han podido traer. ") + why
+        return fresh to listOfNotNull(note, extra).joinToString(" ").ifEmpty { null }
     }
 
     /** Los que caben de [fresh]. */
@@ -94,6 +98,9 @@ object VideoProjects {
 
     /** Pone [s], ya en su carpeta, encima desde [at]. Null si no cabe ahí. */
     fun lay(p: VideoProject, s: VideoSource, at: Long, now: Long = Store.now()): VideoProject? = p.edit.addTop(s, at)?.let { p.copy(sources = if (p.source(s.file) == null) p.sources + s else p.sources, history = p.history.push(it), updatedAt = now) }
+
+    /** El trozo [clip], como era al pedirlo, pasa a ser de [s], ya en su carpeta. Null si ya no está: su número puede ser ahora de otro. */
+    fun swap(p: VideoProject, s: VideoSource, clip: VideoClip, now: Long = Store.now()): VideoProject? = p.edit.takeIf { e -> e.clips.any { it.id == clip.id && it.file == clip.file && it.from < clip.to && it.to > clip.from } }?.swapped(clip.id, s, p.source(clip.file))?.let { p.copy(sources = p.sources + s, history = p.history.push(it), updatedAt = now) }
 
     /** Lleva el audio [path] a la carpeta de [id], sin tocar el proyecto. */
     fun takeSound(id: String, path: String, now: Long = Store.now()): Pair<VideoAudio?, String?> {

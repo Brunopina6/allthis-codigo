@@ -27,7 +27,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 2 | Nombre y duplicar | Local (E1 y E2), sin IPA | También en foto y vídeo; antes de copiar un vídeo se comprueba el espacio |
 | 1 | Catálogo visual con búsqueda, categorías y favoritas | IPA para diseño (54 plantillas, 8 categorías); 78 y 9 en el PC | Se abre desde AllEdit y se ve a dos columnas |
 | 1 | Foto en una plantilla | Local (E8), sin IPA; va aplanada al hueco más grande | Una foto editada entra en el hueco de una plantilla sin exportar e importar |
-| 1 | Plantillas de vídeo o animadas | Depende de capas, texto y transiciones de vídeo | Plantilla propia con huecos, editable y exportada igual que se ve |
+| 1 | Plantillas de vídeo o animadas | 14 de vídeo, hechas en el PC (1-ene). Las de diseño animadas, pendientes | Plantilla propia con huecos, editable y exportada igual que se ve |
 | 2, 4 | Elegir solo los archivos necesarios | IPA: selector de Apple, sin permiso de fototeca | Nunca se pide acceso total (captura 3: no se copia) |
 | 4 | Elegir varios, mezclando fotos y vídeos | A medias: varios vídeos sí; mezcla no | Depende de las fotos como trozo (E10) |
 
@@ -213,7 +213,7 @@ desliza. A 320 se quita el nombre del proyecto de la barra, no Exportar. Ya es a
 | E7–E8 | Fotos sueltas, logos y letras propias; foto en plantilla; recibir una imagen de otra app (hecho en PC) | E5 |
 | E9 | Prueba de vídeo con varios trozos, sonido y música; después 4c, 4d y 4e | Bruno autoriza seguir (29-dic) sin esperar a su prueba; el vídeo real sigue haciendo falta para darlo por bueno |
 | E10 | Fotos como trozo, fondo, capas con texto y pegatinas (4f, 4g), transiciones (4h) | E9 |
-| E11 | Portada, montaje automático, plantillas de vídeo, papelera | E10 |
+| E11 | Portada, montaje automático, plantillas de vídeo (hechas en el PC), papelera | E10 |
 
 **Desde el 31-dic, lo primero de las ampliaciones nuevas es el fotomontaje (§5), por delante del vídeo profesional (§6).** Empieza al cerrar la validación en marcha.
 
@@ -258,7 +258,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo | Fotogramas clave con aceleración, títulos animados, curvas de velocidad | Encuadre, curvas y textos de Diseño | Bloque 5 |
 | Vídeo | Subtítulos a mano, con estilo y siempre editables | Texto de 4f | 4s, tras 4f |
 | Vídeo | Foto como trozo, congelar un fotograma, fondo de color o desenfocado | Fotogramas del motor; colores de Diseño | E10 |
-| Vídeo | Portada, plantillas de vídeo, montaje automático, papelera de proyectos | Huecos y favoritas de Diseño | E11 |
+| Vídeo | Portada, montaje automático, papelera de proyectos | Huecos y favoritas de Diseño | E11 |
 | Vídeo | Marcha atrás, forma de onda | Lector y escritor de la exportación; formas | V1, tras el bloque 5 |
 | Vídeo | Estabilizar, cámara lenta suave, reducir ruido del sonido | Nada útil todavía | Investigar (§6) |
 | Vídeo | HDR, volumen por encima del 100 % | — | Investigar; hoy el HDR sale con color normal |
@@ -279,7 +279,7 @@ No sustituye a ninguna herramienta de arriba: cientos de pegatinas no son una tr
 
 | Contenido | Hoy | Falta | Entrega |
 |---|---|---|---|
-| Plantillas | 78 en el PC (54 en la IPA), todas de diseño fijo; 12 son logos editables | De vídeo, animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
+| Plantillas | 78 de diseño en el PC (54 en la IPA), 12 de ellas logos editables; y 14 de vídeo en el PC | Animadas y de edición de foto; guardar una propia | F4 (foto y diseño); E11 (vídeo) |
 | Transiciones | 15, y algunas con varias direcciones | Verlas en el iPhone | 4h |
 | Animaciones de texto y capas | 16 de entrada y salida, 7 continuas y movimiento por puntos (en el PC) | Verlas en el iPhone; puntos en el propio vídeo; animar subtítulos | Bloque 5 |
 | Efectos en vídeo | 27 filtros y 23 efectos, con grano y bordes oscuros (en el PC) | Medir la velocidad en el iPhone; puntos de cómic; ponerlos en los vídeos de encima | Tras las transiciones |
@@ -472,7 +472,7 @@ El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un 
 
 | Pedido | Ya está en el código | Falta |
 |---|---|---|
-| Plantillas para reels e historias | **Parcial**: plantillas de historia en Diseño; vídeo vertical 9:16 | Plantillas de vídeo con huecos y tiempos (E11) |
+| Plantillas para reels e historias | **Hecho en el PC** (1-ene): 14 de vídeo con huecos, tiempos, transiciones y textos, y «Cambiar vídeo»; además, las de historia en Diseño | Verlas en el iPhone; fotos en los huecos; guardar una propia |
 | Reencuadre inteligente entre formatos | **Parcial**: Diseño reparte los objetos; en vídeo se encuadra a mano | Proponer el encuadre según lo importante. Vision da esas zonas desde iOS 13; probar calidad |
 | Quitar el fondo en vídeo | **Parcial**: quitar un color, en vídeos de encima | Separar a la persona. Vision lo hace desde iOS 15; medir velocidad y parpadeo |
 | Máscaras y seguir un objeto | **Parcial**: seis máscaras con forma en los vídeos de encima, hechas en el PC (1-ene); puntos a mano en las capas | Verlas en el iPhone; animarlas; en los vídeos de abajo; después, que una capa siga a un objeto (Vision, iOS 11) |
@@ -481,7 +481,7 @@ El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un 
 | Reducir el ruido del sonido | No; hay ecualizador | Probar el aislamiento de voz de Apple (iOS 16) al exportar |
 | Montar al ritmo | **Parcial**: marcas a mano, con los cortes y lo de encima encajando en ellas. Hecho en el PC (1-ene) | Verlo en el iPhone; después, buscarlas en un audio propio o autorizado. No se genera música |
 
-Orden: marcas de ritmo a mano y máscaras con forma (hechas en el PC); plantillas de vídeo; reencuadre; y lo que hay que investigar, de uno en uno y midiendo.
+Orden: marcas de ritmo a mano y máscaras con forma y plantillas de vídeo (hechas en el PC); reencuadre; y lo que hay que investigar, de uno en uno y midiendo.
 Las versiones de iOS salen de la documentación de Apple. Ni la calidad ni la velocidad están probadas.
 
 ## 7. Repaso de los encargos de AllEdit (31-dic, pedido por Bruno)
@@ -513,7 +513,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Biblioteca de fondos, texturas, marcos y recursos propios | Hecho en el PC | Falta el iPhone | M6 |
 | Medir tiempo, memoria y fluidez en el iPhone | Pendiente | Hace falta el iPhone de Bruno | §5.3 |
 | **Vídeo profesional (después)** | | | §6 |
-| Plantillas para reels e historias | Parcial | De diseño, sí; de vídeo con huecos, no | E11 |
+| Plantillas para reels e historias | Hecho en el PC | 14 de vídeo, solo con vídeos en los huecos y sin música; falta el iPhone | §6 |
 | Reencuadre inteligente | Parcial | Diseño reparte los objetos; proponer el encuadre, investigar | §6 |
 | Quitar el fondo en foto | Hecho | Vision, sin ver en el iPhone | §5 |
 | Quitar el fondo en vídeo | Parcial | Quitar un color, sí (S); separar a la persona, investigar | §6 |

@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -230,7 +231,7 @@ internal fun RowTool(icon: ImageVector, label: String, tag: String, enabled: Boo
     }
 }
 
-internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: (swap: Boolean) -> Unit, val layer: (LayerAdd) -> Unit, val above: (files: Boolean) -> Unit, val write: (Saying) -> Unit, val borrow: (files: Boolean) -> Unit, val apart: (top: Boolean) -> Unit)
+internal class VideoToolActions(val go: (VideoPlace) -> Unit, val color: (VideoColorPart) -> Unit, val sound: (music: Boolean) -> Unit, val add: (files: Boolean) -> Unit, val music: (swap: Boolean) -> Unit, val layer: (LayerAdd) -> Unit, val above: (files: Boolean) -> Unit, val write: (Saying) -> Unit, val borrow: (files: Boolean) -> Unit, val swap: (files: Boolean) -> Unit, val apart: (top: Boolean) -> Unit)
 
 /** La fila de herramientas. [canAdd]: no se está trayendo nada. Solo sale lo que ya funciona. */
 @Composable
@@ -265,6 +266,8 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                 if (VideoEngine.paints) RowTool(Icons.Outlined.JoinInner, "Transición", "editor-grupo-transicion", n > 1, "Transición entre dos trozos") { desk.join(); act.go(VideoPlace(row, "transicion")) }
                 if (VideoEngine.paints) RowTool(Icons.Outlined.Flare, "Efectos", "editor-grupo-efecto-trozo", has, "Efectos del trozo") { act.go(VideoPlace(row, "efecto")) }
                 RowTool(Icons.Outlined.Crop, "Encuadre", "editor-grupo-encuadre", has) { act.go(VideoPlace(row, "encuadre")) }
+                RowTool(Icons.Outlined.SwapHoriz, "Cambiar vídeo", "video-cambiar", has && canAdd, "Poner otro vídeo en el lugar de este trozo") { act.swap(false) }
+                RowTool(AllThisIcons.Files, "Cambiar desde Archivos", "video-cambiar-archivos", has && canAdd, "Poner un vídeo de Archivos en el lugar de este trozo") { act.swap(true) }
                 RowTool(AllThisIcons.Duplicate, "Duplicar", "video-duplicar", has && n < VideoEdit.LIMIT, "Duplicar el trozo") { desk.duplicate() }
                 RowTool(AllThisIcons.Delete, "Quitar", "video-quitar", has, "Quitar el trozo") { desk.remove() }
                 RowTool(AllThisIcons.Add, "Añadir detrás", "video-anadir", canAdd, "Añadir vídeos detrás de este trozo") { act.add(false) }

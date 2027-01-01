@@ -416,6 +416,9 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     /** Null si se ha puesto; si no, por qué, y todo queda como estaba. No cambia lo elegido: puede que se esté con otra cosa. */
     fun bringTop(s: VideoSource, t: Long): String? { settle(); val next = VideoProjects.lay(project, s, t) ?: return VideoShelf.full(project.edit); if (VideoProjects.save(next).isFailure) return VideoShelf.STUCK.replace("el audio", "el vídeo")
         project = project.copy(sources = next.sources); put(next.history, at); return null }
+    /** Otro vídeo en el lugar del trozo [clip]. Null si se ha puesto; si no, por qué, y todo queda como estaba. */
+    fun bringSwap(s: VideoSource, clip: VideoClip): String? { settle(); val next = VideoProjects.swap(project, s, clip) ?: return VideoShelf.NOT_THERE; if (VideoProjects.save(next).isFailure) return VideoShelf.STUCK.replace("el audio", "el vídeo")
+        project = project.copy(sources = next.sources); val i = next.edit.index(clip.id); put(next.history, if (i == current) next.edit.start(i) else at); return null }
     /** El último que se ha traído. */
     fun raiseNew() = raise(project.edit.tops.maxOfOrNull { it.id })
     /** Cuántos se juntan, si son más de los que se dejan poner: al quitar o mover un trozo de abajo pueden acercarse. */

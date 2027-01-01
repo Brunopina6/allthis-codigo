@@ -85,9 +85,11 @@ object DesignTemplates {
     /** Palabras que no dicen nada de la plantilla. */
     private val small = "a al con de del el en la las los mi mis o para por que un una uno unos unas y plantilla plantillas".split(' ').toSet()
 
+    /** Lo que se busca con [query], sin plurales ni palabras vacías. */
+    internal fun terms(query: String): List<String> = plain(query).split(' ', ',', '.').filter { it.isNotBlank() && it !in small }.map { if (it.length > 4) it.removeSuffix("s").removeSuffix("e") else it }
     /** Las que tienen todas las palabras de [query], en singular o en plural y en el orden del catálogo. */
     fun find(query: String, category: DesignCategory? = null): List<DesignTemplate> {
-        val q = plain(query).split(' ', ',', '.').filter { it.isNotBlank() && it !in small }.map { if (it.length > 4) it.removeSuffix("s").removeSuffix("e") else it }
+        val q = terms(query)
         return all.filter { t -> (category == null || t.category == category) && q.all { it in t.search } }
     }
     fun get(id: String) = all.firstOrNull { it.id == id }

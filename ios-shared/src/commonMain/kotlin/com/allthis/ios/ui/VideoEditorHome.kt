@@ -73,7 +73,7 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 
 /** Entrada del editor de vídeo: elegir uno o varios vídeos y seguir con lo que quedó a medias. */
 @Composable
-fun VideoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
+fun VideoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit, templates: () -> Unit = {}) {
     val ui = LocalUiContext.current; val main = mainContext()
     var list by remember { mutableStateOf<List<Pair<VideoEntry, Long>>?>(null) }
     var toDelete by remember { mutableStateOf<VideoEntry?>(null) }
@@ -101,8 +101,9 @@ fun VideoEditorHomeScreen(open: (String) -> Unit, onBack: () -> Unit) {
         LazyVerticalGrid(GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.4f) 1 else 2), Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrimaryButton("Elegir vídeos", { VideoShelf.pick(null, false, main, name) }, Modifier.fillMaxWidth().testTag("video-elegir"), enabled = !shelf.busy, icon = AllThisIcons.Add)
-                    if (!shelf.busy) SubtleButton("Abrir desde Archivos", { VideoShelf.pick(null, true, main, name) }, Modifier.heightIn(min = 48.dp).testTag("video-archivos"))
+                    PrimaryButton("Elegir vídeos", { VideoShelf.pick(null, false, main, name = name) }, Modifier.fillMaxWidth().testTag("video-elegir"), enabled = !shelf.busy, icon = AllThisIcons.Add)
+                    if (VideoEngine.paints) SubtleButton("Empezar con una plantilla", templates, Modifier.heightIn(min = 48.dp).testTag("video-plantillas"))
+                    if (!shelf.busy) SubtleButton("Abrir desde Archivos", { VideoShelf.pick(null, true, main, name = name) }, Modifier.heightIn(min = 48.dp).testTag("video-archivos"))
                     else Say(if (mine) bringing(shelf) else "Se están trayendo archivos a un proyecto.", "video-trayendo")
                     if (mine && shelf.receiving > 0) SubtleButton("Cancelar", { VideoPicker.cancel() }, Modifier.testTag("video-cancelar"))
                     shelf.message?.let { Say(it, "video-mensaje") }

@@ -1,5 +1,13 @@
 # Progreso
 
+## 1-ene-2027 · Vídeo: plantillas para reels e historias, y cambiar un vídeo por otro (hecho en el PC; falta el simulador y el iPhone)
+- **Recorrido:** en AllEdit, «Más», plantillas de vídeo; también desde el editor de vídeo y desde las plantillas de Diseño. Hay 14, verticales: 11 reels (viaje, receta, antes y después, novedad, cumpleaños, tres consejos, un día, entreno, se vende, recuerdos y top tres) y 3 historias (evento, frase y «¿esto o eso?»). Se buscan, se ven en movimiento y se prueban con otros colores o con «Mi estilo».
+- **Al elegir los vídeos** se abre un proyecto normal, con sus tiempos, transiciones, efectos y textos, y todo se puede cambiar. Con menos vídeos que huecos, se repiten. Si sobran o alguno no se puede leer, se dice y se ofrece «Abrir el vídeo».
+- **«Cambiar vídeo»**, en cualquier proyecto: pone otro en el lugar de un trozo, de Fotos o de Archivos. Conserva la duración si llega, la transición, el efecto, el color, los textos y los subtítulos. El encuadre vuelve a empezar y los puntos de volumen se quitan, y se dice. Se deshace de una vez.
+- **Pruebas:** `PlantillasVideoTest`, 19: tiempos, rato para leer cada texto, contraste con todas las combinaciones de colores, márgenes, vídeos cortos o de menos, guardado y pantallas. También bien otras 22 clases cercanas; tras los últimos arreglos se repitieron 4. Compilación de iOS (iPhone y simulador), sin errores. Capturas de 320 a 430 con letra del 100 al 200 %, con dibujos inventados.
+- **Revisión independiente:** dos pasadas. La primera encontró tres fallos serios, todos en «Cambiar vídeo»: cambiaba la forma del montaje, acortaba textos en otros trozos y hacía volver subtítulos escondidos. La segunda, uno mediano y seis menores. Corregido casi todo; los arreglos de la segunda no tienen otra pasada.
+- **Límites:** los huecos son para vídeos, no para fotos. Sin música. La muestra usa paisajes dibujados y no enseña los efectos. Aún no se puede guardar una plantilla propia. Al cambiar el primer vídeo de un montaje en 4:3 o muy panorámico, la forma pasa a la más parecida de la lista. Si mientras llega el vídeo se quita ese trozo y se divide otro del mismo archivo, puede cambiarse esa mitad; se deshace. Falta ver en el iPhone 13 Pro Max la fluidez, las letras y el resultado exportado.
+
 ## 1-ene-2027 · Vídeo: máscaras con forma (hecho en el PC; falta el simulador y el iPhone)
 - **Recorrido:** en Vídeo, elige un vídeo de encima y «Máscara». Hay círculo, rectángulo, franja, mitad, corazón y estrella. Se ve solo lo de dentro o, con «Ver lo de fuera», solo lo de alrededor.
 - **Se ajusta** con el dedo sobre su imagen (con dos, tamaño y giro) o con mandos: borde suave, tamaño, anchura, giro y sitio. Cada gesto se deshace de una vez.

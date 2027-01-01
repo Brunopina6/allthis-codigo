@@ -86,7 +86,7 @@ private const val LENT = "foto"
 
 /** Plantillas propias del estudio: buscar, marcar, probar colores y empezar un diseño con una. Con [photo], un proyecto de foto, solo las que tienen sitio para ella, y se ven con ella puesta. */
 @Composable
-fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: String? = null, logo: (() -> Unit)? = null) {
+fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: String? = null, logo: (() -> Unit)? = null, video: (() -> Unit)? = null) {
     var query by rememberField("")
     var filter by rememberField(ALL)
     var favs by remember { mutableStateOf(DesignFavourites.load()) }
@@ -130,6 +130,7 @@ fun DesignTemplatesScreen(open: (String) -> Unit, onBack: () -> Unit, photo: Str
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf(ALL, FAVS) + DesignCategory.entries.filter { c -> photo == null || DesignTemplates.find("", c).any { it.photos > 0 } }.map { it.label }).forEach { f -> Toggle(f, f == filter, "plantillas-${DesignTemplates.plain(f)}") { filter = f } }
                     }
+                    if (video != null) SubtleButton("Plantillas de vídeo", video, Modifier.heightIn(min = 48.dp).testTag("plantillas-video"), icon = AllThisIcons.Video)
                     if (logo != null && filter == DesignCategory.LOGO.label) SubtleButton("Verlos con tu nombre", logo, Modifier.testTag("plantillas-logo"), icon = AllThisIcons.Edit)
                     (problem ?: news ?: favs.exceptionOrNull()?.message)?.let { Problem(it) }
                 }
@@ -174,6 +175,27 @@ internal fun Turn(icon: ImageVector, says: String, on: Boolean, tag: String, go:
     Modifier.size(48.dp).clip(CircleShape).pressable(on, onClick = go).semantics { role = Role.Button; contentDescription = says; if (!on) disabled() }.testTag(tag), contentAlignment = Alignment.Center,
 ) { Icon(icon, null, tint = if (on) AllThisColors.Ink else AllThisColors.InkMuted.copy(alpha = 0.55f), modifier = Modifier.size(24.dp)) }
 
+/** Las combinaciones de color y «Mi estilo»; primero la de la plantilla, [own]. */
+@Composable
+internal fun PaletteRow(own: String, kit: DesignKitData?, palette: String, pick: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Primero la suya: así se ve cuál está puesta.
+        val all = Designs.palettes.sortedBy { it.first != own }
+        val mine = kit?.let { k -> MINE to (k.tones() ?: DesignTones(all.first().second)).let { listOf(it.ink, it.strong, it.mid, it.soft, it.paper) } }
+        (all.take(1) + listOfNotNull(mine) + all.drop(1)).forEach { (name, colors) ->
+            val on = name == palette
+            Column(
+                Modifier.clip(RoundedCornerShape(Radii.md)).background(if (on) AllThisColors.SageContainer else AllThisColors.Surface).border(if (on) 2.dp else 1.dp, if (on) AllThisColors.SageDeep else AllThisColors.Outline, RoundedCornerShape(Radii.md))
+                    .pressable { pick(name) }.semantics(mergeDescendants = true) { role = Role.Button; selected = on }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("plantilla-color-${DesignTemplates.plain(name).replace(' ', '-')}"),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row { colors.forEach { Box(Modifier.size(14.dp).background(Color(it))) } }
+                Text(name, style = MaterialTheme.typography.labelMedium, color = if (on) AllThisColors.SageDeep else AllThisColors.InkSoft)
+            }
+        }
+    }
+}
+
 /** La plantilla en grande, con las combinaciones de color. Hasta pulsar «Usar» no se crea nada. */
 @Composable
 private fun TemplatePreview(t: DesignTemplate, kit: DesignKitData?, fav: Boolean, measurer: TextMeasurer, problem: String?, shown: (List<DesignPage>) -> List<DesignPage>, images: (String) -> ImageBitmap?, busy: Boolean, star: () -> Unit, close: () -> Unit, use: (String) -> Unit) {
@@ -192,22 +214,7 @@ private fun TemplatePreview(t: DesignTemplate, kit: DesignKitData?, fav: Boolean
             Text("${t.category.label} · ${t.width} × ${t.height}" + (if (t.photos == 0) "" else if (t.photos == 1) " · 1 foto" else " · ${t.photos} fotos"), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft, modifier = Modifier.weight(1f))
             Star(t, fav, star)
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Primero la suya: así se ve cuál está puesta.
-            val all = Designs.palettes.sortedBy { it.first != t.palette }
-            val mine = kit?.let { k -> MINE to (k.tones() ?: DesignTones(all.first().second)).let { listOf(it.ink, it.strong, it.mid, it.soft, it.paper) } }
-            (all.take(1) + listOfNotNull(mine) + all.drop(1)).forEach { (name, colors) ->
-                val on = name == palette
-                Column(
-                    Modifier.clip(RoundedCornerShape(Radii.md)).background(if (on) AllThisColors.SageContainer else AllThisColors.Surface).border(if (on) 2.dp else 1.dp, if (on) AllThisColors.SageDeep else AllThisColors.Outline, RoundedCornerShape(Radii.md))
-                        .pressable { palette = name }.semantics(mergeDescendants = true) { role = Role.Button; selected = on }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("plantilla-color-${DesignTemplates.plain(name).replace(' ', '-')}"),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row { colors.forEach { Box(Modifier.size(14.dp).background(Color(it))) } }
-                    Text(name, style = MaterialTheme.typography.labelMedium, color = if (on) AllThisColors.SageDeep else AllThisColors.InkSoft)
-                }
-            }
-        }
+        PaletteRow(t.palette, kit, palette) { palette = it }
         problem?.let { Box(Modifier.padding(horizontal = 16.dp)) { Problem(it) } }
         PrimaryButton(if (busy) "Preparando la foto…" else "Usar esta plantilla", { use(palette) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("plantilla-usar"), enabled = !busy, icon = AllThisIcons.Edit)
     }
