@@ -113,6 +113,25 @@ class EditorEfectosTest {
         m(PhotoFrame.PLAIN).let { assertEquals(verde, it.getRGB(0, 200)); assertEquals(verde, it.getRGB(599, 399)) }; m(PhotoFrame.INSTANT).let { assertEquals(verde, it.getRGB(300, 330)); assertNotEquals(verde, it.getRGB(300, 60)) }
     }
 
+    /** El dibujo de un marco no depende de que su color sea claro, y los nuevos son iguales en la ventana y en la foto entera también por las esquinas. */
+    @Test fun losMarcosNuevosEnNegroYPorLasEsquinas() {
+        val w = 1200; val h = 800; val s = archivo(paisaje(w, h)); val nuevos = PhotoFrame.entries.filter { it >= PhotoFrame.STAMP }; assertEquals(6, nuevos.size)
+        fun m(f: PhotoFrame, c: Long) = PhotoEdit(fx = PhotoFx(frame = f, frameSize = 0.6f, frameColor = c))
+        val liso = haz(s, w, h, m(PhotoFrame.PLAIN, 0xFF000000))
+        for (f in listOf(PhotoFrame.STAMP, PhotoFrame.STITCH, PhotoFrame.WOOD, PhotoFrame.MAT)) { val x = haz(s, w, h, m(f, 0xFF000000)); var claros = 0; for (y in 0 until h) for (z in 0 until w) if (minOf(z, y, w - 1 - z, h - 1 - y) < (if (f == PhotoFrame.MAT) 87 else 40)) { val p = Color(x.getRGB(z, y)); if (p.red == p.green && p.green == p.blue && p.blue > 12 && (f == PhotoFrame.MAT || liso.getRGB(z, y) and 0xFFFFFF == 0)) claros++ }; assertTrue(claros > 400, "$f en negro: $claros") }
+        for (f in nuevos) { val e = m(f, 0xFFB08040); val all = haz(s, w, h, e); for ((x, y) in listOf(0 to 0, w - 300 to 0, 0 to h - 200, w - 300 to h - 200)) { val out = AppDisk.temp() + "/v.png"; assertNull(PhotoEngine.render(s, PhotoGeometry.plan(w, h, e).window(x, y, 300, 200), 1f, out)); assertEquals(0.0, distintos(all.getSubimage(x, y, 300, 200), ImageIO.read(File(out)), 1), "$f en $x,$y") } }
+        // El centro queda intacto también con el marco más gordo.
+        val im = ImageIO.read(File(s)); for (f in nuevos) { val x = haz(s, w, h, PhotoEdit(fx = PhotoFx(frame = f, frameSize = 1f))); assertEquals(0.0, distintos(im.getSubimage(400, 300, 400, 200), x.getSubimage(400, 300, 400, 200), 0), "$f") }
+    }
+
+    @Test fun fotosMinimasYMarcosEnGrande() {
+        for ((w, h) in listOf(1 to 1, 1 to 50, 50 to 1, 7 to 3, 16000 to 64)) for (f in PhotoFrame.entries) for (o in listOf(null, PhotoOverlay.WRINKLE, PhotoOverlay.WALL)) for (g in listOf(0f, 1f)) FxMap.of(PhotoEdit(fx = PhotoFx(frame = f, frameSize = g, overlay = o)), w, h)!!.run(w, minOf(h, 64), { _, r -> r.fill(0x6080A0) }) { _, r -> assertTrue(r.all { it ushr 24 == 255 }) }
+        val ms48 = mutableMapOf<PhotoFrame, Long>(); for (f in PhotoFrame.entries) { val m = FxMap.of(PhotoEdit(fx = PhotoFx(frame = f)), 8000, 6000)!!; val t = System.nanoTime(); m.run(8000, 6000, { _, r -> r.fill(0x6080A0) }) { _, _ -> }; val ms = (System.nanoTime() - t) / 1_000_000; println("48 MP marco $f: $ms ms"); ms48[f] = ms }
+        // Con las cuentas de la veta o de las cerdas en toda la foto, y no solo en el borde, costarían unas diez veces más que el liso.
+        for (f in listOf(PhotoFrame.WOOD, PhotoFrame.BRUSH, PhotoFrame.TORN)) assertTrue(ms48.getValue(f) < ms48.getValue(PhotoFrame.PLAIN) * 5, "$f: $ms48")
+        assertTrue(PhotoFx(frame = PhotoFrame.STAMP).fresh && PhotoFx(overlay = PhotoOverlay.WALL).fresh && !PhotoFx(frame = PhotoFrame.FILM, overlay = PhotoOverlay.DOTS).fresh)
+    }
+
     @Test fun losFiltrosConCurvas() {
         assertTrue(PhotoFilters.all.size >= 27); FilterGroup.entries.forEach { g -> assertTrue(PhotoFilters.all.count { it.group == g } >= 3, g.label) }
         val w = 300; val h = 220; val im = paisaje(w, h); val s = archivo(im); val vistos = mutableMapOf<String, BufferedImage>()

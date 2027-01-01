@@ -34,6 +34,7 @@ import kotlin.concurrent.Volatile
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -57,11 +58,11 @@ internal object MotifPaint {
             return scale(k, k, Offset.Zero) { drawRect(ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated)), Offset.Zero, Size(w / k, h / k), alpha = b.amount, colorFilter = ColorFilter.tint(c)) }
         }
         val key = Key(b.motif, b.size, if (b.motif.random) b.seed else 0, w, h)
-        val parts = ready[key] ?: build(key).also { ready = (if (ready.size < 40) ready else emptyMap()) + (key to it) }
+        val parts = ready[key] ?: build(key).also { ready = ready.entries.toList().takeLast(39).associate { (a, b) -> a to b } + (key to it) }
         parts.forEach { drawPath(it.path, c, alpha = it.alpha * b.amount, style = if (it.line > 0) Stroke(it.line, cap = StrokeCap.Butt, join = StrokeJoin.Miter) else Fill) }
     }
 
-    private val TEXTURES = setOf(DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN)
+    private val TEXTURES = setOf(DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN, DesignMotif.CORK, DesignMotif.DENIM)
 
     private fun Path.rect(l: Float, t: Float, w: Float, h: Float) = addRect(Rect(l, t, l + w, t + h))
     private fun Path.dot(x: Float, y: Float, r: Float) = addOval(Rect(x - r, y - r, x + r, y + r))
@@ -115,8 +116,58 @@ internal object MotifPaint {
                 Part(Path().apply { moveTo(from, top); var x = from; while (x < w) { quadraticTo(x + wide / 2, top - up, x + wide, top); quadraticTo(x + wide * 1.5f, top + up, x + wide * 2, top); x += wide * 2 }; lineTo(x, h); lineTo(from, h); close() }, listOf(0.4f, 0.65f, 1f)[n]) }
             DesignMotif.RAYS -> { val n = (30 - 22 * k.size).roundToInt(); val r = hypot(w, h); repeat(n) { i -> val a = (i - 0.25) * 2 * PI / n - PI / 2; val e = a + PI / n; one.moveTo(w / 2, h / 2); one.lineTo(w / 2 + (r * cos(a)).toFloat(), h / 2 + (r * sin(a)).toFloat()); one.lineTo(w / 2 + (r * cos(e)).toFloat(), h / 2 + (r * sin(e)).toFloat()); one.close() }; listOf(Part(one)) }
             DesignMotif.RINGS -> { var r = s / 2; while (r < hypot(w, h) / 2 + s) { one.dot(w / 2, h / 2, r); r += s }; listOf(Part(one, line = s * 0.35f)) }
-            DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN -> error("es una textura")
+            DesignMotif.BRICKS -> { val a = s * 1.7f; val b = s * 0.66f; val gap = s * 0.09f; lattice(w, h, a, b, true) { x, y, _, _ -> any[(d.next() * 2.99f).toInt()].rect(x - a / 2 + gap / 2, y - b / 2 + gap / 2, a - gap, b - gap) }; listOf(Part(one), Part(two, 0.84f), Part(three, 0.7f)) }
+            // Tablas de tres por una, unas tumbadas y otras de pie, y el conjunto girado 45°.
+            DesignMotif.HERRINGBONE -> { val c = s * 0.5f; val long = 3; val gap = c * 0.1f; val k = 0.70711f
+                fun board(p: Path, l: Float, t: Float, r: Float, b: Float) { val mx = w / 2 + ((l + r) - (t + b)) / 2 * c * k; val my = h / 2 + ((l + r) + (t + b)) / 2 * c * k; if (mx < -c * long || my < -c * long || mx > w + c * long || my > h + c * long) return
+                    listOf(l * c + gap / 2 to t * c + gap / 2, r * c - gap / 2 to t * c + gap / 2, r * c - gap / 2 to b * c - gap / 2, l * c + gap / 2 to b * c - gap / 2).forEachIndexed { i, (x, y) -> val px = w / 2 + (x - y) * k; val py = h / 2 + (x + y) * k; if (i == 0) p.moveTo(px, py) else p.lineTo(px, py) }; p.close() }
+                // Solo los cuadros que caen en el lienzo: p va a lo ancho y q a lo alto.
+                val np = ceil(w / 2 / (c * k)).toInt() + 2 * long; val nq = ceil(h / 2 / (c * k)).toInt() + 2 * long
+                for (p in -np..np) { val m = p.mod(2 * long); if (m == 0 || m == 2 * long - 1) for (q in -nq..nq) if ((p + q) % 2 == 0) { val i = (q + p) / 2f; val j = (q - p) / 2f; if (m == 0) board(one, i, j, i + 3f, j + 1f) else board(two, i, j, i + 1f, j + 3f) } }
+                listOf(Part(one), Part(two, 0.6f)) }
+            // Franjas a lo ancho y a lo alto por separado: donde se cruzan se oscurece, como en la tela.
+            DesignMotif.PLAID -> { val p = s * 2.2f; val thin = Path(); val cross = Path()
+                lattice(w, h, p, p, false) { x, y, i, j -> if (j == 0) { one.rect(x - p * 0.24f, 0f, p * 0.48f, h); thin.rect(x - p * 0.02f, 0f, p * 0.04f, h); thin.rect(x + p * 0.4f, 0f, p * 0.03f, h); thin.rect(x + p * 0.5f, 0f, p * 0.03f, h) }
+                    if (i == 0) { two.rect(0f, y - p * 0.24f, w, p * 0.48f); cross.rect(0f, y - p * 0.02f, w, p * 0.04f); cross.rect(0f, y + p * 0.4f, w, p * 0.03f); cross.rect(0f, y + p * 0.5f, w, p * 0.03f) } }
+                listOf(Part(one, 0.34f), Part(two, 0.34f), Part(thin, 0.5f), Part(cross, 0.5f)) }
+            DesignMotif.LINES -> { val t = maxOf(short * 0.0018f, s * 0.05f); lattice(0f, h, s, s, false) { _, y, i, _ -> if (i == 0) one.rect(0f, y - t / 2, w, t) }; listOf(Part(one)) }
+            DesignMotif.WOOD -> wood(w, h, s, d)
+            DesignMotif.MARBLE -> marble(w, h, k.size, d)
+            DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN, DesignMotif.CORK, DesignMotif.DENIM -> error("es una textura")
         }
+    }
+
+    /** Tablas de pie, cada una con su tono, su veta y, alguna, un nudo que aparta la veta. */
+    private fun wood(w: Float, h: Float, s: Float, d: Dice): List<Part> {
+        val wide = s * 2.6f; val n = ceil(w / 2 / wide).toInt(); val dy = s * 0.3f; val seam = maxOf(minOf(w, h) * 0.002f, s * 0.05f)
+        val gaps = Path(); val vein = Path(); val fine = Path(); val dark = Path(); val mid = Path()
+        for (i in -n..n) { val l = w / 2 + (i - 0.5f) * wide; val r = l + wide; gaps.rect(l - seam / 2, 0f, seam, h)
+            // Las juntas de los extremos, a distinta altura en cada tabla.
+            val long = s * 16; var top = -d.next() * long
+            while (top < h) { val end = top + long; if (end < h) gaps.rect(l, end - seam / 2, wide, seam)
+                val tone = d.next(); if (tone < 0.35f) dark.rect(l, maxOf(0f, top), wide, minOf(h, end) - maxOf(0f, top)) else if (tone < 0.7f) mid.rect(l, maxOf(0f, top), wide, minOf(h, end) - maxOf(0f, top))
+                val kx = l + wide * d.of(0.3f, 0.7f); val ky = top + long * d.of(0.2f, 0.8f); val knot = if (d.next() < 0.45f) s * d.of(0.16f, 0.3f) else 0f; val sway = d.of(0.03f, 0.09f) * wide; val wave = d.of(0.1f, 0.22f) / s; val from = d.of(0f, 6f)
+                if (knot > 0) for (z in listOf(1f, 0.6f, 0.25f)) fine.addOval(Rect(kx - knot * z * 0.7f, ky - knot * z, kx + knot * z * 0.7f, ky + knot * z))
+                repeat(7) { q -> val x0 = l + wide * (q + d.of(0.25f, 0.75f)) / 7; val p = if (q % 3 == 1) vein else fine; var y = maxOf(top, 0f); var first = true; val stop = minOf(end, h)
+                    while (true) { var x = x0 + sway * sin(y * wave + from) * (0.4f + 0.6f * sin(q * 0.5f + 0.6f))
+                        if (knot > 0) { val o = x0 - kx; val v = (y - ky) / (knot * 2.2f); x += (if (o < 0) -1 else 1) * knot * 1.15f * exp(-v * v) * exp(-kotlin.math.abs(o) / (knot * 2.5f)) }
+                        x = x.coerceIn(l + seam, r - seam); if (first) p.moveTo(x, y) else p.lineTo(x, y); first = false; if (y >= stop) break; y = minOf(y + dy, stop) } }
+                top = end } }
+        return listOf(Part(dark, 0.2f), Part(mid, 0.1f), Part(fine, 0.35f, s * 0.035f), Part(vein, 0.5f, s * 0.07f), Part(gaps, 0.9f))
+    }
+
+    /** Vetas que cruzan el lienzo más o menos en la misma dirección, con ramas finas y una mancha suave alrededor. */
+    private fun marble(w: Float, h: Float, size: Float, d: Dice): List<Part> {
+        val short = minOf(w, h); val step = short * 0.022f; val soft = Path(); val mid = Path(); val main = Path(); val thin = Path(); /** Las ramas, aparte: en el mismo trazo, la veta seguiría desde la punta de la rama. */ val twig = Path(); val lean = d.of(0.5f, 0.95f) * if (d.next() < 0.5f) 1 else -1
+        // Cuánto hay que empezar antes del lienzo para que una veta inclinada llegue también a la esquina de abajo, y por tanto cuántas hacen falta.
+        val slope = kotlin.math.tan(kotlin.math.abs(lean)); val back = if (w >= h) h / slope else w * slope; val span = (if (w >= h) w else h) + back
+        val n = ((10 - 3 * size) * span / (short * 2f)).roundToInt().coerceIn(6, 220); val long = (if (w >= h) h / sin(kotlin.math.abs(lean)) else w / cos(lean)) * 1.35f
+        fun run(x0: Float, y0: Float, turn: Float, most: Int, to: List<Path>, branch: Boolean) { var x = x0; var y = y0; var a = turn; to.forEach { it.moveTo(x, y) }
+            repeat(most) { a += d.of(-0.42f, 0.42f); a += (turn - a) * 0.22f; x += cos(a) * step; y += sin(a) * step; to.forEach { it.lineTo(x, y) }; if (branch && d.next() < 0.07f) run(x, y, a + d.of(0.4f, 0.9f) * (if (d.next() < 0.5f) 1 else -1), d.of(6f, 26f).toInt(), listOf(twig), false); if (x < -short * 0.3f && cos(turn) < 0 || x > w + short * 0.3f && cos(turn) > 0) return } }
+        repeat(n) { i -> val at = (i + d.of(0.25f, 0.75f)) / n * span; val turn = lean + d.of(-0.06f, 0.06f)
+            val (x, y) = if (w >= h) at - back to (if (lean > 0) -step else h + step) else -step to (if (lean > 0) at - back else at)
+            run(x, y, turn, (long / step).toInt(), if (i % 3 == 0) listOf(soft, mid, main) else if (i % 3 == 1) listOf(mid, thin) else listOf(thin), true) }
+        return listOf(Part(soft, 0.10f, short * 0.075f), Part(mid, 0.14f, short * 0.022f), Part(main, 0.7f, short * 0.0055f), Part(thin, 0.5f, short * 0.0026f), Part(twig, 0.4f, short * 0.002f))
     }
 
     /** [t] a [n] veces su tamaño, suave y sin junta: se amplía con un margen de lo que sigue por cada lado. */
@@ -138,18 +189,29 @@ internal object MotifPaint {
             fun at(a: Int, b: Int) = n(a % cells, b % cells, cells)
             return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
         }
+        /** El grano en el que cae el punto, de [cells] por lado, que también casa por los bordes: en [out], lo lejos que está de su orilla y su tono. */
+        fun grains(x: Int, y: Int, cells: Int, out: FloatArray) {
+            val f = (x + 0.5f) * cells / SIDE; val g = (y + 0.5f) * cells / SIDE; val i = f.toInt(); val j = g.toInt(); var a = 9f; var b = 9f
+            for (q in j - 1..j + 1) for (p in i - 1..i + 1) { val u = p.mod(cells); val v = q.mod(cells); val dx = p + n(u, v, 21) - f; val dy = q + n(u, v, 22) - g; val d = sqrt(dx * dx + dy * dy); if (d < a) { b = a; a = d; out[1] = n(u, v, 23) } else if (d < b) b = d }
+            out[0] = b - a
+        }
+        val at = FloatArray(2)
         val levels = Array(12) { ArrayList<Float>() }
         for (y in 0 until SIDE) for (x in 0 until SIDE) {
             val a = when (m) {
                 DesignMotif.PAPER -> 0.5f * cloud(x, y, 8) * cloud(x, y, 40) + 0.35f * cloud(x, y, 90) * n(x, y, 1) + (if (n(x, y, 2) > 0.985f) 0.35f else 0f)
                 // Hilos que pasan por encima y por debajo.
                 DesignMotif.LINEN -> { val over = (x / 2 + y / 2) % 2 == 0; (if (over) 0.15f + 0.4f * n(y / 2, 0, 3) else 0.05f + 0.35f * n(x / 2, 0, 4)) + 0.15f * n(x, y, 5) }
+                // Granos prensados, cada uno con su tono, y el hueco oscuro entre ellos.
+                DesignMotif.CORK -> { grains(x, y, 30, at); val tone = at[1]; (if (tone > 0.88f) 0.62f else 0.08f + 0.26f * tone) + 0.34f * ((0.16f - at[0]) / 0.16f).coerceIn(0f, 1f) + 0.12f * n(x, y, 7) }
+                // Sarga: el hilo claro baja en diagonal, con unas columnas más gastadas que otras.
+                DesignMotif.DENIM -> { val t = (x + y).mod(4); (if (t < 2) 0.42f + 0.3f * n(x / 2, y / 2, 8) else 0.08f) * (0.7f + 0.6f * n(x, 0, 9)) + 0.1f * n(x, y, 10) }
                 else -> n(x, y, 6).let { it * it * it * 0.9f }
             }
             val l = (a.coerceIn(0f, 1f) * levels.size).toInt(); if (l > 0) { levels[minOf(l, levels.size - 1)].add(x + 0.5f); levels[minOf(l, levels.size - 1)].add(y + 0.5f) }
         }
         val out = ImageBitmap(SIDE, SIDE); val canvas = Canvas(out)
-        levels.forEachIndexed { l, at -> if (at.isNotEmpty()) canvas.drawRawPoints(PointMode.Points, at.toFloatArray(), Paint().apply { color = Color.Black.copy(alpha = l / levels.size.toFloat()); isAntiAlias = false; strokeWidth = 1f; strokeCap = StrokeCap.Square; blendMode = BlendMode.Src }) }
+        levels.forEachIndexed { l, dots -> if (dots.isNotEmpty()) canvas.drawRawPoints(PointMode.Points, dots.toFloatArray(), Paint().apply { color = Color.Black.copy(alpha = l / levels.size.toFloat()); isAntiAlias = false; strokeWidth = 1f; strokeCap = StrokeCap.Square; blendMode = BlendMode.Src }) }
         return out
     }
 }

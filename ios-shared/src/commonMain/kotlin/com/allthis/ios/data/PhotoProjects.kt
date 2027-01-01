@@ -34,7 +34,7 @@ data class PhotoProject(
     val file: String = PhotoProjects.ORIGINAL,
 ) {
     /** La versión más antigua que entiende todo lo que lleva. */
-    val needs get() = if (history.states.any { e -> e.clones.isNotEmpty() || e.layers?.items.orEmpty().any { it.fresh } }) 5 else if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null || it.own != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
+    val needs get() = if (history.states.any { e -> e.clones.isNotEmpty() || e.fx.fresh || e.layers?.items.orEmpty().any { it.fresh } }) 5 else if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null || it.own != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
     fun exported(r: PhotoExportRecord) = copy(exports = (exports + r).takeLast(20))
 }
 

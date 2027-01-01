@@ -24,11 +24,14 @@ enum class PhotoOverlay(val label: String, val group: FxGroup, val random: Boole
     CONFETTI("Confeti", FxGroup.PARTY), HEARTS("Corazones", FxGroup.PARTY),
     DUST("Polvo y rayas", FxGroup.TEXTURE), PAPER("Papel", FxGroup.TEXTURE), CANVAS("Lienzo", FxGroup.TEXTURE, false),
     SCAN("Televisor", FxGroup.SCREEN, false), GLITCH("Señal rota", FxGroup.SCREEN), DOTS("Cómic", FxGroup.SCREEN, false),
+    // Los nuevos, siempre al final: su puesto decide la disposición.
+    WRINKLE("Papel arrugado", FxGroup.TEXTURE), WALL("Pared vieja", FxGroup.TEXTURE),
 }
 
 @Serializable
 enum class PhotoFrame(val label: String, val color: Long = 0xFFFFFFFF) {
-    PLAIN("Liso"), INSTANT("Instantánea"), LINE("Línea interior"), DOUBLE("Doble"), CORNERS("Esquinas"), ROUND("Redondeado"), OVAL("Óvalo"), WAVES("Ondas"), TORN("Papel rasgado"), FILM("Carrete", 0xFF141414)
+    PLAIN("Liso"), INSTANT("Instantánea"), LINE("Línea interior"), DOUBLE("Doble"), CORNERS("Esquinas"), ROUND("Redondeado"), OVAL("Óvalo"), WAVES("Ondas"), TORN("Papel rasgado"), FILM("Carrete", 0xFF141414),
+    STAMP("Sello"), MAT("Paspartú", 0xFFFBF8F0), STITCH("Costura", 0xFFE9DCC6), NOTCH("Esquinas talladas", 0xFFD8B46A), BRUSH("Pincelada"), WOOD("Madera", 0xFF8A5A34)
 }
 
 @Serializable
@@ -47,6 +50,8 @@ data class PhotoFx(
     }
     /** Hasta dónde a los lados mira un efecto, en una imagen de [w] × [h]: para dibujar solo un trozo hace falta ese margen. */
     fun reach(w: Int, h: Int): Int = if (overlay == PhotoOverlay.GLITCH) (max(w, h) * 0.056f * amount).toInt() + 2 else 0
+    /** Lleva un marco o una textura que una versión anterior no conoce. */
+    val fresh get() = frame != null && frame >= PhotoFrame.STAMP || overlay != null && overlay >= PhotoOverlay.WRINKLE
     fun with(o: PhotoOverlay?) = if (o == overlay) this else copy(overlay = o, amount = 0.8f, seed = 0)
     fun with(f: PhotoFrame?) = if (f == frame) this else copy(frame = f, frameColor = f?.color ?: 0xFFFFFFFF)
 }
@@ -95,7 +100,7 @@ class FxMap private constructor(private val d: PhotoFx, private val fullW: Int, 
     private fun veil(o: PhotoOverlay, v: FloatArray, at: Int, c: FloatArray) {
         val a = d.amount
         when (o) {
-            PhotoOverlay.PAPER, PhotoOverlay.CANVAS -> for (i in 0..2) c[i] *= 1 - a * (1 - v[at + i])
+            PhotoOverlay.PAPER, PhotoOverlay.CANVAS, PhotoOverlay.WRINKLE, PhotoOverlay.WALL -> for (i in 0..2) c[i] *= 1 - a * (1 - v[at + i])
             PhotoOverlay.CONFETTI, PhotoOverlay.HEARTS, PhotoOverlay.FOG -> { val k = a * v[at + 3]; for (i in 0..2) c[i] += (v[at + i] - c[i]) * k }
             else -> for (i in 0..2) c[i] = 1 - (1 - c[i]) * (1 - a * min(1f, v[at + i]))
         }
@@ -120,12 +125,15 @@ class FxMap private constructor(private val d: PhotoFx, private val fullW: Int, 
 
     private fun frame(f: PhotoFrame, x: Float, y: Float, c: FloatArray) {
         val t = short * (0.015f + 0.11f * d.frameSize); val dx = min(x, fullW - x); val dy = min(y, fullH - y); val e = min(dx, dy)
+        // Más adentro no llega: sin esto, la veta o los brochazos se calcularían en toda la foto para nada.
+        val reach = when (f) { PhotoFrame.STAMP, PhotoFrame.STITCH, PhotoFrame.WOOD -> t; PhotoFrame.MAT -> t * 1.35f; PhotoFrame.TORN -> t * 1.27f; PhotoFrame.BRUSH -> t * 2.175f; else -> Float.MAX_VALUE }
+        if (e > reach + 1) return
         // Cuánto tapa el marco en este punto: 0, nada; 1, del todo. El paso ocupa un píxel.
         fun under(v: Float) = (v + 0.5f).coerceIn(0f, 1f)
         fun band(from: Float, wide: Float) = min(under(e - from), under(from + max(1f, wide) - e))
         fun rounded(m: Float, r: Float): Float { val qx = max(0f, m + r - dx); val qy = max(0f, m + r - dy); return if (qx > 0 && qy > 0) sqrt(qx * qx + qy * qy) - r else max(m - dx, m - dy) }
         val along = if (dx < dy) y else x
-        var ink = d.frameColor
+        var ink = d.frameColor; var tone = 1f
         val a = when (f) {
             PhotoFrame.PLAIN -> under(t - e)
             PhotoFrame.INSTANT -> max(under(t - e), under(t * 3.4f - (fullH - y)))
@@ -144,9 +152,29 @@ class FxMap private constructor(private val d: PhotoFx, private val fullW: Int, 
                 val hole = under(-(sqrt(max(0f, hx + r).let { it * it } + max(0f, hy + r).let { it * it }) - r)); if (hole > 0.5f) ink = 0xFFF1EDE4
                 max(under(bar - across), under(t * 0.25f - e))
             }
+            // Mordiscos redondos por el borde, a la misma distancia en cada lado.
+            PhotoFrame.STAMP -> { val side = if (dx < dy) fullH else fullW; val n = max(4, (side / (t * 0.85f)).toInt()); val step = side.toFloat() / n; val q = abs(along % step - step / 2); val bite = step * 0.33f
+                tone = 1 - 0.86f * under(bite - sqrt(q * q + e * e)); under(t - e) }
+            // Cartulina ancha con el bisel del corte: claro por dos lados y en sombra por los otros dos.
+            PhotoFrame.MAT -> { val m = t * 1.35f; val cut = max(1f, t * 0.12f); if (e > m - cut) { val lit = if (dx < dy) x > fullW / 2f else y > fullH / 2f; tone = if (lit) 1f else 0.72f } else if (e > m - cut * 1.6f) tone = 0.9f; under(m - e) }
+            PhotoFrame.STITCH -> { val side = if (dx < dy) fullH else fullW; val n = max(4, (side / (t * 0.7f)).toInt()); val step = side.toFloat() / n
+                tone = 1 - 0.58f * min(under(max(0.5f, t * 0.05f) - abs(e - t * 0.5f)), under(step * 0.3f - abs(along % step - step / 2))); under(t - e) }
+            // Línea doble que rodea las esquinas por dentro, en cuarto de círculo.
+            PhotoFrame.NOTCH -> { val r = t * 1.5f; fun inside(m: Float): Float { val k = sqrt((dx - m) * (dx - m) + (dy - m) * (dy - m)) - r; return min(e - m, k) }
+                fun line(m: Float, wide: Float) = inside(m).let { min(under(it), under(max(1f, wide) - it)) }
+                max(line(t * 0.55f, t * 0.16f), line(t * 0.95f, t * 0.07f)) }
+            // Brochazos que no llegan todos igual de lejos, con cerdas sueltas. En la esquina se juntan los de los dos lados.
+            PhotoFrame.BRUSH -> { val s = short / 90f
+                fun side(near: Float, run: Float, k: Int): Float { if (near > reach + 1) return 0f; val far = t * (0.5f + 0.5f * smooth(run / s / 7, k) + 0.45f * smooth(run / s, k + 1)); val dry = smooth(run / s * 2.3f, k + 2); return max(under(far - near), under(far * (1 + 0.5f * dry) - near) * ((dry - 0.55f) * 8).coerceIn(0f, 1f)) }
+                max(side(dx, y, if (x < fullW / 2f) 61 else 73), side(dy, x, if (y < fullH / 2f) 87 else 99)) }
+            // Cuatro listones a inglete, con la veta a lo largo.
+            PhotoFrame.WOOD -> { val k = if (dx < dy) (if (x < fullW / 2f) 21 else 33) else if (y < fullH / 2f) 45 else 57; val u = along / short; val v = e / t
+                val g = cloud(u * 3f + k, v * 7f, 3, 3); tone = 0.72f + 0.5f * g - 0.22f * smooth(v * 16 + 5 * cloud(u * 2 + k, v * 2, 8, 2), k); val edge = min(v, 1 - v); if (edge < 0.1f) tone *= 0.72f; if (abs(dx - dy) < max(0.6f, t * 0.03f)) tone *= 0.6f; under(t - e) }
         }
         if (a <= 0f) return
-        for (i in 0..2) c[i] += (((ink shr (16 - 8 * i)) and 255) / 255f - c[i]) * a
+        // Un color casi negro no se puede oscurecer más: ahí el dibujo del marco se hace aclarando.
+        val dark = tone != 1f && ToneMap.luma(((ink shr 16) and 255) / 255f, ((ink shr 8) and 255) / 255f, (ink and 255) / 255f) < 0.2f
+        for (i in 0..2) { val v = ((ink shr (16 - 8 * i)) and 255) / 255f; c[i] += ((if (dark) max(0f, v + (1 - tone) * 0.5f) else v * tone) - c[i]) * a }
     }
 
     /** Efecto ya pintado sobre una hoja más pequeña, que se estira con suavidad: rojo, verde, azul y cuánto tapa. */
@@ -285,8 +313,24 @@ class FxMap private constructor(private val d: PhotoFx, private val fullW: Int, 
                         val edge = min(min(x, w - x), min(y, h - y)); v -= 0.18f * exp(-edge / 0.04f); s.px[at] = (v + 0.04f).coerceIn(0f, 1f); s.px[at + 1] = v.coerceIn(0f, 1f); s.px[at + 2] = (v - 0.09f).coerceIn(0f, 1f) } }
                 PhotoOverlay.CANVAS -> { val step = max(1 / 190f, 4 * px); s.near(0f, 0f, 2f) { at, x, y -> val u = x / step; val v = y / step; val over = (kotlin.math.floor(u).toInt() + kotlin.math.floor(v).toInt()) and 1 == 0; val a = sin((u - kotlin.math.floor(u)) * PI.toFloat()); val b = sin((v - kotlin.math.floor(v)) * PI.toFloat())
                     val k = (if (over) 0.62f + 0.38f * b else 0.55f + 0.4f * a) - 0.12f * cloud(x * 60, y * 60, 4, 2); for (i in 0..2) s.px[at + i] = min(1f, k + 0.06f) } }
+                // Caras planas, cada una con su luz, y el pliegue entre ellas.
+                PhotoOverlay.WRINKLE -> { val grow = r.of(0f, 50f); val out = FloatArray(3)
+                    s.near(0f, 0f, 2f) { at, x, y -> var v = 0.84f
+                        // Tres tamaños de cara, cada uno girado: sin eso se vería una red de celdas.
+                        for (n in 0..2) { val turn = 0.5f + n * 1.1f; val z = CREASE[n]; val u = (x * cos(turn) - y * sin(turn)) * z * 0.62f + grow; val q = (x * sin(turn) + y * cos(turn)) * z; facets(u + 0.35f * sin(q * 1.3f + n), q, seed + n * 7, out)
+                            v += FACE[n] * out[1] + FACE[n] * 0.45f * gauss(out[0] * out[0], 0.02f) }
+                        v = v.coerceIn(0f, 1f); s.px[at] = v; s.px[at + 1] = v; s.px[at + 2] = (v - 0.015f).coerceIn(0f, 1f) } }
+                // Manchas grandes, desconchones y alguna grieta.
+                PhotoOverlay.WALL -> { val x0 = r.of(0f, 70f); val y0 = r.of(0f, 70f); s.near(0f, 0f, 2f) { at, x, y -> val a = cloud(x * 2.5f + x0, y * 2.5f + y0, seed, 5); val b = cloud(x * 9 + x0, y * 9 + y0, seed + 4, 4); val c = cloud(x * 5 + y0, y * 5 + x0, seed + 9, 5)
+                    var v = 1.02f - 0.62f * ((0.62f - a) / 0.35f).coerceIn(0f, 1f) * 0.75f - 0.2f * (1 - b); if (b > 0.63f) v -= 0.16f; v -= 0.34f * gauss((c - 0.5f) * (c - 0.5f), 0.005f) * ((a - 0.4f) / 0.15f).coerceIn(0f, 1f); v -= 0.07f * cloud(x * 200, y * 200, seed + 6, 1)
+                    s.px[at] = v.coerceIn(0f, 1f); s.px[at + 1] = (v - 0.025f).coerceIn(0f, 1f); s.px[at + 2] = (v - 0.07f).coerceIn(0f, 1f) } }
                 else -> {}
             }
         }
+        private val CREASE = floatArrayOf(4f, 8.5f, 19f); private val FACE = floatArrayOf(0.13f, 0.1f, 0.05f)
+        /** La cara en la que cae el punto: en [out], lo lejos que está del borde y su luz, de −1 a 1. */
+        private fun facets(x: Float, y: Float, seed: Int, out: FloatArray) { val i = kotlin.math.floor(x).toInt(); val j = kotlin.math.floor(y).toInt(); var a = 9f; var b = 9f; var id = 0; var ax = 0f; var ay = 0f
+            for (q in j - 1..j + 1) for (p in i - 1..i + 1) { val n = Dice.hash(p * 7919 + 13, q * 104729 + seed); val dx = p + ((n ushr 8) and 1023) / 1023f - x; val dy = q + ((n ushr 18) and 1023) / 1023f - y; val d = sqrt(dx * dx + dy * dy); if (d < a) { b = a; a = d; id = n; ax = dx; ay = dy } else if (d < b) b = d }
+            val t = (Dice.hash(id, 3) ushr 8) / 16777216f * 6.2832f; out[0] = (b - a) / 2; out[1] = (0.6f * ((Dice.hash(id, 4) ushr 8) / 8388608f - 1) + 0.8f * (ax * cos(t) + ay * sin(t))).coerceIn(-1f, 1f) }
     }
 }

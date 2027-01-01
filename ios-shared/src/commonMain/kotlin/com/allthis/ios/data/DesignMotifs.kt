@@ -10,6 +10,8 @@ import kotlinx.serialization.Serializable
     WAVES("Ondas"), ZIGZAG("Zigzag"), SCALES("Escamas"), HEX("Panal"), TRIANGLES("Triángulos"), HEARTS("Corazones"), FLOWERS("Flores"),
     LEAVES("Hojas", true), STARS("Destellos", true), CONFETTI("Confeti", true), TERRAZZO("Terrazo", true), BUBBLES("Burbujas", true), BLOBS("Manchas", true), HILLS("Colinas", true),
     RAYS("Rayos"), RINGS("Círculos"), PAPER("Papel"), LINEN("Lino"), GRAIN("Grano"),
+    // Los nuevos, siempre al final: su puesto decide la disposición de los que llevan azar.
+    BRICKS("Ladrillos", true), HERRINGBONE("Espiga"), PLAID("Escocés"), LINES("Renglones"), WOOD("Madera", true), MARBLE("Mármol", true), CORK("Corcho"), DENIM("Vaquero"),
 }
 
 /** Lo que se dibuja sobre el color del fondo. [amount]: cuánto se nota; [size]: de menudo (0) a grande (1), en proporción al lienzo. */
@@ -55,6 +57,12 @@ class ReadyBack internal constructor(val id: String, val name: String, private v
             ReadyBack("margaritas", "Margaritas", 0xFFFFF2C9, back = m(DesignMotif.FLOWERS, 0xFFFFFFFF, 0.5f)), ReadyBack("carino", "Cariño", 0xFFF9DDE3, back = m(DesignMotif.HEARTS, 0xFFEFA9B8, 0.4f)),
             ReadyBack("sol", "Rayos de sol", 0xFFFFD873, back = m(DesignMotif.RAYS, 0xFFFFE9AE, 0.5f)), ReadyBack("organico", "Orgánico", 0xFFF7EFE5, back = m(DesignMotif.BLOBS, 0xFFE3BFA0, 0.5f)),
             ReadyBack("colinas", "Colinas", 0xFFFFE8D6, 0xFFFFF7EF, back = m(DesignMotif.HILLS, 0xFF6B8F5E, 0.5f)), ReadyBack("pizarra", "Pizarra", 0xFF26433A, back = m(DesignMotif.GRAIN, 0xFFFFFFFF, 0.6f, 0.35f)),
+            ReadyBack("ladrillo", "Pared de ladrillo", 0xFFE9DDD0, back = m(DesignMotif.BRICKS, 0xFFC9826B, 0.45f)), ReadyBack("pared", "Ladrillo blanco", 0xFFDCDAD5, back = m(DesignMotif.BRICKS, 0xFFFFFFFF, 0.45f, 0.9f)),
+            ReadyBack("tarima", "Tarima clara", 0xFFEBD3AE, back = m(DesignMotif.WOOD, 0xFF9A6B3F, 0.5f, 0.6f)), ReadyBack("nogal", "Nogal", 0xFF4A2F20, back = m(DesignMotif.WOOD, 0xFF1F120B, 0.5f, 0.75f)),
+            ReadyBack("parque", "Parqué", 0xFFF0DFC4, back = m(DesignMotif.HERRINGBONE, 0xFFD3AE7C, 0.45f, 0.7f)), ReadyBack("marmol", "Mármol blanco", 0xFFF7F6F3, back = m(DesignMotif.MARBLE, 0xFF7D838C, 0.5f, 0.75f)),
+            ReadyBack("marmolnegro", "Mármol negro", 0xFF17181C, back = m(DesignMotif.MARBLE, 0xFFC9A96A, 0.5f, 0.8f)), ReadyBack("corcho", "Tablón de corcho", 0xFFD9AE7B, back = m(DesignMotif.CORK, 0xFF7C4F2A, 0.35f, 0.85f)),
+            ReadyBack("vaquero", "Vaquero", 0xFF2F4A6D, back = m(DesignMotif.DENIM, 0xFF9DB6D3, 0.3f, 0.7f)), ReadyBack("manta", "Manta escocesa", 0xFFF4E9DA, back = m(DesignMotif.PLAID, 0xFFB4463E, 0.7f, 0.65f)),
+            ReadyBack("libreta", "Libreta", 0xFFFFFDF4, back = m(DesignMotif.LINES, 0xFF9DBBD8, 0.3f)),
         )
     }
 }

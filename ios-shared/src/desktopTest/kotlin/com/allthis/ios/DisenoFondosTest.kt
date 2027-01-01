@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.allthis.ios.data.PhotoOverlay
 import com.allthis.ios.data.AppDisk
 import com.allthis.ios.data.DesignBack
 import com.allthis.ios.data.DesignItem
@@ -91,11 +92,31 @@ class DisenoFondosTest {
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
     }
 
+    /** Los nuevos van detrás: el puesto decide el azar de cada uno. Aquí se mira el orden, no el dibujo. */
+    @Test fun losDeAntesSiguenEnSuPuesto() {
+        assertEquals("DOTS STRIPES DIAGONAL GRID GINGHAM CHECKER WAVES ZIGZAG SCALES HEX TRIANGLES HEARTS FLOWERS LEAVES STARS CONFETTI TERRAZZO BUBBLES BLOBS HILLS RAYS RINGS PAPER LINEN GRAIN", DesignMotif.entries.take(25).joinToString(" ") { it.name })
+        assertEquals("LEAK PINK SUN PRISM BOKEH SPARKLE FOG SNOW RAIN CONFETTI HEARTS DUST PAPER CANVAS SCAN GLITCH DOTS", PhotoOverlay.entries.take(17).joinToString(" ") { it.name })
+        medidor(); for (x in DesignMotif.entries) { fun con(s: Int) = pinta(DesignPage(600, 600, 0xFFFFFFFF, back = DesignBack(x, 0xFF000000, seed = s)), 300).buffer.contentHashCode()
+            assertEquals(con(1), con(1)); assertEquals(x.random, con(1) != con(2), "$x") }
+        assertEquals(ReadyBack.all.size, ReadyBack.all.map { it.id }.toSet().size); assertEquals(DesignMotif.entries.size, DesignMotif.entries.map { it.label }.toSet().size)
+    }
+
+    /** Los nuevos llenan el lienzo, sea cual sea su forma y su disposición: ningún noveno queda liso. */
+    @Test fun losNuevosLleganATodasPartes() {
+        medidor(); val mal = mutableListOf<String>()
+        for (x in DesignMotif.entries.filter { it >= DesignMotif.BRICKS }) for ((w, h) in listOf(1080 to 1080, 1920 to 1080, 1080 to 1920, 16000 to 64, 64 to 16000)) for (z in listOf(0f, 0.5f, 1f)) for (s in if (x.random) (if (maxOf(w, h) > 9000) 1..3 else 1..60) else 1..1) { val a = imagen(DesignPage(w, h, 0xFFFFFFFF, back = DesignBack(x, 0xFF000000, 1f, z, s)), if (w > 9000) 8000 else if (h > 9000) 32 else 270, if (w > 9000) 32 else if (h > 9000) 8000 else 270 * h / w).toPixelMap()
+            val largo = maxOf(w, h) > 9000; val nx = if (w > h && largo) 40 else if (largo) 1 else 3; val ny = if (h > w && largo) 40 else if (largo) 1 else 3
+            for (j in 0 until ny) for (i in 0 until nx) { var con = 0; for (y in j * a.height / ny until (j + 1) * a.height / ny) for (q in i * a.width / nx until (i + 1) * a.width / nx) if (a[q, y].red < 0.985f) con++; if (con < 8) mal += "$x ${w}x$h $z semilla $s: $i,$j con $con" } }
+        assertTrue(mal.isEmpty(), "${mal.size}\n" + mal.take(60).joinToString("\n"))
+    }
+
     /** La junta de una textura no se nota: el salto entre dos cuadros es como el de dentro. */
     @Test fun lasTexturasNoTienenJunta() {
-        medidor(); for (x in listOf(DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN)) { val a = pinta(DesignPage(1100, 1100, 0xFFFFFFFF, back = DesignBack(x, 0xFF000000, 1f, 0.3f / 2.3f)), 1100)
+        medidor(); for (x in listOf(DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN, DesignMotif.CORK, DesignMotif.DENIM)) { val a = pinta(DesignPage(1100, 1100, 0xFFFFFFFF, back = DesignBack(x, 0xFF000000, 1f, 0.3f / 2.3f)), 1100)
             fun salto(c: Int) = (0 until 1100).sumOf { abs(a[c, it].red - a[c - 1, it].red).toDouble() } / 1100
-            val dentro = (100..240).map(::salto); assertTrue(salto(256) <= dentro.max() * 1.15, "$x: ${salto(256)} frente a ${dentro.max()}") }
+            val dentro = (100..240).map(::salto); assertTrue(salto(256) <= dentro.max() * 1.15, "$x: ${salto(256)} frente a ${dentro.max()}")
+            fun baja(c: Int) = (0 until 1100).sumOf { abs(a[it, c].red - a[it, c - 1].red).toDouble() } / 1100
+            val alto = (100..240).map(::baja); assertTrue(baja(256) <= alto.max() * 1.15, "$x, de arriba abajo: ${baja(256)} frente a ${alto.max()}") }
     }
 
     @Test fun seGuardaSeLimitaYCambiaConElEstilo() {
@@ -216,7 +237,7 @@ class DisenoFondosTest {
     @Test fun hojas() {
         if (System.getenv("SIN_CAPTURAS") != null) return
         medidor(); hoja("motivos", DesignMotif.entries.map { imagen(DesignPage(1080, 1080, 0xFFF7EFE5, back = DesignBack(it, 0xFF3A86B8)), 260) }, 7); hoja("fondos", ReadyBack.all.map { imagen(it.on(DesignPage(1080, 810)), 320) }, 6)
-        hoja("texturas_a4", listOf(DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN).flatMap { m -> listOf(0.4f, 1f).map { z -> val e = imagen(DesignPage(2480, 3508, 0xFFF8F2E6, back = DesignBack(m, 0xFF8A7550, 1f, z)), 2480); ImageBitmap(500, 500).also { Canvas(it).drawImage(e, androidx.compose.ui.geometry.Offset(-900f, -900f), Paint()) } } }, 3)
+        hoja("marmol", (1..12).map { imagen(DesignPage(1080, 1080, 0xFFF7F6F3, back = DesignBack(DesignMotif.MARBLE, 0xFF7D838C, 1f, listOf(0.1f, 0.5f, 1f)[it % 3], it)), 260) }, 6); hoja("texturas_a4", listOf(DesignMotif.PAPER, DesignMotif.LINEN, DesignMotif.GRAIN, DesignMotif.CORK, DesignMotif.DENIM).flatMap { m -> listOf(0.4f, 1f).map { z -> val e = imagen(DesignPage(2480, 3508, 0xFFF8F2E6, back = DesignBack(m, 0xFF8A7550, 1f, z)), 2480); ImageBitmap(500, 500).also { Canvas(it).drawImage(e, androidx.compose.ui.geometry.Offset(-900f, -900f), Paint()) } } }, 3)
         for ((n, f) in listOf("claro" to DesignPage(1000, 1000, 0xFFFFFFFF), "oscuro" to DesignPage(1000, 1000, 0xFF12122B))) hoja("textos_$n", DesignTexts.all.mapIndexed { k, x -> val p = f.copy(items = x.on(f, DesignTones(Designs.palettes[k % 8].second)).mapIndexed { q, i -> DesignDraw.fitted(Designs.sane(i.copy(id = q + 1)), m) }); imagen(p, 300) }, 7)
     }
 }

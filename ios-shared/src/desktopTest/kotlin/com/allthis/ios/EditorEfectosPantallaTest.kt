@@ -91,7 +91,7 @@ class EditorEfectosPantallaTest {
     @Test fun todoSeAlcanza() { val mal = mutableListOf<String>()
         PhotoProjects.save(p.copy(history = p.history.push(PhotoEdit(fx = PhotoFx(grain = 0.3f, overlay = PhotoOverlay.BOKEH).with(PhotoFrame.TORN))))).getOrThrow()
         for ((w, alto) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) en(w, alto, l) {
-            for ((s, tags) in listOf("overlay" to listOf("editor-luz-dots", "editor-luz-intensidad", "editor-luz-otra", "editor-grano", "editor-grano-tamano"), "frame" to listOf("editor-marco-torn", "editor-marco-grosor"), "filters" to listOf("editor-filtro-uva", "editor-filtros-todos", "editor-intensidad"))) { toca("editor-efecto-$s")
+            for ((s, tags) in listOf("overlay" to listOf("editor-luz-dots", "editor-luz-intensidad", "editor-luz-otra", "editor-grano", "editor-grano-tamano"), "frame" to listOf("editor-marco-torn", "editor-marco-wood", "editor-marco-grosor"), "filters" to listOf("editor-filtro-uva", "editor-filtros-todos", "editor-intensidad"))) { toca("editor-efecto-$s")
                 for (t in tags) { val b = lleva(t).fetchSemanticsNode(); val r = b.boundsInRoot; if (r.height < b.size.height - 1 || r.width < b.size.width - 1 || b.size.height < 44) mal += "$w letra $l $t: se ve $r de ${b.size}" } }
         }
         assertTrue(mal.isEmpty(), mal.joinToString("\n")) }
@@ -100,6 +100,6 @@ class EditorEfectosPantallaTest {
         fun SkikoComposeUiTest.foto(n: String) { waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         PhotoProjects.save(p.copy(history = p.history.push(PhotoEdit(filter = "cine", amount = 1f, fx = PhotoFx(grain = 0.3f, overlay = PhotoOverlay.LEAK).with(PhotoFrame.TORN))))).getOrThrow()
         for ((w, alto) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 2f)) en(w, alto, l, px = 2f) { val n = "${w}_letra${(l * 100).toInt()}"
-            for (s in listOf("overlay" to "editor-luz-bokeh", "frame" to "editor-marco-torn", "filters" to "editor-filtro-uva")) { toca("editor-efecto-${s.first}"); waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(s.second).fetchSemanticsNodes().isNotEmpty() }; Thread.sleep(1500); foto("panel_${s.first}_$n") } }
+            for (s in listOf("overlay" to "editor-luz-bokeh", "frame" to "editor-marco-torn", "frame" to "editor-marco-wood", "overlay" to "editor-luz-wall", "filters" to "editor-filtro-uva")) { toca("editor-efecto-${s.first}"); waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag(s.second).fetchSemanticsNodes().isNotEmpty() }; if (s.second in setOf("editor-marco-wood", "editor-luz-wall")) toca(s.second); Thread.sleep(1500); foto("panel_${s.second.removePrefix("editor-")}_$n") } }
     }
 }

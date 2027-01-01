@@ -97,7 +97,7 @@ class FxSlip(val t: Float, val b: Float, val by: Float)
 data class FxFilm(val sheet: PhotoOverlay, val seed: Int, val dx: Float, val dy: Float, val scale: Float, val flip: Boolean, val alpha: Float) {
     /** Lo que sale por un lado entra por el otro. En las demás, el borde se prolonga. */
     val wraps: Boolean get() = sheet in WRAPS
-    val way: FxWay get() = when (sheet) { PhotoOverlay.PAPER, PhotoOverlay.CANVAS -> FxWay.DARK; PhotoOverlay.CONFETTI, PhotoOverlay.HEARTS, PhotoOverlay.FOG -> FxWay.COVER; else -> FxWay.LIGHT }
+    val way: FxWay get() = when (sheet) { PhotoOverlay.PAPER, PhotoOverlay.CANVAS, PhotoOverlay.WRINKLE, PhotoOverlay.WALL -> FxWay.DARK; PhotoOverlay.CONFETTI, PhotoOverlay.HEARTS, PhotoOverlay.FOG -> FxWay.COVER; else -> FxWay.LIGHT }
     companion object { val WRAPS = setOf(PhotoOverlay.BOKEH, PhotoOverlay.SPARKLE, PhotoOverlay.SNOW, PhotoOverlay.RAIN, PhotoOverlay.CONFETTI, PhotoOverlay.HEARTS, PhotoOverlay.DUST) }
 }
 /** Se suma sin quemar, oscurece o tapa. */

@@ -54,7 +54,9 @@ internal fun SampleTile(img: ImageBitmap?, name: String, sel: Boolean, tag: Stri
     Text(name, style = MaterialTheme.typography.labelMedium, color = if (sel) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1)
 }
 
-private val OVERLAYS = (listOf<PhotoOverlay?>(null) + PhotoOverlay.entries).map { (it?.name ?: "") to PhotoEdit(fx = PhotoFx(overlay = it)) }
+/** Por grupos, cada uno en su orden. */
+private val KINDS = listOf<PhotoOverlay?>(null) + PhotoOverlay.entries.sortedBy { it.group }
+private val OVERLAYS = KINDS.map { (it?.name ?: "") to PhotoEdit(fx = PhotoFx(overlay = it)) }
 private val FRAMES = (listOf<PhotoFrame?>(null) + PhotoFrame.entries).map { (it?.name ?: "") to PhotoEdit(fx = PhotoFx().with(it)) }
 
 /** Luces, ambiente, texturas y pantallas, con su intensidad, y el grano. */
@@ -62,7 +64,7 @@ private val FRAMES = (listOf<PhotoFrame?>(null) + PhotoFrame.entries).map { (it?
 internal fun OverlayPanel(p: PhotoProject, e: PhotoEdit, retry: Int, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
     val x = e.fx; val samples by rememberSamples(p, retry, OVERLAYS, e.raw); fun set(n: PhotoFx) = change(e.copy(fx = n))
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        (listOf<PhotoOverlay?>(null) + PhotoOverlay.entries).forEach { o -> SampleTile(samples[o?.name ?: ""], o?.label ?: "Ninguno", x.overlay == o, "editor-luz-${o?.name?.lowercase() ?: "ninguna"}") { set(x.with(o)); commit() } }
+        KINDS.forEach { o -> SampleTile(samples[o?.name ?: ""], o?.label ?: "Ninguno", x.overlay == o, "editor-luz-${o?.name?.lowercase() ?: "ninguna"}") { set(x.with(o)); commit() } }
     }
     val on = x.overlay != null
     EditorSlider("Intensidad", if (on) x.amount else 0f, 0f..1f, if (on) "${(x.amount * 100).roundToInt()} %" else "Elige un efecto", if (on) 0.8f else 0f, "editor-luz-intensidad", { if (on) set(x.copy(amount = it)) }, commit, reset = "Al 80 %", resetLabel = "Intensidad al 80 %")

@@ -9,6 +9,7 @@
 - Fotos y Diseño: «Guardar con capas». Crea un archivo para seguir editando en otro iPhone con AllThis. Lleva las fotos enteras y va sin cifrar; antes se avisa (sin comprobar aún en un iPhone).
 - Diseño: collage. Eliges hasta 20 fotos y se colocan solas; después cambias la colocación, la separación, el margen, las esquinas y la medida (sin comprobar aún en un iPhone).
 - Fotos, Diseño y Vídeo: «Guardados». Guardas un recorte o una foto con su aspecto y lo pones después en otros montajes. En Diseño también se guardan tus fondos. Se quitan en «Mi estilo» (sin comprobar aún en un iPhone).
+- Diseño: 11 fondos más, como ladrillo, madera, mármol, corcho, parqué o vaquero. Fotos: seis marcos más (sello, paspartú, costura, esquinas talladas, pincelada y madera) y dos texturas, papel arrugado y pared vieja (sin comprobar aún en un iPhone).
 - Device Tools: pantalla nueva con Estado, Mando y Herramientas. Cruceta redonda que se hunde al pulsar, touchpad, ratón y una ruleta para el volumen con −, + y Silenciar. Fondo a elegir: azul y naranja, atardecer o blanco (sin comprobar aún en un iPhone).
 - Device Tools: Estado enseña la memoria y el espacio libres, qué aplicaciones usan más y cuánto tarda el TV en contestar, con la hora de la medida. Lo que el TV no deja leer se dice (sin comprobar aún en un TV real).
 - Device Tools: dictar un texto para el TV, ayuda para darle internet con el iPhone e historial de aplicaciones desactivadas.
