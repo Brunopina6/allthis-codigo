@@ -86,6 +86,7 @@ import com.allthis.ios.data.ExportSize
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.ItemPast
 import com.allthis.ios.data.back
+import com.allthis.ios.data.PhotoClone
 import com.allthis.ios.data.PhotoEdit
 import com.allthis.ios.data.PhotoExport
 import com.allthis.ios.data.PhotoExportRecord
@@ -174,7 +175,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     /** Las zonas que había al taparse la pantalla: si mientras tanto se quitó o llegó otra, el número ya no dice cuál era. */
     var zonesLeft by rememberField<List<PhotoZone>?>(null, false, id)
     var brush by rememberField(BrushView(), false, id)
-    var clone by rememberField(CloneView(), false, id)
+    var clone by rememberField(CloneView(), false, id); var wipe by rememberField(EraseView(), false, id)
     val find = remember(id) { FindUi().also { if (start == StudioTool.CUTOUT) it.start(ZoneKind.SUBJECT) } }
     val spot = remember(id) { mutableStateOf(Offset(0.5f, 0.5f)) }
     fun closer() = close && tab == "efectos" && effect == EffectSection.DETAIL
@@ -376,6 +377,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                         if (corners.marks != null && drawn == edit.marking()) CornersOverlay(loaded, edit, img, corners, Modifier.fillMaxSize())
                         if (tab == "zonas" && !before && find.things.picking) ThingsOverlay(edit, find.things, Modifier.fillMaxSize())
                         else if (tab == "zonas" && !before) ZonesOverlay(loaded, edit, zone, { zone = it }, brush, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
+                        else if (tab == "borrar" && !before) EraseOverlay(loaded, edit, img, wipe, { wipe = it }, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
                         else if (tab == "clonar" && !before) CloneOverlay(loaded, edit, img, clone, { clone = it }, { live ?: project.history.current }, ::change, ::commit, Modifier.fillMaxSize())
                     }
                     imageError == null -> CircularProgressIndicator(Modifier.size(36.dp).testTag("editor-cargando"), color = AllThisColors.Sage)
@@ -414,6 +416,11 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                     "editar" -> ShapePanel(loaded, edit, shape, { corners.stop(); shape = it }, corners, ::change, ::commit)
                     "color" -> ColorPanel(edit, color, { color = it }, room, ::change, ::commit, isRaw, raw, { raw = null; retry++ })
                     "zonas" -> ZonesPanel(loaded, edit, zone, { zone = it; brush = brush.copy(move = false) }, brush, { brush = it }, find, { commit(); PhotoBacks.pick(id, BackSpot(project.history.current, it.n, it.behind), main) }, ::change, ::commit)
+                    "borrar" -> ErasePanel(loaded, edit, wipe, { wipe }, { wipe = it }, ::change, ::commit) { marks ->
+                        // Como al igualar la luz: si se cambia algo mientras rellena, manda eso.
+                        commit(); val h = project.history; val r = eraseFrom(project, h.current, marks)
+                        if (r.isSuccess && (live != null || project.history != h)) CHANGED else r.fold({ b -> val f = b.put(id); if (f == null) NO_ROOM else { change(h.current.copy(clones = h.current.clones + PhotoClone(0f, 0f, marks, patch = f)).clamped()); commit(); null } }, { it.message })
+                    }
                     "clonar" -> ClonePanel(loaded, edit, clone, { clone = it }, ::change, ::commit)
                     "efectos" -> {
                         EffectSections(edit, effect) { effect = it }
@@ -452,7 +459,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
         }
         val controls: @Composable () -> Unit = { PhotoControls(before, before || !edit.isOriginal, { commit(); corners.stop(); before = !before }, if (project.history.canUndo) ({ undo() }) else null, if (project.history.canRedo || again() != null) ({ redo() }) else null) }
         val add: (LayerAdd) -> Unit = { commit(); before = false; it.start(layerView); if (it == LayerAdd.PHOTO) com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(null, null)), main) else if (it == LayerAdd.PASTE) com.allthis.ios.data.CutClip.state.value.clip?.let { c -> com.allthis.ios.data.PhotoBacks.paste(id, c, main) } else if (it == LayerAdd.LOGO) { layers.drop(); go("logos") } else if (it == LayerAdd.KEPT) { layers.drop(); go("guardados") } else if (it == LayerAdd.DRAW) { layers.drop(); go("dibujar") } }
-        val title = when (where) { "editar" -> "Recortar"; "color" -> "Luz y color"; "zonas" -> "Zonas y fondo"; "clonar" -> "Clonar"; "efectos" -> effect.tool; "capa" -> item?.let { layerView.tool.named(it) }.orEmpty(); "varios" -> "Cambiar juntos"; "capas" -> "Capas"; "logos" -> "Tus logos"; "guardados" -> "Guardados"; "dibujar" -> "Dibujar"; else -> "Exportar" }
+        val title = when (where) { "editar" -> "Recortar"; "color" -> "Luz y color"; "zonas" -> "Zonas y fondo"; "clonar" -> "Clonar"; "borrar" -> "Borrar"; "efectos" -> effect.tool; "capa" -> item?.let { layerView.tool.named(it) }.orEmpty(); "varios" -> "Cambiar juntos"; "capas" -> "Capas"; "logos" -> "Tus logos"; "guardados" -> "Guardados"; "dibujar" -> "Dibujar"; else -> "Exportar" }
         /** Otra foto debajo de las capas: elegirla o, si ya la hay, colocarla. */
         fun ground() { val at = project.history.current.zones.indexOfLast { it.ground }; if (at < 0 && project.history.current.zones.size >= PhotoZone.LIMIT) PhotoBacks.say(id, GroundPlace.FULL) else if (at < 0) { commit(); before = false; PhotoBacks.pick(id, GroundPlace, main) } else { go("zonas"); zone = at; brush = brush.copy(erase = false, move = true) } }
         val act = PhotoToolActions(::go, { tilt -> go("editar"); shape = if (tilt) ShapeTool.TILT else ShapeTool.CROP }, { effect = it; go("efectos") }, if (com.allthis.ios.data.PhotoFinder.available) ::background else null, ::ground, add)

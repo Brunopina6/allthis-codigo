@@ -85,7 +85,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Avatar | Investigar; sin vía gratuita y local conocida | — |
 | — | Subir resolución | Investigar; hoy solo se amplía la medida | Comparación medida contra el escalado normal |
 | Editor de foto | Mejorar e iluminación inteligente | No existen. Hay luz, color, curvas y zonas a mano | Mejora automática con reglas propias o filtros de Apple, comparada con el original y con deshacer |
-| Editor de foto | Borrar objetos y rellenar el hueco | No existe. «Quitar el fondo» no rellena | Investigar un relleno local; medir calidad y memoria |
+| Editor de foto | Borrar objetos y rellenar el hueco | **Hecho en el PC** (1-ene): «Borrar», en Retoque, con relleno propio a partir del entorno | Simulador e iPhone; RAW; fotos puestas encima |
 | Editor de foto | Ampliar la foto por fuera | No existe | Lo mismo: sin generación local comprobada no se ofrece |
 
 Nada de esto usará nube, cuentas ni pagos, ni mandará fotos fuera del iPhone.
@@ -300,7 +300,8 @@ Aparte y sin botones. Cada una necesita su evaluación de licencia, compatibilid
 | Quitar el fondo a una persona en vídeo | Vision ya lo hace en una foto; falta que sea estable y rápido fotograma a fotograma |
 | Leer un texto con voz, traducir subtítulos | Investigar las voces de iOS; el traductor ya existe |
 | Mejora automática de color | Posible con reglas propias, sin modelo |
-| Borrar un objeto y rellenar; ampliar por fuera | Sin motor. Investigar uno local |
+| Borrar un objeto y rellenar | **Hecho en el PC**, en Foto |
+| Ampliar por fuera | Sin motor. Investigar uno local |
 | Más resolución de verdad | Sin motor. Agrandar no recupera detalle, y la app lo dice |
 | Generar imágenes o vídeo | Sin motor. No se ha autorizado instalar modelos |
 | Avatar o cara 3D | Sin vía conocida. [GNM](https://github.com/google/GNM), propuesto por Bruno, necesita Python y no demuestra funcionar en un iPhone |
@@ -436,7 +437,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Perspectiva de una capa | Hecho en el PC (M3): dos inclinaciones y cuatro esquinas | Solo en fotos, no en textos ni formas |
 | Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |
 | Clonar | **Hecho en el PC** (M4), en la foto principal | En las fotos puestas encima; medirlo en el iPhone |
-| Borrar un objeto y rellenar con el entorno | No; quitar el fondo no rellena | Investigar |
+| Borrar un objeto y rellenar con el entorno | **Hecho en el PC**, en la foto principal | Medirlo en el iPhone; RAW; fotos puestas encima; que marque el objeto solo |
 | Collages | **Hecho en el PC**: 6 plantillas, y elegir hasta 20 fotos que se reparten solas en seis estilos, con separación, margen, esquinas y medida | Mira las medidas de las fotos, no lo que hay en ellas; medirlo en el iPhone |
 | Letras, pegatinas y formas | **Hecho**: 13 letras y hasta 10 propias; 282 pegatinas, 188 iconos | — |
 | Biblioteca de fondos, texturas, marcos | **Hecho en el PC**: 19 luces y texturas, 16 marcos de foto, 39 fondos hechos y 33 motivos, «Mi estilo» para logos, letras y estilos; recortes, fotos y fondos propios guardados (M6) | Probarlo en el iPhone; marco de página en Diseño, sin decidir |
@@ -462,7 +463,7 @@ El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un 
 - **A mano, viable con lo que hay:** M1 a M6. Buscar persona u objeto ya usa Vision (hace falta iOS 17); cómo recorta de verdad hay que verlo en el iPhone.
 - **Automático, por investigar y sin botón hasta medirlo:**
   - Pelo fino: no hemos confirmado ninguna función de Apple que lo haga en una foto cualquiera.
-  - Borrar un objeto y rellenar: primero, cálculo propio a partir del entorno. Puede servir en cielo, pared o arena; en caras o dibujos regulares es fácil que se note.
+  - Borrar un objeto y rellenar: **hecho en el PC (1-ene)**, en Foto, con cálculo propio a partir del entorno. Se marca a mano. Si corta caras, curvas grandes o dibujos regulares, se nota.
   - Igualar luz y color: **hecho en el PC (1-ene)**, en Foto, como propuesta que se retoca o se deshace. Medido: mejora la mayoría y empeora 26 de 240 casos.
   - Sombra según la luz de la foto: sin vía conocida; se coloca a mano.
 - **Medir en el iPhone 13 Pro Max** antes de darlo por bueno: tiempo de recortar, memoria con 1, 5 y 10 recortes de 12 MP y una foto de 48 MP, fluidez al arrastrar y al pintar, y tiempo de exportar.
@@ -504,7 +505,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Pelo y bordes finos | Parcial | A mano, sí; automático, investigar | §5.3 |
 | Igualar luz y color con el fondo | Hecho en el PC | A mano, y en Foto también como propuesta; falta el iPhone | §5.3 |
 | Clonar | Hecho | Solo en la foto principal; hasta 20 distancias por foto | M4 |
-| Borrar objetos y rellenar según el entorno | Investigar | Puede notarse en caras y dibujos regulares | §5.3 |
+| Borrar objetos y rellenar según el entorno | Hecho en el PC | Puede notarse en caras y dibujos regulares | §5.3 |
 | Historial de operaciones por capa | Hecho | En Foto y Diseño, no en Vídeo. Llega hasta donde llega «Deshacer» | M5 |
 | Exportar conservando capas | Hecho | Foto y Diseño, en un archivo `.alledit` que abre AllThis en otro iPhone. Vídeo, pendiente. Formato de Photoshop, investigar | M5 |
 | Collages | Hecho en el PC | 6 plantillas y reparto solo de hasta 20 fotos; falta el iPhone | M6 |

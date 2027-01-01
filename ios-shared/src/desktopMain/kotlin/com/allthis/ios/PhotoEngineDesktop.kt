@@ -32,7 +32,7 @@ actual object PhotoEngine {
         fun rows(im: BufferedImage) = object : PixelRows { override fun row(y: Int, out: IntArray) { im.getRGB(0, y, im.width, 1, out, 0, im.width) } }
         val pics = plan.photos.map { u -> u.plan(plan).let { q -> rows(picture(open(u.path, q) ?: return RenderPlan.NO_PHOTO, q)) } }
         // En el iPhone solo se dibuja el trozo que hace falta: fuera de él no se puede leer, y lo que se lea al lado se nota.
-        val copies = plan.copies.map { c -> val all = rows(picture(src, c.plan)); object : PixelRows { override fun row(y: Int, out: IntArray) { check(y in c.top until c.bottom) { "fila $y fuera de ${c.top}..${c.bottom}" }; all.row(y, out); out.fill(LOUD, 0, c.left); out.fill(LOUD, c.right, c.plan.width) } } }
+        val copies = plan.copies.map { c -> val all = rows(picture(c.path?.let { open(it, c.plan) ?: return RenderPlan.NO_PATCH } ?: src, c.plan)); object : PixelRows { override fun row(y: Int, out: IntArray) { check(y in c.top until c.bottom) { "fila $y fuera de ${c.top}..${c.bottom}" }; all.row(y, out); out.fill(LOUD, 0, c.left); out.fill(LOUD, c.right, c.plan.width) } } }
         val png = RenderPlan.png(out); val done = if (png) BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_ARGB) else dst
         val passes = plan.passes(out, multiplied = false, pics, copies); val cut = plan.zones?.cut(png, multiplied = false) != null
         fun pass(p: PixelPass, to: BufferedImage, of: BufferedImage = dst) = p.run(plan.width, plan.height, { y, row -> of.getRGB(0, y, plan.width, 1, row, 0, plan.width) }) { y, row -> to.setRGB(0, y, plan.width, 1, row, 0, plan.width) }

@@ -6,6 +6,7 @@
 - Fotos: «Igualar con la foto de debajo», en Luz y color de una foto puesta encima. Propone un ajuste para que se parezcan; se retoca o se deshace, y a veces no acierta (sin comprobar aún en un iPhone).
 - Fotos, Diseño y Vídeo: poner en perspectiva una foto puesta encima, con dos mandos o arrastrando sus cuatro esquinas, para encajarla en una pared, una mesa o una pantalla (sin comprobar aún en un iPhone).
 - Fotos: pincel de clonar, en Retoque. Tocas la parte que quieres copiar y pintas encima de lo que sobra; con «Recuperar» vuelve tu foto. También con mandos, sin arrastrar (sin comprobar aún en un iPhone).
+- Fotos: borrar algo y rellenar el hueco con lo de alrededor, en Retoque. Va bien en cielo, agua, paredes o hierba; si corta caras, letras, curvas grandes o dibujos regulares, se nota. Se deshace o se recupera con el pincel. Aún no en fotos RAW (sin comprobar aún en un iPhone).
 - Fotos y Diseño: historial de cada capa. Puedes dejar una capa como estaba en un paso anterior sin tocar las demás, y recuperar una que quitaste (sin comprobar aún en un iPhone).
 - Fotos y Diseño: «Guardar con capas». Crea un archivo para seguir editando en otro iPhone con AllThis. Lleva las fotos enteras y va sin cifrar; antes se avisa (sin comprobar aún en un iPhone).
 - Diseño: collage. Eliges hasta 20 fotos y se colocan solas; después cambias la colocación, la separación, el margen, las esquinas y la medida (sin comprobar aún en un iPhone).

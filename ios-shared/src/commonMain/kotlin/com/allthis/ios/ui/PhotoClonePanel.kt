@@ -76,14 +76,14 @@ private const val SAME = "El origen está en ese mismo sitio. Pinta más lejos o
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ClonePanel(p: PhotoProject, e: PhotoEdit, v: CloneView, onView: (CloneView) -> Unit, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
-    val view = remember(p.id, e.onlyShape()) { ZoneView(p.width, p.height, e.onlyShape()) }; val covered = e.cover >= 0; val some = e.clones.isNotEmpty()
+    val view = remember(p.id, e.onlyShape()) { ZoneView(p.width, p.height, e.onlyShape()) }; val covered = e.cover >= 0; val some = e.clones.any { it.patch == null }
     @Composable fun say(t: String, tag: String, live: Boolean = false) = Text(t, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).then(if (live) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier).testTag(tag))
     if (covered) say("Has puesto otra foto en lugar de la tuya. Aquí se clona sobre la tuya, que queda debajo y no se ve.", "editor-clonar-otra-foto")
     else {
         // Solo se ofrece lo que ya se puede hacer.
-        ToolChips(CloneTool.entries.filter { it == CloneTool.SOURCE || it == CloneTool.PAINT && v.from != null || it == CloneTool.RESTORE && some }, v.tool, { it.label }, { "editor-clonar-${it.name.lowercase()}" }, { onView(v.copy(tool = it, note = null)) })
+        ToolChips(CloneTool.entries.filter { it == CloneTool.SOURCE || it == CloneTool.PAINT && v.from != null || it == CloneTool.RESTORE && some }, if (v.tool == CloneTool.RESTORE && !some) CloneTool.SOURCE else v.tool, { it.label }, { "editor-clonar-${it.name.lowercase()}" }, { onView(v.copy(tool = it, note = null)) })
         say(v.note ?: when {
-            v.tool == CloneTool.RESTORE && some -> "Pinta para que vuelva a verse tu foto."
+            v.tool == CloneTool.RESTORE && some -> if (e.clones.any { it.patch != null }) "Pinta para quitar lo clonado. Lo que quitaste con «Borrar» sigue borrado." else "Pinta para que vuelva a verse tu foto."
             v.tool == CloneTool.PAINT && v.from != null -> if (v.shift == null) "Pinta encima de lo que quieres tapar. La cruz marca de dónde se copia." else "Sigue pintando: el origen se mueve con el dedo. Para copiar de otro sitio, elige otro origen."
             else -> "Toca la foto en la parte que quieres copiar."
         }, "editor-clonar-que", live = true)
@@ -93,7 +93,7 @@ internal fun ClonePanel(p: PhotoProject, e: PhotoEdit, v: CloneView, onView: (Cl
     }
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!covered) SubtleButton(if (v.hands) "Ocultar los mandos" else "Clonar con mandos", { onView(if (v.hands) v.copy(hands = false) else (if (v.from == null) view.toPhoto(0.3f, 0.5f).let { (x, y) -> v.source(x, y) } else v).copy(hands = true, to = view.toPhoto(0.5f, 0.5f), note = null)) }, Modifier.heightIn(min = 48.dp).testTag("editor-clonar-mandos"), icon = AllThisIcons.Tune)
-        SubtleButton("Quitar lo clonado", { change(e.copy(clones = emptyList())); commit(); onView(v.copy(tool = if (v.tool == CloneTool.RESTORE) CloneTool.SOURCE else v.tool, note = null)) }, Modifier.heightIn(min = 48.dp).testTag("editor-clonar-quitar"), icon = AllThisIcons.Delete, enabled = some)
+        SubtleButton("Quitar lo clonado", { change(e.copy(clones = e.clones.filter { it.patch != null })); commit(); onView(v.copy(tool = if (v.tool == CloneTool.RESTORE) CloneTool.SOURCE else v.tool, note = null)) }, Modifier.heightIn(min = 48.dp).testTag("editor-clonar-quitar"), icon = AllThisIcons.Delete, enabled = some)
     }
     // Lo mismo sin arrastrar, para VoiceOver o para ir fino. Los sitios, tal como se ven.
     if (v.hands && !covered) {
@@ -107,22 +107,22 @@ internal fun ClonePanel(p: PhotoProject, e: PhotoEdit, v: CloneView, onView: (Cl
         EditorSlider(if (restores) "Arriba o abajo" else "Destino: arriba o abajo", ty, 0f..1f, pct(ty), 0.5f, "editor-clonar-destino-y", { to(tx, it) }, {}, reset = null, step = 0.01f)
         SubtleButton(if (restores) "Recuperar aquí" else "Copiar aquí", {
             val dot = listOf(ZoneStroke(ZoneStroke.at(v.to.first, v.to.second), v.brush(view), v.soft).clamped())
-            if (restores) { val q = e.restoring(dot, p.width, p.height); if (q == null) onView(v.copy(note = CROWDED)) else { change(q.clamped().settled(e, p.width, p.height)); commit(); onView(v.copy(note = null)) } }
+            if (restores) { val q = e.restoring(dot, p.width, p.height, false); if (q == null) onView(v.copy(note = CROWDED)) else { change(q.clamped().settled(e, p.width, p.height)); commit(); onView(v.copy(note = null)) } }
             else { val set = v.fixed(e, p, v.to.first, v.to.second); val s = set.shift; if (s != null) {
                 // Una distancia que no vale no se queda puesta.
                 val why = if (!PhotoClone.far(s.first, s.second)) SAME else if (!copies(s.first, s.second, dot, p.width, p.height)) OUT else null; val q = if (why == null) e.cloning(s.first, s.second, dot) else null
                 if (q == null) onView(v.copy(note = why ?: FULL)) else { change(q.clamped()); commit(); onView(set.copy(note = null)) } } }
         }, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("editor-clonar-copiar"), icon = if (restores) AllThisIcons.Undo else AllThisIcons.Copy, enabled = restores || v.from != null)
     }
-    if (!covered) say("Copia siempre de tu foto: no copia los textos ni las fotos puestas encima, y si la cruz pasa por algo ya clonado, copia lo que había debajo. El original no cambia.", "editor-clonar-limite")
+    if (!covered) say("Copia siempre de tu foto: no copia los textos ni las fotos puestas encima, y si la cruz pasa por algo ya clonado, copia lo que había debajo. Lo que quitaste con «Borrar» sale borrado. El original no cambia.", "editor-clonar-limite")
 }
 
 /** Aunque no se pinte, el gesto se gasta entero: si no, arrastrar desde el borde cerraría el panel. */
-private suspend fun AwaitPointerEventScope.rest() { do { val l = awaitPointerEvent().changes; l.forEach { it.consume() } } while (l.any { it.pressed }) }
+internal suspend fun AwaitPointerEventScope.rest() { do { val l = awaitPointerEvent().changes; l.forEach { it.consume() } } while (l.any { it.pressed }) }
 
 /** El dedo sobre la foto: elige el origen, clona o recupera. [img]: lo que se ve, para la lupa. */
 @Composable
-internal fun CloneOverlay(p: PhotoProject, e: PhotoEdit, img: ImageBitmap, v: CloneView, onView: (CloneView) -> Unit, now: () -> PhotoEdit, change: (PhotoEdit) -> Unit, commit: () -> Unit, modifier: Modifier) {
+internal fun CloneOverlay(p: PhotoProject, e: PhotoEdit, img: ImageBitmap, v: CloneView, onView: (CloneView) -> Unit, now: () -> PhotoEdit, change: (PhotoEdit) -> Unit, commit: () -> Unit, modifier: Modifier, /** Se está en «Borrar»: recupera lo borrado y no lo clonado, y al revés. */ fills: Boolean = false) {
     val view = remember(p.id, e.onlyShape()) { ZoneView(p.width, p.height, e.onlyShape()) }
     val see by rememberUpdatedState(view); val how by rememberUpdatedState(v); val say by rememberUpdatedState(onView); val get by rememberUpdatedState(now); val put by rememberUpdatedState(change); val done by rememberUpdatedState(commit)
     val back = LocalBackOverrides.current; var finger by remember(p.id) { mutableStateOf<Offset?>(null) }
@@ -134,8 +134,8 @@ internal fun CloneOverlay(p: PhotoProject, e: PhotoEdit, img: ImageBitmap, v: Cl
         awaitEachGesture { try {
             val down = awaitFirstDown(requireUnconsumed = false); val base = get(); if (base.cover >= 0) return@awaitEachGesture
             fun spot(o: Offset) = see.toPhoto(o.x / size.width, o.y / size.height)
-            val tool = how.tool.takeIf { it != CloneTool.PAINT || how.from != null } ?: CloneTool.SOURCE
-            if (tool == CloneTool.RESTORE && base.clones.isEmpty()) return@awaitEachGesture
+            val tool = how.tool.takeIf { (it != CloneTool.PAINT || how.from != null) && (it != CloneTool.RESTORE || base.clones.any { c -> (c.patch != null) == fills }) } ?: CloneTool.SOURCE
+            if (fills && tool != CloneTool.RESTORE) return@awaitEachGesture
             down.consume(); back.busy = true; finger = down.position
             if (tool == CloneTool.SOURCE) {
                 var at = down.position; var cut = false
@@ -151,7 +151,7 @@ internal fun CloneOverlay(p: PhotoProject, e: PhotoEdit, img: ImageBitmap, v: Cl
             // Si otro dedo deshace o mueve un mando, manda eso.
             var last = base; var full = false
             fun dab(o: Offset): Boolean { if (get() != last) return false; finger = o; val (x, y) = spot(o)
-                if (maker.add(x, y)) { val q = if (s == null) base.restoring(maker.strokes, p.width, p.height) else base.cloning(s.first, s.second, maker.strokes); if (q == null) { full = true; return false }; last = q.clamped(); put(last) }; return true }
+                if (maker.add(x, y)) { val q = if (s == null) base.restoring(maker.strokes, p.width, p.height, fills) else base.cloning(s.first, s.second, maker.strokes); if (q == null) { full = true; return false }; last = q.clamped(); put(last) }; return true }
             var on = dab(down.position)
             while (on) { val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; if (c.pressed && c.positionChanged() && !dab(c.position)) on = false; c.consume(); if (!c.pressed) break }
             // Si no hay nada que copiar, tampoco se apunta.
@@ -164,7 +164,7 @@ internal fun CloneOverlay(p: PhotoProject, e: PhotoEdit, img: ImageBitmap, v: Cl
         } finally { finger = null; trail = null; back.busy = false } }
     }) {
         fun at(q: Pair<Float, Float>) = view.toView(q.first, q.second).let { (x, y) -> Offset(x * size.width, y * size.height) }
-        val f = finger; val painting = f != null && v.tool != CloneTool.SOURCE
+        val f = finger; val painting = f != null && v.tool != CloneTool.SOURCE && (v.tool != CloneTool.RESTORE || fills || e.clones.any { it.patch == null })
         clipRect {
             if (painting) { ring(f!!, view.radius(v.brush(view), f.x / size.width, f.y / size.height) * size.width)
                 if (v.tool == CloneTool.PAINT) trail?.let { d -> val (x, y) = view.toPhoto(f.x / size.width, f.y / size.height); cross(at(x + d.first to y + d.second)) } }
@@ -177,10 +177,10 @@ internal fun CloneOverlay(p: PhotoProject, e: PhotoEdit, img: ImageBitmap, v: Cl
 }
 
 /** Dónde se ve un sitio de la foto, sin salirse de lo que se ve. */
-private fun ZoneView.seenAt(q: Pair<Float, Float>) = toView(q.first, q.second).let { (x, y) -> x.coerceIn(0f, 1f) to y.coerceIn(0f, 1f) }
+internal fun ZoneView.seenAt(q: Pair<Float, Float>) = toView(q.first, q.second).let { (x, y) -> x.coerceIn(0f, 1f) to y.coerceIn(0f, 1f) }
 
 /** Una línea clara sobre otra oscura: se ve en cualquier foto. */
-private fun DrawScope.ring(o: Offset, r: Float) { drawCircle(Color.Black.copy(alpha = 0.45f), r, o, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, o, style = Stroke(1.5.dp.toPx())) }
+internal fun DrawScope.ring(o: Offset, r: Float) { drawCircle(Color.Black.copy(alpha = 0.45f), r, o, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, o, style = Stroke(1.5.dp.toPx())) }
 /** De dónde se copia. */
 private fun DrawScope.cross(o: Offset) { val r = 12.dp.toPx()
     for ((c, w) in listOf(Color.Black.copy(alpha = 0.6f) to 4.dp.toPx(), Color.White to 2.dp.toPx())) { drawLine(c, Offset(o.x - r, o.y), Offset(o.x + r, o.y), w); drawLine(c, Offset(o.x, o.y - r), Offset(o.x, o.y + r), w); drawCircle(c, r * 0.6f, o, style = Stroke(w)) } }

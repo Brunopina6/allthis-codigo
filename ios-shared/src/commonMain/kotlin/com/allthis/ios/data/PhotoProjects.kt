@@ -176,10 +176,10 @@ object PhotoProjects {
     /** El proyecto que dice [text], con sus archivos en [from], si se puede abrir y dibujar. Puede venir de fuera: nada se da por bueno. */
     private fun vet(text: String, from: String, stop: () -> Boolean): PhotoProject {
         val was = json.decodeFromString(PhotoProject.serializer(), text); val e = was.history.sane().current; val pages = listOfNotNull(e.layers)
-        ProjectFile.vet(pages); ProjectFile.sure(was.version <= VERSION && safeFile(was.file) && e.zones.all { it.photo?.safe != false } && pages.all(PhotoLayers::safe))
+        ProjectFile.vet(pages); ProjectFile.sure(was.version <= VERSION && safeFile(was.file) && e.zones.all { it.photo?.safe != false } && e.clones.all { it.patch?.safe != false } && pages.all(PhotoLayers::safe))
         val files = (listOf(was.file) + EditHistory(listOf(e)).photos).distinct(); ProjectFile.sure(files.all { ours(it) && AppDisk.exists("$from/$it") })
         val (w, h) = ProjectFile.main("$from/${was.file}", was.width, was.height, MAX_PIXELS); ProjectFile.halt(stop); ProjectFile.sure(hashOf("$from/${was.file}") == was.hash)
-        ProjectFile.fit(e.zones.mapNotNull { z -> z.photo?.let { ProjectFile.Pic("$from/${it.file}", it.w, it.h, MAX_PIXELS) } } + pages.flatMap { it.items }.mapNotNull { i -> i.file?.let { ProjectFile.Pic("$from/$it", i.fileW, i.fileH, MAX_PIXELS) } }, stop)
+        ProjectFile.fit(e.zones.mapNotNull { z -> z.photo?.let { ProjectFile.Pic("$from/${it.file}", it.w, it.h, MAX_PIXELS) } } + e.clones.mapNotNull { c -> c.patch?.let { ProjectFile.Pic("$from/${it.file}", it.fileW, it.fileH, MAX_PIXELS) } } + pages.flatMap { it.items }.mapNotNull { i -> i.file?.let { ProjectFile.Pic("$from/$it", i.fileW, i.fileH, MAX_PIXELS) } }, stop)
         // Medidas imposibles: mejor aquí que al abrir el editor.
         val edit = e.clamped(); val plan = PhotoGeometry.plan(w, h, edit); ProjectFile.sure(plan.width > 0 && plan.height > 0 && plan.width.toLong() * plan.height <= MAX_PIXELS * 4)
         return was.copy(width = w, height = h, history = EditHistory(listOf(edit)))
@@ -234,6 +234,13 @@ object PhotoProjects {
     fun path(id: String, file: String) = dir(id) + "/" + file
     private fun freshFile(ext: String) = ZonePhoto.PREFIX + Store.now() + "-" + (1000..9999).random() + "." + ext
 
+    /** Un relleno recién calculado: [png] sobre ese trozo de la foto. Null si no cabe. */
+    fun addPatch(id: String, png: ByteArray, w: Int, h: Int, x: Float, y: Float, width: Float, height: Float): PhotoPatch? {
+        if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return null
+        val f = freshFile("png"); if (!AppDisk.writeBytes(dir(id) + "/" + f, png)) { AppDisk.delete(dir(id) + "/" + f); return null }
+        return PhotoPatch(f, w, h, x, y, width, height)
+    }
+
     /** Una copia propia del logo [l] de «Mi estilo» para ponerlo en [id]. */
     fun addLogo(id: String, l: DesignImage): Result<ZonePhoto> {
         if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return Result.failure(IllegalStateException("Este proyecto ya no está."))
@@ -277,7 +284,7 @@ object PhotoProjects {
     fun dropBack(id: String, f: ZonePhoto) { if (safeId(id) && f.safe) AppDisk.delete(dir(id) + "/" + f.file) }
 
     /** Dice de dónde se lee cada foto de zona. En pequeño, de una copia reducida si le sobra detalle. */
-    fun sourced(p: PhotoProject, plan: RenderPlan, small: Boolean = false): RenderPlan = if (plan.photos.isEmpty()) plan else plan.copy(photos = plan.photos.map { u ->
+    fun sourced(p: PhotoProject, plan: RenderPlan, small: Boolean = false): RenderPlan = if (plan.photos.isEmpty() && plan.clones == null) plan else plan.copy(clones = plan.clones?.inside(dir(p.id)), photos = plan.photos.map { u ->
         val f = u.photo; val path = dir(p.id) + "/" + f.file; val less = PhotoGeometry.plan(f.w, f.h, PhotoEdit(), PROXY_SIDE); val copy = proxy(p.id, f.file)
         if (small && less.width < f.w && u.scale * f.w <= less.width && (PhotoEngine.size(copy) == less.width to less.height || AppDisk.exists(path) && PhotoEngine.render(path, less, 0.95f, copy) == null)) u.copy(path = copy, srcW = less.width, srcH = less.height)
         else u.copy(path = path)

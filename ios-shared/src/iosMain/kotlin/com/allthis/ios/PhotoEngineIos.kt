@@ -139,7 +139,8 @@ actual object PhotoEngine {
         val cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB) ?: return@autoreleasepool "Sin espacio de color sRGB."
         val pics = under.map { Strips(it, plan.width, plan.height, cs) }
         // De cada copia solo se dibuja el trozo donde se ha pintado.
-        val moved = plan.copies; val copies = moved.map { Strips(picture(src, it.plan), it.right - it.left, plan.height, cs, moved.size, it.left, it.top, it.bottom) }
+        val moved = plan.copies; val sheets = moved.map { c -> if (c.path == null) src else opened(c.path, c.plan) ?: run { CGColorSpaceRelease(cs); return@autoreleasepool RenderPlan.NO_PATCH } }
+        val copies = moved.mapIndexed { n, it -> Strips(picture(sheets[n], it.plan), it.right - it.left, plan.height, cs, moved.size, it.left, it.top, it.bottom) }
         if (copies.any { !it.ready }) { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para dibujar lo clonado a este tamaño." }
         if (pics.any { !it.ready }) { CGColorSpaceRelease(cs); return@autoreleasepool "No hay memoria para poner la otra foto a este tamaño." }
         val img = (plan.passes(out, multiplied = true, pics, copies) + listOfNotNull(plan.inked(multiplied = true))).takeIf { it.isNotEmpty() }?.let { l ->

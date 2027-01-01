@@ -357,6 +357,7 @@ internal fun PhotoTools(desk: LayerDesk, section: PhotoSection, act: PhotoToolAc
                     act.background?.let { StudioTool(Icons.Outlined.Wallpaper, "Fondo", "editor-grupo-fondo", says = "Quitar, desenfocar o cambiar el fondo", onClick = it) }
                     StudioTool(AllThisIcons.Swap, "Cambiar foto", "editor-grupo-otra-foto", com.allthis.ios.data.PhotoBacks.state.collectOnUi().value.adding == null, "Cambiar la foto de abajo y dejar las capas", onClick = act.ground)
                     StudioTool(AllThisIcons.MyLocation, "Zonas", "editor-grupo-zonas", says = "Ajustar solo una parte") { go("zonas") }
+                    StudioTool(Icons.Outlined.AutoFixHigh, "Borrar", "editor-grupo-borrar", says = "Borrar algo de la foto y rellenar el hueco") { go("borrar") }
                     StudioTool(Icons.Outlined.Approval, "Clonar", "editor-grupo-clonar", says = "Clonar: copiar una parte de la foto encima de otra") { go("clonar") }
                     StudioTool(Icons.Outlined.Details, "Detalle", "editor-grupo-detalle", says = "Nitidez y ruido") { act.effects(EffectSection.DETAIL) }
                 }

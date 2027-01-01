@@ -88,6 +88,11 @@ class ArchivoCapasTest {
         malo(truca(a, { it[capa] = ByteArray(50) }), "no es una imagen"); malo(truca(a, { it[capa] = File(FotoFicticia.archivo(300, 100)).readBytes() }), "otra medida"); malo(truca(a, { m -> m.texto { it.replace(capa, "../$capa") } }), "ruta dentro del texto")
         malo(truca(a, { m -> m.texto { it.replace("\"width\":640", "\"width\":64000") } }), "medida falsa"); malo(truca(a, { m -> m.texto { it.replace(Regex("\"hash\":\"\\w{4}"), "\"hash\":\"0000") } }), "otra huella")
         malo(truca(d, { m -> m.texto { it.replace(img, "../../$img") } }), "ruta en un diseño"); malo(truca(d, { m -> m.texto { it.replace("\"text\":\"Hola\"", "\"text\":\"Hola\",\"file\":\"../../datos.json\"") } }), "ruta en un texto"); malo(truca(d, { m -> m.texto { "{" } }), "texto roto")
+        // Un relleno de «Borrar» que dice medir otra cosa, o que está fuera de su carpeta.
+        val b = PhotoProjects.create(FotoFicticia.archivo(640, 480), "Borrada").getOrThrow(); val hueco = PhotoProjects.addPatch(b.id, File(FotoFicticia.archivo(200, 100)).let { f -> java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(javax.imageio.ImageIO.read(f), "png", it) }.toByteArray() }, 200, 100, 0.1f, 0.1f, 0.3f, 0.2f)!!
+        val c = hecho(PhotoProjects.pack(b.copy(history = b.history.push(PhotoEdit(clones = listOf(PhotoClone(0f, 0f, listOf(ZoneStroke(ZoneStroke.at(0.2f, 0.2f), 0.05f, 0f)), patch = hueco))))))); otro(); assertTrue(hueco.file in lee(c))
+        malo(truca(c, { m -> m.texto { it.replace("\"fileW\":200", "\"fileW\":20") } }), "relleno de otra medida"); malo(truca(c, { m -> m.texto { it.replace(hueco.file, "../${hueco.file}") } }), "relleno fuera"); malo(truca(c, { it.remove(hueco.file) }), "falta el relleno")
+        val bien = abre(truca(c, {})).getOrThrow(); PhotoProjects.delete(bien.id)
         // De una versión posterior se dice que lo es.
         no(abre(truca(a, {}, { it.replace("\"format\":1", "\"format\":2") })), "más nueva"); no(abre(truca(a, {}, { it.replace("\"version\":4", "\"version\":99") })), "más nueva"); no(abre(truca(a, {}, { it.replace("PHOTO", "VIDEO") })), "más nueva"); assertTrue(nada())
         assertTrue(abre(truca(a, {})).isSuccess, "sin trucar sí se abre") }

@@ -126,6 +126,7 @@ data class RenderPlan(val a: Double, val b: Double, val c: Double, val d: Double
 
     companion object {
         fun png(out: String) = out.endsWith(".png")
+        const val NO_PATCH = "No se puede leer un relleno de «Borrar». Deshaz ese paso o pulsa «Recuperar todo lo borrado»."
         const val NO_PHOTO = "No se puede leer la foto puesta en una zona. Quítala o elige otra."
     }
 
@@ -360,7 +361,7 @@ data class EditHistory(val states: List<PhotoEdit> = listOf(PhotoEdit()), val at
     /** Las fotos puestas en zonas o como capas que usa algún paso. */
     /** Las capas de cada paso que las lleve. */
     internal val pages: List<DesignPage> get() = states.mapNotNull { it.layers }
-    val photos: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.zones.mapNotNull { it.photo?.file } + e.layers?.items.orEmpty().flatMap { listOfNotNull(it.file, it.cut) } }
+    val photos: Set<String> get() = states.flatMapTo(mutableSetOf()) { e -> e.zones.mapNotNull { it.photo?.file } + e.clones.mapNotNull { it.patch?.file } + e.layers?.items.orEmpty().flatMap { listOfNotNull(it.file, it.cut) } }
 
     fun undo() = if (canUndo) copy(at = at - 1) else this
     fun redo() = if (canRedo) copy(at = at + 1) else this

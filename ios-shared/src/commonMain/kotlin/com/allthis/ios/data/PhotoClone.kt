@@ -13,11 +13,11 @@ import kotlin.math.roundToInt
 
 /** Lo pintado copiando desde la misma distancia: en cada sitio se ve lo que hay [dx] anchos a la derecha y [dy] altos más abajo en la foto original. */
 @Serializable
-data class PhotoClone(val dx: Float, val dy: Float, val strokes: List<ZoneStroke> = emptyList(), /** Solo en el archivo, como en [PhotoZone.marks]. */ val marks: List<Int> = emptyList()) {
+data class PhotoClone(val dx: Float, val dy: Float, val strokes: List<ZoneStroke> = emptyList(), /** Solo en el archivo, como en [PhotoZone.marks]. */ val marks: List<Int> = emptyList(), /** Algo borrado: donde se pintó se ve esta imagen en vez de la foto desplazada. */ val patch: PhotoPatch? = null) {
     fun clamped(): PhotoClone { fun ok(v: Float) = if (v.isNaN()) 0f else v.coerceIn(-1f, 1f) + 0f
-        return PhotoClone(ok(dx), ok(dy), strokes.take(ZoneStroke.LIMIT).map { it.clamped() }.filter { it.count > 0 }) }
+        return PhotoClone(if (patch == null) ok(dx) else 0f, if (patch == null) ok(dy) else 0f, strokes.take(ZoneStroke.LIMIT).map { it.clamped() }.filter { it.count > 0 }, patch = patch) }
     /** Cambia algo de la foto. */
-    val acts: Boolean get() = far(dx, dy) && strokes.any { !it.erase }
+    val acts: Boolean get() = (if (patch != null) patch.safe else far(dx, dy)) && strokes.any { !it.erase }
 
     companion object {
         /** Distancias por foto: cada una es otro dibujo de la foto al exportar. */
@@ -27,23 +27,29 @@ data class PhotoClone(val dx: Float, val dy: Float, val strokes: List<ZoneStroke
     }
 }
 
+/** La copia [file] de la carpeta del proyecto, con el hueco ya relleno: va sobre el trozo de la foto original que empieza en ([x], [y]) y mide [w] × [h], en partes de cada lado. */
+@Serializable
+data class PhotoPatch(val file: String, val fileW: Int, val fileH: Int, val x: Float, val y: Float, val w: Float, val h: Float) {
+    val safe: Boolean get() = ZonePhoto(file, fileW, fileH).safe && listOf(x, y, w, h).all { it in 0f..1f } && w > 0 && h > 0
+}
+
 /** Con [l] pintado desde esa distancia. Null si no cabe. */
 fun PhotoEdit.cloning(dx: Float, dy: Float, l: List<ZoneStroke>): PhotoEdit? {
     val c = clones.lastOrNull()
-    return if (c != null && c.dx == dx && c.dy == dy && c.strokes.size + l.size <= ZoneStroke.LIMIT) copy(clones = clones.dropLast(1) + c.copy(strokes = c.strokes + l))
+    return if (c != null && c.patch == null && c.dx == dx && c.dy == dy && c.strokes.size + l.size <= ZoneStroke.LIMIT) copy(clones = clones.dropLast(1) + c.copy(strokes = c.strokes + l))
     else if (clones.size < PhotoClone.LIMIT) copy(clones = clones + PhotoClone(dx, dy, l)) else null
 }
 
 /** Por donde pasa [l] vuelve a verse la foto. Null si en algún sitio no cabe. */
-fun PhotoEdit.restoring(l: List<ZoneStroke>, w: Int, h: Int): PhotoEdit? { val at = CloneMask.box(l, w, h) ?: return this
+fun PhotoEdit.restoring(l: List<ZoneStroke>, w: Int, h: Int, /** Solo lo borrado, o solo lo clonado. */ fills: Boolean = false): PhotoEdit? { val at = CloneMask.box(l, w, h) ?: return this
     val erase = l.map { if (it.erase) it else it.copy(erase = true) }
-    return copy(clones = clones.map { c -> if (CloneMask.box(c.strokes.filter { !it.erase }, w, h)?.meets(at) != true) c else if (c.strokes.size + l.size > ZoneStroke.LIMIT) return null else c.copy(strokes = c.strokes + erase) })
+    return copy(clones = clones.map { c -> if ((c.patch != null) != fills || CloneMask.box(c.strokes.filter { !it.erase }, w, h)?.meets(at) != true) c else if (c.strokes.size + l.size > ZoneStroke.LIMIT) return null else c.copy(strokes = c.strokes + erase) })
 }
 
 /** Lo que queda después de recuperar sobre [was]: sin los trazos que no han borrado nada ni las distancias borradas del todo. */
 fun PhotoEdit.settled(was: PhotoEdit, w: Int, h: Int): PhotoEdit { val old = was.clamped().clones
     return copy(clones = clones.mapIndexedNotNull { n, c -> if (c.strokes.none { it.erase }) return@mapIndexedNotNull c
-        val m = CloneMask.of(c, w, h); val o = old.getOrNull(n)?.takeIf { it.dx == c.dx && it.dy == c.dy && it != c && CloneMask.of(it, w, h, keep = false).same(m) }; (o ?: c).takeIf { m.seen } })
+        val m = CloneMask.of(c, w, h); val o = old.getOrNull(n)?.takeIf { it.dx == c.dx && it.dy == c.dy && it.patch == c.patch && it != c && CloneMask.of(it, w, h, keep = false).same(m) }; (o ?: c).takeIf { m.seen } })
 }
 
 /** Hay algo que copiar para [l] en una foto de [w] × [h]: el origen no cae todo fuera. El grosor va en partes del lado mayor; los puntos, de cada lado. */
@@ -51,9 +57,9 @@ fun copies(dx: Float, dy: Float, l: List<ZoneStroke>, w: Int, h: Int): Boolean {
     return l.any { s -> val rx = s.size * long / w; val ry = s.size * long / h; (0 until s.count).any { val x = s.points[it * 2] / ZoneStroke.UNIT.toFloat() + dx; val y = s.points[it * 2 + 1] / ZoneStroke.UNIT.toFloat() + dy; x > -rx && y > -ry && x < 1 + rx && y < 1 + ry } }
 }
 
-/** De dónde sale lo que se ve en ([x], [y]), en partes de la foto original: si ahí ya se ha clonado, del sitio del que se copió. */
+/** De dónde sale lo que se ve en ([x], [y]), en partes de la foto original: si ahí ya se ha clonado, del sitio del que se copió. Si lo último ahí es algo borrado, de ahí mismo: se copia el relleno. */
 fun PhotoEdit.origin(x: Float, y: Float, w: Int, h: Int): Pair<Float, Float> { val long = max(w, h).toDouble()
-    val c = clones.lastOrNull { it.acts && CloneMask.of(it, w, h).at(x * w / long, y * h / long) > 0.5f && x + it.dx in 0f..1f && y + it.dy in 0f..1f } ?: return x to y
+    val c = clones.lastOrNull { it.acts && CloneMask.of(it, w, h).at(x * w / long, y * h / long) > (if (it.patch != null) 0.05f else 0.5f) && x + it.dx in 0f..1f && y + it.dy in 0f..1f } ?: return x to y
     return x + c.dx to y + c.dy
 }
 
@@ -134,32 +140,45 @@ internal class CloneMask private constructor(private val w: Int, private val h: 
 }
 
 /** Un dibujo de la foto desplazada, [plan], y el trozo de él que hace falta: el resto no hay por qué dibujarlo. */
-class CloneShot(val plan: RenderPlan, val left: Int, val top: Int, val right: Int, val bottom: Int)
+class CloneShot(val plan: RenderPlan, val left: Int, val top: Int, val right: Int, val bottom: Int, /** De dónde se lee, si no es la misma foto. */ val path: String? = null)
 
 /** Lo clonado sobre un dibujo concreto. [clones]: los que se notan, de una foto de [srcW] × [srcH] píxeles. */
-class CloneMap private constructor(private val clones: List<PhotoClone>, private val srcW: Int, private val srcH: Int) {
-    /** Una vez por dibujo, aunque se miren dos veces. */
-    private val masks by lazy { clones.map { CloneMask.of(it, srcW, srcH) } }
+class CloneMap private constructor(private val clones: List<PhotoClone>, private val srcW: Int, private val srcH: Int, /** La carpeta de los rellenos. */ private val dir: String = "") {
+    fun inside(dir: String) = CloneMap(clones, srcW, srcH, dir)
     // A píxeles enteros: a medio píxel, la textura copiada saldría algo borrosa.
     private fun right(c: PhotoClone) = (c.dx * srcW).roundToInt().toDouble()
     private fun down(c: PhotoClone) = (c.dy * srcH).roundToInt().toDouble()
     /** Las columnas y filas del resultado que puede tocar [k]. Si algo queda detrás de la cámara, todas. */
-    private fun area(k: CloneMask, of: RenderPlan): IntArray { val lens = of.lens; val long = max(srcW, srcH).toDouble(); val w = of.width; val h = of.height; val (l, t, e, f) = k.reach; val q = listOf(l to t, e to t, e to f, l to f).map { (x, y) -> x * long to y * long }
+    private fun area(d: Draw, of: RenderPlan): IntArray { val lens = of.lens; val long = max(srcW, srcH).toDouble(); val w = of.width; val h = of.height; var (l, t, e, f) = d.mask.reach
+        // De un relleno que se copia, solo lo que cae en lo pintado.
+        d.over?.reach?.let { o -> l = max(l, o[0] - d.dx / long); t = max(t, o[1] - d.dy / long); e = min(e, o[2] - d.dx / long); f = min(f, o[3] - d.dy / long) }
+         val q = listOf(l to t, e to t, e to f, l to f).map { (x, y) -> x * long to y * long }
         if (q.any { (x, y) -> lens.w(x, y) < 0.02 }) return intArrayOf(0, 0, w, h)
         fun lo(v: Double, most: Int) = floor(v - 1).coerceIn(0.0, most.toDouble()).toInt()
         fun hi(v: Double, most: Int) = ceil(v + 1).coerceIn(0.0, most.toDouble()).toInt()
         val p = q.map { (x, y) -> lens.map(x, y) }; return intArrayOf(lo(p.minOf { it.first }, w), lo(p.minOf { it.second }, h), hi(p.maxOf { it.first }, w), hi(p.maxOf { it.second }, h))
     }
-    /** El mismo dibujo, con la foto desplazada: uno por cada distancia, con su color y sin nada encima. */
-    fun shots(of: RenderPlan): List<CloneShot> = clones.mapIndexed { n, c -> val x = right(c); val y = down(c); val a = area(masks[n], of)
-        CloneShot(of.copy(tx = of.tx - of.a * x - of.c * y, ty = of.ty - of.b * x - of.d * y, r = of.r - of.p * x - of.q * y, detail = null, zones = null, photos = emptyList(), fx = null, ink = null, clones = null), a[0], a[1], a[2], a[3]) }
+    /** Lo que se dibuja encima, en orden: la foto corrida [dx], [dy] píxeles, o el relleno [patch] igual de corrido, donde está pintado [mask]. [over]: no va por su cuenta, sino sobre el dibujo sin [over] que tiene delante, donde está ese relleno en el sitio del que se copia. */
+    private class Draw(val mask: CloneMask, val dx: Double, val dy: Double, val patch: PhotoPatch? = null, val over: CloneMask? = null)
+    /** Una vez por dibujo, aunque se miren dos veces. Lo copiado de un sitio ya borrado sale borrado, como se ve: si no, volvería lo que se quitó. */
+    private val draws by lazy { val masks = clones.map { CloneMask.of(it, srcW, srcH) }; val long = max(srcW, srcH); clones.flatMapIndexed { n, c -> val x = right(c); val y = down(c)
+        listOf(Draw(masks[n], x, y, c.patch)) + if (c.patch != null) emptyList() else (0 until n).mapNotNull { i -> val f = clones[i].patch ?: return@mapNotNull null; val a = masks[n].reach; val b = masks[i].reach
+            if (a[0] + x / long >= b[2] || a[2] + x / long <= b[0] || a[1] + y / long >= b[3] || a[3] + y / long <= b[1]) null else Draw(masks[n], x, y, f, masks[i]) } } }
+
+    /** Un dibujo por cada uno de [draws], con su color y sin nada encima. */
+    fun shots(of: RenderPlan): List<CloneShot> = draws.map { d -> val a = area(d, of); val x = d.dx; val y = d.dy
+        val far = of.copy(tx = of.tx - of.a * x - of.c * y, ty = of.ty - of.b * x - of.d * y, r = of.r - of.p * x - of.q * y, detail = null, zones = null, photos = emptyList(), fx = null, ink = null, clones = null)
+        val f = d.patch ?: return@map CloneShot(far, a[0], a[1], a[2], a[3]); val kx = f.w.toDouble() * srcW / f.fileW; val ky = f.h.toDouble() * srcH / f.fileH; val px = f.x.toDouble() * srcW; val py = f.y.toDouble() * srcH
+        CloneShot(far.copy(a = far.a * kx, b = far.b * kx, c = far.c * ky, d = far.d * ky, tx = far.tx + far.a * px + far.c * py, ty = far.ty + far.b * px + far.d * py, p = far.p * kx, q = far.q * ky, r = far.r + far.p * px + far.q * py, raw = RawLook()), a[0], a[1], a[2], a[3], "$dir/${f.file}") }
 
     /** [pics]: los dibujos de [shots], en su orden; de cada uno solo se lee su trozo. */
     fun pass(of: RenderPlan, pics: List<PixelRows>): PixelPass = object : PixelPass {
         override fun run(w: Int, h: Int, read: (Int, IntArray) -> Unit, write: (Int, IntArray) -> Unit) {
-            val m = of.lens.inverse().m; val long = max(srcW, srcH).toDouble(); val row = IntArray(w); val line = IntArray(w); val areas = masks.map { area(it, of) }
+            val m = of.lens.inverse().m; val long = max(srcW, srcH).toDouble(); val row = IntArray(w); val areas = draws.map { area(it, of) }
+            // Hasta dónde llegan los rellenos de cada uno, y una fila para él y para cada relleno.
+            val lasts = draws.indices.map { n -> var i = n; while (i + 1 < draws.size && draws[i + 1].over != null) i++; i }; val lines = Array(draws.indices.maxOf { lasts[it] - it } + 1) { IntArray(w) }
             for (y in 0 until h) { var open = false
-                for (n in clones.indices) { val a = areas[n]; if (y < a[1] || y >= a[3]) continue; val c = clones[n]; val dx = right(c); val dy = down(c); val k = masks[n]; var drawn = false
+                for (n in draws.indices) { if (draws[n].over != null) continue; val a = areas[n]; if (y < a[1] || y >= a[3]) continue; val c = draws[n]; val dx = c.dx; val dy = c.dy; val k = c.mask; val last = lasts[n]; var drawn = false
                     var until = a[0]; var x = a[0] - 1
                     while (++x < a[2]) {
                         // De tramo en tramo: una fila del resultado es una recta en la foto, también con perspectiva si no pasa por detrás de la cámara.
@@ -168,10 +187,13 @@ class CloneMap private constructor(private val clones: List<PhotoClone>, private
                         val px = x + 0.5; val py = y + 0.5; val z = m[6] * px + m[7] * py + m[8]; val sx = (m[0] * px + m[1] * py + m[2]) / z; val sy = (m[3] * px + m[4] * py + m[5]) / z
                         // Fuera de la foto no hay nada que copiar: ahí se queda lo que había.
                         if (sx + dx < 0 || sy + dy < 0 || sx + dx > srcW || sy + dy > srcH) continue
-                        val q = k.at(sx / long, sy / long); if (q <= 0f) continue
-                        if (!open) { read(y, row); open = true }; if (!drawn) { pics[n].row(y, line); drawn = true }
-                        val o = row[x]; val g = line[x]; fun mix(s: Int): Int { val v = (o shr s) and 255; return (v + (((g shr s) and 255) - v) * q + 0.5f).toInt() shl s }
-                        row[x] = (0xFF shl 24) or mix(16) or mix(8) or mix(0)
+                        var q = k.at(sx / long, sy / long); if (q <= 0f) continue
+                        // Lo borrado se tapa entero aunque el pincel acabe suave: asomaría lo que se quería quitar. Alrededor, el relleno es la misma foto.
+                        if (c.patch != null) q = min(1f, q * SOLID)
+                        if (!open) { read(y, row); open = true }; if (!drawn) { for (i in n..last) if (y >= areas[i][1] && y < areas[i][3]) pics[i].row(y, lines[i - n]); drawn = true }
+                        // Primero, lo que se ve en el sitio del que se copia, con lo borrado ya tapado; y eso, de una vez, con la fuerza del pincel. En dos veces asomaría con un pincel suave.
+                        var g = lines[0][x]; for (i in n + 1..last) { val r = areas[i]; if (x < r[0] || x >= r[2] || y < r[1] || y >= r[3]) continue; val s = min(1f, draws[i].over!!.at((sx + dx) / long, (sy + dy) / long) * SOLID); if (s > 0f) g = mixed(g, lines[i - n][x], s) }
+                        row[x] = mixed(row[x], g, q)
                     } }
                 if (open) write(y, row) }
         }
@@ -179,6 +201,10 @@ class CloneMap private constructor(private val clones: List<PhotoClone>, private
 
     companion object {
         private const val RUN = 32
+        private const val SOLID = 10f
+        /** De [o] a [g], opaco. */
+        private fun mixed(o: Int, g: Int, q: Float): Int { val r = (o shr 16) and 255; val v = (o shr 8) and 255; val b = o and 255
+            return (0xFF shl 24) or ((r + (((g shr 16) and 255) - r) * q + 0.5f).toInt() shl 16) or ((v + (((g shr 8) and 255) - v) * q + 0.5f).toInt() shl 8) or (b + ((g and 255) - b) * q + 0.5f).toInt() }
         /** Null si no hay nada que se note: tampoco si otra foto la tapa entera. */
         fun of(e: PhotoEdit, w: Int, h: Int): CloneMap? = if (e.cover >= 0) null else e.clones.filter { it.acts }.takeIf { it.isNotEmpty() }?.let { CloneMap(it, w, h) }
     }
