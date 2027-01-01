@@ -6,6 +6,7 @@
 - **Revisión independiente:** una pasada. Corregido: el clonado a 12 MP no llegaba a ir a tiras en iOS, que es lo que tenía que probar; la muestra de un guardado y su contorno daban bien aunque no se dibujaran; un trozo corrido unos puntos no se notaba. Los arreglos no tienen una segunda pasada.
 - **Sin probar aquí:** lo que busca solo el iPhone (personas y objetos), porque las fotos son cuadros de color.
 - **Finanzas:** la batería sobre `6ae097fe` dio 4.058 bien, 1 mal y 5 omitidas. La que fallaba leía mal la posición de un botón que queda justo fuera de la pantalla, según lo largo que sea el nombre del mes. Era la prueba, no la pantalla: corregida.
+- **Batería completa del PC sobre `0eac9808`:** 297 clases y 4.064 pruebas: 4.059 bien, 0 mal y 5 omitidas (red real, archivos reales y tres de capturas con fotos de muestra que no están en el repositorio). Es la primera limpia con M1–M6.
 
 ## 1-ene-2027 · Fotomontaje M6, tercera parte: más fondos, texturas y marcos (hecho en el PC; falta el iPhone)
 - **Recorrido:** en Diseño, «Fondo»: once fondos hechos y ocho motivos o texturas nuevos (ladrillos, espiga, escocés, renglones, madera, mármol, corcho y vaquero), con su color, intensidad, tamaño y, donde toca, otra disposición. En Foto: seis marcos (sello, paspartú, costura, esquinas talladas, pincelada y madera) y dos texturas (papel arrugado y pared vieja).
