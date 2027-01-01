@@ -1,5 +1,9 @@
 # Progreso
 
+## 1-ene-2027 · Batería completa con «Borrar» e «Igualar luz»
+- Sobre `74b7bafe`, en el PC: 298 clases descubiertas y ejecutadas, 4.099 pruebas, 4.094 bien, 0 mal y 5 omitidas (`redReal`, de la red; `archivosReales`, sin archivos; y tres de capturas).
+- Casos nuevos para el iPhone simulado: borrar (también con perspectiva, a 12 MP y desde su `.alledit`) e igualar la luz. En el PC pasan; en el simulador, pendientes de esta ejecución. El iPhone 13 Pro Max sigue pendiente.
+
 ## 1-ene-2027 · Fotomontaje: borrar algo y rellenar el hueco (hecho en el PC; falta el simulador y el iPhone)
 - **Recorrido:** en Foto, Retoque, «Borrar». Pintas lo que sobra, lo corriges con «Desmarcar» y pulsas «Borrar lo marcado». Es un solo paso: se deshace, se recupera con el pincel o entero, sale al exportar y va dentro del `.alledit`. También con mandos, sin arrastrar. El original no cambia.
 - **Cómo lo hace:** decide en pequeño qué trozos de alrededor encajan y los copia de la foto con su detalle. Lo calcula AllThis en el móvil, sin modelos ni internet.
