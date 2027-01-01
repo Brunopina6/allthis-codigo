@@ -104,6 +104,8 @@ interface VideoLab {
     fun exportOver(plan: VideoPlan, page: DesignPage, said: CaptionSheet? = null): CaseTake
     /** El color de la pantalla en un punto del archivo de [f], leído como al tocar su imagen en el editor. */
     fun picked(f: CaseFilm, t: Long, x: Float, y: Float): Long
+    /** El número dibujado en el fotograma de [f] que da [VideoEngine.frameAt] en [t]; -1 si no da ninguno. */
+    fun still(f: CaseFilm, t: Long): Int
     /** Guarda una foto donde [exportOver] busca las de su página. */
     fun photo(name: String, png: ByteArray)
     /** Falso si el sonido de la vista previa a otra velocidad no se puede leer aquí: entonces se dice, y solo se mira el del archivo. */
@@ -578,9 +580,11 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
         val over = plan(VideoEdit(listOf(clip(1, a, 0.0, 2.0).copy(volume = 0f)), tops = listOf(VideoTop(clip(1, c, 0.0, 1.0).copy(tone = cut), 1, s / 2)))); both("ecualizador, encima", over) { n, k, _ -> val x = k.sound ?: return@both tell(false, "$n: no tiene sonido"); val q = x.level(1300, s, 0.2); tell(near(q, of(cut, 1300), 1.0), "$n: 1300 Hz suena a ${q.db()} (tiene que ser ${of(cut, 1300).db()})") }
     }
 
+    /** Para reencuadrar se mira el fotograma justo: uno de al lado puede ser ya de otro plano. También el último, y a media duración de uno. */
+    private fun stills() { for ((f, l) in listOf(a to listOf(0, 1, 7, 29, 30, 44, 58, 59), mute to listOf(0, 31, 59))) { made.getOrPut(f.file) { lab.film(f) }; val seen = l.map { lab.still(f, it * s / 30) }; tell(seen == l, "fotograma exacto, ${f.file}: se piden $l y salen $seen") }; val mid = lab.still(a, 20 * s / 30 + s / 60); tell(mid == 20, "fotograma exacto, a medias del 20: sale $mid") }
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "quitar un color" to ::keyed, "máscaras" to ::masked, "sonido separado" to ::lifted, "puntos de volumen" to ::levelled, "ecualizador" to ::toned, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
+        val steps = listOf("control" to ::control, "fotograma exacto" to ::stills, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "quitar un color" to ::keyed, "máscaras" to ::masked, "sonido separado" to ::lifted, "puntos de volumen" to ::levelled, "ecualizador" to ::toned, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

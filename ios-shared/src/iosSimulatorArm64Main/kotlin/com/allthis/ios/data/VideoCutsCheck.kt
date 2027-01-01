@@ -27,6 +27,8 @@ import platform.CoreVideo.*
 import platform.Foundation.*
 import platform.darwin.*
 import platform.posix.usleep
+import androidx.compose.ui.graphics.decodeToImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -111,6 +113,8 @@ object VideoCutsCheck {
         override fun source(f: CaseFilm) = read(asset(f.file), null, null, null)
         override fun picked(f: CaseFilm, t: Long, x: Float, y: Float) = com.allthis.ios.ui.shoot("$dir/${f.file}", t) { true }.at(x, y)
 
+        override fun still(f: CaseFilm, t: Long): Int { val m = VideoEngine.frameAt("$dir/${f.file}", t, CaseFrame.W) { true }?.decodeToImageBitmap()?.toPixelMap() ?: return -1
+            return CaseFrame.of(t) { x, y -> m[(x * m.width).toInt(), (y * m.height).toInt()].let { c -> listOf(c.red, c.green, c.blue).map { (it * 255).roundToInt() } } }.number }
         override fun exportOver(plan: VideoPlan, page: DesignPage, said: CaptionSheet?): CaseTake { val (draw, no) = runBlocking { VideoLayerInk(createFontFamilyResolver()).ready("prueba", page, plan.width, plan.height, plan.shots.map { it.ids }.distinct(), said, plan.shots.map { it.moving }) }; return out(plan, draw ?: error("no se dibuja: $no")) }
         override fun photo(name: String, png: ByteArray) { val to = PhotoProjects.dir("prueba"); NSFileManager.defaultManager.createDirectoryAtPath(to, withIntermediateDirectories = true, attributes = null, error = null); check(AppDisk.writeBytes("$to/$name", png)) { "no se puede escribir $name" } }
         /** Solo datos: lo que ocupa exportar en 4K, sin nada encima y con dos vídeos 4K, una foto y una forma a la vez. Es la memoria del simulador: orienta, no dice si cabe en un iPhone. */
