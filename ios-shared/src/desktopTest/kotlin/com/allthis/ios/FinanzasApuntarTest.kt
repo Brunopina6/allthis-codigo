@@ -119,8 +119,9 @@ class FinanzasApuntarTest {
                 entero(rule.onNode(androidx.compose.ui.test.hasText(t, substring = true) and androidx.compose.ui.test.hasText("€", substring = true), useUnmergedTree = true), "«$t» al $l")
             // Nunca dos juegos a la vista: si está la barra, los selectores del formulario quedan por debajo de su borde (tapados).
             val bar = rule.onAllNodesWithTag("finanzas-apuntar").fetchSemanticsNodes().singleOrNull()
-            val chip = rule.onAllNodesWithText("Ingreso").fetchSemanticsNodes().firstOrNull { it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Selected) }
-            if (bar != null && chip != null) assertTrue(chip.boundsInRoot.top >= bar.boundsInRoot.top, "selectores y barra a la vez al $l")
+            val chip = listOf("Gasto", "Ingreso", "Devolución", "Transferencia").flatMap { rule.onAllNodesWithText(it).fetchSemanticsNodes() }.filter { it.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Selected) }.minByOrNull { it.positionInRoot.y }
+            // Con su sitio de verdad: lo que queda entero fuera de la pantalla dice 0 en boundsInRoot, y según lo largo que sea el nombre del mes pasa o no.
+            if (bar != null && chip != null) assertTrue(chip.positionInRoot.y >= bar.positionInRoot.y, "selectores y barra a la vez al $l")
             abajo(s)
             rule.onNodeWithTag("finanzas-apuntar").assertIsDisplayed()
             for (k in listOf("Gasto", "Ingreso")) entero(
