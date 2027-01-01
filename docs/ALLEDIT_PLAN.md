@@ -263,7 +263,7 @@ de App Store; el resto son extractos de buscador, porque su web no deja leerla. 
 | Vídeo | Estabilizar, cámara lenta suave, reducir ruido del sonido | Nada útil todavía | Investigar (§6) |
 | Vídeo | HDR, volumen por encima del 100 % | — | Investigar; hoy el HDR sale con color normal |
 | Foto | Retoque de retrato (piel, manchas) | Zonas de persona y pincel | Bloque 6, midiendo el resultado |
-| Foto | Collage: elegir varias y repartirlas solas | 6 plantillas de collage; huecos | M6 (§5). El recorte libre, en M2 |
+| Foto | Collage: elegir varias y repartirlas solas | 6 plantillas de collage; huecos | **Hecho en el PC** (M6, primera parte). El recorte libre, en M2 |
 | Diseño | Color, filtros y quitar el fondo de una foto **sin salir del diseño** | Todo el editor de foto | M1 y M3 (§5) |
 | Foto y diseño | Goma para borrar parte de un trazo (mezclas, dibujo a mano y QR, hechos en el PC) | Trazos guardados uno a uno | F2 (nueva) |
 | Diseño | Listas, y tamaño o letra distinta por palabra (color, negrita, cursiva, subrayado y resaltado por palabra, y texto en curva, hechos en el PC) | Dibujo de texto | F2 (nueva) |
@@ -437,7 +437,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |
 | Clonar | **Hecho en el PC** (M4), en la foto principal | En las fotos puestas encima; medirlo en el iPhone |
 | Borrar un objeto y rellenar con el entorno | No; quitar el fondo no rellena | Investigar |
-| Collages | **Parcial**: 6 plantillas | Elegir varias fotos y repartirlas, con separación y esquinas |
+| Collages | **Hecho en el PC**: 6 plantillas, y elegir hasta 20 fotos que se reparten solas en seis estilos, con separación, margen, esquinas y medida | Mira las medidas de las fotos, no lo que hay en ellas; medirlo en el iPhone |
 | Letras, pegatinas y formas | **Hecho**: 13 letras y hasta 10 propias; 282 pegatinas, 188 iconos | — |
 | Biblioteca de fondos, texturas, marcos | **Parcial**: 17 luces y texturas, 10 marcos, fondos con motivo, «Mi estilo» para logos, letras y estilos | Guardar recortes y fondos propios para usarlos en otros montajes |
 | Guardar con capas para seguir | **Hecho** dentro de la app: el proyecto se reabre entero | Un archivo con las capas para llevárselo a otro iPhone. Formato de Photoshop: investigar |
@@ -452,7 +452,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano; perspectiva con mandos y esquinas. **Falta:** el simulador y el iPhone | Color y perspectiva de la foto; sombras |
 | **M4** | **Hecho en el PC (1-ene):** pincel de clonar, con recuperar y con mandos. **Falta:** el simulador y el iPhone | Trazos |
 | **M5** | **Hecho en el PC (1-ene):** historial por capa, recuperar las quitadas y archivo `.alledit` con capas para llevárselo, en Foto y Diseño. **Falta:** en Vídeo; el simulador y el iPhone | Historial del proyecto; va junto a la entrega F3 |
-| **M6** | Collage repartido solo; guardar recortes y fondos propios; más fondos, texturas y marcos con uso real | Plantillas, huecos, «Mi estilo» |
+| **M6** | **Hecho en el PC (1-ene):** collage repartido solo. **Falta:** guardar recortes y fondos propios; más fondos, texturas y marcos con uso real | Plantillas, huecos, «Mi estilo» |
 
 En todas: el original no se toca, se guarda, se deshace, y lo exportado sale igual que la vista previa. Capturas a 320 y 430, con letra al 100 y al 200 %, y con fotos ficticias.
 El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un proyecto con recortes no lo abrirá una AllThis anterior, y tampoco lo tocará.
@@ -507,7 +507,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Borrar objetos y rellenar según el entorno | Investigar | Puede notarse en caras y dibujos regulares | §5.3 |
 | Historial de operaciones por capa | Hecho | En Foto y Diseño, no en Vídeo. Llega hasta donde llega «Deshacer» | M5 |
 | Exportar conservando capas | Hecho | Foto y Diseño, en un archivo `.alledit` que abre AllThis en otro iPhone. Vídeo, pendiente. Formato de Photoshop, investigar | M5 |
-| Collages | Parcial | 6 plantillas; falta repartir varias fotos solas | M6 |
+| Collages | Hecho en el PC | 6 plantillas y reparto solo de hasta 20 fotos; falta el iPhone | M6 |
 | Fuentes y pegatinas | Hecho | — | §4.2 |
 | Biblioteca de fondos, texturas, marcos y recursos propios | Parcial | Falta guardar recortes y fondos propios | M6 |
 | Medir tiempo, memoria y fluidez en el iPhone | Pendiente | Hace falta el iPhone de Bruno | §5.3 |

@@ -65,6 +65,9 @@ import com.allthis.ios.data.Designs
 import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.PhotoExport
 import com.allthis.ios.data.PhotoExporter
+import com.allthis.ios.data.PhotoPicker
+import com.allthis.ios.data.Store
+import com.allthis.ios.data.formatMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -77,7 +80,8 @@ fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> U
     var creating by rememberField(false)
     var toDelete by remember { mutableStateOf<DesignEntry?>(null) }
     var toRename by rememberField<DesignEntry?>(null)
-    val shelf by DesignShelf.state.collectOnUi()
+    val shelf by remember { DesignShelf.seen(); DesignShelf.state }.collectOnUi()
+    LaunchedEffect(shelf.created) { withContext(ui) { shelf.created?.let { DesignShelf.seen(); DesignShelf.look(it, null); open(it) } } }
     LaunchedEffect(shelf.changes) { withContext(ui) { list = withContext(Dispatchers.Default) { DesignProjects.list() } } }
 
     // Cómo ha acabado una exportación que siguió al salir del editor. Lo terminado se dice una vez.
@@ -102,6 +106,9 @@ fun DesignHomeScreen(open: (String) -> Unit, templates: () -> Unit, kit: () -> U
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton("Crear un diseño", { creating = true }, Modifier.fillMaxWidth().testTag("diseno-crear"), icon = AllThisIcons.Add)
                     SubtleButton("Empezar con una plantilla", templates, Modifier.fillMaxWidth().testTag("diseno-plantillas"), icon = AllThisIcons.Image)
+                    SubtleButton("Collage con varias fotos", { DesignShelf.collage(main) { "Collage · ${formatMillis(Store.now())}" } }, Modifier.fillMaxWidth().testTag("diseno-collage"), enabled = shelf.adding == null, icon = AllThisIcons.Photo)
+                    if (shelf.collaging) Text(gathering(shelf), style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-collage-trayendo"))
+                    if (shelf.collaging && shelf.receiving) SubtleButton("Cancelar", { PhotoPicker.cancel() }, Modifier.testTag("diseno-collage-cancelar"))
                     SubtleButton("Crear un logo", logo, Modifier.fillMaxWidth().testTag("diseno-logo"), icon = AllThisIcons.Edit)
                     SubtleButton("Mi estilo", kit, Modifier.fillMaxWidth().testTag("diseno-mi-estilo"), icon = AllThisIcons.Star)
                     Text("Carteles, invitaciones, publicaciones, presentaciones y documentos con textos, fotos y formas. Todo se queda en este iPhone.", style = MaterialTheme.typography.bodyMedium, color = AllThisColors.InkSoft)

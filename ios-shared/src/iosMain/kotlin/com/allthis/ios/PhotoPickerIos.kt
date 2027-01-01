@@ -10,6 +10,7 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
 import platform.PhotosUI.PHPickerConfiguration
 import platform.PhotosUI.PHPickerConfigurationAssetRepresentationModeCurrent
+import platform.PhotosUI.PHPickerConfigurationSelectionOrdered
 import platform.PhotosUI.PHPickerFilter
 import platform.PhotosUI.PHPickerResult
 import platform.PhotosUI.PHPickerViewController
@@ -46,6 +47,39 @@ internal actual object PhotoPicker {
         delegate = d
         picker.delegate = d
         top.presentViewController(picker, animated = true, completion = null)
+    }
+
+    private var manyDelegate: Many? = null
+
+    actual fun pickMany(limit: Int, onStart: (Int) -> Unit, onResult: (List<String>, List<String>) -> Unit) {
+        val top = BackupFiles.top() ?: return onResult(emptyList(), listOf(NO_PICKER))
+        val config = PHPickerConfiguration().apply {
+            filter = PHPickerFilter.imagesFilter; selectionLimit = limit.toLong(); selection = PHPickerConfigurationSelectionOrdered
+            preferredAssetRepresentationMode = PHPickerConfigurationAssetRepresentationModeCurrent
+        }
+        cancelled = false
+        val d = Many(onStart) { l, err -> manyDelegate = null; progress = null; onResult(l, err) }
+        manyDelegate = d
+        top.presentViewController(PHPickerViewController(configuration = config).apply { delegate = d }, animated = true, completion = null)
+    }
+
+    private class Many(val onStart: (Int) -> Unit, val done: (List<String>, List<String>) -> Unit) : NSObject(), PHPickerViewControllerDelegateProtocol {
+        /** Quien trae la de ahora. */
+        private var one: Delegate? = null
+        override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
+            picker.dismissViewControllerAnimated(true, completion = null)
+            val items = didFinishPicking.mapNotNull { (it as? PHPickerResult)?.itemProvider }; if (items.isEmpty()) return done(emptyList(), emptyList())
+            onStart(items.size); next(items, 0, emptyList(), emptyList())
+        }
+
+        /** Una detrás de otra: varias a la vez llenarían la memoria y el disco. */
+        private fun next(l: List<NSItemProvider>, i: Int, have: List<String>, bad: List<String>) {
+            if (cancelled) { have.forEach(PhotoExport::discard); return done(emptyList(), emptyList()) }
+            if (i == l.size) return done(have, bad)
+            val a = PhotoArrival(l[i].registeredTypeIdentifiers.mapNotNull { it as? String }, false, ::rawExtension)
+            if (a.now == null) return next(l, i + 1, have, bad + a.nothing)
+            one = Delegate(false, {}) { path, err -> next(l, i + 1, if (path == null) have else have + path, if (path == null) bad + (err ?: a.missing) else bad) }.also { it.bring(l[i], a) }
+        }
     }
 
     private var fileDelegate: FileDelegate? = null
@@ -88,7 +122,7 @@ internal actual object PhotoPicker {
         }
 
         /** Trae lo que toque de [a]; si no sirve, lo siguiente. */
-        private fun bring(item: NSItemProvider, a: PhotoArrival) {
+        fun bring(item: NSItemProvider, a: PhotoArrival) {
             val (type, ext) = a.now ?: return done(null, a.nothing)
             progress = item.loadFileRepresentationForTypeIdentifier(type) { url: NSURL?, _: NSError? ->
                 // iOS borra su archivo al salir de aquí: se copia ya, a una carpeta que la limpieza de temporales reconoce.

@@ -20,7 +20,13 @@ internal object DesignShelf {
         /** La foto y por qué no se ha podido hacer un diseño con ella: se dice donde se eligen las plantillas. */
         val photoNews: Pair<String, String>? = null,
         /** Diseño cuya página se está guardando como logo, y lo último que se guardó de cada uno: la página y el archivo. */
-        val keeping: String? = null, val kept: Map<String, Pair<DesignPage, String>> = emptyMap())
+        val keeping: String? = null, val kept: Map<String, Pair<DesignPage, String>> = emptyMap(),
+        /** Cuántas fotos vienen para un collage, y el que se acaba de crear, para abrirlo si la pantalla sigue ahí. */
+        val gathering: Int = 0, val created: String? = null) {
+        val collaging: Boolean get() = adding == COLLAGE
+    }
+    /** Ocupa el sitio del diseño que espera foto mientras se hace un collage: ningún diseño se llama así. */
+    private const val COLLAGE = "collage"
 
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(State())
@@ -59,9 +65,33 @@ internal object DesignShelf {
     fun sayList(text: String?) = _state.update { it.copy(listMessage = text) }
     fun changed() = _state.update { it.copy(changes = it.changes + 1) }
 
+    /** Diseños que se abren por «Repartir». */
+    private val spreads = mutableSetOf<String>()
+    fun takeSpread(id: String): Boolean = spreads.remove(id)
+    fun seen() = _state.update { it.copy(created = null) }
+
+    /** Se eligen varias fotos y se crea con ellas un diseño ya repartido. */
+    fun collage(ui: CoroutineContext, name: () -> String) {
+        if (_state.value.adding != null || _state.value.receiving || PhotoShelf.state.value.receiving || PhotoBacks.state.value.receiving) return sayList("Ya se está trayendo otra foto. Espera a que termine.")
+        sayList(null)
+        PhotoPicker.pickMany(Collages.MOST, { n -> _state.update { it.copy(adding = COLLAGE, receiving = true, gathering = n) } }) { paths, lost ->
+            if (paths.isEmpty()) { _state.update { it.copy(adding = null, receiving = false, gathering = 0, listMessage = lostPhotos(lost)) }; return@pickMany }
+            _state.update { it.copy(adding = COLLAGE, receiving = false) }
+            work.launch(ui) {
+                val r = try { PhotoRenders.one { DesignProjects.collage(name(), Designs.sizes[1], paths) } } catch (e: Exception) { Result.failure(IllegalStateException("No se ha podido hacer el collage. Tus fotos no han cambiado.")) }
+                paths.forEach(PhotoExport::discard)
+                val p = r.getOrNull()?.first; val x = r.exceptionOrNull(); val out = lostPhotos(lost + (r.getOrNull()?.second ?: (x as? DesignProjects.NoneFit)?.why).orEmpty())
+                val one = if (p != null && p.page.items.size < 2) "Con una sola foto no hay nada que repartir: puedes poner más en «Añadir»." else null
+                val news = listOfNotNull(out, one, x?.message.takeIf { x !is DesignProjects.NoneFit }).joinToString(" ").ifEmpty { null }
+                if (p != null) { if (one == null) spreads += p.id; say(p.id, news) }
+                _state.update { it.copy(adding = null, gathering = 0, created = p?.id, listMessage = if (p == null) news else listOfNotNull("Collage creado: ${p.name}.", out).joinToString(" "), changes = it.changes + 1) }
+            }
+        }
+    }
+
     /** [into]: dónde va la foto. */
     fun pick(id: String, ui: CoroutineContext, into: DesignSpot? = null) {
-        if (_state.value.receiving || PhotoShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        if (_state.value.receiving || _state.value.collaging || PhotoShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null)
         PhotoPicker.pick(false, { _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             if (path == null) { _state.update { it.copy(adding = null, receiving = false) }; say(id, err); return@pick }
@@ -94,7 +124,7 @@ internal object DesignShelf {
             editor != null -> { editor(img, into); null }
             else -> { PhotoExporter.edited(id); DesignProjects.placeImage(id, img, into) }
         } ?: img?.takeIf { it.file.endsWith(".tif") }?.let { "Si ese TIFF tiene partes transparentes, salen en blanco. Para conservarlas, usa un PNG." }
-        _state.update { it.copy(adding = null, changes = it.changes + 1) }
+        _state.update { it.copy(adding = it.adding.takeIf { a -> a != id }, changes = it.changes + 1) }
         // De un diseño ya borrado no hay nada que decir.
         if (problem != null && DesignProjects.exists(id)) say(id, problem)
     }
@@ -114,7 +144,7 @@ internal object DesignShelf {
     /** Añade un logo a «Mi estilo». El aviso, si lo hay, va con el nombre de su carpeta. */
     fun pickLogo(ui: CoroutineContext) {
         val id = DesignKit.ID
-        if (_state.value.adding != null || PhotoShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
+        if (_state.value.adding != null || _state.value.receiving || PhotoShelf.state.value.receiving || PhotoBacks.state.value.receiving) return say(id, "Ya se está trayendo otra foto. Espera a que termine.")
         say(id, null)
         PhotoPicker.pick(false, { _state.update { it.copy(adding = id, receiving = true) } }) { path, err ->
             if (path == null) { _state.update { it.copy(adding = null, receiving = false) }; say(id, err); return@pick }

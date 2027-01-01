@@ -1,5 +1,13 @@
 # Progreso
 
+## 1-ene-2027 · Fotomontaje M6, primera parte: collage que se reparte solo (hecho en el PC)
+- **Recorrido:** AllEdit → «Más» → «Collage», o «Collage con varias fotos» en el Estudio de diseño. Se eligen hasta 20 fotos y se abre un diseño de 1080 × 1350 con ellas colocadas. También en cualquier diseño con dos fotos o más: «Editar» → «Repartir las fotos», todas o solo las elegidas.
+- **Qué se cambia:** seis estilos (mosaico, filas, columnas, una grande, iguales y sueltas), hasta seis colocaciones de cada uno, qué foto va en cada sitio, separación, margen, esquinas y medida. Todo se deshace.
+- **Cómo se hace:** busca el reparto que menos recorta según las medidas de cada foto; no mira lo que hay en ellas. No crea otro tipo de proyecto: son fotos normales de Diseño. El diseño se escribe una sola vez, al final, y si alguna foto no entra se dice cuántas y por qué.
+- **Pruebas:** `CollageTest`, 12: ninguna se sale ni se pisa con 1 a 20 fotos, separar no cambia la colocación, originales idénticos, cancelar, fotos dañadas, deshacer y volver a abrir. Aparte, las cinco clases del fotomontaje que no van en la tanda, el bloqueo y la arquitectura, sin fallos. Tanda del editor: 86 clases bien y compilación de iOS (iPhone y simulador) sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %, con paisajes inventados.
+- **Revisión independiente:** dos pasadas. Corregido lo serio de la primera: al mover la separación podía saltar a otra colocación, y tras deshacer o volver a abrir el panel enseñaba valores que no eran. La segunda, sin fallos graves; sus ocho avisos, corregidos sin una tercera pasada.
+- **Límites:** lo fijado, lo recortado y lo puesto en perspectiva no se mueve. Las fotos ocupan toda la página y pueden tapar un texto: se avisa. Un RAW entra en su versión normal. En páginas de pocos píxeles con muchas fotos pueden pisarse. Si iOS cierra la app justo mientras se guarda puede quedar un diseño que no se abre; las fotos originales no se tocan. Falta ver en el iPhone el selector de varias fotos, las de iCloud, el tiempo y la memoria con 20 fotos.
+
 ## 1-ene-2027 · Fotomontaje M5, segunda parte: un archivo con las capas (hecho en el PC; falta el iPhone)
 - **Recorrido:** en AllEdit, «…» de una foto o de un diseño → «Guardar con capas» → un aviso de lo que lleva → la hoja de compartir con un archivo `.alledit`. En otro iPhone: carpeta de arriba → «Un proyecto de AllEdit», o abrirlo con AllThis desde otra app y «Abrir en AllEdit» en Recibido. Se puede cancelar.
 - **Qué lleva:** el proyecto como está ahora, con sus fotos enteras (también lo recortado o tapado, y su ubicación), los recortes y las letras propias. **Va sin cifrar**, y se avisa antes. No lleva los pasos anteriores ni las fotos ya quitadas.

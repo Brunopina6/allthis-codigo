@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +51,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import com.allthis.ios.OverrideBack
+import com.allthis.ios.data.spreadable
 import com.allthis.ios.data.CutClip
 import com.allthis.ios.data.DesignHistory
 import com.allthis.ios.data.DesignArc
@@ -141,7 +144,8 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     var looking by remember(id) { mutableStateOf(DesignShelf.looking(id)) }
     fun look(from: DesignShelf.Look?) { looking = from; DesignShelf.look(id, from) }
     /** Un diseño por rellenar (viene de una plantilla) empieza por la lista de lo que hay que cambiar. */
-    var tab by rememberField(if (base().items.any { it.empty || it.room > 0 }) "objeto" else "anadir", false, id)
+    val arranging = remember(id) { DesignShelf.takeSpread(id) }
+    var tab by rememberField(if (arranging) "repartir" else if (base().items.any { it.empty || it.room > 0 }) "objeto" else "anadir", false, id)
     var tool by rememberField(ItemTool.CONTENT, false, id)
     var writing by remember(id) { mutableStateOf(draft?.let { d -> base().item(d.item).let { i -> Writing(i?.id, i?.text.orEmpty(), d.text) } }) }
     /** Se está eligiendo un elemento del catálogo. */
@@ -169,8 +173,8 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     /** Guarda [h] y quita los avisos de lo anterior, que ya no serían ciertos. */
     fun keep(h: DesignHistory) {
         val was = project.history.pages
-        // Lo que dura cada página y cómo entra solo cuenta para el vídeo.
-        fun seen(l: List<DesignPage>) = if (PhotoExporter.video) l else l.map { it.copy(time = null, pass = null) }
+        // Lo que dura cada página y cómo entra solo cuenta para el vídeo; cómo se repartieron las fotos, para nada de lo que sale.
+        fun seen(l: List<DesignPage>) = l.map { if (PhotoExporter.video) it.copy(collage = null) else it.copy(time = null, pass = null, collage = null) }
         val new = seen(h.pages); val old = seen(was); if (new != old) PhotoExporter.edited(id, ((new - old.toSet()) + (old - new.toSet())).map { it.pid }.toSet())
         pageNews = null; DesignShelf.say(id, null); store(project.copy(history = h, updatedAt = Store.now()))
     }
@@ -381,11 +385,13 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                         val fixed = if (project.pages.any { p -> p.items.any { it.locked && it.kind != DesignKind.IMAGE } }) " Lo fijado se queda como está." else ""
                         DesignShelf.say(id, (if (project.history == was) "No hay nada que cambiar con tu estilo." else "Tu estilo ya está puesto. Con Deshacer vuelve como estaba.") + fixed)
                     }, Modifier.padding(horizontal = 12.dp).testTag("diseno-poner-estilo"), icon = AllThisIcons.Star)
+                    if (page.spreadable().count { selected.isEmpty() || it.id in selected } > 1) SubtleButton(if (selected.isEmpty()) "Repartir las fotos" else "Repartir las fotos elegidas", { commit(); tab = "repartir" }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-repartir"), icon = Icons.Outlined.AutoAwesomeMosaic)
                     // Para rellenar una plantilla de varias páginas sin salir de la lista.
                     if (selected.isEmpty() && at < pages.lastIndex) SubtleButton("Seguir con la página ${at + 2}", { see(at + 1) }, Modifier.padding(horizontal = 12.dp).testTag("diseno-pagina-siguiente"), icon = AllThisIcons.ChevronRight)
                     if (page.items.any { it.id in selected }) SubtleButton("Llevar a otra página", { commit(); carrying = true }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-llevar"), icon = AllThisIcons.Files)
                     if (selected.isNotEmpty() && page.items.any { it.kind != DesignKind.SHAPE && !it.locked }) SubtleButton("Ver todos los textos y fotos", { selected = emptySet(); several = false }, Modifier.padding(horizontal = 12.dp).testTag("diseno-ver-lista"))
                     }
+                    "repartir" -> SpreadPanel(page, selected.takeIf { base().spreadable().count { i -> i.id in it } > 1 } ?: emptySet(), pages.size == 1, { f -> now(f) }, { f -> live = f(live ?: base()) }) { commit() }
                     "capas" -> LayersPanel(page, selected, { pick(it, whole = false) }, { i, up -> now { it.order(i, up) } }, gone = { val h = project.history; GonePanel(id, remember(h, shown) { h.past(shown).gone() }, room = true, { project.history }) { g -> now { it.bring(g) }; true } }) { i -> now { p -> p.edit(i) { it.copy(locked = !it.locked) } } }
                     "fondo" -> { BackgroundPanel(page, base(), used, { f -> live = f(live ?: base()) }) { commit() }
                         if (pages.size > 1) SubtleButton("Poner este fondo en todas las páginas", { turn(null) { it.push(it.pages.withBackground(base()), here()) } }, Modifier.padding(horizontal = 12.dp).testTag("diseno-fondo-todas"), enabled = pages.withBackground(page) != pages)

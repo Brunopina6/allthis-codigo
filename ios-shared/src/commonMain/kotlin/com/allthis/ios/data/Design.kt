@@ -188,7 +188,9 @@ data class DesignPage(val width: Int, val height: Int, val background: Long? = 0
     /** Lo que se ve en el vídeo del diseño, en partes de [VideoTime.SECOND]; null, lo de siempre ([DesignMovie.PAGE]). */
     val time: Long? = null,
     /** Cómo entra en el vídeo, mientras sale la anterior; null, de golpe. En la primera no cuenta. */
-    val pass: VideoPass? = null) {
+    val pass: VideoPass? = null,
+    /** Cómo se repartieron sus fotos la última vez. Solo para el panel: lo que se ve son los sitios de cada una. */
+    val collage: CollageLook? = null) {
     fun item(id: Int?) = items.firstOrNull { it.id == id }
     /** Nombre de cada objeto; los que se llaman igual van numerados, para distinguirlos sin verlos. */
     fun titles(): Map<Int, String> = items.groupBy { it.title() }.flatMap { (t, l) -> l.sortedBy { it.id }.mapIndexed { n, i -> i.id to if (l.size == 1) t else "$t, ${n + 1} de ${l.size}" } }.toMap()

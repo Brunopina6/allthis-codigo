@@ -34,7 +34,9 @@ internal expect object PhotoPicker {
     fun pick(raw: Boolean, onStart: () -> Unit, onResult: (String?, String?) -> Unit)
     /** Lo mismo con un archivo de la app Archivos, RAW o no. */
     fun pickFile(onResult: (String?, String?) -> Unit)
-    /** Deja de traer la foto elegida. */
+    /** Varias fotos, en el orden en que se eligen, y su versión normal si son RAW. [onStart]: cuántas vienen. Llegan las que se han podido traer y, aparte, el motivo de cada una de las demás. Al cancelar no llega ninguna. */
+    fun pickMany(limit: Int, onStart: (Int) -> Unit, onResult: (List<String>, List<String>) -> Unit)
+    /** Deja de traer lo elegido. */
     fun cancel()
 }
 
@@ -60,6 +62,10 @@ internal class PhotoArrival(types: List<String>, private val want: Boolean, raw:
     /** Fotos no ha dado nada. */
     val missing: String get() = if (now?.second in PhotoFormats.raws) "Fotos no ha entregado ese RAW. Si está en iCloud, hace falta conexión. También puedes guardarlo en Archivos y abrirlo desde ahí." else "No se ha podido traer esa foto. Si está en iCloud, hace falta conexión."
 }
+
+/** Lo que hay que decir de las fotos que no han entrado, por sus motivos. */
+internal const val NO_PICKER = "No se puede abrir el selector ahora. Vuelve a intentarlo."
+internal fun lostPhotos(why: List<String>): String? = if (why.isEmpty()) null else if (why == listOf(NO_PICKER)) NO_PICKER else (if (why.size == 1) "Una foto no ha entrado. " else "${why.size} fotos no han entrado. ") + why.distinct().joinToString(" ")
 
 internal const val RAW_UNREADABLE = "Este iPhone no puede abrir el RAW de esa foto y se ha abierto su versión normal: está en tus proyectos."
 internal const val RAW_AS_NORMAL = "Fotos no ha entregado el RAW de esa foto y se ha abierto su versión normal: está en tus proyectos. Para revelar el RAW, guárdalo en Archivos desde Fotos y ábrelo desde ahí."

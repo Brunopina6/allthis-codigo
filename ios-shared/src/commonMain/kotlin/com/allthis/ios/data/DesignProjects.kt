@@ -76,6 +76,24 @@ object DesignProjects {
         return no("No se ha podido guardar el diseño (¿falta espacio?). La foto no ha cambiado.")
     }
 
+    /**
+     * Un diseño con las fotos [temps] repartidas según [look], y por qué no ha entrado cada una de las que faltan. Como [createWith]: se escribe una sola vez,
+     * al final. Fuera del hilo principal.
+     */
+    fun collage(name: String, size: DesignSize, temps: List<String>, look: CollageLook = CollageLook(), now: Long = Store.now()): Result<Pair<DesignProject, List<String>>> {
+        cleanHalf()
+        val (got, bad) = temps.map { bring(HALF, it) }.partition { it.isSuccess }; val why = bad.map { it.exceptionOrNull()?.message ?: "No se puede leer esa imagen." }
+        if (got.isEmpty()) return Result.failure(NoneFit(why))
+        val photos = got.map { it.getOrThrow() }; val blank = DesignPage(size.width, size.height)
+        val p = fresh(name, listOf(photos.fold(blank) { q, i -> q.plus(Designs.image(q, i.file, i.width, i.height)) }.spread(look)), now)
+        if (photos.all { AppDisk.move(path(HALF, it.file), path(p.id, it.file)) } && write(p).isSuccess) return Result.success(p to why)
+        cleanHalf(); delete(p.id)
+        return Result.failure(IllegalStateException("No se ha podido guardar el collage (¿falta espacio?). Tus fotos no han cambiado."))
+    }
+
+    /** Ninguna foto ha servido. [why]: el motivo de cada una. */
+    class NoneFit(val why: List<String>) : IllegalStateException(lostPhotos(why) ?: "No hay fotos.")
+
     /** Donde se junta lo que hace falta antes de escribir un diseño. */
     private const val HALF = "copia-a-medias"
     private fun cleanHalf() = AppDisk.list(dir(HALF)).forEach { AppDisk.delete(it.path) }
@@ -120,7 +138,7 @@ object DesignProjects {
             if (Designs.sizeProblem(p.width, p.height) != null || p.items.map { it.id }.let { ids -> ids.toSet().size != ids.size }) return null
             if (p.items.any { i -> i.kind == DesignKind.IMAGE && !i.empty && (!safeFile(i.file!!) || i.fileW <= 0 || i.fileH <= 0 || i.cut?.let(PhotoCuts::safe) == false) }) return null
             if (p.items.any { it.own?.safe == false }) return null
-            p.copy(items = p.items.map(Designs::sane), time = p.time?.coerceIn(DesignMovie.LEAST, DesignMovie.MOST), pass = p.pass?.clamped())
+            p.copy(items = p.items.map(Designs::sane), time = p.time?.coerceIn(DesignMovie.LEAST, DesignMovie.MOST), pass = p.pass?.clamped(), collage = p.collage?.sane())
         }
         return h.copy(states = pages)
     }

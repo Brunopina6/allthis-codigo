@@ -102,7 +102,7 @@ data class DesignHistory(val states: List<DesignPage>, val index: Int = 0, val s
 internal val DesignPage.weight: Int get() = items.sumOf { it.trace?.weight ?: 0 }
 
 /** Otra página en blanco con la medida y el fondo de esta. */
-fun DesignPage.blank() = copy(items = emptyList(), pass = null)
+fun DesignPage.blank() = copy(items = emptyList(), pass = null, collage = null)
 
 /** Todas con lo que dura [from] en el vídeo. */
 fun List<DesignPage>.withTime(from: DesignPage) = map { it.copy(time = from.time) }

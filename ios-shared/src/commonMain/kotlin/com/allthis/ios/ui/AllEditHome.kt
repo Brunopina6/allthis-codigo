@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.DashboardCustomize
@@ -132,7 +133,7 @@ private class Shortcut(val label: String, val icon: ImageVector, val tag: String
 @Composable
 internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     val ui = LocalUiContext.current; val main = mainContext(); val big = LocalDensity.current.fontScale >= 1.4f
-    val photos by remember { PhotoShelf.seen(); PhotoShelf.state }.collectOnUi(); val videos by remember { VideoShelf.seen(); VideoShelf.state }.collectOnUi(); val designs by DesignShelf.state.collectOnUi()
+    val photos by remember { PhotoShelf.seen(); PhotoShelf.state }.collectOnUi(); val videos by remember { VideoShelf.seen(); VideoShelf.state }.collectOnUi(); val designs by remember { DesignShelf.seen(); DesignShelf.state }.collectOnUi()
     val lists = remember { mutableStateOf<Map<StudioKind, List<StudioItem>>>(emptyMap()) }
     @Composable fun read(kind: StudioKind, changes: Int) = LaunchedEffect(kind, changes) { withContext(ui) { val l = withContext(Dispatchers.Default) { Studio.list(kind) }; lists.value = lists.value + (kind to l) } }
     read(StudioKind.PHOTO, photos.changes); read(StudioKind.VIDEO, videos.changes); read(StudioKind.DESIGN, designs.changes)
@@ -147,7 +148,9 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     LaunchedEffect(photos.created) { withContext(ui) { photos.created?.let { PhotoShelf.seen(); StudioStart.made(it); go(Screen.PhotoProject(it)) } } }
     LaunchedEffect(videos.created) { withContext(ui) { videos.created?.let { VideoShelf.seen(); StudioStart.made(it); go(Screen.VideoProject(it)) } } }
 
-    val busy = photos.receiving || photos.creating || videos.busy
+    LaunchedEffect(designs.created) { withContext(ui) { designs.created?.let { DesignShelf.seen(); go(projectScreen(StudioKind.DESIGN, it)) } } }
+
+    val busy = designs.collaging || photos.receiving || photos.creating || videos.busy
     fun photo(t: StudioTool? = null, files: Boolean = false) { StudioStart.choose(t); val name = { "Foto · ${formatMillis(Store.now())}" }; if (files) PhotoShelf.pickFile(main, name) else PhotoShelf.pick(main, name) }
     fun video(t: StudioTool? = null, files: Boolean = false) { StudioStart.choose(t); VideoShelf.pick(null, files, main) { "Vídeo · ${formatMillis(Store.now())}" } }
 
@@ -165,7 +168,7 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     val fourth = if (PhotoFinder.available) StudioTool.CUTOUT else StudioTool.ZONES
     val first = listOf(StudioTool.CROP, StudioTool.FILTERS, StudioTool.EFFECTS, fourth, StudioTool.SPEED, StudioTool.FRAMES).map(::tool) + Shortcut("Varias fotos", Icons.Outlined.Collections, "alledit-varias") { go(Screen.PhotoEditor) }
     val rest = (listOf(StudioTool.TEXT, StudioTool.STICKERS, StudioTool.COLOR, StudioTool.TILT, StudioTool.DETAIL, StudioTool.ZONES).filter { it != fourth } + listOf(StudioTool.JOIN, StudioTool.MUSIC, StudioTool.SHAPE) + listOfNotNull(StudioTool.GRADE.takeIf { VideoEngine.paints })).map(::tool) +
-        Shortcut("Crear un logo", Icons.Outlined.Draw, "alledit-logo") { go(Screen.DesignLogo) } + Shortcut("Mi estilo", Icons.Outlined.Palette, "alledit-estilo") { go(Screen.DesignKit) } + Shortcut("Espacio de vídeos", Icons.Outlined.Storage, "alledit-espacio") { go(Screen.VideoEditor) }
+        Shortcut("Collage", Icons.Outlined.AutoAwesomeMosaic, "alledit-collage", true) { DesignShelf.collage(main) { "Collage · ${formatMillis(Store.now())}" } } + Shortcut("Crear un logo", Icons.Outlined.Draw, "alledit-logo") { go(Screen.DesignLogo) } + Shortcut("Mi estilo", Icons.Outlined.Palette, "alledit-estilo") { go(Screen.DesignKit) } + Shortcut("Espacio de vídeos", Icons.Outlined.Storage, "alledit-espacio") { go(Screen.VideoEditor) }
     val all = Shortcut(if (more) "Menos" else "Más", if (more) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.GridView, "alledit-mas") { more = !more }
     val tools = if (more) first + rest + all else first + all
 
@@ -177,8 +180,8 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
         item(key = "arriba") { TopRow(query != null, !whole.isNullOrEmpty(), busy, onBack, { query = if (query == null) "" else null }, { photo(files = true) }, { video(files = true) }, files.work == null) { ProjectFiles.pick(main) } }
         item(key = "crear") { Starts(big, busy, { video() }, { photo() }, { creating = true }) { go(Screen.DesignTemplates) } }
         if (busy || files.work != null || news.isNotEmpty()) item(key = "avisos") { Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).studioKey(radius = 18.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (busy) Say(if (videos.busy) (if (videos.id == null) bringing(videos) else "Se están trayendo archivos a un proyecto.") else if (photos.receiving) "Trayendo la foto…" else "Abriendo la foto…", "alledit-trayendo")
-            if (photos.receiving || videos.receiving > 0 && videos.id == null) SubtleButton("Cancelar", { StudioStart.choose(null); if (photos.receiving) PhotoPicker.cancel() else VideoPicker.cancel() }, Modifier.heightIn(min = 48.dp).testTag("alledit-cancelar"))
+            if (busy) Say(if (designs.collaging && (designs.receiving || !videos.busy)) gathering(designs) else if (videos.busy) (if (videos.id == null) bringing(videos) else "Se están trayendo archivos a un proyecto.") else if (photos.receiving) "Trayendo la foto…" else "Abriendo la foto…", "alledit-trayendo")
+            if (designs.collaging && designs.receiving || photos.receiving || videos.receiving > 0 && videos.id == null) SubtleButton("Cancelar", { StudioStart.choose(null); if (photos.receiving || designs.collaging && designs.receiving) PhotoPicker.cancel() else VideoPicker.cancel() }, Modifier.heightIn(min = 48.dp).testTag("alledit-cancelar"))
             files.work?.let { Say(if (files.stopping) "Cancelando…" else it.says, "alledit-archivo"); if (!files.stopping) SubtleButton("Cancelar", ProjectFiles::stop, Modifier.heightIn(min = 48.dp).testTag("alledit-archivo-cancelar")) }
             news.forEach { Say(it, "alledit-aviso") }
         } }
@@ -215,6 +218,8 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
         )
     }
 }
+
+internal fun gathering(s: DesignShelf.State) = if (!s.receiving) "Preparando el collage…" else (if (s.gathering == 1) "Trayendo la foto…" else "Trayendo ${s.gathering} fotos…") + " Las que estén en iCloud tardan más."
 
 @Composable
 private fun Say(text: String, tag: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = AllThisColors.Ink, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(tag))
