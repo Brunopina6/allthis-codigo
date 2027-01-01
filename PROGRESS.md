@@ -5,6 +5,7 @@
 - **Cambiar vídeo:** por uno con otro sonido, uno mudo y uno más corto. Los demás siguen en su sitio.
 - **Plantillas:** las 14 enteras, con vídeos inventados. En «Antes y después» los textos se bajan un poco, porque ningún punto de los que se miran caía en ellos.
 - **En el PC,** `CasosDeVideoTest`, 4 bien: con un motor ideal no hay fallos, y los defectos metidos a propósito se detectan en las 14 plantillas y en los tres formatos. Compilación de iOS (iPhone y simulador), sin errores.
+- **Batería completa** sobre `600fedff`: 302 clases y 4161 pruebas; 4156 bien, 0 mal y 5 omitidas.
 - **Simulador:** la validación [53186244685](https://github.com/Brunopina6/allthis-codigo/actions/runs/53186244685) no llegó a empezar. GitHub no tenía Mac libres en tres intentos.
 - **Límites:** vídeos pequeños, de 320 × 240. Ritmo sigue sin caso propio. Ni el aspecto real ni la fluidez se prueban aquí.
 
