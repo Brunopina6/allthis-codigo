@@ -122,6 +122,8 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     var last by rememberField(false, false, id); var full by rememberField(false, false, id); val band = remember(id) { TimelineView() }
     var ask by rememberField(VideoRequest(), false, id)
     var askLeave by remember(id) { mutableStateOf(false) }
+    /** El cambio de formato que se está colocando. */
+    var reframing by rememberField<com.allthis.ios.data.VideoReframe?>(null, false, id)
     var color by rememberField(ColorView(), false, id); var part by rememberField(VideoColorPart.FILTERS, false, id); val looks = remember(id) { LooksUi() }
     val ui = LocalUiContext.current; val main = mainContext()
     val layerView = rememberField(LayerView(), false, id).value; val measurer = rememberTextMeasurer(cacheSize = 32); val fonts = LocalFontFamilyResolver.current
@@ -198,6 +200,8 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
     }
     layerView.cutting?.let(layers.base()::item)?.takeIf { it.kind == com.allthis.ios.data.DesignKind.IMAGE && !it.empty && !it.locked }?.let { i -> return CutScreen(id, i, { layerView.cutting = null }) { f -> layerView.cutting = null; layers.now { p -> p.edit(i.id, f) } } }
     if (layerView.texting) return DesignTextsScreen(sheet, used, { _, l -> layerView.texting = false; toLayer(); layers.addAll(l) }) { layerView.texting = false }
+    // Solo si está abierta: lo que se mueve con el dedo lo lee ella, sin rehacer el editor a cada paso.
+    val open by remember(id) { androidx.compose.runtime.derivedStateOf { reframing != null } }; if (open) return VideoReframeScreen(desk, { reframing }, { f -> reframing = reframing?.let(f) }) { reframing = null }
     val item = layers.item
     Column(Modifier.fillMaxSize()) {
         if (!full) VideoTopBar(desk, ask, { ask = it; if (export is ExportState.Failed) PhotoExporter.dismiss(id) }, tab == "exportar", ::leave, ::export)
@@ -231,7 +235,7 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "encuadre" -> FramePanel(desk)
                     "transicion" -> PassPanel(desk)
                     "efecto" -> FxPanel(desk)
-                    "formato" -> ShapePanel(desk)
+                    "formato" -> ShapePanel(desk) { desk.pause(); desk.settle(); reframing = com.allthis.ios.data.VideoReframe(desk.project.edit.shape) }
                     "tiempo" -> LayerTimePanel(desk, layers)
                     "animacion" -> LayerMotionPanel(desk, layers)
                     "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools(mixes = false) } ?: ItemTool.SIZE
@@ -378,8 +382,9 @@ internal fun CutPanel(desk: VideoDesk) {
 
 /** La forma de todo el vídeo. */
 @Composable
-private fun ShapePanel(desk: VideoDesk) {
+private fun ShapePanel(desk: VideoDesk, each: () -> Unit) {
     ToolChips(listOf<String?>(null) + com.allthis.ios.data.VideoEdit.SHAPES, desk.edit.shape, { it ?: "Como el primero" }, { "video-forma-${it ?: "primero"}" }, { desk.shape(it) })
+    if (desk.edit.clips.isNotEmpty()) SubtleButton("Reencuadrar trozo a trozo", each, Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("video-reencuadrar"))
     Aside("Es la forma de todo el vídeo. Cómo se coloca cada trozo dentro está en Editar, Encuadre.")
 }
 

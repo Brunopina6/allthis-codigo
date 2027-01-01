@@ -473,7 +473,7 @@ El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un 
 | Pedido | Ya está en el código | Falta |
 |---|---|---|
 | Plantillas para reels e historias | **Hecho en el PC** (1-ene): 14 de vídeo con huecos, tiempos, transiciones y textos, y «Cambiar vídeo»; además, las de historia en Diseño | Verlas en el iPhone; fotos en los huecos; guardar una propia |
-| Reencuadre inteligente entre formatos | **Parcial**: Diseño reparte los objetos; en vídeo se encuadra a mano | Proponer el encuadre según lo importante. Vision da esas zonas desde iOS 13; probar calidad |
+| Reencuadre inteligente entre formatos | **Parcial**: Diseño reparte los objetos; en vídeo se pasan todos los trozos a otro formato colocándolos a mano, en una pantalla (hecho en el PC, 1-ene) | Proponer el encuadre según lo importante. Vision busca caras (iOS 11), personas y zonas que llaman la atención (iOS 13); sin botón hasta probar la calidad en el iPhone |
 | Quitar el fondo en vídeo | **Parcial**: quitar un color, en vídeos de encima | Separar a la persona. Vision lo hace desde iOS 15; medir velocidad y parpadeo |
 | Máscaras y seguir un objeto | **Parcial**: seis máscaras con forma en los vídeos de encima, hechas en el PC (1-ene); puntos a mano en las capas | Verlas en el iPhone; animarlas; en los vídeos de abajo; después, que una capa siga a un objeto (Vision, iOS 11) |
 | Estabilizar | No | Cálculo propio con Vision (iOS 11); recorta los bordes |
@@ -481,7 +481,7 @@ El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un 
 | Reducir el ruido del sonido | No; hay ecualizador | Probar el aislamiento de voz de Apple (iOS 16) al exportar |
 | Montar al ritmo | **Parcial**: marcas a mano, con los cortes y lo de encima encajando en ellas. Hecho en el PC (1-ene) | Verlo en el iPhone; después, buscarlas en un audio propio o autorizado. No se genera música |
 
-Orden: marcas de ritmo a mano y máscaras con forma y plantillas de vídeo (hechas en el PC); reencuadre; y lo que hay que investigar, de uno en uno y midiendo.
+Orden: marcas de ritmo a mano y máscaras con forma y plantillas de vídeo y reencuadre a mano (hechos en el PC); y lo que hay que investigar, de uno en uno y midiendo.
 Las versiones de iOS salen de la documentación de Apple. Ni la calidad ni la velocidad están probadas.
 
 ## 7. Repaso de los encargos de AllEdit (31-dic, pedido por Bruno)
@@ -514,7 +514,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Medir tiempo, memoria y fluidez en el iPhone | Pendiente | Hace falta el iPhone de Bruno | §5.3 |
 | **Vídeo profesional (después)** | | | §6 |
 | Plantillas para reels e historias | Hecho en el PC | 14 de vídeo, solo con vídeos en los huecos y sin música; falta el iPhone | §6 |
-| Reencuadre inteligente | Parcial | Diseño reparte los objetos; proponer el encuadre, investigar | §6 |
+| Reencuadre inteligente | Parcial | A mano, todos los trozos a la vez: hecho en el PC; falta el iPhone. Proponer el encuadre, investigar | §6 |
 | Quitar el fondo en foto | Hecho | Vision, sin ver en el iPhone | §5 |
 | Quitar el fondo en vídeo | Parcial | Quitar un color, sí (S); separar a la persona, investigar | §6 |
 | Máscaras con forma en vídeo | Parcial | En los vídeos de encima, quietas. Hecho en el PC; falta el iPhone | §6 |

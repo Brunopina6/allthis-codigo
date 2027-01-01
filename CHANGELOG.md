@@ -22,6 +22,7 @@
 - Vídeo: quitar un color (croma) de un vídeo de encima, para dejar solo a la persona grabada delante de una tela o una pared de un color. Encuentra el fondo o se toca en la imagen, con tres mandos para afinar (sin comprobar aún en un iPhone).
 - Vídeo: máscaras con forma en los vídeos de encima: círculo, rectángulo, franja, mitad, corazón y estrella. Se ve lo de dentro o lo de fuera, con borde suave si quieres, y el marco sigue la forma (sin comprobar aún en un iPhone).
 - Vídeo: 14 plantillas verticales para reels e historias, con sus tiempos, transiciones y textos. Eliges tus vídeos y todo queda editable. Y «Cambiar vídeo», para poner otro en el lugar de un trozo sin rehacer el montaje (sin comprobar aún en un iPhone).
+- Vídeo: reencuadrar un montaje a otro formato. Ves todos los trozos ya recortados, colocas cada uno y lo aplicas de una vez (sin comprobar aún en un iPhone).
 - Vídeo: separar el sonido de un trozo, o de un vídeo de encima, para moverlo, recortarlo o quitarlo aparte. También se puede traer solo el sonido de otro vídeo (sin comprobar aún en un iPhone).
 - Vídeo: puntos de volumen. Se dice a cuánto suena un trozo, un vídeo de encima o un audio en cada momento, y sube o baja solo de uno a otro (sin comprobar aún en un iPhone).
 - Vídeo: marcas de ritmo. Tocas con cada golpe de un audio tuyo, y los cortes, los textos y lo de encima encajan ahí; también se llevan todos los cortes a la vez. Las marcas se ponen a mano (sin comprobar aún en un iPhone).

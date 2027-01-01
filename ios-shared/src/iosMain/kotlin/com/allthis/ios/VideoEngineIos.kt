@@ -422,9 +422,11 @@ internal actual object VideoEngine {
     /** [c] con los colores de la pantalla (sRGB): iOS da el fotograma en los del vídeo, y quien lea sus puntos no tiene por qué pasarlos. Hay que soltarla. */
     private fun screen(c: CGImageRef): CGImageRef? { val w = CGImageGetWidth(c); val h = CGImageGetHeight(c); val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); val to = CGBitmapContextCreate(null, w, h, 8u, 0u, space, CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value); CGColorSpaceRelease(space)
         if (to == null) return null; CGContextDrawImage(to, CGRectMake(0.0, 0.0, w.toDouble(), h.toDouble()), c); return CGBitmapContextCreateImage(to).also { CGContextRelease(to) } }
-    actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) = autoreleasepool {
+    actual fun frames(path: String, times: List<Long>, side: Int, go: () -> Boolean, each: (Long, ByteArray) -> Unit) = grab(path, times, side, NEAR, go, each)
+    actual fun frameAt(path: String, t: Long, side: Int, go: () -> Boolean): ByteArray? { var b: ByteArray? = null; grab(path, listOf(t), side, 0, go) { _, x -> b = x }; return b }
+    private fun grab(path: String, times: List<Long>, side: Int, near: Long, go: () -> Boolean, each: (Long, ByteArray) -> Unit) = autoreleasepool {
         val a = asset(path); val zero = a.first(AVMediaTypeVideo)?.timeRange?.useContents { CMTimeMake(start.value, start.timescale) }?.let(::ticks) ?: return@autoreleasepool
-        val g = AVAssetImageGenerator.assetImageGeneratorWithAsset(a).apply { setAppliesPreferredTrackTransform(true); setMaximumSize(CGSizeMake(side.toDouble(), side.toDouble())); setRequestedTimeToleranceBefore(time(NEAR)); setRequestedTimeToleranceAfter(time(NEAR)) }
+        val g = AVAssetImageGenerator.assetImageGeneratorWithAsset(a).apply { setAppliesPreferredTrackTransform(true); setMaximumSize(CGSizeMake(side.toDouble(), side.toDouble())); setRequestedTimeToleranceBefore(time(near)); setRequestedTimeToleranceAfter(time(near)) }
         for (t in times) { if (!go()) return@autoreleasepool; autoreleasepool { val c = g.copyCGImageAtTime(time(zero + t), actualTime = null, error = null); if (c != null) { val q = screen(c); UIImageJPEGRepresentation(UIImage.imageWithCGImage(q ?: c), 0.7)?.let { each(t, it.toByteArray()) }; CGImageRelease(q); CGImageRelease(c) } } }
     }
 

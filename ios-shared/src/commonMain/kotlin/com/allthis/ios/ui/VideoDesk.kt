@@ -505,6 +505,8 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     /** Lo de este trozo, en todos. */
     fun everywhere(f: (VideoEdit, Int) -> VideoEdit) { settle(); val (i, into) = here ?: return; val src = project.edit.clips[i].source(into); val e = f(project.edit, i); change(e, place(e, i, src).let { it / frame * frame }.coerceAtLeast(e.start(i))) }
     fun shape(s: String?) { settle(); change(project.edit.copy(shape = s), at) }
+    /** Otro formato y cada trozo en su sitio, de una vez. Se hace sobre lo que haya ahora: puede haber llegado otro vídeo entretanto. */
+    fun reframe(r: com.allthis.ios.data.VideoReframe) { settle(); val e = r.onto(project.edit, project.sources); if (e != project.edit) change(e, at) }
 
     /** Quita del trozo lo que hay antes, o después, de lo que se ve. */
     fun cutAway(before: Boolean) {

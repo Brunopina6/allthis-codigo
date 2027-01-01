@@ -1,5 +1,13 @@
 # Progreso
 
+## 1-ene-2027 · Vídeo: reencuadrar un montaje a otro formato (hecho en el PC; falta el simulador y el iPhone)
+- **Recorrido:** en Vídeo, Formato, «Reencuadrar trozo a trozo». Eliges la forma y ves todos los trozos ya recortados. Cada uno se coloca con el dedo o con mandos, y hay «Llenar todos», «Enteros todos» y «Como estaba». Nada cambia hasta «Aplicar», que es un solo paso de deshacer.
+- **Al cambiar de forma**, lo que estaba en el centro sigue en el centro, si cabe. Se puede mirar el principio, el medio y el final de cada trozo.
+- **Avisa** de lo que ahí no se ve: filtros, textos, lo de encima y, en el trozo que lo lleve, su efecto. Salir con algo a medias pregunta. Un bloqueo de la app no pierde lo colocado.
+- **Pruebas:** `ReencuadreTest`, 13; con el fallo del arrastre metido otra vez a propósito, la suya lo detecta. También bien otras 14 clases cercanas; tras el último arreglo se repitieron 2. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %, con bandas de colores.
+- **Revisión independiente:** dos pasadas, sin fallos graves. De la primera se corrigieron, entre otros, el movimiento que se perdía al arrastrar deprisa y los fotogramas de fuera del trozo. De la segunda, un salto al tocar una imagen pegada al borde, que no tiene otra pasada.
+- **Límites:** lo coloca quien lo usa; AllThis no busca caras ni personas. La colocación es la misma en todo el trozo: no sigue a lo que se mueve. Una imagen entera, ampliada y casi pegada a un borde puede acabar en el otro al cambiar de forma; se ve antes de aplicar. Falta medir en el iPhone 13 Pro Max la fluidez, el tiempo en abrir cada fotograma y la memoria.
+
 ## 1-ene-2027 · Vídeo: plantillas para reels e historias, y cambiar un vídeo por otro (hecho en el PC; falta el simulador y el iPhone)
 - **Recorrido:** en AllEdit, «Más», plantillas de vídeo; también desde el editor de vídeo y desde las plantillas de Diseño. Hay 14, verticales: 11 reels (viaje, receta, antes y después, novedad, cumpleaños, tres consejos, un día, entreno, se vende, recuerdos y top tres) y 3 historias (evento, frase y «¿esto o eso?»). Se buscan, se ven en movimiento y se prueban con otros colores o con «Mi estilo».
 - **Al elegir los vídeos** se abre un proyecto normal, con sus tiempos, transiciones, efectos y textos, y todo se puede cambiar. Con menos vídeos que huecos, se repiten. Si sobran o alguno no se puede leer, se dice y se ofrece «Abrir el vídeo».
