@@ -23,5 +23,5 @@ internal actual fun ownFamily(l: DesignLetter): FontFamily? = l.faces.flatMap { 
     // Uno que no se abre haría fallar el dibujo entero: se comprueba antes.
     val b = DesignLetters.bytes(f.file)?.takeIf { letterMissing(it, "") != null } ?: return@flatMap emptyList()
     val s = if (f.italic) FontStyle.Italic else FontStyle.Normal
-    if (f.axis) listOf(400, 700).map { w -> Font("${f.file}-$w", b, FontWeight(w), s, FontVariation.Settings(FontVariation.weight(w))) } else listOf(Font(f.file, b, FontWeight(f.weight), s))
+    if (f.axis) listOf(400, 700).map { w -> Font("${f.file}-$w", b, FontWeight(w), s, FontVariation.Settings(FontVariation.weight(w))) } else listOf(Font(f.file, b, FontWeight(f.weight.coerceIn(1, 1000)), s))
 }.takeIf { it.isNotEmpty() }?.let { FontFamily(it) }

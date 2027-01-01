@@ -65,6 +65,7 @@ actual object AppDisk {
     actual fun caches(): String = dir(NSCachesDirectory)
     actual fun temp(): String = NSTemporaryDirectory().trimEnd('/')
 
+    actual fun handOver(path: String) = lockAwayUnlessOpen(path)
     actual fun protect(path: String): Boolean {
         fun now() = fm.attributesOfItemAtPath(path, error = null)?.get(NSFileProtectionKey) as? String == NSFileProtectionComplete
         // Se borró mientras se repasaba: no es un fallo.

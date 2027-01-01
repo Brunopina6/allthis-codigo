@@ -89,12 +89,21 @@ targets:
             CFBundleTypeRole: Viewer
             LSHandlerRank: Owner
             LSItemContentTypes: [com.allthis.copia]
+          - CFBundleTypeName: "Proyecto de AllEdit"
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [com.allthis.alledit]
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: com.allthis.copia
             UTTypeDescription: "Copia de AllThis"
             UTTypeConformsTo: [public.data]
             UTTypeTagSpecification:
               public.filename-extension: [allthis]
+          - UTTypeIdentifier: com.allthis.alledit
+            UTTypeDescription: "Proyecto de AllEdit"
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [alledit]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.allthis.ios

@@ -128,6 +128,8 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
     var msg by rememberField<String?>(null, false, f.path)
     val working by SharedIntake.working.collectAsState()
     val busy = f.path in working
+    /** Se ha pedido no seguir abriendo un proyecto. */
+    var halted by rememberField(false, false, f.path)
     /** Abrir la pantalla siguiente, si al acabar ya se estaba en otra: no se pone encima, se deja a un toque. */
     var next by rememberField<(() -> Unit)?>(null, false, f.path)
     fun open(go: () -> Unit) { if (here?.onTop != false) go() else next = go }
@@ -144,11 +146,15 @@ internal fun ReceivedFileCard(f: ReceivedFile, data: AppData, store: Store, go: 
     AllThisCard(Modifier.fillMaxWidth().testTag("recibido-archivo")) {
         Text(f.name, style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.testTag("recibido-nombre"))
         Text("${kind.label} · ${formatBytes(f.size)}", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.testTag("recibido-tipo"))
-        if (busy) Text("Un momento…", color = AllThisColors.InkSoft)
+        if (busy) Text(if (halted) "Cancelando…" else "Un momento…", color = AllThisColors.InkSoft)
+        if (busy && !halted && kind == SharedKind.ALLEDIT) SubtleButton("Cancelar", { halted = true }, Modifier.testTag("recibido-proyecto-cancelar"))
         unsaved?.let { t -> SubtleButton("Volver a guardar", { finish(t) }, Modifier.testTag("recibido-volver-a-guardar"), icon = AllThisIcons.Check) }
         if (!finished && !busy && !restoring && unsaved == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             when (kind) {
                 SharedKind.BACKUP -> SubtleButton("Restaurar esta copia", { restoring = true }, Modifier.testTag("recibido-restaurar"), icon = AllThisIcons.Restore)
+                SharedKind.ALLEDIT -> SubtleButton("Abrir en AllEdit", {
+                    work { halted = false; com.allthis.ios.data.ProjectFiles.load(f.path) { halted }.fold({ p -> if (finish("Ya es un proyecto de AllEdit: «${p.name}».")) open { go(projectScreen(p.kind, p.id)) } }, { e -> msg = e.message }) }
+                }, Modifier.testTag("recibido-proyecto"), icon = AllThisIcons.Image)
                 SharedKind.PLAYLIST -> SubtleButton("Añadir a IPTV", {
                     val t = readText() ?: return@SubtleButton run { msg = "No se pudo leer la lista (o pasa de 20 MB)." }
                     val p = M3u.parse(t)

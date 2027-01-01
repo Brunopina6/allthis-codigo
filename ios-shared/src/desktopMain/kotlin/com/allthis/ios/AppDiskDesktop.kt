@@ -87,5 +87,6 @@ actual object AppDisk {
 
     actual fun composed(name: String): String = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFC)
 
+    actual fun handOver(path: String) = Unit
     actual fun space(): DiskSpace? = fakeSpace ?: base.apply { mkdirs() }.let { DiskSpace(it.totalSpace, it.usableSpace, null) }
 }

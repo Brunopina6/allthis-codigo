@@ -191,7 +191,7 @@ internal class ZipStreamWriter(private val out: (ByteArray) -> Boolean) {
 }
 
 /** Lector de ZIP por posiciones (el archivo está en disco y puede pasar de 2 GB). Solo lo que escriben AllThis y Java. */
-internal class ZipFileReader(private val size: Long, private val readAt: (Long, Int) -> ByteArray?) {
+internal class ZipFileReader(val size: Long, private val readAt: (Long, Int) -> ByteArray?) {
     class Entry(val name: String, val method: Int, val headerOffset: Long, val compressed: Long, val size: Long, val crc: Int)
 
     private fun bytes(pos: Long, len: Int): ByteArray =

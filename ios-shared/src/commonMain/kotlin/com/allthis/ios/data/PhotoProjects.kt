@@ -167,6 +167,31 @@ object PhotoProjects {
         renderThumb(c); return Result.success(c)
     }
 
+    /** Los nombres de archivo que puede llevar un proyecto en su carpeta. */
+    internal fun ours(f: String) = safeFile(f) || ZonePhoto(f, 1, 1).safe || PhotoCuts.safe(f) || DesignLetters.safeFile(f)
+    /** [p] como está ahora, para un archivo `.alledit`. */
+    internal fun pack(p: PhotoProject): ProjectFile.Pack { val e = p.history.current; val c = p.copy(history = EditHistory(listOf(e)), exports = emptyList())
+        val text = json.encodeToString(PhotoProject.serializer(), c.copy(version = c.needs))
+        return ProjectFile.Pack(StudioKind.PHOTO, p.name, dir(p.id), text, c.needs, listOf(p.file) + c.history.photos, DesignLetters.used(listOfNotNull(e.layers))) { stop -> vet(text, dir(p.id), stop) } }
+    /** El proyecto que dice [text], con sus archivos en [from], si se puede abrir y dibujar. Puede venir de fuera: nada se da por bueno. */
+    private fun vet(text: String, from: String, stop: () -> Boolean): PhotoProject {
+        val was = json.decodeFromString(PhotoProject.serializer(), text); val e = was.history.sane().current; val pages = listOfNotNull(e.layers)
+        ProjectFile.vet(pages); ProjectFile.sure(was.version <= VERSION && safeFile(was.file) && e.zones.all { it.photo?.safe != false } && pages.all(PhotoLayers::safe))
+        val files = (listOf(was.file) + EditHistory(listOf(e)).photos).distinct(); ProjectFile.sure(files.all { ours(it) && AppDisk.exists("$from/$it") })
+        val (w, h) = ProjectFile.main("$from/${was.file}", was.width, was.height, MAX_PIXELS); ProjectFile.halt(stop); ProjectFile.sure(hashOf("$from/${was.file}") == was.hash)
+        ProjectFile.fit(e.zones.mapNotNull { z -> z.photo?.let { ProjectFile.Pic("$from/${it.file}", it.w, it.h, MAX_PIXELS) } } + pages.flatMap { it.items }.mapNotNull { i -> i.file?.let { ProjectFile.Pic("$from/$it", i.fileW, i.fileH, MAX_PIXELS) } }, stop)
+        // Medidas imposibles: mejor aquí que al abrir el editor.
+        val edit = e.clamped(); val plan = PhotoGeometry.plan(w, h, edit); ProjectFile.sure(plan.width > 0 && plan.height > 0 && plan.width.toLong() * plan.height <= MAX_PIXELS * 4)
+        return was.copy(width = w, height = h, history = EditHistory(listOf(edit)))
+    }
+    /** Un proyecto nuevo con el texto [text] de un `.alledit`, cuyos archivos esperan en [half]. */
+    internal fun unpack(text: String, half: String, letters: Map<String, DesignFace>, now: Long, stop: () -> Boolean): PhotoProject {
+        val was = vet(text, half, stop); val e = was.history.current
+        val c = was.copy(id = "p$now-" + (1000..9999).random(), name = Designs.cut(was.name.trim(), 60).ifBlank { "Foto" }, createdAt = now, updatedAt = now, history = EditHistory(listOf(e.copy(layers = with(ProjectFile) { e.layers?.lettered(letters) }))), exports = emptyList())
+        ProjectFile.settle(half, dir(c.id), listOf(c.file) + c.history.photos, letters.values, { save(c).isSuccess }, { load(c.id).problem }) { delete(c.id) }
+        renderThumb(c); return c
+    }
+
     /** Proyectos, los últimos tocados primero. */
     fun list(): List<ProjectEntry> = AppDisk.list(root()).map { it.path.removePrefix(root() + "/").substringBefore('/') }.distinct().filter(::safeId).map { load(it) }
         .sortedByDescending { it.project?.updatedAt ?: 0L }

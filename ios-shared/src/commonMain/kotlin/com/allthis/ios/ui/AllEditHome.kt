@@ -1,6 +1,8 @@
 package com.allthis.ios.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +89,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.Screen
 import com.allthis.ios.data.DesignEntry
+import com.allthis.ios.data.Device
 import com.allthis.ios.data.DesignProjects
 import com.allthis.ios.data.DesignShelf
 import com.allthis.ios.data.Designs
@@ -98,6 +101,7 @@ import com.allthis.ios.data.PhotoPicker
 import com.allthis.ios.data.PhotoProjects
 import com.allthis.ios.data.PhotoRenders
 import com.allthis.ios.data.PhotoShelf
+import com.allthis.ios.data.ProjectFiles
 import com.allthis.ios.data.Store
 import com.allthis.ios.data.Studio
 import com.allthis.ios.data.StudioItem
@@ -119,6 +123,9 @@ private fun toolIcon(t: StudioTool): ImageVector = when (t) {
     StudioTool.ZONES -> AllThisIcons.MyLocation; StudioTool.JOIN -> Icons.Outlined.VideoLibrary; StudioTool.MUSIC -> Icons.Outlined.MusicNote; StudioTool.GRADE -> Icons.Outlined.VideoSettings; StudioTool.SHAPE -> Icons.Outlined.AspectRatio
 }
 
+/** La pantalla de un proyecto. */
+internal fun projectScreen(kind: StudioKind, id: String): Screen = when (kind) { StudioKind.PHOTO -> Screen.PhotoProject(id); StudioKind.VIDEO -> Screen.VideoProject(id); StudioKind.DESIGN -> { DesignShelf.look(id, null); Screen.Design(id) } }
+
 private class Shortcut(val label: String, val icon: ImageVector, val tag: String, val needsRoom: Boolean = false, val run: () -> Unit)
 
 /** El inicio de AllEdit: crear, ir directo a una herramienta y seguir con cualquier proyecto. Cada botón hace algo que ya funciona. */
@@ -132,7 +139,11 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     var only by rememberField<StudioKind?>(null); var query by rememberField<String?>(null); var more by rememberField(false)
     var creating by rememberField(false); var toRename by remember { mutableStateOf<StudioItem?>(null) }; var toDelete by remember { mutableStateOf<StudioItem?>(null) }
 
-    fun open(i: StudioItem) = go(when (i.kind) { StudioKind.PHOTO -> Screen.PhotoProject(i.id); StudioKind.VIDEO -> Screen.VideoProject(i.id); StudioKind.DESIGN -> { DesignShelf.look(i.id, null); Screen.Design(i.id) } })
+    fun open(i: StudioItem) = go(projectScreen(i.kind, i.id))
+    // Los archivos con capas. Uno que llegó con esta pantalla cerrada se queda en la lista, sin abrirse solo.
+    val files by remember { ProjectFiles.seen(); ProjectFiles.state }.collectOnUi(); var toPack by remember { mutableStateOf<StudioItem?>(null) }
+    LaunchedEffect(files.opened) { withContext(ui) { files.opened?.let { ProjectFiles.seen(); go(projectScreen(it.kind, it.id)) } } }
+    LaunchedEffect(files.ready) { withContext(ui) { files.ready?.let { ProjectFiles.shared(); Device.share(it) } } }
     LaunchedEffect(photos.created) { withContext(ui) { photos.created?.let { PhotoShelf.seen(); StudioStart.made(it); go(Screen.PhotoProject(it)) } } }
     LaunchedEffect(videos.created) { withContext(ui) { videos.created?.let { VideoShelf.seen(); StudioStart.made(it); go(Screen.VideoProject(it)) } } }
 
@@ -141,8 +152,8 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     fun video(t: StudioTool? = null, files: Boolean = false) { StudioStart.choose(t); VideoShelf.pick(null, files, main) { "Vídeo · ${formatMillis(Store.now())}" } }
 
     val exports by PhotoExporter.states.collectOnUi()
-    DisposableEffect(Unit) { onDispose { PhotoExporter.states.value.keys.forEach(PhotoExporter::clearDone); PhotoShelf.say(null); VideoShelf.say(null); DesignShelf.sayList(null) } }
-    val news = listOfNotNull(photos.message, videos.message, designs.listMessage) + exports.values.mapNotNull { s ->
+    DisposableEffect(Unit) { onDispose { PhotoExporter.states.value.keys.forEach(PhotoExporter::clearDone); PhotoShelf.say(null); VideoShelf.say(null); DesignShelf.sayList(null); ProjectFiles.say(null) } }
+    val news = listOfNotNull(photos.message, videos.message, designs.listMessage, files.message) + exports.values.mapNotNull { s ->
         when (s) {
             is ExportState.Working -> "${s.text} Puedes seguir usando AllThis${if (s.id.startsWith("v")) ", sin salir de la app" else ""}."
             is ExportState.Ready -> "Hay algo listo para compartir: abre su proyecto."
@@ -163,11 +174,12 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
     val words = TextNorm.normalize(query.orEmpty().trim()); val shown = whole.orEmpty().filter { (only == null || it.kind == only) && (words.isEmpty() || TextNorm.normalize(it.name ?: "").contains(words)) }
 
     LazyColumn(Modifier.fillMaxSize().studioBackground(AllThisColors.Sage).testTag("alledit-inicio"), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item(key = "arriba") { TopRow(query != null, !whole.isNullOrEmpty(), busy, onBack, { query = if (query == null) "" else null }, { photo(files = true) }, { video(files = true) }) }
+        item(key = "arriba") { TopRow(query != null, !whole.isNullOrEmpty(), busy, onBack, { query = if (query == null) "" else null }, { photo(files = true) }, { video(files = true) }, files.work == null) { ProjectFiles.pick(main) } }
         item(key = "crear") { Starts(big, busy, { video() }, { photo() }, { creating = true }) { go(Screen.DesignTemplates) } }
-        if (busy || news.isNotEmpty()) item(key = "avisos") { Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).studioKey(radius = 18.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (busy || files.work != null || news.isNotEmpty()) item(key = "avisos") { Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).studioKey(radius = 18.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (busy) Say(if (videos.busy) (if (videos.id == null) bringing(videos) else "Se están trayendo archivos a un proyecto.") else if (photos.receiving) "Trayendo la foto…" else "Abriendo la foto…", "alledit-trayendo")
             if (photos.receiving || videos.receiving > 0 && videos.id == null) SubtleButton("Cancelar", { StudioStart.choose(null); if (photos.receiving) PhotoPicker.cancel() else VideoPicker.cancel() }, Modifier.heightIn(min = 48.dp).testTag("alledit-cancelar"))
+            files.work?.let { Say(if (files.stopping) "Cancelando…" else it.says, "alledit-archivo"); if (!files.stopping) SubtleButton("Cancelar", ProjectFiles::stop, Modifier.heightIn(min = 48.dp).testTag("alledit-archivo-cancelar")) }
             news.forEach { Say(it, "alledit-aviso") }
         } }
         item(key = "herramientas") { Tools(tools, if (big) 2 else 4, busy) }
@@ -177,13 +189,22 @@ internal fun AllEditScreen(go: (Screen) -> Unit, onBack: () -> Unit) {
         else if (shown.isEmpty()) item(key = "vacio") { Empty(whole.isEmpty(), only, words.isNotEmpty()) }
         items(shown, key = { it.id }) { i -> val copying = i.id in photos.copying || i.id in videos.copying || i.id in designs.copying
             ProjectRow(i, copying, { open(i) }, { toRename = i }, { when (i.kind) { StudioKind.PHOTO -> PhotoShelf.duplicate(i.id, main); StudioKind.VIDEO -> VideoShelf.duplicate(i.id, main); StudioKind.DESIGN -> DesignShelf.duplicate(i.id, main) } },
-                if (i.kind == StudioKind.DESIGN) ({ DesignShelf.look(i.id, DesignShelf.Look.LIST); go(Screen.Design(i.id)) }) else null) { toDelete = i } }
-        if (!whole.isNullOrEmpty()) item(key = "nota") { Text("Los proyectos se quedan en este iPhone y no van en las copias de AllThis. Para conservar el resultado, expórtalo a Fotos o a Archivos.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) }
+                if (i.kind == StudioKind.DESIGN) ({ DesignShelf.look(i.id, DesignShelf.Look.LIST); go(Screen.Design(i.id)) }) else null, if (i.kind != StudioKind.VIDEO && files.work == null) ({ toPack = i }) else null) { toDelete = i } }
+        if (!whole.isNullOrEmpty()) item(key = "nota") { Text("Los proyectos se quedan en este iPhone y no van en las copias de AllThis. Para conservar el resultado, expórtalo a Fotos o a Archivos. Para seguir en otro iPhone con una foto o un diseño, «Guardar con capas» en sus opciones.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) }
     }
 
     if (creating) NewDesignDialog({ creating = false }) { name, w, h -> val r = DesignProjects.create(name, w, h); r.getOrNull()?.let { creating = false; DesignShelf.changed(); go(Screen.Design(it.id)) }; r.exceptionOrNull()?.message }
     toRename?.let { i -> RenameDialog(i.id, i.name.orEmpty(), { toRename = null }) { name -> val no = when (i.kind) { StudioKind.PHOTO -> PhotoProjects.rename(i.id, name); StudioKind.VIDEO -> VideoProjects.rename(i.id, name); StudioKind.DESIGN -> DesignProjects.rename(i.id, name) }
         if (no == null) { toRename = null; when (i.kind) { StudioKind.PHOTO -> PhotoShelf.changed(); StudioKind.VIDEO -> VideoShelf.changed(); StudioKind.DESIGN -> DesignShelf.changed() } }; no } }
+    toPack?.let { i ->
+        AlertDialog(
+            onDismissRequest = { toPack = null },
+            title = { Text("Guardar con capas") },
+            text = { Text("Se crea un archivo para seguir editando «${i.name}» en otro iPhone con AllThis.\n\nLleva las fotos enteras, también lo recortado o tapado, con su ubicación si la tienen, y las letras que hayas añadido. Va sin cifrar: dáselo solo a quien pueda verlo todo.\n\nNo lleva los pasos anteriores.", Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton({ toPack = null; ProjectFiles.make(i.kind, i.id, main) }, Modifier.testTag("alledit-capas-si")) { Text("Crear") } },
+            dismissButton = { TextButton({ toPack = null }) { Text("Cancelar") } },
+        )
+    }
     toDelete?.let { i ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
@@ -204,7 +225,7 @@ private fun Round(icon: ImageVector, says: String, tag: String, enabled: Boolean
 }
 
 @Composable
-private fun TopRow(searching: Boolean, some: Boolean, busy: Boolean, back: () -> Unit, search: () -> Unit, photo: () -> Unit, video: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun TopRow(searching: Boolean, some: Boolean, busy: Boolean, back: () -> Unit, search: () -> Unit, photo: () -> Unit, video: () -> Unit, free: Boolean, project: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     var files by remember { mutableStateOf(false) }
     Round(AllThisIcons.Back, "Volver", "alledit-volver", onClick = back)
     Text("AllEdit", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = AllThisColors.Heading, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() })
@@ -213,6 +234,7 @@ private fun TopRow(searching: Boolean, some: Boolean, busy: Boolean, back: () ->
         DropdownMenu(files, { files = false }) {
             DropdownMenuItem({ Text("Una foto de Archivos") }, { files = false; photo() }, Modifier.testTag("alledit-archivos-foto"), leadingIcon = { Icon(AllThisIcons.Photo, null) })
             DropdownMenuItem({ Text("Vídeos de Archivos") }, { files = false; video() }, Modifier.testTag("alledit-archivos-video"), leadingIcon = { Icon(AllThisIcons.Video, null) })
+            DropdownMenuItem({ Text("Un proyecto de AllEdit") }, { files = false; project() }, Modifier.testTag("alledit-archivos-proyecto"), leadingIcon = { Icon(LayerAdd.STICKERS.icon, null) }, enabled = free)
         } }
 }
 
@@ -280,7 +302,7 @@ private fun Empty(none: Boolean, only: StudioKind?, searching: Boolean) = Column
 }
 
 @Composable
-private fun ProjectRow(i: StudioItem, copying: Boolean, open: () -> Unit, rename: () -> Unit, duplicate: () -> Unit, adapt: (() -> Unit)?, delete: () -> Unit) {
+private fun ProjectRow(i: StudioItem, copying: Boolean, open: () -> Unit, rename: () -> Unit, duplicate: () -> Unit, adapt: (() -> Unit)?, pack: (() -> Unit)?, delete: () -> Unit) {
     var menu by remember(i.id) { mutableStateOf(false) }; val name = i.name ?: "Proyecto sin abrir"; val good = i.name != null && i.problem == null
     val under = i.problem ?: listOfNotNull(i.kind.label, i.detail, Studio.date(i.changed, Store.now())).joinToString(" · ")
     Row(Modifier.fillMaxWidth().pressable(onClick = open).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp).testTag("alledit-proyecto-${i.id}"), verticalAlignment = Alignment.CenterVertically) {
@@ -294,6 +316,7 @@ private fun ProjectRow(i: StudioItem, copying: Boolean, open: () -> Unit, rename
                 if (good) DropdownMenuItem({ Text("Cambiar el nombre") }, { menu = false; rename() }, Modifier.testTag("alledit-nombre"), leadingIcon = { Icon(AllThisIcons.Edit, null) })
                 if (good) DropdownMenuItem({ Text("Duplicar") }, { menu = false; duplicate() }, Modifier.testTag("alledit-duplicar"), leadingIcon = { Icon(AllThisIcons.Duplicate, null) }, enabled = !copying)
                 if (good && adapt != null) DropdownMenuItem({ Text("Otro tamaño") }, { menu = false; adapt() }, Modifier.testTag("alledit-otro-tamano"), leadingIcon = { Icon(Icons.Outlined.AspectRatio, null) })
+                if (good && pack != null) DropdownMenuItem({ Text("Guardar con capas") }, { menu = false; pack() }, Modifier.testTag("alledit-capas"), leadingIcon = { Icon(AllThisIcons.Export, null) })
                 DropdownMenuItem({ Text("Borrar") }, { menu = false; delete() }, Modifier.testTag("alledit-borrar"), leadingIcon = { Icon(AllThisIcons.Delete, null) }, enabled = !copying)
             } }
     }

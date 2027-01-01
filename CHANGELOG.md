@@ -6,6 +6,7 @@
 - Fotos, Diseño y Vídeo: poner en perspectiva una foto puesta encima, con dos mandos o arrastrando sus cuatro esquinas, para encajarla en una pared, una mesa o una pantalla (sin comprobar aún en un iPhone).
 - Fotos: pincel de clonar, en Retoque. Tocas la parte que quieres copiar y pintas encima de lo que sobra; con «Recuperar» vuelve tu foto. También con mandos, sin arrastrar (sin comprobar aún en un iPhone).
 - Fotos y Diseño: historial de cada capa. Puedes dejar una capa como estaba en un paso anterior sin tocar las demás, y recuperar una que quitaste (sin comprobar aún en un iPhone).
+- Fotos y Diseño: «Guardar con capas». Crea un archivo para seguir editando en otro iPhone con AllThis. Lleva las fotos enteras y va sin cifrar; antes se avisa (sin comprobar aún en un iPhone).
 - Device Tools: pantalla nueva con Estado, Mando y Herramientas. Cruceta redonda que se hunde al pulsar, touchpad, ratón y una ruleta para el volumen con −, + y Silenciar. Fondo a elegir: azul y naranja, atardecer o blanco (sin comprobar aún en un iPhone).
 - Device Tools: Estado enseña la memoria y el espacio libres, qué aplicaciones usan más y cuánto tarda el TV en contestar, con la hora de la medida. Lo que el TV no deja leer se dice (sin comprobar aún en un TV real).
 - Device Tools: dictar un texto para el TV, ayuda para darle internet con el iPhone e historial de aplicaciones desactivadas.

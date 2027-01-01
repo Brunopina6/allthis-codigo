@@ -195,6 +195,28 @@ object DesignProjects {
         return Result.failure(IllegalStateException("No se ha podido copiar el diseño: falta espacio o una de sus fotos no se puede leer. El original no ha cambiado."))
     }
 
+    /** Los nombres de archivo que puede llevar un diseño en su carpeta. */
+    internal fun ours(f: String) = safeFile(f) || PhotoCuts.safe(f) || DesignLetters.safeFile(f)
+    /** [p] como está ahora, para un archivo `.alledit`. */
+    internal fun pack(p: DesignProject): ProjectFile.Pack { val c = fresh(p.name, p.pages, p.updatedAt)
+        val text = json.encodeToString(DesignProject.serializer(), c)
+        return ProjectFile.Pack(StudioKind.DESIGN, p.name, dir(p.id), text, VERSION, filesOf(p.pages), DesignLetters.used(p.pages)) { stop -> vet(text, dir(p.id), stop) } }
+    private fun filesOf(pages: List<DesignPage>) = pages.flatMap { it.items }.flatMap { listOfNotNull(it.file, it.cut) }.distinct()
+    /** El diseño que dice [text], con sus archivos en [from], si se puede abrir. Puede venir de fuera: nada se da por bueno. */
+    private fun vet(text: String, from: String, stop: () -> Boolean): Pair<String, List<DesignPage>> {
+        val was = json.decodeFromString(DesignProject.serializer(), text); val all = was.history.states; ProjectFile.vet(all)
+        val pages = sane(was.history)?.pages.orEmpty(); ProjectFile.sure(was.version <= VERSION && pages.size in 1..DesignHistory.MAX_PAGES)
+        ProjectFile.sure(filesOf(pages).all { ours(it) && AppDisk.exists("$from/$it") })
+        ProjectFile.fit(pages.flatMap { it.items }.mapNotNull { i -> i.file?.let { ProjectFile.Pic("$from/$it", i.fileW, i.fileH, if (opensWhole(it)) MAX_ALPHA_PIXELS else PhotoProjects.MAX_PIXELS) } }, stop)
+        return was.name to pages
+    }
+    /** Un diseño nuevo con el texto [text] de un `.alledit`, cuyos archivos esperan en [half]. */
+    internal fun unpack(text: String, half: String, letters: Map<String, DesignFace>, now: Long, stop: () -> Boolean): DesignProject {
+        val (name, pages) = vet(text, half, stop); val c = fresh(name, with(ProjectFile) { pages.map { it.lettered(letters) } }, now)
+        ProjectFile.settle(half, dir(c.id), filesOf(c.pages), letters.values, { write(c).isSuccess }, { load(c.id).problem }) { delete(c.id) }
+        return c
+    }
+
     fun rename(id: String, name: String): String? {
         val e = open(id).first
         return save((e.project ?: return e.problem).copy(name = cleanName(name))).exceptionOrNull()?.message

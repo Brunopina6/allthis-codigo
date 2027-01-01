@@ -17,7 +17,7 @@ data class ReceivedFile(val path: String, val name: String, val size: Long)
 
 /** Qué es lo recibido, para saber adónde puede ir. */
 enum class SharedKind(val label: String) {
-    PDF("PDF"), IMAGE("Imagen"), PLAYLIST("Lista IPTV (M3U)"), BACKUP("Copia de AllThis"), CALENDAR("Calendario (.ics)"),
+    PDF("PDF"), IMAGE("Imagen"), PLAYLIST("Lista IPTV (M3U)"), BACKUP("Copia de AllThis"), ALLEDIT("Proyecto de AllEdit"), CALENDAR("Calendario (.ics)"),
     CSV("Extracto o tabla (CSV)"), AUDIO("Audio"), ZIP("ZIP"), TEXT("Texto"), OTHER("Archivo"),
 }
 
@@ -43,6 +43,7 @@ object SharedIntake {
         "jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff" -> SharedKind.IMAGE
         "m3u", "m3u8" -> SharedKind.PLAYLIST
         "allthis" -> SharedKind.BACKUP
+        "alledit" -> SharedKind.ALLEDIT
         "ics" -> SharedKind.CALENDAR
         "csv" -> SharedKind.CSV
         in VoiceImport.audioExt -> SharedKind.AUDIO

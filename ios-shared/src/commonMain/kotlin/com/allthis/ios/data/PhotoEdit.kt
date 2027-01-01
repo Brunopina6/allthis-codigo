@@ -171,7 +171,8 @@ object PhotoGeometry {
 
     fun ratio(a: String): Double? {
         val (w, h) = a.split(':').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size == 2 } ?: return null
-        return if (w > 0 && h > 0) w / h else null
+        // También lo que no es un número o sale tan alargado que no se puede dibujar: puede venir de un archivo de fuera.
+        return if (w > 0 && h > 0) (w / h).takeIf { it in 0.001..1000.0 } else null
     }
 
     /** Zoom mínimo para que una foto de w×h girada [deg] grados cubra todo su marco. */

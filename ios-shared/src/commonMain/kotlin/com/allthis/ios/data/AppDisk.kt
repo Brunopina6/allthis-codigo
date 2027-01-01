@@ -42,6 +42,8 @@ expect object AppDisk {
     fun leaveOut(path: String, out: Boolean): Boolean
     /** Pone a un archivo que ya existe la protección de [writeText]: con el iPhone bloqueado no se puede leer. Falso si iOS no la aplica. */
     fun protect(path: String): Boolean
+    /** Para un archivo ya terminado que se va a compartir: si otra app lo estaba leyendo al bloquear el iPhone, puede acabar. */
+    fun handOver(path: String)
     fun space(): DiskSpace?
     /** [name] con sus tildes escritas siempre igual: iOS puede devolver «ó» como una letra o como dos, y se ven idénticas. Solo para comparar. */
     fun composed(name: String): String

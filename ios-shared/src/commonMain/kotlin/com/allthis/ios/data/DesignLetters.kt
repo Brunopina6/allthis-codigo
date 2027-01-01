@@ -36,9 +36,9 @@ internal data class LetterFile(val name: String, val weight: Int, val italic: Bo
             val name = tables["name"]?.let { t ->
                 val from = t + u16(t + 4)
                 (0 until u16(t + 2)).map { t + 6 + it * 12 }.filter { u16(it + 6) == 16 || u16(it + 6) == 1 }
-                    .sortedWith(compareBy({ if (u16(it + 6) == 16) 0 else 1 }, { when (u16(it)) { 3 -> 0; 0 -> 1; else -> 2 } }, { if (u16(it + 4) == 0x409) 0 else 1 }))
+                    .sortedWith(compareBy({ if (u16(it + 6) == 16) 0 else 1 }, { when (u16(it)) { 3 -> 0; 0 -> 1; else -> 2 } }, { if (u16(it + 4) == 0x409) 0 else 1 })).take(40)
                     .firstNotNullOfOrNull { r ->
-                        val at = from + u16(r + 10); val size = u16(r + 8)
+                        val at = from + u16(r + 10); val size = minOf(u16(r + 8), 400)
                         (if (u16(r) == 1) CharArray(size) { (b[at + it].toInt() and 255).toChar() }.concatToString() else CharArray(size / 2) { u16(at + it * 2).toChar() }.concatToString())
                             .filter { !it.isISOControl() }.trim().takeIf { it.isNotEmpty() }
                     }

@@ -451,7 +451,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. **Falta:** el iPhone; girar o reflejar la foto nueva | M1 |
 | **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano; perspectiva con mandos y esquinas. **Falta:** el simulador y el iPhone | Color y perspectiva de la foto; sombras |
 | **M4** | **Hecho en el PC (1-ene):** pincel de clonar, con recuperar y con mandos. **Falta:** el simulador y el iPhone | Trazos |
-| **M5** | **Primera parte hecha en el PC (1-ene):** historial por capa y recuperar las quitadas, en Foto y Diseño. **Falta:** archivo con capas para llevárselo; el simulador y el iPhone | Historial del proyecto; va junto a la entrega F3 |
+| **M5** | **Hecho en el PC (1-ene):** historial por capa, recuperar las quitadas y archivo `.alledit` con capas para llevárselo, en Foto y Diseño. **Falta:** en Vídeo; el simulador y el iPhone | Historial del proyecto; va junto a la entrega F3 |
 | **M6** | Collage repartido solo; guardar recortes y fondos propios; más fondos, texturas y marcos con uso real | Plantillas, huecos, «Mi estilo» |
 
 En todas: el original no se toca, se guarda, se deshace, y lo exportado sale igual que la vista previa. Capturas a 320 y 430, con letra al 100 y al 200 %, y con fotos ficticias.
@@ -506,7 +506,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Clonar | Hecho | Solo en la foto principal; hasta 20 distancias por foto | M4 |
 | Borrar objetos y rellenar según el entorno | Investigar | Puede notarse en caras y dibujos regulares | §5.3 |
 | Historial de operaciones por capa | Hecho | En Foto y Diseño, no en Vídeo. Llega hasta donde llega «Deshacer» | M5 |
-| Exportar conservando capas | Parcial | El proyecto se reabre entero en la app; es lo siguiente: un archivo para llevárselo. Formato de Photoshop, investigar | M5 |
+| Exportar conservando capas | Hecho | Foto y Diseño, en un archivo `.alledit` que abre AllThis en otro iPhone. Vídeo, pendiente. Formato de Photoshop, investigar | M5 |
 | Collages | Parcial | 6 plantillas; falta repartir varias fotos solas | M6 |
 | Fuentes y pegatinas | Hecho | — | §4.2 |
 | Biblioteca de fondos, texturas, marcos y recursos propios | Parcial | Falta guardar recortes y fondos propios | M6 |
