@@ -1,5 +1,14 @@
 # Progreso
 
+## 1-ene-2027 · Fotomontaje: igualar la luz con la foto de debajo (hecho en el PC; falta el simulador y el iPhone)
+- **Recorrido:** en Foto, toca una foto puesta encima, «Luz y color», «Igualar con la foto de debajo». Cambia sus mandos de luz, contraste, calidez y tinte en un solo paso; la saturación no la toca. Se retoca o se deshace, sale al exportar y los originales no cambian.
+- **Cómo lo hace:** compara el brillo, la variación y el color general de las dos fotos enteras, también lo que el recorte esconde. Lo calcula AllThis en el móvil, sin modelos ni internet.
+- **Qué tal acierta:** medido en el PC con un prototipo de la misma cuenta, con 10 fotos reales partidas en dos mitades y una de ellas con la luz cambiada (240 casos): la diferencia media baja de 41 a 24, y en 26 casos queda peor. Cuando las dos mitades ya eran iguales, en 6 de 20 propone un cambio que se nota. Por eso es una propuesta y no se aplica sola.
+- **Si tocas algo mientras compara**, manda lo tuyo: la propuesta se descarta y se dice. También se dice cuando ya se parecen, cuando una foto no se puede leer y cuando es casi toda transparente.
+- **Pruebas:** `LuzDeCapaTest`, 21; sin el arreglo de lo anterior, la suya falla. Con una versión casi final, también bien `CambiarFotoTest`, `HistorialCapaTest`, `DisenoPantallaTest`, `LazoYBordeTest` y `BloqueoBandejaTest`; `ArquitecturaTest`, con la final. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
+- **Revisión independiente:** dos pasadas. La primera encontró que la propuesta pisaba lo hecho mientras comparaba y podía perder «Rehacer»: corregido. De la segunda, arreglado el aviso que se borraba con el dedo en un mando; eso y cuatro pruebas añadidas no tienen otra pasada.
+- **Límites:** no sabe de dónde viene la luz ni hace sombras. No está en Vídeo ni en Diseño. Falta pasar la batería completa, el simulador y verlo con fotos reales en el iPhone.
+
 ## 1-ene-2027 · Fotomontaje M1–M6, bien en el iPhone simulado; clonar va más rápido (falta el iPhone)
 - **Simulador:** ejecución [53107253173](https://github.com/Brunopina6/allthis-codigo/actions/runs/53107253173) sobre `9491bfd8`, sin IPA ni release: 1.254 comprobaciones bien, 0 mal y 8 sin probar (el sonido de la vista previa a otra velocidad: hay que oírlo en un iPhone). Del motor de fotos, 250, con los casos nuevos de fotomontaje. Sale igual que en el PC; un `.alledit` abierto de nuevo, sin un punto distinto.
 - **Memoria en el simulador:** hasta 157 MB en los casos de fotomontaje pequeños, 217 MB al clonar a 12 MP y 803 MB con 49 MP. Orienta; no dice si cabe en un iPhone.

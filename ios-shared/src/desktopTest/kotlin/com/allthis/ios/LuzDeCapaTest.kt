@@ -12,6 +12,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.semantics.SemanticsProperties
+import com.allthis.ios.ui.lightFor
+import com.allthis.ios.data.LightMatch
 import com.allthis.ios.data.*
 import com.allthis.ios.ui.DesignDraw
 import com.allthis.ios.ui.DesignExport
@@ -20,6 +23,11 @@ import com.allthis.ios.ui.DesignImages
 import com.allthis.ios.ui.ItemTool
 import com.allthis.ios.ui.LayerInk
 import com.allthis.ios.ui.tools
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
@@ -118,6 +126,94 @@ class LuzDeCapaTest {
     @Test fun enUnDiseno() { val d = DesignProjects.create("Montaje", 1080, 1080, 1000).getOrThrow(); val img = DesignProjects.addImage(d.id, archivo(retrato())).getOrThrow(); DesignProjects.save(d.copy(history = d.history.push(d.page.copy(items = listOf(Designs.image(d.page, img.file, img.width, img.height).copy(id = 1)))))).getOrThrow()
         fun luz() = DesignProjects.load(d.id).project!!.page.items.single().light;
         en(Screen.Design(d.id)) { espera("diseno-lienzo"); val s = onNodeWithTag("diseno-lienzo").fetchSemanticsNode().size; onNodeWithTag("diseno-lienzo").performTouchInput { click(Offset(s.width / 2f, s.height / 2f)) }; waitForIdle(); espera("diseno-elegido"); toca("diseno-h-light"); pon("diseno-luz-contrast", 0.5f); assertEquals(ItemLight(contrast = 0.5f), luz()); toca("diseno-deshacer"); assertNull(luz()) } }
+
+    // ---- igualar con la foto de debajo
+
+    private fun mira(im: BufferedImage) = LightMatch.look(im.getRGB(0, 0, im.width, im.height, null, 0, im.width))!!
+    /** [im] con la luz [l], por la misma cuenta que usa el dibujo. */
+    private fun con(im: BufferedImage, l: ItemLight) = BufferedImage(im.width, im.height, BufferedImage.TYPE_INT_RGB).also { o -> val m = l.matrix(); for (y in 0 until im.height) for (x in 0 until im.width) { val c = im.getRGB(x, y); val (r, g, b) = PhotoColor.apply(m, (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f); o.setRGB(x, y, Color(r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), b.coerceIn(0f, 1f)).rgb) } }
+
+    /** La misma foto con otra luz: la propuesta la acerca siempre, y si no hay diferencia no propone nada. */
+    @Test fun laPropuestaAcerca() { val f = BufferedImage(200, 180, BufferedImage.TYPE_INT_RGB).also { val g = it.createGraphics(); g.drawImage(retrato(), 0, 0, 200, 180, null); g.dispose() }; val a = mira(f); assertNull(LightMatch.match(a, a))
+        fun dist(p: BufferedImage, q: BufferedImage): Double { var s = 0L; for (y in 0 until p.height) for (x in 0 until p.width) { val c = p.getRGB(x, y); val d = q.getRGB(x, y); for (n in listOf(0, 8, 16)) s += abs((c shr n and 255) - (d shr n and 255)) }; return s / (p.width * p.height * 3.0) }
+        for (l in listOf(ItemLight(exposure = -1f), ItemLight(exposure = 0.7f), ItemLight(warmth = 0.9f), ItemLight(warmth = -0.9f), ItemLight(exposure = -0.8f, warmth = 0.7f), ItemLight(tint = 0.9f), ItemLight(contrast = -0.7f))) { val otra = con(f, l); val p = assertNotNull(LightMatch.match(a, mira(otra)), "$l"); val antes = dist(f, otra); val queda = dist(con(f, p), otra); assertTrue(queda < antes * 0.8, "$l -> $p: $antes $queda")
+            // Hacia el lado bueno, y sin pasarse.
+            if (l.exposure != 0f) assertTrue(p.exposure * l.exposure > 0 && abs(p.exposure) < abs(l.exposure) * 1.1f, "$l $p"); if (abs(l.warmth) > 0.8f) assertTrue(p.warmth * l.warmth > 0, "$l $p"); if (l.contrast != 0f) assertTrue(p.contrast < -0.1f, "$l $p") } }
+
+    /** Con fotos raras no salen números imposibles, y lo transparente no cuenta. */
+    @Test fun laPropuestaNoSeRompe() { assertNull(LightMatch.look(IntArray(0))); assertNull(LightMatch.look(IntArray(900) { 0x00FFFFFF })); val todas = listOf(0x000000, 0xFFFFFF, 0x808080, 0xFF0000, 0x0000FF, 0x00FF00).map { mira(lisa(it)) } + mira(retrato()) + mira(tarde())
+        for (a in todas) for (b in todas) LightMatch.match(a, b)?.let { l -> assertEquals(l, l.sane()); assertTrue(listOf(l.exposure, l.contrast, l.warmth, l.tint).all { it.isFinite() }); assertEquals(0f, l.saturation) }
+        val solo = IntArray(1600) { if (it % 2 == 0) 0xFF808080.toInt() else 0x00FFFFFF }; assertEquals(mira(lisa(0x808080)).mean, LightMatch.look(solo)!!.mean, 1e-9) }
+
+    private fun SkikoComposeUiTest.iguala() { toca("diseno-luz-igualar"); espera("diseno-luz-dicho") }
+    private fun SkikoComposeUiTest.dice(t: String) = onNodeWithTag("diseno-luz-dicho").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }.let { assertTrue(t in it, it) }
+
+    /** Un solo paso, respeta la saturación, repetirlo no apunta otro y la foto de debajo no se toca. */
+    @Test fun igualarEnElEditor() { val p = montaje(silueta); fun luz() = capas(p).layers!!.items.single().light
+        var l: ItemLight? = null; val era = File(PhotoProjects.path(p.id, p.history.current.layers!!.items.single().file!!)).readBytes()
+        en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); pon("diseno-luz-saturation", -0.5f); iguala(); dice("propuesta"); l = luz(); assertEquals(-0.5f, l!!.saturation); assertTrue(l!!.warmth > 0.1f && l!!.exposure < -0.1f, "$l")
+            iguala(); dice("Ya tiene puesta"); assertEquals(l, luz()); toca("editor-deshacer"); assertEquals(ItemLight(saturation = -0.5f), luz()); waitForIdle(); assertTrue(!hay("diseno-luz-dicho")); toca("editor-rehacer"); assertEquals(l, luz()); repeat(2) { toca("editor-deshacer") }; assertNull(luz()) }
+        assertTrue(PhotoProjects.intact(p)); assertTrue(File(PhotoProjects.path(p.id, p.history.current.layers!!.items.single().file!!)).readBytes().contentEquals(era)); assertTrue(File(AppDisk.caches()).listFiles().orEmpty().none { it.name.startsWith("luz-") }) }
+
+    /** El recorte no cambia la propuesta: se mira la foto entera. */
+    @Test fun igualarMiraLaFotoEntera() { fun sale(c: ZoneArea?): ItemLight? { val p = montaje(c); val e = capas(p); return runBlocking { lightFor(p, e, e.layers!!.items.single()) }.getOrThrow() }; assertEquals(assertNotNull(sale(null)), sale(silueta)) }
+
+    /** Con la misma foto encima y debajo no cambia nada; si falta el archivo, lo dice y tampoco. */
+    @Test fun igualarCuandoNoHayNadaQueHacer() { val p = PhotoProjects.create(archivo(retrato()), "Igual", 1000).getOrThrow(); val b = PhotoProjects.bringBack(p.id, archivo(retrato())).getOrThrow(); val hoja = PhotoLayers.page(1000, 900); PhotoProjects.save(p.copy(history = p.history.push(PhotoEdit(layers = hoja.copy(items = listOf(Designs.image(hoja, b.file, b.w, b.h).copy(id = 1))))))).getOrThrow(); fun luz() = capas(p).layers!!.items.single().light
+        en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); iguala(); dice("ya se parece"); assertNull(luz()); assertTrue(File(PhotoProjects.path(p.id, b.file)).renameTo(File(AppDisk.temp(), "fuera.png"))); iguala(); dice("No se ha podido comparar"); assertNull(luz()); onNodeWithTag("diseno-luz-igualar").assertIsEnabled() } }
+
+    /** Pulsa y, con la comparación parada, hace [f]; luego la deja seguir. */
+    private fun SkikoComposeUiTest.mientras(f: () -> Unit) { val puerta = CompletableDeferred<Unit>(); val dentro = CompletableDeferred<Unit>(); val turno = CoroutineScope(Dispatchers.Default).launch { PhotoRenders.one { dentro.complete(Unit); puerta.await() } }
+        try { runBlocking { withTimeout(15_000) { dentro.await() } }; toca("diseno-luz-igualar"); onNodeWithTag("diseno-luz-igualar").assertIsNotEnabled(); f() } finally { puerta.complete(Unit); runBlocking { turno.join() } } }
+    private fun SkikoComposeUiTest.libre() = waitUntil(timeoutMillis = 15_000) { onAllNodesWithTag("diseno-luz-igualar").fetchSemanticsNodes().singleOrNull()?.config?.contains(SemanticsProperties.Disabled) == false }
+
+    /** Lo que se hace mientras compara manda: ni pisa un mando, ni se pierde «Rehacer», ni va a otro sitio. */
+    @Test fun loHechoMientrasComparaManda() { val p = montaje(silueta); fun luz() = capas(p).layers!!.items.single().light
+        en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); pon("diseno-luz-contrast", 0.5f)
+            mientras { pon("diseno-luz-exposure", -1f) }; libre(); assertEquals(ItemLight(exposure = -1f, contrast = 0.5f), luz()); dice("mientras se comparaba")
+            mientras { toca("editor-deshacer") }; libre(); assertEquals(ItemLight(contrast = 0.5f), luz()); toca("editor-rehacer"); assertEquals(ItemLight(exposure = -1f, contrast = 0.5f), luz())
+            // Salir de la herramienta también la cancela.
+            mientras { toca("editor-listo") }; waitForIdle(); Thread.sleep(800); waitForIdle(); assertEquals(ItemLight(exposure = -1f, contrast = 0.5f), luz()) } }
+
+    /** Con el dedo aún en el mando cuando llega la propuesta: el gesto sigue, queda en un paso y se dice por qué no se ha puesto. */
+    @Test fun conElDedoPuestoManda() { val p = montaje(silueta); fun luz() = capas(p).layers!!.items.single().light
+        en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); val m = onNodeWithTag("diseno-luz-exposure")
+            mientras { m.performScrollTo(); m.performTouchInput { down(center); moveBy(Offset(-30f, 0f)); moveBy(Offset(-20f, 0f)) }; waitForIdle(); assertNull(luz()) }; libre(); assertNull(luz())
+            m.performTouchInput { moveBy(Offset(-10f, 0f)) }; waitForIdle(); dice("mientras se comparaba"); m.performTouchInput { up() }; waitForIdle(); val l = luz()!!; assertTrue(l.exposure < 0f); assertEquals(ItemLight(exposure = l.exposure), l); toca("editor-deshacer"); assertNull(luz()) } }
+
+    /** Deshacer un movimiento mientras compara, sin tocar la luz, también la descarta: «Rehacer» sigue ahí. */
+    @Test fun deshacerOtraCosaMientrasCompara() { val p = montaje(silueta); val x = capas(p).layers!!.items.single().x; PhotoProjects.save(p.copy(history = p.history.push(p.history.current.let { e -> e.copy(layers = e.layers!!.edit(1) { it.copy(x = x + 90f) }) }))).getOrThrow(); fun i() = capas(p).layers!!.items.single()
+        en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); mientras { toca("editor-deshacer") }; libre(); assertEquals(x, i().x); assertNull(i().light); toca("editor-rehacer"); assertEquals(x + 90f, i().x); assertNull(i().light) } }
+
+    /** En el editor también cuenta lo editado debajo. */
+    @Test fun igualarConLaDeDebajoOscura() { val p = montaje(silueta); val e = capas(p); val oscura = e.copy(exposure = -1.5f); fun sale(a: PhotoEdit) = runBlocking { lightFor(p, a, a.layers!!.items.single()) }.getOrThrow()
+        val debe = sale(oscura); assertNotEquals(sale(e), debe); PhotoProjects.save(p.copy(history = p.history.push(oscura))).getOrThrow()
+        en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); iguala(); assertEquals(debe, capas(p).layers!!.items.single().light) } }
+
+    /** Lo transparente de un PNG puesto encima no cuenta ni como blanco ni como negro. */
+    @Test fun igualarUnPngConTransparencia() { val im = retrato(); val medio = im.getSubimage(0, 0, 500, 900); val hueco = BufferedImage(1000, 900, BufferedImage.TYPE_INT_ARGB).also { val g = it.createGraphics(); g.drawImage(medio, 0, 0, null); g.dispose() }
+        fun sale(b: BufferedImage): ItemLight { val p = PhotoProjects.create(archivo(tarde()), "Tarde", 1000).getOrThrow(); val f = PhotoProjects.bringBack(p.id, archivo(b)).getOrThrow(); val hoja = PhotoLayers.page(1200, 900); return runBlocking { lightFor(p, PhotoEdit(layers = hoja), Designs.image(hoja, f.file, f.w, f.h).copy(id = 1)) }.getOrThrow()!! }
+        val a = sale(hueco); val b = sale(medio); assertEquals(b.exposure, a.exposure, 0.03f); assertEquals(b.contrast, a.contrast, 0.03f); assertEquals(b.warmth, a.warmth, 0.05f); assertEquals(b.tint, a.tint, 0.05f) }
+
+    /** Se compara con la foto de debajo tal como está editada, y lo que tiene quitado no cuenta como blanco. */
+    @Test fun igualarMiraLaDeDebajoEditada() { val p = montaje(silueta); val e = capas(p); fun sale(x: PhotoEdit) = runBlocking { lightFor(p, x, e.layers!!.items.single()) }
+        val uno = sale(e).getOrThrow()!!; val oscura = sale(e.copy(exposure = -1.5f)).getOrThrow()!!; assertTrue(oscura.exposure < uno.exposure - 0.2f, "$uno $oscura")
+        // Sin casi nada de foto, se dice que es transparente y no que no se lee.
+        val nada = sale(e.copy(zones = listOf(PhotoZone(ZoneKind.OVAL, 0.5f, 0.5f, 1f, 1f, soft = 0f, fill = PhotoZone.CLEAR)))); assertTrue("transparente" in nada.exceptionOrNull()!!.message!!, nada.toString())
+        val media = sale(e.copy(zones = listOf(PhotoZone(ZoneKind.FADE, 0.5f, 0.5f, 0.01f, fill = PhotoZone.CLEAR)))).getOrThrow()!!; val abajo = mira(BufferedImage(240, 90, BufferedImage.TYPE_INT_RGB).also { val g = it.createGraphics(); g.drawImage(tarde(), 0, 0, 240, 90, 0, 450, 1200, 900, null); g.dispose() }); val debe = LightMatch.match(mira(retrato()), abajo)!!
+        assertEquals(debe.exposure, media.exposure, 0.1f); assertEquals(debe.warmth, media.warmth, 0.15f)
+        File(PhotoProjects.path(p.id, "")).listFiles()!!.filter { it.extension in setOf("png", "jpg") && !it.name.startsWith(ZonePhoto.PREFIX) }.forEach { it.writeBytes(ByteArray(40)) }; assertTrue("no se puede leer" in sale(e).exceptionOrNull()!!.message!!) }
+
+    /** Lo exportado la lleva: la persona cambia y el fondo no. En Diseño no está, porque no hay una sola foto debajo. */
+    @Test fun igualarSaleAlExportar() { val p = montaje(silueta); fun sale(): BufferedImage { var r: BufferedImage? = null; runSkikoComposeUiTest(Size(100f, 100f), Density(1f)) { var ink: LayerInk? = null; setContent { ink = LayerInk(LocalFontFamilyResolver.current) }; waitForIdle(); val o = runBlocking { PhotoExport.render(PhotoProjects.load(p.id).project!!, ExportSize.FULL, ExportQuality.HIGH, ink = ink) }; assertNull(o.error); r = ImageIO.read(File(o.path!!)) }; return r!! }
+        val uno = sale(); en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); iguala() }; val dos = sale(); val i = capas(p).layers!!.items.single(); val k = uno.width / capas(p).layers!!.width.toFloat(); val x = (i.x * k).toInt(); val y = (i.y * k).toInt(); assertTrue(lejos(uno.getRGB(x, y), dos.getRGB(x, y)) > 10); for ((a, b) in listOf(10 to 10, uno.width - 10 to uno.height - 10)) assertTrue(lejos(uno.getRGB(a, b), dos.getRGB(a, b)) < 8)
+        val d = DesignProjects.create("Sin", 1080, 1080, 1000).getOrThrow(); val img = DesignProjects.addImage(d.id, archivo(retrato())).getOrThrow(); DesignProjects.save(d.copy(history = d.history.push(d.page.copy(items = listOf(Designs.image(d.page, img.file, img.width, img.height).copy(id = 1)))))).getOrThrow()
+        en(Screen.Design(d.id)) { espera("diseno-lienzo"); val s = onNodeWithTag("diseno-lienzo").fetchSemanticsNode().size; onNodeWithTag("diseno-lienzo").performTouchInput { click(Offset(s.width / 2f, s.height / 2f)) }; waitForIdle(); espera("diseno-elegido"); toca("diseno-h-light"); assertTrue(hay("diseno-luz-que") && !hay("diseno-luz-igualar")) } }
+
+    @Test fun capturasDeIgualar() { Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null)
+        for ((w, alto, letra, tema) in listOf(listOf(320, 568, 1f, "emerald"), listOf(430, 932, 1f, "obsidian"), listOf(320, 568, 2f, "sage"), listOf(430, 932, 2f, "emerald"))) { val p = montaje(silueta)
+            en(Screen.PhotoProject(p.id), w as Int, alto as Int, letra as Float, tema as String, 2f) { fun foto(n: String) { Thread.sleep(700); waitForIdle(); File(out, "igualar_${w}_${(letra * 100).toInt()}_$n.png").writeBytes(Image.makeFromBitmap(onAllNodes(isRoot())[0].captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
+                espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); runCatching { onNodeWithTag("diseno-luz-igualar").performScrollTo() }; foto("1_antes"); iguala(); runCatching { onNodeWithTag("diseno-luz-dicho").performScrollTo() }; foto("2_despues") } } }
 
     @Test fun capturas() { Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null)
         fun SkikoComposeUiTest.foto(n: String) { Thread.sleep(700); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onAllNodes(isRoot())[0].captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }

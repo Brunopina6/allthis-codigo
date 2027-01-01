@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +85,7 @@ import com.allthis.ios.data.DesignPage
 import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
+import kotlinx.coroutines.withContext
 import com.allthis.ios.data.ItemLight
 import com.allthis.ios.data.ItemTilt
 import com.allthis.ios.data.TopMix
@@ -231,7 +233,7 @@ internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, past: @Composable () -> Unit = {},
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, /** Propone la luz de una foto según lo que tiene debajo; null donde no hay una sola foto debajo. */ light: (suspend (DesignItem) -> Result<ItemLight?>)? = null, past: @Composable () -> Unit = {},
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     val ruler = rememberTextMeasurer()
@@ -277,7 +279,7 @@ internal fun ItemToolPanel(
             if (i.cut != null) SubtleButton("Quitar el recorte", { set { it.cutTo(null, CutBox.ALL) } }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-quitar"), icon = AllThisIcons.Delete)
             if (i.cut != null && i.tilt != null) DesignHint("Al quitarlo, la foto entera puede cambiar de forma para conservar la perspectiva.", Modifier.testTag("diseno-recorte-inclinada"))
         }
-        ItemTool.LIGHT -> LightPanel(i, change, commit)
+        ItemTool.LIGHT -> LightPanel(i, light, change, commit)
         ItemTool.TILT -> TiltPanel(i, drag && !i.locked, change, commit)
         ItemTool.FONT -> FontPanel(i, saved, change, commit)
         ItemTool.WORDS -> WordsPanel(i, used, ::set)
@@ -333,11 +335,28 @@ private enum class LightTool(val label: String, val limit: Float, val get: (Item
     WARMTH("Temperatura", 1f, { it.warmth }, { copy(warmth = it) }), TINT("Tinte", 1f, { it.tint }, { copy(tint = it) }) }
 
 @Composable
-private fun LightPanel(i: DesignItem, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
+private fun LightPanel(i: DesignItem, match: (suspend (DesignItem) -> Result<ItemLight?>)?, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
     DesignHint("Cambia solo esta foto. Úsalo para que su luz y sus colores se parezcan a los de lo que tiene detrás.", Modifier.testTag("diseno-luz-que"))
+    if (match != null) MatchRow(i, match, change, commit)
     val l = i.light ?: ItemLight()
     LightTool.entries.forEach { t -> EditorSlider(t.label, t.get(l), -t.limit..t.limit, signed((t.get(l) / t.limit * 100).roundToInt()), 0f, "diseno-luz-${t.name.lowercase()}", { v -> change { it.copy(light = t.set(it.light ?: ItemLight(), v).sane()) } }, commit, step = t.limit * 0.05f) }
     SubtleButton("Quitar los cambios de luz y color", { change { it.copy(light = null) }; commit() }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-luz-quitar"), enabled = i.light != null)
+}
+
+/** Una propuesta con los mandos de abajo: se ve, se retoca o se deshace en un paso. La saturación no la toca. */
+@Composable
+private fun MatchRow(i: DesignItem, match: suspend (DesignItem) -> Result<ItemLight?>, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
+    val ui = LocalUiContext.current; var asked by remember(i.id, i.file) { mutableStateOf(0) }; var busy by remember(i.id, i.file) { mutableStateOf(false) }; var failed by remember(i.id, i.file) { mutableStateOf(false) }; var said by remember(i.id, i.file) { mutableStateOf<Pair<String, ItemLight?>?>(null) }
+    val now by rememberUpdatedState(i); val put by rememberUpdatedState(change); val done by rememberUpdatedState(commit)
+    SubtleButton(if (busy) "Comparando las dos fotos…" else "Igualar con la foto de debajo", { busy = true; said = null; asked++ }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-luz-igualar"), enabled = !busy)
+    LaunchedEffect(i.id, i.file, asked) { if (asked > 0) withContext(ui) {
+        val r = match(now); busy = false; failed = r.isFailure; val l = r.getOrNull()
+        if (r.isFailure) said = (r.exceptionOrNull()?.message ?: "No se ha podido comparar.") to now.light
+        else if (l == null) said = (if (now.light == null) "Su luz ya se parece a la de debajo: no se ha cambiado nada." else "Sin tus ajustes, su luz ya se parece a la de debajo. No se ha cambiado nada.") to now.light
+        else { val n = l.copy(saturation = now.light?.saturation ?: 0f).sane(); said = (if (n == now.light) "Ya tiene puesta esta propuesta." else "Es una propuesta: retócala con los mandos o deshazla si no te convence.") to n; if (n != now.light) { put { it.copy(light = n) }; done() } }
+    } }
+    // En cuanto se toca un mando o se deshace, ya no viene a cuento; salvo por qué no se ha puesto, que puede llegar con el dedo aún en un mando.
+    said?.takeIf { failed || it.second == i.light }?.let { (t, _) -> DesignHint(t, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-luz-dicho")) }
 }
 
 /** Inclinar una foto o llevar cada esquina a su sitio. Con el dedo se hace en la propia foto; aquí, lo mismo sin puntería. */
