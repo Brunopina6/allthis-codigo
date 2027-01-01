@@ -85,7 +85,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Avatar | Investigar; sin vía gratuita y local conocida | — |
 | — | Subir resolución | Investigar; hoy solo se amplía la medida | Comparación medida contra el escalado normal |
 | Editor de foto | Mejorar e iluminación inteligente | No existen. Hay luz, color, curvas y zonas a mano | Mejora automática con reglas propias o filtros de Apple, comparada con el original y con deshacer |
-| Editor de foto | Borrar objetos y rellenar el hueco | **Hecho en el PC** (1-ene): «Borrar», en Retoque, con relleno propio a partir del entorno | Simulador e iPhone; RAW; fotos puestas encima |
+| Editor de foto | Borrar objetos y rellenar el hueco | **Hecho en el PC** (1-ene): «Borrar», en Retoque, con relleno propio a partir del entorno | iPhone (en el simulador, bien: 53137706948); RAW; fotos puestas encima |
 | Editor de foto | Ampliar la foto por fuera | No existe | Lo mismo: sin generación local comprobada no se ofrece |
 
 Nada de esto usará nube, cuentas ni pagos, ni mandará fotos fuera del iPhone.
@@ -433,7 +433,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Contorno, sombra, desenfoque, opacidad | **Hecho** en capas, siguiendo la silueta del recorte | — |
 | Modos de fusión | **Hecho**: Normal y 7 más | — |
 | Luz y color de una capa | **Hecho en el PC:** luz, contraste, saturación, temperatura y tinte | Altas luces, sombras y curvas por capa |
-| Igualar luz y color con el fondo | **Hecho en el PC**: a mano y, en Foto, un botón que lo propone | Simulador e iPhone; no está en Vídeo ni en Diseño |
+| Igualar luz y color con el fondo | **Hecho en el PC**: a mano y, en Foto, un botón que lo propone | iPhone (en el simulador, bien: 53137706948); no está en Vídeo ni en Diseño |
 | Perspectiva de una capa | Hecho en el PC (M3): dos inclinaciones y cuatro esquinas | Solo en fotos, no en textos ni formas |
 | Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |
 | Clonar | **Hecho en el PC** (M4), en la foto principal | En las fotos puestas encima; medirlo en el iPhone |

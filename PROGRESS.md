@@ -1,10 +1,12 @@
 # Progreso
 
-## 1-ene-2027 · Batería completa con «Borrar» e «Igualar luz»
+## 1-ene-2027 · «Borrar» e «Igualar luz», bien en el iPhone simulado (falta el iPhone)
+- **Simulador:** ejecución [53137706948](https://github.com/Brunopina6/allthis-codigo/actions/runs/53137706948) sobre `e76c6861`, sin IPA ni release: 1.287 comprobaciones bien, 0 mal y 8 sin probar (el sonido de la vista previa a otra velocidad: hay que oírlo en un iPhone).
+- **Tiempo y memoria de «Borrar» en el simulador:** rellenar una esquina grande tarda 17 s en una foto de 1 MP y 27 s en una de 12 MP, con hasta 277 MB. Es una app sin optimizar en una máquina de GitHub: no dice lo que tardará en el iPhone 13 Pro Max. Hay que medirlo allí; si pasa de unos segundos, habrá que aligerarlo.
 - Sobre `74b7bafe`, en el PC: 298 clases descubiertas y ejecutadas, 4.099 pruebas, 4.094 bien, 0 mal y 5 omitidas (`redReal`, de la red; `archivosReales`, sin archivos; y tres de capturas).
-- Casos nuevos para el iPhone simulado: borrar (también con perspectiva, a 12 MP y desde su `.alledit`) e igualar la luz. En el PC pasan; en el simulador, pendientes de esta ejecución. El iPhone 13 Pro Max sigue pendiente.
+- Casos nuevos para el iPhone simulado: borrar (también con perspectiva, a 12 MP y desde su `.alledit`) e igualar la luz. Pasan en el PC y en el simulador. El iPhone 13 Pro Max sigue pendiente.
 
-## 1-ene-2027 · Fotomontaje: borrar algo y rellenar el hueco (hecho en el PC; falta el simulador y el iPhone)
+## 1-ene-2027 · Fotomontaje: borrar algo y rellenar el hueco (hecho en el PC y bien en el simulador; falta el iPhone)
 - **Recorrido:** en Foto, Retoque, «Borrar». Pintas lo que sobra, lo corriges con «Desmarcar» y pulsas «Borrar lo marcado». Es un solo paso: se deshace, se recupera con el pincel o entero, sale al exportar y va dentro del `.alledit`. También con mandos, sin arrastrar. El original no cambia.
 - **Cómo lo hace:** decide en pequeño qué trozos de alrededor encajan y los copia de la foto con su detalle. Lo calcula AllThis en el móvil, sin modelos ni internet.
 - **Qué tal queda:** visto en el PC con unos 15 fondos de Windows. Bien en agua, roca, bambú, arena y árboles; a veces repite un trozo de la orilla. Mal donde el hueco corta curvas grandes, y en un degradado muy liso puede quedar una mancha suave. No reconoce lo que había detrás. Tarda de 2 a 3 segundos por hueco en fotos de 9 MP, en el PC.
@@ -12,7 +14,7 @@
 - **Con «Clonar»:** son cosas aparte. Copiar desde un sitio borrado copia el relleno, no lo que quitaste, y «Recuperar» en cada uno solo toca lo suyo.
 - **Pruebas:** `BorrarTest`, 21; con tres de los fallos metidos otra vez a propósito, sus pruebas los detectan. También bien `ClonarTest`, `CambiarFotoTest`, `HistorialCapaTest`, `LuzDeCapaTest`, `CasosDeFotoTest`, `BloqueoBandejaTest`, `ArchivoCapasTest` y `ArquitecturaTest`. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %, con dibujos inventados.
 - **Revisión independiente:** dos pasadas, sin fallos graves. De la segunda salieron dos medianos, ya corregidos: lo borrado podía volver al clonar si antes era algo clonado, y un relleno abandonado podía pisar lo marcado después. Estos últimos cambios no tienen otra pasada.
-- **Límites:** solo en la foto principal y no en RAW. Caben 20 arreglos por foto entre borrados y clonados. En fotos muy grandes, un hueco enorme queda algo menos nítido. Falta la batería completa, el simulador, y medir tiempo y memoria en el iPhone 13 Pro Max.
+- **Límites:** solo en la foto principal y no en RAW. Caben 20 arreglos por foto entre borrados y clonados. En fotos muy grandes, un hueco enorme queda algo menos nítido. Falta medir tiempo y memoria en el iPhone 13 Pro Max.
 
 ## 1-ene-2027 · Fotomontaje: igualar la luz con la foto de debajo (hecho en el PC; falta el simulador y el iPhone)
 - **Recorrido:** en Foto, toca una foto puesta encima, «Luz y color», «Igualar con la foto de debajo». Cambia sus mandos de luz, contraste, calidez y tinte en un solo paso; la saturación no la toca. Se retoca o se deshace, sale al exportar y los originales no cambian.
