@@ -25,8 +25,10 @@ import com.allthis.ios.data.AppDisk
 import com.allthis.ios.data.EditHistory
 import com.allthis.ios.data.GroundPlace
 import com.allthis.ios.data.BrushMask
+import com.allthis.ios.data.CloneMap
 import com.allthis.ios.data.CloneMask
 import com.allthis.ios.data.PhotoClone
+import com.allthis.ios.data.PixelRows
 import com.allthis.ios.data.PhotoRaw
 import com.allthis.ios.data.RawInfo
 import com.allthis.ios.data.RawLook
@@ -58,6 +60,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -80,6 +83,23 @@ class ClonarTest {
     /** Qué parte de los puntos no es igual. */
     private fun distintos(a: BufferedImage, b: BufferedImage, cuanto: Int, x0: Int = 0, y0: Int = 0, paso: Int = 5): Double { var n = 0; var mal = 0; for (y in 2 until a.height - 2 step paso) for (x in 2 until a.width - 2 step paso) { n++; if (lejos(a.getRGB(x, y), b.getRGB(x0 + x, y0 + y)) > cuanto) mal++ }; return mal / n.toDouble() }
     private val formas = listOf(PhotoEdit(), PhotoEdit(turns = 1), PhotoEdit(flip = true, straighten = 12f, zoom = 1.4f, aspect = "1:1"), PhotoEdit(tiltV = 18f, tiltH = -10f), PhotoEdit(corners = listOf(0.1f, 0.05f, 0.95f, 0.12f, 0.9f, 0.95f, 0.05f, 0.85f)))
+
+    /** Saltarse lo vacío no cambia ni un punto: contra la cuenta directa, mirando todos. */
+    @Test fun saltarLoVacioNoCambiaNada() { val al = java.util.Random(11); fun f(a: Float, b: Float) = a + al.nextFloat() * (b - a)
+        var casos = 0
+        for ((n, forma) in (formas + formas + PhotoEdit(tiltV = 40f, tiltH = 40f) + PhotoEdit(tiltV = -45f, zoom = 2f)).withIndex()) for ((w, h) in listOf(700 to 500, 90 to 640, 3000 to 260)) {
+            val e = forma.copy(clones = List(1 + n % 3) { PhotoClone(f(-0.5f, 0.5f), f(-0.5f, 0.5f), List(3) { punto(f(-0.02f, 1.02f), f(-0.02f, 1.02f), f(0.002f, 0.04f), al.nextInt(2).toFloat()) } + punto(f(0f, 1f), f(0f, 1f), 0.03f).copy(erase = true)) }).clamped(); val plan = PhotoGeometry.plan(w, h, e)
+            val m = CloneMap.of(e, w, h) ?: continue; val tintas = e.clones.filter { it.acts }.mapIndexed { i, _ -> object : PixelRows { override fun row(y: Int, out: IntArray) { for (x in 0 until plan.width) out[x] = (x * 7 + y * 3 + i * 90 and 255) shl 8 or (i * 70) } } }
+            val sale = IntArray(plan.width * plan.height) { 0xFFF0F0F0.toInt() }; m.pass(plan, tintas).run(plan.width, plan.height, { y, r -> sale.copyInto(r, 0, y * plan.width, (y + 1) * plan.width) }, { y, r -> r.copyInto(sale, y * plan.width, 0, plan.width) })
+            val inv = plan.lens.inverse(); val largo = maxOf(w, h).toDouble(); val fila = IntArray(plan.width); var vistos = 0
+            val mascaras = e.clones.filter { it.acts }.map { CloneMask.of(it, w, h) to ((it.dx * w).roundToInt() to (it.dy * h).roundToInt()) }
+            for (y in 0 until plan.height) { val espera = IntArray(plan.width) { 0xFFF0F0F0.toInt() }
+                mascaras.forEachIndexed { i, (k, d) -> tintas[i].row(y, fila); for (x in 0 until plan.width) { val (sx, sy) = inv.map(x + 0.5, y + 0.5); if (sx + d.first < 0 || sy + d.second < 0 || sx + d.first > w || sy + d.second > h) continue; val q = k.at(sx / largo, sy / largo); if (q <= 0f) continue; vistos++
+                    fun mix(s: Int): Int { val v = (espera[x] shr s) and 255; return (v + (((fila[x] shr s) and 255) - v) * q + 0.5f).toInt() shl s }
+                    espera[x] = (0xFF shl 24) or mix(16) or mix(8) or mix(0) } }
+                for (x in 0 until plan.width) if (espera[x] != sale[y * plan.width + x]) kotlin.test.fail("forma $n, $w × $h, en $x, $y") }
+            if (vistos > 100) casos++ }
+        assertTrue(casos > 20, "se ve algo en $casos de 36") }
 
     private fun raya(x0: Float, y0: Float, x1: Float, y1: Float, size: Float = 0.05f, soft: Float = 0f, erase: Boolean = false) = ZoneStroke(ZoneStroke.at(x0, y0) + ZoneStroke.at(x1, y1), size, soft, erase)
     private fun punto(x: Float, y: Float, size: Float = 0.05f, soft: Float = 0f) = ZoneStroke(ZoneStroke.at(x, y), size, soft)

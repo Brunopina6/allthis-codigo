@@ -70,6 +70,17 @@ internal class CloneMask private constructor(private val w: Int, private val h: 
         val x1 = min(x0 + 1, w - 1); val y1 = min(y0 + 1, h - 1); val fx = (x - x0).toFloat(); val fy = (y - y0).toFloat(); val p = cell(x0, y0); val q = cell(x0, y1)
         return (p + (cell(x1, y0) - p) * fx) * (1 - fy) + (q + (cell(x1, y1) - q) * fx) * fy
     }
+    /** Qué bloques de [BLOCK] × [BLOCK] cuadros del trozo llevan algo: entre dos sitios pintados lejos no hay nada que mirar. */
+    private val busy by lazy { val n = (b.e - b.l + BLOCK - 1) / BLOCK; BooleanArray(n * ((b.f - b.t + BLOCK - 1) / BLOCK)).also { o -> val bw = b.e - b.l; for (i in v.indices) if (v[i] != 0f) o[i / bw / BLOCK * n + i % bw / BLOCK] = true } }
+    /** [at] da cero en todo el segmento entre los dos puntos (en partes del lado mayor). Si dice que no, puede que también. */
+    fun empty(u0: Double, t0: Double, u1: Double, t1: Double): Boolean {
+        fun cell(p: Double, n: Int) = (p * BrushMask.SIDE - 0.5).coerceIn(0.0, n - 1.0).toInt()
+        // Un cuadro de más a cada lado: [at] mezcla con el vecino.
+        val x0 = max(cell(min(u0, u1), w) - 1, b.l) - b.l; val x1 = min(cell(max(u0, u1), w) + 2, b.e - 1) - b.l; val y0 = max(cell(min(t0, t1), h) - 1, b.t) - b.t; val y1 = min(cell(max(t0, t1), h) + 2, b.f - 1) - b.t
+        if (x1 < x0 || y1 < y0) return true
+        val n = (b.e - b.l + BLOCK - 1) / BLOCK; for (y in y0 / BLOCK..y1 / BLOCK) for (x in x0 / BLOCK..x1 / BLOCK) if (busy[y * n + x]) return false
+        return true
+    }
     /** Con los mismos trazos pintados, borrar no ha cambiado nada. */
     fun same(o: CloneMask) = v.contentEquals(o.v)
     /** Queda algo a la vista. */
@@ -78,6 +89,7 @@ internal class CloneMask private constructor(private val w: Int, private val h: 
     val reach: DoubleArray get() = doubleArrayOf(b.l - 1.0, b.t - 1.0, b.e + 1.0, b.f + 1.0).also { for (i in it.indices) it[i] /= BrushMask.SIDE }
 
     companion object {
+        private const val BLOCK = 16
         private class Kept(val w: Int, val h: Int, val strokes: List<ZoneStroke>, val mask: CloneMask) { fun of(w: Int, h: Int, l: List<ZoneStroke>) = this.w == w && this.h == h && strokes == l }
         /** Las últimas, la más reciente delante, y lo que hay debajo del último trazo de cada una: al pintar solo se añade ese. Aparte de las de las zonas, para no echarlas. Se cambian las listas enteras: se pueden leer desde otro hilo. */
         @kotlin.concurrent.Volatile private var recent: List<Kept> = emptyList()
@@ -148,7 +160,11 @@ class CloneMap private constructor(private val clones: List<PhotoClone>, private
             val m = of.lens.inverse().m; val long = max(srcW, srcH).toDouble(); val row = IntArray(w); val line = IntArray(w); val areas = masks.map { area(it, of) }
             for (y in 0 until h) { var open = false
                 for (n in clones.indices) { val a = areas[n]; if (y < a[1] || y >= a[3]) continue; val c = clones[n]; val dx = right(c); val dy = down(c); val k = masks[n]; var drawn = false
-                    for (x in a[0] until a[2]) {
+                    var until = a[0]; var x = a[0] - 1
+                    while (++x < a[2]) {
+                        // De tramo en tramo: una fila del resultado es una recta en la foto, también con perspectiva si no pasa por detrás de la cámara.
+                        if (x == until) { until = min(x + RUN, a[2]); val t = y + 0.5; val p = x + 0.5; val e = until - 0.5; val z0 = m[6] * p + m[7] * t + m[8]; val z1 = m[6] * e + m[7] * t + m[8]
+                            if (z0 > 0 && z1 > 0 && k.empty((m[0] * p + m[1] * t + m[2]) / z0 / long, (m[3] * p + m[4] * t + m[5]) / z0 / long, (m[0] * e + m[1] * t + m[2]) / z1 / long, (m[3] * e + m[4] * t + m[5]) / z1 / long)) { x = until - 1; continue } }
                         val px = x + 0.5; val py = y + 0.5; val z = m[6] * px + m[7] * py + m[8]; val sx = (m[0] * px + m[1] * py + m[2]) / z; val sy = (m[3] * px + m[4] * py + m[5]) / z
                         // Fuera de la foto no hay nada que copiar: ahí se queda lo que había.
                         if (sx + dx < 0 || sy + dy < 0 || sx + dx > srcW || sy + dy > srcH) continue
@@ -162,6 +178,7 @@ class CloneMap private constructor(private val clones: List<PhotoClone>, private
     }
 
     companion object {
+        private const val RUN = 32
         /** Null si no hay nada que se note: tampoco si otra foto la tapa entera. */
         fun of(e: PhotoEdit, w: Int, h: Int): CloneMap? = if (e.cover >= 0) null else e.clones.filter { it.acts }.takeIf { it.isNotEmpty() }?.let { CloneMap(it, w, h) }
     }

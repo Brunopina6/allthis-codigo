@@ -1,5 +1,11 @@
 # Progreso
 
+## 1-ene-2027 · Fotomontaje M1–M6, bien en el iPhone simulado; clonar va más rápido (falta el iPhone)
+- **Simulador:** ejecución [53107253173](https://github.com/Brunopina6/allthis-codigo/actions/runs/53107253173) sobre `9491bfd8`, sin IPA ni release: 1.254 comprobaciones bien, 0 mal y 8 sin probar (el sonido de la vista previa a otra velocidad: hay que oírlo en un iPhone). Del motor de fotos, 250, con los casos nuevos de fotomontaje. Sale igual que en el PC; un `.alledit` abierto de nuevo, sin un punto distinto.
+- **Memoria en el simulador:** hasta 157 MB en los casos de fotomontaje pequeños, 217 MB al clonar a 12 MP y 803 MB con 49 MP. Orienta; no dice si cabe en un iPhone.
+- **No lo cubre:** buscar personas y objetos; un recorte puesto en Vídeo o en Diseño (allí solo se ha probado el collage y los motivos); el historial por capa; las pantallas del fotomontaje, y cómo queda con fotos reales.
+- **Clonar, más rápido (después de esa ejecución):** se miraba la foto entre dos sitios pintados lejos, aunque ahí no hubiera nada. Ahora se salta. Peor caso medido en el PC, 20 distancias muy separadas a 12 MP: de 2,8 a 0,2 s. El dibujo es el mismo, comparado punto por punto con la cuenta directa en 36 formas, también con perspectiva. En el iPhone, sin medir.
+
 ## 1-ene-2027 · Casos de fotomontaje para el iPhone simulado (hechos y pasados en el PC; falta el simulador y el iPhone)
 - **Qué se comprueba:** se exporta de verdad y se miran los colores en sitios calculados: recorte y borde limpio; luz de una capa igual que la de la foto de abajo; sombra, apoyo y reflejo; perspectiva; clonar (girada, en espejo, con perspectiva, a 12 MP y en la vista al 100 %); cambiar la foto de abajo; collage; guardar y abrir un `.alledit`; guardados; seis marcos, dos texturas y ocho motivos. Son los mismos casos en el PC y en el simulador.
 - **Resultado en el PC:** 234 comprobaciones bien en el motor de fotos, ninguna mal. Compilación de iOS para el simulador, sin errores.

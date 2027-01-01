@@ -447,12 +447,12 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 
 | Entrega | Contenido | Se apoya en |
 |---|---|---|
-| **M1** | **Hecho en el PC (31-dic):** recortar una foto puesta encima, en Diseño, foto y vídeo: persona, objeto, sujeto o pincel; máscara siempre editable; copiarla y pegarla en otra foto, vídeo o diseño. **Falta:** el iPhone | Zonas, trazos y objetos de la foto; capas |
-| **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. **Falta:** el iPhone; girar o reflejar la foto nueva | M1 |
-| **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano; perspectiva con mandos y esquinas. **Falta:** el simulador y el iPhone | Color y perspectiva de la foto; sombras |
-| **M4** | **Hecho en el PC (1-ene):** pincel de clonar, con recuperar y con mandos. **Falta:** el simulador y el iPhone | Trazos |
-| **M5** | **Hecho en el PC (1-ene):** historial por capa, recuperar las quitadas y archivo `.alledit` con capas para llevárselo, en Foto y Diseño. **Falta:** en Vídeo; el simulador y el iPhone | Historial del proyecto; va junto a la entrega F3 |
-| **M6** | **Hecho en el PC (1-ene):** collage repartido solo; recortes, fotos y fondos propios guardados para otros montajes; más fondos, texturas y marcos. **Falta:** el iPhone | Plantillas, huecos, «Mi estilo» |
+| **M1** | **Hecho en el PC (31-dic):** recortar una foto puesta encima, en Diseño, foto y vídeo: persona, objeto, sujeto o pincel; máscara siempre editable; copiarla y pegarla en otra foto, vídeo o diseño. Bien en el simulador (53107253173) en Foto, sin la búsqueda automática. **Falta:** el iPhone | Zonas, trazos y objetos de la foto; capas |
+| **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. Bien en el simulador (53107253173) en Foto, sin la búsqueda automática. **Falta:** el iPhone; girar o reflejar la foto nueva | M1 |
+| **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano; perspectiva con mandos y esquinas. Bien en el simulador (53107253173). **Falta:** el iPhone | Color y perspectiva de la foto; sombras |
+| **M4** | **Hecho en el PC (1-ene):** pincel de clonar, con recuperar y con mandos. Bien en el simulador (53107253173). **Falta:** el iPhone | Trazos |
+| **M5** | **Hecho en el PC (1-ene):** historial por capa, recuperar las quitadas y archivo `.alledit` con capas para llevárselo, en Foto y Diseño. `.alledit`, bien en el simulador (53107253173). **Falta:** en Vídeo; el iPhone | Historial del proyecto; va junto a la entrega F3 |
+| **M6** | **Hecho en el PC (1-ene):** collage repartido solo; recortes, fotos y fondos propios guardados para otros montajes; más fondos, texturas y marcos. Bien en el simulador (53107253173). **Falta:** el iPhone | Plantillas, huecos, «Mi estilo» |
 
 En todas: el original no se toca, se guarda, se deshace, y lo exportado sale igual que la vista previa. Capturas a 320 y 430, con letra al 100 y al 200 %, y con fotos ficticias.
 El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un proyecto con recortes no lo abrirá una AllThis anterior, y tampoco lo tocará.
