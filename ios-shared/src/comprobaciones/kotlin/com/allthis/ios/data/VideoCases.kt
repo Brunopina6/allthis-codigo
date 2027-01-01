@@ -122,7 +122,8 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
     private val a = CaseFilm("a.mov", "RGBY", 500); private val b = CaseFilm("b.mov", "RYBG", 800); private val c = CaseFilm("c.mov", "RYGB", 1300)
     private val mute = CaseFilm("mudo.mov", "RYBG", null); private val late = CaseFilm("tarde.mov", "RYBG", 800, from = 0.5, to = 1.5)
     private val mono = CaseFilm("mono.mov", "RGBY", 500, rate = 44_100, ch = 1); private val left = CaseFilm("izquierda.mov", "RYBG", 800, left = true); private val other = CaseFilm("cd.mov", "RYGB", 1300, rate = 44_100)
-    private val all = listOf(a, b, c, mute, late, mono, left, other).associateBy { it.file }; private val made = mutableMapOf<String, VideoSource>()
+    private val brief = CaseFilm("corto.mov", "RYBG", 800, seconds = 1); private val long = listOf(CaseFilm("largo-1.mov", "RGBY", 500, seconds = 5), CaseFilm("largo-2.mov", "RYGB", 1300, seconds = 5))
+    private val all = (listOf(a, b, c, mute, late, mono, left, other, brief) + long).associateBy { it.file }; private val made = mutableMapOf<String, VideoSource>()
     private val song = 2100; private val tones = listOf(500, 800, 1300)
 
     private fun Double.t() = (this * s).roundToLong()
@@ -582,9 +583,51 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /** Para reencuadrar se mira el fotograma justo: uno de al lado puede ser ya de otro plano. También el último, y a media duración de uno. */
     private fun stills() { for ((f, l) in listOf(a to listOf(0, 1, 7, 29, 30, 44, 58, 59), mute to listOf(0, 31, 59))) { made.getOrPut(f.file) { lab.film(f) }; val seen = l.map { lab.still(f, it * s / 30) }; tell(seen == l, "fotograma exacto, ${f.file}: se piden $l y salen $seen") }; val mid = lab.still(a, 20 * s / 30 + s / 60); tell(mid == 20, "fotograma exacto, a medias del 20: sale $mid") }
+    /** Reencuadrado a otro formato: cada punto, el de su vídeo según lo que se puso en el centro, contado aquí aparte; y negro donde no llega. */
+    private fun reframed() {
+        val e = VideoEdit(listOf(clip(1, a, 0.0, 0.5), clip(2, b, 0.5, 1.0), clip(3, c, 0.0, 0.5).copy(flip = true), clip(4, a, 1.0, 1.5)))
+        val how = listOf(ReframeShot(a.file, true, 1f, 0.3f, 0.35f), ReframeShot(b.file, true, 1.5f, 0.62f, 0.6f), ReframeShot(c.file, true, 1f, 0.35f, 0.65f), ReframeShot(a.file, false))
+        for (shape in listOf("9:16", "1:1", "16:9")) { val p = plan(how.foldIndexed(VideoReframe(shape)) { i, r, q -> r.with(e.clips[i], q) }.onto(e, made.values.toList())); val w = p.width; val h = p.height
+            tell(abs(w / h.toDouble() - shape.split(':').let { it[0].toDouble() / it[1].toDouble() }) < 0.02, "reencuadrar a $shape: mide $w por $h")
+            /** Lo que toca ver en un punto del trozo [i], fotograma [n]. */
+            fun want(i: Int, n: Int, x: Double, y: Double): List<Int> { val q = how[i]; val zx = w / CaseFrame.W.toDouble(); val zy = h / CaseFrame.H.toDouble(); val z = (if (q.fill) maxOf(zx, zy) else minOf(zx, zy)) * q.zoom
+                fun on(room: Int, side: Int, at: Double, u: Float): Double { val size = side * z; val low = if (size > room) (room / 2.0 - u * size).coerceIn(room - size, 0.0) else (room - size) / 2; return (at * room - low) / size }
+                val u = on(w, CaseFrame.W, x, q.u); val v = on(h, CaseFrame.H, y, q.v); return if (u < 0 || u >= 1 || v < 0 || v >= 1) listOf(0, 0, 0) else CaseFrame.color(all.getValue(q.file).corners, n, if (i == 2) 1 - u else u, v) }
+            both("reencuadrar a $shape", p) { name, k, _ -> val every = IntArray(how.size); val good = IntArray(how.size)
+                for (f in k.frames) { val i = p.parts.indexOfLast { it.start <= f.at + 1 }; val n = ((p.parts[i].from + f.at - p.parts[i].start + p.frame / 2) / p.frame).toInt()
+                    f.dots.forEachIndexed { d, c0 -> val (x, y) = CaseFrame.spot(d); val own = want(i, n, x, y)
+                        // Pegado a un borde del dibujo no se mira: la compresión mezcla.
+                        if (listOf(-0.03 to 0.0, 0.03 to 0.0, 0.0 to -0.03, 0.0 to 0.03).any { (dx, dy) -> want(i, n, x + dx, y + dy) != own }) return@forEachIndexed
+                        every[i]++; if (own.zip(listOf(16, 8, 0)).all { (o, s0) -> abs(o - ((c0 shr s0) and 255)) <= 30 }) good[i]++ } }
+                tell(k.frames.size in 59..61, "$name: ${k.frames.size} fotogramas de 60"); how.indices.forEach { i -> tell(every[i] > 150 && good[i] * 100 >= every[i] * 95, "$name: trozo ${i + 1}: coincide el ${good[i] * 100 / every[i].coerceAtLeast(1)} % de ${every[i]} puntos") } } }
+    }
+
+    /** Un vídeo por otro: con sonido de otra clase, sin sonido y más corto. Los demás siguen en su sitio. */
+    private fun swapped() {
+        fun get(f: CaseFilm) = made.getOrPut(f.file) { lab.film(f) }
+        val e = VideoEdit(listOf(clip(1, a, 0.0, 1.0), clip(2, c, 0.0, 2.0), clip(3, a, 1.0, 2.0)))
+        for ((what, f) in listOf("de otra clase" to left, "sin sonido" to mute, "más corto" to brief)) { val p = plan(e.swapped(2, get(f))!!); val n0 = "cambiar vídeo, $what"; val long = if (f == brief) 3 else 4
+            tell(p.parts[1].file == f.file && p.duration == long * s, "$n0: dura ${p.duration.ms()} ms de ${long * 1000}")
+            both(n0, p) { n, k, by -> seen(n, p, k); if (f != left) heard(n, p, k, by) else { val x = k.sound; val l = listOf(x?.level(800, 2 * s), x?.level(800, 2 * s, side = 1), x?.level(1300, 2 * s), x?.level(500, s / 2), x?.level(500, 3 * s + s / 2)).map { it ?: -120.0 }
+                tell(near(l[0], 0.0, 1.0) && l[1] < -40 && l[2] < -40 && near(l[3], 0.0, 1.0) && near(l[4], 0.0, 1.0), "$n: suena el nuevo y no el de antes: ${l.map { it.db() }}") } } }
+    }
+
+    /** Las plantillas enteras, con vídeos inventados: salen con su duración, y los textos y formas, encima y a su hora, como en la vista previa. Se mira uno de cada seis fotogramas. */
+    private fun templated() {
+        val l = long.map { f -> made.getOrPut(f.file) { lab.film(f) } }; fun close(c: Int, v: Int) = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((v shr it) and 255)) <= 45 }
+        // Si ningún punto cae en sus letras, se bajan lo justo para que caigan: sin eso no se comprobaría nada.
+        val grey = List(CaseFrame.COLS * CaseFrame.ROWS) { 0x6E6E6E }; fun moved(t: VideoTemplate, by: Int) = t.page().let { q -> q.copy(items = q.items.map { it.copy(y = it.y + by) }) }
+        fun covers(p: VideoPlan, page: DesignPage): Int { val ink = CaseInk(page, p); return (0 until p.duration / (s / 2)).sumOf { i -> ink.dots(i * (s / 2) / p.frame * p.frame, grey).count { !close(it, 0x6E6E6E) } } }
+        for (t in VideoTemplate.all) { val by = (0..160 step 40).firstOrNull { y -> moved(t, y).let { q -> covers(VideoPlan.of(t.edit(l, q), l)!!, q) >= 5 } } ?: 0; if (by > 0) say("DATO plantilla ${t.name}: lo de encima, $by puntos más abajo para poder mirarlo")
+            val page = moved(t, by); val p = VideoPlan.of(t.edit(l, page), l)!!; val k = lab.exportOver(p, page); val bare = lab.export(p.copy(over = emptyList())); val n = "plantilla ${t.name}"; val want = (p.duration.toDouble() / p.frame).roundToInt()
+            tell(k.frames.size in want - 1..want + 1 && k.frames.size == bare.frames.size && abs(k.duration - p.duration) <= p.frame && p.height > p.width, "$n: ${k.frames.size} fotogramas de $want, a ${p.width} por ${p.height}")
+            val ink = CaseInk(page, p); var every = 0; var good = 0; var told = 0; var hit = 0
+            for ((f, b) in k.frames.zip(bare.frames).filterIndexed { i, _ -> i % 6 == 3 }) { val live = ink.dots((f.at + p.frame / 2) / p.frame * p.frame, b.dots); f.dots.forEachIndexed { d, c0 -> val ok = close(c0, live[d]); every++; if (ok) good++; if (!close(live[d], b.dots[d])) { told++; if (ok) hit++ } } }
+            tell(good * 100 >= every * 90 && told >= 10 && hit * 100 >= told * 70, "$n: coincide el ${good * 100 / every.coerceAtLeast(1)} % de $every puntos y el ${hit * 100 / told.coerceAtLeast(1)} % de los $told que tapa lo de encima"); tell((k.sound?.peak ?: 0.0) > 0.05, "$n: suena") }
+    }
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {
-        val steps = listOf("control" to ::control, "fotograma exacto" to ::stills, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "quitar un color" to ::keyed, "máscaras" to ::masked, "sonido separado" to ::lifted, "puntos de volumen" to ::levelled, "ecualizador" to ::toned, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
+        val steps = listOf("control" to ::control, "fotograma exacto" to ::stills, "orden" to ::order, "mudo" to ::gaps, "volumen" to ::volume, "velocidad" to ::speed, "sonidos distintos" to ::formats, "subida y bajada" to ::ramps, "música" to ::music, "varios sonidos" to ::several, "repetido" to ::repeated, "bajar al hablar" to ::ducked, "color" to ::color, "encima" to ::layered, "foto encima" to ::pictured, "subtítulos" to ::captioned, "vídeo encima" to ::above, "mezcla y marco" to ::mixing, "quitar un color" to ::keyed, "máscaras" to ::masked, "sonido separado" to ::lifted, "puntos de volumen" to ::levelled, "ecualizador" to ::toned, "reencuadrar" to ::reframed, "cambiar vídeo" to ::swapped, "plantillas" to ::templated, "transiciones" to ::crossing, "efectos" to ::effects, "efecto y transición" to ::dressed, "animaciones" to ::animated)
         for ((name, f) in steps.filter { it.first == "control" || only(it.first) }) { val start = Store.now(); try { f() } catch (e: Throwable) { tell(false, "$name se ha parado: ${e::class.simpleName} ${e.message}") }; say("DATO $name: ${Store.now() - start} ms"); if (name == "control" && bad > 0) { say("FALLO el control no vale: lo demás no se prueba"); return bad } }
         return bad
     }

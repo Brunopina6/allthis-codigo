@@ -1,5 +1,13 @@
 # Progreso
 
+## 1-ene-2027 · Casos para el iPhone simulado: reencuadrar, cambiar vídeo y plantillas (pasan en el PC; sin ejecutar en el simulador)
+- **Reencuadrar:** tres formatos y cuatro colocaciones, una en espejo y otra con franjas. Cada punto se compara con una cuenta aparte, en la vista previa y en el archivo.
+- **Cambiar vídeo:** por uno con otro sonido, uno mudo y uno más corto. Los demás siguen en su sitio.
+- **Plantillas:** las 14 enteras, con vídeos inventados. En «Antes y después» los textos se bajan un poco, porque ningún punto de los que se miran caía en ellos.
+- **En el PC,** `CasosDeVideoTest`, 4 bien: con un motor ideal no hay fallos, y los defectos metidos a propósito se detectan en las 14 plantillas y en los tres formatos. Compilación de iOS (iPhone y simulador), sin errores.
+- **Simulador:** la validación [53186244685](https://github.com/Brunopina6/allthis-codigo/actions/runs/53186244685) no llegó a empezar. GitHub no tenía Mac libres en tres intentos.
+- **Límites:** vídeos pequeños, de 320 × 240. Ritmo sigue sin caso propio. Ni el aspecto real ni la fluidez se prueban aquí.
+
 ## 1-ene-2027 · Batería completa en el PC
 - **Resultado** sobre `8ad1c017`: 302 clases y 4.161 pruebas; 4.156 bien, ninguna mal y 5 omitidas (necesitan red o archivos de fuera). Incluye Ritmo, máscaras, plantillas de vídeo y «Reencuadrar».
 - **Antes**, sobre `fe1b2bca`, falló una: el recorrido completo se cortó al minuto. No era de la app: Compose 1.9.3 no aplica el límite que se le pide. Corregido; con el equipo cargado tardó 84 segundos y pasó las ocho veces.
