@@ -167,7 +167,7 @@ object VideoProjects {
         if (AppDisk.list(dir(p.id)).any { nameOf(it.path).startsWith(BEFORE) }) return p
         val used = p.history.files; val q = p.copy(sources = p.sources.filter { it.file in used }, audios = p.audios.filter { it.file in used })
         if (q.sources.isEmpty() || (q != p && save(q).isFailure)) return p
-        AppDisk.list(dir(p.id)).forEach { f -> val n = nameOf(f.path); if ((safeFile(n) || safeSound(n) || DesignLetters.safeFile(n) || n.startsWith(ZonePhoto.PREFIX) || PhotoCuts.spare(n)) && n !in used) AppDisk.delete(f.path) }
+        AppDisk.list(dir(p.id)).forEach { f -> val n = nameOf(f.path); if ((safeFile(n) || safeSound(n) || DesignLetters.safeFile(n) || n.startsWith(ZonePhoto.PREFIX) || PhotoCuts.spare(n) || PhotoMends.safe(n)) && n !in used && !PhotoMends.held(n)) AppDisk.delete(f.path) }
         return q
     }
 

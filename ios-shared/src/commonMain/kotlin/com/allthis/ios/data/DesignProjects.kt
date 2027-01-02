@@ -136,7 +136,7 @@ object DesignProjects {
         if (h.steps.any { s -> s.at !in s.pages.indices || s.pages.any { it !in h.states.indices } || s.pages.map { h.states[it].pid }.let { it.toSet().size != it.size } }) return null
         val pages = h.states.map { p ->
             if (Designs.sizeProblem(p.width, p.height) != null || p.items.map { it.id }.let { ids -> ids.toSet().size != ids.size }) return null
-            if (p.items.any { i -> i.kind == DesignKind.IMAGE && !i.empty && (!safeFile(i.file!!) || i.fileW <= 0 || i.fileH <= 0 || i.cut?.let(PhotoCuts::safe) == false) }) return null
+            if (p.items.any { i -> i.kind == DesignKind.IMAGE && !i.empty && (!safeFile(i.file!!) || i.fileW <= 0 || i.fileH <= 0 || i.cut?.let(PhotoCuts::safe) == false || i.mend?.safe == false) }) return null
             if (p.items.any { it.own?.safe == false }) return null
             p.copy(items = p.items.map(Designs::sane), time = p.time?.coerceIn(DesignMovie.LEAST, DesignMovie.MOST), pass = p.pass?.clamped(), collage = p.collage?.sane())
         }
@@ -206,26 +206,31 @@ object DesignProjects {
         val half = dir(HALF)
         cleanHalf()
         val copy = fresh(Designs.cut(p.name, 57 - what.length) + " ($what)", pages, now)
-        val files = pages.flatMap { it.items }.flatMap { listOfNotNull(it.file, it.cut) }.distinct()
+        val files = filesOf(pages)
         val ok = files.all { AppDisk.copy(path(p.id, it), "$half/$it") } && files.all { AppDisk.move("$half/$it", path(copy.id, it)) } && write(copy).isSuccess
         if (ok) return Result.success(copy)
         cleanHalf(); delete(copy.id)
         return Result.failure(IllegalStateException("No se ha podido copiar el diseño: falta espacio o una de sus fotos no se puede leer. El original no ha cambiado."))
     }
 
+    /** Quita lo que quedara de unos retoques a medias (iOS cerró AllThis) y ningún paso de [p], que acaba de leerse y está guardado, usa. */
+    fun dropMends(p: DesignProject) { if (!safeId(p.id) || waiting().any { it.id == p.id }) return; val used = filesOf(p.history.states).toSet()
+        AppDisk.list(dir(p.id)).map { it.path.replace('\\', '/').substringAfterLast('/') }.filter { (PhotoMends.safe(it) || ZonePhoto(it, 1, 1).safe) && it !in used && !PhotoMends.held(it) }.forEach { AppDisk.delete(path(p.id, it)) } }
+
     /** Los nombres de archivo que puede llevar un diseño en su carpeta. */
-    internal fun ours(f: String) = safeFile(f) || PhotoCuts.safe(f) || DesignLetters.safeFile(f)
+    internal fun ours(f: String) = safeFile(f) || PhotoCuts.safe(f) || DesignLetters.safeFile(f) || PhotoMends.safe(f) || /* Los rellenos de una foto retocada. */ ZonePhoto(f, 1, 1).safe
     /** [p] como está ahora, para un archivo `.alledit`. */
     internal fun pack(p: DesignProject): ProjectFile.Pack { val c = fresh(p.name, p.pages, p.updatedAt)
         val text = json.encodeToString(DesignProject.serializer(), c)
         return ProjectFile.Pack(StudioKind.DESIGN, p.name, dir(p.id), text, VERSION, filesOf(p.pages), DesignLetters.used(p.pages)) { stop -> vet(text, dir(p.id), stop) } }
-    private fun filesOf(pages: List<DesignPage>) = pages.flatMap { it.items }.flatMap { listOfNotNull(it.file, it.cut) }.distinct()
+    private fun filesOf(pages: List<DesignPage>) = pages.flatMap { it.items }.flatMap { it.files }.distinct()
     /** El diseño que dice [text], con sus archivos en [from], si se puede abrir. Puede venir de fuera: nada se da por bueno. */
     private fun vet(text: String, from: String, stop: () -> Boolean): Pair<String, List<DesignPage>> {
         val was = json.decodeFromString(DesignProject.serializer(), text); val all = was.history.states; ProjectFile.vet(all)
         val pages = sane(was.history)?.pages.orEmpty(); ProjectFile.sure(was.version <= VERSION && pages.size in 1..DesignHistory.MAX_PAGES)
         ProjectFile.sure(filesOf(pages).all { ours(it) && AppDisk.exists("$from/$it") })
-        ProjectFile.fit(pages.flatMap { it.items }.mapNotNull { i -> i.file?.let { ProjectFile.Pic("$from/$it", i.fileW, i.fileH, if (opensWhole(it)) MAX_ALPHA_PIXELS else PhotoProjects.MAX_PIXELS) } }, stop)
+        fun most(f: String) = if (opensWhole(f)) MAX_ALPHA_PIXELS else PhotoProjects.MAX_PIXELS
+        ProjectFile.fit(pages.flatMap { it.items }.mapNotNull { i -> i.file?.let { ProjectFile.Pic("$from/$it", i.fileW, i.fileH, most(it)) } } + PhotoMends.pics(from, pages, ::most), stop)
         return was.name to pages
     }
     /** Un diseño nuevo con el texto [text] de un `.alledit`, cuyos archivos esperan en [half]. */

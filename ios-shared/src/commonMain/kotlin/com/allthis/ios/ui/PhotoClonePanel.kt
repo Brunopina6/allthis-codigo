@@ -75,7 +75,7 @@ private const val SAME = "El origen está en ese mismo sitio. Pinta más lejos o
 /** Copiar una parte de la foto encima de otra. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ClonePanel(p: PhotoProject, e: PhotoEdit, v: CloneView, onView: (CloneView) -> Unit, change: (PhotoEdit) -> Unit, commit: () -> Unit) {
+internal fun ClonePanel(p: PhotoProject, e: PhotoEdit, v: CloneView, onView: (CloneView) -> Unit, change: (PhotoEdit) -> Unit, commit: () -> Unit, /** La foto está sola: es una de las puestas encima. */ alone: Boolean = false) {
     val view = remember(p.id, e.onlyShape()) { ZoneView(p.width, p.height, e.onlyShape()) }; val covered = e.cover >= 0; val some = e.clones.any { it.patch == null }
     @Composable fun say(t: String, tag: String, live: Boolean = false) = Text(t, style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).then(if (live) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier).testTag(tag))
     if (covered) say("Has puesto otra foto en lugar de la tuya. Aquí se clona sobre la tuya, que queda debajo y no se ve.", "editor-clonar-otra-foto")
@@ -114,7 +114,7 @@ internal fun ClonePanel(p: PhotoProject, e: PhotoEdit, v: CloneView, onView: (Cl
                 if (q == null) onView(v.copy(note = why ?: FULL)) else { change(q.clamped()); commit(); onView(set.copy(note = null)) } } }
         }, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("editor-clonar-copiar"), icon = if (restores) AllThisIcons.Undo else AllThisIcons.Copy, enabled = restores || v.from != null)
     }
-    if (!covered) say("Copia siempre de tu foto: no copia los textos ni las fotos puestas encima, y si la cruz pasa por algo ya clonado, copia lo que había debajo. Lo que quitaste con «Borrar» sale borrado. El original no cambia.", "editor-clonar-limite")
+    if (!covered) say((if (alone) "Copia siempre de esta misma foto: si" else "Copia siempre de tu foto: no copia los textos ni las fotos puestas encima, y si") + " la cruz pasa por algo ya clonado, copia lo que había debajo. Lo que quitaste con «Borrar» sale borrado. El original no cambia.", "editor-clonar-limite")
 }
 
 /** Aunque no se pinte, el gesto se gasta entero: si no, arrastrar desde el borde cerraría el panel. */

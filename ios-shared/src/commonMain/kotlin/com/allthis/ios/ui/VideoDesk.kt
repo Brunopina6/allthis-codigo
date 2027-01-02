@@ -55,6 +55,7 @@ import com.allthis.ios.data.closeBeats
 import com.allthis.ios.data.pullBeat
 import com.allthis.ios.data.beatTimes
 import com.allthis.ios.data.fileAt
+import com.allthis.ios.data.files
 import com.allthis.ios.data.slideBeats
 import com.allthis.ios.data.toBeats
 import com.allthis.ios.data.withBeat
@@ -494,7 +495,7 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     /** El pasado de las capas, hasta donde está «Deshacer». */
     val past: VideoPast by derivedStateOf { project.history.let { h -> VideoPast(h.states.take(h.at + 1), sheet) } }
     /** Guardar lo que estaba a medias puede haber echado el paso más viejo, y con él sus archivos. */
-    private fun keeps(i: DesignItem) = project.history.files.containsAll(listOfNotNull(i.file, i.cut))
+    private fun keeps(i: DesignItem) = project.history.files.containsAll(i.files)
     /** Deja la capa [id] como en el paso [s]. Null si se ha hecho sin nada que contar. */
     fun backLayer(id: Int, s: ItemStep): String? { val time = past.time(s); pause(); settle(); if (!keeps(s.item) || sheet.item(id) == null) return LATE; val apart = !past.together(id); change(project.edit.backLayer(sheet, id, s.item, time), at); reveal(id)
         return if (apart && time != null && time.now == null) "Hecho, menos cuándo se ve: el trozo en el que estaba ya no está. Con Deshacer vuelve como estaba." else null }

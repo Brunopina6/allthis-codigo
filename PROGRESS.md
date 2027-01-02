@@ -1,5 +1,14 @@
 # Progreso
 
+## 2-ene-2027 · Fotomontaje: clonar y borrar en las fotos puestas encima (en el PC)
+- **Recorrido:** en Foto, Diseño o Vídeo se toca una foto puesta encima → «Foto» → «Retocar la foto». Se abre sola, entera, con «Borrar» y «Clonar», los mismos pinceles y mandos que la foto principal. «Ver la original» compara. «Usar los retoques» la deja en su sitio, con su recorte, su luz y su tamaño. Se deshace.
+- **Después** se puede corregir desde donde se dejó, con «Corregir los retoques», o volver a la foto original con «Quitar los retoques».
+- **Cómo se hace:** en el montaje se ve una copia retocada, hecha siempre desde la original. La original, lo pintado y los rellenos se guardan en la carpeta del proyecto, y van también al duplicar y en «Guardar con capas». La exportación no cambia. Un recorte copiado o guardado se lleva la foto ya retocada.
+- **Al salir sin usarlos** no queda nada. Si AllThis se bloquea, lo hecho sigue ahí.
+- **Revisión independiente:** ningún fallo serio. Corregidos: «Copiado» seguía saliendo tras retocar una foto cuyo recorte se había copiado, podían quedar archivos sueltos al dejar el guardado a medias, y otros menores. Un aviso sobre la protección de archivos no se confirmó al mirar el código. Los arreglos no tienen una segunda revisión.
+- **Pruebas:** `RetocarTest`, 13, y otras 15 clases de Foto, Diseño y Vídeo, bien. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320, 390 y 430, y con letra al 200 % a 320. Un caso nuevo para el simulador, sin ejecutar allí todavía.
+- **Límites:** no vale en fotos con transparencia, porque se perdería; se dice. No se puede acercar la foto dentro de «Retocar» (hay lupa y mandos). Cada foto retocada ocupa más, porque se guardan la original y la copia. Como en la foto principal, el relleno se nota en caras, letras y dibujos regulares. Sin ver en un iPhone.
+
 ## 2-ene-2027 · iPhone simulado: pasa todo, con la luz igualada entre dos fotos puestas encima
 - **Ejecución** [53295945984](https://github.com/Brunopina6/allthis-codigo/actions/runs/53295945984) sobre `3421fd4c`, sin IPA: 1.465 comprobaciones bien, 0 mal y 8 sin probar.
 - **Visto por primera vez en el simulador:** igualar la luz entre dos fotos puestas encima. Igualar con un vídeo y el historial por capa en Vídeo no tienen caso propio allí.

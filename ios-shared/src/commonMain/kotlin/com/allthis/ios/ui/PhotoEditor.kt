@@ -87,6 +87,7 @@ import com.allthis.ios.data.ExportState
 import com.allthis.ios.data.ItemPast
 import com.allthis.ios.data.back
 import com.allthis.ios.data.PhotoClone
+import com.allthis.ios.data.files
 import com.allthis.ios.data.PhotoEdit
 import com.allthis.ios.data.PhotoExport
 import com.allthis.ios.data.PhotoExportRecord
@@ -221,7 +222,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     /** Las capas en cada paso, hasta el de ahora. La de ahora, con la forma que tiene la foto. */
     fun trail() = project.history.let { h -> h.states.take(h.at).map { it.layers } + layers.base() }
     /** Su foto sigue en el proyecto: guardar lo que estaba a medias puede haber echado el paso más viejo, y con él sus archivos. */
-    fun keeps(i: com.allthis.ios.data.DesignItem) = project.history.photos.containsAll(listOfNotNull(i.file, i.cut))
+    fun keeps(i: com.allthis.ios.data.DesignItem) = project.history.photos.containsAll(i.files)
     /** Los trazos que se llevan con el mismo lápiz. */
     var sketch by remember(id) { mutableStateOf<Sketch<com.allthis.ios.data.EditHistory>?>(null) }
     fun inked(h: com.allthis.ios.data.EditHistory, i: com.allthis.ios.data.DesignItem) = com.allthis.ios.data.PhotoLayers.of(h.current, loaded.width, loaded.height).let { p -> if (p.items.size >= layers.most) null else h.push(h.current.copy(layers = p.plus(i))) }
@@ -334,6 +335,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
     val sheet = layers.page(); val used = listOf(sheet).usedColors(); val arts = rememberDesignArts(sheet)
     // Al 100 % se ven más puntos de cada foto puesta.
     val pictures = rememberDesignPictures(id, sheet, if (closer()) remember(edit) { com.allthis.ios.data.PhotoGeometry.plan(loaded.width, loaded.height, edit).width } else sheet.width * PhotoProjects.PREVIEW_SIDE / maxOf(sheet.width, sheet.height)); val seen: (String) -> ImageBitmap? = pictures.bitmaps::get
+    layerView.mending?.let(layers.base()::item)?.takeIf { it.kind == com.allthis.ios.data.DesignKind.IMAGE && !it.empty && !it.locked }?.let { i -> return MendScreen(id, i, { layerView.mending = null }) { f -> layerView.mending = null; layers.now { p -> p.edit(i.id, f) } } }
     layerView.cutting?.let(layers.base()::item)?.takeIf { it.kind == com.allthis.ios.data.DesignKind.IMAGE && !it.empty && !it.locked }?.let { i -> return CutScreen(id, i, { layerView.cutting = null }) { f -> layerView.cutting = null; layers.now { p -> p.edit(i.id, f) } } }
     if (layerView.texting) return DesignTextsScreen(sheet, used, { _, l -> layerView.texting = false; layers.addAll(l) }) { layerView.texting = false }
     if (layerView.coding) CodeDialog(null, { layerView.coding = false }) { c -> layers.add(com.allthis.ios.data.DesignCode.item(layers.base(), c)) }
@@ -436,7 +438,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                     "capa" -> if (item != null) {
                         val saved = layers.base().item(item.id) ?: item; val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, saved, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = bringing,
-                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id }, onCopy = { keep -> commit(); layers.base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else com.allthis.ios.data.CutClip.copy(dir, i) } } }, view = layerView.light, onView = { layerView.light = it },
+                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id }, onMend = { commit(); layerView.mending = item.id }, onCopy = { keep -> commit(); layers.base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else com.allthis.ios.data.CutClip.copy(dir, i) } } }, view = layerView.light, onView = { layerView.light = it },
                             light = LightMatcher(LightWith.PHOTO) { x ->
                                 // Mientras compara se puede seguir tocando. Si algo ha cambiado, lo hecho después manda y la propuesta se descarta; de aquí a ponerla no hay más esperas.
                                 layers.done(); val h = project.history; val r = lightFor(project, h.current, x).map { LightFound(it, LightWith.PHOTO) }

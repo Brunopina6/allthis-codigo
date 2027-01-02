@@ -63,7 +63,7 @@ class ItemPast(private val pages: List<DesignPage?>, private val adapts: Boolean
         /** Lo mismo, hecho a la capa como era antes todavía: entonces podía medir otra cosa o estar en otro sitio. */
         fun on(i: DesignItem): DesignItem { var kw = new.w / old.w; var kh = new.h / old.h; val k = new.fontSize / old.fontSize
             // Con otra foto, forma o recorte, estirarla como a la de ahora la deformaría.
-            if (i.kind != DesignKind.TEXT && (i.shape != old.shape || i.art != old.art || i.trace != old.trace || i.code != old.code || i.file != old.file || i.cut != old.cut)) { kw = minOf(kw, kh); kh = kw }
+            if (i.kind != DesignKind.TEXT && (i.shape != old.shape || i.art != old.art || i.trace != old.trace || i.code != old.code || i.photoFile != old.photoFile || i.cut != old.cut)) { kw = minOf(kw, kh); kh = kw }
             val p = i.copy(x = new.x + (i.x - old.x) * b.width / a.width, y = new.y + (i.y - old.y) * b.height / a.height, w = i.w * kw, h = i.h * kh)
             return if (i.kind != DesignKind.TEXT) p else p.copy(fontSize = i.fontSize * k, roomFont = i.roomFont * k, bend = i.bend * k, room = i.room * (if (i.bent) kw else kh)) }
     }
@@ -80,13 +80,13 @@ class ItemPast(private val pages: List<DesignPage?>, private val adapts: Boolean
         /** Qué ha cambiado de [a] a [b], con los nombres de las herramientas. Fijar y agrupar no cuentan: no cambian cómo se ve. */
         internal fun changes(a: DesignItem, b: DesignItem): List<String> {
             fun far(x: Float, y: Float) = abs(x - y) > max(0.05f, max(abs(x), abs(y)) * 0.0002f)
-            val photo = a.file != b.file; val cut = !photo && a.cut != b.cut; val words = a.text != b.text; val curve = abs(a.bend - b.bend) > max(0.5f, abs(a.bend) * 0.001f)
+            val photo = a.photoFile != b.photoFile; val cut = !photo && a.cut != b.cut; val words = a.text != b.text; val curve = abs(a.bend - b.bend) > max(0.5f, abs(a.bend) * 0.001f)
             val letter = a.font != b.font || a.own != b.own || a.bold != b.bold || a.italic != b.italic || a.align != b.align || a.spacing != b.spacing || a.line != b.line
             // Escribir, cambiar la letra o recortar ya cambian el tamaño por su cuenta.
             val size = !photo && !cut && !(a.kind == DesignKind.TEXT && (words || letter || curve)) && (far(a.w, b.w) || far(a.h, b.h)) || far(a.fontSize, b.fontSize) && !words && !curve
             return listOfNotNull(
                 (if (a.empty) "Foto puesta" else if (b.empty) "Foto quitada" else "Otra foto").takeIf { photo },
-                (if (a.cut == null) "Recorte" else if (b.cut == null) "Sin recorte" else "Recorte corregido").takeIf { cut },
+                (if (a.cut == null) "Recorte" else if (b.cut == null) "Sin recorte" else "Recorte corregido").takeIf { cut }, (if (a.mend == null) "Retoques" else if (b.mend == null) "Sin retoques" else "Retoques corregidos").takeIf { !photo && a.mend != b.mend },
                 "Texto".takeIf { words }, "Letra".takeIf { letter }, "Curva".takeIf { curve }, "Palabras".takeIf { !words && a.runs != b.runs },
                 "Otro dibujo".takeIf { a.art != b.art }, "Código".takeIf { a.code != b.code }, "Trazo".takeIf { a.trace != b.trace }, (if (a.kind == DesignKind.IMAGE) "Marco" else "Forma").takeIf { a.shape != b.shape },
                 "Encuadre".takeIf { !photo && !cut && (a.zoom != b.zoom || a.panX != b.panX || a.panY != b.panY) }, "Color".takeIf { a.color != b.color || a.color2 != b.color2 || a.gradient != b.gradient || a.ink != b.ink },

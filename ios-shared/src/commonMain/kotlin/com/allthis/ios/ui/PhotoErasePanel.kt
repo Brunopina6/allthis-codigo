@@ -93,7 +93,9 @@ private const val FINE = 9_000_000.0
 private class Look(val px: IntArray, val w: Int, val h: Int, val l: Int, val t: Int, val kx: Double, val ky: Double, val wholeW: Int, val wholeH: Int)
 
 /** Un relleno en memoria, listo para guardarse. */
-internal class Filled(private val png: ByteArray, private val w: Int, private val h: Int, private val x: Float, private val y: Float, private val width: Float, private val height: Float) { fun put(id: String): PhotoPatch? = PhotoProjects.addPatch(id, png, w, h, x, y, width, height) }
+internal class Filled(private val png: ByteArray, private val w: Int, private val h: Int, private val x: Float, private val y: Float, private val width: Float, private val height: Float) { fun put(id: String): PhotoPatch? = PhotoProjects.addPatch(id, png, w, h, x, y, width, height)
+    /** En la carpeta de [p], que puede ser la de una foto puesta encima. */
+    fun put(p: PhotoProject): PhotoPatch? = if (AppDisk.exists(PhotoProjects.original(p))) PhotoProjects.patchIn(PhotoProjects.folder(p), png, w, h, x, y, width, height) else null }
 
 /** Rellena lo marcado en [l] mirando la foto entera con lo ya clonado y borrado en [e]; sin recortes, color ni capas, que van después. */
 internal suspend fun eraseFrom(p: PhotoProject, e: PhotoEdit, l: List<ZoneStroke>): Result<Filled> {

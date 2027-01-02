@@ -85,7 +85,7 @@ Las siete capturas de referencia son privadas y no están en el repositorio. Reg
 | 5 | Avatar | Investigar; sin vía gratuita y local conocida | — |
 | — | Subir resolución | Investigar; hoy solo se amplía la medida | Comparación medida contra el escalado normal |
 | Editor de foto | Mejorar e iluminación inteligente | No existen. Hay luz, color, curvas y zonas a mano | Mejora automática con reglas propias o filtros de Apple, comparada con el original y con deshacer |
-| Editor de foto | Borrar objetos y rellenar el hueco | **Hecho en el PC** (1-ene): «Borrar», en Retoque, con relleno propio a partir del entorno | iPhone (en el simulador, bien: 53137706948); RAW; fotos puestas encima |
+| Editor de foto | Borrar objetos y rellenar el hueco | **Hecho en el PC** (1-ene): «Borrar», en Retoque, con relleno propio a partir del entorno | iPhone (en el simulador, bien: 53137706948); RAW. En las fotos puestas encima, hecho en el PC (2-ene) |
 | Editor de foto | Ampliar la foto por fuera | No existe | Lo mismo: sin generación local comprobada no se ofrece |
 
 Nada de esto usará nube, cuentas ni pagos, ni mandará fotos fuera del iPhone.
@@ -436,8 +436,8 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Igualar luz y color con el fondo | **Hecho en el PC**: a mano y con un botón que lo propone, en Foto, Diseño y Vídeo | iPhone. En el simulador, bien entre fotos (53295945984); con un vídeo, sin caso propio |
 | Perspectiva de una capa | Hecho en el PC (M3): dos inclinaciones y cuatro esquinas | Solo en fotos, no en textos ni formas |
 | Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |
-| Clonar | **Hecho en el PC** (M4), en la foto principal | En las fotos puestas encima; medirlo en el iPhone |
-| Borrar un objeto y rellenar con el entorno | **Hecho en el PC**, en la foto principal | Medirlo en el iPhone; RAW; fotos puestas encima; que marque el objeto solo |
+| Clonar | **Hecho en el PC** (M4), en la foto principal y en las puestas encima (2-ene) | Medirlo en el iPhone; fotos con transparencia |
+| Borrar un objeto y rellenar con el entorno | **Hecho en el PC**, en la foto principal y en las puestas encima (2-ene) | Medirlo en el iPhone; RAW; fotos con transparencia; que marque el objeto solo |
 | Collages | **Hecho en el PC**: 6 plantillas, y elegir hasta 20 fotos que se reparten solas en seis estilos, con separación, margen, esquinas y medida | Mira las medidas de las fotos, no lo que hay en ellas; medirlo en el iPhone |
 | Letras, pegatinas y formas | **Hecho**: 13 letras y hasta 10 propias; 282 pegatinas, 188 iconos | — |
 | Biblioteca de fondos, texturas, marcos | **Hecho en el PC**: 19 luces y texturas, 16 marcos de foto, 39 fondos hechos y 33 motivos, «Mi estilo» para logos, letras y estilos; recortes, fotos y fondos propios guardados (M6) | Probarlo en el iPhone; marco de página en Diseño, sin decidir |
@@ -504,7 +504,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Perspectiva de cada foto | Hecho | A mano. Solo fotos, no textos ni formas | M3 |
 | Pelo y bordes finos | Parcial | A mano, sí; automático, investigar | §5.3 |
 | Igualar luz y color con el fondo | Hecho en el PC | A mano y como propuesta; falta el iPhone | §5.3 |
-| Clonar | Hecho | Solo en la foto principal; hasta 20 distancias por foto | M4 |
+| Clonar | Hecho en el PC | En la foto principal y en las puestas encima sin transparencia; hasta 20 distancias por foto | M4 |
 | Borrar objetos y rellenar según el entorno | Hecho en el PC | Puede notarse en caras y dibujos regulares | §5.3 |
 | Historial de operaciones por capa | Hecho | En Foto y Diseño, no en Vídeo. Llega hasta donde llega «Deshacer» | M5 |
 | Exportar conservando capas | Hecho | Foto y Diseño, en un archivo `.alledit` que abre AllThis en otro iPhone. Vídeo, pendiente. Formato de Photoshop, investigar | M5 |

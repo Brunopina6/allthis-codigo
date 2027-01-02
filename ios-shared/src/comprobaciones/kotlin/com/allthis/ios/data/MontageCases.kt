@@ -23,7 +23,7 @@ import kotlin.time.TimeSource
 /** Lo que tiene que salir, para que la prueba del iPhone simulado sepa que no falta ninguno. */
 internal suspend fun PhotoCases.montage(step: suspend (String, suspend () -> Unit) -> Unit) {
     step("recorte") { cutout() }; step("borde limpio") { cleanEdge() }; step("luz de capa") { lit() }; step("suelo") { grounded() }; step("perspectiva") { tilted() }
-    step("clonar") { cloned() }; step("clonar 12 MP") { clonedBig() }; step("borrar") { erased() }; step("borrar 12 MP") { erasedBig() }; step("igualar luz") { matched() }; step("foto de abajo cambiada") { swapped() }; step("collage") { collage() }
+    step("clonar") { cloned() }; step("clonar 12 MP") { clonedBig() }; step("borrar") { erased() }; step("borrar 12 MP") { erasedBig() }; step("retocar la de encima") { retouched() }; step("igualar luz") { matched() }; step("foto de abajo cambiada") { swapped() }; step("collage") { collage() }
     step("archivo alledit") { packed() }; step("guardados") { kept() }; step("marcos") { frames() }; step("motivos") { motifs() }
 }
 
@@ -150,6 +150,17 @@ private suspend fun PhotoCases.erased() {
     tell(PhotoProjects.intact(p), "borrar: la foto original no cambia")
 }
 private suspend fun PhotoCases.erasedBig() { val name = "borrar 12 MP"; val p = project(lab.photo(4032, 3024)); val e = erase(name, p, PhotoEdit(), yellow) ?: return; val c = picture(name, p.edited(e)) ?: return; colours(name, c, 14, *gone().toTypedArray()); tell(c.fullW == 4032, "$name: no se reduce") }
+
+/** Borrar en una foto puesta encima, que en el iPhone está guardada tumbada: la copia sale derecha y del mismo tamaño, y la original no cambia. */
+private suspend fun PhotoCases.retouched() {
+    val name = "retocar la de encima"; val p = project(lab.photo(1200, 900, other = true)); val dir = PhotoProjects.dir(p.id); val b = PhotoProjects.bringBack(p.id, lab.photo(1200, 900, turned = lab.turns)).getOrThrow(); val l = PhotoLayers.of(PhotoEdit(), p.width, p.height)
+    val i = Designs.image(l, b.file, b.w, b.h).copy(id = 1, x = l.width * 0.5f, y = l.height * 0.5f, w = l.width.toFloat(), h = l.height.toFloat()); val was = PhotoProjects.hashOf("$dir/${b.file}"); val q = PhotoMends.project(p.id, dir, i)
+    var f: PhotoPatch? = null; var why: String? = null; watch("$name, rellenar") { eraseFrom(q, PhotoEdit(), yellow).fold({ f = it.put(q) }, { why = it.message }) }; val g = f ?: return tell(false, "$name: no se rellena ($why)")
+    val plan = PhotoMends.planName(); val out = PhotoMends.copyName(b.file); watch("$name, guardar") { why = PhotoRenders.one { PhotoMends.bake(q, listOf(PhotoClone(0f, 0f, yellow, patch = g)), plan, out) } }; if (why != null) return tell(false, "$name: no se guarda ($why)")
+    val j = i.mended(out, ItemMend(b.file, plan, listOf(g.file))); tell(PhotoEngine.size("$dir/$out") == b.w to b.h, "$name: la copia mide ${PhotoEngine.size("$dir/$out")} y la original ${b.w to b.h}"); tell(was != null && PhotoProjects.hashOf("$dir/${b.file}") == was, "$name: la original no cambia"); tell(PhotoMends.read(dir, j)?.size == 1, "$name: lo pintado se vuelve a leer")
+    val r = p.edited(PhotoEdit(layers = l.copy(items = listOf(j)))); val c = picture(name, r) ?: return; colours(name, c, 14, *gone().toTypedArray()); alike(name, r)
+    PhotoProjects.save(r).getOrThrow(); PhotoProjects.dropUnused(p.id, r.history); tell(j.files.all { AppDisk.exists("$dir/$it") }, "$name: al limpiar no se pierde nada")
+}
 
 /** La misma foto encima y debajo: si son iguales no propone nada, y si la de debajo está más oscura, oscurece. */
 private suspend fun PhotoCases.matched() {

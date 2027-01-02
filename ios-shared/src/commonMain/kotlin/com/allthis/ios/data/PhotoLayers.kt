@@ -37,7 +37,7 @@ object PhotoLayers : KSerializer<DesignPage> {
     /** Las capas de [e], o una página vacía, con la forma del resultado de una foto de [w] × [h]. */
     fun of(e: PhotoEdit, w: Int, h: Int): DesignPage { val s = PhotoGeometry.plan(w, h, e.onlyShape()); return e.layers?.let { recast(it, s.width, s.height) } ?: page(s.width, s.height) }
 
-    private fun DesignItem.fits() = if (kind == DesignKind.IMAGE) file != null && ZonePhoto(file, fileW, fileH).safe && cut?.let(PhotoCuts::safe) != false else file == null
+    private fun DesignItem.fits() = if (kind == DesignKind.IMAGE) file != null && ZonePhoto(file, fileW, fileH).safe && cut?.let(PhotoCuts::safe) != false && mend?.safe != false else file == null
 
     /** Sin objetos no hay capas; con ellos, cada uno dentro de sus límites, sin nada que esté fuera del proyecto (no se abriría: [safe]) y la página siempre transparente. */
     fun clean(p: DesignPage?): DesignPage? = p?.items.orEmpty().map { if (it.kind == DesignKind.IMAGE) it else it.copy(file = null) }.filter { it.fits() }.take(LIMIT).map { Designs.sane(it).let { i -> if (i.own?.safe == false) i.copy(own = null) else i } }.takeIf { it.isNotEmpty() }?.let { p!!.copy(background = null, background2 = null, back = null, items = it) }

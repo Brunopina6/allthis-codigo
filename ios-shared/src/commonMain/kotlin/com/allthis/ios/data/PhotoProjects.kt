@@ -32,6 +32,8 @@ data class PhotoProject(
     val version: Int = 1,
     /** Nombre de la copia exacta del original en su carpeta. Los primeros proyectos no lo llevaban: eran JPEG. */
     val file: String = PhotoProjects.ORIGINAL,
+    /** La carpeta de [file], si no es la de un proyecto de foto: la de una foto puesta encima ([PhotoMends]). */
+    @kotlinx.serialization.Transient val home: String? = null,
 ) {
     /** La versión más antigua que entiende todo lo que lleva. */
     val needs get() = if (history.states.any { e -> e.clones.isNotEmpty() || e.fx.fresh || e.zones.any { it.photo?.posed == true } || e.layers?.items.orEmpty().any { it.fresh } }) 5 else if (history.states.any { e -> e.layers?.items.orEmpty().any { it.file != null || it.own != null } }) 4 else if (history.states.any { it.layers != null }) 3 else if (history.states.any { it.fx != PhotoFx() || it.filter != null && it.filter !in PhotoFilters.first }) 2 else 1
@@ -68,7 +70,8 @@ object PhotoProjects {
 
     fun root() = AppDisk.documents() + "/" + DIR
     fun dir(id: String) = root() + "/" + id
-    fun original(p: PhotoProject) = dir(p.id) + "/" + p.file
+    internal fun folder(p: PhotoProject) = p.home ?: dir(p.id)
+    fun original(p: PhotoProject) = folder(p) + "/" + p.file
     /** Copia reducida solo para la vista previa y las miniaturas. Va en Caché: iOS puede quitarla y se rehace. Nunca se exporta de ella. */
     fun proxy(id: String) = AppDisk.caches() + "/editor-copia-" + id + ".jpg"
     /** La de un RAW con su revelado; al lado, cuál es. La de [proxy] es la del revelado de la cámara. */
@@ -168,7 +171,7 @@ object PhotoProjects {
     }
 
     /** Los nombres de archivo que puede llevar un proyecto en su carpeta. */
-    internal fun ours(f: String) = safeFile(f) || ZonePhoto(f, 1, 1).safe || PhotoCuts.safe(f) || DesignLetters.safeFile(f)
+    internal fun ours(f: String) = safeFile(f) || ZonePhoto(f, 1, 1).safe || PhotoCuts.safe(f) || DesignLetters.safeFile(f) || PhotoMends.safe(f)
     /** [p] como está ahora, para un archivo `.alledit`. */
     internal fun pack(p: PhotoProject): ProjectFile.Pack { val e = p.history.current; val c = p.copy(history = EditHistory(listOf(e)), exports = emptyList())
         val text = json.encodeToString(PhotoProject.serializer(), c.copy(version = c.needs))
@@ -179,7 +182,7 @@ object PhotoProjects {
         ProjectFile.vet(pages); ProjectFile.sure(was.version <= VERSION && safeFile(was.file) && e.zones.all { it.photo?.safe != false } && e.clones.all { it.patch?.safe != false } && pages.all(PhotoLayers::safe))
         val files = (listOf(was.file) + EditHistory(listOf(e)).photos).distinct(); ProjectFile.sure(files.all { ours(it) && AppDisk.exists("$from/$it") })
         val (w, h) = ProjectFile.main("$from/${was.file}", was.width, was.height, MAX_PIXELS); ProjectFile.halt(stop); ProjectFile.sure(hashOf("$from/${was.file}") == was.hash)
-        ProjectFile.fit(e.zones.mapNotNull { z -> z.photo?.let { ProjectFile.Pic("$from/${it.file}", it.w, it.h, MAX_PIXELS) } } + e.clones.mapNotNull { c -> c.patch?.let { ProjectFile.Pic("$from/${it.file}", it.fileW, it.fileH, MAX_PIXELS) } } + pages.flatMap { it.items }.mapNotNull { i -> i.file?.let { ProjectFile.Pic("$from/$it", i.fileW, i.fileH, MAX_PIXELS) } }, stop)
+        ProjectFile.fit(e.zones.mapNotNull { z -> z.photo?.let { ProjectFile.Pic("$from/${it.file}", it.w, it.h, MAX_PIXELS) } } + e.clones.mapNotNull { c -> c.patch?.let { ProjectFile.Pic("$from/${it.file}", it.fileW, it.fileH, MAX_PIXELS) } } + pages.flatMap { it.items }.mapNotNull { i -> i.file?.let { ProjectFile.Pic("$from/$it", i.fileW, i.fileH, MAX_PIXELS) } } + PhotoMends.pics(from, pages) { MAX_PIXELS }, stop)
         // Medidas imposibles: mejor aquí que al abrir el editor.
         val edit = e.clamped(); val plan = PhotoGeometry.plan(w, h, edit); ProjectFile.sure(plan.width > 0 && plan.height > 0 && plan.width.toLong() * plan.height <= MAX_PIXELS * 4)
         return was.copy(width = w, height = h, history = EditHistory(listOf(edit)))
@@ -237,7 +240,11 @@ object PhotoProjects {
     /** Un relleno recién calculado: [png] sobre ese trozo de la foto. Null si no cabe. */
     fun addPatch(id: String, png: ByteArray, w: Int, h: Int, x: Float, y: Float, width: Float, height: Float): PhotoPatch? {
         if (!safeId(id) || !AppDisk.exists(dir(id) + "/" + FILE)) return null
-        val f = freshFile("png"); if (!AppDisk.writeBytes(dir(id) + "/" + f, png)) { AppDisk.delete(dir(id) + "/" + f); return null }
+        return patchIn(dir(id), png, w, h, x, y, width, height)
+    }
+    /** Lo mismo en la carpeta [to], que existe. */
+    internal fun patchIn(to: String, png: ByteArray, w: Int, h: Int, x: Float, y: Float, width: Float, height: Float): PhotoPatch? {
+        val f = freshFile("png"); if (!AppDisk.writeBytes("$to/$f", png)) { AppDisk.delete("$to/$f"); return null }
         return PhotoPatch(f, w, h, x, y, width, height)
     }
 
@@ -278,13 +285,13 @@ object PhotoProjects {
     fun dropUnused(id: String, saved: EditHistory) {
         if (!safeId(id) || PhotoExporter.busy || PhotoBacks.state.value.adding == id) return
         val used = saved.photos + unsaved[id]?.history?.photos.orEmpty()
-        AppDisk.list(dir(id)).map { it.path.substringAfterLast('/') }.filter { (it.startsWith(ZonePhoto.PREFIX) || PhotoCuts.spare(it)) && it !in used }.forEach { AppDisk.delete(dir(id) + "/" + it); AppDisk.delete(proxy(id, it)) }
+        AppDisk.list(dir(id)).map { it.path.substringAfterLast('/') }.filter { (it.startsWith(ZonePhoto.PREFIX) || PhotoCuts.spare(it) || PhotoMends.safe(it)) && it !in used && !PhotoMends.held(it) }.forEach { AppDisk.delete(dir(id) + "/" + it); AppDisk.delete(proxy(id, it)) }
     }
     /** Una que no se ha llegado a poner. */
     fun dropBack(id: String, f: ZonePhoto) { if (safeId(id) && f.safe) AppDisk.delete(dir(id) + "/" + f.file) }
 
     /** Dice de dónde se lee cada foto de zona. En pequeño, de una copia reducida si le sobra detalle. */
-    fun sourced(p: PhotoProject, plan: RenderPlan, small: Boolean = false): RenderPlan = if (plan.photos.isEmpty() && plan.clones == null) plan else plan.copy(clones = plan.clones?.inside(dir(p.id)), photos = plan.photos.map { u ->
+    fun sourced(p: PhotoProject, plan: RenderPlan, small: Boolean = false): RenderPlan = if (plan.photos.isEmpty() && plan.clones == null) plan else plan.copy(clones = plan.clones?.inside(folder(p)), photos = plan.photos.map { u ->
         val f = u.photo; val path = dir(p.id) + "/" + f.file; val less = PhotoGeometry.plan(f.w, f.h, PhotoEdit(), PROXY_SIDE); val copy = proxy(p.id, f.file)
         if (small && less.width < f.w && u.scale * f.w <= less.width && (PhotoEngine.size(copy) == less.width to less.height || AppDisk.exists(path) && PhotoEngine.render(path, less, 0.95f, copy) == null)) u.copy(path = copy, srcW = less.width, srcH = less.height)
         else u.copy(path = path)

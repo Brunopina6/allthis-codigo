@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
 internal object CutClip {
     /** [item]: cómo estaba al copiarlo. Sus archivos son los de la carpeta de aquí. */
     /** [from]: la carpeta de sus archivos, si no es la de aquí ([KeptCuts]). */
-    @Serializable data class Clip(val item: DesignItem, val at: Long, @kotlinx.serialization.Transient val from: String? = null)
+    @Serializable data class Clip(val item: DesignItem, val at: Long, @kotlinx.serialization.Transient val from: String? = null, /** Los retoques que llevaba la foto ([ItemMend.plan]): con otros, ya no es lo copiado aunque el recorte sea el mismo. */ val plan: String? = null)
     /** [copying]: la máscara del recorte que se está copiando. [problem]: por qué no se ha podido, y de cuál. */
     data class State(val clip: Clip? = null, val copying: String? = null, val problem: Pair<String, String>? = null)
 
@@ -40,9 +40,9 @@ internal object CutClip {
     private fun read(text: String, now: Long = Store.now()): Clip? = text.let { t -> runCatching { json.decodeFromString(Clip.serializer(), t) }.getOrNull() }?.takeIf { c -> val i = c.item
         now - c.at in 0..KEEP && i.kind == DesignKind.IMAGE && i.fileW > 0 && i.fileH > 0 && i.file?.let { safe(it) && AppDisk.exists(dir() + "/" + it) } == true && i.cut?.let { PhotoCuts.safe(it) && AppDisk.exists(dir() + "/" + it) } == true }
     /** [i] es lo copiado y con el mismo aspecto. Moverlo o cambiarlo de tamaño no cuenta: al pegarlo va en el centro. */
-    fun same(c: Clip?, i: DesignItem): Boolean = c != null && alike(c.item, i)
+    fun same(c: Clip?, i: DesignItem): Boolean = c != null && c.plan == i.mend?.plan && alike(c.item, i)
     internal fun alike(a: DesignItem, b: DesignItem): Boolean = a.look() == b.look() && kotlin.math.abs(a.w / a.h - b.w / b.h) < 0.001f
-    private fun DesignItem.look() = copy(id = 0, x = 0f, y = 0f, w = 1f, h = 1f, file = null, locked = false, group = 0)
+    private fun DesignItem.look() = copy(id = 0, x = 0f, y = 0f, w = 1f, h = 1f, file = null, mend = null, locked = false, group = 0)
     private fun safe(f: String) = f.startsWith("foto-") && f.substringAfterLast('.') in PhotoFormats.extensions && f.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
     private fun clean(but: Clip?) = AppDisk.list(dir()).forEach { val n = it.path.substringAfterLast('/'); if (but == null || n != FILE && n != but.item.file && n != but.item.cut) AppDisk.delete(it.path) }
 
@@ -57,7 +57,7 @@ internal object CutClip {
     }
     private fun keep(folder: String, i: DesignItem, photo: String, cut: String): Clip? {
         val now = Store.now(); val file = "foto-$now-${(1000..9999).random()}." + photo.substringAfterLast('.')
-        val c = Clip(i.copy(id = 0, file = file, locked = false, group = 0), now); val mask = dir() + "/" + cut; val had = AppDisk.exists(mask)
+        val c = Clip(i.copy(id = 0, file = file, /* Se lleva la foto ya retocada. */ mend = null, locked = false, group = 0), now, plan = i.mend?.plan); val mask = dir() + "/" + cut; val had = AppDisk.exists(mask)
         // Lo que dice qué hay copiado se escribe al final: a medias, vale lo de antes.
         if (AppDisk.copy("$folder/$photo", dir() + "/" + file) && (had || AppDisk.copy("$folder/$cut", mask)) && AppDisk.writeText(dir() + "/" + FILE, json.encodeToString(Clip.serializer(), c))) { clean(c); return c }
         AppDisk.delete(dir() + "/" + file); if (!had) AppDisk.delete(mask)

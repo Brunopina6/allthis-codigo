@@ -84,7 +84,7 @@ internal object KeptCuts {
         val cut = i.cut; if (cut != null && PhotoCuts.load("$folder/$cut") == null) return NO_ROOM
         // Una copia dañada se cambia por la buena, que se acaba de leer, cuando la foto ya está copiada.
         val had = cut != null && PhotoCuts.load(path(cut)) != null; fun mask(f: String): Boolean { if (AppDisk.exists(path(f))) AppDisk.delete(path(f)); return AppDisk.copy("$folder/$f", path(f)) }
-        val next = now + Kept(id, i.copy(id = 0, file = file, locked = false, group = 0), photo)
+        val next = now + Kept(id, i.copy(id = 0, file = file, /* Se guarda la foto ya retocada. */ mend = null, locked = false, group = 0), photo)
         // La lista se escribe al final: a medias, vale la de antes.
         if (AppDisk.copy("$folder/$photo", path(file)) && (cut == null || had || mask(cut)) && write(next)) { tidy(next); return null }
         AppDisk.delete(path(file)); if (cut != null && !had) AppDisk.delete(path(cut))

@@ -127,6 +127,8 @@ internal class LayerView {
     var texting by mutableStateOf(false)
     /** La foto que se está recortando. */
     var cutting by mutableStateOf<Int?>(null)
+    /** La que se está retocando. */
+    var mending by mutableStateOf<Int?>(null)
     /** Se está escribiendo un código QR nuevo. */
     var coding by mutableStateOf(false)
     /** Por dónde va «Luz y color». */

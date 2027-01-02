@@ -66,6 +66,7 @@ import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.core.designsystem.theme.Radii
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.ContentPaste
 import com.allthis.ios.data.ArtKind
@@ -73,6 +74,7 @@ import androidx.compose.runtime.LaunchedEffect
 import com.allthis.ios.data.CutBox
 import com.allthis.ios.data.CutClip
 import com.allthis.ios.data.cutTo
+import com.allthis.ios.data.mended
 import com.allthis.ios.data.pin
 import com.allthis.ios.data.pinTo
 import com.allthis.ios.data.DesignAlign
@@ -209,7 +211,7 @@ internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) 
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, view: ColorView, onView: (ColorView) -> Unit, light: LightMatcher?, past: @Composable () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onMend: () -> Unit, onCopy: (keep: Boolean) -> Unit, view: ColorView, onView: (ColorView) -> Unit, light: LightMatcher?, past: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -223,7 +225,7 @@ internal fun ItemPanel(
 
     val tools = i.tools(); val t = if (tool in tools) tool else ItemTool.SIZE
     ToolChips(tools, t, { it.named(i) }, { "diseno-h-${it.name.lowercase()}" }, onTool)
-    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut, onCopy, view, onView, light = light, past = past)
+    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut, onMend, onCopy, view, onView, light = light, past = past)
 }
 
 /** Las herramientas que sirven para este objeto. */
@@ -234,13 +236,18 @@ internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, /** Por dónde va «Luz y color»: lo guarda cada editor, que da más sitio a la curva. */ view: ColorView, onView: (ColorView) -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, /** Propone la luz de una foto según lo que tiene debajo; null si no hay con qué comparar. */ light: LightMatcher? = null, past: @Composable () -> Unit = {},
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, /** Clonar y borrar en la propia foto. */ onMend: () -> Unit, onCopy: (keep: Boolean) -> Unit, /** Por dónde va «Luz y color»: lo guarda cada editor, que da más sitio a la curva. */ view: ColorView, onView: (ColorView) -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, /** Propone la luz de una foto según lo que tiene debajo; null si no hay con qué comparar. */ light: LightMatcher? = null, past: @Composable () -> Unit = {},
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     val ruler = rememberTextMeasurer()
     when (t) {
         ItemTool.CONTENT -> if (i.kind == DesignKind.IMAGE) {
             SubtleButton(if (adding) "Trayendo la foto…" else if (i.empty) "Elegir una foto" else "Cambiar la foto", { if (!adding) onPhoto() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-foto"), icon = AllThisIcons.Photo)
+            if (!i.empty) {
+                SubtleButton(if (i.mend == null) "Retocar la foto" else "Corregir los retoques", onMend, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-retocar"), icon = Icons.Outlined.AutoFixHigh, enabled = !adding)
+                i.mend?.let { m -> SubtleButton("Quitar los retoques", { set { if (it.mend == m) it.mended(m.file, null) else it } }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-retoques-quitar"), icon = AllThisIcons.Delete, enabled = !adding) }
+                DesignHint(if (i.mend == null) "Borra lo que sobre o clona una parte. La foto original no cambia." else "Ves una copia retocada. La original sigue guardada.", Modifier.testTag("diseno-retocar-que"))
+            }
             if (i.cut != null) Text("La foto nueva entra entera en este marco, sin el recorte. Después puedes recortarla.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("diseno-cambiar-recortada"))
             listOfNotNull("«Luz y color»".takeIf { i.light != null }, "«Suelo»".takeIf { i.floor?.acts == true }, "«Perspectiva»".takeIf { i.tilt != null }).takeIf { it.isNotEmpty() }?.let { l -> DesignHint("La foto nueva llevará los mismos cambios de ${l.joinToString(", ")}.", Modifier.testTag("diseno-cambiar-luz")) }
             ShapeStrip(DesignShape.entries - DesignShape.LINE, i.shape, { "diseno-marco-${it.name.lowercase()}" }) { s -> set { it.copy(shape = s) } }
