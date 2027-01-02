@@ -7,7 +7,7 @@
 - **Al salir sin usarlos** no queda nada. Si AllThis se bloquea, lo hecho sigue ahí.
 - **Revisión independiente:** ningún fallo serio. Corregidos: «Copiado» seguía saliendo tras retocar una foto cuyo recorte se había copiado, podían quedar archivos sueltos al dejar el guardado a medias, y otros menores. Un aviso sobre la protección de archivos no se confirmó al mirar el código. Los arreglos no tienen una segunda revisión.
 - **Pruebas:** `RetocarTest`, 13, y otras 15 clases de Foto, Diseño y Vídeo, bien. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320, 390 y 430, y con letra al 200 % a 320. Un caso nuevo para el simulador, sin ejecutar allí todavía.
-- **Batería** sobre `ab587937`: un fallo, causado por este bloque. Los botones nuevos empujaban los marcos fuera de la vista al abrir «Foto». Corregido el panel, no la prueba.
+- **Batería** sobre `ab587937`: un fallo, causado por este bloque. Los botones nuevos empujaban los marcos fuera de la vista al abrir «Foto». Corregido el panel, no la prueba. Repetida entera sobre `af50de5f`: 305 clases y 4.212 pruebas; 4.207 bien, 0 mal y 5 omitidas.
 - **Límites:** no vale en fotos con transparencia, porque se perdería; se dice. No se puede acercar la foto dentro de «Retocar» (hay lupa y mandos). Cada foto retocada ocupa más, porque se guardan la original y la copia. Como en la foto principal, el relleno se nota en caras, letras y dibujos regulares. Sin ver en un iPhone.
 
 ## 2-ene-2027 · iPhone simulado: pasa todo, con la luz igualada entre dos fotos puestas encima
