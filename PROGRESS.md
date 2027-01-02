@@ -9,7 +9,8 @@
 - **Sin probar:** sobre todo, el sonido de la vista previa a otra velocidad. El iPhone real sigue pendiente.
 - **Batería** sobre `c932d01b`: 4.155 bien, 1 mal y 5 omitidas. Falló `DisenoVideoTest.exportarDesdeLaPantalla`, que ya había fallado alguna vez.
 - **Causa, de la prueba:** la espera que debía retener la exportación a PNG no actuaba con los diseños, así que a veces terminaba antes de que la prueba la mirase. La exportación salía bien. `DisenoPantallaTest` usaba la misma espera.
-- **Arreglo, solo en las pruebas y en el motor del PC:** la espera retiene de verdad el archivo, y las dos pruebas confirman que se cambia algo mientras se exporta. Con el equipo cargado, la primera fallaba 251 de 360 veces; ahora, entre las dos, ninguna de 360. Falta repetir la batería.
+- **Arreglo, solo en las pruebas y en el motor del PC:** la espera retiene de verdad el archivo, y las dos pruebas confirman que se cambia algo mientras se exporta. Con el equipo cargado, la primera fallaba 251 de 360 veces; ahora, entre las dos, ninguna de 360.
+- **Batería repetida** sobre `a7bdc48e`: 302 clases y 4.161 pruebas; 4.156 bien, 0 mal y 5 omitidas.
 
 ## 2-ene-2027 · iPhone simulado: nada mal, pero una prueba se quedó sin tiempo
 - **Ejecución** [53202895159](https://github.com/Brunopina6/allthis-codigo/actions/runs/53202895159) sobre `c04fb5f0`, sin IPA: 1.373 comprobaciones bien, ninguna mal y 9 sin probar. Sale en rojo porque a una de las 12 pruebas se le acabó el tiempo.
