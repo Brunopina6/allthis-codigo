@@ -433,7 +433,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Contorno, sombra, desenfoque, opacidad | **Hecho** en capas, siguiendo la silueta del recorte | — |
 | Modos de fusión | **Hecho**: Normal y 7 más | — |
 | Luz y color de una capa | **Hecho en el PC:** luz, contraste, altas luces, sombras, blancos, negros, saturación, temperatura, tinte y curvas (las del color entero y una por canal) | Viveza, por color, y tinte de sombras y luces; verlo en el iPhone (en el simulador, en Foto, bien: 53274820619) |
-| Igualar luz y color con el fondo | **Hecho en el PC**: a mano y con un botón que lo propone, en Foto, Diseño y Vídeo | iPhone. En el simulador solo se ha visto en Foto (53137706948) |
+| Igualar luz y color con el fondo | **Hecho en el PC**: a mano y con un botón que lo propone, en Foto, Diseño y Vídeo | iPhone. En el simulador, bien entre fotos (53295945984); con un vídeo, sin caso propio |
 | Perspectiva de una capa | Hecho en el PC (M3): dos inclinaciones y cuatro esquinas | Solo en fotos, no en textos ni formas |
 | Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |
 | Clonar | **Hecho en el PC** (M4), en la foto principal | En las fotos puestas encima; medirlo en el iPhone |

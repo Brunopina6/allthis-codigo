@@ -1,5 +1,11 @@
 # Progreso
 
+## 2-ene-2027 · iPhone simulado: pasa todo, con la luz igualada entre dos fotos puestas encima
+- **Ejecución** [53295945984](https://github.com/Brunopina6/allthis-codigo/actions/runs/53295945984) sobre `3421fd4c`, sin IPA: 1.465 comprobaciones bien, 0 mal y 8 sin probar.
+- **Visto por primera vez en el simulador:** igualar la luz entre dos fotos puestas encima. Igualar con un vídeo y el historial por capa en Vídeo no tienen caso propio allí.
+- **Memoria al exportar, solo orientativa por ser simulador:** hasta 1.668 MB.
+- **Sin probar:** los 8 casos del sonido de la vista previa a otra velocidad. Hay que oírlos en un iPhone. El iPhone 13 Pro Max sigue pendiente.
+
 ## 2-ene-2027 · Fotomontaje: igualar la luz con lo de debajo, también en Diseño y Vídeo (en el PC)
 - **Recorrido:** se toca una foto puesta encima → «Luz y color» → «Igualar con la foto de debajo» o «Igualar con el vídeo de debajo». Cambia luz, contraste, temperatura y tinte en un solo paso, que se retoca o se deshace. Si debajo no hay foto ni vídeo, el botón no sale.
 - **Con qué compara:** con la foto o el vídeo que se ve debajo de al menos media foto; si ninguno llega, con lo que más se vea. Lo que queda tapado del todo no cuenta. Si se ven varias cosas, dice con cuál.
@@ -8,7 +14,7 @@
 - **Revisión independiente:** un fallo serio y tres medios, corregidos y con prueba: un PNG transparente debajo se comparaba como si su hueco fuera blanco; con el vídeo en marcha se rehacía la cuenta en cada fotograma (sin prueba propia); una capa fijada no hacía nada y no lo decía; y en las transiciones elegía el trozo que apenas se veía. También, menores. Los arreglos no tienen una segunda revisión.
 - **Pruebas:** `IgualarDebajoTest` 14, `LuzDeCapaTest` 25 y `VideoFotosEncimaTest` 14, bien. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %.
 - **Batería** sobre `00dbfccb`: 304 clases y 4.199 pruebas; 4.194 bien, 0 mal y 5 omitidas.
-- **Límites:** es una propuesta y puede no acertar. En Vídeo vale para un solo momento: si la luz del vídeo cambia, la foto no la sigue. No cuenta los efectos del trozo, ni los fondos de color o de textura. El caso «igualar luz» del simulador compara ahora también dos fotos puestas encima; está sin ejecutar allí, y la comparación con un vídeo no tiene caso propio. Sin ver en un iPhone.
+- **Límites:** es una propuesta y puede no acertar. En Vídeo vale para un solo momento: si la luz del vídeo cambia, la foto no la sigue. No cuenta los efectos del trozo, ni los fondos de color o de textura. El caso «igualar luz» del simulador compara ahora también dos fotos puestas encima y pasa (53295945984); la comparación con un vídeo no tiene caso propio. Sin ver en un iPhone.
 
 ## 2-ene-2027 · iPhone simulado: pasa todo, con la foto de fondo girada y las curvas de cada foto
 - **Ejecución** [53274820619](https://github.com/Brunopina6/allthis-codigo/actions/runs/53274820619) sobre `33ece308`, sin IPA: 1.462 comprobaciones bien, 0 mal y 8 sin probar. Pasan las 14 pruebas de pantalla.
