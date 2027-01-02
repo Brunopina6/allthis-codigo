@@ -427,12 +427,12 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Máscara con pincel | **Hecho en el PC**, también en las capas, con pincel fino y lupa | Alternativa al dedo para VoiceOver |
 | Recorte libre con el dedo | **Hecho en el PC**: lazo | — |
 | Pelo y bordes finos | **Parcial.** A mano: meter o sacar el borde, suavizarlo y limpiar el color del fondo viejo | Pelo automático: investigar |
-| Cambiar fondo | **Hecho en el PC**: transparente, color, desenfocado u otra foto, sin mover lo de encima. La foto nueva se gira, se refleja y se endereza | Verlo en el simulador y en el iPhone |
+| Cambiar fondo | **Hecho en el PC**: transparente, color, desenfocado u otra foto, sin mover lo de encima. La foto nueva se gira, se refleja y se endereza; bien en el simulador (53274820619) | Verlo en el iPhone |
 | Cambiar una foto y dejar todo igual | **Hecho**: conserva marco, sitio y efectos; el recorte viejo se quita y se avisa | — |
 | Varias fotos, tamaño, giro, posición | **Hecho**: hasta 100 capas, con guías y conjuntos | — |
 | Contorno, sombra, desenfoque, opacidad | **Hecho** en capas, siguiendo la silueta del recorte | — |
 | Modos de fusión | **Hecho**: Normal y 7 más | — |
-| Luz y color de una capa | **Hecho en el PC:** luz, contraste, altas luces, sombras, blancos, negros, saturación, temperatura, tinte y curvas (las del color entero y una por canal) | Viveza, por color, y tinte de sombras y luces; verlo en el iPhone |
+| Luz y color de una capa | **Hecho en el PC:** luz, contraste, altas luces, sombras, blancos, negros, saturación, temperatura, tinte y curvas (las del color entero y una por canal) | Viveza, por color, y tinte de sombras y luces; verlo en el iPhone (en el simulador, en Foto, bien: 53274820619) |
 | Igualar luz y color con el fondo | **Hecho en el PC**: a mano y, en Foto, un botón que lo propone | iPhone (en el simulador, bien: 53137706948); no está en Vídeo ni en Diseño |
 | Perspectiva de una capa | Hecho en el PC (M3): dos inclinaciones y cuatro esquinas | Solo en fotos, no en textos ni formas |
 | Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |

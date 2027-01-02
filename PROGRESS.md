@@ -1,5 +1,12 @@
 # Progreso
 
+## 2-ene-2027 · iPhone simulado: pasa todo, con la foto de fondo girada y las curvas de cada foto
+- **Ejecución** [53274820619](https://github.com/Brunopina6/allthis-codigo/actions/runs/53274820619) sobre `33ece308`, sin IPA: 1.462 comprobaciones bien, 0 mal y 8 sin probar. Pasan las 14 pruebas de pantalla.
+- **Visto por primera vez en el simulador, en Foto:** la foto nueva de fondo girada, en espejo y enderezada, y las altas luces, sombras y curvas de una foto puesta encima.
+- **Memoria al exportar, solo orientativa por ser simulador:** hasta 1.659 MB.
+- **Sin probar:** los 8 casos del sonido de la vista previa a otra velocidad. Hay que oírlos en un iPhone.
+- **No incluye** el historial de cada capa en Vídeo, que es posterior. El iPhone 13 Pro Max sigue pendiente.
+
 ## 2-ene-2027 · Fotomontaje: historial de cada capa, también en Vídeo (en el PC)
 - **Recorrido:** en Vídeo se toca algo de lo que va encima → «Historial». Tocar un paso lo deja como estaba entonces, con su momento y su animación, y las demás capas no cambian. En «Capas», debajo, las quitadas, con cuándo se veían. Todo se deshace. El botón «Orden» se llama ahora «Capas», y sale también sin nada elegido.
 - **Trozos que cambian:** mover, partir, recortar o acelerar un trozo, o cambiarlo por otro vídeo, no cuenta como cambio de la capa. Lo de antes vuelve donde han quedado las demás. Si su trozo ya no está, al volver atrás se queda donde está ahora, y una quitada se pone en la marca; se avisa.
@@ -7,6 +14,7 @@
 - **Cómo se hace:** no guarda nada nuevo ni cambia el formato de los proyectos.
 - **Revisión independiente:** dos fallos serios, corregidos y con prueba: tras cambiar un vídeo por otro, volver atrás movía la capa a otro momento; y dos capas iguales en momentos distintos se confundían al recuperar una. También, menores: capas puestas en todo el vídeo, avisos que no eran ciertos y tiempos leídos por VoiceOver. Los arreglos no tienen una segunda revisión.
 - **Pruebas:** `HistorialVideoTest`, 15, y 80 clases de Foto, Diseño y Vídeo, bien. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %.
+- **Batería** sobre `017a1c8c`: 303 clases y 4.185 pruebas; 4.180 bien, 0 mal y 5 omitidas.
 - **Límites:** llega hasta donde llega «Deshacer» (100 pasos) y ofrece las 12 últimas quitadas. Los vídeos de encima y los subtítulos no tienen historial propio. Sin ver en el simulador ni en un iPhone.
 
 ## 2-ene-2027 · Fotomontaje: girar, reflejar y enderezar la foto nueva de fondo (en el PC)
