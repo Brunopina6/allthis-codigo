@@ -614,19 +614,22 @@ class VideoCases(private val lab: VideoLab, private val say: (String) -> Unit) {
 
     /**
      * Las plantillas enteras, con vídeos inventados de un segundo, así que los planos y lo de encima se encogen: con los suyos, cada una tarda más de dos minutos en el
-     * simulador (53202895159). Salen con su duración, y los textos y formas, encima y a su hora, como en la vista previa. Se mira uno de cada tres fotogramas.
+     * simulador (53202895159). Salen con su duración, y los textos y formas, encima y a su hora, como en la vista previa. Se mira uno de cada tres fotogramas, y todos en las más cortas, que enseñan muy poca letra.
      */
     private fun templated() {
         val l = shots.map { f -> made.getOrPut(f.file) { lab.film(f) } }; fun close(c: Int, v: Int) = listOf(16, 8, 0).all { abs(((c shr it) and 255) - ((v shr it) and 255)) <= 45 }
-        // Si ningún punto cae en sus letras, se bajan lo justo para que caigan: sin eso no se comprobaría nada.
+        // Si ningún punto cae en sus letras, se bajan hasta donde caigan más: sin eso no se comprobaría nada. Las letras del iPhone son otras, así que la altura se busca cada vez.
         val grey = List(CaseFrame.COLS * CaseFrame.ROWS) { 0x6E6E6E }; fun moved(t: VideoTemplate, by: Int) = t.page().let { q -> q.copy(items = q.items.map { it.copy(y = it.y + by) }) }
-        fun covers(p: VideoPlan, page: DesignPage): Int { val ink = CaseInk(page, p); return (0 until p.duration / (s / 10)).sumOf { i -> ink.dots((i * 3 + 1) * p.frame, grey).count { !close(it, 0x6E6E6E) } } }
-        for (t in VideoTemplate.all) { val t0 = Store.now(); val by = (0..200 step 40).firstOrNull { y -> moved(t, y).let { q -> covers(VideoPlan.of(t.edit(l, q), l)!!, q) >= 15 } } ?: 0; if (by > 0) say("DATO plantilla ${t.name}: lo de encima, $by puntos más abajo para poder mirarlo")
+        fun each(p: VideoPlan) = if (p.duration <= 40 * p.frame) 1 else 3
+        fun covers(p: VideoPlan, page: DesignPage): Int { val ink = CaseInk(page, p); val e = each(p); return (0 until p.duration / (e * p.frame)).sumOf { i -> ink.dots((i * e + e / 2) * p.frame, grey).count { !close(it, 0x6E6E6E) } } }
+        for (t in VideoTemplate.all) { val t0 = Store.now(); fun told(y: Int) = moved(t, y).let { q -> covers(VideoPlan.of(t.edit(l, q), l)!!, q) }
+            val by = if (told(0) * each(VideoPlan.of(t.edit(l, t.page()), l)!!) >= 45) 0 else (0..400 step 20).map { it to told(it) }.also { say("DATO plantilla ${t.name}: puntos tapados según se baja lo de encima: ${it.joinToString { (y, c) -> "$y: $c" }}") }.maxBy { it.second }.first
+            if (by > 0) say("DATO plantilla ${t.name}: lo de encima, $by puntos más abajo para poder mirarlo")
             val page = moved(t, by); val p = VideoPlan.of(t.edit(l, page), l)!!; val k = lab.exportOver(p, page); val bare = lab.export(p.copy(over = emptyList())); val n = "plantilla ${t.name}"; val want = (p.duration.toDouble() / p.frame).roundToInt()
             tell(k.frames.size in want - 1..want + 1 && k.frames.size == bare.frames.size && abs(k.duration - p.duration) <= p.frame && p.height > p.width, "$n: ${k.frames.size} fotogramas de $want, a ${p.width} por ${p.height}")
             val t1 = Store.now(); val ink = CaseInk(page, p); var every = 0; var good = 0; var told = 0; var hit = 0
-            for ((f, b) in k.frames.zip(bare.frames).filterIndexed { i, _ -> i % 3 == 1 }) { val live = ink.dots((f.at + p.frame / 2) / p.frame * p.frame, b.dots); f.dots.forEachIndexed { d, c0 -> val ok = close(c0, live[d]); every++; if (ok) good++; if (!close(live[d], b.dots[d])) { told++; if (ok) hit++ } } }
-            tell(good * 100 >= every * 90 && told >= 10 && hit * 100 >= told * 70, "$n: coincide el ${good * 100 / every.coerceAtLeast(1)} % de $every puntos y el ${hit * 100 / told.coerceAtLeast(1)} % de los $told que tapa lo de encima"); tell((k.sound?.peak ?: 0.0) > 0.05, "$n: suena"); say("DATO $n: ${t1 - t0} ms en sacar los dos archivos y ${Store.now() - t1} ms en mirarlos") }
+            for ((f, b) in k.frames.zip(bare.frames).filterIndexed { i, _ -> i % each(p) == each(p) / 2 }) { val live = ink.dots((f.at + p.frame / 2) / p.frame * p.frame, b.dots); f.dots.forEachIndexed { d, c0 -> val ok = close(c0, live[d]); every++; if (ok) good++; if (!close(live[d], b.dots[d])) { told++; if (ok) hit++ } } }
+            tell(good * 100 >= every * 90 && told * each(p) >= 30 && hit * 100 >= told * 70, "$n: coincide el ${good * 100 / every.coerceAtLeast(1)} % de $every puntos y el ${hit * 100 / told.coerceAtLeast(1)} % de los $told que tapa lo de encima"); tell((k.sound?.peak ?: 0.0) > 0.05, "$n: suena"); say("DATO $n: ${t1 - t0} ms en sacar los dos archivos y ${Store.now() - t1} ms en mirarlos") }
     }
     /** Devuelve cuántos fallos hay. [only]: qué pasos, además del control. */
     fun run(only: (String) -> Boolean = { true }): Int {

@@ -1,5 +1,13 @@
 # Progreso
 
+## 2-ene-2027 · iPhone simulado: todo bien menos una comprobación de plantillas
+- **Ejecución** [53228283587](https://github.com/Brunopina6/allthis-codigo/actions/runs/53228283587) sobre `480634bd`, sin IPA: 1.399 comprobaciones bien, 1 mal y 8 sin probar. Pasan 12 de las 13 pruebas.
+- **La que falla:** «Antes y después». Ninguno de los puntos que se miran cayó en sus letras, que en el iPhone son otras, así que lo de encima quedó sin comprobar. No señala un fallo de la app: esa plantilla pasó en 53202895159 con sus planos de verdad.
+- **Plantillas:** entre las dos ejecuciones han pasado las 14 en el simulador: 7 con sus planos de verdad y 7 con planos de un segundo.
+- **Memoria al exportar en 4K, solo orientativa por ser simulador:** hasta 1.693 MB con dos vídeos, una foto y una forma encima.
+- **Arreglo, solo en la prueba:** se busca la altura en la que caen más puntos en las letras, y en las plantillas cortas se miran todos los fotogramas. En el PC «Antes y después» pasa de 16 puntos tapados a 37, y las 14 pasan. `CasosDeVideoTest`, 4 bien; compilación de iOS (iPhone y simulador), sin errores. Falta repetir la ejecución.
+- **Sin probar:** sobre todo, el sonido de la vista previa a otra velocidad. El iPhone real sigue pendiente.
+
 ## 2-ene-2027 · iPhone simulado: nada mal, pero una prueba se quedó sin tiempo
 - **Ejecución** [53202895159](https://github.com/Brunopina6/allthis-codigo/actions/runs/53202895159) sobre `c04fb5f0`, sin IPA: 1.373 comprobaciones bien, ninguna mal y 9 sin probar. Sale en rojo porque a una de las 12 pruebas se le acabó el tiempo.
 - **Pasan en el simulador:** las máscaras, el fotograma exacto, «Reencuadrar» en los tres formatos, «Cambiar vídeo» y 7 de las 14 plantillas, con sus planos de verdad.
