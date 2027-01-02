@@ -242,11 +242,11 @@ internal fun ItemToolPanel(
     val ruler = rememberTextMeasurer()
     when (t) {
         ItemTool.CONTENT -> if (i.kind == DesignKind.IMAGE) {
-            SubtleButton(if (adding) "Trayendo la foto…" else if (i.empty) "Elegir una foto" else "Cambiar la foto", { if (!adding) onPhoto() }, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-foto"), icon = AllThisIcons.Photo)
-            if (!i.empty) {
-                SubtleButton(if (i.mend == null) "Retocar la foto" else "Corregir los retoques", onMend, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-retocar"), icon = Icons.Outlined.AutoFixHigh, enabled = !adding)
-                i.mend?.let { m -> SubtleButton("Quitar los retoques", { set { if (it.mend == m) it.mended(m.file, null) else it } }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-retoques-quitar"), icon = AllThisIcons.Delete, enabled = !adding) }
-                DesignHint(if (i.mend == null) "Borra lo que sobre o clona una parte. La foto original no cambia." else "Ves una copia retocada. La original sigue guardada.", Modifier.testTag("diseno-retocar-que"))
+            // Juntos, para que los marcos se sigan viendo al abrir.
+            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                SubtleButton(if (adding) "Trayendo la foto…" else if (i.empty) "Elegir una foto" else "Cambiar la foto", { if (!adding) onPhoto() }, Modifier.heightIn(min = 48.dp).testTag("diseno-cambiar-foto"), icon = AllThisIcons.Photo)
+                if (!i.empty) SubtleButton(if (i.mend == null) "Retocar la foto" else "Corregir los retoques", onMend, Modifier.heightIn(min = 48.dp).testTag("diseno-retocar"), icon = Icons.Outlined.AutoFixHigh, enabled = !adding)
+                i.mend?.let { m -> SubtleButton("Quitar los retoques", { set { if (it.mend == m) it.mended(m.file, null) else it } }, Modifier.heightIn(min = 48.dp).testTag("diseno-retoques-quitar"), icon = AllThisIcons.Delete, enabled = !adding) }
             }
             if (i.cut != null) Text("La foto nueva entra entera en este marco, sin el recorte. Después puedes recortarla.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).testTag("diseno-cambiar-recortada"))
             listOfNotNull("«Luz y color»".takeIf { i.light != null }, "«Suelo»".takeIf { i.floor?.acts == true }, "«Perspectiva»".takeIf { i.tilt != null }).takeIf { it.isNotEmpty() }?.let { l -> DesignHint("La foto nueva llevará los mismos cambios de ${l.joinToString(", ")}.", Modifier.testTag("diseno-cambiar-luz")) }
@@ -257,6 +257,7 @@ internal fun ItemToolPanel(
                 val (s, _, _) = i.crop()
                 EditorSlider("Encuadre, a los lados", i.panX, -1f..1f, "${(i.panX * 100).roundToInt()} %".replace('-', '−'), 0f, "diseno-foto-x", { n -> change { it.copy(panX = n) } }, commit, reset = "Centro", resetLabel = "Centrar a los lados", step = 0.05f, enabled = i.fileW * s - i.w > 0.5f)
                 EditorSlider("Encuadre, arriba y abajo", i.panY, -1f..1f, "${(i.panY * 100).roundToInt()} %".replace('-', '−'), 0f, "diseno-foto-y", { n -> change { it.copy(panY = n) } }, commit, reset = "Centro", resetLabel = "Centrar de arriba abajo", step = 0.05f, enabled = i.fileH * s - i.h > 0.5f)
+                DesignHint(if (i.mend == null) "«Retocar» borra lo que sobre o clona una parte. La foto original no cambia." else "Ves una copia retocada. La original sigue guardada.", Modifier.testTag("diseno-retocar-que"))
             }
         } else if (i.kind == DesignKind.TEXT) {
             SubtleButton("Cambiar el texto", onWrite, Modifier.padding(horizontal = 12.dp).testTag("diseno-cambiar-texto"), icon = AllThisIcons.Edit)
