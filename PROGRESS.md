@@ -6,6 +6,9 @@
 - **No se llegó a mirar:** las otras 7 plantillas ni, en esa prueba, la página de Diseño más larga y qué pasa sin sitio. Las dos últimas pasaron en la anterior, 53137706948.
 - **Sin probar:** sobre todo, el sonido de la vista previa a otra velocidad. Hay que oírlo en un iPhone.
 - **Arreglo:** las plantillas van en una prueba aparte, con planos de un segundo. En el PC pasan las 14, y los defectos a propósito se detectan. Falta repetir la ejecución.
+- **Batería** sobre `24e43eb0`: 4.155 bien, 1 mal y 5 omitidas. Falló `FotoMasTest`: el mensaje «Leyendo la foto…» seguía en pantalla aunque el dato ya era otro.
+- **Causa:** la prueba del PC pulsa en un hilo y la pantalla se pinta en otro. Si coinciden, Compose 1.9.3 puede perder el aviso en una lista; pasa también en una lista mínima sin nada de AllThis. En el iPhone las dos cosas van en el hilo principal, así que esa coincidencia no se da.
+- **Arreglo, solo en la prueba:** se pulsa en el hilo que pinta. Con el equipo cargado fallaba 194 de 960 veces; ahora, ninguna de 960. Otras pruebas que pulsan así podrían fallar alguna vez por lo mismo.
 
 ## 1-ene-2027 · Casos para el iPhone simulado: reencuadrar, cambiar vídeo y plantillas (pasan en el PC; en el simulador, arriba)
 - **Reencuadrar:** tres formatos y cuatro colocaciones, una en espejo y otra con franjas. Cada punto se compara con una cuenta aparte, en la vista previa y en el archivo.

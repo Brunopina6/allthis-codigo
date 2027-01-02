@@ -160,7 +160,11 @@ class FotoMasTest {
         val dir = System.getProperty("allthis.capturas.dir") ?: return
         File(dir).mkdirs(); File(dir, "fotomas-$n.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(rule.onNodeWithTag("raiz").captureToImage().asSkiaBitmap()).encodeToData()!!.bytes)
     }
-    private fun leer(texto: String) { Device.photo = "tmp/f.jpg"; Ocr.answer = { texto }; ir("foto-galeria").performClick(); rule.waitForIdle() }
+    /**
+     * Se pulsa en el hilo que pinta, como en el iPhone. [performClick] lo hace aquí en otro: si la lista se pinta entre «Leyendo…» y el resultado, Compose 1.9.3 pierde el
+     * segundo aviso y se queda con lo viejo (visto también en una lista mínima, sin nada de AllThis).
+     */
+    private fun leer(texto: String) { Device.photo = "tmp/f.jpg"; Ocr.answer = { texto }; val pulsar = ir("foto-galeria").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!; rule.runOnUiThread { pulsar() }; rule.waitForIdle() }
 
     @Test fun elImporteSeEscribeConComaSinBorrarse() {
         val s = Store(); abrir(s, Screen.PhotoActions()); leer(tique)
