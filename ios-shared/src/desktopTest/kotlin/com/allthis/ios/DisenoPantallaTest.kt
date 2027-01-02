@@ -254,8 +254,8 @@ class DisenoPantallaTest {
     /** Lo cambiado mientras se exporta no va en el archivo, y se dice. */
     @Test fun cambiarMientrasSeExportaSeAvisa() {
         val p = con(); val img = DesignProjects.addImage(p.id, FotoFicticia.archivo()).getOrThrow(); assertNull(DesignProjects.placeImage(p.id, img)); abreDiseno(p); espera("diseno-lienzo"); rule.waitForIdle()
-        toca("editor-grupo-exportar"); val puerta = java.util.concurrent.CountDownLatch(1); PhotoEngine.wait = { puerta.await(20, java.util.concurrent.TimeUnit.SECONDS) }
-        try { tocaPanel("diseno-a-fotos"); espera("editor-exportando"); toca("editor-grupo-anadir"); forma("rect") } finally { puerta.countDown(); PhotoEngine.wait = {} }
+        toca("editor-grupo-exportar"); val puerta = java.util.concurrent.CountDownLatch(1); PhotoEngine.written = { if ("AllThis-" in it) puerta.await(20, java.util.concurrent.TimeUnit.SECONDS) }
+        try { tocaPanel("diseno-a-fotos"); espera("editor-exportando"); toca("editor-grupo-anadir"); forma("rect"); assertTrue(PhotoExporter.busy, "se ha cambiado mientras se exportaba") } finally { puerta.countDown(); PhotoEngine.written = {} }
         espera("editor-resultado"); rule.onNodeWithTag("editor-resultado").assertTextContains("No lleva los cambios", substring = true); assertEquals(1, MediaSave.saved.size)
     }
 

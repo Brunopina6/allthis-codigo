@@ -168,8 +168,8 @@ class DisenoVideoTest {
         try { tocaPanel("diseno-exportar-todas"); tocaPanel("diseno-a-fotos"); espera("editor-exportando"); toca("diseno-paginas"); tocaPanel("diseno-duracion-mas") } finally { puerta.countDown(); motor.espera = null }
         rule.waitUntil(15_000) { PhotoExporter.states.value[p.id] is ExportState.Done }; assertTrue("No lleva los cambios" in (PhotoExporter.states.value[p.id] as ExportState.Done).text)
         // Un PNG no lleva duración: cambiarla no lo da por viejo.
-        val png = java.util.concurrent.CountDownLatch(1); PhotoEngine.wait = { png.await(20, java.util.concurrent.TimeUnit.SECONDS) }
-        try { toca("editor-grupo-exportar"); tocaPanel("diseno-formato-png"); tocaPanel("diseno-exportar-esta"); tocaPanel("diseno-a-fotos"); espera("editor-exportando"); toca("diseno-paginas"); tocaPanel("diseno-duracion-mas") } finally { png.countDown(); PhotoEngine.wait = {} }
+        val png = java.util.concurrent.CountDownLatch(1); PhotoEngine.written = { if ("AllThis-" in it) png.await(20, java.util.concurrent.TimeUnit.SECONDS) }
+        try { toca("editor-grupo-exportar"); tocaPanel("diseno-formato-png"); tocaPanel("diseno-exportar-esta"); tocaPanel("diseno-a-fotos"); espera("editor-exportando"); toca("diseno-paginas"); tocaPanel("diseno-duracion-mas"); assertTrue(PhotoExporter.busy, "se ha cambiado mientras se exportaba") } finally { png.countDown(); PhotoEngine.written = {} }
         rule.waitUntil(15_000) { PhotoExporter.states.value[p.id] is ExportState.Done }; assertTrue("No lleva" !in (PhotoExporter.states.value[p.id] as ExportState.Done).text)
     }
 

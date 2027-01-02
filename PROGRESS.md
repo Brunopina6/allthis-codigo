@@ -7,6 +7,9 @@
 - **Memoria al exportar en 4K, solo orientativa por ser simulador:** hasta 1.693 MB con dos vídeos, una foto y una forma encima.
 - **Arreglo, solo en la prueba:** se busca la altura en la que caen más puntos en las letras, y en las plantillas cortas se miran todos los fotogramas. En el PC «Antes y después» pasa de 16 puntos tapados a 37, y las 14 pasan. `CasosDeVideoTest`, 4 bien; compilación de iOS (iPhone y simulador), sin errores. Falta repetir la ejecución.
 - **Sin probar:** sobre todo, el sonido de la vista previa a otra velocidad. El iPhone real sigue pendiente.
+- **Batería** sobre `c932d01b`: 4.155 bien, 1 mal y 5 omitidas. Falló `DisenoVideoTest.exportarDesdeLaPantalla`, que ya había fallado alguna vez.
+- **Causa, de la prueba:** la espera que debía retener la exportación a PNG no actuaba con los diseños, así que a veces terminaba antes de que la prueba la mirase. La exportación salía bien. `DisenoPantallaTest` usaba la misma espera.
+- **Arreglo, solo en las pruebas y en el motor del PC:** la espera retiene de verdad el archivo, y las dos pruebas confirman que se cambia algo mientras se exporta. Con el equipo cargado, la primera fallaba 251 de 360 veces; ahora, entre las dos, ninguna de 360. Falta repetir la batería.
 
 ## 2-ene-2027 · iPhone simulado: nada mal, pero una prueba se quedó sin tiempo
 - **Ejecución** [53202895159](https://github.com/Brunopina6/allthis-codigo/actions/runs/53202895159) sobre `c04fb5f0`, sin IPA: 1.373 comprobaciones bien, ninguna mal y 9 sin probar. Sale en rojo porque a una de las 12 pruebas se le acabó el tiempo.

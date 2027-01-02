@@ -17,8 +17,11 @@ actual object PhotoEngine {
     var failWith: String? = null
     /** Para probar cancelaciones: se llama antes de escribir cada archivo. */
     var wait: (String) -> Unit = {}
+    /** Para probar lo que pasa mientras se exporta un diseño, que no va por [render]: se llama al comprobar cada archivo ya escrito. */
+    @Volatile var written: (String) -> Unit = {}
 
     actual fun size(path: String): Pair<Int, Int>? = if (PhotoFormats.isRaw(path) && PhotoRaw.fake == null) null else runCatching {
+        written(path)
         ImageIO.createImageInputStream(File(path)).use { s ->
             val r = ImageIO.getImageReaders(s).asSequence().firstOrNull() ?: return null
             try { r.input = s; r.getWidth(0) to r.getHeight(0) } finally { r.dispose() }
