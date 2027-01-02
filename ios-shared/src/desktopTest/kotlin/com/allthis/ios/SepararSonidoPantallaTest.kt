@@ -62,6 +62,8 @@ class SepararSonidoPantallaTest {
     private fun SkikoComposeUiTest.dice(t: String) = onNodeWithTag(t).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
     private fun SkikoComposeUiTest.apagado(t: String) = SemanticsProperties.Disabled in onNodeWithTag(t).fetchSemanticsNode().config || onNodeWithTag(t).fetchSemanticsNode().config.getOrElseNullable(SemanticsProperties.StateDescription) { null } == "No disponible"
     private fun SkikoComposeUiTest.acaba() { waitUntil(timeoutMillis = 15_000) { !VideoShelf.state.value.busy }; waitForIdle() }
+    /** El dato cambia en el hilo de la interfaz y la pantalla lo recibe un momento después: se espera a verlo, no solo a que termine el trabajo. */
+    private fun SkikoComposeUiTest.avisa(t: String?) { runCatching { waitUntil(timeoutMillis = 15_000) { hay("video-trayendo") && aviso() == t } }; assertEquals(t, aviso()) }
     private fun SkikoComposeUiTest.aviso() = onNodeWithTag("video-trayendo").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
 
     @Test fun separarElDelTrozo() = en {
@@ -79,15 +81,15 @@ class SepararSonidoPantallaTest {
         val antes = sobras(); VideoPicker.choice = listOf(archivo(7.0)); toca("editor-grupo-audio"); toca("audio-de-video"); acaba()
         assertEquals(listOf(0L, 7 * S), g.edit.sounds.single().let { listOf(it.start, it.to) }); assertEquals(3, g.sources.size, "el vídeo no se queda"); assertEquals("Sonido de otro vídeo", g.audios.single().name); assertTrue(hay("musica-volumen")); toca("editor-listo")
         va(2 * S); VideoPicker.choice = listOf(archivo(3.0)); toca("audio-de-video-archivos"); acaba(); assertEquals(2 * S, g.edit.sounds[1].start); assertEquals(antes, sobras(), "ni el vídeo elegido ni nada a medias")
-        toca("editor-listo"); VideoPicker.choice = listOf(archivo(3.0, sonido = false)); toca("audio-de-video"); acaba(); assertEquals("Ese vídeo no tiene sonido.", aviso()); assertEquals(2, g.edit.sounds.size); assertEquals(antes, sobras())
-        f.noSaca = "No queda espacio en el iPhone para el sonido."; VideoPicker.choice = listOf(archivo(3.0)); toca("audio-de-video"); acaba(); assertEquals(f.noSaca, aviso()); assertEquals(2, sonidos().size); assertEquals(antes, sobras())
+        toca("editor-listo"); VideoPicker.choice = listOf(archivo(3.0, sonido = false)); toca("audio-de-video"); acaba(); avisa("Ese vídeo no tiene sonido."); assertEquals(2, g.edit.sounds.size); assertEquals(antes, sobras())
+        f.noSaca = "No queda espacio en el iPhone para el sonido."; VideoPicker.choice = listOf(archivo(3.0)); toca("audio-de-video"); acaba(); avisa(f.noSaca); assertEquals(2, sonidos().size); assertEquals(antes, sobras())
     }
 
     @Test fun cancelarYCambiarMientrasTanto() = en {
         val antes = sobras(); var puerta = CountDownLatch(1); var dentro = CountDownLatch(1); f.alSacar = { dentro.countDown(); puerta.await() }
-        toca("editor-grupo-montaje"); toca("video-separar"); dentro.await(); waitForIdle(); assertEquals("Sacando el sonido del vídeo…", aviso()); toca("video-cancelar"); puerta.countDown(); acaba(); assertEquals(p.edit, g.edit); assertTrue(!hay("video-trayendo")); assertEquals(antes, sobras())
+        toca("editor-grupo-montaje"); toca("video-separar"); dentro.await(); waitForIdle(); avisa("Sacando el sonido del vídeo…"); toca("video-cancelar"); puerta.countDown(); acaba(); assertEquals(p.edit, g.edit); waitUntil(timeoutMillis = 15_000) { !hay("video-trayendo") }; assertEquals(antes, sobras())
         // El trozo se quita mientras se saca: se dice y no cambia nada más.
-        puerta = CountDownLatch(1); dentro = CountDownLatch(1); toca("video-separar"); dentro.await(); toca("video-quitar"); val e = g.edit; puerta.countDown(); acaba(); assertEquals(VideoShelf.MOVED, aviso()); assertEquals(e, g.edit); assertEquals(0, sonidos().size); assertEquals(antes, sobras())
+        puerta = CountDownLatch(1); dentro = CountDownLatch(1); toca("video-separar"); dentro.await(); toca("video-quitar"); val e = g.edit; puerta.countDown(); acaba(); avisa(VideoShelf.MOVED); assertEquals(e, g.edit); assertEquals(0, sonidos().size); assertEquals(antes, sobras())
     }
 
     /** Borrado mientras se saca: no vuelve ni deja una carpeta vacía. */

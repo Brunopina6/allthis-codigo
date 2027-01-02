@@ -7,6 +7,7 @@
 - **En Vídeo,** con la curva abierta la línea de tiempo cede el sitio. Cabe entera a 375 × 667, y a 320 × 568 con la letra al 200 %.
 - **Corregido, y venía de antes:** al deshacer con el dedo todavía en un punto de la curva, el cambio deshecho volvía a ponerse. Pasaba también en la foto principal.
 - **Pruebas:** `LuzDeCapaTest` 25, `EditorColorPantallaTest` 11, `VideoFotosEncimaTest` 14 y `CasosDeFotoTest`, bien. Compilación de iOS (iPhone y simulador), sin errores. Caso nuevo para el simulador, «luz de capa con curvas», sin ejecutar allí.
+- **Batería** sobre `1a0c4678`: 302 clases y 4.167 pruebas; 4.161 bien, 1 mal y 5 omitidas. Falló `SepararSonidoPantallaTest.elSonidoDeOtroVideo`: miraba el mensaje un momento antes de que llegase a la pantalla. Ahora lo espera. Con el equipo cargado fallaba 5 de 1.560 veces; ahora, ninguna de 2.400. Solo cambia la prueba. Falta repetir la batería.
 - **Límites:** sin viveza, sin ajustes por color y sin tinte de sombras y luces en las capas. Si se oscurece mucho una foto y luego se aclara con una curva fuerte, un cielo puede salir a franjas antes que en la foto principal. Sin ver en un iPhone.
 
 ## 2-ene-2027 · iPhone simulado: todo bien menos una comprobación de plantillas
