@@ -86,6 +86,7 @@ import com.allthis.ios.data.DesignProject
 import com.allthis.ios.data.DesignShape
 import com.allthis.ios.data.Designs
 import kotlinx.coroutines.withContext
+import com.allthis.ios.data.CurveChannel
 import com.allthis.ios.data.ItemLight
 import com.allthis.ios.data.ItemTilt
 import com.allthis.ios.data.TopMix
@@ -208,7 +209,7 @@ internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) 
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, past: @Composable () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, view: ColorView, onView: (ColorView) -> Unit, past: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -222,7 +223,7 @@ internal fun ItemPanel(
 
     val tools = i.tools(); val t = if (tool in tools) tool else ItemTool.SIZE
     ToolChips(tools, t, { it.named(i) }, { "diseno-h-${it.name.lowercase()}" }, onTool)
-    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut, onCopy, past = past)
+    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut, onCopy, view, onView, past = past)
 }
 
 /** Las herramientas que sirven para este objeto. */
@@ -233,7 +234,7 @@ internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, /** Propone la luz de una foto según lo que tiene debajo; null donde no hay una sola foto debajo. */ light: (suspend (DesignItem) -> Result<ItemLight?>)? = null, past: @Composable () -> Unit = {},
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, /** Por dónde va «Luz y color»: lo guarda cada editor, que da más sitio a la curva. */ view: ColorView, onView: (ColorView) -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, /** Propone la luz de una foto según lo que tiene debajo; null donde no hay una sola foto debajo. */ light: (suspend (DesignItem) -> Result<ItemLight?>)? = null, past: @Composable () -> Unit = {},
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     val ruler = rememberTextMeasurer()
@@ -279,7 +280,7 @@ internal fun ItemToolPanel(
             if (i.cut != null) SubtleButton("Quitar el recorte", { set { it.cutTo(null, CutBox.ALL) } }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-recorte-quitar"), icon = AllThisIcons.Delete)
             if (i.cut != null && i.tilt != null) DesignHint("Al quitarlo, la foto entera puede cambiar de forma para conservar la perspectiva.", Modifier.testTag("diseno-recorte-inclinada"))
         }
-        ItemTool.LIGHT -> LightPanel(i, light, change, commit)
+        ItemTool.LIGHT -> LightPanel(i, light, view, onView, change, commit)
         ItemTool.TILT -> TiltPanel(i, drag && !i.locked, change, commit)
         ItemTool.FONT -> FontPanel(i, saved, change, commit)
         ItemTool.WORDS -> WordsPanel(i, used, ::set)
@@ -329,21 +330,27 @@ internal fun ItemToolPanel(
     }
 }
 
-/** Los cinco ajustes de una foto puesta encima. Los que no son una sola cuenta por color (altas luces, sombras, curvas) siguen siendo solo de la foto de debajo. */
+/** Los ajustes de una foto puesta encima, con los nombres y en el orden de la de debajo. Los que mezclan colores (viveza, por color, sombras y luces) siguen siendo solo suyos. */
 private enum class LightTool(val label: String, val limit: Float, val get: (ItemLight) -> Float, val set: ItemLight.(Float) -> ItemLight) {
-    EXPOSURE("Luz", ItemLight.EXPOSURE, { it.exposure }, { copy(exposure = it) }), CONTRAST("Contraste", 1f, { it.contrast }, { copy(contrast = it) }), SATURATION("Saturación", 1f, { it.saturation }, { copy(saturation = it) }),
+    EXPOSURE("Luz", ItemLight.EXPOSURE, { it.exposure }, { copy(exposure = it) }), CONTRAST("Contraste", 1f, { it.contrast }, { copy(contrast = it) }),
+    HIGHLIGHTS("Altas luces", 1f, { it.highlights }, { copy(highlights = it) }), SHADOWS("Sombras", 1f, { it.shadows }, { copy(shadows = it) }), WHITES("Blancos", 1f, { it.whites }, { copy(whites = it) }), BLACKS("Negros", 1f, { it.blacks }, { copy(blacks = it) }),
+    SATURATION("Saturación", 1f, { it.saturation }, { copy(saturation = it) }),
     WARMTH("Temperatura", 1f, { it.warmth }, { copy(warmth = it) }), TINT("Tinte", 1f, { it.tint }, { copy(tint = it) }) }
 
 @Composable
-private fun LightPanel(i: DesignItem, match: (suspend (DesignItem) -> Result<ItemLight?>)?, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
+private fun LightPanel(i: DesignItem, match: (suspend (DesignItem) -> Result<ItemLight?>)?, view: ColorView, onView: (ColorView) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
     DesignHint("Cambia solo esta foto. Úsalo para que su luz y sus colores se parezcan a los de lo que tiene detrás.", Modifier.testTag("diseno-luz-que"))
     if (match != null) MatchRow(i, match, change, commit)
     val l = i.light ?: ItemLight()
-    LightTool.entries.forEach { t -> EditorSlider(t.label, t.get(l), -t.limit..t.limit, signed((t.get(l) / t.limit * 100).roundToInt()), 0f, "diseno-luz-${t.name.lowercase()}", { v -> change { it.copy(light = t.set(it.light ?: ItemLight(), v).sane()) } }, commit, step = t.limit * 0.05f) }
+    val curves = view.section == ColorSection.CURVES
+    fun touched(s: ColorSection) = if (s == ColorSection.CURVES) CurveChannel.entries.any { l.tone().of(it).isNotEmpty() } else LightTool.entries.any { it.get(l) != 0f }
+    ToolChips(listOf(ColorSection.BASIC, ColorSection.CURVES), if (curves) ColorSection.CURVES else ColorSection.BASIC, { if (touched(it)) "${it.label} •" else it.label }, { "diseno-luz-parte-${it.name.lowercase()}" }, { onView(view.copy(section = it)) })
+    if (curves) Curves(l.tone(), view, onView, 260.dp, { t -> change { it.copy(light = (it.light ?: ItemLight()).with(t).sane()) } }, commit)
+    else LightTool.entries.forEach { t -> EditorSlider(t.label, t.get(l), -t.limit..t.limit, signed((t.get(l) / t.limit * 100).roundToInt()), 0f, "diseno-luz-${t.name.lowercase()}", { v -> change { it.copy(light = t.set(it.light ?: ItemLight(), v).sane()) } }, commit, step = t.limit * 0.05f) }
     SubtleButton("Quitar los cambios de luz y color", { change { it.copy(light = null) }; commit() }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-luz-quitar"), enabled = i.light != null)
 }
 
-/** Una propuesta con los mandos de abajo: se ve, se retoca o se deshace en un paso. La saturación no la toca. */
+/** Una propuesta con los mandos de abajo: se ve, se retoca o se deshace en un paso. Solo toca luz, contraste, temperatura y tinte; lo demás se queda como estaba. */
 @Composable
 private fun MatchRow(i: DesignItem, match: suspend (DesignItem) -> Result<ItemLight?>, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
     val ui = LocalUiContext.current; var asked by remember(i.id, i.file) { mutableStateOf(0) }; var busy by remember(i.id, i.file) { mutableStateOf(false) }; var failed by remember(i.id, i.file) { mutableStateOf(false) }; var said by remember(i.id, i.file) { mutableStateOf<Pair<String, ItemLight?>?>(null) }
@@ -353,7 +360,7 @@ private fun MatchRow(i: DesignItem, match: suspend (DesignItem) -> Result<ItemLi
         val r = match(now); busy = false; failed = r.isFailure; val l = r.getOrNull()
         if (r.isFailure) said = (r.exceptionOrNull()?.message ?: "No se ha podido comparar.") to now.light
         else if (l == null) said = (if (now.light == null) "Su luz ya se parece a la de debajo: no se ha cambiado nada." else "Sin tus ajustes, su luz ya se parece a la de debajo. No se ha cambiado nada.") to now.light
-        else { val n = l.copy(saturation = now.light?.saturation ?: 0f).sane(); said = (if (n == now.light) "Ya tiene puesta esta propuesta." else "Es una propuesta: retócala con los mandos o deshazla si no te convence.") to n; if (n != now.light) { put { it.copy(light = n) }; done() } }
+        else { val n = (now.light ?: ItemLight()).copy(exposure = l.exposure, contrast = l.contrast, warmth = l.warmth, tint = l.tint).sane(); said = (if (n == now.light) "Ya tiene puesta esta propuesta." else "Es una propuesta: retócala en «Ajustes» o deshazla si no te convence." + if (n?.curved == true) " Tus demás ajustes de luz y tus curvas siguen puestos, y no los tiene en cuenta." else "") to n; if (n != now.light) { put { it.copy(light = n) }; done() } }
     } }
     // En cuanto se toca un mando o se deshace, ya no viene a cuento; salvo por qué no se ha puesto, que puede llegar con el dedo aún en un mando.
     said?.takeIf { failed || it.second == i.light }?.let { (t, _) -> DesignHint(t, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-luz-dicho")) }

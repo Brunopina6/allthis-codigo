@@ -146,7 +146,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
     /** Un diseño por rellenar (viene de una plantilla) empieza por la lista de lo que hay que cambiar. */
     val arranging = remember(id) { DesignShelf.takeSpread(id) }
     var tab by rememberField(if (arranging) "repartir" else if (base().items.any { it.empty || it.room > 0 }) "objeto" else "anadir", false, id)
-    var tool by rememberField(ItemTool.CONTENT, false, id)
+    var tool by rememberField(ItemTool.CONTENT, false, id); var light by rememberField(ColorView(), false, id)
     var writing by remember(id) { mutableStateOf(draft?.let { d -> base().item(d.item).let { i -> Writing(i?.id, i?.text.orEmpty(), d.text) } }) }
     /** Se está eligiendo un elemento del catálogo. */
     var choosing by rememberField<Choosing?>(null, false, id)
@@ -376,7 +376,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                         page, item, base().item(item.id) ?: item, used, tool, { tool = it }, { f -> change(setOf(item.id), f) }, { commit() }, { writing = Writing(item.id, item.text) },
                         duplicate = { commit(); val (p, copies) = base().duplicated(selected); commit(p); selected = copies },
                         delete = { now { it.minus(item.id) }; selected = emptySet() },
-                        wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onSwap = { commit(); choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) }, onCut = { commit(); cutting = item.id }, onCopy = { keep -> commit(); base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else CutClip.copy(dir, i) } } },
+                        wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onSwap = { commit(); choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) }, onCut = { commit(); cutting = item.id }, onCopy = { keep -> commit(); base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else CutClip.copy(dir, i) } } }, view = light, onView = { light = it },
                         past = { val h = project.history; PastPanel(id, item.id, remember(h, shown, item.id) { h.past(shown).of(item.id) }, { project.history }) { s -> commit(); change(setOf(item.id)) { it.back(s) }; commit(); true } },
                     )
                     if (selected.isEmpty() && kit?.dresses == true) SubtleButton("Poner mi estilo en todo el diseño", {

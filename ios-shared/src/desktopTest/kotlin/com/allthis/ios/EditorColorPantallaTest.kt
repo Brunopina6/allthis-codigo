@@ -141,6 +141,15 @@ class EditorColorPantallaTest {
         assertTrue(h.current.isOriginal, "${tono.curve}"); onNodeWithTag("editor-rehacer").assertIsEnabled()
     }
 
+    /** Deshacer con el punto ya movido: la curva vuelve a donde estaba al cogerlo, y el dedo, que sigue puesto, no la cambia otra vez. Volver con el dedo sí vale. */
+    @Test fun deshacerConElDedoPuesto() = en {
+        toca("editor-color-curves"); toca("editor-punto-anadir"); lleva("editor-curva"); val antes = h; val curva = tono.curve
+        fun mueve(y: Float) = onNodeWithTag("editor-curva").performTouchInput { moveBy(Offset(0f, y)) }.also { waitForIdle() }
+        onNodeWithTag("editor-curva").performTouchInput { down(punto(CurvePoint(0.5f, 0.5f))) }; waitForIdle(); mueve(30f); onNodeWithTag("editor-deshacer").performSemanticsAction(SemanticsActions.OnClick) { it() }; waitForIdle()
+        mueve(10f); mueve(10f); onNodeWithTag("editor-curva").performTouchInput { up() }; waitForIdle(); assertEquals(curva, tono.curve); assertEquals(antes.at, h.at); onNodeWithTag("editor-rehacer").assertIsEnabled()
+        onNodeWithTag("editor-curva").performTouchInput { down(punto(CurvePoint(0.5f, 0.5f))) }; waitForIdle(); mueve(30f); mueve(-30f); mueve(-30f); onNodeWithTag("editor-curva").performTouchInput { up() }; waitForIdle(); assertTrue(tono.curve[1].y > 0.55f, "${tono.curve}")
+    }
+
     /** Todo lo del dedo se puede hacer sin él: fichas, deslizadores y botones, que es lo que usa VoiceOver. */
     @Test fun laCurvaSinArrastrar() = en {
         toca("editor-color-curves"); toca("editor-curva-red"); toca("editor-punto-anadir"); assertEquals(CurvePoint(0.5f, 0.5f), tono.red[1]); assertTrue(tono.curve.isEmpty())

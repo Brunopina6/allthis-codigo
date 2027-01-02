@@ -1,5 +1,14 @@
 # Progreso
 
+## 2-ene-2027 · Fotomontaje: altas luces, sombras y curvas en cada foto puesta encima (en el PC)
+- **Qué hay:** en «Luz y color» de una foto puesta encima, también altas luces, sombras, blancos, negros y curvas, una general y otra para cada color. Es el mismo editor de curvas que el de la foto principal. En Foto, Diseño y Vídeo.
+- **Color:** sale como en la foto de debajo con los mismos ajustes; en las pruebas, 2 niveles de 255 de diferencia como mucho. Lo transparente sigue igual de transparente.
+- **«Igualar con la foto de debajo»** cambia solo luz, contraste, temperatura y tinte. Lo demás se queda como estaba y se dice.
+- **En Vídeo,** con la curva abierta la línea de tiempo cede el sitio. Cabe entera a 375 × 667, y a 320 × 568 con la letra al 200 %.
+- **Corregido, y venía de antes:** al deshacer con el dedo todavía en un punto de la curva, el cambio deshecho volvía a ponerse. Pasaba también en la foto principal.
+- **Pruebas:** `LuzDeCapaTest` 25, `EditorColorPantallaTest` 11, `VideoFotosEncimaTest` 14 y `CasosDeFotoTest`, bien. Compilación de iOS (iPhone y simulador), sin errores. Caso nuevo para el simulador, «luz de capa con curvas», sin ejecutar allí.
+- **Límites:** sin viveza, sin ajustes por color y sin tinte de sombras y luces en las capas. Si se oscurece mucho una foto y luego se aclara con una curva fuerte, un cielo puede salir a franjas antes que en la foto principal. Sin ver en un iPhone.
+
 ## 2-ene-2027 · iPhone simulado: todo bien menos una comprobación de plantillas
 - **Ejecución** [53228283587](https://github.com/Brunopina6/allthis-codigo/actions/runs/53228283587) sobre `480634bd`, sin IPA: 1.399 comprobaciones bien, 1 mal y 8 sin probar. Pasan 12 de las 13 pruebas.
 - **La que falla:** «Antes y después». Ninguno de los puntos que se miran cayó en sus letras, que en el iPhone son otras, así que lo de encima quedó sin comprobar. No señala un fallo de la app: esa plantilla pasó en 53202895159 con sus planos de verdad.

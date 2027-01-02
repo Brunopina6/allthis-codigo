@@ -436,7 +436,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                     "capa" -> if (item != null) {
                         val saved = layers.base().item(item.id) ?: item; val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, saved, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = bringing,
-                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id }, onCopy = { keep -> commit(); layers.base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else com.allthis.ios.data.CutClip.copy(dir, i) } } },
+                            onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id }, onCopy = { keep -> commit(); layers.base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else com.allthis.ios.data.CutClip.copy(dir, i) } } }, view = layerView.light, onView = { layerView.light = it },
                             light = { x ->
                                 // Mientras compara se puede seguir tocando. Si algo ha cambiado, lo hecho después manda y la propuesta se descarta; de aquí a ponerla no hay más esperas.
                                 layers.done(); val h = project.history; val r = lightFor(project, h.current, x)
@@ -488,7 +488,7 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                 Column(Modifier.weight(1f).fillMaxHeight()) { below(Modifier.weight(1f).fillMaxWidth(), this@BoxWithConstraints.maxHeight - 48.dp, true) }
             } else {
                 // La curva se maneja con el dedo: tiene que verse entera, aunque la foto ceda un poco.
-                val limit = maxHeight * if (tall) 0.64f else if (tab == "color" && color.section == ColorSection.CURVES) 0.56f else 0.46f
+                val limit = maxHeight * if (tall) 0.64f else if (tab == "color" && color.section == ColorSection.CURVES || tab == "capa" && layerView.curving(item)) 0.56f else 0.46f
                 Column(Modifier.fillMaxSize()) {
                     canvas(Modifier.weight(1f).fillMaxWidth())
                     controls()

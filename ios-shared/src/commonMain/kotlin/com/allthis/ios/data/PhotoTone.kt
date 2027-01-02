@@ -125,6 +125,9 @@ class ToneMap private constructor(private val t: PhotoTone, private val filter: 
 
     private fun curve(v: Float, n: Int): Float { var c = light?.at(v) ?: v; c = all?.at(c) ?: c; return each[n]?.at(c) ?: c }
 
+    /** La cuenta de un solo canal, de 0 a 255: basta cuando no hay nada que mezcle colores. */
+    internal fun line(channel: Int) = ByteArray(256) { (curve(it / 255f, channel).coerceIn(0f, 1f) * 255 + 0.5f).toInt().toByte() }
+
     /** El color exacto, sin pasar por la tabla. */
     fun apply(r0: Float, g0: Float, b0: Float, out: FloatArray) = mix(curve(r0, 0), curve(g0, 1), curve(b0, 2), out)
 

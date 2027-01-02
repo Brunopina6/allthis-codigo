@@ -21,7 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,7 +151,7 @@ private fun Dot(hue: Float) = Box(Modifier.size(18.dp).clip(CircleShape).backgro
 
 /** La curva: se toca para poner un punto y se arrastra. Lo mismo con las fichas y los dos deslizadores, para ir fino o con VoiceOver. */
 @Composable
-private fun Curves(t: PhotoTone, view: ColorView, onView: (ColorView) -> Unit, room: Dp, change: (PhotoTone) -> Unit, commit: () -> Unit) {
+internal fun Curves(t: PhotoTone, view: ColorView, onView: (ColorView) -> Unit, room: Dp, change: (PhotoTone) -> Unit, commit: () -> Unit) {
     val c = view.channel; val points = ToneCurve.shown(t.of(c)); val n = view.point.coerceIn(points.indices); val p = points[n]; val end = n == 0 || n == points.lastIndex
     fun put(l: List<CurvePoint>) = change(t.with(c, l))
     fun add(q: CurvePoint) { val (l, i) = ToneCurve.add(t.of(c), q) ?: return; put(l); commit(); onView(view.copy(point = i)) }
@@ -158,6 +160,8 @@ private fun Curves(t: PhotoTone, view: ColorView, onView: (ColorView) -> Unit, r
     val grid = AllThisColors.Outline; val paper = AllThisColors.Surface
     val now by rememberUpdatedState(points); val channel by rememberUpdatedState(c); val tone by rememberUpdatedState(t); val send by rememberUpdatedState(change)
     val onAdd by rememberUpdatedState(::add); val onPick by rememberUpdatedState { i: Int -> onView(view.copy(point = i)) }; val done by rememberUpdatedState(commit)
+    // Por qué curvas ha pasado la pantalla desde que se cogió el punto, en orden: también lo que cambió con el dedo quieto.
+    val shown = remember { mutableListOf<List<CurvePoint>>() }; SideEffect { if (shown.lastOrNull() != points) shown.add(points) }
     // Lo que queda del panel tras las dos filas de fichas, que crecen con la letra.
     val rows = 32.dp + 44.dp * (2 * maxOf(1f, LocalDensity.current.fontScale * 0.72f))
     Canvas(
@@ -172,14 +176,16 @@ private fun Curves(t: PhotoTone, view: ColorView, onView: (ColorView) -> Unit, r
                         waitForUpOrCancellation()?.let { it.consume(); onAdd(CurvePoint((it.position.x - s) / w, 1 - (it.position.y - s) / h)) }
                     } else {
                         // El dedo no tapa el punto: se mueve lo que se mueve el dedo, no salta hasta él. Tocarlo solo lo elige.
-                        d.consume(); onPick(at); val from = now[at]; val ch = channel; val start = now; val mine = mutableListOf(start); var moved = false
+                        d.consume(); onPick(at); val from = now[at]; val ch = channel; val start = now; val mine = mutableListOf(start); var seen = 0; var moved = false; shown.clear()
                         try {
                             while (true) {
                                 // Solo cuenta el dedo que cogió el punto.
                                 val e = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break
                                 e.consume()
-                                // Si otro dedo deshace, cambia de canal o pone otra curva, este punto ya no es el suyo.
-                                if (!e.pressed || channel != ch || now !in mine) break
+                                // Si otro dedo deshace, cambia de canal o pone otra curva, este punto ya no es el suyo. Lo mandado llega en orden: volver a una ya vista,
+                                // aunque sea la del principio, es que han deshecho.
+                                while (seen < mine.size && shown.isNotEmpty()) if (mine[seen] == shown.first()) shown.removeAt(0) else seen++
+                                if (!e.pressed || channel != ch || seen == mine.size) break
                                 val by = e.position - d.position
                                 if (!moved && by.getDistance() < DRAG_SLOP.toPx()) continue
                                 moved = true

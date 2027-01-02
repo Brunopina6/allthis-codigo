@@ -129,6 +129,10 @@ internal class LayerView {
     var cutting by mutableStateOf<Int?>(null)
     /** Se está escribiendo un código QR nuevo. */
     var coding by mutableStateOf(false)
+    /** Por dónde va «Luz y color». */
+    var light by mutableStateOf(ColorView())
+    /** Se está con la curva de [i]: se maneja con el dedo y tiene que verse entera. */
+    fun curving(i: DesignItem?) = tool == ItemTool.LIGHT && light.section == ColorSection.CURVES && i != null && ItemTool.LIGHT in i.tools(mixes = false)
     /** Con qué se dibuja a mano. */
     var pen by mutableStateOf(com.allthis.ios.data.Pen())
     /** Por qué no se ha podido añadir algo. */

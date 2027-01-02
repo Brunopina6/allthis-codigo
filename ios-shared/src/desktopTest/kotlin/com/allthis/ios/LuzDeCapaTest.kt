@@ -47,6 +47,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -88,13 +89,24 @@ class LuzDeCapaTest {
     @Test fun igualQueLaDeDebajo() { for (c in listOf(0x808080, 0xD04020, 0x2060A0, 0x101010, 0xF0F0E0)) for (l in listOf(noche, ItemLight(exposure = 1f), ItemLight(contrast = -0.7f), ItemLight(saturation = -1f), ItemLight(warmth = -1f, tint = 1f))) { val e = PhotoEdit(exposure = l.exposure, contrast = l.contrast, saturation = l.saturation, warmth = l.warmth, tone = PhotoTone(tint = l.tint))
         val (r, g, b) = PhotoColor.apply(PhotoColor.matrix(e), (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f); val debe = Color((r * 255).roundToInt(), (g * 255).roundToInt(), (b * 255).roundToInt()).rgb; val sale = pinta(lisa(c), 0xFFFFFFFF) { copy(light = l) }.getRGB(50, 50); assertTrue(lejos(debe, sale) <= 2, "${Integer.toHexString(debe)} ${Integer.toHexString(sale)} $l") } }
 
+    private val curvas = ItemLight(exposure = -0.3f, saturation = 0.2f, warmth = 0.3f, highlights = -0.8f, shadows = 0.9f, whites = -0.5f, blacks = 0.6f, curve = CurveStart.SOFT.points, red = CurveStart.FADED.points, blue = CurveStart.OPEN.points)
+
+    /** Altas luces, sombras, blancos, negros y curvas: el mismo color que da la foto de debajo, en toda la escala y en cada mando por separado. */
+    @Test fun lasCurvasIgualQueLaDeDebajo() { val out = FloatArray(3); val l = listOf(curvas, ItemLight(highlights = -1f), ItemLight(highlights = 1f), ItemLight(shadows = 1f), ItemLight(shadows = -1f), ItemLight(whites = 1f), ItemLight(whites = -1f), ItemLight(blacks = 1f), ItemLight(blacks = -1f), ItemLight(green = CurveStart.STRONG.points))
+        for (x in l) { val m = ToneMap.of(x.edit())!!; val cambia = (0..255 step 15).count { v -> for (c in listOf(v * 0x010101, (v shl 16) or 0x4080, ((255 - v) shl 16) or (v shl 8) or 0x30)) { val (r, g, b) = PhotoColor.apply(PhotoColor.matrix(x.edit()), (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f); m.apply(r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), b.coerceIn(0f, 1f), out)
+            val debe = Color((out[0] * 255).roundToInt(), (out[1] * 255).roundToInt(), (out[2] * 255).roundToInt()).rgb; val sale = pinta(lisa(c), 0xFFFFFFFF) { copy(light = x) }.getRGB(50, 50); assertTrue(lejos(debe, sale) <= 2, "${Integer.toHexString(c)}: ${Integer.toHexString(debe)} ${Integer.toHexString(sale)} $x") }
+            lejos(pinta(lisa(v * 0x010101), 0xFFFFFFFF) { copy(light = x) }.getRGB(50, 50), Color(v * 0x010101).rgb) > 3 }; assertTrue(cambia > 2, "$x no se nota") } }
+
+    @Test fun lasCurvasSeGuardan() { assertEquals(curvas, curvas.sane()); assertEquals(curvas, curvas.with(curvas.tone())); assertTrue(curvas.curved && !noche.curved && noche.lines() == null); assertEquals(ItemLight(highlights = 1f, shadows = -1f, whites = 1f), ItemLight(highlights = 7f, shadows = -7f, whites = 3f, blacks = Float.NaN, curve = listOf(CurvePoint(0f, 0f))).sane())
+        val p = montaje(silueta); val q = p.copy(history = p.history.push(p.history.current.let { e -> e.copy(layers = e.layers!!.edit(1) { it.copy(light = curvas) }) })); PhotoProjects.save(q).getOrThrow(); assertEquals(curvas, capas(p).layers!!.items.single().light) }
+
     @Test fun soloCambiaLaFoto() { val c = lisa(0x808080); val sin = pinta(c, 0xFF336699) { this }; val con = pinta(c, 0xFF336699) { copy(light = ItemLight(exposure = 1f)) }; assertEquals(sin.getRGB(5, 5), con.getRGB(5, 5)); assertTrue(lejos(sin.getRGB(50, 50), con.getRGB(50, 50)) > 60)
         // Ni la sombra ni el contorno cambian de color, y lo que está medio transparente sigue igual de transparente.
         val borde: DesignItem.() -> DesignItem = { copy(edge = 0.1f, edgeColor = 0xFF20C020) }; val b = pinta(c, 0xFFFFFFFF) { borde().copy(light = noche) }; assertTrue(lejos(0xFF20C020.toInt(), b.getRGB(17, 50)) <= 2); val medio = pinta(c, null) { copy(opacity = 0.5f, light = ItemLight(exposure = 1f)) }; assertTrue(abs((medio.getRGB(50, 50) ushr 24) - 128) <= 2); assertEquals(0, medio.getRGB(5, 5) ushr 24) }
 
     /** Donde el recorte quitó el fondo no aparece nada, aunque la luz esté al máximo. */
     @Test fun loRecortadoSigueSinVerse() { val im = BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB).also { val g = it.createGraphics(); g.color = Color(0x808080); g.fillRect(0, 0, 20, 40); g.color = Color(0x80, 0x80, 0x80, 0x80); g.fillRect(20, 0, 10, 40); g.dispose() }
-        for (l in listOf(ItemLight(exposure = 2f, contrast = -1f), ItemLight(contrast = 1f), noche)) { val sin = pinta(im, null) { this }; val con = pinta(im, null) { copy(light = l) }; for (x in listOf(30, 57, 75)) assertEquals(sin.getRGB(x, 50) ushr 24, con.getRGB(x, 50) ushr 24, "$x $l") } }
+        for (l in listOf(ItemLight(exposure = 2f, contrast = -1f), ItemLight(contrast = 1f), noche, curvas, ItemLight(blacks = 1f))) { val sin = pinta(im, null) { this }; val con = pinta(im, null) { copy(light = l) }; for (x in listOf(30, 57, 75)) assertEquals(sin.getRGB(x, 50) ushr 24, con.getRGB(x, 50) ushr 24, "$x $l") } }
 
     @Test fun limitesYGuardado() { assertNull(ItemLight().sane()); assertNull(ItemLight(Float.NaN, Float.POSITIVE_INFINITY).sane()); assertEquals(ItemLight(2f, -1f, 1f, 1f, -1f), ItemLight(9f, -9f, 9f, 9f, -9f).sane()); val i = DesignItem(1, DesignKind.IMAGE, 0f, 0f, 9f, 9f, file = "a.png", fileW = 9, fileH = 9, light = noche)
         assertEquals(noche, Designs.sane(i).light); assertNull(Designs.sane(i.copy(file = null)).light); assertNull(Designs.sane(i.copy(kind = DesignKind.SHAPE)).light); assertTrue(i.fresh && !i.copy(light = null).fresh); assertTrue(ItemTool.LIGHT in i.tools() && ItemTool.LIGHT in i.tools(mixes = false) && ItemTool.LIGHT !in i.copy(file = null).tools()); assertTrue(ItemTool.LIGHT !in DesignItem(1, DesignKind.TEXT, 0f, 0f, 9f, 9f, text = "a").tools())
@@ -110,7 +122,16 @@ class LuzDeCapaTest {
     private fun SkikoComposeUiTest.hay(t: String) = onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()
     private fun SkikoComposeUiTest.espera(t: String) = waitUntil(timeoutMillis = 15_000) { hay(t) }
     private fun SkikoComposeUiTest.toca(t: String) { val n = onNodeWithTag(t); runCatching { n.performScrollTo() }; n.performClick(); waitForIdle() }
+    /** Una ficha está en una fila que va de lado, y llegar a ella solo mueve esa fila: antes se lleva el panel hasta [junto]. */
+    private fun SkikoComposeUiTest.ficha(t: String, junto: String) { onNodeWithTag(junto).performScrollTo(); waitForIdle(); onNodeWithTag(t).performScrollTo().assertIsDisplayed().performClick(); waitForIdle() }
     private fun SkikoComposeUiTest.pon(t: String, v: Float) { val n = onNodeWithTag(t); runCatching { n.performScrollTo() }; n.performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; waitForIdle() }
+
+    /** Las curvas de una capa, con el mismo editor que la foto: una hecha, un punto con el dedo y deshacer, y la foto de debajo no cambia. */
+    @Test fun lasCurvasEnPantalla() { val p = montaje(silueta); fun luz() = capas(p).layers!!.items.single().light
+        en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); pon("diseno-luz-shadows", 0.5f); pon("diseno-luz-highlights", -0.5f); assertEquals(ItemLight(highlights = -0.5f, shadows = 0.5f), luz())
+            ficha("diseno-luz-parte-curves", "diseno-luz-igualar"); assertFalse(hay("diseno-luz-shadows")); ficha("editor-curva-lista-soft", "diseno-luz-quitar"); assertEquals(CurveStart.SOFT.points, luz()!!.curve); ficha("editor-curva-red", "diseno-luz-igualar"); ficha("editor-punto-anadir", "diseno-luz-quitar"); assertEquals(3, luz()!!.red.size)
+            onNodeWithTag("editor-curva").performScrollTo(); val antes = luz()!!; onNodeWithTag("editor-curva").performTouchInput { down(Offset(width / 2f, height / 2f)); moveBy(Offset(0f, -12f)); moveBy(Offset(0f, -12f)); up() }; waitForIdle(); val y = luz()!!.red[1].y; assertTrue(y > 0.55f, "$y")
+            toca("editor-deshacer"); assertEquals(antes, luz()); val e = capas(p); assertEquals(PhotoTone(), e.tone); toca("diseno-luz-quitar"); assertNull(luz()); toca("editor-deshacer"); assertEquals(antes, luz()) } }
 
     /** Mover, dar un paso, quitar uno, quitar todos y deshacer: cada cosa es un solo paso y queda guardada. */
     @Test fun enElEditorDeFotos() { val p = montaje(silueta); fun luz() = capas(p).layers!!.items.single().light;
@@ -125,7 +146,8 @@ class LuzDeCapaTest {
 
     @Test fun enUnDiseno() { val d = DesignProjects.create("Montaje", 1080, 1080, 1000).getOrThrow(); val img = DesignProjects.addImage(d.id, archivo(retrato())).getOrThrow(); DesignProjects.save(d.copy(history = d.history.push(d.page.copy(items = listOf(Designs.image(d.page, img.file, img.width, img.height).copy(id = 1)))))).getOrThrow()
         fun luz() = DesignProjects.load(d.id).project!!.page.items.single().light;
-        en(Screen.Design(d.id)) { espera("diseno-lienzo"); val s = onNodeWithTag("diseno-lienzo").fetchSemanticsNode().size; onNodeWithTag("diseno-lienzo").performTouchInput { click(Offset(s.width / 2f, s.height / 2f)) }; waitForIdle(); espera("diseno-elegido"); toca("diseno-h-light"); pon("diseno-luz-contrast", 0.5f); assertEquals(ItemLight(contrast = 0.5f), luz()); toca("diseno-deshacer"); assertNull(luz()) } }
+        en(Screen.Design(d.id)) { espera("diseno-lienzo"); val s = onNodeWithTag("diseno-lienzo").fetchSemanticsNode().size; onNodeWithTag("diseno-lienzo").performTouchInput { click(Offset(s.width / 2f, s.height / 2f)) }; waitForIdle(); espera("diseno-elegido"); toca("diseno-h-light"); pon("diseno-luz-contrast", 0.5f); assertEquals(ItemLight(contrast = 0.5f), luz()); toca("diseno-deshacer"); assertNull(luz())
+            ficha("diseno-luz-parte-curves", "diseno-luz-que"); ficha("editor-curva-lista-open", "diseno-luz-quitar"); assertEquals(ItemLight(curve = CurveStart.OPEN.points), luz()); toca("diseno-deshacer"); assertNull(luz()) } }
 
     // ---- igualar con la foto de debajo
 
@@ -154,6 +176,12 @@ class LuzDeCapaTest {
         en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); pon("diseno-luz-saturation", -0.5f); iguala(); dice("propuesta"); l = luz(); assertEquals(-0.5f, l!!.saturation); assertTrue(l!!.warmth > 0.1f && l!!.exposure < -0.1f, "$l")
             iguala(); dice("Ya tiene puesta"); assertEquals(l, luz()); toca("editor-deshacer"); assertEquals(ItemLight(saturation = -0.5f), luz()); waitForIdle(); assertTrue(!hay("diseno-luz-dicho")); toca("editor-rehacer"); assertEquals(l, luz()); repeat(2) { toca("editor-deshacer") }; assertNull(luz()) }
         assertTrue(PhotoProjects.intact(p)); assertTrue(File(PhotoProjects.path(p.id, p.history.current.layers!!.items.single().file!!)).readBytes().contentEquals(era)); assertTrue(File(AppDisk.caches()).listFiles().orEmpty().none { it.name.startsWith("luz-") }) }
+
+    /** Las altas luces, las sombras y las curvas puestas a mano no se pierden, y se dice. */
+    @Test fun igualarRespetaLasCurvas() { val p = montaje(silueta); fun luz() = capas(p).layers!!.items.single().light
+        val mia = ItemLight(saturation = 0.2f, shadows = 0.4f, curve = CurveStart.SOFT.points)
+        PhotoProjects.save(p.copy(history = p.history.push(p.history.current.let { e -> e.copy(layers = e.layers!!.edit(1) { it.copy(light = mia) }) }))).getOrThrow()
+        en(Screen.PhotoProject(p.id)) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); iguala(); dice("siguen puestos"); val l = luz()!!; assertEquals(mia, l.copy(exposure = 0f, contrast = 0f, warmth = 0f, tint = 0f)); assertNotEquals(mia, l); toca("editor-deshacer"); assertEquals(mia, luz()) } }
 
     /** El recorte no cambia la propuesta: se mira la foto entera. */
     @Test fun igualarMiraLaFotoEntera() { fun sale(c: ZoneArea?): ItemLight? { val p = montaje(c); val e = capas(p); return runBlocking { lightFor(p, e, e.layers!!.items.single()) }.getOrThrow() }; assertEquals(assertNotNull(sale(null)), sale(silueta)) }
@@ -218,5 +246,5 @@ class LuzDeCapaTest {
     @Test fun capturas() { Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null)
         fun SkikoComposeUiTest.foto(n: String) { Thread.sleep(700); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onAllNodes(isRoot())[0].captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         for ((w, alto, letra, tema) in listOf(listOf(320, 568, 1f, "emerald"), listOf(430, 932, 1f, "obsidian"), listOf(320, 568, 2f, "sage"), listOf(430, 932, 2f, "emerald"))) { val n = "${w}_${((letra as Float) * 100).toInt()}"; val p = montaje(silueta)
-            en(Screen.PhotoProject(p.id), w as Int, alto as Int, letra, tema as String, 2f) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); foto("${n}_1_antes"); pon("diseno-luz-exposure", -0.7f); pon("diseno-luz-saturation", -0.15f); pon("diseno-luz-warmth", 0.8f); pon("diseno-luz-tint", 0.5f); onNodeWithTag("diseno-luz-exposure").performScrollTo(); foto("${n}_2_despues"); onNodeWithTag("diseno-luz-quitar").performScrollTo(); foto("${n}_3_final") } } }
+            en(Screen.PhotoProject(p.id), w as Int, alto as Int, letra, tema as String, 2f) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-light"); foto("${n}_1_antes"); pon("diseno-luz-exposure", -0.7f); pon("diseno-luz-saturation", -0.15f); pon("diseno-luz-warmth", 0.8f); pon("diseno-luz-tint", 0.5f); onNodeWithTag("diseno-luz-exposure").performScrollTo(); foto("${n}_2_despues"); onNodeWithTag("diseno-luz-quitar").performScrollTo(); foto("${n}_3_final"); ficha("diseno-luz-parte-curves", "diseno-luz-igualar"); ficha("editor-curva-lista-strong", "diseno-luz-quitar"); onNodeWithTag("diseno-luz-igualar").performScrollTo(); foto("${n}_4_curvas"); onNodeWithTag("editor-curva").performScrollTo(); foto("${n}_5_curva") } } }
 }

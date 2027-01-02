@@ -338,7 +338,13 @@ internal object DesignDraw {
     }
 
     /** La cuarta columna de Compose va de 0 a 255; la nuestra, de 0 a 1. */
-    private fun tinted(l: ItemLight) = ColorFilter.colorMatrix(ColorMatrix(l.matrix().also { m -> for (r in 0..3) m[r * 5 + 4] *= 255f }))
+    private fun tinted(l: ItemLight): ColorFilter {
+        lights[l]?.let { return it }
+        val m = ColorFilter.colorMatrix(ColorMatrix(l.matrix().also { m -> for (r in 0..3) m[r * 5 + 4] *= 255f })); val (r, g, b) = l.lines() ?: return m
+        return m.thenLines(r, g, b).also { lights = (if (lights.size < 20) lights else emptyMap()) + (l to it) }
+    }
+    /** Las últimas luces con curvas: sus tablas se hacen una vez, no en cada fotograma. */
+    @Volatile private var lights = emptyMap<ItemLight, ColorFilter>()
 
     private fun DrawScope.core(i: DesignItem, images: (String) -> ImageBitmap?, texts: (DesignItem) -> TextLayoutResult, k: Float, hole: Color?) {
         val box = Size(i.w, i.h); val color = brush(i.color, i.color2, i.gradient, box)

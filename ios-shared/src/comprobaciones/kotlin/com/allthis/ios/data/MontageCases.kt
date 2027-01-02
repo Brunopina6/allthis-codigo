@@ -62,9 +62,12 @@ private suspend fun PhotoCases.cleanEdge() {
 
 /** La misma luz en una foto puesta encima y en la de abajo tiene que dar lo mismo, aunque una la dibuje la pantalla y otra el motor de fotos. */
 private suspend fun PhotoCases.lit() {
-    val name = "luz de capa"; val l = ItemLight(exposure = 0.6f, contrast = 0.2f, saturation = -0.4f, warmth = 0.5f, tint = 0.3f)
+    lit("luz de capa", ItemLight(exposure = 0.6f, contrast = 0.2f, saturation = -0.4f, warmth = 0.5f, tint = 0.3f))
+    lit("luz de capa con curvas", ItemLight(exposure = -0.3f, warmth = 0.3f, highlights = -0.8f, shadows = 0.9f, whites = -0.5f, blacks = 0.6f, curve = CurveStart.SOFT.points, red = CurveStart.FADED.points, blue = CurveStart.OPEN.points))
+}
+private suspend fun PhotoCases.lit(name: String, l: ItemLight) {
     val (p, e) = over { copy(w = it.width.toFloat(), h = it.height.toFloat(), light = l) }; val top = picture(name, p.edited(e)) ?: return
-    val under = picture("la misma luz, abajo", project(lab.photo(800, 600, other = true)).edited(PhotoEdit(exposure = l.exposure, contrast = l.contrast, saturation = l.saturation, warmth = l.warmth, tone = PhotoTone(tint = l.tint)))) ?: return
+    val under = picture("$name: la misma, abajo", project(lab.photo(800, 600, other = true)).edited(l.edit())) ?: return
     val at = listOf(0.1 to 0.1, 0.9 to 0.1, 0.1 to 0.9, 0.9 to 0.9, 0.5 to 0.5)
     for ((x, y) in at) { val a = top.at(x, y); val b = under.at(x, y); tell(near(a, b), "$name: en $x, $y: encima $a y abajo $b") }
     tell(!near(top.at(0.5, 0.5), dark), "$name: se nota: ${top.at(0.5, 0.5)}")

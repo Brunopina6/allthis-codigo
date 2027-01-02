@@ -15,14 +15,28 @@ data class DesignShadow(val color: Long = 0xFF000000, val alpha: Float = 0.35f, 
 
 /** Luz y color de una foto puesta encima, con las mismas cuentas que la de debajo ([PhotoColor]): para que parezcan hechas a la vez. Solo cambia cómo se dibuja, nunca su archivo. */
 @Serializable
-data class ItemLight(val exposure: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f, val warmth: Float = 0f, val tint: Float = 0f) {
+data class ItemLight(
+    val exposure: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f, val warmth: Float = 0f, val tint: Float = 0f,
+    val highlights: Float = 0f, val shadows: Float = 0f, val whites: Float = 0f, val blacks: Float = 0f,
+    /** Como en [PhotoTone]: vacía = recta. */
+    val curve: List<CurvePoint> = emptyList(), val red: List<CurvePoint> = emptyList(), val green: List<CurvePoint> = emptyList(), val blue: List<CurvePoint> = emptyList(),
+) {
     /** Dentro de sus límites, o null si no cambia nada. */
     fun sane(): ItemLight? {
         // Tres pasos arriba y tres abajo no dejan un cero exacto.
         fun ok(v: Float, max: Float = 1f) = if (v.isNaN() || v.isInfinite() || v in -0.001f..0.001f) 0f else v.coerceIn(-max, max)
-        return ItemLight(ok(exposure, EXPOSURE), ok(contrast), ok(saturation), ok(warmth), ok(tint)).takeIf { l -> listOf(l.exposure, l.contrast, l.saturation, l.warmth, l.tint).any { it != 0f } }
+        return ItemLight(ok(exposure, EXPOSURE), ok(contrast), ok(saturation), ok(warmth), ok(tint), ok(highlights), ok(shadows), ok(whites), ok(blacks), ToneCurve.sane(curve), ToneCurve.sane(red), ToneCurve.sane(green), ToneCurve.sane(blue)).takeIf { it != ItemLight() }
     }
-    fun matrix() = PhotoColor.matrix(PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, tone = PhotoTone(tint = tint)))
+    /** Lo mismo, dicho como se le diría a la foto de debajo. */
+    fun edit() = PhotoEdit(exposure = exposure, contrast = contrast, saturation = saturation, warmth = warmth, tone = tone())
+    /** Lo que la matriz no puede hacer, con el tinte. */
+    fun tone() = PhotoTone(highlights, shadows, whites, blacks, tint, curve = curve, red = red, green = green, blue = blue)
+    fun with(t: PhotoTone) = copy(highlights = t.highlights, shadows = t.shadows, whites = t.whites, blacks = t.blacks, tint = t.tint, curve = t.curve, red = t.red, green = t.green, blue = t.blue)
+    /** Altas luces, sombras, blancos, negros o curvas: lo que va después de la matriz. */
+    val curved: Boolean get() = tone().copy(tint = 0f) != PhotoTone()
+    fun matrix() = PhotoColor.matrix(edit())
+    /** Para el rojo, el verde y el azul que salen de la matriz, en qué se queda cada valor de 0 a 255; null si en lo mismo. */
+    fun lines(): List<ByteArray>? = if (curved) ToneMap.of(edit())?.let { m -> List(3, m::line) } else null
 
     companion object { const val EXPOSURE = 2f }
 }

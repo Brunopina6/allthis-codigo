@@ -432,7 +432,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Varias fotos, tamaño, giro, posición | **Hecho**: hasta 100 capas, con guías y conjuntos | — |
 | Contorno, sombra, desenfoque, opacidad | **Hecho** en capas, siguiendo la silueta del recorte | — |
 | Modos de fusión | **Hecho**: Normal y 7 más | — |
-| Luz y color de una capa | **Hecho en el PC:** luz, contraste, saturación, temperatura y tinte | Altas luces, sombras y curvas por capa |
+| Luz y color de una capa | **Hecho en el PC:** luz, contraste, altas luces, sombras, blancos, negros, saturación, temperatura, tinte y curvas (las del color entero y una por canal) | Viveza, por color, y tinte de sombras y luces; verlo en el iPhone |
 | Igualar luz y color con el fondo | **Hecho en el PC**: a mano y, en Foto, un botón que lo propone | iPhone (en el simulador, bien: 53137706948); no está en Vídeo ni en Diseño |
 | Perspectiva de una capa | Hecho en el PC (M3): dos inclinaciones y cuatro esquinas | Solo en fotos, no en textos ni formas |
 | Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |
@@ -499,7 +499,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Copiar un recorte y pegarlo en otra foto, vídeo o diseño | Hecho | Se guarda un día | M1 |
 | Tamaño, giro, posición, contornos, desenfoque, modos de fusión | Hecho | — | §5.1 |
 | Sustituir fotos y fondos sin perder la composición | Hecho | La foto nueva no se gira ni se refleja | M2 |
-| Luz y color de cada foto | Hecho | Sin altas luces, sombras ni curvas por capa | M3 |
+| Luz y color de cada foto | Hecho | Con altas luces, sombras y curvas; sin viveza ni ajustes por color | M3 |
 | Sombras y reflejos | Hecho | A mano | M3 |
 | Perspectiva de cada foto | Hecho | A mano. Solo fotos, no textos ni formas | M3 |
 | Pelo y bordes finos | Parcial | A mano, sí; automático, investigar | §5.3 |
