@@ -134,11 +134,6 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
         val size = brush.size ?: view.brush(); if (!brush.moves(z)) {
         EditorSlider("Tamaño del pincel", size, ZoneStroke.THIN..ZoneStroke.MAX, "${(size * 200).roundToInt()} %", size, "editor-pincel-tamano", { onBrush(brush.copy(size = it)) }, {}, reset = null)
         EditorSlider("Borde del pincel", brush.soft, 0f..1f, "${(brush.soft * 100).roundToInt()} %", 0.5f, "editor-pincel-suave", { onBrush(brush.copy(soft = it)) }, {}, reset = null)
-        val (bx, by) = view.seenAt(brush.at)
-        fun spot(a: Float, b: Float) = view.toPhoto(a, b).let { (u, v) -> u.coerceIn(0f, 1f) to v.coerceIn(0f, 1f) }
-        BrushHands(brush.hands, bx, by, brush.erase, "editor-pincel", z.takes(brush.erase), { onBrush(brush.copy(hands = it, at = if (it) spot(0.5f, 0.5f) else brush.at)) }, { a, b -> onBrush(brush.copy(at = spot(a, b))) }) {
-            // Donde se ve el círculo, aunque después se haya recortado la foto.
-            val (u, v) = spot(bx, by); set(z.copy(strokes = z.strokes + ZoneStroke(ZoneStroke.at(u, v), size, brush.soft, brush.erase).clamped())); commit() }
         }
     }
     Text(if (brush.moves(z) && paints) "Arrastra la foto puesta para colocarla. Con dos dedos cambias su tamaño."
@@ -182,7 +177,14 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
         SubtleButton("Quitar", { put(e.zones.filterIndexed { i, _ -> i != n }, maxOf(0, n - 1)) }, Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Quitar ${names[n]}" }.testTag("editor-zona-quitar"), icon = AllThisIcons.Delete)
     }
     // Lo mismo que con los dedos, para ir fino o con VoiceOver.
-    if (paints) return
+    if (paints) { if (brush.moves(z)) return
+        val (bx, by) = view.seenAt(brush.at)
+        fun spot(a: Float, b: Float) = view.toPhoto(a, b).let { (u, v) -> u.coerceIn(0f, 1f) to v.coerceIn(0f, 1f) }
+        BrushHands(brush.hands, bx, by, brush.erase, "editor-pincel", z.takes(brush.erase), { onBrush(brush.copy(hands = it, at = if (it) spot(0.5f, 0.5f) else brush.at)) }, { a, b -> onBrush(brush.copy(at = spot(a, b))) }) {
+            // Donde se ve el círculo, aunque después se haya recortado la foto.
+            val (u, v) = spot(bx, by); set(z.copy(strokes = z.strokes + ZoneStroke(ZoneStroke.at(u, v), brush.size ?: view.brush(), brush.soft, brush.erase).clamped())); commit() }
+        return
+    }
     // Los sitios y el giro, tal como se ven: con la foto girada o en espejo, la izquierda sigue siendo la izquierda.
     val (sx, sy) = view.seen(z); val turn = view.seenAngle(z)
     fun pct(v: Float) = "${(v * 100).roundToInt()} %"

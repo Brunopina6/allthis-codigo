@@ -6,6 +6,7 @@
 - **Corregido de paso en «Borrar» y «Clonar»:** si se recortaba la foto después de colocar el círculo, el punto podía caer fuera de lo que se ve.
 - **Revisión independiente:** ningún fallo serio, uno medio y cuatro menores, corregidos. Los arreglos no tienen una segunda revisión.
 - **Pruebas:** nueve clases, 155 pruebas, bien; cinco son nuevas. Capturas a 320 y 430, con letra al 100 y al 200 %. Compilación de iOS (iPhone y simulador), sin errores.
+- **Batería** sobre `7acc6616`: dos fallos, causados por este bloque. El botón nuevo empujaba hacia abajo los atajos de fondo de «Zonas». Corregido el panel, no las pruebas: en «Zonas», los mandos van ahora al final, como en las demás formas. Las 23 clases relacionadas (403 pruebas) pasan. Falta repetir la batería entera.
 - **Límites:** el lazo sigue siendo solo con el dedo. El arreglo de «Borrar» y «Clonar» no tiene prueba propia. No se ha probado con VoiceOver ni en un iPhone.
 
 ## 2-ene-2027 · Fotomontaje: clonar y borrar en las fotos puestas encima (en el PC)
