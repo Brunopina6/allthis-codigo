@@ -209,7 +209,7 @@ internal fun NothingChosen(p: DesignPage, adding: Boolean, onText: (DesignItem) 
 internal fun ItemPanel(
     /** [saved]: el objeto antes de arrastrar. Los topes salen de él: si cambiaran a medio gesto, el deslizador se soltaría solo. */
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, tool: ItemTool, onTool: (ItemTool) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, view: ColorView, onView: (ColorView) -> Unit, past: @Composable () -> Unit,
+    onWrite: () -> Unit, duplicate: () -> Unit, delete: () -> Unit, wholeGroup: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, view: ColorView, onView: (ColorView) -> Unit, light: LightMatcher?, past: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(p.titles()[i.id].orEmpty(), style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp).testTag("diseno-elegido"))
@@ -223,7 +223,7 @@ internal fun ItemPanel(
 
     val tools = i.tools(); val t = if (tool in tools) tool else ItemTool.SIZE
     ToolChips(tools, t, { it.named(i) }, { "diseno-h-${it.name.lowercase()}" }, onTool)
-    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut, onCopy, view, onView, past = past)
+    ItemToolPanel(p, i, saved, used, t, change, commit, onWrite, adding, onSwap, onPhoto, onCut, onCopy, view, onView, light = light, past = past)
 }
 
 /** Las herramientas que sirven para este objeto. */
@@ -234,7 +234,7 @@ internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label
 @Composable
 internal fun ItemToolPanel(
     p: DesignPage, i: DesignItem, saved: DesignItem, used: List<Long>, t: ItemTool, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit,
-    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, /** Por dónde va «Luz y color»: lo guarda cada editor, que da más sitio a la curva. */ view: ColorView, onView: (ColorView) -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, /** Propone la luz de una foto según lo que tiene debajo; null donde no hay una sola foto debajo. */ light: (suspend (DesignItem) -> Result<ItemLight?>)? = null, past: @Composable () -> Unit = {},
+    onWrite: () -> Unit, adding: Boolean, onSwap: () -> Unit, onPhoto: () -> Unit, onCut: () -> Unit, onCopy: (keep: Boolean) -> Unit, /** Por dónde va «Luz y color»: lo guarda cada editor, que da más sitio a la curva. */ view: ColorView, onView: (ColorView) -> Unit, /** Las esquinas se pueden arrastrar en la propia foto. */ drag: Boolean = true, /** Propone la luz de una foto según lo que tiene debajo; null si no hay con qué comparar. */ light: LightMatcher? = null, past: @Composable () -> Unit = {},
 ) {
     fun set(f: (DesignItem) -> DesignItem) { change(f); commit() }
     val ruler = rememberTextMeasurer()
@@ -338,7 +338,7 @@ private enum class LightTool(val label: String, val limit: Float, val get: (Item
     WARMTH("Temperatura", 1f, { it.warmth }, { copy(warmth = it) }), TINT("Tinte", 1f, { it.tint }, { copy(tint = it) }) }
 
 @Composable
-private fun LightPanel(i: DesignItem, match: (suspend (DesignItem) -> Result<ItemLight?>)?, view: ColorView, onView: (ColorView) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
+private fun LightPanel(i: DesignItem, match: LightMatcher?, view: ColorView, onView: (ColorView) -> Unit, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
     DesignHint("Cambia solo esta foto. Úsalo para que su luz y sus colores se parezcan a los de lo que tiene detrás.", Modifier.testTag("diseno-luz-que"))
     if (match != null) MatchRow(i, match, change, commit)
     val l = i.light ?: ItemLight()
@@ -352,15 +352,15 @@ private fun LightPanel(i: DesignItem, match: (suspend (DesignItem) -> Result<Ite
 
 /** Una propuesta con los mandos de abajo: se ve, se retoca o se deshace en un paso. Solo toca luz, contraste, temperatura y tinte; lo demás se queda como estaba. */
 @Composable
-private fun MatchRow(i: DesignItem, match: suspend (DesignItem) -> Result<ItemLight?>, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
+private fun MatchRow(i: DesignItem, match: LightMatcher, change: ((DesignItem) -> DesignItem) -> Unit, commit: () -> Unit) {
     val ui = LocalUiContext.current; var asked by remember(i.id, i.file) { mutableStateOf(0) }; var busy by remember(i.id, i.file) { mutableStateOf(false) }; var failed by remember(i.id, i.file) { mutableStateOf(false) }; var said by remember(i.id, i.file) { mutableStateOf<Pair<String, ItemLight?>?>(null) }
     val now by rememberUpdatedState(i); val put by rememberUpdatedState(change); val done by rememberUpdatedState(commit)
-    SubtleButton(if (busy) "Comparando las dos fotos…" else "Igualar con la foto de debajo", { busy = true; said = null; asked++ }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-luz-igualar"), enabled = !busy)
+    SubtleButton(if (busy) match.with.busy else "Igualar con ${match.with.it}", { busy = true; said = null; asked++ }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-luz-igualar"), enabled = !busy)
     LaunchedEffect(i.id, i.file, asked) { if (asked > 0) withContext(ui) {
-        val r = match(now); busy = false; failed = r.isFailure; val l = r.getOrNull()
+        val r = match.find(now); busy = false; failed = r.isFailure; val got = r.getOrNull(); val l = got?.light; val how = got?.with ?: match.with; val note = got?.note.orEmpty().let { if (it.isEmpty()) "" else "$it " }
         if (r.isFailure) said = (r.exceptionOrNull()?.message ?: "No se ha podido comparar.") to now.light
-        else if (l == null) said = (if (now.light == null) "Su luz ya se parece a la de debajo: no se ha cambiado nada." else "Sin tus ajustes, su luz ya se parece a la de debajo. No se ha cambiado nada.") to now.light
-        else { val n = (now.light ?: ItemLight()).copy(exposure = l.exposure, contrast = l.contrast, warmth = l.warmth, tint = l.tint).sane(); said = (if (n == now.light) "Ya tiene puesta esta propuesta." else "Es una propuesta: retócala en «Ajustes» o deshazla si no te convence." + if (n?.curved == true) " Tus demás ajustes de luz y tus curvas siguen puestos, y no los tiene en cuenta." else "") to n; if (n != now.light) { put { it.copy(light = n) }; done() } }
+        else if (l == null) said = (if (now.light == null) "${note}Su luz ya se parece ${how.like}: no se ha cambiado nada." else "${note}Sin tus ajustes, su luz ya se parece ${how.like}. No se ha cambiado nada.") to now.light
+        else { val n = (now.light ?: ItemLight()).copy(exposure = l.exposure, contrast = l.contrast, warmth = l.warmth, tint = l.tint).sane(); said = (if (n == now.light) "${note}Ya tiene puesta esta propuesta." else "${note}Es una propuesta: retócala en «Ajustes» o deshazla si no te convence." + if (n?.curved == true) " Tus demás ajustes de luz y tus curvas siguen puestos, y no los tiene en cuenta." else "") to n; if (n != now.light) { put { it.copy(light = n) }; done() } }
     } }
     // En cuanto se toca un mando o se deshace, ya no viene a cuento; salvo por qué no se ha puesto, que puede llegar con el dedo aún en un mando.
     said?.takeIf { failed || it.second == i.light }?.let { (t, _) -> DesignHint(t, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-luz-dicho")) }

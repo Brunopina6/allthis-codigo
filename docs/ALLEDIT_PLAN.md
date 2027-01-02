@@ -433,7 +433,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Contorno, sombra, desenfoque, opacidad | **Hecho** en capas, siguiendo la silueta del recorte | — |
 | Modos de fusión | **Hecho**: Normal y 7 más | — |
 | Luz y color de una capa | **Hecho en el PC:** luz, contraste, altas luces, sombras, blancos, negros, saturación, temperatura, tinte y curvas (las del color entero y una por canal) | Viveza, por color, y tinte de sombras y luces; verlo en el iPhone (en el simulador, en Foto, bien: 53274820619) |
-| Igualar luz y color con el fondo | **Hecho en el PC**: a mano y, en Foto, un botón que lo propone | iPhone (en el simulador, bien: 53137706948); no está en Vídeo ni en Diseño |
+| Igualar luz y color con el fondo | **Hecho en el PC**: a mano y con un botón que lo propone, en Foto, Diseño y Vídeo | iPhone. En el simulador solo se ha visto en Foto (53137706948) |
 | Perspectiva de una capa | Hecho en el PC (M3): dos inclinaciones y cuatro esquinas | Solo en fotos, no en textos ni formas |
 | Sombra en el suelo y reflejo | **Hecho en el PC**, a mano | Colocarla según la luz de la foto: investigar |
 | Clonar | **Hecho en el PC** (M4), en la foto principal | En las fotos puestas encima; medirlo en el iPhone |
@@ -464,7 +464,7 @@ El recorte se guarda como máscara aparte: quitarlo devuelve la foto entera. Un 
 - **Automático, por investigar y sin botón hasta medirlo:**
   - Pelo fino: no hemos confirmado ninguna función de Apple que lo haga en una foto cualquiera.
   - Borrar un objeto y rellenar: **hecho en el PC (1-ene)**, en Foto, con cálculo propio a partir del entorno. Se marca a mano. Si corta caras, curvas grandes o dibujos regulares, se nota.
-  - Igualar luz y color: **hecho en el PC (1-ene)**, en Foto, como propuesta que se retoca o se deshace. Medido: mejora la mayoría y empeora 26 de 240 casos.
+  - Igualar luz y color: **hecho en el PC (1-ene en Foto; 2-ene en Diseño y Vídeo)**, como propuesta que se retoca o se deshace. Medido: mejora la mayoría y empeora 26 de 240 casos.
   - Sombra según la luz de la foto: sin vía conocida; se coloca a mano.
 - **Medir en el iPhone 13 Pro Max** antes de darlo por bueno: tiempo de recortar, memoria con 1, 5 y 10 recortes de 12 MP y una foto de 48 MP, fluidez al arrastrar y al pintar, y tiempo de exportar.
 
@@ -503,7 +503,7 @@ Todo lo acordado, en un solo sitio. El detalle y los límites están en el apart
 | Sombras y reflejos | Hecho | A mano | M3 |
 | Perspectiva de cada foto | Hecho | A mano. Solo fotos, no textos ni formas | M3 |
 | Pelo y bordes finos | Parcial | A mano, sí; automático, investigar | §5.3 |
-| Igualar luz y color con el fondo | Hecho en el PC | A mano, y en Foto también como propuesta; falta el iPhone | §5.3 |
+| Igualar luz y color con el fondo | Hecho en el PC | A mano y como propuesta; falta el iPhone | §5.3 |
 | Clonar | Hecho | Solo en la foto principal; hasta 20 distancias por foto | M4 |
 | Borrar objetos y rellenar según el entorno | Hecho en el PC | Puede notarse en caras y dibujos regulares | §5.3 |
 | Historial de operaciones por capa | Hecho | En Foto y Diseño, no en Vídeo. Llega hasta donde llega «Deshacer» | M5 |

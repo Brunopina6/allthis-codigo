@@ -7,6 +7,7 @@ import com.allthis.ios.ui.DesignExportRequest
 import com.allthis.ios.ui.KeptMini
 import com.allthis.ios.ui.eraseFrom
 import com.allthis.ios.ui.lightFor
+import com.allthis.ios.ui.lightFrom
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -155,6 +156,9 @@ private suspend fun PhotoCases.matched() {
     val name = "igualar luz"; val p = project(lab.photo(1200, 900)); val b = PhotoProjects.bringBack(p.id, lab.photo(1200, 900)).getOrThrow(); val l = PhotoLayers.of(PhotoEdit(), p.width, p.height); val i = Designs.image(l, b.file, b.w, b.h); val e = PhotoEdit(layers = l.copy(items = listOf(i)))
     suspend fun ask(f: PhotoEdit) = lightFor(p, f, i).getOrElse { tell(false, "$name: ${it.message}"); null }
     ask(e).let { tell(it == null, "$name: si ya se parecen no propone nada: $it") }; ask(e.copy(exposure = -1f)).let { tell(it != null && it.exposure < -0.15f && it.exposure > -1.5f, "$name: con la de debajo más oscura, oscurece: $it") }
+    // Con otra foto puesta encima, que lleva su propia luz: como en Diseño y en Vídeo.
+    suspend fun put(light: ItemLight?): ItemLight? { val h = l.copy(items = listOf(i.copy(id = 1, light = light), i.copy(id = 2))); return lightFrom(p.id, h.lightBelow(2)!!, h.item(2)!!).getOrElse { tell(false, "$name, entre dos puestas: ${it.message}"); null } }
+    put(null).let { tell(it == null, "$name, entre dos puestas: si ya se parecen no propone nada: $it") }; put(ItemLight(exposure = -1f)).let { tell(it != null && it.exposure < -0.15f && it.exposure > -1.5f, "$name, entre dos puestas: con la de debajo más oscura, oscurece: $it") }
 }
 
 private suspend fun PhotoCases.swapped() {

@@ -437,10 +437,10 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                         val saved = layers.base().item(item.id) ?: item; val t = layerView.tool.takeIf { it in item.tools() } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, saved, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = bringing,
                             onSwap = { commit(); layerView.choosing = Choosing(item.id, com.allthis.ios.data.ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); com.allthis.ios.data.PhotoBacks.pick(id, com.allthis.ios.data.LayerPlace(com.allthis.ios.data.DesignSpot(item.id, item.file)), main) }, onCut = { commit(); layerView.cutting = item.id }, onCopy = { keep -> commit(); layers.base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else com.allthis.ios.data.CutClip.copy(dir, i) } } }, view = layerView.light, onView = { layerView.light = it },
-                            light = { x ->
+                            light = LightMatcher(LightWith.PHOTO) { x ->
                                 // Mientras compara se puede seguir tocando. Si algo ha cambiado, lo hecho después manda y la propuesta se descarta; de aquí a ponerla no hay más esperas.
-                                layers.done(); val h = project.history; val r = lightFor(project, h.current, x)
-                                if (live != null || project.history != h || layerView.selected != setOf(x.id)) Result.failure(IllegalStateException("Has cambiado algo mientras se comparaba, así que no se ha puesto. Púlsalo otra vez si la quieres.")) else r
+                                layers.done(); val h = project.history; val r = lightFor(project, h.current, x).map { LightFound(it, LightWith.PHOTO) }
+                                if (live != null || project.history != h || layerView.selected != setOf(x.id)) lightNo(LIGHT_MOVED) else r
                             },
                             past = { PastPanel(id, item.id, remember(project.history, item.id) { ItemPast(trail()).of(item.id) }, { project.history }) { s -> layers.done(); if (!keeps(s.item)) LATE else { layers.edit { i -> i.back(s.item) }; layers.done(); null } } })
                     }

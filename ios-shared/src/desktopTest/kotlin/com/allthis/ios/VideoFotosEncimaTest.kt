@@ -94,7 +94,7 @@ class VideoFotosEncimaTest {
     private fun SkikoComposeUiTest.pon(c: Long, tag: String = "foto") { Device.photo = lisa(c); if (!hay("editor-grupo-$tag")) toca("editor-grupo-encima"); toca("editor-grupo-$tag") }
 
     /** Las curvas de una foto encima del vídeo: caben enteras aunque el iPhone sea pequeño, cambian su color y se deshacen. */
-    @Test fun lasCurvasDeUnaFoto() { for ((w, alto, letra) in listOf(Triple(375, 667, 1f), Triple(320, 568, 2f))) { VideoProjects.save(p).getOrThrow(); ver(w, alto, letra, 2f) { marca(2 * S); pon(0xFF808080); hasta { capas.size == 1 }; toca("diseno-h-light"); assertTrue(hay("video-linea") && !hay("diseno-luz-igualar"))
+    @Test fun lasCurvasDeUnaFoto() { for ((w, alto, letra) in listOf(Triple(375, 667, 1f), Triple(320, 568, 2f))) { VideoProjects.save(p).getOrThrow(); ver(w, alto, letra, 2f) { marca(2 * S); pon(0xFF808080); hasta { capas.size == 1 }; toca("diseno-h-light"); assertTrue(hay("video-linea") && hay("diseno-luz-igualar"))
             onNodeWithTag("diseno-luz-exposure").performScrollTo(); toca("diseno-luz-parte-curves"); assertTrue(!hay("video-linea"), "la línea de tiempo cede el sitio"); onNodeWithTag("editor-curva").performScrollTo(); waitForIdle()
             val b = onNodeWithTag("editor-curva").fetchSemanticsNode(); assertTrue(b.boundsInRoot.height >= b.size.height - 1, "$w: se ven ${b.boundsInRoot.height} de ${b.size.height}")
             if (System.getenv("SIN_CAPTURAS") == null) File(out, "curvas_video_$w.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)

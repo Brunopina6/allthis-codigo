@@ -1,5 +1,14 @@
 # Progreso
 
+## 2-ene-2027 · Fotomontaje: igualar la luz con lo de debajo, también en Diseño y Vídeo (en el PC)
+- **Recorrido:** se toca una foto puesta encima → «Luz y color» → «Igualar con la foto de debajo» o «Igualar con el vídeo de debajo». Cambia luz, contraste, temperatura y tinte en un solo paso, que se retoca o se deshace. Si debajo no hay foto ni vídeo, el botón no sale.
+- **Con qué compara:** con la foto o el vídeo que se ve debajo de al menos media foto; si ninguno llega, con lo que más se vea. Lo que queda tapado del todo no cuenta. Si se ven varias cosas, dice con cuál.
+- **En Vídeo** mira el fotograma de la marca, con el color del trozo. Vale también un vídeo de encima u otra foto que esté debajo. Si en la marca la foto no se ve, mira cuando aparece. En una transición, hasta la mitad cuenta el trozo que sale. Un vídeo con el color quitado (croma) no se usa.
+- **Lo que se toque mientras compara manda,** y la propuesta se descarta. Los originales no cambian.
+- **Revisión independiente:** un fallo serio y tres medios, corregidos y con prueba: un PNG transparente debajo se comparaba como si su hueco fuera blanco; con el vídeo en marcha se rehacía la cuenta en cada fotograma (sin prueba propia); una capa fijada no hacía nada y no lo decía; y en las transiciones elegía el trozo que apenas se veía. También, menores. Los arreglos no tienen una segunda revisión.
+- **Pruebas:** `IgualarDebajoTest` 14, `LuzDeCapaTest` 25 y `VideoFotosEncimaTest` 14, bien. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %.
+- **Límites:** es una propuesta y puede no acertar. En Vídeo vale para un solo momento: si la luz del vídeo cambia, la foto no la sigue. No cuenta los efectos del trozo, ni los fondos de color o de textura. El caso «igualar luz» del simulador compara ahora también dos fotos puestas encima; está sin ejecutar allí, y la comparación con un vídeo no tiene caso propio. Sin ver en un iPhone.
+
 ## 2-ene-2027 · iPhone simulado: pasa todo, con la foto de fondo girada y las curvas de cada foto
 - **Ejecución** [53274820619](https://github.com/Brunopina6/allthis-codigo/actions/runs/53274820619) sobre `33ece308`, sin IPA: 1.462 comprobaciones bien, 0 mal y 8 sin probar. Pasan las 14 pruebas de pantalla.
 - **Visto por primera vez en el simulador, en Foto:** la foto nueva de fondo girada, en espejo y enderezada, y las altas luces, sombras y curvas de una foto puesta encima.
