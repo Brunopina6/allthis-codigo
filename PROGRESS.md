@@ -7,6 +7,7 @@
 - **Lo que se toque mientras compara manda,** y la propuesta se descarta. Los originales no cambian.
 - **Revisión independiente:** un fallo serio y tres medios, corregidos y con prueba: un PNG transparente debajo se comparaba como si su hueco fuera blanco; con el vídeo en marcha se rehacía la cuenta en cada fotograma (sin prueba propia); una capa fijada no hacía nada y no lo decía; y en las transiciones elegía el trozo que apenas se veía. También, menores. Los arreglos no tienen una segunda revisión.
 - **Pruebas:** `IgualarDebajoTest` 14, `LuzDeCapaTest` 25 y `VideoFotosEncimaTest` 14, bien. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %.
+- **Batería** sobre `00dbfccb`: 304 clases y 4.199 pruebas; 4.194 bien, 0 mal y 5 omitidas.
 - **Límites:** es una propuesta y puede no acertar. En Vídeo vale para un solo momento: si la luz del vídeo cambia, la foto no la sigue. No cuenta los efectos del trozo, ni los fondos de color o de textura. El caso «igualar luz» del simulador compara ahora también dos fotos puestas encima; está sin ejecutar allí, y la comparación con un vídeo no tiene caso propio. Sin ver en un iPhone.
 
 ## 2-ene-2027 · iPhone simulado: pasa todo, con la foto de fondo girada y las curvas de cada foto
