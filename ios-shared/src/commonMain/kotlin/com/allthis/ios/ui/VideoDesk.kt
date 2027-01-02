@@ -7,6 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.allthis.ios.data.DesignItem
 import com.allthis.ios.data.DesignPage
+import com.allthis.ios.data.GoneItem
+import com.allthis.ios.data.ItemStep
+import com.allthis.ios.data.VideoPast
+import com.allthis.ios.data.backLayer
+import com.allthis.ios.data.bringLayer
 import com.allthis.ios.data.PhotoExporter
 import com.allthis.ios.data.PhotoLayers
 import com.allthis.ios.data.Store
@@ -486,6 +491,16 @@ internal class VideoDesk(first: VideoProject, error: String?) {
     /** Pone la foto [f], ya en la carpeta del proyecto. Su número, o null si no cabe. */
     fun bringPhoto(f: ZonePhoto, to: OverPlace): Int? { settle(); val (e, n) = to.put(project.edit, plan ?: return null, f) ?: return null; change(e, at); return n }
     fun twin(ids: Set<Int>): Set<Int> { settle(); val (e, new) = project.edit.duplicateLayers(sheet, ids); if (new.isNotEmpty()) change(e, at); return new }
+    /** El pasado de las capas, hasta donde está «Deshacer». */
+    val past: VideoPast by derivedStateOf { project.history.let { h -> VideoPast(h.states.take(h.at + 1), sheet) } }
+    /** Guardar lo que estaba a medias puede haber echado el paso más viejo, y con él sus archivos. */
+    private fun keeps(i: DesignItem) = project.history.files.containsAll(listOfNotNull(i.file, i.cut))
+    /** Deja la capa [id] como en el paso [s]. Null si se ha hecho sin nada que contar. */
+    fun backLayer(id: Int, s: ItemStep): String? { val time = past.time(s); pause(); settle(); if (!keeps(s.item) || sheet.item(id) == null) return LATE; val apart = !past.together(id); change(project.edit.backLayer(sheet, id, s.item, time), at); reveal(id)
+        return if (apart && time != null && time.now == null) "Hecho, menos cuándo se ve: el trozo en el que estaba ya no está. Con Deshacer vuelve como estaba." else null }
+    /** Vuelve a poner la quitada [g]. */
+    fun bringLayer(g: GoneItem): String? { if (edit.clips.isEmpty()) return "Añade antes un vídeo: sin él no hay dónde ponerla. No ha cambiado nada."; val time = past.time(g); pause(); settle(); if (!keeps(g.item)) return LATE; val (e, id) = project.edit.bringLayer(sheet, g, time, spotted) ?: return LATE; change(e, at); reveal(id)
+        return if (time != null && time.now == null) "${g.item.title()}: recuperado. Su trozo ya no está, así que se ve desde la marca." else null }
     /** Cuándo se ve la capa [id] y lo que va con ella, con el dedo puesto. */
     fun moveLayer(id: Int, t: Long) = timed(id) { placeLayer(id, t) }
     fun trimLayer(id: Int, left: Boolean, t: Long) = timed(id) { trimLayer(id, left, t) }

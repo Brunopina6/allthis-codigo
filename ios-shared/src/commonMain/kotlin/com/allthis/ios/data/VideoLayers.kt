@@ -149,15 +149,20 @@ private fun VideoPlan.slices(n: Int, from: Long, end: Long, cross: Boolean, over
  * si su imagen se ha recortado por delante, empieza en el borde que queda; si por detrás, se ve al final del trozo, sin pasar al siguiente si cabe. Todo cambio de los trozos pasa por aquí, también para los subtítulos ([recaptioned]).
  */
 internal fun VideoEdit.hooked(was: List<VideoClip>): VideoEdit = recaptioned(was).layered(was)
-private fun VideoEdit.layered(was: List<VideoClip>): VideoEdit {
-    if (layers == null && tops.isEmpty()) return this; val by = clips.associateBy { it.id }; val old = was.associateBy { it.id }
+/** Cómo queda el tiempo de una capa cuando los trozos eran [was] y ahora son los de aquí. Null: el suyo se ha ido. */
+internal fun VideoEdit.rehook(was: List<VideoClip>): (VideoSpan) -> VideoSpan? {
+    val by = clips.associateBy { it.id }; val old = was.associateBy { it.id }
     fun moved(s: VideoSpan): VideoSpan? { if (s.clip == VideoSpan.WHOLE) return s.takeIf { clips.isNotEmpty() }
         val c = by[s.clip]; if (c != null && s.at in c.from until c.to) return s
         val twin = old[s.clip]?.let { o -> clips.firstOrNull { it.id !in old && it.file == o.file && s.at in it.from until it.to } }
         return if (twin != null) s.copy(clip = twin.id) else if (c != null) s.copy(at = if (s.at < c.from) c.from else max(c.from, c.to - ((if (s.length == VideoSpan.ENDLESS) VideoSpan.FIRST else s.length) * c.speed.toDouble()).roundToLong())) else null
     }
+    return ::moved
+}
+private fun VideoEdit.layered(was: List<VideoClip>): VideoEdit {
+    if (layers == null && tops.isEmpty()) return this; val moved = rehook(was)
     val above = tops.mapNotNull { t -> moved(t.span)?.let { if (it.clip == t.on && it.at == t.at) t else t.copy(on = it.clip, at = it.at) } }; val e = if (above == tops) this else copy(tops = above)
-    val l = layers ?: return e; val spans = l.spans.mapNotNull(::moved)
+    val l = layers ?: return e; val spans = l.spans.mapNotNull(moved)
     return if (spans == l.spans) e else e.copy(layers = VideoLayers.clean(l.page, spans))
 }
 

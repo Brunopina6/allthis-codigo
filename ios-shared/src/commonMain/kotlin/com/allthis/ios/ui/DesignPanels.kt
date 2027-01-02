@@ -227,7 +227,7 @@ internal fun ItemPanel(
 }
 
 /** Las herramientas que sirven para este objeto. */
-internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él; tampoco tiene aún historial por capa. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX, ItemTool.PAST -> mixes; ItemTool.CUT, ItemTool.LIGHT, ItemTool.TILT, ItemTool.FLOOR -> kind == DesignKind.IMAGE && !empty; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
+internal fun DesignItem.tools(/** En un vídeo, lo de encima se dibuja aparte y no se puede mezclar con él. */ mixes: Boolean = true) = ItemTool.entries.filter { t -> when (t) { ItemTool.MIX -> mixes; ItemTool.CUT, ItemTool.LIGHT, ItemTool.TILT, ItemTool.FLOOR -> kind == DesignKind.IMAGE && !empty; ItemTool.FONT, ItemTool.WORDS -> kind == DesignKind.TEXT; ItemTool.COLOR, ItemTool.STYLE -> painted; else -> true } }
 internal fun ItemTool.named(i: DesignItem) = if (this != ItemTool.CONTENT) label else when (i.kind) { DesignKind.TEXT -> "Texto"; DesignKind.IMAGE -> "Foto"; DesignKind.SHAPE -> if (i.code != null) "Código" else if (i.trace != null) "Trazo" else if (i.art != null) "Dibujo" else "Forma" }
 
 /** Los mandos de una herramienta. */

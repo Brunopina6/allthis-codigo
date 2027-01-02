@@ -141,7 +141,7 @@ internal data class VideoPlace(val row: VideoRow = VideoRow.ALL, val tab: String
     val clip: Boolean get() = row == VideoRow.CLIP || tab == "color" && row != VideoRow.TOP
     companion object {
         fun of(key: String?) = when (key) { null -> VideoPlace(); "montaje" -> VideoPlace(VideoRow.CLIP); "sonido", "sitio", "voz" -> VideoPlace(VideoRow.AUDIO); "capa", "varios", "capas", "tiempo", "animacion", "logos", "guardados" -> VideoPlace(VideoRow.LAYER); "velocidad" -> VideoPlace(VideoRow.CLIP, key); "subtitulos", "lista", "cuando", "letra", "archivo" -> VideoPlace(VideoRow.TALK); else -> VideoPlace(VideoRow.ALL, key) }
-        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "puntos" -> "Puntos de volumen"; "ritmo" -> "Ritmo"; "tono" -> "Ecualizador"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "transicion" -> "Transición"; "efecto" -> "Efectos"; "formato" -> "Formato"; "tiempo", "cuando" -> "Cuándo se ve"; "animacion" -> "Animación"; "lista" -> "Subtítulos"; "letra" -> "Cómo se ven"; "archivo" -> "Abrir o sacar"; "capas" -> "Orden"; "logos" -> "Tus logos"; "guardados" -> "Guardados"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "croma" -> "Quitar color"; "mascara" -> "Máscara"; "color" -> part.label; else -> "Exportar" }
+        fun title(tab: String, part: VideoColorPart, music: Boolean) = when (tab) { "recortar" -> "Recortar"; "velocidad" -> "Velocidad"; "sonido" -> if (music) "Audio" else "Volumen"; "sitio" -> "Mover y recortar"; "puntos" -> "Puntos de volumen"; "ritmo" -> "Ritmo"; "tono" -> "Ecualizador"; "voz" -> "Grabar voz"; "encuadre" -> "Encuadre"; "transicion" -> "Transición"; "efecto" -> "Efectos"; "formato" -> "Formato"; "tiempo", "cuando" -> "Cuándo se ve"; "animacion" -> "Animación"; "lista" -> "Subtítulos"; "letra" -> "Cómo se ven"; "archivo" -> "Abrir o sacar"; "capas" -> "Capas"; "logos" -> "Tus logos"; "guardados" -> "Guardados"; "varios" -> "Cambiar juntos"; "tamano" -> "Tamaño y sitio"; "marco" -> "Marco"; "mezcla" -> "Mezcla"; "croma" -> "Quitar color"; "mascara" -> "Máscara"; "color" -> part.label; else -> "Exportar" }
     }
 }
 
@@ -308,11 +308,12 @@ internal fun VideoTools(desk: VideoDesk, layers: LayerDesk, row: VideoRow, canAd
                     if (one != null && free) one.tools(mixes = false).filter { it != ItemTool.CONTENT }.forEach { t -> RowTool(iconOf(t, one), t.named(one), "diseno-h-${t.name.lowercase()}") { v.tool = t; act.go(VideoPlace(row, "capa")) } }
                     if (one == null) RowTool(AllThisIcons.Tune, "Cambiar juntos", "editor-varios", free) { act.go(VideoPlace(row, "varios")) }
                     RowTool(AllThisIcons.Duplicate, "Duplicar", "diseno-duplicar", layers.page().items.size + chosen.size <= layers.most) { layers.duplicate() }
-                    RowTool(Icons.Outlined.Layers, "Orden", "editor-grupo-capas", says = "Ordenar y fijar") { act.go(VideoPlace(row, "capas")) }
+                    RowTool(Icons.Outlined.Layers, "Capas", "editor-grupo-capas", says = "Ordenar, fijar y recuperar las quitadas") { act.go(VideoPlace(row, "capas")) }
                     RowTool(if (free) AllThisIcons.Lock else AllThisIcons.LockOpen, if (free) "Fijar" else "Soltar", "diseno-bloquear") { layers.lock() }
                     RowTool(AllThisIcons.Delete, "Quitar", "diseno-quitar", free) { layers.remove() }
                 }
                 if (chosen.isEmpty()) AddAbove(has && canAdd, false, act.above)
+                if (chosen.isEmpty() && (layers.page().items.isNotEmpty() || desk.past.gone().isNotEmpty())) RowTool(Icons.Outlined.Layers, "Capas", "editor-grupo-capas", says = "Ordenar, fijar y recuperar las quitadas") { act.go(VideoPlace(row, "capas")) }
                 layerAdds(layers).forEach { (a, on) -> RowTool(if (chosen.isEmpty()) a.icon else AllThisIcons.Add, a.label, "editor-grupo-${a.tag}", has && on, if (a == LayerAdd.PHOTO) "Añadir una foto encima" else a.says) { act.layer(a) } }
             }
         }

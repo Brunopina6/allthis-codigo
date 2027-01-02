@@ -240,14 +240,15 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
                     "animacion" -> LayerMotionPanel(desk, layers)
                     "capa" -> if (item == null) Aside("Elige algo de lo que va encima.") else { val t = layerView.tool.takeIf { it in item.tools(mixes = false) } ?: ItemTool.SIZE
                         ItemToolPanel(sheet, item, layers.base().item(item.id) ?: item, used, t, { f -> layers.edit(f = f) }, layers::done, { layerView.writing = Writing(item.id, item.text) }, adding = adding,
-                            onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }, onCut = { desk.pause(); desk.settle(); layerView.cutting = item.id }, onCopy = { keep -> desk.settle(); layers.base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else com.allthis.ios.data.CutClip.copy(dir, i) } } }, view = layerView.light, onView = { layerView.light = it }, drag = desk.posing != item.id && desk.edit.motionOf(item.id)?.keys.isNullOrEmpty()) }
+                            onSwap = { desk.settle(); layerView.choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { desk.pause(); desk.settle(); PhotoBacks.pick(id, over(item), main) }, onCut = { desk.pause(); desk.settle(); layerView.cutting = item.id }, onCopy = { keep -> desk.settle(); layers.base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else com.allthis.ios.data.CutClip.copy(dir, i) } } }, view = layerView.light, onView = { layerView.light = it }, drag = desk.posing != item.id && desk.edit.motionOf(item.id)?.keys.isNullOrEmpty(),
+                            past = { val past = desk.past; PastPanel(id, item.id, remember(past, item.id) { past.of(item.id) }, { desk.project.history }, { if (!past.same(item.id, it)) null else if (past.adrift(item.id, it)) "Su trozo ya no está. Lo demás, igual que ahora" else "Igual que ahora" }, { s -> past.range(item.id, s)?.let(::seenFrom) }, if (past.together(item.id)) " Está en un grupo: cuándo se ve y la animación siguen siendo los del grupo." else "") { s -> desk.backLayer(item.id, s) } }) }
                     "cuando" -> CaptionTimePanel(desk)
                     "letra" -> CaptionStylePanel(desk)
                     "archivo" -> CaptionFilePanel(desk, files)
                     "guardados" -> KeptPanel(!adding && !layers.full) { c -> to(VideoPlace(VideoRow.LAYER)); PhotoBacks.paste(id, c, main, over(paste = c.item.copy(mix = com.allthis.ios.data.TopMix.NORMAL))) }
                     "logos" -> LogosPanel(!adding && !layers.full) { l -> to(VideoPlace(VideoRow.LAYER)); PhotoBacks.logo(id, l, main, over(logo = true)) }
                     "varios" -> ManyPanel(sheet, layers.base(), layerView.selected, used, { f -> layers.now(f) }, { f -> layers.edit(f = f) }, { f -> layers.put(f(layers.base())) }, layers::done, layers::duplicate) { layers.remove(); if (layerView.selected.isEmpty()) toLayer() }
-                    "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false); desk.reveal(it) }, { i, up -> layers.now { it.order(i, up) } }) { i -> layers.lock(setOf(i)) }
+                    "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false); desk.reveal(it) }, { i, up -> layers.now { it.order(i, up) } }, gone = { val past = desk.past; GonePanel(id, remember(past) { past.gone() }, !layers.full, { desk.project.history }, { g -> past.range(g)?.let(::seenFrom) }) { g -> desk.bringLayer(g).also { layers.drop() } } }) { i -> layers.lock(setOf(i)) }
                     "color" -> VideoColorPanel(desk, part, { part = it }, color, { color = it }, looks, room, above = place.row == VideoRow.TOP)
                     else -> VideoExportPanel(desk, export, exports.values.any { it is ExportState.Working }, ask, { ask = it; if (export is ExportState.Failed) PhotoExporter.dismiss(id) }) { r ->
                     desk.pause(); desk.settle(); val p = desk.project
@@ -307,6 +308,9 @@ fun VideoEditorScreen(id: String, onBack: () -> Unit) {
         dismissButton = { TextButton({ askLeave = false; desk.back(VideoProjects.load(id).project ?: loaded); onBack() }, Modifier.testTag("editor-salir-sin-guardar")) { Text("Salir sin guardar") } },
     )
 }
+
+/** De cuándo a cuándo se ve, escrito y hablado. */
+private fun seenFrom(t: Pair<Long, Long>) = "De ${VideoTime.text(t.first)} a ${VideoTime.text(t.second)}" to "De ${VideoTime.spoken(t.first)} a ${VideoTime.spoken(t.second)}"
 
 /** Donde se toca lo que va encima. En los demás paneles se ve, pero el dedo es de otra cosa. */
 private val OVER_TABS = setOf("", "capa", "varios", "capas", "tamano", "animacion")

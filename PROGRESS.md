@@ -1,5 +1,14 @@
 # Progreso
 
+## 2-ene-2027 · Fotomontaje: historial de cada capa, también en Vídeo (en el PC)
+- **Recorrido:** en Vídeo se toca algo de lo que va encima → «Historial». Tocar un paso lo deja como estaba entonces, con su momento y su animación, y las demás capas no cambian. En «Capas», debajo, las quitadas, con cuándo se veían. Todo se deshace. El botón «Orden» se llama ahora «Capas», y sale también sin nada elegido.
+- **Trozos que cambian:** mover, partir, recortar o acelerar un trozo, o cambiarlo por otro vídeo, no cuenta como cambio de la capa. Lo de antes vuelve donde han quedado las demás. Si su trozo ya no está, al volver atrás se queda donde está ahora, y una quitada se pone en la marca; se avisa.
+- **En un grupo** solo vuelve el aspecto: el momento y la animación son de todas.
+- **Cómo se hace:** no guarda nada nuevo ni cambia el formato de los proyectos.
+- **Revisión independiente:** dos fallos serios, corregidos y con prueba: tras cambiar un vídeo por otro, volver atrás movía la capa a otro momento; y dos capas iguales en momentos distintos se confundían al recuperar una. También, menores: capas puestas en todo el vídeo, avisos que no eran ciertos y tiempos leídos por VoiceOver. Los arreglos no tienen una segunda revisión.
+- **Pruebas:** `HistorialVideoTest`, 15, y 80 clases de Foto, Diseño y Vídeo, bien. Compilación de iOS (iPhone y simulador), sin errores. Capturas a 320 y 430 con letra al 100 y al 200 %.
+- **Límites:** llega hasta donde llega «Deshacer» (100 pasos) y ofrece las 12 últimas quitadas. Los vídeos de encima y los subtítulos no tienen historial propio. Sin ver en el simulador ni en un iPhone.
+
 ## 2-ene-2027 · Fotomontaje: girar, reflejar y enderezar la foto nueva de fondo (en el PC)
 - **Qué hay:** al poner otra foto de fondo o dentro de una zona, «Girar a la izquierda», «Girar a la derecha», «Espejo» y «Enderezar», hasta 45° a cada lado. En Foto.
 - **Siempre llena el marco,** hasta las esquinas y con cualquier ángulo: al enderezar se amplía lo justo. El dedo la lleva derecha por la pantalla aunque esté inclinada.

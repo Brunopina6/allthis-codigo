@@ -377,7 +377,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                         duplicate = { commit(); val (p, copies) = base().duplicated(selected); commit(p); selected = copies },
                         delete = { now { it.minus(item.id) }; selected = emptySet() },
                         wholeGroup = { selected = base().withGroup(item.id) }, adding = shelf.adding == id, onSwap = { commit(); choosing = Choosing(item.id, ArtKind.entries.firstOrNull { k -> item.art?.startsWith(k.prefix) == true }) }, onPhoto = { commit(); DesignShelf.pick(id, main, DesignSpot(item.id, item.file, shown)) }, onCut = { commit(); cutting = item.id }, onCopy = { keep -> commit(); base().item(item.id)?.let { i -> i.image?.let { val dir = DesignImages.folder(id, it); if (keep) com.allthis.ios.data.KeptCuts.add(dir, i) else CutClip.copy(dir, i) } } }, view = light, onView = { light = it },
-                        past = { val h = project.history; PastPanel(id, item.id, remember(h, shown, item.id) { h.past(shown).of(item.id) }, { project.history }) { s -> commit(); change(setOf(item.id)) { it.back(s) }; commit(); true } },
+                        past = { val h = project.history; PastPanel(id, item.id, remember(h, shown, item.id) { h.past(shown).of(item.id) }, { project.history }) { s -> commit(); change(setOf(item.id)) { it.back(s.item) }; commit(); null } },
                     )
                     if (selected.isEmpty() && kit?.dresses == true) SubtleButton("Poner mi estilo en todo el diseño", {
                         val was = project.history
@@ -392,7 +392,7 @@ fun DesignEditorScreen(id: String, open: (String) -> Unit, swap: (String) -> Uni
                     if (selected.isNotEmpty() && page.items.any { it.kind != DesignKind.SHAPE && !it.locked }) SubtleButton("Ver todos los textos y fotos", { selected = emptySet(); several = false }, Modifier.padding(horizontal = 12.dp).testTag("diseno-ver-lista"))
                     }
                     "repartir" -> SpreadPanel(page, selected.takeIf { base().spreadable().count { i -> i.id in it } > 1 } ?: emptySet(), pages.size == 1, { f -> now(f) }, { f -> live = f(live ?: base()) }) { commit() }
-                    "capas" -> LayersPanel(page, selected, { pick(it, whole = false) }, { i, up -> now { it.order(i, up) } }, gone = { val h = project.history; GonePanel(id, remember(h, shown) { h.past(shown).gone() }, room = true, { project.history }) { g -> now { it.bring(g) }; true } }) { i -> now { p -> p.edit(i) { it.copy(locked = !it.locked) } } }
+                    "capas" -> LayersPanel(page, selected, { pick(it, whole = false) }, { i, up -> now { it.order(i, up) } }, gone = { val h = project.history; GonePanel(id, remember(h, shown) { h.past(shown).gone() }, room = true, { project.history }) { g -> now { it.bring(g) }; null } }) { i -> now { p -> p.edit(i) { it.copy(locked = !it.locked) } } }
                     "fondo" -> { BackgroundPanel(page, base(), used, { f -> live = f(live ?: base()) }) { commit() }
                         if (pages.size > 1) SubtleButton("Poner este fondo en todas las páginas", { turn(null) { it.push(it.pages.withBackground(base()), here()) } }, Modifier.padding(horizontal = 12.dp).testTag("diseno-fondo-todas"), enabled = pages.withBackground(page) != pages)
                     }

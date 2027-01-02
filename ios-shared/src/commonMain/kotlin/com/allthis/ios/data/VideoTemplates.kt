@@ -187,20 +187,26 @@ class VideoTemplate internal constructor(val id: String, val name: String, val s
     }
 }
 
+/** El trozo [c] ha pasado a ser [d], de otro archivo: lo que va con él, en el mismo momento; si ahora dura menos, se encoge lo que cae en él. Lo que sigue sobre los de detrás dura allí lo mismo. */
+internal class ClipSwap(private val c: VideoClip, private val d: VideoClip) {
+    private val n = d.to - d.from; val k = n / (c.to - c.from).toDouble(); private val shorter = (d.length / c.length.toDouble()).coerceAtMost(1.0)
+    fun at(t: Long) = d.from + ((t - c.from) * k).roundToLong().coerceIn(0, max(0, n - 1))
+    /** Del tiempo contado desde que aparece algo puesto en [at] al de ahora. */
+    private fun warp(at: Long, t: Long): Long { if (shorter == 1.0) return t; val mine = min(t.toDouble(), max(0.0, (c.to - at) / c.speed.toDouble())); return (mine * shorter + (t - mine)).roundToLong() }
+    fun long(at: Long, l: Long) = if (l == VideoSpan.ENDLESS) l else max(VideoClip.LEAST, warp(at, l))
+    fun span(s: VideoSpan) = s.copy(at = at(s.at), length = long(s.at, s.length), motion = s.motion?.let { m -> m.copy(keys = m.keys.map { q -> q.copy(at = warp(s.at, q.at)) }) })
+}
+
 /**
  * El trozo [id] pasa a ser de [s]: dura lo mismo, si llega, y conserva cómo entra, su efecto, su color y lo que va enganchado a él. El encuadre vuelve a empezar,
  * y los puntos de volumen se quitan: eran del sonido de antes. Con [was], el vídeo que había, cambiar el primero deja la forma que había o, si no está en la lista, la que más se le parece. Null si ya no está o no cabe nada de [s].
  */
 fun VideoEdit.swapped(id: Int, s: VideoSource, was: VideoSource? = null): VideoEdit? {
     val c = clips.getOrNull(index(id)) ?: return null; if (s.duration < VideoClip.LEAST) return null
-    val old = c.to - c.from; val n = min(old, s.duration); val from = (s.duration - n) / 2 / s.frame * s.frame; val k = n / old.toDouble(); val speed = min(c.speed, (n / VideoClip.LEAST.toDouble()).toFloat())
+    val old = c.to - c.from; val n = min(old, s.duration); val from = (s.duration - n) / 2 / s.frame * s.frame; val speed = min(c.speed, (n / VideoClip.LEAST.toDouble()).toFloat())
     val d = c.copy(file = s.file, from = from, to = from + n, speed = speed, levels = emptyList(), slope = null, turns = 0, flip = false, zoom = 1f, cx = 0.5f, cy = 0.5f).clamped()
-    // Lo que va con él, en el mismo momento; si ahora dura menos, se encoge lo que cae en él. Lo que sigue sobre los de detrás dura allí lo mismo.
-    fun at(t: Long) = from + ((t - c.from) * k).roundToLong().coerceIn(0, max(0, n - 1))
-    val shorter = (d.length / c.length.toDouble()).coerceAtMost(1.0)
-    /** Del tiempo contado desde que aparece algo puesto en [at] al de ahora. */
-    fun warp(at: Long, t: Long): Long { if (shorter == 1.0) return t; val mine = min(t.toDouble(), max(0.0, (c.to - at) / c.speed.toDouble())); return (mine * shorter + (t - mine)).roundToLong() }
-    fun long(at: Long, l: Long) = if (l == VideoSpan.ENDLESS) l else max(VideoClip.LEAST, warp(at, l))
+    val w = ClipSwap(c, d); val k = w.k; fun at(t: Long) = w.at(t)
+    fun long(at: Long, l: Long) = w.long(at, l)
     /** Los recortados con su trozo siguen sin verse; del que asoma por delante queda lo que se veía. */
     fun line(x: VideoCaption): VideoCaption { if (x.clip != id) return x; if (x.at >= c.to) return x.copy(at = d.to + ((x.at - c.to) * k).roundToLong()); if (x.at >= c.from) return x.copy(at = at(x.at), length = long(x.at, x.length))
         val seen = x.length - ((c.from - x.at) / c.speed.toDouble()).roundToLong(); if (seen >= SLACK) return x.copy(at = from, length = long(c.from, seen))
@@ -210,7 +216,7 @@ fun VideoEdit.swapped(id: Int, s: VideoSource, was: VideoSource? = null): VideoE
 
     val form = if (shape != null || was == null || clips.size < 2 || clips[0].id != id) shape else kept(if (c.turns % 2 == 1) was.height / was.width.toDouble() else was.width / was.height.toDouble(), s.width / s.height.toDouble())
     return copy(clips = clips.map { if (it.id == id) d else it }, shape = form, tops = tops.map { if (it.on == id) it.copy(at = at(it.at)) else it },
-        layers = layers?.let { l -> VideoLayers.clean(l.page, l.spans.map { if (it.clip == id) it.copy(at = at(it.at), length = long(it.at, it.length), motion = it.motion?.let { m -> m.copy(keys = m.keys.map { q -> q.copy(at = warp(it.at, q.at)) }) }) else it }) },
+        layers = layers?.let { l -> VideoLayers.clean(l.page, l.spans.map { if (it.clip == id) w.span(it) else it }) },
         captions = captions?.let { l -> VideoCaptions.clean(l.lines.map(::line), l.style) })
 }
 /** La forma de la lista que más se parece a [was], tumbada o de pie como ella; null, la del primero, si [now] ya es igual. */

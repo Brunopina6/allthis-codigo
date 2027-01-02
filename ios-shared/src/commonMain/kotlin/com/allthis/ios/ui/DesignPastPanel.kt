@@ -68,7 +68,7 @@ private fun Small(i: DesignItem, images: (String) -> ImageBitmap?) = Box(Modifie
 }
 
 @Composable
-private fun PastRow(i: DesignItem, what: String, more: String?, says: String, tag: String, images: (String) -> ImageBitmap?, on: Boolean = false, onClick: (() -> Unit)?) = Row(
+private fun PastRow(i: DesignItem, what: String, more: String?, says: String, tag: String, images: (String) -> ImageBitmap?, on: Boolean = false, /** En su línea y entero. */ told: String? = null, onClick: (() -> Unit)?) = Row(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.md)).background(if (on) AllThisColors.SageContainer else AllThisColors.Surface).heightIn(min = 52.dp)
         .then(if (onClick == null) Modifier.semantics(mergeDescendants = true) { contentDescription = says } else Modifier.pressable(onClick = onClick).semantics(mergeDescendants = true) { contentDescription = says; role = Role.Button }).padding(horizontal = 8.dp, vertical = 4.dp).testTag(tag),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -76,6 +76,7 @@ private fun PastRow(i: DesignItem, what: String, more: String?, says: String, ta
     Small(i, images)
     Column(Modifier.weight(1f).clearAndSetSemantics {}) {
         Text(what, style = MaterialTheme.typography.bodyMedium, color = if (on) AllThisColors.SageDeep else AllThisColors.Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (told != null) Text(told, style = MaterialTheme.typography.bodySmall, color = if (on) AllThisColors.SageDeep else AllThisColors.InkSoft)
         if (more != null) Text(more, style = MaterialTheme.typography.bodySmall, color = if (on) AllThisColors.SageDeep else AllThisColors.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     if (onClick != null) Icon(AllThisIcons.Undo, null, tint = AllThisColors.InkSoft, modifier = Modifier.size(20.dp))
@@ -83,29 +84,29 @@ private fun PastRow(i: DesignItem, what: String, more: String?, says: String, ta
 
 /** Un aviso de lo que se acaba de hacer. Solo vale mientras el historial ([now]) siga siendo el de entonces: después ya no sería cierto. */
 private class Said(val at: Any, val text: String)
-private const val LATE = "Ese paso ya no está guardado. No ha cambiado nada."
+internal const val LATE = "Ese paso ya no está guardado. No ha cambiado nada."
 
 private fun DesignItem.words() = if (kind == DesignKind.TEXT) "«${Designs.cut(text.replace('\n', ' '), 40)}»" else null
 
-/** Lo que se ha hecho en una capa. Tocar un paso la deja como quedó entonces. [now]: el historial del proyecto. [back]: falso si ese paso ya no se puede usar. */
+/** Lo que se ha hecho en una capa. Tocar un paso la deja como quedó entonces. [now]: el historial del proyecto. [same]: qué decir de un paso que se ve igual que ahora; null si algo más era distinto. [tell]: qué más se dice de un paso, escrito y hablado. [back]: null si se ha hecho; si no, qué decir. */
 @Composable
-internal fun PastPanel(id: String, layer: Int, steps: List<ItemStep>, now: () -> Any, back: (DesignItem) -> Boolean) {
+internal fun PastPanel(id: String, layer: Int, steps: List<ItemStep>, now: () -> Any, same: (ItemStep) -> String? = { "Igual que ahora" }, tell: (ItemStep) -> Pair<String, String>? = { null }, note: String = "", back: (ItemStep) -> String?) {
     var said by remember(layer) { mutableStateOf<Said?>(null) }; rememberDesignArts(remember(steps) { DesignPage(96, 96, items = steps.map { it.item }) })
-    DesignHint(said?.takeIf { it.at === now() }?.text ?: if (steps.size < 2) "Aquí verás los cambios que hagas en esta capa." else "Toca un paso para volver a él. Las demás capas no cambian.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-pasado-que"))
+    DesignHint(said?.takeIf { it.at === now() }?.text ?: if (steps.size < 2) "Aquí verás los cambios que hagas en esta capa." else "Toca un paso para volver a él. Las demás capas no cambian.$note", Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-pasado-que"))
     if (steps.size < 2) return
     var all by remember(layer) { mutableStateOf(false) }; val l = if (all) steps else steps.take(SHOWN); val images = oldPictures(id, l.map { it.item })
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        l.forEachIndexed { n, s -> val words = s.item.words(); val which = "Paso ${steps.size - n} de ${steps.size}: ${s.what}" + (words?.let { ". Dice $it" } ?: "")
-            if (n == 0) PastRow(s.item, s.what, listOfNotNull("Así está ahora", words).joinToString(" · "), "$which. Así está ahora", "diseno-pasado-0", images, on = true, onClick = null)
-            else if (ItemPast.changes(s.item, steps[0].item).isEmpty()) PastRow(s.item, s.what, listOfNotNull("Igual que ahora", words).joinToString(" · "), "$which. Igual que ahora", "diseno-pasado-$n", images, onClick = null)
-            else PastRow(s.item, s.what, words, "$which. Volver aquí", "diseno-pasado-$n", images) { val ok = back(s.item); said = Said(now(), if (ok) "Hecho. Con Deshacer vuelve como estaba." else LATE) } }
+        l.forEachIndexed { n, s -> val told = tell(s); val words = s.item.words(); val which = "Paso ${steps.size - n} de ${steps.size}: ${s.what}" + (words?.let { ". Dice $it" } ?: "") + (told?.let { ". ${it.second}" } ?: ""); val equal = if (ItemPast.changes(s.item, steps[0].item).isEmpty()) same(s) else null
+            if (n == 0) PastRow(s.item, s.what, listOfNotNull("Así está ahora", words).joinToString(" · "), "$which. Así está ahora", "diseno-pasado-0", images, on = true, told = told?.first, onClick = null)
+            else if (equal != null) PastRow(s.item, s.what, listOfNotNull(equal, words).joinToString(" · "), "$which. $equal", "diseno-pasado-$n", images, told = told?.first, onClick = null)
+            else PastRow(s.item, s.what, words, "$which. Volver aquí", "diseno-pasado-$n", images, told = told?.first) { val why = back(s); said = Said(now(), why ?: "Hecho. Con Deshacer vuelve como estaba.") } }
     }
     if (l.size < steps.size) SubtleButton("Ver los ${steps.size - l.size} anteriores", { all = true }, Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp).testTag("diseno-pasado-todos"))
 }
 
 /** Las capas que se quitaron, para volver a ponerlas sin deshacer lo demás. */
 @Composable
-internal fun GonePanel(id: String, gone: List<GoneItem>, room: Boolean, now: () -> Any, bring: (GoneItem) -> Boolean) {
+internal fun GonePanel(id: String, gone: List<GoneItem>, room: Boolean, now: () -> Any, tell: (GoneItem) -> Pair<String, String>? = { null }, /** Null si se ha puesto; si no, o si hay algo más que contar, qué decir. */ bring: (GoneItem) -> String?) {
     var said by remember(id) { mutableStateOf<Said?>(null) }
     said?.takeIf { it.at === now() }?.let { DesignHint(it.text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("diseno-quitadas-hecho")) }
     if (gone.isEmpty()) return
@@ -115,7 +116,7 @@ internal fun GonePanel(id: String, gone: List<GoneItem>, room: Boolean, now: () 
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Quitadas", style = MaterialTheme.typography.titleSmall, color = AllThisColors.Ink, modifier = Modifier.padding(start = 8.dp, top = 8.dp).semantics { heading() })
         Text(if (room) "Toca una para volver a ponerla. Lo demás no cambia." else "No caben más capas. Quita alguna para recuperar otra.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(start = 8.dp).testTag("diseno-quitadas-que"))
-        if (room) gone.forEachIndexed { n, g -> PastRow(g.item, if (g.item.kind == DesignKind.TEXT) "Texto" else g.item.title(), g.item.words(), "Recuperar ${names[n + 1]}", "diseno-quitada-$n", images) { val ok = bring(g); said = Said(now(), if (ok) "${g.item.title()}: recuperado. Con Deshacer se vuelve a quitar." else LATE) } }
+        if (room) gone.forEachIndexed { n, g -> PastRow(g.item, if (g.item.kind == DesignKind.TEXT) "Texto" else g.item.title(), g.item.words(), "Recuperar ${names[n + 1]}" + (tell(g)?.let { ". ${it.second}" } ?: ""), "diseno-quitada-$n", images, told = tell(g)?.first) { val why = bring(g); said = Said(now(), why ?: "${g.item.title()}: recuperado. Con Deshacer se vuelve a quitar.") } }
         if (gone.size == ItemPast.GONE) Text("Se ofrecen las ${ItemPast.GONE} últimas. Para las de antes, usa Deshacer.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(start = 8.dp))
     }
 }

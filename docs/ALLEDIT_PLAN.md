@@ -442,7 +442,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Letras, pegatinas y formas | **Hecho**: 13 letras y hasta 10 propias; 282 pegatinas, 188 iconos | — |
 | Biblioteca de fondos, texturas, marcos | **Hecho en el PC**: 19 luces y texturas, 16 marcos de foto, 39 fondos hechos y 33 motivos, «Mi estilo» para logos, letras y estilos; recortes, fotos y fondos propios guardados (M6) | Probarlo en el iPhone; marco de página en Diseño, sin decidir |
 | Guardar con capas para seguir | **Hecho** dentro de la app: el proyecto se reabre entero | Un archivo con las capas para llevárselo a otro iPhone. Formato de Photoshop: investigar |
-| Historial | **Hecho en el PC** en Foto y Diseño: ver qué se hizo en cada capa, volver una capa atrás sin tocar las demás y recuperar las quitadas | En Vídeo; hasta 100 pasos |
+| Historial | **Hecho en el PC** en Foto, Diseño y Vídeo: ver qué se hizo en cada capa, volver una capa atrás sin tocar las demás y recuperar las quitadas. En Vídeo vuelve también cuándo se ve y cómo se mueve | Hasta 100 pasos; los vídeos de encima y los subtítulos no tienen historial propio; el iPhone |
 
 ### 5.2 Entregas
 
@@ -452,7 +452,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. Bien en el simulador (53107253173) en Foto, sin la búsqueda automática. Girar, reflejar y enderezar la foto nueva, en el PC (2-ene). **Falta:** el iPhone | M1 |
 | **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano; perspectiva con mandos y esquinas. Bien en el simulador (53107253173). **Falta:** el iPhone | Color y perspectiva de la foto; sombras |
 | **M4** | **Hecho en el PC (1-ene):** pincel de clonar, con recuperar y con mandos. Bien en el simulador (53107253173). **Falta:** el iPhone | Trazos |
-| **M5** | **Hecho en el PC (1-ene):** historial por capa, recuperar las quitadas y archivo `.alledit` con capas para llevárselo, en Foto y Diseño. `.alledit`, bien en el simulador (53107253173). **Falta:** en Vídeo; el iPhone | Historial del proyecto; va junto a la entrega F3 |
+| **M5** | **Hecho en el PC (1-ene):** historial por capa, recuperar las quitadas y archivo `.alledit` con capas para llevárselo, en Foto y Diseño. `.alledit`, bien en el simulador (53107253173). Historial por capa en Vídeo, en el PC (2-ene). **Falta:** `.alledit` en Vídeo; el iPhone | Historial del proyecto; va junto a la entrega F3 |
 | **M6** | **Hecho en el PC (1-ene):** collage repartido solo; recortes, fotos y fondos propios guardados para otros montajes; más fondos, texturas y marcos. Bien en el simulador (53107253173). **Falta:** el iPhone | Plantillas, huecos, «Mi estilo» |
 
 En todas: el original no se toca, se guarda, se deshace, y lo exportado sale igual que la vista previa. Capturas a 320 y 430, con letra al 100 y al 200 %, y con fotos ficticias.

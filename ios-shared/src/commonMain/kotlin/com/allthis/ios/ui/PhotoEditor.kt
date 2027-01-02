@@ -442,10 +442,10 @@ fun PhotoEditorScreen(id: String, onTemplates: () -> Unit = {}, onBack: () -> Un
                                 layers.done(); val h = project.history; val r = lightFor(project, h.current, x)
                                 if (live != null || project.history != h || layerView.selected != setOf(x.id)) Result.failure(IllegalStateException("Has cambiado algo mientras se comparaba, así que no se ha puesto. Púlsalo otra vez si la quieres.")) else r
                             },
-                            past = { PastPanel(id, item.id, remember(project.history, item.id) { ItemPast(trail()).of(item.id) }, { project.history }) { s -> layers.done(); keeps(s).also { if (it) { layers.edit { i -> i.back(s) }; layers.done() } } } })
+                            past = { PastPanel(id, item.id, remember(project.history, item.id) { ItemPast(trail()).of(item.id) }, { project.history }) { s -> layers.done(); if (!keeps(s.item)) LATE else { layers.edit { i -> i.back(s.item) }; layers.done(); null } } })
                     }
                     "varios" -> ManyPanel(sheet, layers.base(), layerView.selected, used, { f -> layers.now(f) }, { f -> layers.edit(f = f) }, { f -> layers.put(f(layers.base())) }, layers::done, layers::duplicate) { layers.remove(); if (layerView.selected.isEmpty()) tab = "" }
-                    "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false) }, { i, up -> layers.now { it.order(i, up) } }, gone = { GonePanel(id, gone, !layers.full, { project.history }) { g -> layers.done(); keeps(g.item) && layers.bring(g) } }) { i -> layers.lock(setOf(i)) }
+                    "capas" -> LayersPanel(sheet, layerView.selected, { layers.pick(it, whole = false) }, { i, up -> layers.now { it.order(i, up) } }, gone = { GonePanel(id, gone, !layers.full, { project.history }) { g -> layers.done(); if (keeps(g.item) && layers.bring(g)) null else LATE } }) { i -> layers.lock(setOf(i)) }
                     "dibujar" -> { val on = sketch?.let { it.goes(project.history, 0) && it.strokes.isNotEmpty() } == true; PenPanel(sheet, layerView.pen, used, on, { layerView.pen = it }) { go(""); if (on) { layers.drop(); layerView.selected = setOfNotNull(layers.base().items.lastOrNull()?.id); layerView.tool = ItemTool.CONTENT }; sketch = null } }
                     "guardados" -> KeptPanel(!bringing && !layers.full) { c -> go(""); com.allthis.ios.data.PhotoBacks.paste(id, c, main) }
                     "logos" -> LogosPanel(!bringing && !layers.full) { l -> go(""); com.allthis.ios.data.PhotoBacks.logo(id, l, main) }
