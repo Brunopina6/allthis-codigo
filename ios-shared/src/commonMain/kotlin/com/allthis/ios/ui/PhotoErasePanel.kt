@@ -165,7 +165,7 @@ internal fun ErasePanel(p: PhotoProject, e: PhotoEdit, v: EraseView, get: () -> 
         fun to(a: Float, b: Float) { val (m, n) = view.toPhoto(a, b); onView(v.copy(at = m.coerceIn(0f, 1f) to n.coerceIn(0f, 1f), note = null)) }
         EditorSlider("Izquierda o derecha", x, 0f..1f, pct(x), 0.5f, "editor-borrar-x", { to(it, y) }, {}, reset = null, step = 0.01f)
         EditorSlider("Arriba o abajo", y, 0f..1f, pct(y), 0.5f, "editor-borrar-y", { to(x, it) }, {}, reset = null, step = 0.01f)
-        SubtleButton(if (tool == EraseTool.UNMARK) "Desmarcar aquí" else "Marcar aquí", { val dot = ZoneStroke(ZoneStroke.at(v.at.first, v.at.second), size, 0f, tool == EraseTool.UNMARK).clamped(); onView(if (v.marks.size >= ZoneStroke.LIMIT) v.copy(note = CROWDED) else v.copy(marks = v.marks + dot, note = null)) }, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("editor-borrar-aqui"), icon = AllThisIcons.Add) }
+        SubtleButton(if (tool == EraseTool.UNMARK) "Desmarcar aquí" else "Marcar aquí", { val (m, n) = view.toPhoto(x, y); val dot = ZoneStroke(ZoneStroke.at(m.coerceIn(0f, 1f), n.coerceIn(0f, 1f)), size, 0f, tool == EraseTool.UNMARK).clamped(); onView(if (v.marks.size >= ZoneStroke.LIMIT) v.copy(note = CROWDED) else v.copy(marks = v.marks + dot, note = null)) }, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("editor-borrar-aqui"), icon = AllThisIcons.Add) }
     tell("Copia de lo que hay alrededor: va bien en cielo, agua, paredes, hierba o arena. Si el hueco corta una cara, unas letras, una curva grande o un dibujo regular, se nota. No reconoce lo que había detrás. En fotos muy grandes, un hueco enorme puede quedar algo menos nítido. El original no cambia.", "editor-borrar-limite")
 }
 
@@ -186,7 +186,7 @@ internal fun EraseOverlay(p: PhotoProject, e: PhotoEdit, img: ImageBitmap, v: Er
         var on = dab(down.position); while (on) { val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break; if (c.pressed && c.positionChanged() && !dab(c.position)) on = false; c.consume(); if (!c.pressed) break }
         if (!how.busy) say(how.copy(note = if (full) CROWDED else null)); if (full) { finger = null; rest() }
     } finally { finger = null; back.busy = false } } }) {
-        val f = finger; val o = f ?: if (v.hands && !v.busy) view.toView(v.at.first, v.at.second).let { (x, y) -> Offset(x * size.width, y * size.height) } else null
+        val f = finger; val o = f ?: if (v.hands && !v.busy) view.seenAt(v.at).let { (x, y) -> Offset(x * size.width, y * size.height) } else null
         clipRect { if (o != null) ring(o, view.radius(v.brush(view), o.x / size.width, o.y / size.height) * size.width) }; if (f != null) magnify(img, f)
     }
 }

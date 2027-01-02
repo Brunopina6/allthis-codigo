@@ -1,5 +1,13 @@
 # Progreso
 
+## 2-ene-2027 · Fotomontaje: pintar sin arrastrar, al recortar y en las zonas (en el PC)
+- **Recorrido:** en «Recortar» (Foto, Diseño y Vídeo) y en el pincel de «Zonas y fondo» (Foto), «Pintar con mandos». Dos deslizadores llevan un círculo por la foto y «Pintar aquí» o «Borrar aquí» deja un punto. Cada punto se deshace aparte. El dedo sigue pintando igual.
+- **Al recortar, con la foto ampliada,** la foto se mueve sola para que el círculo no se pierda de vista, y «Acercar» va hacia él.
+- **Corregido de paso en «Borrar» y «Clonar»:** si se recortaba la foto después de colocar el círculo, el punto podía caer fuera de lo que se ve.
+- **Revisión independiente:** ningún fallo serio, uno medio y cuatro menores, corregidos. Los arreglos no tienen una segunda revisión.
+- **Pruebas:** nueve clases, 155 pruebas, bien; cinco son nuevas. Capturas a 320 y 430, con letra al 100 y al 200 %. Compilación de iOS (iPhone y simulador), sin errores.
+- **Límites:** el lazo sigue siendo solo con el dedo. El arreglo de «Borrar» y «Clonar» no tiene prueba propia. No se ha probado con VoiceOver ni en un iPhone.
+
 ## 2-ene-2027 · Fotomontaje: clonar y borrar en las fotos puestas encima (en el PC)
 - **Recorrido:** en Foto, Diseño o Vídeo se toca una foto puesta encima → «Foto» → «Retocar la foto». Se abre sola, entera, con «Borrar» y «Clonar», los mismos pinceles y mandos que la foto principal. «Ver la original» compara. «Usar los retoques» la deja en su sitio, con su recorte, su luz y su tamaño. Se deshace.
 - **Después** se puede corregir desde donde se dejó, con «Corregir los retoques», o volver a la foto original con «Quitar los retoques».

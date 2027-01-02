@@ -67,8 +67,8 @@ internal enum class ZoneTool(val label: String, val get: (PhotoZone) -> Float, v
     BLUR("Desenfoque", { it.blur }, { copy(blur = it) }, 0f..1f)
 }
 
-/** Con qué se pinta. [size]: null, el que va bien con lo que se ve. [move]: el dedo no pinta, coloca la foto puesta en la zona. */
-internal data class BrushView(val size: Float? = null, val soft: Float = 0.5f, val erase: Boolean = false, val move: Boolean = false) {
+/** Con qué se pinta. [size]: null, el que va bien con lo que se ve. [move]: el dedo no pinta, coloca la foto puesta en la zona. [hands]: se pinta con mandos en [at], un punto de la foto. */
+internal data class BrushView(val size: Float? = null, val soft: Float = 0.5f, val erase: Boolean = false, val move: Boolean = false, val hands: Boolean = false, val at: Pair<Float, Float> = 0.5f to 0.5f) {
     fun moves(z: PhotoZone?) = move && z?.photo != null && z.acts
 }
 private enum class Pen(val label: String, val tag: String) { PAINT("Pintar", "editor-pincel-pintar"), ERASE("Borrar", "editor-pincel-borrar"), MOVE("Mover la foto", "editor-pincel-mover") }
@@ -83,6 +83,9 @@ internal class FindUi {
 }
 
 private const val WHITE = 0xFFFFFFFFL
+
+/** Cabe otro trazo y, para borrar, hay algo que quitar. */
+private fun PhotoZone.takes(erase: Boolean) = strokes.size < ZoneStroke.LIMIT && !(erase && strokes.isEmpty() && !kind.found)
 
 internal fun PhotoEdit.with(n: Int, z: PhotoZone) = copy(zones = zones.mapIndexed { i, o -> if (i == n) z else o })
 
@@ -131,6 +134,11 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
         val size = brush.size ?: view.brush(); if (!brush.moves(z)) {
         EditorSlider("Tamaño del pincel", size, ZoneStroke.THIN..ZoneStroke.MAX, "${(size * 200).roundToInt()} %", size, "editor-pincel-tamano", { onBrush(brush.copy(size = it)) }, {}, reset = null)
         EditorSlider("Borde del pincel", brush.soft, 0f..1f, "${(brush.soft * 100).roundToInt()} %", 0.5f, "editor-pincel-suave", { onBrush(brush.copy(soft = it)) }, {}, reset = null)
+        val (bx, by) = view.seenAt(brush.at)
+        fun spot(a: Float, b: Float) = view.toPhoto(a, b).let { (u, v) -> u.coerceIn(0f, 1f) to v.coerceIn(0f, 1f) }
+        BrushHands(brush.hands, bx, by, brush.erase, "editor-pincel", z.takes(brush.erase), { onBrush(brush.copy(hands = it, at = if (it) spot(0.5f, 0.5f) else brush.at)) }, { a, b -> onBrush(brush.copy(at = spot(a, b))) }) {
+            // Donde se ve el círculo, aunque después se haya recortado la foto.
+            val (u, v) = spot(bx, by); set(z.copy(strokes = z.strokes + ZoneStroke(ZoneStroke.at(u, v), size, brush.soft, brush.erase).clamped())); commit() }
         }
     }
     Text(if (brush.moves(z) && paints) "Arrastra la foto puesta para colocarla. Con dos dedos cambias su tamaño."
@@ -143,7 +151,7 @@ internal fun ZonesPanel(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: (I
         else if (z.ground) (if (brush.erase) "Borra lo pintado para que vuelva a verse la foto nueva." else "Pinta para recuperar tu foto donde quieras.")
         else if (z.photo != null && z.kind.found) "${names[n]}: " + if (z.invert) "se ve otra foto en el fondo. Pinta para recuperar la tuya, o elige Borrar para que se vea más de la otra." else "se ve otra foto en su sitio. Pinta para que se vea más, o elige Borrar para recuperar la tuya."
         else if (z.kind.found && z.changes) "${names[n]}: " + if (z.invert) "actúa en el fondo. Pinta para quitar el efecto, o elige Borrar para ponerlo." else "pinta en la foto lo que falte, o elige Borrar para quitar lo que sobre."
-        else if (z.strokes.isEmpty() && !z.kind.found) { if (brush.erase) "${names[n]}: aún no hay nada que borrar. Elige Pintar." else "${names[n]}: pinta en la foto con el dedo." }
+        else if (z.strokes.isEmpty() && !z.kind.found) { if (brush.erase) "${names[n]}: aún no hay nada que borrar. Elige Pintar." else if (brush.hands) "${names[n]}: lleva el círculo a su sitio con los mandos y toca «Pintar aquí»." else "${names[n]}: pinta en la foto con el dedo." }
         else if (!z.acts) (if (z.kind.found) "Mueve un mando para que se note la selección." else "Mueve un mando para que se note lo pintado.") else if (z.invert) "${names[n]}: actúa fuera de lo pintado. Pinta para quitar el efecto, o elige Borrar para devolverlo." else "${names[n]}: sigue pintando, o elige Borrar para quitar.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = Modifier.padding(horizontal = 24.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("editor-zona-elegida"))
     val oval = z.kind == ZoneKind.OVAL
     // Lo más pedido, en un toque. Si la zona ya tiene ajustes propios se respetan: el fondo va en otra.
@@ -212,7 +220,7 @@ internal fun ZonesOverlay(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: 
                     return@awaitEachGesture
                 }
                 // Pinta el primer dedo; los demás no cuentan. Un toque deja un punto.
-                val n0 = at; val z0 = zones[n0]; val maker = StrokeMaker(p.width, p.height, pen.size ?: see.brush(), pen.soft, pen.erase); if (z0.strokes.size >= ZoneStroke.LIMIT || pen.erase && z0.strokes.isEmpty() && !z0.kind.found) return@awaitEachGesture
+                val n0 = at; val z0 = zones[n0]; val maker = StrokeMaker(p.width, p.height, pen.size ?: see.brush(), pen.soft, pen.erase); if (!z0.takes(pen.erase)) return@awaitEachGesture
                 // Si otro dedo deshace, quita la zona o mueve un mando, manda eso: el trazo se queda donde iba.
                 var last = get(); back.busy = true
                 fun dab(o: Offset): Boolean { if (get() != last) return false; finger = o; val (x, y) = see.toPhoto(o.x / size.width, o.y / size.height); if (maker.add(x, y)) { last = last.with(n0, z0.copy(strokes = z0.strokes + maker.strokes).clamped()); put(last) }; return true }
@@ -249,7 +257,8 @@ internal fun ZonesOverlay(p: PhotoProject, e: PhotoEdit, chosen: Int, onChoose: 
             }
             val c = at(view.toView(z.x, z.y)); drawCircle(Color.Black.copy(alpha = 0.5f), (if (on) 10 else 8).dp.toPx(), c); drawCircle(Color.White, (if (on) 8 else 6).dp.toPx(), c); if (!on) drawCircle(Color.Black.copy(alpha = 0.6f), 4.dp.toPx(), c)
         }
-            finger?.let { f -> val r = view.radius(brush.size ?: view.brush(), f.x / size.width, f.y / size.height) * size.width; drawCircle(Color.Black.copy(alpha = 0.45f), r, f, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, f, style = Stroke(1.5.dp.toPx())) }
+            val hand = e.zones.getOrNull(n)?.takeIf { brush.hands && n >= e.cover && it.kind.painted && !brush.moves(it) }?.let { at(view.seenAt(brush.at)) }
+            (finger ?: hand)?.let { f -> ring(f, view.radius(brush.size ?: view.brush(), f.x / size.width, f.y / size.height) * size.width) }
         }
     }
 }

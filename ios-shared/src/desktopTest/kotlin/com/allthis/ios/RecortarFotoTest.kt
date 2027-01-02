@@ -12,6 +12,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import com.allthis.ios.data.*
+import com.allthis.ios.ui.CutDesk
+import com.allthis.ios.ui.CutTool
 import com.allthis.ios.ui.DesignDraw
 import com.allthis.ios.ui.DesignExport
 import com.allthis.ios.ui.DesignExportRequest
@@ -185,6 +187,33 @@ class RecortarFotoTest {
         onNodeWithContentDescription("Volver", substring = true).performClick(); waitForIdle(); toca("recorte-seguir"); assertTrue(hay("recorte")); onNodeWithContentDescription("Volver", substring = true).performClick(); waitForIdle(); toca("recorte-salir"); espera("diseno-lienzo"); assertEquals(d, disco(d.id)); assertTrue(File(DesignProjects.dir(d.id)).list()!!.none { it.startsWith("corte-") })
     } }
 
+    private fun SkikoComposeUiTest.pon(t: String, v: Float) { onNodeWithTag(t).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(v) }; waitForIdle() }
+    /** Los de una fila que se desliza: antes, el panel arriba del todo. */
+    private fun SkikoComposeUiTest.chip(t: String) { onNodeWithTag("recorte-panel").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -9_000f) }; waitForIdle(); toca(t) }
+    @Test fun conMandosSinArrastrar() { val d = diseno(); en(Screen.Design(d.id)) {
+        elige(); abreRecorte(); chip("recorte-borrar"); toca("recorte-mandos"); assertTrue(!puede("recorte-aqui"), "no hay nada que borrar"); onNodeWithTag("recorte-ayuda").assertTextContains("Aún no hay nada que borrar", substring = true); chip("recorte-pintar"); pon("recorte-x", 0.3f); pon("recorte-y", 0.4f); pon("recorte-suave", 0f); pon("recorte-tamano", 0.1f); assertTrue(!puede("recorte-deshacer"), "colocar el círculo no es un paso")
+        toca("recorte-aqui"); assertTrue(puede("recorte-usar")); pon("recorte-x", 0.7f); toca("recorte-aqui"); chip("recorte-borrar"); pon("recorte-tamano", 0.03f); toca("recorte-aqui"); toca("recorte-deshacer"); toca("recorte-rehacer")
+        // Ampliada, la foto sigue al círculo y se pinta en el mismo sitio.
+        val c = punto(0.5f, 0.5f); onNodeWithTag("recorte-dibujo").performTouchInput { down(0, c - Offset(20f, 0f)); down(1, c + Offset(20f, 0f)); repeat(6) { advanceEventTime(16); updatePointerBy(0, Offset(-20f, 0f)); updatePointerBy(1, Offset(20f, 0f)); move() }; up(0); up(1) }; waitForIdle(); assertTrue(puede("recorte-alejar"))
+        chip("recorte-pintar"); pon("recorte-tamano", 0.05f); pon("recorte-x", 0.1f); pon("recorte-y", 0.9f); toca("recorte-aqui")
+        // Con el lazo no hay círculo que llevar.
+        chip("recorte-h-lasso"); assertTrue(!hay("recorte-mandos") && !hay("recorte-aqui")); chip("recorte-h-brush"); assertTrue(hay("recorte-aqui")); toca("recorte-usar"); espera("diseno-lienzo")
+        val m = PhotoCuts.read(DesignProjects.path(d.id, disco(d.id).page.item(1)!!.cut!!))!!; assertEquals(1f, m.at(0.3, 0.4), 0.03f); assertEquals(0f, m.at(0.7, 0.4), 0.03f); assertEquals(1f, m.at(0.77, 0.4), 0.03f); assertEquals(1f, m.at(0.1, 0.9), 0.03f); assertEquals(0f, m.at(0.5, 0.4), 0.03f)
+    } }
+
+    @Test fun elCirculoNoSePierdeDeVista() { val d = CutDesk("x", diseno().page.item(1)!!); d.stop(); d.shot = androidx.compose.ui.graphics.ImageBitmap(10, 9); d.view = PageZoom.whole(400f, 360f, 1000f, 900f)
+        fun sitio() = d.view!!.let { it.x + d.spot.first * it.width to it.y + d.spot.second * it.height }
+        fun seVe() = sitio().let { (x, y) -> x in -0.5f..400.5f && y in -0.5f..360.5f }
+        d.hands(true); assertEquals(0.5f, d.spot.first, 0.001f); d.aim(0.1f, 0.9f); val antes = sitio()
+        // Ampliar con el botón va hacia el círculo, y volver lo deja entero.
+        repeat(4) { d.near(1.6f); assertTrue(seVe()) }; assertEquals(antes.first, sitio().first, 1f); assertEquals(antes.second, sitio().second, 1f); d.aim(0.9f, 0.1f); assertTrue(seVe(), "la foto sigue al círculo")
+        // Con dos dedos sí se puede perder: al pintar vuelve a la vista.
+        d.view = d.view!!.zoom(1f, dx = 9_000f, dy = -9_000f); assertTrue(!seVe()); d.dab(); assertTrue(seVe()); assertEquals(1, d.now.strokes.size); repeat(5) { d.near(1 / 1.6f) }; assertEquals(1f, d.view!!.scale)
+        // A medias no se cuela: ni con un trazo del dedo ni con algo en marcha.
+        d.live = d.now; d.dab(); assertEquals(1, d.now.strokes.size); d.live = null; d.start(com.allthis.ios.ui.CutJob.INVERT); d.dab(); assertEquals(1, d.now.strokes.size); d.stop(); d.undo(); d.erase = true; d.dab(); assertTrue(d.now.blank && !d.canUndo)
+        // Con el lazo, el botón amplía por el centro, como siempre.
+        d.erase = false; d.tool = CutTool.LASSO; d.near(2f); assertEquals(-200f, d.view!!.x, 1f) }
+
     @Test fun eligiendoObjetosYSinSitio() { val d = diseno(); val a = ZoneArea.of(100, 90) { x, y -> if (x in 10..30 && y in 20..60) 1f else 0f }!!; val b = ZoneArea.of(100, 90) { x, y -> if (x in 60..80 && y in 20..60) 1f else 0f }!!; PhotoFinder.objects = { _, _ -> PhotoThings(listOf(a, b)) to null }
         en(Screen.Design(d.id)) { elige(); abreRecorte(); toca("recorte-buscar-object"); espera("editor-objeto-1"); toca("editor-objeto-0"); toca("editor-objeto-1"); toca("editor-objetos-usar"); waitUntil(timeoutMillis = 15_000) { puede("recorte-usar") }
             AppDisk.fakeSpace = null; val dir = File(DesignProjects.dir(d.id)); toca("recorte-usar"); espera("diseno-lienzo"); val m = PhotoCuts.read(DesignProjects.path(d.id, disco(d.id).page.item(1)!!.cut!!))!!; assertEquals(1f, m.at(0.2, 0.4)); assertEquals(1f, m.at(0.7, 0.4)); assertEquals(0f, m.at(0.45, 0.4)); assertEquals(1, dir.list()!!.count { it.startsWith("corte-") }) } }
@@ -222,7 +251,7 @@ class RecortarFotoTest {
     @Test fun capturas() { Assume.assumeTrue(System.getenv("SIN_CAPTURAS") == null); PhotoFinder.answer = { _, _ -> silueta to null }; PhotoFinder.objects = { _, _ -> PhotoThings(listOf(silueta, ZoneArea.of(100, 90) { x, y -> if (x in 5..15 && y in 6..18) 1f else 0f }!!)) to null }
         fun SkikoComposeUiTest.foto(n: String) { Thread.sleep(250); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onAllNodes(isRoot())[0].captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         for ((w, alto, letra, tema) in listOf(listOf(320, 568, 1f, "emerald"), listOf(430, 932, 1f, "obsidian"), listOf(320, 568, 2f, "sage"), listOf(430, 932, 2f, "emerald"))) { val n = "${w}_${((letra as Float) * 100).toInt()}"; val p = montaje(null)
-            en(Screen.PhotoProject(p.id), w as Int, alto as Int, letra, tema as String, 2f) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-cut"); foto("${n}_1_opcion"); toca("diseno-recortar"); espera("recorte"); nada("recorte-haciendo"); foto("${n}_2_vacio")
-                toca("recorte-buscar-object"); espera("editor-objeto-1"); toca("editor-objeto-1"); foto("${n}_3_objetos"); toca("editor-objetos-cancelar"); toca("recorte-buscar-person"); waitUntil(timeoutMillis = 15_000) { puede("recorte-usar") }; foto("${n}_4_persona"); toca("recorte-ver"); foto("${n}_5_como_queda"); toca("recorte-usar"); espera("editor-vista"); foto("${n}_6_montaje") } }
+            en(Screen.PhotoProject(p.id), w as Int, alto as Int, letra, tema as String, 2f) { espera("editor-vista"); irACapas(); toca("editor-capa-1"); toca("diseno-h-cut"); foto("${n}_1_opcion"); toca("diseno-recortar"); espera("recorte"); nada("recorte-haciendo"); foto("${n}_2_vacio"); toca("recorte-mandos"); pon("recorte-x", 0.5f); pon("recorte-y", 0.45f); toca("recorte-aqui"); foto("${n}_2_mandos"); toca("recorte-deshacer")
+                chip("recorte-buscar-object"); espera("editor-objeto-1"); toca("editor-objeto-1"); foto("${n}_3_objetos"); toca("editor-objetos-cancelar"); toca("recorte-buscar-person"); waitUntil(timeoutMillis = 15_000) { puede("recorte-usar") }; foto("${n}_4_persona"); toca("recorte-ver"); foto("${n}_5_como_queda"); toca("recorte-usar"); espera("editor-vista"); foto("${n}_6_montaje") } }
     }
 }

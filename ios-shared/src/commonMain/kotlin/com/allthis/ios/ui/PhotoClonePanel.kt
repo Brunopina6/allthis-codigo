@@ -106,9 +106,9 @@ internal fun ClonePanel(p: PhotoProject, e: PhotoEdit, v: CloneView, onView: (Cl
         EditorSlider(if (restores) "Izquierda o derecha" else "Destino: izquierda o derecha", tx, 0f..1f, pct(tx), 0.5f, "editor-clonar-destino-x", { to(it, ty) }, {}, reset = null, step = 0.01f)
         EditorSlider(if (restores) "Arriba o abajo" else "Destino: arriba o abajo", ty, 0f..1f, pct(ty), 0.5f, "editor-clonar-destino-y", { to(tx, it) }, {}, reset = null, step = 0.01f)
         SubtleButton(if (restores) "Recuperar aquí" else "Copiar aquí", {
-            val dot = listOf(ZoneStroke(ZoneStroke.at(v.to.first, v.to.second), v.brush(view), v.soft).clamped())
+            val (hx, hy) = view.toPhoto(tx, ty).let { (a, b) -> a.coerceIn(0f, 1f) to b.coerceIn(0f, 1f) }; val dot = listOf(ZoneStroke(ZoneStroke.at(hx, hy), v.brush(view), v.soft).clamped())
             if (restores) { val q = e.restoring(dot, p.width, p.height, false); if (q == null) onView(v.copy(note = CROWDED)) else { change(q.clamped().settled(e, p.width, p.height)); commit(); onView(v.copy(note = null)) } }
-            else { val set = v.fixed(e, p, v.to.first, v.to.second); val s = set.shift; if (s != null) {
+            else { val set = v.fixed(e, p, hx, hy); val s = set.shift; if (s != null) {
                 // Una distancia que no vale no se queda puesta.
                 val why = if (!PhotoClone.far(s.first, s.second)) SAME else if (!copies(s.first, s.second, dot, p.width, p.height)) OUT else null; val q = if (why == null) e.cloning(s.first, s.second, dot) else null
                 if (q == null) onView(v.copy(note = why ?: FULL)) else { change(q.clamped()); commit(); onView(set.copy(note = null)) } } }
@@ -170,7 +170,7 @@ internal fun CloneOverlay(p: PhotoProject, e: PhotoEdit, img: ImageBitmap, v: Cl
                 if (v.tool == CloneTool.PAINT) trail?.let { d -> val (x, y) = view.toPhoto(f.x / size.width, f.y / size.height); cross(at(x + d.first to y + d.second)) } }
             else if (f != null) cross(f)
             else if (v.from != null && (v.hands || v.tool == CloneTool.PAINT && v.shift == null)) cross(at(if (v.hands) v.cross!! else v.from))
-            if (v.hands && f == null) at(v.to).let { o -> ring(o, view.radius(v.brush(view), o.x / size.width, o.y / size.height) * size.width) }
+            if (v.hands && f == null) at(view.seenAt(v.to).let { (x, y) -> view.toPhoto(x, y) }).let { o -> ring(o, view.radius(v.brush(view), o.x / size.width, o.y / size.height) * size.width) }
         }
         if (f != null) magnify(img, f)
     }

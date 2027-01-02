@@ -229,13 +229,26 @@ class EditorPincelTest {
 
     @Test fun enLaFotoGiradaPintaBajoElDedo() { guarda(PhotoEdit(turns = 1, flip = true, zoom = 1.5f, exposure = 0f)); en { toca("editor-zona-nueva-brush"); arrastra(0.2f, 0.3f, 0.2f, 0f); val s = zonas[0].strokes[0]; val v = ZoneView(800, 600, h.current); val (x, y) = v.toView(s.points[0] / 10_000f, s.points[1] / 10_000f); assertEquals(0.2f, x, 0.02f); assertEquals(0.3f, y, 0.02f); val im = entera(h.current); assertTrue(im.en(0.3, 0.3) > 130 && im.en(0.8, 0.8) == 100) } }
 
+    @Test fun conMandosSinArrastrar() { guarda(PhotoEdit(turns = 1, flip = true, exposure = 0f)); en { toca("editor-zona-nueva-brush"); assertTrue(!hay("editor-pincel-x")); val pasos = h.states.size; toca("editor-pincel-borrar"); toca("editor-pincel-mandos"); onNodeWithTag("editor-pincel-aqui").assertIsNotEnabled(); toca("editor-pincel-pintar")
+        pon("editor-pincel-x", 0.25f); pon("editor-pincel-y", 0.7f); pon("editor-pincel-suave", 0f); assertTrue("Pintar aquí" in texto()); assertEquals(pasos, h.states.size, "colocar el círculo no cambia la foto"); toca("editor-pincel-aqui"); assertEquals(pasos + 1, h.states.size, "un punto es un paso")
+        // Con la foto girada y en espejo, cae donde se ve.
+        val s = zonas[0].strokes.single(); assertEquals(1, s.count); assertEquals(0f, s.soft); val (x, y) = ZoneView(800, 600, h.current).toView(s.points[0] / 10_000f, s.points[1] / 10_000f); assertEquals(0.25f, x, 0.01f); assertEquals(0.7f, y, 0.01f); val im = entera(h.current); assertTrue(im.en(0.25, 0.7) > 130); assertEquals(100, im.en(0.8, 0.2))
+        toca("editor-pincel-borrar"); toca("editor-pincel-aqui"); assertEquals(listOf(false, true), zonas[0].strokes.map { it.erase }); assertEquals(100, entera(h.current).en(0.25, 0.7)); onNodeWithTag("editor-deshacer").performClick(); waitForIdle(); assertEquals(listOf(s), zonas[0].strokes)
+        toca("editor-pincel-mandos"); assertTrue(!hay("editor-pincel-aqui")) } }
+
+    @Test fun conMandosTrasRecortarPintaDondeSeVe() = en { toca("editor-zona-nueva-brush"); toca("editor-pincel-mandos"); pon("editor-pincel-x", 0.05f); irAFoto("editar"); pon("editor-zoom", 3f); assertEquals(3f, h.current.zoom, 0.01f); irAFoto("zonas"); toca("editor-pincel-aqui"); val s = zonas[0].strokes.single()
+        val (x, y) = ZoneView(800, 600, h.current).toView(s.points[0] / 10_000f, s.points[1] / 10_000f); assertEquals(0f, x, 0.01f); assertEquals(0.5f, y, 0.01f); assertTrue(entera(h.current).en(0.01, 0.5) > 130) }
+
+    @Test fun conMandosTampocoCabenMas() { val l = azar(ZoneStroke.LIMIT); guarda(PhotoEdit(zones = listOf(pincel(*l.take(ZoneStroke.LIMIT - 1).toTypedArray())))); en { toca("editor-pincel-mandos"); toca("editor-pincel-aqui"); assertEquals(ZoneStroke.LIMIT, zonas[0].strokes.size); onNodeWithTag("editor-pincel-aqui").assertIsNotEnabled(); toca("editor-pincel-borrar"); onNodeWithTag("editor-pincel-aqui").assertIsNotEnabled(); assertTrue("lleno" in texto()) } }
+
     @Test fun llenoSeDice() { guarda(PhotoEdit(zones = listOf(pincel(*azar(ZoneStroke.LIMIT).toTypedArray())))); en { espera("editor-zona-elegida"); assertTrue("lleno" in lleva("editor-zona-elegida").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()); val antes = h; arrastra(0.3f, 0.5f, 0.3f, 0f); assertEquals(antes, h); assertTrue("Añade otro" in texto()); toca("editor-pincel-borrar"); assertTrue("tampoco para borrar" in texto()) } }
 
     @Test fun cabeYSeCaptura() {
         guarda(PhotoEdit(zones = listOf(pincel(raya(0.2f, 0.3f, 0.7f, 0.6f, 0.06f, 0.5f), raya(0.6f, 0.2f, 0.6f, 0.9f, 0.05f, 0.8f))))); val mal = mutableListOf<String>()
         fun SkikoComposeUiTest.foto(n: String) { waitForIdle(); Thread.sleep(400); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         for ((w, a) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) en(w, a, l, px = 2f) { val n = "${w}_letra${(l * 100).toInt()}"; onNodeWithTag("editor-zonas-dibujo").performTouchInput { down(Offset(width * 0.3f, height * 0.7f)) }; foto("pincel_dedo_$n"); onNodeWithTag("editor-zonas-dibujo").performTouchInput { up() }
-            for (t in listOf("editor-zona-nueva-brush", "editor-pincel-pintar", "editor-pincel-borrar", "editor-pincel-tamano")) { val b = lleva(t).fetchSemanticsNode(); if (b.boundsInRoot.height < 88 || b.boundsInRoot.width < b.size.width - 1) mal += "$n $t: ${b.boundsInRoot} de ${b.size}" }; foto("pincel_$n") }
+            for (t in listOf("editor-zona-nueva-brush", "editor-pincel-pintar", "editor-pincel-borrar", "editor-pincel-tamano")) { val b = lleva(t).fetchSemanticsNode(); if (b.boundsInRoot.height < 88 || b.boundsInRoot.width < b.size.width - 1) mal += "$n $t: ${b.boundsInRoot} de ${b.size}" }; foto("pincel_$n")
+            toca("editor-pincel-mandos"); pon("editor-pincel-x", 0.3f); for (t in listOf("editor-pincel-mandos", "editor-pincel-x", "editor-pincel-y", "editor-pincel-aqui")) { val b = lleva(t).fetchSemanticsNode(); if (b.boundsInRoot.height < 88 || b.boundsInRoot.width < b.size.width - 1) mal += "$n $t: ${b.boundsInRoot} de ${b.size}" }; foto("pincel_mandos_$n") }
         for (t in IosThemes.all) en(tema = t.key, px = 2f) { foto("pincel_tema_${t.key}") }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))
     }

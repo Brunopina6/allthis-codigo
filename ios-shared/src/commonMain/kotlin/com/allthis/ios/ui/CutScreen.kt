@@ -143,6 +143,17 @@ internal class CutDesk(val id: String, val item: DesignItem) {
     /** Ya rodeado y sin marcar todavía: si AllThis se bloquea a la mitad, se marca al volver. */
     var ringed by mutableStateOf<List<Float>?>(null)
     var erase by mutableStateOf(false); var size by mutableStateOf(0.045f); var soft by mutableStateOf(0.3f)
+    /** Pintar con mandos, en [spot]: un punto de la foto, de 0 a 1. */
+    var hands by mutableStateOf(false); var spot by mutableStateOf(0.5f to 0.5f)
+    fun hands(on: Boolean) { val z = view; if (on && z != null) spot = ((z.vw / 2 - z.x) / z.width).coerceIn(0f, 1f) to ((z.vh / 2 - z.y) / z.height).coerceIn(0f, 1f); hands = on }
+    /** Con la foto ampliada, si el círculo se sale de la vista, la foto lo sigue. */
+    fun aim(x: Float, y: Float) { spot = x to y; val z = view ?: return; val px = z.x + x * z.width; val py = z.y + y * z.height
+        if (px < 0 || py < 0 || px > z.vw || py > z.vh) view = z.zoom(1f, dx = z.vw / 2 - px, dy = z.vh / 2 - py) }
+    /** Nada a medias: se puede marcar. */
+    val ready get() = job == null && shot != null && !things.picking && !loose && ringed == null
+    fun dab() { if (!ready || live != null || erase && now.blank) return; /* Nunca fuera de la vista. */ aim(spot.first, spot.second); push(now.copy(strokes = now.strokes + ZoneStroke(ZoneStroke.at(spot.first, spot.second), size, soft, erase).clamped())) }
+    /** Acercar o alejar con los botones: con los mandos, hacia el círculo. */
+    fun near(by: Float) { val z = view ?: return; if (!hands || tool != CutTool.BRUSH) { view = z.zoom(by); return }; view = z.zoom(by, z.x + spot.first * z.width, z.y + spot.second * z.height); aim(spot.first, spot.second) }
     /** Ver solo lo que quedará, sin lo demás en tenue. */
     var result by mutableStateOf(false)
     var view by mutableStateOf<PageZoom?>(null)
@@ -289,8 +300,8 @@ private fun CutTools(d: CutDesk) = Row(Modifier.fillMaxWidth().horizontalScroll(
     val free = d.job == null && d.shot != null && !d.things.picking; val z = d.view
     EditorAction(AllThisIcons.Undo, "Deshacer", d::undo, Modifier.testTag("recorte-deshacer"), enabled = free && d.canUndo)
     EditorAction(AllThisIcons.Undo, "Rehacer", d::redo, Modifier.testTag("recorte-rehacer"), enabled = free && d.canRedo, mirrored = true)
-    EditorAction(Icons.Outlined.ZoomOut, "Alejar", { d.view = z?.zoom(1 / 1.6f) }, Modifier.testTag("recorte-alejar"), enabled = free && z != null && z.scale > 1f)
-    EditorAction(Icons.Outlined.ZoomIn, "Acercar", { d.view = z?.zoom(1.6f) }, Modifier.testTag("recorte-acercar"), enabled = free && z != null && z.scale < PageZoom.MOST)
+    EditorAction(Icons.Outlined.ZoomOut, "Alejar", { d.near(1 / 1.6f) }, Modifier.testTag("recorte-alejar"), enabled = free && z != null && z.scale > 1f)
+    EditorAction(Icons.Outlined.ZoomIn, "Acercar", { d.near(1.6f) }, Modifier.testTag("recorte-acercar"), enabled = free && z != null && z.scale < PageZoom.MOST)
     Toggle("Ver cómo queda", d.result, "recorte-ver") { d.result = !d.result }
 }
 
@@ -321,10 +332,13 @@ private fun CutPanel(d: CutDesk, modifier: Modifier, whole: () -> Unit) = Column
     ToolChips(listOf(false, true), d.erase, { if (it) (if (lasso) "Quitar" else "Borrar") else if (lasso) "Añadir" else "Pintar" }, { if (it) "recorte-borrar" else "recorte-pintar" }, { d.erase = it })
     val empty = d.now.blank && d.live == null
     Text(if (lasso) (if (d.erase) "Rodea con el dedo lo que sobre. Al soltar, se cierra solo." else "Rodea con el dedo lo que quieras conservar. Al soltar, se cierra solo.")
+        else if (d.hands && d.erase && d.now.blank) "Aún no hay nada que borrar. Elige Pintar."
+        else if (d.hands) "Lleva el círculo a su sitio con los mandos y toca «" + (if (d.erase) "Borrar" else "Pintar") + " aquí». El dedo sigue pintando."
         else if (empty) "Pinta con el dedo lo que quieras conservar" + (if (PhotoFinder.available) ", o deja que el iPhone lo busque." else ".") else if (d.erase) "Pasa el dedo por lo que sobre. Con dos dedos acercas la foto." else "Pasa el dedo por lo que falte. Con dos dedos acercas la foto.", style = MaterialTheme.typography.bodySmall, color = AllThisColors.InkSoft, modifier = soft.testTag("recorte-ayuda"))
     if (!lasso) {
         EditorSlider("Tamaño del pincel", d.size, ZoneStroke.MIN..0.15f, thick(d.size), d.size, "recorte-tamano", { d.size = it }, {}, reset = null, step = if (d.size < 0.0099f) 0.001f else 0.005f)
         EditorSlider("Borde del pincel", d.soft, 0f..1f, "${(d.soft * 100).roundToInt()} %", 0.3f, "recorte-suave", { d.soft = it }, {}, reset = null, step = 0.05f)
+        BrushHands(d.hands, d.spot.first, d.spot.second, d.erase, "recorte", d.ready && !(d.erase && d.now.blank), d::hands, d::aim, if (d.size < 0.0099f) 0.002f else 0.01f, d::dab)
     }
     if (d.item.cut != null) SubtleButton("Quitar el recorte y ver la foto entera", whole, Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).testTag("recorte-quitar"), enabled = d.job == null)
 }
@@ -355,7 +369,7 @@ private fun CutCanvas(d: CutDesk, modifier: Modifier) = Box(modifier.padding(hor
     val back = LocalBackOverrides.current; var finger by remember(d) { mutableStateOf<Offset?>(null) }
     Canvas(Modifier.fillMaxSize().testTag("recorte-dibujo").semantics { contentDescription = "La foto que se recorta. Con un dedo se marca; con dos se acerca." }.pointerInput(d) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false); if (d.job != null || d.things.picking || d.shot == null || d.loose || d.ringed != null) return@awaitEachGesture
+            val down = awaitFirstDown(requireUnconsumed = false); if (!d.ready) return@awaitEachGesture
             val s0 = d.now; val tool = d.tool; val loop = mutableListOf<Float>(); var last = Offset.Unspecified; val maker = StrokeMaker(d.photo.width, d.photo.height, d.size, d.soft, d.erase); var began = false; /* Con el borde, un dedo mueve la foto. */ var pinch = tool == CutTool.EDGE; var far = 0f; val near = 24.dp.toPx()
             fun dab(o: Offset) { val z = d.view ?: return
                 finger = o; if (tool == CutTool.LASSO) { if (last != Offset.Unspecified && (o - last).getDistance() < 3) return; last = o; loop += (o.x - z.x) / z.width; loop += (o.y - z.y) / z.height; d.loop = loop.toList(); return }
@@ -395,9 +409,9 @@ private fun CutCanvas(d: CutDesk, modifier: Modifier) = Box(modifier.padding(hor
             if (l.size >= 4) { val p = Path().apply { for (i in 0 until l.size / 2) { val x = z.x + l[i * 2] * z.width; val y = z.y + l[i * 2 + 1] * z.height; if (i == 0) moveTo(x, y) else lineTo(x, y) } }
             val o = Offset(z.x + l[0] * z.width, z.y + l[1] * z.height); val e = Offset(z.x + l[l.size - 2] * z.width, z.y + l.last() * z.height); val dots = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
             roundJoins(); for ((c, t) in listOf(Color.Black.copy(alpha = 0.55f) to 4.dp.toPx(), Color.White to 2.dp.toPx())) { drawPath(p, c, style = Stroke(t, join = StrokeJoin.Round, cap = StrokeCap.Round)); drawLine(c, e, o, t, pathEffect = dots) } }
-            tip?.takeIf { d.tool == CutTool.BRUSH }?.let { f -> val r = d.size * max(z.width, z.height); drawCircle(Color.Black.copy(alpha = 0.45f), r, f, style = Stroke(3.dp.toPx())); drawCircle(Color.White, r, f, style = Stroke(1.5.dp.toPx())) }
+            tip?.takeIf { d.tool == CutTool.BRUSH }?.let { f -> ring(f, d.size * max(z.width, z.height)) }
         }
-        photo(whole); marks(whole, finger)
+        photo(whole); marks(whole, finger ?: if (d.hands && !d.things.picking) Offset(whole.x + d.spot.first * whole.width, whole.y + d.spot.second * whole.height) else null)
         // La lupa: lo que tapa el dedo, más grande, en la esquina donde no está.
         finger?.let { f -> val r = minOf(56.dp.toPx(), size.width * 0.22f, size.height * 0.3f); val gap = 8.dp.toPx(); val c = Offset(if (f.x < r * 2 + gap * 5 && f.y < r * 2 + gap * 5) size.width - r - gap else r + gap, r + gap)
             val near = PageZoom(whole.vw, whole.vh, whole.iw, whole.ih, whole.scale * LENS, c.x - (f.x - whole.x) * LENS, c.y - (f.y - whole.y) * LENS)
