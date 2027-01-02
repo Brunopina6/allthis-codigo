@@ -427,7 +427,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Máscara con pincel | **Hecho en el PC**, también en las capas, con pincel fino y lupa | Alternativa al dedo para VoiceOver |
 | Recorte libre con el dedo | **Hecho en el PC**: lazo | — |
 | Pelo y bordes finos | **Parcial.** A mano: meter o sacar el borde, suavizarlo y limpiar el color del fondo viejo | Pelo automático: investigar |
-| Cambiar fondo | **Hecho en el PC**: transparente, color, desenfocado u otra foto, sin mover lo de encima | Girar, reflejar o enderezar la foto nueva |
+| Cambiar fondo | **Hecho en el PC**: transparente, color, desenfocado u otra foto, sin mover lo de encima. La foto nueva se gira, se refleja y se endereza | Verlo en el simulador y en el iPhone |
 | Cambiar una foto y dejar todo igual | **Hecho**: conserva marco, sitio y efectos; el recorte viejo se quita y se avisa | — |
 | Varias fotos, tamaño, giro, posición | **Hecho**: hasta 100 capas, con guías y conjuntos | — |
 | Contorno, sombra, desenfoque, opacidad | **Hecho** en capas, siguiendo la silueta del recorte | — |
@@ -449,7 +449,7 @@ próxima IPA. Sin servicios de pago ni envío de fotos. **Nada de esta lista se 
 | Entrega | Contenido | Se apoya en |
 |---|---|---|
 | **M1** | **Hecho en el PC (31-dic):** recortar una foto puesta encima, en Diseño, foto y vídeo: persona, objeto, sujeto o pincel; máscara siempre editable; copiarla y pegarla en otra foto, vídeo o diseño. Bien en el simulador (53107253173) en Foto, sin la búsqueda automática. **Falta:** el iPhone | Zonas, trazos y objetos de la foto; capas |
-| **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. Bien en el simulador (53107253173) en Foto, sin la búsqueda automática. **Falta:** el iPhone; girar o reflejar la foto nueva | M1 |
+| **M2** | **Hecho en el PC (31-dic):** lazo con el dedo; borde hacia dentro o fuera, suave y sin el color del fondo antiguo; pincel fino con lupa; cambiar la foto de abajo sin perder el montaje. Bien en el simulador (53107253173) en Foto, sin la búsqueda automática. Girar, reflejar y enderezar la foto nueva, en el PC (2-ene). **Falta:** el iPhone | M1 |
 | **M3** | **Hecho en el PC (31-dic):** luz y color por capa; sombra tumbada, de apoyo y reflejo, a mano; perspectiva con mandos y esquinas. Bien en el simulador (53107253173). **Falta:** el iPhone | Color y perspectiva de la foto; sombras |
 | **M4** | **Hecho en el PC (1-ene):** pincel de clonar, con recuperar y con mandos. Bien en el simulador (53107253173). **Falta:** el iPhone | Trazos |
 | **M5** | **Hecho en el PC (1-ene):** historial por capa, recuperar las quitadas y archivo `.alledit` con capas para llevárselo, en Foto y Diseño. `.alledit`, bien en el simulador (53107253173). **Falta:** en Vídeo; el iPhone | Historial del proyecto; va junto a la entrega F3 |

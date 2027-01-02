@@ -160,6 +160,10 @@ private suspend fun PhotoCases.matched() {
 private suspend fun PhotoCases.swapped() {
     val name = "foto de abajo cambiada"; val p = project(lab.photo(1200, 900)); val f = PhotoProjects.bringBack(p.id, lab.photo(1000, 1000, other = true)).getOrThrow(); val base = PhotoLayers.of(PhotoEdit(), p.width, p.height).box(0.5, 0.5, 0xFFC820C8)
     val (e, _) = GroundPlace.put(PhotoEdit(layers = base), f)!!; val q = p.edited(e); val c = picture(name, q) ?: return
+    // La misma, girada a la derecha y en espejo; y enderezada, que llena hasta las esquinas.
+    fun posed(f: ZonePhoto) = p.edited(GroundPlace.put(PhotoEdit(layers = base), f)!!.first)
+    val side = posed(f.turned(true).mirrored()); picture("foto de abajo, girada y en espejo", side)?.let { corners("foto de abajo, girada y en espejo", it, "YGBR") }; alike("foto de abajo, girada y en espejo", side)
+    val lean = posed(f.copy(straighten = 20f)); picture("foto de abajo, enderezada", lean)?.let { colours("foto de abajo, enderezada", it, 14, Triple("arriba a la izquierda, sin salirse", 0.001 to 0.001, dark), Triple("arriba a la derecha, el azul", 0.999 to 0.001, listOf(255, 40, 40, 200)), Triple("abajo a la izquierda, el verde", 0.001 to 0.999, listOf(255, 40, 160, 40)), Triple("abajo a la derecha, sin salirse", 0.999 to 0.999, dark)) }; alike("foto de abajo, enderezada", lean)
     corners(name, c, "YBGR"); colours(name, c, 14, Triple("lo que iba encima sigue", 0.5 to 0.5, listOf(255, 200, 32, 200)), Triple("la nueva llena el marco", 0.5 to 0.02, dark)); tell(PhotoProjects.intact(p), "$name: la original no cambia"); alike(name, q)
 }
 

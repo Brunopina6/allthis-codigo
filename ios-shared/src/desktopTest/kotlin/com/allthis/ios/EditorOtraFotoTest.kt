@@ -146,7 +146,7 @@ class EditorOtraFotoTest {
     /** La vista y el trozo al 100 % son lo que se exporta, también con una foto grande que se lee de su copia. */
     @Test fun laVistaEsLoQueSeExporta() {
         val q = foto(3200, 2400, ::sucio); p = q; val f = trae(archivo(4000, 3000) { x, y -> sucio(x / 8, y / 8) })
-        for ((e, z) in listOf(PhotoEdit() to de(f), PhotoEdit(turns = 1, zoom = 2f) to de(f.copy(zoom = 1.6f, cx = 0.2f)).copy(blur = 0.3f, warmth = 0.4f), PhotoEdit(flip = true, straighten = 12f, aspect = "1:1") to de(f, false))) {
+        for ((e, z) in listOf(PhotoEdit() to de(f), PhotoEdit(turns = 1, zoom = 2f) to de(f.copy(zoom = 1.6f, cx = 0.2f)).copy(blur = 0.3f, warmth = 0.4f), PhotoEdit(flip = true, straighten = 12f, aspect = "1:1") to de(f, false), PhotoEdit() to de(f.copy(turns = 1, flip = true, straighten = 14f, cx = 0.3f)))) {
             val con = e.copy(zones = listOf(z)); val big = dibuja(con, q); val o = AppDisk.temp() + "/v.png"; val plan = PhotoGeometry.plan(3200, 2400, con); val w = PhotoGeometry.around(plan.width / 3, plan.height / 4, 300, 200, plan.width, plan.height, plan.zones!!.reach)
             assertNull(PhotoProjects.renderClose(q, con, w, o)); val c = ImageIO.read(File(o)); val x0 = plan.width / 3 - w.x; val y0 = plan.height / 4 - w.y
             for (x in x0 until x0 + 300 step 3) for (y in y0 until y0 + 200 step 3) assertTrue(cerca(c.rgb(x, y), big.rgb(w.x + x, w.y + y), 2), "$e $x $y ${c.rgb(x, y)} ${big.rgb(w.x + x, w.y + y)}")
@@ -165,6 +165,45 @@ class EditorOtraFotoTest {
         assertEquals(3f, n.zoom); assertTrue(abs(centro(g).first - centro(n).first) < 1e-4 && abs(centro(g).second - centro(n).second) < 1e-4)
         assertEquals(5f, f.moved(0f, 0f, 90f, r).zoom); assertEquals(ZonePhoto("fondo-1.jpg", 9, 9), ZonePhoto("fondo-1.jpg", 9, 9, Float.NaN, Float.NaN, Float.NaN).clamped())
     }
+
+    /** Girada y en espejo sale lo mismo que con el archivo ya girado y reflejado; y cada botón hace eso con lo que se ve. */
+    @Test fun giradaYEnEspejo() {
+        fun gira(a: BufferedImage) = BufferedImage(a.height, a.width, BufferedImage.TYPE_INT_RGB).also { b -> for (y in 0 until a.height) for (x in 0 until a.width) b.setRGB(a.height - 1 - y, x, a.getRGB(x, y)) }
+        fun espejo(a: BufferedImage) = BufferedImage(a.width, a.height, BufferedImage.TYPE_INT_RGB).also { b -> for (y in 0 until a.height) for (x in 0 until a.width) b.setRGB(a.width - 1 - x, y, a.getRGB(x, y)) }
+        fun pon(a: BufferedImage) = File(AppDisk.temp(), "g-${System.nanoTime()}.png").also { ImageIO.write(a, "png", it) }.path.replace('\\', '/')
+        val ruta = mapa(900, 500); val base = ImageIO.read(File(ruta)); val f = trae(ruta)
+        for (t in 0..3) for (m in listOf(false, true)) { var b = base; repeat(t) { b = gira(b) }; if (m) b = espejo(b); val g = trae(pon(b))
+            val x = dibuja(PhotoEdit(zones = listOf(de(f.copy(turns = t, flip = m, zoom = 1.4f, cx = 0.2f, cy = 0.7f))))); val y = dibuja(PhotoEdit(zones = listOf(de(g.copy(zoom = 1.4f, cx = 0.2f, cy = 0.7f)))))
+            for (v in 0 until 600 step 23) for (u in 0 until 800 step 23) assertTrue(cerca(x.rgb(u, v), y.rgb(u, v), 2), "$t $m $u $v ${x.rgb(u, v)} ${y.rgb(u, v)}") }
+        // En un marco cuadrado, girar o reflejar la foto es girar o reflejar el resultado, también enderezada.
+        fun cuadro(z: ZonePhoto) = dibuja(PhotoEdit(aspect = "1:1", zones = listOf(PhotoZone(ZoneKind.BRUSH, invert = true, photo = z))))
+        for (z in listOf(f.copy(cx = 0.2f, zoom = 1.3f, cy = 0.9f), f.copy(turns = 1, flip = true, straighten = 20f, cx = 0.3f, cy = 0.8f, zoom = 1.5f), f.copy(turns = 3, straighten = -33f, cx = 0.9f))) { val a = cuadro(z); for ((n, q, w) in listOf(Triple("derecha", z.turned(true), gira(a)), Triple("izquierda", z.turned(false), gira(gira(gira(a)))), Triple("espejo", z.mirrored(), espejo(a)))) { val b = cuadro(q); for (v in 2 until a.height - 2 step 17) for (u in 2 until a.width - 2 step 17) assertTrue(cerca(b.rgb(u, v), w.rgb(u, v), 3), "$z $n $u $v ${b.rgb(u, v)} ${w.rgb(u, v)}") } }
+        val casi = f.copy(straighten = 12f, cx = 0.25f, cy = 0.5f); assertEquals(casi, casi.turned(true).turned(false)); assertEquals(casi, casi.mirrored().mirrored()); var v = casi.mirrored(); repeat(4) { v = v.turned(true) }; assertEquals(casi.mirrored(), v)
+    }
+
+    /** Con cualquier ángulo llena el marco, hasta las esquinas, y el dedo la lleva derecha por la pantalla. */
+    @Test fun enderezadaLlenaYSigueAlDedo() {
+        val verde = trae(archivo(900, 500) { _, _ -> 0x00C800 })
+        for (t in 0..1) for (g in listOf(-45f, -17f, -0.4f, 3f, 30f, 45f)) for ((x, y) in listOf(0f to 0f, 1f to 1f, 0.5f to 0.5f, 0f to 1f)) { val r = dibuja(PhotoEdit(zones = listOf(PhotoZone(ZoneKind.BRUSH, invert = true, photo = verde.copy(turns = t, straighten = g, cx = x, cy = y)))))
+            for (u in 0 until 800) for (v in listOf(0, 599)) assertTrue(cerca(r.rgb(u, v), listOf(0, 200, 0), 2), "$t $g $x $y $u $v ${r.rgb(u, v)}"); for (v in 0 until 600) for (u in listOf(0, 799)) assertTrue(cerca(r.rgb(u, v), listOf(0, 200, 0), 2), "$t $g $x $y $u $v ${r.rgb(u, v)}") }
+        val de = PhotoGeometry.plan(800, 600, PhotoEdit())
+        fun va(z: ZonePhoto, x: Double, y: Double) = com.allthis.ios.data.PhotoUnder(z, 800, 600, 0, 0, 800, 600).plan(de).let { it.a * x + it.c * y + it.tx to it.b * x + it.d * y + it.ty }
+        for (z in listOf(verde.copy(zoom = 3f), verde.copy(zoom = 3f, turns = 1, straighten = 30f), verde.copy(zoom = 3f, turns = 2, flip = true, straighten = -41f))) { val a = va(z, 300.0, 200.0); val b = va(z.moved(0.05f, -0.08f, 1f, 800f / 600), 300.0, 200.0); assertTrue(abs(b.first - a.first - 40) < 0.1 && abs(b.second - a.second + 48) < 0.1, "$z $a $b") }
+        // El sitio justo de cada punto: el de la misma foto ya girada y reflejada.
+        for (t in 0..3) for (m in listOf(false, true)) for ((x, y) in listOf(0.0 to 0.0, 900.0 to 500.0, 130.0 to 410.0)) { var q = x to y; var w = 900; var h = 500; repeat(t) { q = h - q.second to q.first; w = h.also { h = w } }; if (m) q = w - q.first to q.second
+            val a = va(verde.copy(turns = t, flip = m, zoom = 1.4f, cx = 0.2f, cy = 0.7f), x, y); val b = va(ZonePhoto(verde.file, w, h, 1.4f, 0.2f, 0.7f), q.first, q.second); assertTrue(abs(a.first - b.first) < 0.01 && abs(a.second - b.second) < 0.01, "$t $m $x $y $a $b") }
+        // Sin tocar nada de esto, la cuenta es la de siempre.
+        val p0 = com.allthis.ios.data.PhotoUnder(verde.copy(cx = 0.2f), 800, 600, 0, 0, 800, 600).plan(de); assertEquals(0.0, p0.b); assertEquals(0.0, p0.c); assertEquals(1.2, p0.a, 1e-6); assertEquals(1.2, p0.d, 1e-6); assertEquals(-56.0, p0.tx, 1e-3); assertEquals(0.0, p0.ty, 1e-3)
+        assertEquals(ZonePhoto("fondo-1.jpg", 9, 9, turns = 3, straighten = 45f), ZonePhoto("fondo-1.jpg", 9, 9, turns = -5, straighten = 400f).clamped()); assertEquals(0f, ZonePhoto("fondo-1.jpg", 9, 9, straighten = Float.NaN).clamped().straighten)
+    }
+
+    /** Los botones se guardan, se deshacen uno a uno, y una AllThis anterior no abre un proyecto que enseñaría mal. */
+    @Test fun girarReflejarYEnderezarEnLaPantalla() { val f = trae(mapa(900, 500)); guarda(PhotoEdit(zones = listOf(de(f)))); assertTrue(p.needs < 5)
+        for (q in listOf(f.copy(turns = 1), f.copy(flip = true), f.copy(straighten = 2f))) assertEquals(5, p.copy(history = p.history.push(PhotoEdit(zones = listOf(de(q))))).needs, "$q")
+        en { toca("editor-fondo-derecha"); assertEquals(1, zonas[0].photo!!.turns); toca("editor-fondo-espejo"); assertTrue(zonas[0].photo!!.flip); toca("editor-fondo-izquierda"); assertEquals(2, zonas[0].photo!!.turns)
+            lleva("editor-fondo-enderezar").performSemanticsAction(SemanticsActions.SetProgress) { it(12f) }; waitForIdle(); espero { waitForIdle(); zonas[0].photo!!.straighten == 12f }
+            val q = PhotoProjects.load(p.id).project!!; assertEquals(5, q.needs); assertEquals(0, q.history.current.turns)
+            repeat(4) { onNodeWithTag("editor-deshacer").performClick(); waitForIdle() }; espero { waitForIdle(); zonas[0].photo == f } } }
 
     /** Un archivo del proyecto no puede llevar fuera de su carpeta; si falta la foto, se dice y no se exporta nada. */
     @Test fun archivosRaros() {
@@ -302,7 +341,7 @@ class EditorOtraFotoTest {
         p = foto(1200, 900) { x, y -> if (area.at(x / 1200.0, y / 900.0) > 0.5f) 0xC06040 else sucio(x, y) }; val mal = mutableListOf<String>(); val f = trae(archivo(1600, 900) { x, y -> if (y < 600) 0x70B0E0 + (y / 6 shl 8) / 256 * 256 else 0x4C8A3C + (x / 40 % 2) * 0x080808 })
         fun SkikoComposeUiTest.saca(n: String) { waitForIdle(); Thread.sleep(700); waitForIdle(); File(out, "$n.png").writeBytes(Image.makeFromBitmap(onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes) }
         for ((w, a) in listOf(320 to 568, 430 to 932)) for (l in listOf(1f, 1.5f, 2f)) { guarda(PhotoEdit(zones = listOf(de(f)))); en(w, a, l, px = 2f) { val n = "${w}_letra${(l * 100).toInt()}"; fun mira(t: String) { val b = lleva(t).fetchSemanticsNode(); if (b.boundsInRoot.height < 88 || b.boundsInRoot.width < b.size.width - 1) mal += "$n $t: ${b.boundsInRoot} de ${b.size}" }
-            toca("editor-pincel-mover"); saca("otra_mover_$n"); mira("editor-fondo-quitar"); lleva("editor-fondo-zoom"); saca("otra_colocar_$n"); lleva("editor-zona-blur"); saca("otra_mandos_$n"); mira("editor-zona-rellenar") } }
+            toca("editor-pincel-mover"); saca("otra_mover_$n"); mira("editor-fondo-quitar"); lleva("editor-fondo-espejo"); saca("otra_girar_$n"); for (b in listOf("izquierda", "derecha", "espejo")) mira("editor-fondo-$b"); lleva("editor-fondo-zoom"); saca("otra_colocar_$n"); lleva("editor-zona-blur"); saca("otra_mandos_$n"); mira("editor-zona-rellenar") } }
         PhotoPicker.hold = true; Device.photo = mapa(80, 60); guarda(PhotoEdit(zones = listOf(PhotoZone(ZoneKind.SUBJECT, warmth = 0.1f, area = area)))); for (l in listOf(1f, 2f)) en(320, 568, l, px = 2f) { val b = lleva("editor-zona-fondo-foto").fetchSemanticsNode(); if (b.boundsInRoot.height < 88) mal += "foto $l ${b.boundsInRoot}"; saca("otra_atajos_320_letra${(l * 100).toInt()}"); toca("editor-zona-fondo-foto"); lleva("editor-fondo-llegando"); saca("otra_llegando_320_letra${(l * 100).toInt()}"); toca("editor-fondo-cancelar") }
         guarda(PhotoEdit(zones = listOf(de(f)))); for (t in IosThemes.all) en(tema = t.key, px = 2f) { toca("editor-pincel-mover"); lleva("editor-fondo-zoom"); saca("otra_tema_${t.key}") }
         assertTrue(mal.isEmpty(), mal.joinToString("\n"))

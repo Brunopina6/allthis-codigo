@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.allthis.core.designsystem.component.SubtleButton
+import com.allthis.core.designsystem.icon.AllThisIcons
 import com.allthis.core.designsystem.theme.AllThisColors
 import com.allthis.ios.data.PhotoBacks
 import com.allthis.ios.data.PhotoPicker
@@ -59,6 +60,12 @@ internal fun BackPlace(f: ZonePhoto, ratio: Float, busy: Boolean, set: (ZonePhot
         SubtleButton("Cambiar la foto", onOther, Modifier.heightIn(min = 48.dp).testTag("editor-fondo-otra"), enabled = !busy)
         SubtleButton("Quitar la foto", onRemove, Modifier.heightIn(min = 48.dp).testTag("editor-fondo-quitar"))
     }
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        SubtleButton("Girar a la izquierda", { set(f.turned(false)); commit() }, Modifier.heightIn(min = 48.dp).testTag("editor-fondo-izquierda"), icon = AllThisIcons.Undo)
+        SubtleButton("Girar a la derecha", { set(f.turned(true)); commit() }, Modifier.heightIn(min = 48.dp).testTag("editor-fondo-derecha"), icon = AllThisIcons.Refresh)
+        SubtleButton("Espejo", { set(f.mirrored()); commit() }, Modifier.heightIn(min = 48.dp).testTag("editor-fondo-espejo"), icon = AllThisIcons.Swap)
+    }
+    EditorSlider("Enderezar", f.straighten, -45f..45f, "${signed(f.straighten.roundToInt())}°", 0f, "editor-fondo-enderezar", { set(f.copy(straighten = it).clamped()) }, commit, step = 1f)
     EditorSlider("Ampliar la foto", f.zoom, 1f..ZonePhoto.MAX, "${(f.zoom * 100).roundToInt()} %", 1f, "editor-fondo-zoom", { set(f.moved(0f, 0f, it / f.zoom, ratio)) }, commit)
     // Si por ese lado no sobra nada, no hay nada que mover: se dice.
     val (w, h) = f.span(ratio); val roomX = w - 1 > 0.001f; val roomY = h - 1 > 0.001f

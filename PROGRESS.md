@@ -1,5 +1,13 @@
 # Progreso
 
+## 2-ene-2027 · Fotomontaje: girar, reflejar y enderezar la foto nueva de fondo (en el PC)
+- **Qué hay:** al poner otra foto de fondo o dentro de una zona, «Girar a la izquierda», «Girar a la derecha», «Espejo» y «Enderezar», hasta 45° a cada lado. En Foto.
+- **Siempre llena el marco,** hasta las esquinas y con cualquier ángulo: al enderezar se amplía lo justo. El dedo la lleva derecha por la pantalla aunque esté inclinada.
+- **Proyectos:** los de antes se abren igual. Uno con la foto girada, reflejada o enderezada pide esta versión, porque una AllThis anterior la enseñaría mal.
+- **Pruebas:** `EditorOtraFotoTest` 26, `CambiarFotoTest` 13 y `CasosDeFotoTest`, bien; antes de retocar los textos y las pruebas, también `ClonarTest` 29 y `FotoCapasTest` 21. Compilación de iOS (iPhone y simulador), sin errores. Dos casos nuevos para el simulador, sin ejecutar allí.
+- **Capturas** a 320 y 430, con la letra al 100, 150 y 200 %: los botones enseñan el texto entero.
+- **Límites:** con dos dedos se amplía, pero no se gira. En un marco que no es cuadrado, al girar un cuarto de vuelta la parte que se ve es parecida, no idéntica. Sin ver en un iPhone.
+
 ## 2-ene-2027 · iPhone simulado: pasa todo, con las 14 plantillas
 - **Ejecución** [53252810771](https://github.com/Brunopina6/allthis-codigo/actions/runs/53252810771) sobre `e17c7542`, sin IPA: 1.400 comprobaciones bien, 0 mal y 8 sin probar. Pasan las 14 pruebas de pantalla.
 - **Plantillas:** las 14 coinciden con la vista previa y suenan, con planos de un segundo. En «Antes y después» ya se comprueban sus letras.

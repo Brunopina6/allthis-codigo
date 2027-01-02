@@ -10,28 +10,46 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sin
 
 // Editor de fotos, bloque 2e: otra foto dentro de una zona, sobre todo de fondo. Se coloca sobre lo que se ve, ya recortado y girado:
 // llena siempre el marco y no se mueve al recortar la foto de delante. El color y el filtro de toda la foto también le llegan.
 
-/** La copia [file] de la carpeta del proyecto, de [w] × [h]. [zoom], de 1 (llena el marco) a 5; [cx] y [cy], qué parte se ve si sobra. */
+/**
+ * La copia [file] de la carpeta del proyecto, de [w] × [h]. [zoom], de 1 (llena el marco) a 5; [cx] y [cy], qué parte se ve si sobra, a lo ancho y a lo
+ * alto de la foto ya puesta de pie. Se coloca en este orden: [turns] cuartos de vuelta a la derecha, espejo de lado ([flip]) y [straighten] grados a la derecha.
+ */
 @Serializable
-data class ZonePhoto(val file: String, val w: Int, val h: Int, val zoom: Float = 1f, val cx: Float = 0.5f, val cy: Float = 0.5f) {
+data class ZonePhoto(val file: String, val w: Int, val h: Int, val zoom: Float = 1f, val cx: Float = 0.5f, val cy: Float = 0.5f, val turns: Int = 0, val flip: Boolean = false, val straighten: Float = 0f) {
     fun clamped(): ZonePhoto {
         fun ok(v: Float, lo: Float, hi: Float, or: Float) = if (v.isNaN()) or else v.coerceIn(lo, hi)
-        return copy(zoom = ok(zoom, 1f, MAX, 1f), cx = ok(cx, 0f, 1f, 0.5f), cy = ok(cy, 0f, 1f, 0.5f))
+        return copy(zoom = ok(zoom, 1f, MAX, 1f), cx = ok(cx, 0f, 1f, 0.5f), cy = ok(cy, 0f, 1f, 0.5f), turns = ((turns % 4) + 4) % 4, straighten = ok(straighten, -45f, 45f, 0f).let { if (it in -0.01f..0.01f) 0f else it })
     }
     /** Un archivo del proyecto no puede apuntar fuera de su carpeta. */
     val safe: Boolean get() = w > 0 && h > 0 && file.startsWith(PREFIX) && file.substringAfterLast('.') in PhotoFormats.extensions && file.substringBeforeLast('.').all { it.isLetterOrDigit() || it == '-' }
 
-    /** Lo que mide la foto, contando en anchos y en altos del marco ([ratio]: su ancho entre su alto). De 1 no baja. */
-    fun span(ratio: Float): Pair<Float, Float> { val r = w.toFloat() / h / ratio; return max(1f, r) * zoom to max(1f, 1 / r) * zoom }
+    /** Girada, en espejo o enderezada: una AllThis anterior la enseñaría mal. */
+    val posed: Boolean get() = turns != 0 || flip || straighten != 0f
+    /** Un cuarto de vuelta en la pantalla. Lo que se ve sigue siendo la misma parte, hasta donde deja el marco. */
+    fun turned(right: Boolean) = copy(turns = turns + (if (right != flip) 1 else -1), cx = if (right) 1 - cy else cy, cy = if (right) cx else 1 - cx).clamped()
+    /** El espejo de lo que se ve. */
+    fun mirrored() = copy(flip = !flip, straighten = -straighten, cx = 1 - cx).clamped()
+
+    /** El hueco que tiene que llenar la foto, a lo ancho y a lo alto de ella, para un marco de [fw] × [fh]: enderezada, es mayor que el marco. */
+    internal fun room(fw: Double, fh: Double): Pair<Double, Double> { val t = straighten * PI / 180; val c = cos(t); val s = abs(sin(t)); return fw * c + fh * s to fw * s + fh * c }
+    /** Lo que mide la foto, contando en anchos y en altos de ese hueco ([ratio]: el ancho del marco entre su alto). De 1 no baja. */
+    fun span(ratio: Float): Pair<Float, Float> { val (a, b) = room(ratio.toDouble(), 1.0); val r = (if (turns % 2 == 0) w.toFloat() / h else h.toFloat() / w) / (a / b).toFloat(); return max(1f, r) * zoom to max(1f, 1 / r) * zoom }
     /** Sigue al dedo, [dx] y [dy] en partes del marco, y cambia de tamaño sin mover lo que hay en el centro. */
     fun moved(dx: Float, dy: Float, by: Float, ratio: Float): ZonePhoto {
         val n = copy(zoom = zoom * by).clamped(); val (w0, h0) = span(ratio); val (w1, h1) = n.span(ratio)
         fun go(c: Float, d: Float, a: Float, b: Float) = if (b - 1 < 0.001f) c else ((((a - 1) * c + 0.5f) / a) * b - 0.5f - d) / (b - 1)
-        return n.copy(cx = go(cx, dx, w0, w1), cy = go(cy, dy, h0, h1)).clamped()
+        // El dedo va por la pantalla; lo que sobra se cuenta a lo largo de la foto.
+        val t = straighten * PI / 180; val (a, b) = room(ratio.toDouble(), 1.0); val x = dx * ratio; val u = ((x * cos(t) + dy * sin(t)) / a).toFloat(); val v = ((dy * cos(t) - x * sin(t)) / b).toFloat()
+        return n.copy(cx = go(cx, u, w0, w1), cy = go(cy, v, h0, h1)).clamped()
     }
 
     companion object { const val PREFIX = "fondo-"; const val MAX = 5f }
@@ -44,8 +62,16 @@ interface PixelRows { fun row(y: Int, out: IntArray) }
 data class PhotoUnder(val photo: ZonePhoto, val fullW: Int, val fullH: Int, val x: Int, val y: Int, val w: Int, val h: Int, val path: String = "", val srcW: Int = photo.w, val srcH: Int = photo.h) {
     fun window(x: Int, y: Int, w: Int, h: Int) = copy(x = this.x + x, y = this.y + y, w = w, h = h)
     /** Píxeles del resultado por cada uno de la foto. */
-    val scale: Double get() = photo.clamped().span(fullW.toFloat() / fullH).first * fullW.toDouble() / srcW
-    fun plan(of: RenderPlan): RenderPlan { val p = photo.clamped(); val k = scale; return RenderPlan(k, 0.0, 0.0, k, -(srcW * k - fullW) * p.cx - x, -(srcH * k - fullH) * p.cy - y, w, h, of.color, of.tone) }
+    val scale: Double get() = photo.clamped().let { p -> p.span(fullW.toFloat() / fullH).first * p.room(fullW.toDouble(), fullH.toDouble()).first / (if (p.turns % 2 == 0) srcW else srcH) }
+    fun plan(of: RenderPlan): RenderPlan {
+        val p = photo.clamped(); val k = scale; val (rw, rh) = p.room(fullW.toDouble(), fullH.toDouble()); val t = p.straighten * PI / 180; val cos = cos(t); val sin = sin(t); val even = p.turns % 2 == 0
+        // Dónde queda el centro de la foto, desde el centro del marco y a lo largo de ella.
+        val dx = ((if (even) srcW else srcH) * k - rw) * (0.5 - p.cx); val dy = ((if (even) srcH else srcW) * k - rh) * (0.5 - p.cy)
+        // Los cuartos de vuelta, en números justos; después el espejo y al final los grados.
+        val m = when (p.turns) { 0 -> listOf(1, 0, 0, 1); 1 -> listOf(0, 1, -1, 0); 2 -> listOf(-1, 0, 0, -1); else -> listOf(0, -1, 1, 0) }; val f = if (p.flip) -1 else 1
+        val a = k * (cos * f * m[0] - sin * m[1]); val b = k * (sin * f * m[0] + cos * m[1]); val c = k * (cos * f * m[2] - sin * m[3]); val d = k * (sin * f * m[2] + cos * m[3])
+        return RenderPlan(a, b, c, d, cos * dx - sin * dy + fullW / 2.0 - (a * srcW + c * srcH) / 2 - x, sin * dx + cos * dy + fullH / 2.0 - (b * srcW + d * srcH) / 2 - y, w, h, of.color, of.tone)
+    }
 }
 
 /** Esta zona, con [f] en lugar de lo que hay en ella. Los ajustes que tuviera eran para lo de antes; entre una foto y otra, se quedan. */
