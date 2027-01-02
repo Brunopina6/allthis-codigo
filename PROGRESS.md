@@ -6,6 +6,7 @@
 - **Proyectos:** los de antes se abren igual. Uno con la foto girada, reflejada o enderezada pide esta versión, porque una AllThis anterior la enseñaría mal.
 - **Pruebas:** `EditorOtraFotoTest` 26, `CambiarFotoTest` 13 y `CasosDeFotoTest`, bien; antes de retocar los textos y las pruebas, también `ClonarTest` 29 y `FotoCapasTest` 21. Compilación de iOS (iPhone y simulador), sin errores. Dos casos nuevos para el simulador, sin ejecutar allí.
 - **Capturas** a 320 y 430, con la letra al 100, 150 y 200 %: los botones enseñan el texto entero.
+- **Batería** sobre `80ef9b0c`: 302 clases y 4.170 pruebas; 4.165 bien, 0 mal y 5 omitidas.
 - **Límites:** con dos dedos se amplía, pero no se gira. En un marco que no es cuadrado, al girar un cuarto de vuelta la parte que se ve es parecida, no idéntica. Sin ver en un iPhone.
 
 ## 2-ene-2027 · iPhone simulado: pasa todo, con las 14 plantillas
