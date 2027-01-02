@@ -1,5 +1,12 @@
 # Progreso
 
+## 2-ene-2027 · iPhone simulado: pasa todo, con las 14 plantillas
+- **Ejecución** [53252810771](https://github.com/Brunopina6/allthis-codigo/actions/runs/53252810771) sobre `e17c7542`, sin IPA: 1.400 comprobaciones bien, 0 mal y 8 sin probar. Pasan las 14 pruebas de pantalla.
+- **Plantillas:** las 14 coinciden con la vista previa y suenan, con planos de un segundo. En «Antes y después» ya se comprueban sus letras.
+- **Memoria al exportar en 4K, solo orientativa por ser simulador:** hasta 1.691 MB con dos vídeos, una foto y una forma encima.
+- **Sin probar:** los 8 casos del sonido de la vista previa a otra velocidad. Hay que oírlos en un iPhone.
+- **No incluye** las altas luces, sombras y curvas de las fotos puestas encima, que son posteriores. Ritmo sigue sin caso propio. El iPhone 13 Pro Max sigue pendiente.
+
 ## 2-ene-2027 · Fotomontaje: altas luces, sombras y curvas en cada foto puesta encima (en el PC)
 - **Qué hay:** en «Luz y color» de una foto puesta encima, también altas luces, sombras, blancos, negros y curvas, una general y otra para cada color. Es el mismo editor de curvas que el de la foto principal. En Foto, Diseño y Vídeo.
 - **Color:** sale como en la foto de debajo con los mismos ajustes; en las pruebas, 2 niveles de 255 de diferencia como mucho. Lo transparente sigue igual de transparente.
@@ -7,7 +14,7 @@
 - **En Vídeo,** con la curva abierta la línea de tiempo cede el sitio. Cabe entera a 375 × 667, y a 320 × 568 con la letra al 200 %.
 - **Corregido, y venía de antes:** al deshacer con el dedo todavía en un punto de la curva, el cambio deshecho volvía a ponerse. Pasaba también en la foto principal.
 - **Pruebas:** `LuzDeCapaTest` 25, `EditorColorPantallaTest` 11, `VideoFotosEncimaTest` 14 y `CasosDeFotoTest`, bien. Compilación de iOS (iPhone y simulador), sin errores. Caso nuevo para el simulador, «luz de capa con curvas», sin ejecutar allí.
-- **Batería** sobre `1a0c4678`: 302 clases y 4.167 pruebas; 4.161 bien, 1 mal y 5 omitidas. Falló `SepararSonidoPantallaTest.elSonidoDeOtroVideo`: miraba el mensaje un momento antes de que llegase a la pantalla. Ahora lo espera. Con el equipo cargado fallaba 5 de 1.560 veces; ahora, ninguna de 2.400. Solo cambia la prueba. Falta repetir la batería.
+- **Batería** sobre `1a0c4678`: 302 clases y 4.167 pruebas; 4.161 bien, 1 mal y 5 omitidas. Falló `SepararSonidoPantallaTest.elSonidoDeOtroVideo`: miraba el mensaje un momento antes de que llegase a la pantalla. Ahora lo espera. Con el equipo cargado fallaba 5 de 1.560 veces; ahora, ninguna de 2.400. Solo cambia la prueba. Repetida sobre `08fabb51`: 4.162 bien, 0 mal y 5 omitidas.
 - **Límites:** sin viveza, sin ajustes por color y sin tinte de sombras y luces en las capas. Si se oscurece mucho una foto y luego se aclara con una curva fuerte, un cielo puede salir a franjas antes que en la foto principal. Sin ver en un iPhone.
 
 ## 2-ene-2027 · iPhone simulado: todo bien menos una comprobación de plantillas
